@@ -9,7 +9,7 @@ import { T, TILE } from '../src/tiles.js';
 import { idx, generateLevel, distanceMap, inSpecial } from '../src/mapgen.js';
 import { Rng, hashSeed } from '../src/rng.js';
 import { UMBRAL_ROOMS, GLOAM_TURNS, SHARD_TURNS } from '../src/data/umbral.js';
-import { makeRegistry, playRun } from './sim.mjs';
+import { makeRegistry, playRun, Bot } from './sim.mjs';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -378,6 +378,24 @@ test('the bot treats umbral ground as walls, and a fall is deterministic', () =>
   const a = arena('det'), b = arena('det');
   for (const x of [a, b]) { place(x, CHASM_X0 - 1, BRIDGE_Y + 2); x.move(1, 0); x.move(1, 0); }
   assert.deepEqual([a.player.x, a.player.y, a.player.hp, a.s.depth], [b.player.x, b.player.y, b.player.hp, b.s.depth]);
+});
+
+test('a bot teleported into a sealed cache walks out through the arch in the dark', () => {
+  let g = null, room = null;
+  for (let seed = 1; seed < 80 && !room; seed++) {
+    g = new Game(reg).newRun('cache-' + seed);
+    for (let d = 3; d <= 13 && !room; d++) { g.enterLevel(d); room = g.level.specials.find((r) => r.id === 'night_door'); }
+  }
+  assert.ok(room, 'a night cache somewhere');
+  const bot = new Bot(g, {});
+  g.s.monsters = [];
+  g.player.x = room.x + 1; g.player.y = room.y + 1;
+  g.setDial(2, true); g.lightDirty(); g.afterMove();
+  assert.ok(bot.umbralUnstick(), 'it does something');
+  const p = g.player, inside = p.x >= room.x && p.x < room.x + room.w && p.y >= room.y && p.y < room.y + room.h;
+  assert.ok(!inside && tileAt(g, p.x, p.y) !== T.UMBRAL_DOOR, `out of the cache (at ${p.x},${p.y})`);
+  assert.equal(p.dial, 2, 'lantern back up once clear');
+  assert.equal(g.avoidUmbral, true);
 });
 
 test('a short bot run with umbral levels finishes without errors', () => {

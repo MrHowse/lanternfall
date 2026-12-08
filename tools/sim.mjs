@@ -456,6 +456,7 @@ export class Bot {
       // Stairs seen from afar but no known route yet: keep exploring.
       const fr = this.frontierPath();
       if (fr && g.stepAlong(fr)) return true;
+      if (this.umbralUnstick()) return true; // w2-umbral
       this.lastReason = 'travel:' + r;
       return g.wait();
     }
@@ -464,6 +465,7 @@ export class Bot {
     if (map) return g.useItem(map.id);
     const path = this.frontierPath();
     if (path && g.stepAlong(path)) return true;
+    if (this.umbralUnstick()) return true; // w2-umbral
     this.lastReason = 'no-stairs:' + this.lastReason;
     return g.wait();
   }
@@ -565,12 +567,12 @@ export class Bot {
   }
 
   // --- w2-umbral: a known chasm next to us is the last way out (under 20% health, no healing). ---
-  umbralEscape() {
+  umbralEscape(any = false) {
     const g = this.g, p = g.player, lv = g.level;
     if (g.s.depth <= 0 || g.s.depth >= MAX_DEPTH - 1 || g.carriesDawnstone?.()) return false;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const x = p.x + dx, y = p.y + dy;
-      if ((!dx && !dy) || x < 0 || y < 0 || x >= lv.w || y >= lv.h || lv.tiles[idx(lv, x, y)] !== T.CHASM || !lv.seen[idx(lv, x, y)] || g.monsterAt(x, y)) continue;
+      if ((!dx && !dy) || x < 0 || y < 0 || x >= lv.w || y >= lv.h || lv.tiles[idx(lv, x, y)] !== T.CHASM || (!any && !lv.seen[idx(lv, x, y)]) || g.monsterAt(x, y)) continue;
       g.avoidUmbral = false;
       const depth = g.s.depth;
       if (!g.move(dx, dy)) g.move(dx, dy); // the first step only warns
@@ -578,6 +580,35 @@ export class Bot {
       if (g.s.depth !== depth) { this.notes.jumped = (this.notes.jumped || 0) + 1; this.log('jumped into a chasm'); return true; }
     }
     return false;
+  }
+  // Teleported into an umbral room (a ledge, a sealed cache): shutter, walk out
+  // over the umbral ground, and carry on. If the way out is lit, jump instead.
+  umbralUnstick() {
+    const g = this.g, p = g.player, lv = g.level;
+    if (g.s.depth <= 0 || !lv.umbral?.length) return false;
+    const room = (lv.specials || []).find((r) => r.umbral && p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h);
+    if (!room) return false;
+    const inRoom = (x, y) => x >= room.x && x < room.x + room.w && y >= room.y && y < room.y + room.h;
+    const umbral = new Set(lv.umbral), odd = (x, y) => umbral.has(idx(lv, x, y));
+    const was = p.dial;
+    if (was > 0) g.setDial(0, true);
+    g.avoidUmbral = false;
+    let moved = false;
+    for (let k = 0; k < 40 && !g.s.over; k++) {
+      if (g.level !== lv || (!inRoom(p.x, p.y) && !odd(p.x, p.y))) break;
+      // Out of the room, or at least into its arch (what lies past it is not on the map yet).
+      const onOdd = odd(p.x, p.y);
+      const path = g.findPath((x, y) => !inRoom(x, y) && (!odd(x, y) || !onOdd) && lv.tiles[idx(lv, x, y)] !== T.CHASM, false, null);
+      if (!path || path.some(([x, y]) => lv.tiles[idx(lv, x, y)] === T.CHASM) || !g.stepAlong(path)) break;
+      moved = true;
+    }
+    g.avoidUmbral = true;
+    if (lv === g.level && !inRoom(p.x, p.y) && !odd(p.x, p.y) && was > 0) g.setDial(was, true);
+    if (moved) { this.notes.unstuck = (this.notes.unstuck || 0) + 1; this.log('walked out of an umbral room'); return true; }
+    // No dark way out: the drop, if there is one.
+    const depth = g.s.depth;
+    if (this.umbralEscape(true)) return true;
+    return g.s.depth !== depth;
   }
   // --- end w2-umbral ---
 
