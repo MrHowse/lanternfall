@@ -21,7 +21,7 @@ What changed, newest first, written for players. Each entry ends with a short
 - **Townsfolk** no longer get splashed when you throw a potion at something
   standing next to them.
 - **Faster.** Path searches, auto-explore and the map monsters chase you by do
-  less repeated work. A turn on a deep level takes about a quarter less time.
+  less repeated work. A turn on a deep level takes about a fifth less time.
   `Ctrl+Shift+P` shows a small performance meter.
 
 ### For modders
