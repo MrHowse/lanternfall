@@ -79,6 +79,7 @@ export class Bot {
     this.lastReason = '';
     this.chase = 0; this.calm = 0;
     this.mapped = -1;
+    game.avoidUmbral = true; // w2-umbral: umbral ground and chasms are walls to the bot (see umbralEscape)
   }
 
   log(...a) { if (this.trace) console.log(`[t${this.g.s.turn} d${this.g.s.depth} hp${this.g.player.hp}/${this.g.player.maxHp} oil${Math.round(this.g.player.oil)}]`, ...a); }
@@ -199,6 +200,7 @@ export class Bot {
     if (hpFrac < 0.35 || (p.hp < 10 && adjacent.length)) {
       const heal = this.knownInv('p_heal');
       if (heal) { this.log('quaff heal'); return g.useItem(heal.id); }
+      if (hpFrac < 0.2 && adjacent.length && this.umbralEscape()) return true; // w2-umbral
       // Banish the worst thing next to us before running away ourselves.
       if (adjacent.length) {
         const worst = adjacent.slice().sort((a, b) => this.danger(b.m) - this.danger(a.m))[0].m;
@@ -561,6 +563,23 @@ export class Bot {
     }
     return false;
   }
+
+  // --- w2-umbral: a known chasm next to us is the last way out (under 20% health, no healing). ---
+  umbralEscape() {
+    const g = this.g, p = g.player, lv = g.level;
+    if (g.s.depth <= 0 || g.s.depth >= MAX_DEPTH - 1 || g.carriesDawnstone?.()) return false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = p.x + dx, y = p.y + dy;
+      if ((!dx && !dy) || x < 0 || y < 0 || x >= lv.w || y >= lv.h || lv.tiles[idx(lv, x, y)] !== T.CHASM || !lv.seen[idx(lv, x, y)] || g.monsterAt(x, y)) continue;
+      g.avoidUmbral = false;
+      const depth = g.s.depth;
+      if (!g.move(dx, dy)) g.move(dx, dy); // the first step only warns
+      g.avoidUmbral = true;
+      if (g.s.depth !== depth) { this.notes.jumped = (this.notes.jumped || 0) + 1; this.log('jumped into a chasm'); return true; }
+    }
+    return false;
+  }
+  // --- end w2-umbral ---
 
   // --- w1-lantern: the dial. Open, except Blaze beside the Warden with oil to spare. ---
   // (The bot never sets the lantern down. Pathing above uses game.walkableAt and

@@ -25,6 +25,11 @@ export const T = {
   HOUSE: 18,
   SHOP: 19,
   LAMP: 20,
+  // Umbral architecture (src/umbral.js): the parts of the city that exist only in the dark.
+  CHASM: 21,
+  UMBRAL_BRIDGE: 22,
+  UMBRAL_DOOR: 23,
+  UMBRAL_STAIR: 24,
   // The Cellarways (src/gen/cellarways.js).
   CELLAR_ARCH: 40,
   CASK: 41,
@@ -52,6 +57,13 @@ export const TILE = {
   [T.HOUSE]: { name: 'house wall', walk: false, see: false, desc: 'Timber and patched stone, warm to the touch. Someone lives in there.' },
   [T.SHOP]: { name: 'shop door', walk: true, see: true, desc: 'A lit doorway. Step in to trade.' },
   [T.LAMP]: { name: 'lamp post', walk: false, see: true, desc: 'An iron post with a glass lamp, fed from the town’s last cistern of oil. Emberwell keeps every one of them burning.' },
+  // Umbral tiles are 'walk: true' here; the 'walkable' filter in src/packs/umbral.js
+  // decides (dark only, or any light for an umbral: true monster). A chasm is a trap
+  // for the walk-into-it-twice warning; stepping in drops you a depth (src/umbral.js).
+  [T.CHASM]: { name: 'chasm', walk: true, see: true, trap: 'chasm', glyph: '░', colour: '#1a1626', bg: '#08070c', desc: 'A drop into the dark. Somewhere below, the next depth. You could go that way. Once.' },
+  [T.UMBRAL_BRIDGE]: { name: 'umbral bridge', walk: true, see: true, umbral: true, glyph: '·', colour: '#aa8cff', bg: '#08070c', desc: 'A bridge that is only there when nobody is looking. Light makes it forget itself.' },
+  [T.UMBRAL_DOOR]: { name: 'umbral arch', walk: true, see: false, umbral: true, glyph: '∏', colour: '#aa8cff', bg: '#4d453c', desc: 'A shadow arch through solid stone. It holds in the dark.' },
+  [T.UMBRAL_STAIR]: { name: 'umbral stair', walk: true, see: false, umbral: true, glyph: '≫', colour: '#aa8cff', bg: '#4d453c', desc: 'Steps of shadow, going down. They lead somewhere the lit stairs don’t.' },
   [T.CELLAR_ARCH]: { name: 'cellar arch', walk: true, see: true, glyph: '∩', colour: '#8a7258', bg: '#2a221b', bold: true, desc: 'A low brick arch. Mind your head.' },
   [T.CASK]: { name: 'great cask', walk: false, see: false, glyph: 'Θ', colour: '#9a6a3a', bg: '#2a1e14', bold: true, desc: 'A great cask, long since drunk or turned to vinegar. Either way, not for you.' },
 };
@@ -62,3 +74,5 @@ export const transparent = (t) => TILE[t].see;
 export const trapKind = (t) => TILE[t].trap;
 // Which tile a spotted trap of each kind turns into.
 export const TRAP_TILE = { dart: T.PLATE, alarm: T.WIRE, gas: T.VENT, collapse: T.CRACK };
+// Is t one of the umbral tiles (bridge, arch, stair)?
+export const isUmbral = (t) => !!TILE[t]?.umbral;

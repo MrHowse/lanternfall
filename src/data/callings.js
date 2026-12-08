@@ -59,7 +59,8 @@ export const CALLINGS = [
   {
     id: 'shade', name: 'Night walker', unlock: { stat: 'deepest', n: 8, text: 'Reach depth 8' },
     attr: { might: 9, agility: 13, wits: 9, grit: 9 }, lean: 'Agility above all.',
-    desc: 'Wears a ring of shadows and has the Soft step perk. Light armour, a dagger and two flasks of oil.',
+    desc: 'Wears a ring of shadows and has the Soft step perk. Light armour, a dagger and two flasks of oil. Knocks softly (q).',
+    trait: { quietKnock: true },
     setup(g, give) {
       g.player.equip.weapon = give('dagger', { ench: 1 }).id;
       g.player.equip.armour = give('leather').id;

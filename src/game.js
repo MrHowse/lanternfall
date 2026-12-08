@@ -1933,3 +1933,7 @@ Object.assign(Game.prototype, bestiaryMethods, archeryMethods, bountyMethods);
 Object.assign(Game.prototype, districtMethods);
 // The Line of the Flame and gutterlights (src/flame.js).
 Object.assign(Game.prototype, flameMethods);
+// Umbral ground, chasms and falls (src/umbral.js); the knock (src/echo.js).
+import { umbralMethods } from './umbral.js';
+import { echoMethods } from './echo.js';
+Object.assign(Game.prototype, umbralMethods, echoMethods);

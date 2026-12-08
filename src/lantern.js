@@ -135,6 +135,7 @@ export const lanternMethods = {
     p.restDim = false;
     if (!quiet) this.msg(DIAL_MSG[n], 'info');
     this.lightDirty();
+    if (this.level) this.emit('dial', n); // w2-umbral: umbral ground under you may go
     if (this.level) this.afterMove();
     return true;
   },
@@ -310,7 +311,8 @@ export const lanternMethods = {
     if (c && c.lv === lv && c.key === key) return c.map;
     const map = new Uint8Array(lv.w * lv.h);
     for (let i = 0; i < map.length; i++) if (lv.lit[i]) map[i] = 1;
-    for (const q of srcs) this.castLight(map, q.x, q.y, q.r);
+    for (const q of srcs) if (!q.dark) this.castLight(map, q.x, q.y, q.r);
+    for (const q of srcs) if (q.dark) this.drinkLight?.(map, q); // w2-umbral: gloamglass drinks light
     this._lightCache = { lv, key, map };
     return map;
   },
@@ -339,12 +341,13 @@ export const lanternMethods = {
   unlitAt(x, y, ignoreCarried = false) {
     const lv = this.level;
     if (!inside(lv, x, y)) return true;
+    if (this.inGloam?.(x, y)) return true; // w2-umbral: a gloamglass shard's dark
     const i = idx(lv, x, y);
     if (lv.lit[i]) return false;
     if (!ignoreCarried) return this.lightMap()[i] === 0;
     const p = this.player;
     for (const q of this.lightSources()) {
-      if (q.kind === 'lantern' && q.x === p.x && q.y === p.y) continue;
+      if (q.dark || (q.kind === 'lantern' && q.x === p.x && q.y === p.y)) continue;
       if (edist(x, y, q.x, q.y) <= q.r + 0.5 && this.clearLine(q.x, q.y, x, y)) return false;
     }
     return true;
