@@ -410,8 +410,9 @@ export class UI {
     } else if (m && g.canSee(m) && !m.disguised) {
       const d = g.describeMonster(m);
       html = `<h4><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span> ${esc(d.name)}</h4>
-        <p class="k">${esc(d.state)} · ${d.hp}/${d.maxHp} health · hits ${d.dmg} · armour ${d.armour}</p>
+        <p class="k">${esc(d.stateLong || d.state)} · ${d.hp}/${d.maxHp} health · hits ${d.dmg} · armour ${d.armour}</p>
         ${d.traits.length ? `<p class="k">${esc(d.traits.join(', '))}</p>` : ''}
+        ${d.habits ? `<p class="k">${d.photicIcon ? `<span title="${esc(d.photicLabel)}" style="color:${d.photicColour};font:800 15px var(--glyph);margin-right:5px">${esc(d.photicIcon)}</span>` : ''}${esc(d.habits)}</p>` : ''}
         <p>${esc(d.desc)}</p><p class="k">Your chance to hit: ${d.hit}%</p>`;
     }
     const items = g.itemsAt(c.x, c.y).filter((it) => vis || it.seen);

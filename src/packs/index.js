@@ -5,5 +5,6 @@ import lantern from './lantern.js';
 import districts from './districts.js';
 import flame from './flame.js';
 import umbral from './umbral.js';
+import photic from './photic.js';
 
-export default [lantern, districts, flame, umbral];
+export default [lantern, districts, flame, umbral, photic];

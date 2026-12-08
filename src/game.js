@@ -18,6 +18,7 @@ import { flameMethods } from './flame.js';
 import { SHOPS, START_GOLD, TOWN_NAME } from './data/shops.js';
 import PACKS from './packs/index.js';
 import { districtMethods } from './districts.js';
+import { photicMethods } from './photic.js';
 
 export const MAX_DEPTH = 15;
 // 2: characters (attributes, ancestry, calling). 3: the town, kept levels, spendable gold.
@@ -528,6 +529,7 @@ export class Game {
     const onMoss = !!moss && !!lv && !!lv.lit[idx(lv, p.x, p.y)];
     const A = attrEffects(p.attr);
     const L = this.lanternStats(b.light + sum('light'), !!has('shroud')), lit = L.lit; // the dial (src/lantern.js)
+    this.photicStats?.(L); // the Lampless Abbess shrinks your light (src/photic.js)
     return {
       dice: wd ? wd.dmg : '1d3',
       dmgBonus: b.dmg + (w ? w.ench : 0) + sum('dmgBonus') + fury + A.dmg,
@@ -885,6 +887,7 @@ export class Game {
       target.hunting = true;
       target.target = { x: this.player.x, y: this.player.y };
       if (target.disguised) this.revealMimic(target);
+      this.photicHurt?.(target, source); // grudges, and struck moths (src/photic.js)
       const d = this.mdef(target);
       if (d.splits && target.hp >= 4 && this.s.monsters.filter((m) => m.type === target.type).length < 12) {
         const spot = this.freeNear(target.x, target.y, 1, target);
@@ -1028,6 +1031,7 @@ export class Game {
     if (seesPlayer) { delete m.investigate; m.hunting = true; m.target = { x: p.x, y: p.y }; m.lost = 0; }
     else if (m.hunting && ++m.lost > 25) { m.hunting = false; m.target = null; }
 
+    if (m.status.confused && this.confusedBump?.(m)) return; // stumbling into another monster (src/photic.js)
     if (m.status.confused || (d.erratic && rng.chance(d.erratic))) { this.randomStep(m); return; }
     // Special behaviour (uniques, the Warden): act(game, m, info) returns true when it used the turn.
     if (this.abilityAct(m, { dd, seesPlayer, inLos })) return;
@@ -1867,7 +1871,7 @@ export class Game {
     if (d.townsfolk) traits.unshift('harmless');
     let state = d.townsfolk ? 'going about their day' : m.asleep ? 'asleep' : m.status.rallied ? 'rallied' : m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee) ? 'fleeing' : m.status.confused ? 'confused' : m.hunting ? 'hunting you' : m.investigate ? 'looking about' : 'wandering';
     if (m.status.slow) state += ', slowed';
-    return { name: d.name, glyph: d.glyph, colour: d.colour, hp: m.hp, maxHp: m.maxHp, dmg: `${lo}-${hi}`, armour: d.armour, traits, state, desc: d.desc, hit: Math.round(this.hitChance(this.player, m) * 100), boss: !!d.boss, unique: !!d.unique };
+    return { name: d.name, glyph: d.glyph, colour: d.colour, hp: m.hp, maxHp: m.maxHp, dmg: `${lo}-${hi}`, armour: d.armour, traits, state, desc: d.desc, hit: Math.round(this.hitChance(this.player, m) * 100), boss: !!d.boss, unique: !!d.unique, ...this.photicInfo?.(m) };
   }
 
   summary() {
@@ -1955,3 +1959,5 @@ Object.assign(Game.prototype, flameMethods);
 import { umbralMethods } from './umbral.js';
 import { echoMethods } from './echo.js';
 Object.assign(Game.prototype, umbralMethods, echoMethods);
+// Photic temperaments, habits and grudges (src/photic.js).
+Object.assign(Game.prototype, photicMethods);

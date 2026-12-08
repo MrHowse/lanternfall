@@ -75,6 +75,12 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
   they hold; let light touch one while you are on it and you fall a depth.
   Knock on the lantern (`q`) to hear the shape of the dark: walls, hollow
   places and the size of whatever is near. Gloamglass makes the light slide off.
+- **Monsters that read the light.** Moths circle your lantern instead of biting
+  you (hit them while they do). Shy things wait at the edge of your light until
+  you dim it, and lose patience in the end. Light-eaters go for the lantern you
+  set down and drink it dry. Blind hounds ignore the brightest blaze but run at
+  every sound. Magpies steal a lantern left out of your sight. Hurt one monster
+  with another and they fight it out; hounds stop to eat rats.
 - **Unidentified potions and scrolls.** Random looks each run. Bad potions are
   good grenades.
 - **Phosphor moss** lights some rooms and caves; gloom shades are visible only

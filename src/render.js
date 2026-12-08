@@ -7,6 +7,7 @@ import { LANTERN_GLYPH, LANTERN_COLOUR } from './lantern.js';
 import { districtLook, districtMoss, districtTint } from './districts.js';
 import { Atmos } from './atmos.js';
 import { installUmbralRender, UMBRAL_LOOK } from './render-umbral.js';
+import { photicGlow, photicMark } from './render-photic.js';
 
 const GLYPH_FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
 const WARM = [1.0, 0.8, 0.55];
@@ -347,10 +348,12 @@ export class Renderer {
         ctx.fillRect(X(m.x), Y(m.y), cs + 0.5, cs + 0.5);
       }
       if (d.boss || d.unique) this.auraGlow(px, py, cs, d, now);
+      photicGlow(this, g, m, d, px, py, cs, now); // a kindled thing's own glow (src/render-photic.js)
       ctx.fillStyle = 'rgba(0,0,0,.45)';
       ctx.fillText(glyph, px + 1.5, py + 2.5);
       ctx.fillStyle = m.status.afraid ? '#e0e0ff' : colour;
       ctx.fillText(glyph, px, py + 1);
+      photicMark(this, g, m, d, px, py, cs, now); // circling, feeding, grudge, carrying your lantern
       if (!m.disguised && m.hp < m.maxHp) {
         const w = cs * 0.8, f = Math.max(0, m.hp / m.maxHp);
         ctx.fillStyle = 'rgba(0,0,0,.7)';

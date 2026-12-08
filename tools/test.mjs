@@ -924,7 +924,7 @@ test('uniques: 4-6 of them, each with a band, a relic drop, an arrival message a
     assert.ok(d.arrive && d.omen && d.aura, `${d.id} has arrive/omen/aura`);
     assert.ok(reg.item[d.carries]?.relic, `${d.id} carries a relic`);
   }
-  assert.ok(RELICS.length >= 5 && RELICS.length <= 8, `${RELICS.length} relics`);
+  assert.ok(RELICS.length >= 5 && RELICS.length <= 10, `${RELICS.length} relics`);
   assert.ok(RELICS.filter((d) => d.vault).length >= 2, 'some relics turn up in vaults');
 });
 
