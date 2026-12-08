@@ -11,9 +11,63 @@ events and filters doing real work.
 
 You can change the game in two ways:
 
-1. **Edit the data files directly.** Quickest for tuning numbers.
+1. **Edit the data files directly.** Quickest for tuning numbers. The main balance numbers are
+   listed in one place, `src/data/tuning.js`, with where each one lives; `node tools/sim.mjs
+   --tune name=value` tries a change without editing anything.
 2. **Write a mod** in `mods/`. Better for anything you want to switch on and off,
    or share, because it leaves the base game untouched.
+
+## Contents
+
+- [Writing a mod](#writing-a-mod)
+- [Characters](#characters)
+- [Monster fields](#monster-fields)
+- [Item fields](#item-fields)
+- [Events](#events)
+- [Monster abilities](#monster-abilities)
+- [Launchers and ammunition](#launchers-and-ammunition)
+- [Bounties](#bounties)
+- [Town and shops](#town-and-shops)
+- [Uniques](#uniques)
+- [Boss phases](#boss-phases)
+- [Relics](#relics)
+- [Special rooms](#special-rooms)
+- [Level themes](#level-themes)
+- [Districts](#districts)
+- [Traps](#traps)
+- [Shrine gifts](#shrine-gifts)
+- [Useful game methods for mods](#useful-game-methods-for-mods)
+- [Testing your mod](#testing-your-mod)
+- [Filters and events](#filters-and-events)
+- [The lantern dial](#the-lantern-dial)
+- [Umbral architecture](#umbral-architecture)
+- [The knock](#the-knock)
+- [The Chronicle](#the-chronicle)
+- [Flame memories](#flame-memories)
+- [Sounds](#sounds)
+- [Photic temperaments and habits](#photic-temperaments-and-habits)
+- [Tells](#tells)
+- [Callouts](#callouts)
+- [The Lore of Ruin](#the-lore-of-ruin)
+- [Writing a level generator](#writing-a-level-generator)
+
+## Lessons
+
+Some sections are written as short lessons, each with a worked example you can
+type in and run. If you are teaching (or learning) with Lanternfall, this is a
+sensible order. Each line says what you will learn.
+
+1. [Writing a mod](#writing-a-mod). Your first mod: what `setup(api)` is, and how to switch a mod on and off.
+2. [Filters and events](#filters-and-events). How one rule can change the game everywhere: fold a value through filters, react to events.
+3. [The lantern dial](#the-lantern-dial). Reading a table of numbers that drives a whole system, and changing it safely.
+4. [Tells](#tells). Describing a behaviour as data (a shape, a wind-up, a blow) instead of code.
+5. [Photic temperaments and habits](#photic-temperaments-and-habits). Giving monsters a relationship with light using a few data fields.
+6. [Writing a level generator](#writing-a-level-generator). Building a map from scratch: carve half, mirror it, connect it, test it.
+7. [Flame memories](#flame-memories). Rules that carry from one run to the next, and keeping them deterministic.
+8. [Sounds](#sounds). Making sound from numbers: oscillators, noise, envelopes, as plain recipes.
+
+Lessons from later updates (landmarks drawn in ASCII, echoes, surfaces and reactions,
+hints) join this list as they arrive.
 
 ## Writing a mod
 
