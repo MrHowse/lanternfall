@@ -3,6 +3,7 @@
 // never changes it.
 import { T, TILE } from './tiles.js';
 import { idx, inside } from './mapgen.js';
+import { Atmos } from './atmos.js';
 
 const GLYPH_FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
 const WARM = [1.0, 0.8, 0.55];
@@ -422,6 +423,7 @@ export class Renderer {
     }
     ctx.globalAlpha = 1;
 
+    (this.atmos ||= new Atmos()).draw(ctx, g, { X, Y, cs, pp, light, now, dt, x0, x1, y0, y1, W: this.W, H: this.H, reduced: this.reduced });
     this.drawLegendFx(X, Y, now);
 
     // Vignette (and a pulsing red edge when badly hurt). Full-screen gradients

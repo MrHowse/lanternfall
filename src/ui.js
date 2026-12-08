@@ -6,6 +6,7 @@ import { Renderer } from './render.js';
 import { TILE, T, walkable } from './tiles.js';
 import { idx, inside, tileAt } from './mapgen.js';
 import { diceRange } from './rng.js';
+import { Audio as Sfx, installSoundUi } from './audio.js';
 
 const SAVE_KEY = 'lanternfall.save.v1';
 const META_KEY = 'lanternfall.meta.v1';
@@ -35,48 +36,11 @@ const DIRS = {
   Numpad8: [0, -1], Numpad2: [0, 1], Numpad4: [-1, 0], Numpad6: [1, 0], Numpad7: [-1, -1], Numpad9: [1, -1], Numpad1: [-1, 1], Numpad3: [1, 1],
 };
 
-// ---------- sound: tiny synthesised blips ----------
-class Sfx {
-  constructor(on) { this.on = on; this.ctx = null; }
-  ensure() {
-    if (this.ctx || !this.on) return;
-    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { this.on = false; }
-  }
-  tone(freq, to, dur, type = 'square', vol = 0.06, delay = 0) {
-    const c = this.ctx; if (!c) return;
-    const t = c.currentTime + delay;
-    const o = c.createOscillator(), g = c.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + dur);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
-  }
-  play(kind) {
-    if (!this.on) return;
-    this.ensure(); if (!this.ctx) return;
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-    switch (kind) {
-      case 'hit': this.tone(220, 90, 0.08, 'square', 0.05); break;
-      case 'crit': this.tone(330, 80, 0.14, 'square', 0.07); break;
-      case 'hurt': this.tone(140, 50, 0.16, 'sawtooth', 0.07); break;
-      case 'miss': this.tone(500, 380, 0.04, 'sine', 0.025); break;
-      case 'pickup': this.tone(660, 990, 0.08, 'sine', 0.05); break;
-      case 'kill': this.tone(300, 60, 0.22, 'triangle', 0.07); break;
-      case 'level': [523, 659, 784, 1046].forEach((f, i) => this.tone(f, f, 0.14, 'triangle', 0.05, i * 0.08)); break;
-      case 'stairs': this.tone(300, 70, 0.6, 'sine', 0.08); break;
-      case 'shatter': this.tone(1400, 300, 0.12, 'square', 0.03); break;
-      case 'zap': this.tone(900, 120, 0.25, 'sawtooth', 0.05); break;
-      case 'door': this.tone(110, 70, 0.08, 'triangle', 0.06); break;
-      case 'death': this.tone(220, 40, 1.2, 'sawtooth', 0.08); break;
-      case 'win': [392, 523, 659, 784, 1046].forEach((f, i) => this.tone(f, f, 0.5, 'triangle', 0.05, i * 0.12)); break;
-    }
-  }
-}
-
 export class UI {
   constructor(reg) {
     this.reg = reg;
     this.meta = store.get(META_KEY, { runs: [], sound: true, zoom: 26 });
-    this.sfx = new Sfx(this.meta.sound !== false);
+    this.sfx = new Sfx(this.meta.sound !== false, this.meta);
     this.r = new Renderer($('map'));
     this.r.zoom = this.meta.zoom || 26;
     this.game = null;
@@ -87,6 +51,7 @@ export class UI {
     this.bind();
     this.soundLabel();
     this.installLegendUi();
+    this.installSound();
     const loop = () => { this.r.frame(); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
@@ -544,18 +509,8 @@ export class UI {
   after() {
     const g = this.game; if (!g) return;
     this.legendHook();
-    for (const e of g.fx) {
-      if (e.t === 'dmg') this.sfx.play(e.player ? 'hurt' : e.crit ? 'crit' : 'hit');
-      else if (e.t === 'miss') this.sfx.play('miss');
-      else if (e.t === 'pickup') this.sfx.play('pickup');
-      else if (e.t === 'levelup') this.sfx.play('level');
-      else if (e.t === 'level') { this.sfx.play('stairs'); this.save(true); }
-      else if (e.t === 'death') this.sfx.play(e.player ? 'death' : 'kill');
-      else if (e.t === 'splash') this.sfx.play('shatter');
-      else if (e.t === 'bolt' || e.t === 'beam') this.sfx.play('zap');
-      else if (e.t === 'door') this.sfx.play('door');
-      else if (e.t === 'win') this.sfx.play('win');
-    }
+    if (g.fx.some((e) => e.t === 'level')) this.save(true);
+    this.sfx.forward(g); // sounds for this action's effects (src/audio.js)
     this.r.consume(g.fx);
     this.renderSide();
     this.renderLog();
@@ -1394,3 +1349,4 @@ export class UI {
     if (btns) btns.before(el); else $('sheet').appendChild(el);
   }
 }
+installSoundUi(UI);
