@@ -1,4 +1,4 @@
-// Item definitions. Kinds: weapon, armour, charm, potion, scroll, wand, oil, gold, quest.
+// Item definitions. Kinds: weapon, armour, charm, potion, scroll, wand, oil, gold, quest, tool.
 // Potions, scrolls and wands start unidentified each run (random colours /
 // words / woods); using one identifies every item of that type.
 // `use(game)` runs when you drink or read it; return false to cancel (no turn spent).
@@ -15,6 +15,11 @@
 //             hit or null, monsters: every monster on the path, end: [x, y] }.
 //             Return false when nothing visible happened: the wand then stays
 //             unidentified (the charge is still spent).
+//   reflected(game, monster)  what a bolt or ball does to you when it bounces
+//             off a monster with `reflect` (default: 2d5 damage).
+//
+// Relics (relic: true) are one-of-a-kind items. See MODDING.md, "Relics", for
+// their fields (vault, found, label, keep, onKill, onTurn and the stat flags).
 
 // Turns of light in one flask of lamp oil.
 export const OIL_FLASK = 350;
@@ -108,7 +113,8 @@ export const ITEMS = [
       if (!z.target) { g.msg('Sparks crackle away into the dark.', 'magic'); return; }
       g.msg(`Sparks burst over ${g.name(z.target)}!`, 'hit');
       g.damage(z.target, g.rng.roll('2d6'), 'lightning', g.player);
-    } },
+    },
+    reflected(g, m) { g.damage(g.player, g.rng.roll('2d6'), 'lightning', m); } },
   { id: 'w_lightning', kind: 'wand', name: 'wand of lightning', glyph: '¦', shape: 'beam', jag: true, colour: '#bfe6ff', charges: [3, 6], freq: 1, depth: [6, 15],
     desc: 'A bolt of lightning that tears through every creature in a line for 3-18 damage each.',
     zap(g, z) {
@@ -122,6 +128,10 @@ export const ITEMS = [
       const [x, y] = z.end;
       g.msg('A ball of fire roars out and bursts!', 'hit');
       g.splash(x, y, 1, (m) => { g.damage(m, g.rng.roll('3d5'), 'fire', g.player); if (m.hp > 0) g.addStatus(m, 'burning', 3); }, '#ff8a3d');
+    },
+    reflected(g, src) {
+      const p = g.player;
+      g.splash(p.x, p.y, 1, (t) => { g.damage(t, g.rng.roll('3d5'), 'fire', t === p ? src : p); if (t.hp > 0) g.addStatus(t, 'burning', 3); }, '#ff8a3d');
     } },
   { id: 'w_slow', kind: 'wand', name: 'wand of slowness', glyph: '¦', shape: 'bolt', bolt: '~', colour: '#8fb8ff', charges: [3, 7], freq: 1, depth: [3, 15],
     desc: 'Halves the speed of the first creature it hits for a long while.',
@@ -131,7 +141,8 @@ export const ITEMS = [
       if (g.mdef(m).boss) { g.msg(`${g.name(m, true)} shakes off the spell.`, 'warn'); return; }
       g.addStatus(m, 'slow', 25);
       g.msg(`${g.name(m, true)} slows to a crawl.`, 'magic');
-    } },
+    },
+    reflected(g) { g.addStatus(g.player, 'slow', 10); g.msg('You slow to a crawl.', 'bad'); } },
   { id: 'w_confuse', kind: 'wand', name: 'wand of bewilderment', glyph: '¦', shape: 'bolt', bolt: '?', colour: '#d48bff', charges: [3, 7], freq: 1, depth: [3, 15],
     desc: 'Leaves the first creature it hits stumbling about in confusion.',
     zap(g, z) {
@@ -140,7 +151,8 @@ export const ITEMS = [
       if (g.mdef(m).boss) { g.msg(`${g.name(m, true)} shakes off the spell.`, 'warn'); return; }
       g.addStatus(m, 'confused', 12);
       g.msg(`${g.name(m, true)} reels, bewildered.`, 'magic');
-    } },
+    },
+    reflected(g) { g.addStatus(g.player, 'confused', 6); g.msg('Your own spell scrambles your wits.', 'bad'); } },
   { id: 'w_tele', kind: 'wand', name: 'wand of banishing', glyph: '¦', shape: 'bolt', bolt: '◌', colour: '#b9a8ff', charges: [3, 5], freq: 1, depth: [5, 15],
     desc: 'Flings the first creature it hits to some far corner of the level. The best way out of a fight you cannot win.',
     zap(g, z) {
@@ -148,7 +160,8 @@ export const ITEMS = [
       if (g.mdef(m).boss) { g.provoke(m); g.msg(`${g.name(m, true)} flickers, but holds its ground.`, 'warn'); return; }
       g.msg(`${g.name(m, true)} vanishes!`, 'magic');
       g.teleportMonster(m);
-    } },
+    },
+    reflected(g) { g.teleportPlayer(); g.msg('You are flung across the level!', 'bad'); } },
   { id: 'w_dig', kind: 'wand', name: 'wand of digging', glyph: '¦', shape: 'dig', colour: '#c9a26b', charges: [4, 8], freq: 1, depth: [2, 15],
     desc: 'A grinding ray that turns rock in a straight line to rubble you can walk through.',
     zap(g, z) {
@@ -166,6 +179,61 @@ export const ITEMS = [
         g.damage(m, g.rng.roll('3d6'), 'light', g.player);
       }
     } },
+
+  // ---- relics: one of a kind, each made at most once a run ----
+  // Five are carried by the uniques (see monsters.js); the rest (`vault` weight)
+  // can turn up in treasure vaults.
+  { id: 'r_blade', kind: 'weapon', relic: true, name: 'Hungering Blade', glyph: ')', colour: '#ff6a7a', dmg: '1d8', acc: 8, depth: [4, 15], freq: 0,
+    found: 'The black steel is warm, and faintly hungry.',
+    desc: 'Grisk Lampjaw’s black sword. It drinks from what it kills: every 8 kills made while you wield it sharpen it by +1, up to +5.',
+    onKill(g, it) {
+      if (it !== g.equipped('weapon')) return;
+      it.fed = (it.fed || 0) + 1;
+      if (it.fed % 8 || (it.grown || 0) >= 5) return;
+      it.grown = (it.grown || 0) + 1;
+      it.ench = (it.ench || 0) + 1;
+      g.msg(`The Hungering Blade drinks deep, and grows keener (+${it.ench}).`, 'magic');
+      g.fx.push({ t: 'relic', x: g.player.x, y: g.player.y, colour: '#ff6a7a' });
+    } },
+  { id: 'r_bell', kind: 'tool', relic: true, keep: true, name: 'Drowned Bell', glyph: '¤', colour: '#7fc8d8', depth: [6, 15], freq: 0,
+    found: 'Green bronze, still dripping. It wants to be rung.',
+    desc: 'Old Tollan’s bell. Ring it (use it) and every creature within 8 tiles (even sleepers, rudely woken) flees in terror for 10 turns. The Warden is not impressed. It hums for 200 turns after each ring.',
+    label: (g, it) => ((it.ready || 0) > g.s.turn ? '(humming)' : ''),
+    use(g, it) {
+      if ((it.ready || 0) > g.s.turn) { g.msg(`The bell is still humming. It will be ready in ${it.ready - g.s.turn} turns.`, 'dim'); return false; }
+      it.ready = g.s.turn + 200;
+      const p = g.player;
+      let n = 0;
+      for (const m of g.s.monsters) {
+        if (m.hp <= 0 || m.disguised) continue;
+        const d = Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y));
+        if (d > 8 || g.mdef(m).boss) continue;
+        delete m.status.rallied;
+        g.addStatus(m, 'afraid', 10);
+        m.asleep = false; m.hunting = true;
+        n++;
+      }
+      g.msg(n ? 'You ring the Drowned Bell. DOOONG. Everything near you flees from the sound!' : 'You ring the Drowned Bell. DOOONG. The note rolls away into the dark.', 'magic');
+      g.fx.push({ t: 'toll', x: p.x, y: p.y, colour: '#7fc8d8' });
+    } },
+  { id: 'r_wick', kind: 'charm', relic: true, name: 'Queen’s Wick', glyph: '=', colour: '#ffe08a', light: 1, oilSave: 0.4, depth: [8, 15], freq: 0,
+    found: 'It still remembers every flame it ever stole.',
+    desc: 'Mother Wick’s crown-candle, threaded through a ring. Your lantern shines 1 tile further and burns oil 40% slower.' },
+  { id: 'r_mirror', kind: 'armour', relic: true, name: 'Mirrorplate', glyph: '[', colour: '#d8ecff', ac: 6, dodge: -6, deflect: 0.35, depth: [10, 15], freq: 0,
+    found: 'Your lantern looks back at you from every plate.',
+    desc: 'Sir Hollowglass’s polished armour. Good protection, and it flings a third of the stones, spit and curses aimed at you back at whoever sent them.' },
+  { id: 'r_wreath', kind: 'charm', relic: true, name: 'Wreath of Heartmoss', glyph: '=', colour: '#9ae05a', mossRegen: 3, poisonImmune: true, depth: [12, 15], freq: 0,
+    found: 'The moss on it is alive, and glows faintly at your touch.',
+    desc: 'A circlet of living moss from Velvetcap’s heart. Poison cannot touch you, and you heal three times as fast while you stand on glowing, moss-lit ground.' },
+  { id: 'r_lens', kind: 'charm', relic: true, vault: 1, name: 'Ninefold Lens', glyph: '=', colour: '#c9f0ff', light: 1, doorLight: true, depth: [3, 14], freq: 0,
+    found: 'Nine panes of glass, ground thinner than a breath.',
+    desc: 'A lamplighter’s lens. Your lantern shines 1 tile further, and its light passes through closed doors, so you see what waits behind them. (So does what waits.)' },
+  { id: 'r_cloak', kind: 'armour', relic: true, vault: 1, name: 'Gloamcloak', glyph: '[', colour: '#8a7fd8', ac: 3, dodge: 4, stealth: 1, shroud: true, depth: [3, 14], freq: 0,
+    found: 'It is darker than the dark it was lying in.',
+    desc: 'A cloak woven from the dark between streetlamps. Light armour; sleeping monsters wake less often, and while your lantern is shuttered (or out) nothing can see you unless it is right beside you.' },
+  { id: 'r_ember', kind: 'charm', relic: true, vault: 1, name: 'Ember Heart', glyph: '=', colour: '#ff8a3d', oilHeal: 0.25, depth: [5, 14], freq: 0,
+    found: 'A coal that never cools, in a cage of brass.',
+    desc: 'While you are hurt, a quarter of the oil your lantern burns (or that wisps drink from it) comes back to you as health.' },
 
   // ---- other ----
   { id: 'oil', kind: 'oil', name: 'flask of oil', glyph: '¡', colour: '#ffb347', freq: 5, depth: [1, 15], stack: true, known: true,

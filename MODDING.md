@@ -1,6 +1,6 @@
 # Modding Lanternfall
 
-Everything in the game (monsters, items, perks, special rooms, level themes and
+Everything in the game (monsters, uniques, items, relics, perks, special rooms, level themes and
 shrine gifts) is plain data in `src/data/`.
 You can change the game in two ways:
 
@@ -64,11 +64,23 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 | `ranged.status`, `ranged.turns` | A status the ranged attack puts on you when it hits (the goblin hexer's slowing hex). |
 | `drops: { items: [ids], chance }` | May drop one of these items when it dies (wands get random charges). |
 | `drainOil`, `splits`, `regen`, `shadow`, `mimic`, `summon` | Special powers. |
+| `reflect` | Wand bolts and fireballs bounce off it and back at the zapper (see Uniques). |
+| `noLoot` | Never drops a random item when it dies. |
+| `unique`, `act`, `onHitPlayer`, `onDeath`, `phases`, ... | See Uniques and Boss phases below. |
 
 ## Item fields
 
 Kinds: `weapon` (`dmg`, `acc`), `armour` (`ac`, `dodge`), `charm` (`dmgBonus`, `ac`, `dodge`,
-`light`, `regen`, `stealth`), `potion`, `scroll`, `wand` (see Wands below), `oil`, `gold`.
+`light`, `regen`, `stealth`), `potion`, `scroll`, `wand` (see Wands below), `oil`, `gold`,
+`tool` (a kept, usable thing such as the Drowned Bell; see Relics).
+
+Any item that can be worn (weapon, armour or charm) may also carry `light`, `stealth`,
+`dmgBonus`, `regen` (a multiplier) and `oilSave` (fraction of lantern oil saved, total
+capped at 80%); they add up across everything you wear.
+
+`use(game, item)` gets the item as its second argument. Set `keep: true` to stop the
+item being used up, and `label(game, item)` to add a word to its name (the bell shows
+"(humming)" while it recharges).
 
 Potions and scrolls get a random colour or word each run until identified.
 Give them behaviour with functions:
@@ -127,6 +139,9 @@ api.addItem({
 | `ball` | Flies to the target (or the first creature in the way) and stops there. `radius` (default 1) is the blast the UI previews; your `zap` does the damage, usually with `game.splash(x, y, r, fn, colour)`. The UI warns the player when the blast would reach them. |
 | `dig` | Passes through rock (never the map's outer wall). Use `game.dig(z.path)` to turn the rock to rubble. |
 
+Optional: `reflected(game, monster)` says what the wand does to you when its bolt or
+ball bounces off a monster with `reflect` (the mirror knight); without it you take 2d5.
+
 Optional: `bolt` (the projectile glyph), `jag`, `radius`. Walls and closed doors
 stop everything except `dig`. Return `false` from `zap` when the player could not
 have seen what it did (a bolt that hit nobody); the charge is still spent.
@@ -148,7 +163,109 @@ which the UI uses for its targeting preview. `game.zapWand(itemId, x, y)` zaps f
 | `pickup` | `item` |
 | `trap` | `trap` (`{ x, y, kind }`, just sprung by the player) |
 | `boon` | `boon` (the shrine gift just chosen) |
+| `relic` | `item` (a relic picked up for the first time) |
 | `death`, `win` | |
+
+## Uniques
+
+Uniques are named monsters with a mechanic of their own: Grisk Lampjaw (depths 4-6),
+Old Tollan (6-8), Mother Wick (8-10), Sir Hollowglass (10-12) and Velvetcap (12-14).
+Each appears **at most once a run**, on one depth of its `depth` band (spread evenly
+over the band, and always somewhere in it unless `uniqueChance` says otherwise). Once
+placed or slain it never comes back, even if the player leaves its level.
+
+```js
+api.addMonster({
+  id: 'ratking', name: 'the Rat King', glyph: 'R', colour: '#c4a484',
+  hp: 30, atk: '1d6', acc: 65, dodge: 10, armour: 1, speed: 100, xp: 25,
+  depth: [2, 4],                 // its band
+  unique: true,                  // one of a kind (freq is ignored)
+  uniqueChance: 0.7,             // optional: turns up in 70% of runs
+  aura: '#ffcc88',               // the glow drawn around it
+  omen: 'Squeaking, everywhere.',               // shown when you arrive on its level
+  arrive: 'The Rat King squeaks a challenge.',  // shown the first time you see it
+  dies: 'squeals its last',      // "The Rat King squeals its last."
+  traits: ['commands rats'],     // extra words for the info panel
+  escort: [{ id: 'rat', n: [3, 5] }],           // followers placed around it
+  carries: 'r_tooth',            // its guaranteed drop (usually a relic)
+  act(game, m, info) {           // each turn it is awake; info = { dd, seesPlayer, inLos }
+    if (!info.seesPlayer || game.rng.chance(0.8)) return false; // false: act normally
+    game.summonAround(m.x, m.y, 1);
+    return true;                 // true: that was its turn
+  },
+  onHitPlayer(game, m, dmg) { /* after it hits you in melee */ },
+  onDeath(game, m, source) { /* when it dies (after `carries` is dropped) */ },
+});
+```
+
+Hooks get the monster object `m`; store any state on it as plain JSON (`m.tolls`,
+`m.stolen`, ...) and it is saved with the run. Use `game.rng` for every random choice.
+
+What the game tracks, in `game.s.legend` (plain JSON, saved with the run):
+`seen`, `spawned`, `slain` (unique id → depth) and `made`, `relics` (relic id → depth).
+`game.legend()` returns it, `game.isUnique(m)` and `game.isRelic(item)` test for them,
+`game.summary()` lists `uniques` slain and `relics` found. `describeMonster()` returns
+`unique: true` and puts "unique" first in its traits; the UI marks uniques and relics
+and keeps a lifetime tally on the game-over screen.
+
+## Boss phases
+
+Any monster can have `phases`: things that happen once each as its health drops. The
+Hollow Warden snuffs out the hall's moss light at 66% (only your lantern is left) and
+at 33% tears its chains loose, calls shades and starts lashing you from range.
+
+```js
+api.editMonster('ogre', {
+  phases: [
+    { at: 0.5, fx: 'pulse', msg: 'The ogre roars and its eyes go red!',
+      apply(game, m) { game.addStatus(m, 'haste', 20); } },
+  ],
+});
+```
+
+`at` is a fraction of max health, highest first. `fx` is the screen effect: `'darken'`
+(the screen drops to black), `'chains'` (a red shockwave), anything else a flash in
+`colour`. `m.phase` counts the phases that have fired. Handy for phases:
+`game.darkenLevel()` (all moss light goes out), `game.dawn()` (light floods the level),
+`game.rouse(x, y, r)` (wake everything within `r` and send it at you),
+`game.shoot(m, game.player, rangedDef)` (a one-off ranged attack, same fields as `ranged`).
+
+## Relics
+
+Relics are one-of-a-kind items: `relic: true` on any item. Each is made at most once a
+run; the UI shows them in gold with a ✦, they glow on the floor, and picking one up for
+the first time announces it (and fires the `relic` event). Five are carried by the
+uniques; the ones with a `vault` weight can also turn up in treasure vaults (about one
+vault in five holds one).
+
+```js
+api.addItem({
+  id: 'r_tooth', kind: 'charm', relic: true, name: 'Ratking Tooth', glyph: '=', colour: '#fff4dc',
+  depth: [2, 14], freq: 0,       // depth: where a vault may hold it; freq stays 0
+  vault: 1,                      // optional: weight for vault relics
+  found: 'It is still sharp.',   // added to the "A relic!" message
+  dmgBonus: 2, stealth: 1,       // ordinary bonus fields work on any worn relic
+  onKill(game, item, monster) { /* each kill you make while wearing it */ },
+  onTurn(game, item) { /* every turn while you wear it */ },
+  desc: '+2 damage, and you move like a rat.',
+});
+```
+
+Relic flags read by `game.stats()` (on anything worn):
+
+| Field | Effect |
+|---|---|
+| `doorLight: true` | Your lantern's light, and your sight, pass through closed doors within its radius. Monsters behind them can see you too. |
+| `shroud: true` | While your lantern is shuttered or empty, monsters cannot see you unless adjacent, and sleepers wake half as often. |
+| `deflect: 0.35` | Chance that a ranged attack at you flies back at the shooter. |
+| `oilHeal: 0.25` | While hurt, this much health per point of oil your lantern burns (or a wisp drinks). |
+| `mossRegen: 3` | Regeneration multiplier while you stand on a moss-lit tile. |
+| `poisonImmune: true` | Poison cannot take hold. |
+| `oilSave`, `light`, `stealth`, `dmgBonus`, `regen` | As for charms. |
+
+Growing relics keep their state on the item: the Hungering Blade counts `item.fed` and
+raises `item.ench` every eighth kill. Vaults use `game.rollRelic(depth, filter)` to pick
+an unmade relic; a room or event hook can too.
 
 ## Special rooms
 
@@ -252,7 +369,8 @@ to walk away; neither uses a turn. Any other action also closes it.
 `game.heal(target, n)`, `game.addStatus(target, name, turns)`, `game.splash(x, y, r, fn, colour)`,
 `game.makeItem(typeId, { x, y, qty })` (push it to `game.s.items` to place it),
 `game.spawnIn(room, type, opts)`, `game.placeIn(room, type, extra)`, `game.rollLoot(depth, filter)`
-(see Special rooms), `game.trapAt(x, y)`,
+(see Special rooms), `game.trapAt(x, y)`, `game.rouse(x, y, r)`, `game.rollRelic(depth, filter)`,
+`game.darkenLevel()`, `game.dawn()` (see Uniques, Boss phases and Relics),
 `game.player`, `game.level`, `game.rng` (always use this for randomness so seeds replay).
 
 ## Testing your mod

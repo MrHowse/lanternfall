@@ -7,6 +7,7 @@ import { generateLevel, distanceMap, randomFloor, idx, inside, tileAt, inSpecial
 import { computeFov, line, dist, edist } from './fov.js';
 import { POTION_LOOKS, SCROLL_WORDS, WAND_WOODS } from './data/items.js';
 import { ROOMS, THEMES, BOONS } from './data/rooms.js';
+import { legendMethods } from './legends.js';
 
 export const MAX_DEPTH = 15;
 export const SAVE_VERSION = 1;
@@ -101,6 +102,7 @@ export class Game {
     // without it (mods, tests) a wand gets the low end of its range.
     const d = this.reg.item[type];
     if (d?.kind === 'wand' && it.charges == null) it.charges = d.charges?.[0] ?? 3;
+    if (d?.relic) this.legend().made[type] = true;
     return it;
   }
 
@@ -118,6 +120,7 @@ export class Game {
     s.trapWarn = null;
     const p = this.player;
     p.x = s.level.start.x; p.y = s.level.start.y;
+    this.pendingOmen = null;
     this.populate();
     if (opts.fell) {
       const lv = s.level;
@@ -133,6 +136,7 @@ export class Game {
     else if (depth > 1) this.msg(`You descend to depth ${depth}.`, 'story');
     if (depth < MAX_DEPTH && theme?.msg) this.msg(theme.msg, 'story');
     else if (depth < MAX_DEPTH && s.level.kind === 'caves') this.msg('The worked stone gives way to raw, natural caves.', 'story');
+    if (this.pendingOmen) { this.msg(this.pendingOmen, 'warn'); this.pendingOmen = null; }
     this.fx.push({ t: 'level' });
   }
 
@@ -140,7 +144,7 @@ export class Game {
     const lv = this.level, depth = this.s.depth, rng = this.rng;
     const fromStart = distanceMap(lv, lv.start.x, lv.start.y);
     const farOk = (x, y) => fromStart[idx(lv, x, y)] >= 8 && !this.monsterAt(x, y);
-    const spawnable = this.reg.monsters.filter((d) => d.freq > 0);
+    const spawnable = this.reg.monsters.filter((d) => d.freq > 0 && !d.unique);
     const theme = (lv.theme && this.reg.theme[lv.theme]) || {};
     const bias = theme.monsters || {};
     const pickMonster = (dep) => rng.weighted(spawnable, (d) => (dep >= d.depth[0] && dep <= d.depth[1] ? d.freq * (bias[d.id] ?? 1) : 0));
@@ -162,6 +166,7 @@ export class Game {
         }
       }
     }
+    this.spawnUniques();
     if (lv.boss) {
       for (const id of ['knight', 'shade', 'knight']) {
         const spot = this.freeNear(lv.boss.x - 4, lv.boss.y, 5);
@@ -273,17 +278,32 @@ export class Game {
     const wd = w && this.idef(w), ad = a && this.idef(a), cd = c && this.idef(c);
     const fury = b.fury && p.hp < p.maxHp * 0.4 ? b.fury : 0;
     const lit = p.lanternOn && p.oil > 0;
+    // Bonus fields any worn item may carry (charms and relics): light, stealth,
+    // dmgBonus, regen (a multiplier), oilSave, plus the relic flags below.
+    const defs = [wd, ad, cd].filter(Boolean);
+    const sum = (k) => defs.reduce((n, d) => n + (d[k] || 0), 0);
+    const has = (k) => defs.find((d) => d[k]);
+    const moss = has('mossRegen'), lv = this.level;
+    const onMoss = !!moss && !!lv && !!lv.lit[idx(lv, p.x, p.y)];
     return {
       dice: wd ? wd.dmg : '1d3',
-      dmgBonus: b.dmg + (w ? w.ench : 0) + (cd?.dmgBonus || 0) + fury,
+      dmgBonus: b.dmg + (w ? w.ench : 0) + sum('dmgBonus') + fury,
       acc: 60 + (wd?.acc || 0) + b.acc + (w ? w.ench * 3 : 0),
       dodge: 10 + (ad?.dodge || 0) + b.dodge + (cd?.dodge || 0),
       ac: (ad?.ac || 0) + (a ? a.ench : 0) + b.ac + (cd?.ac || 0),
-      light: lit ? 5 + b.light + (cd?.light || 0) : 1.5,
+      light: lit ? 5 + b.light + sum('light') : 1.5,
       crit: 0.05 + b.crit,
-      stealth: b.stealth + (cd?.stealth || 0),
-      regen: (1 + b.regen * 0.6) * (cd?.regen || 1),
+      stealth: b.stealth + sum('stealth'),
+      regen: (1 + b.regen * 0.6) * defs.reduce((n, d) => n * (d.regen || 1), 1) * (onMoss ? moss.mossRegen : 1),
       fury: !!fury,
+      oilSave: Math.min(0.8, b.oilSave + sum('oilSave')),
+      // Relic flags (see MODDING.md).
+      doorLight: lit && !!has('doorLight'),
+      unseen: !lit && !!has('shroud'),
+      deflect: Math.min(0.9, sum('deflect')),
+      oilHeal: sum('oilHeal'),
+      poisonImmune: !!has('poisonImmune'),
+      onMoss,
     };
   }
 
@@ -336,8 +356,10 @@ export class Game {
     const n = lv.w * lv.h;
     this.los = new Uint8Array(n);
     this.vis = new Uint8Array(n);
-    const light = this.stats().light;
-    computeFov(p.x, p.y, 22, (x, y) => !inside(lv, x, y) || !transparent(lv.tiles[idx(lv, x, y)]), (x, y) => {
+    const st = this.stats(), light = st.light;
+    // A doorLight relic lets the lantern's light (and so your sight) pass closed doors within its radius.
+    const opaque = (x, y) => !inside(lv, x, y) || (!transparent(lv.tiles[idx(lv, x, y)]) && !(st.doorLight && lv.tiles[idx(lv, x, y)] === T.DOOR && edist(x, y, p.x, p.y) <= light));
+    computeFov(p.x, p.y, 22, opaque, (x, y) => {
       if (!inside(lv, x, y)) return;
       const i = idx(lv, x, y);
       this.los[i] = 1;
@@ -356,8 +378,8 @@ export class Game {
       if (m.disguised) continue;
       if (!this.seenMonsters.has(m.id)) {
         const d = this.mdef(m);
-        if (this.s.turn - (m.lastSeen ?? -99) > 8) {
-          this.msg(`You see ${d.boss ? d.name : 'a ' + d.name}${m.asleep ? ' (asleep)' : ''}.`, m.asleep ? 'info' : 'warn');
+        if (this.announceUnique(m)) { /* first sight of a unique: its arrival message */ } else if (this.s.turn - (m.lastSeen ?? -99) > 8) {
+          this.msg(`You see ${d.boss || d.unique ? d.name : 'a ' + d.name}${m.asleep ? ' (asleep)' : ''}.`, m.asleep ? 'info' : 'warn');
           if (!m.asleep) this.interrupt = 'monster';
         }
       }
@@ -377,7 +399,7 @@ export class Game {
   name(a, cap = false) {
     if (a === this.player) return cap ? 'You' : 'you';
     const d = this.mdef(a);
-    const s = d.boss ? d.name : 'the ' + d.name;
+    const s = d.boss || d.unique ? d.name : 'the ' + d.name;
     return cap ? s[0].toUpperCase() + s.slice(1) : s;
   }
 
@@ -394,12 +416,14 @@ export class Game {
     if (many) base = pluralName(base);
     if (it.ench) base += ` ${it.ench > 0 ? '+' : ''}${it.ench}`;
     if (d.kind === 'wand' && known) base += ` (${it.charges ?? 0})`;
+    if (d.label) { const l = d.label(this, it); if (l) base += ` ${l}`; }
     return many ? `${it.qty} ${base}` : base;
   }
   // "a dagger", "an amber potion", "3 flasks of oil", "the Dawnstone".
   aName(it) {
     const n = this.itemName(it);
     if (/^(\d|the )/i.test(n)) return n;
+    if (this.idef(it).relic) return 'the ' + n;
     return (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n;
   }
   itemColour(it) {
@@ -461,13 +485,15 @@ export class Game {
     // Lantern
     if (p.lanternOn && p.oil > 0) {
       const before = p.oil;
-      p.oil = Math.max(0, p.oil - (1 - p.bonus.oilSave));
+      p.oil = Math.max(0, p.oil - (1 - st.oilSave));
+      if (st.oilHeal) this.oilToHealth(before - p.oil);
       if (before > 200 && p.oil <= 200) { this.msg('Your lantern is running low on oil.', 'warn'); this.interrupt = 'oil'; }
       if (before > 60 && p.oil <= 60) { this.msg('Your lantern flickers. It is nearly empty!', 'bad'); this.interrupt = 'oil'; }
       if (p.oil <= 0) { this.msg('Your lantern gutters out. Darkness closes in.', 'bad'); this.interrupt = 'oil'; }
     }
     this.tickStatus(p);
     if (this.s.over) return;
+    this.gearHook('onTurn');
     this.maybeWander();
     // Regeneration
     if (!p.status.poison && p.hp < p.maxHp) {
@@ -513,9 +539,12 @@ export class Game {
     }
   }
 
+  // Returns false if the status could not take hold.
   addStatus(a, k, turns) {
+    if (a === this.player && k === 'poison' && this.stats().poisonImmune) return false;
     a.status[k] = Math.max(a.status[k] || 0, turns);
     if (a === this.player) this.interrupt = 'status';
+    return true;
   }
 
   heal(a, n) {
@@ -552,14 +581,16 @@ export class Game {
     if (dmg > 0 && def === this.player && def.hp > 0 && att !== this.player) {
       const md = this.mdef(att);
       if (md.onHit && rng.chance(md.onHit.chance ?? 1)) {
-        this.addStatus(def, md.onHit.status, md.onHit.turns);
-        if (md.onHit.status === 'poison') this.msg('You are poisoned!', 'bad');
+        if (this.addStatus(def, md.onHit.status, md.onHit.turns) && md.onHit.status === 'poison') this.msg('You are poisoned!', 'bad');
       }
       if (md.drainOil && def.oil > 0) {
+        const before = def.oil;
         def.oil = Math.max(0, def.oil - md.drainOil);
         this.msg(`${this.name(att, true)} drinks the flame from your lantern!`, 'bad');
         this.fx.push({ t: 'drain', x: def.x, y: def.y });
+        this.oilToHealth(before - def.oil, 8);
       }
+      if (md.onHitPlayer) md.onHitPlayer(this, att, dmg);
     }
   }
 
@@ -590,6 +621,7 @@ export class Game {
           this.msg(`${this.name(target, true)} splits in two!`, 'warn');
         }
       }
+      if (d.phases && target.hp > 0) this.checkPhases(target);
     }
     if (target.hp <= 0) this.die(target, source, kind);
   }
@@ -608,12 +640,14 @@ export class Game {
     const d = this.mdef(a);
     this.fx.push({ t: 'death', x: a.x, y: a.y, colour: d.colour });
     const byPlayer = source === this.player || kind === 'fire' || kind === 'lightning' || kind === 'burning';
-    this.msg(`${this.name(a, true)} ${d.boss ? 'falls, and the hall shudders' : 'dies'}.`, d.boss ? 'story' : 'kill');
+    this.msg(`${this.name(a, true)} ${d.dies || (d.boss ? 'falls, and the hall shudders' : 'dies')}.`, d.boss || d.unique ? 'story' : 'kill');
+    if (d.unique) this.legend().slain[a.type] = this.s.depth;
+    if (d.onDeath) d.onDeath(this, a, source);
     if (d.carries) this.s.items.push(this.makeItem(d.carries, { x: a.x, y: a.y }));
     else if (d.drops && this.rng.chance(d.drops.chance ?? 1)) {
       const it = this.reg.item[this.rng.pick(d.drops.items)];
       if (it) this.s.items.push(this.makeItem(it.id, { x: a.x, y: a.y, ...this.rollItemExtras(it) }));
-    } else if (this.rng.chance(0.08)) {
+    } else if (!d.noLoot && this.rng.chance(0.08)) {
       const loot = this.reg.items.filter((x) => x.freq > 0 && x.kind !== 'gold');
       const it = this.rng.weighted(loot, (x) => x.freq);
       if (it) this.s.items.push(this.makeItem(it.id, { x: a.x, y: a.y, ...this.rollItemExtras(it) }));
@@ -622,6 +656,7 @@ export class Game {
       this.s.stats.kills[a.type] = (this.s.stats.kills[a.type] || 0) + 1;
       this.gainXp(d.xp);
       if (this.player.bonus.onKill) this.heal(this.player, this.player.bonus.onKill);
+      this.gearHook('onKill', a);
     }
     this.emit('kill', a, source);
   }
@@ -699,6 +734,7 @@ export class Game {
       if (inLos && dd <= 8) {
         let chance = 0.1 / (1 + st.stealth);
         if (!(p.lanternOn && p.oil > 0)) chance *= dd > 2 ? 0.2 : 0.6;
+        if (st.unseen) chance *= 0.5;
         if (dd <= 2) chance *= 2;
         if (rng.chance(chance)) { m.asleep = false; m.hunting = true; m.target = { x: p.x, y: p.y }; }
       }
@@ -706,11 +742,14 @@ export class Game {
     }
 
     const notice = st.light > 2 ? 13 : 4;
-    const seesPlayer = inLos && dd <= notice && !p.status.invisible;
+    // A shroud relic hides you completely while your lantern is dark, unless you are adjacent.
+    const seesPlayer = inLos && dd <= notice && !p.status.invisible && !(st.unseen && dd > 1);
     if (seesPlayer) { m.hunting = true; m.target = { x: p.x, y: p.y }; m.lost = 0; }
     else if (m.hunting && ++m.lost > 25) { m.hunting = false; m.target = null; }
 
     if (m.status.confused || (d.erratic && rng.chance(d.erratic))) { this.randomStep(m); return; }
+    // Special behaviour (uniques, the Warden): act(game, m, info) returns true when it used the turn.
+    if (d.act && d.act(this, m, { dd, seesPlayer, inLos }) === true) return;
 
     if (d.summon && m.hunting && seesPlayer && m.summoned < d.summon.max && rng.chance(d.summon.chance)) {
       const spot = this.freeNear(m.x, m.y, 2);
@@ -723,7 +762,7 @@ export class Game {
       }
     }
 
-    const fleeing = m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee);
+    const fleeing = (m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee)) && !m.status.rallied;
     if (fleeing && m.hunting) {
       if (this.stepAway(m)) return;
       if (dd === 1) this.attack(m, p);
@@ -751,6 +790,7 @@ export class Game {
 
   shoot(m, target, r) {
     this.fx.push({ t: 'proj', from: [m.x, m.y], to: [target.x, target.y], glyph: r.glyph, colour: r.colour });
+    if (target === this.player && this.rng.chance(this.stats().deflect)) { this.deflectShot(m, r); return; }
     const visible = this.canSee(m);
     const who = visible ? this.name(m, true) : 'Something';
     const chance = Math.max(0.15, Math.min(0.9, 0.3 + (this.mdef(m).acc - this.combatOf(target).dodge) / 100));
@@ -881,6 +921,7 @@ export class Game {
         this.s.items.splice(this.s.items.indexOf(it), 1);
         this.s.won = true; this.s.over = true;
         this.msg('You lift the Dawnstone. Warm light fills the Undercroft for the first time in an age.', 'story');
+        this.dawn();
         this.fx.push({ t: 'win', x: p.x, y: p.y });
         this.emit('win');
         return;
@@ -893,6 +934,7 @@ export class Game {
       this.s.items.splice(this.s.items.indexOf(it), 1);
       this.msg(`You pick up ${this.aName(it)}.`, 'loot');
       this.fx.push({ t: 'pickup', x: p.x, y: p.y, colour: this.itemColour(it) });
+      if (d.relic) this.foundRelic(it);
       this.emit('pickup', it);
     }
   }
@@ -927,12 +969,12 @@ export class Game {
     if (!d.use) { this.msg(`You can't use ${this.itemName(it, false)}.`, 'dim'); return false; }
     return this.act(() => {
       const wasKnown = this.isKnown(it);
-      const r = d.use(this);
+      const r = d.use(this, it);
       if (r === false) return false;
       if (!wasKnown) { this.identify(d.id); this.msg(`It was a ${d.name}.`, 'info'); }
       if (d.kind === 'potion') this.s.stats.potions++;
       if (d.kind === 'scroll') this.s.stats.scrolls++;
-      this.consume(it);
+      if (!d.keep) this.consume(it);
       return true;
     });
   }
@@ -1080,7 +1122,9 @@ export class Game {
       this.s.stats.zaps = (this.s.stats.zaps || 0) + 1;
       this.msg(`You zap ${known ? 'your ' + d.name : 'the ' + this.itemName(it, false)}.`, 'info');
       this.zapFx(d, z);
-      const seen = d.zap(this, z) !== false;
+      const shape = d.shape || 'bolt';
+      const reflected = (shape === 'bolt' || shape === 'ball') && z.target && this.mdef(z.target).reflect;
+      const seen = reflected ? this.reflectZap(d, z) : d.zap(this, z) !== false;
       if (!known) {
         if (seen) { this.identify(d.id); this.msg(`It is a ${d.name}! ${it.charges} charge${it.charges === 1 ? '' : 's'} left.`, 'info'); }
         else this.msg('Nothing obvious happens.', 'dim');
@@ -1454,16 +1498,20 @@ export class Game {
     if (d.ranged?.status) traits.push(`${d.ranged.status === 'slow' ? 'slowing' : d.ranged.status} hexes`);
     if (d.regen) traits.push('regenerates');
     if (d.armour >= 4) traits.push('heavily armoured');
-    let state = m.asleep ? 'asleep' : m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee) ? 'fleeing' : m.status.confused ? 'confused' : m.hunting ? 'hunting you' : 'wandering';
+    if (d.reflect) traits.push('reflects bolts');
+    if (d.traits) traits.push(...d.traits);
+    if (d.unique) traits.unshift('unique');
+    let state = m.asleep ? 'asleep' : m.status.rallied ? 'rallied' : m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee) ? 'fleeing' : m.status.confused ? 'confused' : m.hunting ? 'hunting you' : 'wandering';
     if (m.status.slow) state += ', slowed';
-    return { name: d.name, glyph: d.glyph, colour: d.colour, hp: m.hp, maxHp: m.maxHp, dmg: `${lo}-${hi}`, armour: d.armour, traits, state, desc: d.desc, hit: Math.round(this.hitChance(this.player, m) * 100), boss: !!d.boss };
+    return { name: d.name, glyph: d.glyph, colour: d.colour, hp: m.hp, maxHp: m.maxHp, dmg: `${lo}-${hi}`, armour: d.armour, traits, state, desc: d.desc, hit: Math.round(this.hitChance(this.player, m) * 100), boss: !!d.boss, unique: !!d.unique };
   }
 
   summary() {
     const s = this.s, p = this.player;
     const kills = Object.values(s.stats.kills).reduce((a, b) => a + b, 0);
     const score = s.stats.gold + s.stats.deepest * 100 + p.xp * 2 + (s.won ? 3000 : 0);
-    return { seed: s.seed, kit: s.kit || 'wanderer', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now() };
+    const L = this.legend();
+    return { uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now() };
   }
 }
 
@@ -1501,6 +1549,7 @@ export function buildRegistry(base, mods = []) {
   for (const mod of mods) {
     try { mod.setup(api); reg.modNames.push(mod.name); } catch (e) { console.error('Mod failed:', mod.name, e); }
   }
+  for (const d of reg.monsters) if (d.unique) d.freq = 0; // uniques only arrive through spawnUniques
   reg.monster = Object.fromEntries(reg.monsters.map((d) => [d.id, d]));
   reg.item = Object.fromEntries(reg.items.map((d) => [d.id, d]));
   reg.room = Object.fromEntries(reg.rooms.map((d) => [d.id, d]));
@@ -1508,3 +1557,6 @@ export function buildRegistry(base, mods = []) {
   reg.boon = Object.fromEntries(reg.boons.map((d) => [d.id, d]));
   return reg;
 }
+
+// Uniques, relics and boss phases (src/legends.js).
+Object.assign(Game.prototype, legendMethods);

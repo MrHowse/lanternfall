@@ -47,6 +47,8 @@ export const ROOMS = [
       }
       for (let i = 0; i < 2; i++) g.placeIn(r, 'gold', { qty: 20 + depth * g.rng.int(6, 12) });
       if (g.rng.chance(0.5)) g.placeIn(r, 'oil', {});
+      // Now and then, a relic (one not yet found this run).
+      if (g.rng.chance(0.22)) { const relic = g.rollRelic(depth); if (relic) g.placeIn(r, relic); }
     },
   },
   {
