@@ -17,6 +17,8 @@ export const WATER = {
   spoil: 0.1, // chance a flask of oil slips away, each canal step
   float: 3, // turns a dropped or thrown oil flask bobs before it sinks
   splash: NOISE.water, // how far your splash carries when you go in
+  lurkers: [1, 2], // swimmers already in the water on a new canal level
+  lurkFar: 12, // and at least this far (walking) from where you arrive
 };
 
 const MSG = {
@@ -157,6 +159,7 @@ export const waterwaysMethods = {
     const p = this.player, lv = this.level;
     if (p.swim && !this.inCanal()) { const was = p.swim; delete p.swim; if (was.dial > 0 && this.carried() && p.oil > 0 && !(p.dial > 0)) this.setDialRaw(was.dial); }
     if (info?.revisit || !lv) return;
+    if (lv.canals && !lv.lurked) this.addLurkers();
     for (const c of lv.caches || []) {
       if (c.stocked) continue;
       c.stocked = true;
@@ -171,6 +174,21 @@ export const waterwaysMethods = {
       const m = this.s.monsters.find((q) => q.hp > 0 && this.mdef(q).id === 'hollowglass');
       const at = m && this.freeNear(lv.apse.x, lv.apse.y, 3, m);
       if (m && at) { m.x = at.x; m.y = at.y; }
+    }
+  },
+  // Something already down in the water: a swimmer or two from this depth, mostly asleep.
+  addLurkers() {
+    const lv = this.level, depth = this.s.depth, rng = this.rng;
+    lv.lurked = true;
+    const pool = this.reg.monsters.filter((d) => d.swim && d.freq > 0 && !d.unique && depth >= d.depth[0] && depth <= d.depth[1]);
+    if (!pool.length) return;
+    const from = distanceMap(lv, lv.start.x, lv.start.y);
+    const cells = [];
+    for (let i = 0; i < lv.tiles.length; i++) if (lv.tiles[i] === T.CANAL && from[i] >= WATER.lurkFar) cells.push(i);
+    for (let k = rng.int(WATER.lurkers[0], WATER.lurkers[1]); k > 0 && cells.length; k--) {
+      const d = rng.weighted(pool, (q) => q.freq), i = cells[rng.int(0, cells.length - 1)];
+      const x = i % lv.w, y = (i / lv.w) | 0;
+      if (d && !this.monsterAt(x, y)) this.spawn(d.id, x, y, { asleep: rng.chance(d.sleep ?? 0.6) });
     }
   },
   // A free spot on the island round (x, y): dry land, no item yet.
@@ -242,16 +260,27 @@ export function wetThrown(base, kind) {
   };
 }
 
-// The water guard round the dial: in a canal, the lantern stays shuttered.
-// Wraps whatever setDial is on the prototype when it is called (src/game.js).
-export function guardDial(proto) {
-  const base = proto.setDial;
+// The water guards, installed once on the Game prototype (src/game.js). Each
+// wraps whatever method is there when it is installed, so others can wrap too.
+//  - setDial: in a canal, the lantern stays shuttered.
+//  - pathTo (auto-explore and travel): take a dry way if there is one, and only
+//    swim when there is no other way (or you are already in the water).
+export function guardWater(proto) {
+  const baseDial = proto.setDial;
   proto.setDial = function setDialInWater(n, quiet = false) {
     if (n > 0 && !this._dialPass && this.level && this.player && !this.player.lantern && this.inCanal()) {
       if (!quiet) this.msg(MSG.noOpen, 'dim');
       return false;
     }
-    return base.call(this, n, quiet);
+    return baseDial.call(this, n, quiet);
+  };
+  const basePath = proto.pathTo;
+  proto.pathTo = function pathToDryFirst(...args) {
+    if (this.avoidWater || !this.level?.canals || this.inCanal()) return basePath.apply(this, args);
+    this.avoidWater = true;
+    let path;
+    try { path = basePath.apply(this, args); } finally { this.avoidWater = false; }
+    return path || basePath.apply(this, args);
   };
 }
 

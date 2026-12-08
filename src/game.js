@@ -15,7 +15,7 @@ import { archeryMethods, AMMO_NAMES } from './archery.js';
 import { bountyMethods } from './bounties.js';
 import { lanternMethods, NOISE, AMBUSH_MULT } from './lantern.js';
 import { flameMethods } from './flame.js';
-import { waterwaysMethods, guardDial } from './waterways.js';
+import { waterwaysMethods, guardWater } from './waterways.js';
 import { SHOPS, START_GOLD, TOWN_NAME } from './data/shops.js';
 import PACKS from './packs/index.js';
 import { districtMethods } from './districts.js';
@@ -1935,5 +1935,5 @@ Object.assign(Game.prototype, bestiaryMethods, archeryMethods, bountyMethods);
 Object.assign(Game.prototype, districtMethods);
 // The Line of the Flame and gutterlights (src/flame.js).
 Object.assign(Game.prototype, flameMethods);
-// Swimming the canals of Bellwater (src/waterways.js); the dial stays shut in the water.
-Object.assign(Game.prototype, waterwaysMethods); guardDial(Game.prototype);
+// Swimming the canals of Bellwater (src/waterways.js): the dial stays shut in the water, auto-explore keeps dry.
+Object.assign(Game.prototype, waterwaysMethods); guardWater(Game.prototype);
