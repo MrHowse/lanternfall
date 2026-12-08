@@ -94,4 +94,4 @@ export const MONSTER_TELLS = {
 export const DRAKE_RANGED_KEEP = 0.5;
 
 // Damage numbers coloured by kind (the renderer reads this).
-export const DMG_COLOURS = { fire: '#ff8a3a', burning: '#ff8a3a', poison: '#8fdc5a', cold: '#8ad8ff', shove: '#b0b0b0', light: '#fff0a0' };
+export const DMG_COLOURS = { fire: '#ff8a3a', burning: '#ff8a3a', scald: '#ff8a3a', poison: '#8fdc5a', cold: '#8ad8ff', shove: '#b0b0b0', light: '#fff0a0' };
