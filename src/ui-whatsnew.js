@@ -35,7 +35,7 @@ export const WHATS_NEW = [
   { id: 'lore', title: 'What you learn the hard way, you keep.', text: 'Tells, temperaments and tricks go into the Lore of Ruin (<kbd>c</kbd>, then <kbd>→</kbd>), from one night to the next.' },
 ];
 
-// The lines the card shows in this build (pure; tested in tools/test-whatsnew.mjs).
+// The lines the card shows in this build (pure; tested in tools/test-tools.mjs).
 export function whatsNewLines(list = WHATS_NEW, n = WHATS_NEW_SHOWN) {
   const out = [];
   for (const b of list) {
