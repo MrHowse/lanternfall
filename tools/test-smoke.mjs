@@ -9,7 +9,7 @@
 // 50 steps are played again; both must agree turn by turn (turn, place, health,
 // oil, the monsters and the random number generator).
 //
-//   node tools/test-smoke.mjs [runs]      (default 30)
+//   node tools/test-smoke.mjs [runs] [first]   (default 30 runs from smoke-0)
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { TILE } from '../src/tiles.js';
@@ -17,6 +17,7 @@ import { Rng, hashSeed } from '../src/rng.js';
 import { makeRegistry, botBuild, Bot } from './sim.mjs';
 
 const RUNS = Number(process.argv[2] || 30);
+const FROM = Number(process.argv[3] || 0); // first run's number (to re-run one: node tools/test-smoke.mjs 1 32)
 const STEPS = 80; // bot steps per run, not counting the replays
 const CHECKS = 5; // save/load checks per run
 const REPLAY = 50; // bot steps compared after each save/load
@@ -66,7 +67,7 @@ function step(g, bot, where) {
 
 let checks = 0, turns = 0;
 const failures = [];
-for (let r = 0; r < RUNS; r++) {
+for (let r = FROM; r < FROM + RUNS; r++) {
   const seed = `smoke-${r}`;
   const calling = callings[r % callings.length];
   const depth = 1 + ((r * 7) % 15); // 1, 8, 15, 7, 14, ... every depth over the runs

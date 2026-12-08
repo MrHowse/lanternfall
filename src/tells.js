@@ -267,6 +267,7 @@ export const tellMethods = {
     for (const [x, y] of cells) {
       const i = idx(lv, x, y);
       if (!CAGEABLE.has(lv.tiles[i]) || (x === p.x && y === p.y) || this.monsterAt(x, y)) continue;
+      if (this.s.items.some((it) => it.x === x && it.y === y)) continue; // w5-polish: never bury an item in a pillar (test-smoke, seed smoke-32)
       if (lv.stairs && lv.stairs.x === x && lv.stairs.y === y) continue;
       cage.cells.push([i, lv.tiles[i]]);
       lv.tiles[i] = T.PILLAR;
