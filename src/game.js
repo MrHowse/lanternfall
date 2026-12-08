@@ -1976,3 +1976,6 @@ Object.assign(Game.prototype, tellMethods);
 Object.assign(Game.prototype, loreMethods);
 // Swimming the canals of Bellwater (src/waterways.js): the dial stays shut in the water, auto-explore keeps dry.
 Object.assign(Game.prototype, waterwaysMethods); guardWater(Game.prototype);
+// City lamps, the lamp line and the Warden who remembers (src/lamps.js).
+import { lampMethods, guardLamps } from './lamps.js';
+Object.assign(Game.prototype, lampMethods); guardLamps(Game.prototype);

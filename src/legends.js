@@ -91,6 +91,7 @@ export const legendMethods = {
   // ---------- light ----------
   // Snuff every glowing tile on the level.
   darkenLevel() {
+    if (this.wardenDarken?.()) return; // w3-lamps: starved by the city's lamps, or pools round the pillars
     const lit = this.level.lit;
     for (let i = 0; i < lit.length; i++) lit[i] = 0;
   },

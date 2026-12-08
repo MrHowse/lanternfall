@@ -1,0 +1,49 @@
+// The Warden remembers: each calling that beat it teaches it one thing. When a
+// run is won, the winner's calling goes into chron.wardenMemory (three at most,
+// the oldest forgotten first). When the Warden wakes in its hall, it applies one
+// adaptation for each calling it remembers. The engine side is src/lamps.js.
+//
+// An adaptation: { line, who, apply(game, warden) }
+//   line   what it has learnt, shown on entering the hall ('It remembers a lamplighter')
+//   who    a short name for the Warden's tooltip ('a lamplighter')
+//   apply  runs once when the Warden is placed. It may change m.maxHp/m.hp, or set
+//          flags on m.memory that src/lamps.js acts on (see below).
+// Callings with no entry here (mods' callings, say) get DEFAULT_ADAPT.
+//
+// Flags src/lamps.js knows: m.memory.drainOil (oil its moss-drain also takes),
+// m.memory.armour (added to its armour), m.memory.firstStrike (it strikes first
+// when you step next to it), m.memory.shrugPotion (ignores the first thrown potion
+// of each phase), m.memory.seesDark (your shutter does not hide you from it),
+// m.memory.callShades (shades it calls, at half health, when its second phase
+// begins), m.memory.fireproof (no fire hurts it in its first phase).
+
+export const WARDEN_MEMORY_MAX = 3;
+export const WANDERER_HP = 15;
+export const LAMPLIGHTER_DRAIN = 150;
+export const SELLSWORD_ARMOUR = 2;
+export const VETERAN_SHADES = 2;
+export const DEFAULT_HP_MULT = 0.1;
+
+const addHp = (m, n) => { n = Math.round(n); m.maxHp += n; m.hp += n; };
+
+export const WARDEN_ADAPT = {
+  wanderer: { line: 'It has learnt patience', who: 'a wanderer', apply(g, m) { addHp(m, WANDERER_HP); } },
+  lamplighter: { line: 'It remembers a lamplighter', who: 'a lamplighter', apply(g, m) { m.memory.drainOil = LAMPLIGHTER_DRAIN; } },
+  sellsword: { line: 'It remembers a sellsword', who: 'a sellsword', apply(g, m) { m.memory.armour = SELLSWORD_ARMOUR; m.memory.firstStrike = true; } },
+  alchemist: { line: 'It remembers an alchemist', who: 'an alchemist', apply(g, m) { m.memory.shrugPotion = true; } },
+  shade: { line: 'It has learnt to see without light', who: 'a night walker', apply(g, m) { m.memory.seesDark = true; } },
+  veteran: { line: 'It remembers a veteran', who: 'a veteran', apply(g, m) { m.memory.callShades = VETERAN_SHADES; } },
+  sapper: { line: 'It remembers a sapper', who: 'a sapper', apply(g, m) { m.memory.fireproof = true; } },
+};
+
+export const DEFAULT_ADAPT = {
+  line: (name) => `It remembers ${name}`,
+  who: (name) => name,
+  apply(g, m) { addHp(m, m.maxHp * DEFAULT_HP_MULT); },
+};
+
+// How the Warden greets you, before the first thing it remembers.
+export const HALL_GREETING = 'The Warden turns its empty face towards your lantern.';
+
+// The Chronicle side: what the Night card says when the Warden learns a calling.
+export const learnLine = (calling) => `The Warden will remember ${WARDEN_ADAPT[calling]?.who || `the ${calling}`}.`;
