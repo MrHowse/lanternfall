@@ -1170,12 +1170,12 @@ export class Game {
       if (m) { this.attack(p, m); return true; }
       const t = tileAt(this.level, x, y);
       if (t === T.DOOR) { this.level.tiles[idx(this.level, x, y)] = T.OPEN; this.fx.push({ t: 'door', x, y }); this.noise(x, y, NOISE.door, 'door'); return true; }
-      if (!this.walkableAt(x, y)) { if (!p.status.confused) return false; this.msg('You stumble into the wall.', 'dim'); return true; }
+      if (!this.walkableAt(x, y)) { if (!p.status.confused) { this.umbralBump?.(x, y); return false; } this.msg('You stumble into the wall.', 'dim'); return true; } // w2-umbral: say why
       // A trap you can see: the first move into it only warns (no turn used).
       const i = idx(this.level, x, y);
       if (trapKind(t) && !stumbled && this.s.trapWarn !== i) {
         this.s.trapWarn = i;
-        this.msg(`There is a ${TILE[t].name} there. Move into it again to step on it.`, 'warn');
+        this.msg(TILE[t].warn || `There is a ${TILE[t].name} there. Move into it again to step on it.`, 'warn'); // w2-umbral: a tile's own warning
         this.interrupt = 'trap';
         return false;
       }

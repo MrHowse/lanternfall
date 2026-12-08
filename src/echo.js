@@ -77,6 +77,7 @@ export const echoMethods = {
     if (!this.level || s.over) return false;
     if (s.depth === 0) { this.msg('You rap on the lantern. In town, all it brings is a few curious looks.', 'dim'); return false; }
     if (p.noLantern) { this.msg('You have no lantern to knock on. Your knuckles on the wall don’t carry.', 'dim'); return false; }
+    if (p.lantern) { this.msg('Your lantern is over there. Knocking on the wall doesn’t carry.', 'dim'); return false; }
     return this.act(() => {
       const lv = this.level, reach = this.knockReach();
       const field = this.echoField(p.x, p.y, reach.r);

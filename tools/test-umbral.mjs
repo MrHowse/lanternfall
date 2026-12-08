@@ -172,7 +172,7 @@ test('a chasm asks first; the second step drops you before anything else moves',
   const rat = quietMonster(g, 'rat', CHASM_X0 - 3, BRIDGE_Y + 2);
   const t0 = g.s.turn;
   assert.equal(g.move(1, 0), false, 'the first step only warns');
-  assert.ok(/chasm/.test(g.s.log[g.s.log.length - 1].text));
+  assert.match(g.s.log[g.s.log.length - 1].text, /drop to the next depth\. Move into it again to jump\./, 'its own confirm line');
   assert.equal(g.s.depth, 4);
   const rx = rat.x;
   assert.ok(g.move(1, 0));
@@ -192,15 +192,75 @@ test('auto-explore and travel never plan through a chasm', () => {
   assert.equal(g.walkableAt(CHASM_X0, BRIDGE_Y + 2), true, 'the one next to you is (it asks first)');
 });
 
-test('the Dawnstone will not fall: you are pushed back to solid ground', () => {
+test('the Dawnstone will not fall: the chasm refuses the step, and no turn passes', () => {
   const g = arena('stone'), p = g.player;
   place(g, CHASM_X0 - 1, BRIDGE_Y + 2);
   p.inv.push(g.makeItem('dawnstone'));
-  g.move(1, 0); g.move(1, 0);
+  const ogre = quietMonster(g, 'rat', CHASM_X0 - 3, BRIDGE_Y + 2);
+  ogre.hunting = true;
+  p.hp = 10;
+  const t0 = g.s.turn, ox = ogre.x, oy = ogre.y;
+  for (let k = 0; k < 40; k++) { g.move(1, 0); g.move(1, 0); }
   assert.equal(g.s.depth, 4, 'still here');
-  assert.equal(g.level.tiles[idx(g.level, p.x, p.y)], T.FLOOR, 'back on the floor');
-  assert.equal(p.x, CHASM_X0 - 1);
-  assert.ok(g.s.log.some((e) => /The stone will not go down again\. It holds you up\./.test(e.text)));
+  assert.equal(p.x, CHASM_X0 - 1, 'never stepped in');
+  assert.equal(g.s.turn, t0, 'no free turns: nothing passed at all');
+  assert.equal(p.hp, 10, 'and no free healing');
+  assert.deepEqual([ogre.x, ogre.y], [ox, oy]);
+  assert.ok(g.s.log.some((e) => /The stone will not go down again/.test(e.text)));
+  // If a fall is forced anyway (a bridge going), you are pushed back.
+  assert.equal(g.fallTo(p, 'bridge'), false);
+  assert.ok(g.s.log.some((e) => /It holds you up\./.test(e.text)));
+});
+
+test('no falling past depth 14: a chasm there is a step you can’t take, for no time', () => {
+  const g = arena('shallow', 14), p = g.player;
+  place(g, CHASM_X0 - 1, BRIDGE_Y + 2);
+  const t0 = g.s.turn;
+  for (let k = 0; k < 6; k++) g.move(1, 0);
+  assert.equal(g.s.depth, 14);
+  assert.equal(g.s.turn, t0);
+  assert.equal(g.umbralStepCost(100, p, CHASM_X0, BRIDGE_Y + 2), 100, 'no zero-cost step where the fall is refused');
+});
+
+test('walking into a lit bridge says why, and costs nothing', () => {
+  const g = arena('bump'), p = g.player;
+  place(g, CHASM_X0 - 1, BRIDGE_Y);
+  const t0 = g.s.turn, n = g.s.log.length;
+  assert.equal(g.move(1, 0), false);
+  assert.equal(g.s.turn, t0);
+  assert.match(g.s.log.slice(n).map((e) => e.text).join(' '), /nothing to stand on|no bridge/);
+});
+
+test('light that arrives by your step takes a monster off a bridge before it can move', () => {
+  const g = arena('reach'), p = g.player;
+  g.setDial(0, true);
+  place(g, 24, BRIDGE_Y);
+  const ogre = quietMonster(g, 'ogre', CHASM_X0, BRIDGE_Y);
+  ogre.hunting = true; ogre.energy = 100;
+  g.setDial(2, true); // radius 5: (30, 19) is 6 away, still dark
+  assert.equal(g.isLitAt(CHASM_X0, BRIDGE_Y), false, 'dark before the step');
+  assert.ok(g.level.tiles[idx(g.level, ogre.x, ogre.y)] === T.UMBRAL_BRIDGE && ogre.hp > 0);
+  g.move(1, 0);
+  assert.ok(ogre.hp <= 0 || !g.s.monsters.includes(ogre), 'it fell as soon as your light found it');
+  assert.equal(g.s.pendingFalls[5].filter((f) => f.type === 'ogre').length, 1);
+});
+
+test('gloamed: your own tile counts as unlit', () => {
+  const g = arena('gloamtile'), p = g.player;
+  assert.equal(g.unlitAt(p.x, p.y), false, 'lantern open: lit');
+  g.drinkGloam();
+  assert.equal(g.unlitAt(p.x, p.y), true, 'gloamed: light slides off you');
+  assert.equal(g.unlitAt(p.x + 1, p.y), false, 'the tile next to you is still lit');
+});
+
+test('the umbral walkable filter names its tiles, so ordinary levels keep the fast path', () => {
+  const g = arena('fast'), lv = g.level;
+  const only = g.walkTiles();
+  assert.ok(only, 'every walkable filter declares its tiles');
+  assert.deepEqual([21, 22, 23, 24].map((t) => only[t]), [1, 1, 1, 1]);
+  assert.ok(g.passable(), 'a level with umbral ground needs the filter');
+  for (let i = 0; i < lv.tiles.length; i++) if (only[lv.tiles[i]]) lv.tiles[i] = T.FLOOR;
+  assert.equal(g.passable(), null, 'a level without it takes the fast path');
 });
 
 test('a lit arch spits you out to the tile you came from, with a bruise', () => {
@@ -283,7 +343,8 @@ test('a shard of gloamglass drinks the light round it for 10 turns', () => {
   const bx = [...Array(CHASM_X1 - CHASM_X0 + 1).keys()].map((k) => CHASM_X0 + k).find((x) => inZone(x));
   assert.ok(bx != null);
   assert.ok(g.walkableAt(bx, BRIDGE_Y), 'even with your lantern open, the bridge holds inside the shard’s dark');
-  assert.ok(g.lightSources().some((q) => q.dark), 'a negative light source');
+  assert.ok(!g.lightSources().some((q) => q.dark || q.kind === 'gloam'), 'dark zones are not light sources');
+  assert.ok(g.darkSources().length === 1, 'they are dark sources');
   // Monsters can't pick you out from far off while you stand in it.
   place(g, z.x, CHASM_X0 <= z.x && z.x <= CHASM_X1 ? BRIDGE_Y + 0 : z.y);
   const rat = quietMonster(g, 'rat', 12, BRIDGE_Y);
@@ -352,6 +413,27 @@ test('umbral rooms stock themselves: ledges, caches and gloamglass', () => {
     }
   }
   assert.ok(ledge >= 3 && cache >= 3 && gloam >= 3, `ledges ${ledge}, caches ${cache}, gloamglass ${gloam}`);
+});
+
+test('nothing starts the level inside an umbral room or on umbral ground; their loot is extra', () => {
+  let rooms = 0, inside = 0;
+  for (let s = 0; s < 30; s++) {
+    const g = new Game(reg).newRun(`evict-${s}`);
+    for (let d = 3; d <= 13; d++) {
+      g.enterLevel(d);
+      const lv = g.level;
+      for (const r of lv.specials.filter((q) => q.umbral)) {
+        rooms++;
+        for (const m of g.s.monsters) {
+          if ((m.x >= r.x && m.y >= r.y && m.x < r.x + r.w && m.y < r.y + r.h) || (r.door && r.door.x === m.x && r.door.y === m.y)) inside++;
+        }
+      }
+      for (const m of g.s.monsters) if (TILE[lv.tiles[idx(lv, m.x, m.y)]]?.umbral && !m.fellIn) inside++;
+    }
+  }
+  assert.ok(rooms > 20, `rooms ${rooms}`);
+  assert.equal(inside, 0);
+  for (const id of ['chasm_gallery', 'night_door']) assert.equal(reg.room[id].loot, 0, `${id} takes nothing from the level`);
 });
 
 test('umbral state survives a save and reload', () => {

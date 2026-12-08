@@ -145,5 +145,17 @@ test('no knocking in town, or with no lantern', () => {
   assert.equal(h.knock(), false);
 });
 
+test('no knocking with the lantern set down: no turn, and a line that says why', () => {
+  const g = corridor('setdown'), p = g.player;
+  g.setDial(2, true);
+  assert.ok(g.setLantern());
+  g.move(1, 0); g.move(1, 0);
+  const t0 = g.s.turn, n = g.s.log.length;
+  assert.equal(g.knock(), false);
+  assert.equal(g.s.turn, t0);
+  assert.match(g.s.log.slice(n).map((e) => e.text).join(' '), /Your lantern is over there/);
+  assert.ok(p.lantern);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

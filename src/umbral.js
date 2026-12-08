@@ -54,7 +54,7 @@ export const umbralMethods = {
       if (who && who !== this.player) return false;
       if (this.avoidUmbral) return false;
       const p = this.player;
-      return ok && Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) <= 1;
+      return ok && Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) <= 1 && !this.fallRefusal();
     }
     if (!ok || !TILE[t]?.umbral) return ok;
     if (!who || who === this.player) return !this.avoidUmbral && !this.umbralLitAt(x, y, this.player);
@@ -64,15 +64,15 @@ export const umbralMethods = {
   // A light map without one kind of source (for a gloamed player: without the lantern in hand).
   lightMapWithout(kind) {
     const lv = this.level, srcs = this.lightSources().filter((q) => q.kind !== kind);
-    const key = `${this.s.turn}|${this.s.depth}|${lv.version ?? 0}|${srcs.map((q) => `${q.x},${q.y},${q.r},${q.dark ? 1 : 0}`).join(';')}`;
+    const key = `${this.s.turn}|${this.s.depth}|${lv.version ?? 0}|${srcs.map((q) => `${q.x},${q.y},${q.r}`).join(';')}`;
     // (Built afresh whenever the full light map is: lightDirty() clears both.)
     this.lightMap();
     const base = this._lightCache, c = this._umbralLight;
     if (c && c.lv === lv && c.key === key && c.base === base) return c.map;
     const map = new Uint8Array(lv.w * lv.h);
     for (let i = 0; i < map.length; i++) if (lv.lit[i]) map[i] = 1;
-    for (const q of srcs) if (!q.dark) this.castLight(map, q.x, q.y, q.r);
-    for (const q of srcs) if (q.dark) this.drinkLight(map, q);
+    for (const q of srcs) this.castLight(map, q.x, q.y, q.r);
+    for (const q of this.darkSources()) this.drinkLight(map, q);
     this._umbralLight = { lv, key, map, base };
     return map;
   },
@@ -96,7 +96,7 @@ export const umbralMethods = {
   // Called at safe moments (the start of your turn, a turn of the dial, setting
   // the lantern down or picking it up): umbral tiles that light has just found
   // unweave, and whatever stood on them falls or is pushed out.
-  umbralRefresh() {
+  umbralRefresh(withPlayer = true) {
     const s = this.s, lv = this.level, p = this.player;
     if (!lv || s.over || !p) return;
     const list = this.umbralList();
@@ -127,6 +127,7 @@ export const umbralMethods = {
       }
     }
     this.itemsFall();
+    if (!withPlayer) return;
     // You.
     const t = tileAt(lv, p.x, p.y);
     if (t === T.CHASM) { this.fallTo(p, 'jump'); return; }
@@ -267,10 +268,40 @@ export const umbralMethods = {
       }
     }
     if (t === T.FUNGUS) this.squashGlowcap(p.x, p.y);
+    // Your light has moved with you: whatever stood on umbral ground it now
+    // touches goes before it can step off. (You are dealt with at turn start.)
+    this.umbralRefresh(false);
   },
   // 'stepCost': stepping into a chasm takes no time at all; you fall before anything else moves.
+  // (Only when you really will fall: a step that ends in being pushed back costs a turn.)
   umbralStepCost(cost, who, x, y) {
-    return who === this.player && tileAt(this.level, x, y) === T.CHASM ? 0 : cost;
+    return who === this.player && tileAt(this.level, x, y) === T.CHASM && !this.fallRefusal() ? 0 : cost;
+  },
+  // Why you can't fall from here, as a line to show, or null if you can.
+  fallRefusal() {
+    const d = this.s.depth;
+    if (this.carriesDawnstone()) return 'The stone will not go down again. It holds you up.';
+    if (d <= 0 || d + 1 >= HALL_DEPTH) return 'The dark below is shallow here. You scramble back out.';
+    return null;
+  },
+  // A step that umbral ground or a chasm refused (move() found it unwalkable):
+  // say why, so the bump isn't silent. Costs no turn.
+  umbralBump(x, y) {
+    const lv = this.level, p = this.player;
+    if (!lv || !inside(lv, x, y) || this.avoidUmbral) return false;
+    const t = tileAt(lv, x, y);
+    if (t === T.CHASM) {
+      const why = this.fallRefusal();
+      if (why) { this.msg(why === 'The stone will not go down again. It holds you up.' ? 'The stone will not go down again. It holds you back from the edge.' : 'The drop here ends in rock not far down. Nowhere to go.', 'warn'); return true; }
+      return false;
+    }
+    if (!TILE[t]?.umbral || !this.umbralLitAt(x, y, p)) return false;
+    const i = idx(lv, x, y);
+    if (t === T.UMBRAL_BRIDGE) this.msg(this.hollowKnown(i) ? 'Your light is on the bridge, so there is no bridge. Shutter the lantern and it comes back.' : 'Your light finds nothing to stand on there. Whatever was there isn’t, while the lantern burns.', 'dim');
+    else if (this.hollowKnown(i)) this.msg('The arch is only there in the dark. In your light it is rock.', 'dim');
+    else return false; // an arch you haven't found is just a wall
+    this.interrupt = 'trap';
+    return true;
   },
   // 'turn': shards wear off, the gloam thins, and the light is checked.
   umbralTurn() {
@@ -320,6 +351,15 @@ export const umbralMethods = {
       if (monsters) this.msg(monsters === 1 ? 'Something heavy came down here before you. You hear it moving.' : 'Things came down here before you. You hear them moving.', 'warn');
     }
     this.umbralRefresh();
+  },
+
+  // ---------- for umbral rooms ----------
+  // Called from an umbral room's populate: nobody starts the level inside it
+  // (a sealed cache is sealed), and nothing starts on umbral ground.
+  umbralEvict(room) {
+    const s = this.s, lv = this.level;
+    const inRoom = (x, y) => (x >= room.x && y >= room.y && x < room.x + room.w && y < room.y + room.h) || (room.door && room.door.x === x && room.door.y === y);
+    s.monsters = s.monsters.filter((m) => !(inRoom(m.x, m.y) || TILE[tileAt(lv, m.x, m.y)]?.umbral || tileAt(lv, m.x, m.y) === T.CHASM));
   },
 
   // ---------- the glowcap puzzle ----------
@@ -388,12 +428,18 @@ export const umbralMethods = {
     this.discover?.('gloam');
     return true;
   },
-  // 'lightSources' filter: the shards' dark, as negative sources.
-  gloamLights(list) {
+  // The shards' dark: [{ x, y, r, until }]. Kept apart from lightSources() (so
+  // nothing that looks for lamps mistakes one for a light); lightMap() asks for
+  // these after it has cast the real lights, and drinks them out.
+  darkSources() {
     const lv = this.level;
-    if (!lv?.darkZones?.length) return list;
-    for (const z of lv.darkZones) if (z.until > this.s.turn) list.push({ x: z.x, y: z.y, r: z.r, kind: 'gloam', dark: true });
-    return list;
+    if (!lv?.darkZones?.length) return [];
+    return lv.darkZones.filter((z) => z.until > this.s.turn);
+  },
+  // Gloamed: light slides off you, so your own tile counts as unlit (unlitAt).
+  gloamedAt(x, y) {
+    const p = this.player;
+    return !!(p?.status?.gloamed && p.x === x && p.y === y);
   },
   // Inside a shard's dark, nothing picks you out from far off.
   inGloam(x, y) {

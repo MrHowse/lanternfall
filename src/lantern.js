@@ -76,14 +76,35 @@ export const lanternMethods = {
   walkableAt(x, y, who = this.player) {
     const lv = this.level;
     if (!lv || !inside(lv, x, y)) return false;
-    const ok = !!TILE[lv.tiles[y * lv.w + x]]?.walk;
+    const t = lv.tiles[y * lv.w + x], ok = !!TILE[t]?.walk;
     const fs = this.reg.filters?.walkable;
-    return fs && fs.length ? !!this.ask('walkable', ok, x, y, who) : ok;
+    if (!fs || !fs.length) return ok;
+    const only = this.walkTiles(); // w2-umbral: filters that name their tiles leave the rest alone
+    return only && !only[t] ? ok : !!this.ask('walkable', ok, x, y, who);
+  },
+  // If every 'walkable' filter says which tile ids it is about (fn.tiles = [ids]),
+  // a Uint8Array mask of those ids; else null (every tile asks every filter).
+  walkTiles() {
+    const fs = this.reg.filters?.walkable;
+    if (this._walkTiles && this._walkTiles.fs === fs && this._walkTiles.n === fs.length) return this._walkTiles.mask;
+    let mask = new Uint8Array(256);
+    for (const fn of fs || []) {
+      if (!Array.isArray(fn.tiles)) { mask = null; break; }
+      for (const k of fn.tiles) mask[k] = 1;
+    }
+    this._walkTiles = { fs, n: fs?.length || 0, mask };
+    return mask;
   },
   // A passable() for distanceMap, or null (the fast tile-only path) when no filter changes walking.
   passable(who = this.player) {
     const lv = this.level, fs = this.reg.filters?.walkable;
     if (!fs || !fs.length) return null;
+    const only = this.walkTiles();
+    if (only) {
+      // w2-umbral: no tile here that a filter cares about: the fast path.
+      if (!lv.tiles.some((t) => only[t])) return null;
+      return (t, j) => (only[t] ? this.walkableAt(j % lv.w, (j / lv.w) | 0, who) : !!TILE[t]?.walk);
+    }
     return (t, j) => this.walkableAt(j % lv.w, (j / lv.w) | 0, who);
   },
 
@@ -311,8 +332,8 @@ export const lanternMethods = {
     if (c && c.lv === lv && c.key === key) return c.map;
     const map = new Uint8Array(lv.w * lv.h);
     for (let i = 0; i < map.length; i++) if (lv.lit[i]) map[i] = 1;
-    for (const q of srcs) if (!q.dark) this.castLight(map, q.x, q.y, q.r);
-    for (const q of srcs) if (q.dark) this.drinkLight?.(map, q); // w2-umbral: gloamglass drinks light
+    for (const q of srcs) this.castLight(map, q.x, q.y, q.r);
+    for (const q of this.darkSources?.() || []) this.drinkLight(map, q); // w2-umbral: gloamglass drinks light
     this._lightCache = { lv, key, map };
     return map;
   },
@@ -341,13 +362,13 @@ export const lanternMethods = {
   unlitAt(x, y, ignoreCarried = false) {
     const lv = this.level;
     if (!inside(lv, x, y)) return true;
-    if (this.inGloam?.(x, y)) return true; // w2-umbral: a gloamglass shard's dark
+    if (this.inGloam?.(x, y) || this.gloamedAt?.(x, y)) return true; // w2-umbral: a shard's dark; light slides off the gloamed
     const i = idx(lv, x, y);
     if (lv.lit[i]) return false;
     if (!ignoreCarried) return this.lightMap()[i] === 0;
     const p = this.player;
     for (const q of this.lightSources()) {
-      if (q.dark || (q.kind === 'lantern' && q.x === p.x && q.y === p.y)) continue;
+      if (q.kind === 'lantern' && q.x === p.x && q.y === p.y) continue;
       if (edist(x, y, q.x, q.y) <= q.r + 0.5 && this.clearLine(q.x, q.y, x, y)) return false;
     }
     return true;

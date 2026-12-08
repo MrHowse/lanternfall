@@ -10,14 +10,15 @@ export default {
     // (It runs for every tile of every path search, so ordinary ground is waved through first.)
     const odd = new Uint8Array(256);
     for (const k in api.TILE) if (api.TILE[k].umbral || Number(k) === api.T.CHASM) odd[k] = 1;
-    api.filter('walkable', (g, ok, x, y, who) => {
+    const walkable = (g, ok, x, y, who) => {
       const lv = g.s.level;
       return odd[lv.tiles[y * lv.w + x]] ? g.umbralWalkable(ok, x, y, who) : ok;
-    });
+    };
+    // Naming the tiles keeps every path search on its fast path on ordinary ground.
+    walkable.tiles = Object.keys(api.TILE).map(Number).filter((k) => odd[k]);
+    api.filter('walkable', walkable);
     // A step into a chasm takes no time: you are gone before anything else moves.
     api.filter('stepCost', (g, cost, who, x, y) => g.umbralStepCost(cost, who, x, y));
-    // Gloamglass shards drink light: negative sources.
-    api.filter('lightSources', (g, list) => g.gloamLights(list));
     api.filter('notice', (g, range) => g.gloamNotice(range));
     // Keeping up with the light.
     api.on('moved', (g, who, fx, fy) => g.umbralMoved(who, fx, fy));

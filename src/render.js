@@ -238,7 +238,7 @@ export class Renderer {
     // not change from frame to frame.
     const reach = light + 1.2;
     // Pools of light other than your own: a set-down lantern, or a mod's light sources.
-    const SL = g.setLanternHere?.(), xs = g.lightSources ? g.lightSources().filter((q) => q.kind !== 'lantern' && !q.dark) : [], lmap = xs.length ? g.lightMap() : null;
+    const SL = g.setLanternHere?.(), xs = g.lightSources ? g.lightSources().filter((q) => q.kind !== 'lantern') : [], lmap = xs.length ? g.lightMap() : null;
     const poolAt = (x, y) => { let v = 0; for (const q of xs) v = Math.max(v, 1 - (Math.hypot(x - q.x, y - q.y) / (q.r + 1.2)) ** 1.8); return v; };
     const MC = litColour(lv), MS = litStrength(lv);
     const lightAt = (x, y) => {

@@ -48,7 +48,7 @@ export const SHARD_NOTICE = 4;
 // The rooms.
 export const UMBRAL_ROOMS = [
   {
-    id: 'chasm_gallery', name: 'chasm gallery', umbral: true, weight: 0, umbralWeight: 3, depth: [UMBRAL_FROM, UMBRAL_TO], loot: 1,
+    id: 'chasm_gallery', name: 'chasm gallery', umbral: true, weight: 0, umbralWeight: 3, depth: [UMBRAL_FROM, UMBRAL_TO], loot: 0,
     found: 'A gallery over nothing. A bridge you can’t quite see runs to a ledge with something on it.',
     // Local layout, u away from the door (0..12), v across (0..4):
     //   u 0       a balcony of floor;
@@ -84,6 +84,7 @@ export const UMBRAL_ROOMS = [
       return room;
     },
     populate(g, r) {
+      g.umbralEvict?.(r);
       const depth = g.s.depth, ledge = r.ledge || r;
       for (let i = 0; i < 2; i++) {
         const loot = g.rollLoot(depth + 2, (d) => d.kind !== 'gold');
@@ -95,7 +96,7 @@ export const UMBRAL_ROOMS = [
     },
   },
   {
-    id: 'night_door', name: 'night cache', umbral: true, weight: 0, umbralWeight: 2, depth: [UMBRAL_FROM, UMBRAL_TO], loot: 1,
+    id: 'night_door', name: 'night cache', umbral: true, weight: 0, umbralWeight: 2, depth: [UMBRAL_FROM, UMBRAL_TO], loot: 0,
     found: 'A sealed room behind a door that isn’t there. Someone kept things here, out of the light.',
     // A 4x4 cache in solid rock, behind an umbral arch set straight into a wall.
     dig(lv, rng, depth, k) {
@@ -107,6 +108,7 @@ export const UMBRAL_ROOMS = [
       return room;
     },
     populate(g, r) {
+      g.umbralEvict?.(r);
       const depth = g.s.depth;
       const loot = g.rollLoot(depth + 2, (d) => d.kind !== 'gold');
       if (loot) g.placeIn(r, loot.type, loot.extra);
@@ -130,6 +132,7 @@ export const UMBRAL_ROOMS = [
       k.unlit(room);
       return room;
     },
+    populate(g, r) { g.umbralEvict?.(r); },
   },
 ];
 

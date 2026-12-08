@@ -60,7 +60,7 @@ export const TILE = {
   // Umbral tiles are 'walk: true' here; the 'walkable' filter in src/packs/umbral.js
   // decides (dark only, or any light for an umbral: true monster). A chasm is a trap
   // for the walk-into-it-twice warning; stepping in drops you a depth (src/umbral.js).
-  [T.CHASM]: { name: 'chasm', walk: true, see: true, trap: 'chasm', glyph: '░', colour: '#1a1626', bg: '#08070c', desc: 'A drop into the dark. Somewhere below, the next depth. You could go that way. Once.' },
+  [T.CHASM]: { name: 'chasm', walk: true, see: true, trap: 'chasm', warn: 'That’s a drop to the next depth. Move into it again to jump.', glyph: '░', colour: '#1a1626', bg: '#08070c', desc: 'A drop into the dark. Somewhere below, the next depth. You could go that way. Once.' },
   [T.UMBRAL_BRIDGE]: { name: 'umbral bridge', walk: true, see: true, umbral: true, glyph: '·', colour: '#aa8cff', bg: '#08070c', desc: 'A bridge that is only there when nobody is looking. Light makes it forget itself.' },
   [T.UMBRAL_DOOR]: { name: 'umbral arch', walk: true, see: false, umbral: true, glyph: '∏', colour: '#aa8cff', bg: '#4d453c', desc: 'A shadow arch through solid stone. It holds in the dark.' },
   [T.UMBRAL_STAIR]: { name: 'umbral stair', walk: true, see: false, umbral: true, glyph: '≫', colour: '#aa8cff', bg: '#4d453c', desc: 'Steps of shadow, going down. They lead somewhere the lit stairs don’t.' },

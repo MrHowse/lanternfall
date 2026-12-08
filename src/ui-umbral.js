@@ -13,6 +13,7 @@ const STYLE = `
 .umbral-block .uk{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12.5px}
 .umbral-block .uk button{font-size:12px;padding:1px 8px;border:1px solid #aa8cff66;border-radius:5px;background:#201a33;color:#d8ccff;cursor:pointer}
 .umbral-block .uk button:hover,.umbral-block .uk button:focus-visible{border-color:#aa8cff;outline:none}
+.umbral-block .nw{white-space:nowrap}
 .umbral-block.warn{border-color:#aa8cffaa;box-shadow:0 0 10px #aa8cff33 inset}
 `;
 
@@ -42,10 +43,10 @@ export function umbralLines(g) {
 function blockHtml(g) {
   const lines = umbralLines(g);
   const p = g?.player;
-  const dark = g && g.s.depth > 0 && !g.s.over && p && !p.noLantern && !g.carriedLit?.();
+  const dark = g && g.s.depth > 0 && !g.s.over && p && !p.noLantern && !p.lantern && !g.carriedLit?.();
   if (!lines.length && !dark) return '';
   const warn = lines.some((l) => l[1]);
-  const knock = dark ? `<div class="uk"><button data-lact="knock" title="Rap on the lantern and listen (q). Loud, and it takes a turn.">Knock</button><span>Hear the shape of the dark (<kbd>q</kbd>).</span></div>` : '';
+  const knock = dark ? `<div class="uk"><button data-lact="knock" title="Rap on the lantern and listen (q). Loud, and it takes a turn.">Knock</button><span>Hear the shape of the dark <span class="nw">(<kbd>q</kbd>).</span></span></div>` : '';
   return `<div class="umbral-block${warn ? ' warn' : ''}">${lines.map((l) => `<p>${l[0]}</p>`).join('')}${knock}</div>`;
 }
 
