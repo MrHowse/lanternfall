@@ -117,7 +117,7 @@ export class Game {
     const pickMonster = (dep) => rng.weighted(spawnable, (d) => (dep >= d.depth[0] && dep <= d.depth[1] ? d.freq : 0));
 
     if (lv.boss) this.spawn('warden', lv.boss.x, lv.boss.y, { asleep: false });
-    const count = 6 + depth + rng.int(0, 3);
+    const count = lv.boss ? 8 + rng.int(0, 2) : 6 + depth + rng.int(0, 3);
     for (let i = 0; i < count; i++) {
       const dep = rng.chance(0.12) ? Math.min(MAX_DEPTH - 1, depth + 2) : depth;
       const d = pickMonster(dep);
