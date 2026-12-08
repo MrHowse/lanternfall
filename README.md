@@ -10,7 +10,9 @@ floating damage numbers, and permadeath with starting kits you unlock over time.
 
 ## Play
 
-Open `index.html` through any static web server (ES modules don't load from
+**Play online:** https://mrhowse.github.io/lanternfall/ (saves stay in your own browser).
+
+To run it locally, open `index.html` through any static web server (ES modules don't load from
 `file://`). For example, from this folder:
 
 ```bash
