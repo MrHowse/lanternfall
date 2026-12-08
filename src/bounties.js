@@ -30,6 +30,7 @@ const FLAVOUR = {
   slay: ['The drain-wardens want the deeps thinned out.', 'A widow on Lantern Row wants them gone. She is paying.', 'The Salvage Exchange wants safer roads to the scrap.'],
   unique: ['The whole town has a stake in this one.', 'The Chapel has added to the purse. Sister Ama will not say why.'],
   depth: ['The cartographers’ guild pays for proof that someone walked there and back.', 'Someone has to chalk the next mile of the map.'],
+  relight: ['The lamplighters’ guild still keeps the old route book. They want a name against this street.', 'The baker on Wick Lane swears her grandmother was born under that lamp.'], // w3-lamps
 };
 
 export const bountyMethods = {
@@ -53,7 +54,7 @@ export const bountyMethods = {
     const offers = [];
     const L = this.legend();
     for (let k = 0; k < 20 && offers.length < BOUNTY_OFFERS; k++) {
-      const kind = rng.weighted(['slay', 'slay', 'slay', 'unique', 'depth'], () => 1);
+      const kind = rng.weighted(['slay', 'slay', 'slay', 'unique', 'depth', 'relight'], () => 1); // w3-lamps: relight
       let c = null;
       if (kind === 'slay') {
         // Only kinds that can still turn up on a level you have not been to yet.
@@ -67,6 +68,9 @@ export const bountyMethods = {
         const d = rng.pick(pool.length ? pool : [null]);
         if (!d) continue;
         c = { kind, target: d.id, n: 1, gold: 120 + 30 * d.depth[0], item: { type: 'p_heal', qty: 2 } };
+      } else if (kind === 'relight') { // w3-lamps: relight the lamp on depth N
+        c = this.relightOffer?.(rng, deepest);
+        if (!c) continue;
       } else {
         if (deepest >= 14) continue;
         const D = Math.min(14, deepest + 2);
@@ -84,6 +88,7 @@ export const bountyMethods = {
 
   bountyTitle(c) {
     if (c.kind === 'slay') { const d = this.reg.monster[c.target]; return `Slay ${c.n} ${c.n === 1 ? d?.name : pluralName(d?.name || c.target)}`; }
+    if (c.kind === 'relight') return `Relight the lamp on depth ${c.n}`; // w3-lamps
     if (c.kind === 'unique') return `Bring down ${this.reg.monster[c.target]?.name || c.target}`;
     return `Reach depth ${c.n}`;
   },
@@ -93,6 +98,7 @@ export const bountyMethods = {
     const s = this.s;
     let have = 0, need = c.n;
     if (c.kind === 'slay') have = Math.max(0, (s.stats.kills[c.target] || 0) - (c.base ?? s.stats.kills[c.target] ?? 0));
+    else if (c.kind === 'relight') { need = 1; have = s.lamps?.[c.n] ? 1 : 0; } // w3-lamps
     else if (c.kind === 'unique') { need = 1; have = this.legend().slain[c.target] != null ? 1 : 0; }
     else {
       // stats.deepest starts at 1, so only count it once you have actually been down.

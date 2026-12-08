@@ -95,6 +95,7 @@ export class Bot {
     this.tellCells = g.tellCellSet ? g.tellCellSet() : null; // w2-tells: fresh every step, before any early return
     if (g.s.pendingPerks) { this.pickPerk(); return true; }
     if (g.s.pendingChoice?.kind === 'gutter') { this.pickGutter(); return true; }
+    if (this.lampChoice()) return true; // w3-lamps
     if (g.s.pendingChoice) { this.pickBoon(); return true; }
     g.interrupt = null;
     if (g.s.depth === 0) return this.inTown();
@@ -133,9 +134,37 @@ export class Bot {
       const r = g.restStep();
       if (r !== null) { g.endRest(); this.resting = false; this.log('rest end', r); } else return true;
     }
+    if (this.relight()) return true; // w3-lamps
     if (this.housekeeping()) return true;
     return this.explore();
   }
+
+  // --- w3-lamps: relight a dead lamp it has seen, with a flask to spare (more than 2) and nothing in sight; never rides the line ---
+  lampChoice() {
+    const g = this.g, c = g.s.pendingChoice;
+    if (!c || !['lamp', 'lampline', 'lamphome'].includes(c.kind)) return false;
+    if (c.kind === 'lamp' && (c.options[0]?.id === 'flask' || c.options[0]?.id === 'coax')) g.choose(0);
+    else g.declineChoice();
+    return true;
+  }
+  relight() {
+    const g = this.g, p = g.player, lv = g.level, s = g.s, l = lv.lamp;
+    if (s.kindle) { if (cheb(p.x, p.y, s.kindle.x, s.kindle.y) <= 1) { this.log('coax lamp'); return g.wait(); } return false; }
+    if (!l || l.lit || this.lampSkip === s.depth || !lv.seen[idx(lv, l.x, l.y)]) return false;
+    if (!l.paid && this.countOil() <= 2) return false;
+    if (p.hp < p.maxHp * 0.7 || g.visibleMonsters().some((m) => !g.mdef(m).townsfolk)) return false;
+    if (cheb(p.x, p.y, l.x, l.y) === 1) {
+      g.interact();
+      if (g.s.pendingChoice?.kind === 'lamp') { this.notes.relit = (this.notes.relit || 0) + 1; this.lampChoice(); }
+      if (!g.s.kindle) this.lampSkip = s.depth;
+      return true;
+    }
+    const path = g.pathTo((x, y) => cheb(x, y, l.x, l.y) === 1, 200);
+    if (!path || !path.length) { this.lampSkip = s.depth; return false; }
+    this.log('to lamp');
+    return g.stepAlong(path) || ((this.lampSkip = s.depth), false);
+  }
+  // --- end w3-lamps ---
 
   pickPerk() {
     const g = this.g, ids = g.s.pendingPerks;
@@ -754,6 +783,7 @@ export function playRun(reg, seed, opts = {}) {
     legend: g.s.legend ? JSON.parse(JSON.stringify(g.s.legend)) : null,
     hp: g.player.hp, maxHp: g.player.maxHp,
     summary: sum, chronOut: g.s.chronOut || [], memories: (g.s.memories || []).map((m) => m.id),
+    lamps: Object.keys(g.s.lamps || {}).length, // w3-lamps
   };
 }
 
@@ -808,6 +838,9 @@ export function report(results) {
   const sumNotes = {};
   for (const r of results) for (const [k, v] of Object.entries(r.notes)) sumNotes[k] = (sumNotes[k] || 0) + v;
   out.push('Bot totals: ' + Object.entries(sumNotes).map(([k, v]) => `${k}=${v}`).join(' '));
+  // --- w3-lamps: city lamps lit per run, and how runs with many lamps fare ---
+  const lampRuns = results.filter((r) => (r.lamps || 0) >= 6);
+  out.push(`City lamps lit: mean ${(results.reduce((a, r) => a + (r.lamps || 0), 0) / Math.max(1, n)).toFixed(2)}, max ${Math.max(0, ...results.map((r) => r.lamps || 0))}; runs with 6+ lamps: ${lampRuns.length}, wins ${lampRuns.filter((r) => r.won).length} (${pct(lampRuns.filter((r) => r.won).length, lampRuns.length)})`);
   if (stuck.length) {
     out.push('STUCK runs (possible bugs):');
     for (const r of stuck.slice(0, 20)) out.push(`  seed=${r.seed} depth=${r.stuck.depth} at ${r.stuck.x},${r.stuck.y} turn=${r.turn} ${r.stuck.kind} (last: ${r.stuck.reason})`);

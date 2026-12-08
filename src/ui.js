@@ -19,6 +19,7 @@ import { installChronicleUi } from './ui-chronicle.js';
 import { installUmbralUi } from './ui-umbral.js';
 import { installLoreUi, mergeLog } from './ui-lore.js';
 import { installWaterglassUi } from './ui-waterglass.js';
+import { installLampsUi } from './ui-lamps.js';
 import { Audio as Sfx, installSoundUi } from './audio.js';
 
 const SAVE_KEY = 'lanternfall.save.v1';
@@ -1436,3 +1437,5 @@ installUmbralUi(UI);
 installLoreUi(UI);
 // The swimming note in the side panel (src/ui-waterglass.js).
 installWaterglassUi(UI);
+// City lamps: kindling, the lamp line and the Shaft's lamp marks (src/ui-lamps.js).
+installLampsUi(UI);

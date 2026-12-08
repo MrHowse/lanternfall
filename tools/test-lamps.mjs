@@ -1,0 +1,527 @@
+#!/usr/bin/env node
+// Tests for the city lamps (src/lamps.js): one dead lamp on every depth from 2
+// to 14 and none on 15, always reachable and never cutting a level in two;
+// kindling (six turns, cancelled by stepping away, rousing the street, paid
+// for with a flask or lantern oil); a lit lamp's light and the wanderers it
+// keeps out; the starved Warden (health and the failed darkening, the pools
+// round the pillars); the lamp line both ways; the relight contract; and the
+// Warden who remembers (the reducer's cap and every adaptation).
+// Run with: node tools/test-lamps.mjs
+import assert from 'node:assert/strict';
+import { Game, WANDER_MAX } from '../src/game.js';
+import { distanceMap, idx, tileAt } from '../src/mapgen.js';
+import { T, TILE } from '../src/tiles.js';
+import { Rng } from '../src/rng.js';
+import { edist } from '../src/fov.js';
+import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
+import { makeRegistry } from './sim.mjs';
+import * as L from '../src/data/lamps.js';
+import { WANDERER_HP, LAMPLIGHTER_DRAIN, SELLSWORD_ARMOUR } from '../src/data/warden-memory.js';
+
+const reg = makeRegistry();
+let failed = 0, passed = 0;
+function test(name, fn) {
+  const t0 = Date.now();
+  try { fn(); passed++; console.log(`ok   ${name} (${Date.now() - t0}ms)`); }
+  catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.stack.split('\n').slice(0, 5).join('\n     ')}`); }
+}
+const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
+const solid = (t) => !!TILE[t]?.walk && !TILE[t].umbral && t !== T.CHASM;
+const reachCount = (lv) => { const d = distanceMap(lv, lv.start.x, lv.start.y, solid); let n = 0; for (const v of d) if (v >= 0) n++; return n; };
+
+// A run standing on depth d, with the monsters cleared and no wanderers coming.
+function onDepth(d, seed = 'lamps-1', opts = {}) {
+  const g = new Game(reg);
+  g.newRun(seed, opts.calling || 'wanderer', { chronicle: opts.chronicle });
+  if (opts.lamps) g.s.lamps = Object.fromEntries(opts.lamps.map((x) => [x, true]));
+  g.enterLevel(d, { arrive: 'down' });
+  if (opts.clear !== false) { g.s.monsters = g.s.monsters.filter((m) => g.mdef(m).boss); g.s.wanderers = WANDER_MAX; }
+  return g;
+}
+// Put the player on a free tile beside the lamp.
+function besideLamp(g) {
+  const l = g.level.lamp;
+  for (const [dx, dy] of N8) {
+    const x = l.x + dx, y = l.y + dy;
+    if (g.walkableAt(x, y) && !g.monsterAt(x, y)) { g.player.x = x; g.player.y = y; g.afterMove(); return { x, y }; }
+  }
+  throw new Error('no room beside the lamp');
+}
+const giveFlask = (g, n = 1) => { const it = g.makeItem('oil', { qty: n }); g.player.inv = g.player.inv.filter((x) => x.type !== 'oil'); g.player.inv.push(it); return it; };
+const flasks = (g) => g.player.inv.find((x) => x.type === 'oil')?.qty || 0;
+const logHas = (g, re) => g.s.log.some((m) => re.test(m.text));
+
+test('one dead lamp on each depth from 2 to 14, none on 1 or 15; reachable and never cutting the level', () => {
+  for (let k = 0; k < 6; k++) {
+    const g = new Game(reg);
+    g.newRun(`place-${k}`, 'wanderer');
+    for (let d = 1; d <= 15; d++) {
+      g.enterLevel(d, { arrive: 'down' });
+      const lv = g.level, l = lv.lamp;
+      const n = lv.tiles.filter((t) => t === T.LAMP_DEAD).length;
+      if (d < 2 || d > 14) { assert.equal(l, null, `no lamp on ${d}`); assert.equal(n, 0); continue; }
+      assert.ok(l, `a lamp on depth ${d} (seed ${k})`);
+      assert.equal(n, 1);
+      assert.equal(tileAt(lv, l.x, l.y), T.LAMP_DEAD);
+      // A free tile beside it you can walk to from the stairs, without umbral ground.
+      const dm = distanceMap(lv, lv.start.x, lv.start.y, solid);
+      assert.ok(N8.some(([dx, dy]) => dm[idx(lv, l.x + dx, l.y + dy)] > 0), `lamp on ${d} reachable`);
+      // Taking it away frees exactly its own tile: nothing was cut off.
+      const with_ = reachCount(lv);
+      lv.tiles[idx(lv, l.x, l.y)] = T.FLOOR;
+      assert.equal(reachCount(lv), with_ + 1, `lamp on ${d} cuts nothing off`);
+      lv.tiles[idx(lv, l.x, l.y)] = T.LAMP_DEAD;
+    }
+  }
+});
+
+test('kindling with a flask takes six turns beside the lamp', () => {
+  const g = onDepth(4);
+  besideLamp(g);
+  giveFlask(g, 2);
+  assert.ok(g.interact(), 'g beside the lamp does something');
+  const c = g.s.pendingChoice;
+  assert.equal(c.kind, 'lamp');
+  assert.equal(c.options[0].id, 'flask', 'the flask comes first');
+  const oil = g.player.oil;
+  assert.ok(g.choose(0));
+  assert.equal(flasks(g), 1, 'one flask poured in');
+  assert.equal(g.player.oil, oil, 'the lantern keeps its oil');
+  assert.ok(g.s.kindle);
+  for (let i = 0; i < L.KINDLE_TURNS - 1; i++) { g.wait(); assert.ok(!g.level.lamp.lit, `not lit after ${i + 1} turns`); }
+  g.wait();
+  const l = g.level.lamp;
+  assert.ok(l.lit, 'lit after six turns');
+  assert.equal(tileAt(g.level, l.x, l.y), T.LAMP_LIT);
+  assert.equal(g.s.lamps[4], true);
+  assert.equal(g.s.kindle, null);
+  assert.ok(logHas(g, /The lamp catches/));
+  assert.ok(g.s.chronOut.some((e) => e.t === 'lampLit' && e.depth === 4));
+});
+
+test('kindling with lantern oil, and with no oil at all', () => {
+  const g = onDepth(5);
+  besideLamp(g);
+  g.player.inv = g.player.inv.filter((x) => x.type !== 'oil');
+  g.player.oil = 500;
+  g.interact();
+  assert.deepEqual(g.s.pendingChoice.options.map((o) => o.id), ['lantern']);
+  g.choose(0);
+  assert.equal(g.player.oil, 500 - L.LAMP_OIL);
+  const h = onDepth(5);
+  besideLamp(h);
+  h.player.inv = h.player.inv.filter((x) => x.type !== 'oil');
+  h.player.oil = 10;
+  h.interact();
+  assert.equal(h.s.pendingChoice, null, 'nothing to offer');
+  assert.ok(logHas(h, /neither to spare/));
+});
+
+test('stepping away puts the wick out; the oil stays in the lamp', () => {
+  const g = onDepth(6);
+  const spot = besideLamp(g);
+  giveFlask(g, 1);
+  g.interact(); g.choose(0);
+  g.wait(); g.wait();
+  // Walk directly away from the lamp.
+  const l = g.level.lamp, dx = Math.sign(spot.x - l.x), dy = Math.sign(spot.y - l.y);
+  const away = N8.find(([ax, ay]) => g.walkableAt(spot.x + ax, spot.y + ay) && Math.max(Math.abs(spot.x + ax - l.x), Math.abs(spot.y + ay - l.y)) > 1) || [dx, dy];
+  g.move(away[0], away[1]);
+  assert.equal(g.s.kindle, null, 'cancelled');
+  assert.ok(!l.lit && l.paid);
+  assert.ok(logHas(g, /gutters out/));
+  // Back beside it: no more oil asked for.
+  g.player.x = spot.x; g.player.y = spot.y;
+  g.interact();
+  assert.deepEqual(g.s.pendingChoice.options.map((o) => o.id), ['coax']);
+  g.choose(0);
+  for (let i = 0; i < L.KINDLE_TURNS; i++) g.wait();
+  assert.ok(l.lit);
+});
+
+test('kindling rouses the street (once), and noise carries', () => {
+  const g = onDepth(7);
+  besideLamp(g);
+  const l = g.level.lamp;
+  const spotNear = g.freeNear(l.x, l.y, 6, { type: 'rat' }), near = g.spawn('rat', spotNear.x, spotNear.y, { asleep: true });
+  let far = null;
+  for (let k = 0; k < 400 && !far; k++) {
+    const x = 1 + (k * 7) % (g.level.w - 2), y = 1 + ((k * 13) % (g.level.h - 2));
+    if (g.walkableAt(x, y) && !g.monsterAt(x, y) && Math.max(Math.abs(x - l.x), Math.abs(y - l.y)) > L.KINDLE_ROUSE + L.KINDLE_NOISE) far = g.spawn('rat', x, y, { asleep: true });
+  }
+  giveFlask(g); g.interact(); g.choose(0);
+  assert.ok(!near.asleep && near.hunting, 'the nearby rat is roused');
+  if (far) assert.ok(far.asleep, 'a rat far away sleeps on');
+  assert.ok(l.roused);
+  assert.ok(logHas(g, /things lift their heads/));
+});
+
+test('a lit lamp lights radius 6 for good and keeps wanderers out of its ring', () => {
+  const g = onDepth(8);
+  besideLamp(g);
+  g.lightLamp();
+  const l = g.level.lamp, lv = g.level;
+  const src = g.lightSources().find((q) => q.kind === 'cityLamp');
+  assert.ok(src && src.r === L.LAMP_RADIUS && src.x === l.x && src.y === l.y);
+  let litNear = 0, inRing = 0;
+  for (let y = l.y - 6; y <= l.y + 6; y++) for (let x = l.x - 6; x <= l.x + 6; x++) {
+    if (x < 0 || y < 0 || x >= lv.w || y >= lv.h || edist(x, y, l.x, l.y) > L.LAMP_RADIUS + 0.5 || !TILE[lv.tiles[idx(lv, x, y)]].see) continue;
+    if (!g.clearLine(l.x, l.y, x, y)) continue;
+    inRing++;
+    if (lv.lit[idx(lv, x, y)]) litNear++;
+  }
+  assert.equal(litNear, inRing, 'every tile the lamp can see within 6 is lit');
+  assert.ok(g.lampSheltered(l.x + 1, l.y) && !g.lampSheltered(l.x + 9, l.y));
+  // Force wanderers: every turn one comes. None may turn up in the ring.
+  g.wanderEvery = () => 1;
+  let made = 0;
+  for (let k = 0; k < 120; k++) {
+    g.s.wanderers = 0;
+    const before = g.s.monsters.length;
+    g.maybeWander();
+    for (const m of g.s.monsters.slice(before)) { made++; assert.ok(!g.lampSheltered(m.x, m.y), `wanderer at ${m.x},${m.y} inside the ring`); }
+    g.s.monsters.length = before;
+  }
+  assert.ok(made > 50, 'wanderers still came, outside the ring');
+  // One that would have spawned inside is moved out.
+  const before = g.s.monsters.length;
+  const m = g.spawn('rat', l.x + 1, l.y + 1, {});
+  if (g.walkableAt(m.x, m.y)) { g.shelterFrom(before); assert.ok(!g.s.monsters.includes(m) || !g.lampSheltered(m.x, m.y)); }
+});
+
+test('the Warden is thinner by 6 health for each lamp (never under 102)', () => {
+  for (const [n, hp] of [[0, 180], [1, 174], [5, 150], [12, 108], [13, 102]]) {
+    const g = onDepth(15, 'hall-1', { lamps: Array.from({ length: n }, (_, i) => i + 2) });
+    const w = g.warden();
+    assert.equal(w.maxHp, hp, `${n} lamps`);
+    assert.equal(w.hp, hp);
+  }
+});
+
+test('with 8 lamps the Warden cannot drink the hall dark; fewer leave pools round the pillars', () => {
+  const lit = (g) => g.level.lit.reduce((a, b) => a + b, 0);
+  const g8 = onDepth(15, 'hall-2', { lamps: [2, 3, 4, 5, 6, 7, 8, 9] });
+  const before = lit(g8);
+  g8.darkenLevel();
+  assert.equal(lit(g8), before, 'the hall stays lit');
+  assert.ok(logHas(g8, /finds the city's lamps burning/));
+  const g3 = onDepth(15, 'hall-2', { lamps: [2, 3, 4] });
+  g3.darkenLevel();
+  assert.equal(lit(g3), 0, 'three lamps: the hall goes black');
+  const g4 = onDepth(15, 'hall-2', { lamps: [2, 3, 4, 5] });
+  g4.darkenLevel();
+  const lv = g4.level, n = lit(g4);
+  assert.ok(n > 0 && n < before, 'four lamps: pools of light remain');
+  const pillar = lv.tiles.findIndex((t) => t === T.PILLAR);
+  assert.equal(lv.lit[pillar + 1], 1, 'beside a pillar is lit');
+  // Through the phase itself: the Warden at two thirds.
+  const w = g8.warden();
+  g8.damage(w, Math.ceil(w.maxHp * 0.4), 'melee', g8.player);
+  assert.equal(lit(g8), before);
+});
+
+test('the lamp line: from a post in Emberwell to a lit lamp, and home again for free', () => {
+  const g = onDepth(3);
+  besideLamp(g);
+  g.lightLamp();
+  const l = { ...g.level.lamp };
+  g.enterLevel(0, { arrive: 'up' });
+  // Beside a lamp post.
+  const lv = g.level;
+  let post = null;
+  for (let i = 0; i < lv.tiles.length && !post; i++) if (lv.tiles[i] === T.LAMP) {
+    const x = i % lv.w, y = (i / lv.w) | 0;
+    for (const [dx, dy] of N8) if (g.walkableAt(x + dx, y + dy) && !g.monsterAt(x + dx, y + dy)) { post = { x: x + dx, y: y + dy }; break; }
+  }
+  g.player.x = post.x; g.player.y = post.y;
+  g.player.gold = 25;
+  assert.ok(g.interact());
+  let c = g.s.pendingChoice;
+  assert.equal(c.kind, 'lampline');
+  assert.deepEqual(c.options.map((o) => o.name), [g.placeName(3)]);
+  assert.ok(!g.choose(0), 'too poor to ride (30 gold)');
+  assert.equal(g.s.depth, 0);
+  g.player.gold = 100;
+  g.interact();
+  assert.ok(g.choose(0));
+  assert.equal(g.s.depth, 3);
+  assert.equal(g.player.gold, 70);
+  assert.equal(Math.max(Math.abs(g.player.x - l.x), Math.abs(g.player.y - l.y)), 1, 'set down beside the lamp');
+  // Home again, free, after holding the post a few turns.
+  g.interact();
+  c = g.s.pendingChoice;
+  assert.equal(c.kind, 'lamphome');
+  const t0 = g.s.turn;
+  g.choose(0);
+  assert.equal(g.s.depth, 3, 'the line takes a little while');
+  for (let k = 0; k < L.RIDE_TURNS && g.s.depth; k++) g.wait();
+  assert.equal(g.s.depth, 0);
+  assert.equal(g.s.turn - t0, L.RIDE_TURNS);
+  assert.equal(g.player.gold, 70);
+  // With no lamps lit, the post only hums.
+  const h = onDepth(0);
+  h.player.x = post.x; h.player.y = post.y;
+  assert.ok(h.interact());
+  assert.equal(h.s.pendingChoice, null);
+  assert.ok(logHas(h, /hums faintly/));
+  // Walking into a lamp post does the same as g.
+  const k = onDepth(0);
+  k.s.lamps = { 3: true };
+  const dx = N8.find(([ax, ay]) => tileAt(k.level, post.x + ax, post.y + ay) === T.LAMP);
+  k.player.x = post.x; k.player.y = post.y;
+  k.move(dx[0], dx[1]);
+  assert.equal(k.s.pendingChoice?.kind, 'lampline');
+});
+
+test('Emberwell: posts glow wider for every 3 lamps, word reaches the square, lamplighters after a win', () => {
+  const g = onDepth(0);
+  assert.equal(g.lightSources().filter((q) => q.kind === 'townLamp').length, 0);
+  g.s.lamps = { 2: true, 3: true, 4: true, 5: true, 6: true, 7: true };
+  const srcs = g.lightSources().filter((q) => q.kind === 'townLamp');
+  assert.ok(srcs.length > 5 && srcs.every((q) => q.r === 2));
+  g.s.lamps = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [i + 2, true]));
+  assert.ok(g.lightSources().filter((q) => q.kind === 'townLamp').every((q) => q.r === L.TOWN_MAX));
+  g.townHearsLamps();
+  assert.ok(logHas(g, /They say a lamp's burning down on/));
+  const n0 = g.s.log.length;
+  g.townHearsLamps();
+  assert.equal(g.s.log.length, n0, 'only once for the same lamps');
+  const lamplighters = (x) => x.s.monsters.filter((m) => m.type === 'lamplighter').length;
+  const chron = emptyChronicle(); chron.totals.wins = 1;
+  const a = onDepth(0, 'town-1', { clear: false }), b = onDepth(0, 'town-1', { clear: false, chronicle: chron });
+  assert.equal(lamplighters(b) - lamplighters(a), L.TOWN_LAMPLIGHTERS);
+});
+
+test('the relight contract: offered for a dark lamp, done when it burns', () => {
+  const g = onDepth(6);
+  const c = g.relightOffer(new Rng(7), 5);
+  assert.equal(c.kind, 'relight');
+  assert.ok(c.n >= 2 && c.n <= 8 && c.gold === L.RELIGHT_GOLD * c.n);
+  assert.equal(g.bountyTitle(c), `Relight the lamp on depth ${c.n}`);
+  g.s.bounty = { offers: [], active: [c], paid: 0, posted: 0 };
+  assert.equal(g.bountyProgress(c).done, false);
+  g.s.lamps = { [c.n]: true };
+  assert.equal(g.bountyProgress(c).done, true);
+  g.checkBounties();
+  assert.ok(logHas(g, /Contract fulfilled: Relight the lamp/));
+  // Lit depths are never offered.
+  g.s.lamps = { 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true };
+  assert.equal(g.relightOffer(new Rng(1), 5), null);
+  // The board posts them sometimes.
+  let seen = 0;
+  for (let k = 0; k < 40; k++) { const h = onDepth(0, `ledger-${k}`); seen += h.bounties().offers.filter((o) => o.kind === 'relight').length; }
+  assert.ok(seen > 0, 'the Wick Ledger posts relight contracts');
+});
+
+test('the Warden remembers: a win records the calling, three at most, oldest forgotten', () => {
+  const g = onDepth(15, 'mem-0');
+  g.emit('win');
+  assert.ok(g.s.chronOut.some((e) => e.t === 'win' && e.calling === 'wanderer'));
+  let chron = emptyChronicle();
+  const won = (c, calling) => advanceChronicle(c, { won: true, date: 1 }, [{ t: 'win', calling }]);
+  let r = won(chron, 'sellsword');
+  assert.deepEqual(r.chron.wardenMemory, ['sellsword']);
+  assert.ok(r.changes.some((x) => /Warden will remember a sellsword/.test(x)));
+  chron = r.chron;
+  for (const id of ['alchemist', 'veteran', 'sapper']) chron = won(chron, id).chron;
+  assert.deepEqual(chron.wardenMemory, ['alchemist', 'veteran', 'sapper']);
+  chron = won(chron, 'alchemist').chron;
+  assert.deepEqual(chron.wardenMemory, ['veteran', 'sapper', 'alchemist'], 'a repeat moves to newest');
+});
+
+// A Warden that remembers these callings, on its hall, with the player kept well away.
+function hallWith(mem, seed = 'mem-1') {
+  const chron = emptyChronicle();
+  chron.wardenMemory = mem;
+  const g = onDepth(15, seed, { chronicle: chron });
+  return { g, w: g.warden() };
+}
+
+test('each adaptation applies', () => {
+  // Wanderer: patience, more health.
+  let { g, w } = hallWith(['wanderer']);
+  assert.equal(w.maxHp, 180 + WANDERER_HP);
+  assert.ok(logHas(g, /turns its empty face towards your lantern\. It has learnt patience\./));
+  assert.ok(g.describeMonster(w).traits.some((t) => /It remembers: a wanderer/.test(t)));
+  // Lamplighter: its moss drain drinks lantern oil too.
+  ({ g, w } = hallWith(['lamplighter']));
+  g.player.oil = 1000;
+  g.darkenLevel();
+  assert.equal(g.player.oil, 1000 - LAMPLIGHTER_DRAIN);
+  // Sellsword: more armour, and it strikes first.
+  ({ g, w } = hallWith(['sellsword']));
+  assert.equal(g.combatOf(w).ac, g.mdef(w).armour + SELLSWORD_ARMOUR);
+  const spot = g.freeNear(w.x - 2, w.y, 2);
+  g.player.x = spot.x; g.player.y = spot.y;
+  g.emit('moved', g.player, spot.x, spot.y);
+  if (Math.max(Math.abs(w.x - g.player.x), Math.abs(w.y - g.player.y)) === 1) assert.ok(logHas(g, /strikes before you can/));
+  g.player.x = w.x - 1; g.player.y = w.y;
+  g.emit('moved', g.player, w.x - 2, w.y);
+  assert.ok(w.struckFirst && logHas(g, /strikes before you can/));
+  // Alchemist: the first thrown potion of each phase runs off it.
+  ({ g, w } = hallWith(['alchemist']));
+  let hits = 0;
+  const throwAt = () => { g._throwKind = 'potion'; g.noise(w.x, w.y, 8, 'shatter'); g._throwKind = null; g.splash(w.x, w.y, 1, (a) => { if (a === w) hits++; }); };
+  throwAt();
+  assert.equal(hits, 0, 'shrugged off');
+  throwAt();
+  assert.equal(hits, 1, 'the second lands');
+  w.phase = 1;
+  throwAt();
+  assert.equal(hits, 1, 'a new phase, a new shrug');
+  // Night walker: the shutter does not hide you from it.
+  ({ g, w } = hallWith(['shade']));
+  assert.ok(g.wardenNotice(4, w) >= 13);
+  assert.equal(g.wardenNotice(4, { memory: {} }), 4);
+  // Veteran: more shades, at half health, when its second phase begins.
+  ({ g, w } = hallWith(['veteran']));
+  const shades = () => g.s.monsters.filter((m) => m.type === 'shade' && m.hp > 0);
+  const n0 = shades().length;
+  g.damage(w, Math.ceil(w.maxHp * 0.7), 'melee', g.player);
+  assert.ok((w.phase || 0) >= 2);
+  const fresh = shades().slice(n0);
+  assert.ok(fresh.length >= 2 + 2 - 0, 'the phase shades plus two more');
+  assert.ok(fresh.filter((m) => m.hp <= Math.ceil(m.maxHp / 2)).length >= 2, 'two at half health');
+  // Sapper: no fire hurts it in its first phase.
+  ({ g, w } = hallWith(['sapper']));
+  const hp = w.hp;
+  g.damage(w, 10, 'fire', g.player);
+  g.addStatus(w, 'burning', 4);
+  assert.equal(w.hp, hp);
+  assert.ok(!w.status.burning);
+  g.damage(w, Math.ceil(w.maxHp * 0.4), 'melee', g.player);
+  const hp2 = w.hp;
+  g.damage(w, 5, 'fire', g.player);
+  assert.equal(w.hp, hp2 - 5, 'after its first phase, fire hurts again');
+  // A modded calling: a tenth more health.
+  ({ g, w } = hallWith(['tinker']));
+  assert.equal(w.maxHp, 198);
+  assert.ok(logHas(g, /It remembers a tinker/));
+  // Three at once, with lamps: lamps first, then the memories.
+  const chron = emptyChronicle();
+  chron.wardenMemory = ['wanderer', 'sellsword', 'sapper'];
+  const h = onDepth(15, 'mem-3', { chronicle: chron, lamps: [2, 3, 4, 5, 6] });
+  assert.equal(h.warden().maxHp, 150 + WANDERER_HP);
+  assert.equal(h.warden().remembers.length, 3);
+});
+
+test('riding home: refused with something hunting you, takes turns, letting go cancels it', () => {
+  // A hunter at your back: the line will not go.
+  let g = onDepth(6, 'ride-1');
+  besideLamp(g);
+  g.lightLamp();
+  const spot = g.freeNear(g.player.x, g.player.y, 1);
+  const m = g.spawn('ogre', spot.x, spot.y, { hunting: true });
+  g.player.hp = 1; g.afterMove();
+  const t0 = g.s.turn;
+  assert.ok(g.interact());
+  assert.equal(g.s.pendingChoice?.kind, 'lamphome');
+  g.choose(0);
+  assert.equal(g.s.depth, 6);
+  assert.equal(g.s.turn, t0, 'no turn spent');
+  assert.equal(g.s.lampRide ?? null, null);
+  assert.ok(logHas(g, /Not with the [a-z ]*ogre at your back/));
+  // Nothing about: hold the post; stepping away lets go.
+  g = onDepth(6, 'ride-1');
+  const at = besideLamp(g);
+  g.lightLamp();
+  g.interact(); g.choose(0);
+  assert.equal(g.s.lampRide.left, L.RIDE_TURNS);
+  g.wait();
+  assert.equal(g.s.lampRide.left, L.RIDE_TURNS - 1);
+  const l = g.level.lamp;
+  const away = N8.map(([dx, dy]) => [at.x + dx, at.y + dy]).find(([x, y]) => g.walkableAt(x, y) && !g.monsterAt(x, y) && Math.max(Math.abs(x - l.x), Math.abs(y - l.y)) > 1);
+  assert.ok(away, 'somewhere to step away to');
+  g.move(away[0] - at.x, away[1] - at.y);
+  assert.equal(g.s.lampRide, null);
+  assert.ok(logHas(g, /let go of the post/));
+  for (let k = 0; k < 5; k++) g.wait();
+  assert.equal(g.s.depth, 6);
+});
+
+test('arrival lines come after the level\'s own; the ride home is told as the ride', () => {
+  const at = (g, re) => g.s.log.findIndex((e) => re.test(e.text));
+  // The hall: you see it before the Warden looks at you.
+  const chron = emptyChronicle();
+  chron.wardenMemory = ['lamplighter'];
+  const h = onDepth(15, 'order-1', { chronicle: chron, lamps: [2, 3] });
+  assert.ok(at(h, /A vast hall/) >= 0 && at(h, /A vast hall/) < at(h, /turns its empty face/));
+  assert.ok(at(h, /A vast hall/) < at(h, /lamps are burning/));
+  // Down the line: where you are, then how you got there.
+  const g = onDepth(4, 'order-2');
+  besideLamp(g); g.lightLamp();
+  g.enterLevel(3, { arrive: 'up' });
+  g.enterLevel(0, { arrive: 'up' });
+  g.s.log.length = 0;
+  g.player.gold = 100;
+  g.rideLine(4);
+  assert.equal(g.s.depth, 4);
+  assert.ok(at(g, /You return to/) >= 0 && at(g, /You return to/) < at(g, /line drops you down/));
+  // Home: the ride, then the square's news; no scroll.
+  g.s.log.length = 0;
+  g.s.lampBark = 0;
+  g.rideHome();
+  assert.equal(g.s.depth, 0);
+  assert.ok(!logHas(g, /world lurches/));
+  assert.ok(at(g, /pulls you up through the dark/) >= 0 && at(g, /pulls you up through the dark/) < at(g, /A voice in the square/));
+});
+
+test('a starved Warden that remembers a lamplighter: one story, and no black-out', () => {
+  const chron = emptyChronicle();
+  chron.wardenMemory = ['lamplighter'];
+  const g = onDepth(15, 'starve-1', { chronicle: chron, lamps: [2, 3, 4, 5, 6, 7, 8, 9] });
+  const w = g.warden();
+  g.player.oil = 1000;
+  g.fx.length = 0;
+  g.damage(w, Math.ceil(w.maxHp * 0.4), 'melee', g.player);
+  assert.ok(!logHas(g, /drinks the moss-light/), 'the black-out line is rewritten');
+  assert.ok(logHas(g, /reaches for the moss-light/));
+  assert.ok(logHas(g, /finds the city's lamps burning/));
+  assert.ok(!g.fx.some((f) => f.t === 'phase' && f.kind === 'darken'), 'the screen keeps its light');
+  // Fewer lamps: it still goes black.
+  const d = onDepth(15, 'starve-1', { lamps: [2] });
+  const w2 = d.warden();
+  d.fx.length = 0;
+  d.damage(w2, Math.ceil(w2.maxHp * 0.4), 'melee', d.player);
+  assert.ok(d.fx.some((f) => f.t === 'phase' && f.kind === 'darken'));
+});
+
+test('an alchemist\'s Warden shrugs off a thrown potion, not a flask of oil', () => {
+  const chron = emptyChronicle();
+  chron.wardenMemory = ['alchemist'];
+  const g = onDepth(15, 'alch-1', { chronicle: chron });
+  const w = g.warden();
+  w.asleep = false;
+  const spot = g.freeNear(w.x - 3, w.y, 2);
+  g.player.x = spot.x; g.player.y = spot.y; g.afterMove();
+  const oil = giveFlask(g, 1);
+  const hp0 = w.hp;
+  g.throwItem(oil.id, w.x, w.y);
+  assert.ok(!logHas(g, /runs off it like rain/), 'oil is no potion');
+  assert.ok(!w.shrugged?.[w.phase || 0]);
+  assert.ok(w.hp < hp0, 'the oil burns it');
+  const pot = g.makeItem('p_confuse', {});
+  g.player.inv.push(pot);
+  g.throwItem(pot.id, w.x, w.y);
+  assert.ok(logHas(g, /runs off it like rain/));
+  assert.ok(!w.status.confused);
+});
+
+test('a lamp survives leaving and coming back (packed level)', () => {
+  const g = onDepth(9);
+  besideLamp(g);
+  g.lightLamp();
+  const l = { ...g.level.lamp };
+  g.enterLevel(10, { arrive: 'down' });
+  g.enterLevel(9, { arrive: 'up' });
+  assert.deepEqual({ x: g.level.lamp.x, y: g.level.lamp.y, lit: g.level.lamp.lit }, { x: l.x, y: l.y, lit: true });
+  assert.equal(tileAt(g.level, l.x, l.y), T.LAMP_LIT);
+  assert.ok(g.lightSources().some((q) => q.kind === 'cityLamp'));
+  // And through a save.
+  const s = JSON.parse(JSON.stringify(g.toJSON()));
+  const g2 = new Game(reg, s);
+  assert.ok(g2.level.lamp.lit && g2.s.lamps[9]);
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed) process.exitCode = 1;

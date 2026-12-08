@@ -1,0 +1,121 @@
+// City lamps in the interface: a side-panel block (kindling progress, what g
+// does beside a lamp, how many lamps burn), the lamp marks on the Shaft, a
+// paragraph in the help, and the auto-run that waits beside a lamp while it
+// catches. installLampsUi(UI) is called once at the bottom of src/ui.js.
+import { T } from './tiles.js';
+import { inside, tileAt } from './mapgen.js';
+import { SHAFT_MARKERS } from './ui-chronicle.js';
+import { KINDLE_TURNS, LAMP_OIL, LAMP_DEPTHS, STARVE_AT, RIDE_TURNS } from './data/lamps.js';
+import { MAX_DEPTH } from './game.js';
+
+const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
+
+const STYLE = `
+.lamps-block{background:linear-gradient(180deg,#1d1a12,#16150f);border:1px solid #4a3f26;border-radius:8px;padding:6px 9px;font-size:13.5px;color:#f0dfb0}
+.lamps-block p{margin:2px 0}
+.lamps-block b{color:#ffd27a;font-weight:600}
+.lamps-block .lk{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12.5px;margin-top:3px}
+.lamps-block .lk button{flex-shrink:0;white-space:nowrap;font-size:12px;padding:1px 8px;border:1px solid #ffd27a66;border-radius:5px;background:#2a2216;color:#ffd27a;cursor:pointer}
+.lamps-block .lk button:hover,.lamps-block .lk button:focus-visible{border-color:#ffd27a;outline:none}
+.lamps-block .wick{display:flex;gap:3px;margin:4px 0 2px}
+.lamps-block .wick i{flex:1;height:7px;border-radius:3px;background:#3a3222}
+.lamps-block .wick i.on{background:#ffb860;box-shadow:0 0 6px #ffb86099}
+.lamps-block.kindling{border-color:#ffb860aa;box-shadow:0 0 12px #ffb86033 inset}
+.lamps-block .count{color:var(--dim);font-size:12.5px}
+.lamps-block .count .g{font:800 14px var(--glyph);color:#ffd27a;margin-right:3px}
+.shaft .mk .lampmk{font:800 12px var(--glyph);margin-left:3px}
+.shaft .mk .lampmk.lit{color:#ffd27a;text-shadow:0 0 6px #ffb860aa}
+.shaft .mk .lampmk.dark{color:#4a5260}
+`;
+
+// Is (x, y) next to a tile of type t?
+function besideTile(lv, x, y, t) {
+  for (const [dx, dy] of N8) if (inside(lv, x + dx, y + dy) && tileAt(lv, x + dx, y + dy) === t) return true;
+  return false;
+}
+
+export function lampsHtml(g) {
+  const s = g?.s, p = g?.player, lv = g?.level;
+  if (!s || !p || !lv || s.over) return '';
+  const n = g.lampsLit?.() || 0;
+  const lines = [];
+  let kindling = false, button = '';
+  const k = s.kindle, r = s.lampRide;
+  if (r && r.depth === s.depth) {
+    kindling = true;
+    const done = RIDE_TURNS - r.left;
+    lines.push(`<b>Holding the post.</b> The line takes you home in ${r.left} more turn${r.left === 1 ? '' : 's'}.`);
+    lines.push(`<div class="wick" aria-hidden="true">${Array.from({ length: RIDE_TURNS }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}</div>`);
+    button = '<button data-lact="wait" title="Wait a turn holding the post (. or space)">Wait</button><span>Step away and you let go.</span>';
+  } else if (k && k.depth === s.depth) {
+    kindling = true;
+    const done = KINDLE_TURNS - k.left;
+    lines.push(`<b>Kindling the lamp.</b> Stay beside it while it catches: ${k.left} more turn${k.left === 1 ? '' : 's'}.`);
+    lines.push(`<div class="wick" aria-hidden="true">${Array.from({ length: KINDLE_TURNS }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}</div>`);
+    button = '<button data-lact="wait" title="Wait a turn beside the lamp (. or space)">Wait</button><span>Fighting beside it counts too. Step away and it goes out.</span>';
+  } else if (s.depth === 0) {
+    if (besideTile(lv, p.x, p.y, T.LAMP) && n) {
+      lines.push('<b>A lamp post.</b> The line runs from here to every lamp you have lit below.');
+      button = '<button data-lact="pickup" title="Ride the lamp line (g)">Ride the line</button><span><kbd>g</kbd></span>';
+    }
+  } else {
+    const l = lv.lamp;
+    const near = l && Math.max(Math.abs(l.x - p.x), Math.abs(l.y - p.y)) === 1;
+    if (near && l.lit) {
+      lines.push(`<b>A burning city lamp.</b> Hold its post for ${RIDE_TURNS} turns and it carries you home to Emberwell, free. Not with anything hunting you.`);
+      button = '<button data-lact="pickup" title="Ride the line home (g)">Ride home</button><span><kbd>g</kbd></span>';
+    } else if (near) {
+      lines.push(l.paid ? '<b>A dead city lamp, full of your oil.</b> It only wants coaxing.' : `<b>A dead city lamp.</b> ${LAMP_OIL} oil or a flask, and ${KINDLE_TURNS} turns beside it. The work is loud.`);
+      button = `<button data-lact="pickup" title="Kindle the lamp (g)">${l.paid ? 'Coax it' : 'Kindle it'}</button><span><kbd>g</kbd></span>`;
+    }
+  }
+  if (!lines.length && !n) return '';
+  const count = n ? `<p class="count"><span class="g">Ψ</span>${n} city lamp${n === 1 ? '' : 's'} burning${n >= STARVE_AT ? '. The Warden is starved.' : ''}</p>` : '';
+  return `<div class="lamps-block${kindling ? ' kindling' : ''}">${lines.map((l) => (l.startsWith('<div') ? l : `<p>${l}</p>`)).join('')}${button ? `<div class="lk">${button}</div>` : ''}${count}</div>`;
+}
+
+// The Shaft: a small lamp on each depth that has one, lit or dark.
+export function lampMarker(g, d) {
+  if (!g || d < LAMP_DEPTHS[0] || d > LAMP_DEPTHS[1] || d >= MAX_DEPTH) return '';
+  const lit = !!g.s?.lamps?.[d];
+  return `<span class="lampmk ${lit ? 'lit' : 'dark'}" title="${lit ? 'Its city lamp burns again' : 'Its city lamp is dark'}">Ψ</span>`;
+}
+
+const HELP = '<p><b>Dead city lamps</b> <span class="hg" style="color:#5a6a7a">Ψ</span> stand on every depth from 2 to 14. Press <kbd>g</kbd> beside one (or walk into it) to kindle it with oil, then stay beside it for a few turns: the work is loud, and things come. A relit lamp <span class="hg" style="color:#ffd27a">Ψ</span> keeps a ring of light where no wanderer turns up, carries you home free if you hold its post a few turns with nothing hunting you, and every one leaves the Warden thinner. From any lamp post in Emberwell you can ride the line back down to the lamps you have lit.</p>';
+
+export function installLampsUi(UI) {
+  UI.sideBlocks ||= [];
+  UI.sideBlocks.push({ id: 'lamps', order: 15, html: lampsHtml });
+  SHAFT_MARKERS.push(lampMarker);
+  const P = UI.prototype;
+  // After an action: once a lamp starts to catch, wait beside it until it does.
+  const after = P.after;
+  P.after = function afterWithKindling(...args) {
+    const r = after.apply(this, args);
+    const g = this.game;
+    const job = g?.s?.lampRide?.auto ? g.s.lampRide : g?.s?.kindle?.auto ? g.s.kindle : null;
+    if (job && !g.s.over && !this.auto && !this.modalKey && !g.s.pendingChoice && !g.s.pendingPerks) {
+      job.auto = false;
+      this.runAuto(() => g.kindleStep(), job === g.s.lampRide ? 'Holding the post' : 'Kindling the lamp', null, ['poison', 'burning']);
+    }
+    return r;
+  };
+  const help = P.showHelp;
+  P.showHelp = function showHelpWithLamps(...args) {
+    const r = help.apply(this, args);
+    const col = typeof document !== 'undefined' && document.querySelector('#sheet .cols > div');
+    if (col) {
+      const ps = col.querySelectorAll('p');
+      const at = ps[ps.length - 1];
+      const tmp = document.createElement('div');
+      tmp.innerHTML = HELP;
+      if (at) col.insertBefore(tmp.firstChild, at); else col.appendChild(tmp.firstChild);
+    }
+    return r;
+  };
+  if (typeof document !== 'undefined') {
+    const style = document.createElement('style');
+    style.textContent = STYLE;
+    document.head.appendChild(style);
+  }
+}

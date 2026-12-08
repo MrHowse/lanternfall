@@ -8,5 +8,6 @@ import umbral from './umbral.js';
 import photic from './photic.js';
 import tells from './tells.js';
 import waterglass from './waterglass.js';
+import lamps from './lamps.js';
 
-export default [lantern, districts, flame, umbral, photic, tells, waterglass];
+export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps];
