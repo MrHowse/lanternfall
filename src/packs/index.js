@@ -4,5 +4,6 @@
 import lantern from './lantern.js';
 import districts from './districts.js';
 import flame from './flame.js';
+import waterglass from './waterglass.js';
 
-export default [lantern, districts, flame];
+export default [lantern, districts, flame, waterglass];

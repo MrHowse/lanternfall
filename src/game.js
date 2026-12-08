@@ -15,6 +15,7 @@ import { archeryMethods, AMMO_NAMES } from './archery.js';
 import { bountyMethods } from './bounties.js';
 import { lanternMethods, NOISE, AMBUSH_MULT } from './lantern.js';
 import { flameMethods } from './flame.js';
+import { waterwaysMethods, guardDial } from './waterways.js';
 import { SHOPS, START_GOLD, TOWN_NAME } from './data/shops.js';
 import PACKS from './packs/index.js';
 import { districtMethods } from './districts.js';
@@ -1490,6 +1491,7 @@ export class Game {
       if (x <= 0 || y <= 0 || x >= lv.w - 1 || y >= lv.h - 1) break;
       const i = idx(lv, x, y);
       if (lv.tiles[i] === T.WALL || lv.tiles[i] === T.PILLAR) { lv.tiles[i] = T.RUBBLE; dug.push([x, y]); }
+      else if (!TILE[lv.tiles[i]]?.walk) break; // w2-waterglass: glass, shelves and casks stop the ray (no sealed pockets beyond)
     }
     if (dug.length) this.fx.push({ t: 'dust', cells: dug });
     return dug.length;
@@ -1933,3 +1935,5 @@ Object.assign(Game.prototype, bestiaryMethods, archeryMethods, bountyMethods);
 Object.assign(Game.prototype, districtMethods);
 // The Line of the Flame and gutterlights (src/flame.js).
 Object.assign(Game.prototype, flameMethods);
+// Swimming the canals of Bellwater (src/waterways.js); the dial stays shut in the water.
+Object.assign(Game.prototype, waterwaysMethods); guardDial(Game.prototype);

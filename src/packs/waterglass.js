@@ -1,0 +1,30 @@
+// The waterglass pack: Bellwater's canals and the Glass Nave. Registers the two
+// district generators and wires swimming (src/waterways.js) into the shared
+// filters and events, the way any mod would.
+import { bellwater } from '../gen/bellwater.js';
+import { nave } from '../gen/nave.js';
+import { wetThrown } from '../waterways.js';
+import { ITEMS } from '../data/items.js';
+
+export default {
+  name: 'waterglass',
+  setup(api) {
+    api.addGenerator('bellwater', bellwater);
+    api.addGenerator('nave', nave);
+    // Swimming: who may enter a canal, what a canal step costs, the shuttered lantern.
+    api.filter('walkable', (g, ok, x, y, who) => g.waterWalkable(ok, x, y, who));
+    api.filter('stepCost', (g, cost, who, x, y) => g.waterStepCost(cost, who, x, y));
+    api.filter('lightSources', (g, list) => g.waterLight(list));
+    api.filter('oilBurn', (g, n) => g.waterOilBurn(n));
+    // Land-bound hunters go round by the bridges.
+    api.filter('monsterAct', (g, done, m, info) => g.waterHunt(done, m, info));
+    api.on('moved', (g, who, fx, fy) => g.waterMoved(who, fx, fy));
+    api.on('turn', (g) => g.waterTurn());
+    api.on('levelStart', (g, info) => g.waterLevelStart(info));
+    // Oil thrown into a canal floats instead of burning; fire fizzles out.
+    for (const id of ['oil', 'p_fire']) {
+      const base = ITEMS.find((d) => d.id === id)?.thrown;
+      if (base) api.editItem(id, { thrown: wetThrown(base, id) });
+    }
+  },
+};

@@ -98,6 +98,9 @@ export class Bot {
     if (g.s.depth === 0) return this.inTown();
     if (p.oil <= 0) this.notes.oilOutTurns++;
     if (!this.resting) this.tendDial();
+    // --- w2-waterglass: keep out of the canals while carrying spare oil, unless there is no dry way on ---
+    if (g.level.canals) { if (/^(travel:|no-stairs)/.test(this.lastReason)) this.swimDepth = g.s.depth; g.avoidWater = this.countOil() > 1 && this.swimDepth !== g.s.depth; } else g.avoidWater = false;
+    // --- end w2-waterglass ---
 
     // On the last level, the Dawnstone is the only thing that matters once it is on the floor.
     if (g.s.depth >= MAX_DEPTH && g.s.items.some((it) => it.type === 'dawnstone') && p.hp > p.maxHp * 0.3) {
