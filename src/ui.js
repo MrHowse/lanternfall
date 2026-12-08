@@ -738,7 +738,7 @@ export class UI {
       <h2>Lanternfall</h2>
       <div class="title-art">${art}</div>
       <p>The city above sank into the earth long ago, and took its light with it. Only ${TOWN_NAME}, at the top of the Undercroft, still keeps its lamps burning. Fifteen depths down, the Hollow Warden guards the Dawnstone. Your lantern has oil for now.</p>
-      ${this.oldSave ? '<p class="unlock">Your last descent was saved by an older version of Lanternfall and can’t be continued. Start a new one: the lantern has a dial now, and the city under Emberwell has names.</p>' : ''}
+      ${this.oldSave ? '<p class="unlock">Your last descent was saved by an older version of Lanternfall and can’t be continued. Start a new one: some of the city now exists only in the dark, the monsters have opinions about your light, and Bellwater has flooded.</p>' : ''}
       ${this.loadFailed ? '<p class="unlock">Your last descent could not be loaded. Something in the save was broken beyond mending. Start a new one.</p>' : ''}
       <div class="btns">
         ${hasSave ? '<button class="btn main" id="t-cont">Continue descent</button>' : ''}

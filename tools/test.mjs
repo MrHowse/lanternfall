@@ -1772,9 +1772,11 @@ test('save/load with several kept levels round-trips and continues identically',
   const old = JSON.parse(JSON.stringify(new Game(reg).newRun('v1').toJSON()));
   old.v = 1;
   assert.throws(() => new Game(reg, old));
-  // ...and so are saves from before wave 1 (version 3).
-  assert.equal(SAVE_VERSION, 4);
+  // ...and so are saves from before wave 1 (version 3) and wave 2 (version 4).
+  assert.equal(SAVE_VERSION, 5);
   old.v = 3;
+  assert.throws(() => new Game(reg, old));
+  old.v = 4;
   assert.throws(() => new Game(reg, old));
 });
 
