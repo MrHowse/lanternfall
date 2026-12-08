@@ -102,10 +102,11 @@ const STYLE = `
   .lantern-gauge.set .lg-name b{color:${LANTERN_COLOUR}}
   .lantern-gauge .lg-name small{color:var(--dim);font-size:12.5px}
   .lantern-gauge .lg-line{font-size:13.5px;margin-top:4px;color:var(--ink)}
-  .lantern-gauge .lg-facts{display:flex;gap:10px;font-size:12.5px;color:var(--dim);margin-top:2px;align-items:center}
-  .lantern-gauge .lg-keys{margin-left:auto;display:flex;gap:2px}
+  .lantern-gauge .lg-facts{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12.5px;color:var(--dim);margin-top:2px;align-items:center}
+  .lantern-gauge .lg-facts>span{white-space:nowrap}
+  .lantern-gauge .lg-keys{margin-left:auto;display:flex;gap:2px;align-items:center}
   .lantern-gauge .lg-keys kbd{font-size:10.5px;padding:0 3px}
-  .lantern-gauge .lg-set{font-size:11.5px;padding:1px 6px;margin-left:4px;border:1px solid #ffd27a66;border-radius:5px;background:#2a2216;color:${LANTERN_COLOUR}}
+  .lantern-gauge .lg-set{font-size:11.5px;padding:1px 6px;margin-left:4px;border:1px solid #ffd27a66;border-radius:5px;background:#2a2216;color:${LANTERN_COLOUR};white-space:nowrap}
   .lantern-gauge .lg-set:hover,.lantern-gauge .lg-set:focus-visible{border-color:var(--amber);outline:none}
   @media (prefers-reduced-motion: reduce){.lantern-gauge .lg-n.lit .fl{filter:none}}
 `;
