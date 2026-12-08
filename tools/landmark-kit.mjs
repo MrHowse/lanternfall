@@ -60,13 +60,13 @@ export function landmarkArena(reg, id, seed = `arena-${id}`, opts = {}) {
 }
 
 // The map of a level around its landmark, as text.
-export function landmarkAscii(lv, pad = 3) {
+export function landmarkAscii(lv, pad = 3, def = null) {
   const lm = lv.landmark, out = [];
   const G = { [T.WALL]: '#', [T.FLOOR]: '.', [T.DOOR]: '+', [T.OPEN]: "'", [T.STAIRS]: '>', [T.UPSTAIRS]: '<', [T.WATER]: '~', [T.RUBBLE]: ':', [T.PILLAR]: 'I', [T.FUNGUS]: '"', [T.ALTAR]: 'Π', [T.ALTAR_USED]: 'Π', [T.SHELF]: '≡', [T.PLATE]: '^', [T.WIRE]: '^', [T.VENT]: '^', [T.CRACK]: '^' };
   for (let y = Math.max(0, lm.y - pad); y < Math.min(lv.h, lm.y + lm.h + pad); y++) {
     let row = '';
     for (let x = Math.max(0, lm.x - pad * 2); x < Math.min(lv.w, lm.x + lm.w + pad * 2); x++) {
-      const t = lv.tiles[idx(lv, x, y)], prop = PROPS[lm.props?.[`${x},${y}`]];
+      const t = lv.tiles[idx(lv, x, y)], pid = lm.props?.[`${x},${y}`], prop = def?.props?.[pid] || PROPS[pid];
       row += prop ? prop.glyph : G[t] ?? TILE[t]?.glyph ?? '?';
     }
     out.push(row);
@@ -99,7 +99,7 @@ async function main(argv) {
       const lv = generateLevel(new Rng(hashSeed(`kit-${def.id}-${s}`)), depth, 15, { ...reg, landmarks: [{ ...def, chance: 1 }], landmarksUsed: [] }, dist);
       if (!lv.landmark) continue;
       placed++;
-      if (!shown) { shown = true; console.log(landmarkAscii(lv).split('\n').map((r) => '    ' + r).join('\n')); }
+      if (!shown) { shown = true; console.log(landmarkAscii(lv, 3, def).split('\n').map((r) => '    ' + r).join('\n')); }
     }
     console.log(`  found a home on ${placed} of 50 levels${placed < 15 ? ' (low: a smaller map, or one with fewer walls round the edge, fits more often)' : ''}`);
   }

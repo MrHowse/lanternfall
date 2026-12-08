@@ -79,7 +79,7 @@ export const TILE = {
   [T.QUAY]: { name: 'quay', walk: true, see: true, glyph: '_', colour: '#6a7a80', bg: '#1d2326', desc: 'A stone quay along the canal, worn smooth by ten thousand barrels.' },
   [T.GLASS]: { name: 'glass wall', walk: false, see: true, glyph: '▒', colour: '#bfe0f0', bg: '#1a2430', desc: 'A wall of old coloured glass, thick as your hand. You can see through it. You cannot get through it.' },
   [T.BARREL]: { name: 'oil barrel', walk: false, see: true, glyph: '0', colour: '#b07a3a', bg: '#24201c', bold: true, desc: 'A barrel of lamp oil, swollen and sweating. It would go up beautifully. Walk into it to shove it along.' },
-  [T.BRAZIER]: { name: 'brazier', walk: false, see: true, glyph: 'Ψ', colour: '#ff9a4a', bg: '#2a1c14', bold: true, desc: 'An iron brazier of coals. Somebody keeps it fed. Knock it over and it will keep the floor fed instead.' },
+  [T.BRAZIER]: { name: 'brazier', walk: false, see: true, glyph: 'ш', colour: '#ff9a4a', bg: '#2a1c14', bold: true, desc: 'An iron brazier of coals. Somebody keeps it fed. Knock it over and it will keep the floor fed instead.' },
   [T.LEVER]: { name: 'lever', walk: false, see: true, glyph: '⌐', colour: '#c0c0c0', bg: '#24201c', bold: true, desc: 'An iron lever, rusted but not past it. Walk into it to pull it.' },
   [T.CHANDELIER_FLOOR]: { name: 'floor under a chandelier', walk: true, see: true, glyph: '¥', colour: '#8a7a48', bg: '#24201c', desc: 'High above, a chandelier of black iron hangs by one tired chain. Anything thrown through it would be the last straw.' },
   [T.CELLAR_ARCH]: { name: 'cellar arch', walk: true, see: true, glyph: '∩', colour: '#8a7258', bg: '#2a221b', bold: true, desc: 'A low brick arch. Mind your head.' },

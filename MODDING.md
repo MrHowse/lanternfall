@@ -1455,7 +1455,7 @@ a door `+` or a floor `.`.
 
 ```
 #########
-#Ψ.....Ψ#
+#ш.....ш#
 #...a...#
 +.......+
 #0.....0#
@@ -1473,7 +1473,7 @@ in your legend:
 | `_` | quay | `▒` | glass (see through, can't cross) |
 | `:` | rubble | `I` | pillar |
 | `"` | glowcap fungus | `*` | floor lit by moss |
-| `0` | oil barrel | `Ψ` | brazier (light 3) |
+| `0` | oil barrel | `ш` | brazier (light 3) |
 | `⌐` | lever | `¥` | floor under a chandelier |
 | `Θ` | great cask | `░` | chasm (a drop to the next depth) |
 | space | leave whatever was there | | |
@@ -1493,7 +1493,7 @@ of `T` in `src/tiles.js`): `{ a: 'ALTAR' }`. The long form is an object:
 | field | what it does |
 |---|---|
 | `tile` | the tile name (default: the standard tile for that char, else floor) |
-| `prop` | a prop drawn on top, with its own name and words (see `PROPS` in `src/data/landmarks.js`) |
+| `prop` | a prop drawn on top, with its own name and words: an id from the def's own `props`, or from `PROPS` in `src/data/landmarks.js` |
 | `monster` | a monster id to put here when the level is first entered; `asleep: false` to wake it |
 | `item` | an item id to leave here |
 | `lit` | `true`: moss light on this cell |
@@ -1521,13 +1521,18 @@ export default {
       id: 'small_hours', name: 'The Shrine of Small Hours', district: 'chandlers', chance: 0.5,
       map: [
         '#########',
-        '#Ψ.....Ψ#',
+        '#ш.....ш#',
         '#...a...#',
         '+.......+',
         '#0.....0#',
         '####+####',
       ],
-      legend: { a: { tile: 'PILLAR', prop: 'bell' } },
+      legend: { a: { tile: 'PILLAR', prop: 'handbell' } },
+      // Props of your own: what is drawn on the cell, and what the tooltip says.
+      props: {
+        handbell: { glyph: 'δ', colour: '#ffe2a0', name: 'hand bell',
+          desc: 'A little brass bell on a plinth. Walk into it and it will ring, once.' },
+      },
       found: 'A tiny shrine, braziers lit, a hand bell on a plinth. Somebody still comes here.',
       interact: {
         a(game, x, y, lm) {
@@ -1576,5 +1581,8 @@ assert.ok(g.player.hp >= 11);
 the kit prints, as an array of sentences: `[]` means it is fine.
 
 Events and filters it uses: `newRun`, `leaveLevel`, `levelStart` and `turn`
-events; the `interact` and `lightSources` filters. The pack is
+events; the `interact`, `lightSources` and `bump` filters. `bump` (value `false`,
+then `x, y`) runs when the player walks into a cell, after doors and before the
+wall check: return `true` if your thing used the turn, so anything you add can be
+shoved, rung or kicked the same way. The pack is
 `src/packs/landmarks.js`.

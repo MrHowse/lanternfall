@@ -74,7 +74,7 @@ test('a mod adds an entry with api.addLore and finds it with discover', () => {
   const r = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES }, [mod]);
   const g = run('lore-4', undefined, r);
   assert.ok(g.loreList().some((e) => e.id === 'moth-dust'));
-  assert.equal(g.loreList().length, LORE.length + 1);
+  assert.equal(g.loreList().length, run('lore-4b').loreList().length + 1, 'one more than the packs alone');
   assert.equal(g.discover('moth-dust'), true);
 });
 

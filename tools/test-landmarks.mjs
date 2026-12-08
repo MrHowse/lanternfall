@@ -9,7 +9,7 @@ import { T, TILE, walkable } from '../src/tiles.js';
 import { idx, generateLevel, distanceMap } from '../src/mapgen.js';
 import { Rng, hashSeed } from '../src/rng.js';
 import { DISTRICTS } from '../src/data/districts.js';
-import { LANDMARKS, STANDARD, BUCKET_LOADS, BELL_TURNS, LOCK_DRAIN_TURNS, THRONE_HOLD, CISTERN_TURNS, WINDOW_TURNS } from '../src/data/landmarks.js';
+import { LANDMARKS, LANDMARK_LORE, KILN_POURS, LAIR_BAND, BARREL_BLAST, WORDS, STANDARD, BUCKET_LOADS, BELL_TURNS, LOCK_DRAIN_TURNS, THRONE_HOLD, CISTERN_TURNS, WINDOW_TURNS } from '../src/data/landmarks.js';
 import { checkLandmark, placeLandmark, stampLandmark, compileLandmark } from '../src/landmarks.js';
 import { makeRegistry } from './sim.mjs';
 import { buildRegistry } from '../src/game.js';
@@ -68,7 +68,7 @@ test('prop tiles are 31-34 with the right walk and sight', () => {
   assert.equal(T.BARREL, 31); assert.equal(T.BRAZIER, 32); assert.equal(T.LEVER, 33); assert.equal(T.CHANDELIER_FLOOR, 34);
   for (const t of [31, 32, 33]) { assert.equal(TILE[t].walk, false); assert.equal(TILE[t].see, true); }
   assert.equal(TILE[34].walk, true);
-  assert.equal(TILE[31].glyph, '0'); assert.equal(TILE[32].glyph, 'Ψ'); assert.equal(TILE[33].glyph, '⌐');
+  assert.equal(TILE[31].glyph, '0'); assert.equal(TILE[32].glyph, 'ш'); assert.equal(TILE[33].glyph, '⌐');
 });
 
 // ---------- stamping ----------
@@ -371,7 +371,7 @@ test('a brazier gives light, rocks on the first push and tips on the second', ()
   const g = landmarkArena(reg, 'great_kiln');
   const lv = g.level;
   g.s.monsters = [];
-  const [bx, by] = cellsOf(g, 'Ψ')[0];
+  const [bx, by] = cellsOf(g, 'ш')[0];
   assert.ok(g.lightSources().some((q) => q.kind === 'brazier' && q.x === bx && q.y === by), 'a light source');
   // Pushed east, along the wall it stands against.
   place(g, bx - 1, by);
@@ -389,8 +389,9 @@ test('the MODDING.md example mod works: checks clean, stamps, and its bell heals
   const mod = { name: 'shrine-of-small-hours', setup(api) {
     api.addLandmark({
       id: 'small_hours', name: 'The Shrine of Small Hours', district: 'chandlers', chance: 0.5,
-      map: ['#########', '#Ψ.....Ψ#', '#...a...#', '+.......+', '#0.....0#', '####+####'],
-      legend: { a: { tile: 'PILLAR', prop: 'bell' } },
+      map: ['#########', '#ш.....ш#', '#...a...#', '+.......+', '#0.....0#', '####+####'],
+      legend: { a: { tile: 'PILLAR', prop: 'handbell' } },
+      props: { handbell: { glyph: 'δ', colour: '#ffe2a0', name: 'hand bell', desc: 'A little brass bell on a plinth. Walk into it and it will ring, once.' } },
       found: 'A tiny shrine, braziers lit, a hand bell on a plinth. Somebody still comes here.',
       interact: { a(game, x, y, lm) {
         if (lm.state.rung) { game.msg('The bell has said what it had to say.', 'dim'); return false; }
@@ -404,10 +405,118 @@ test('the MODDING.md example mod works: checks clean, stamps, and its bell heals
   const g = landmarkArena(r2, 'small_hours');
   const lm = g.level.landmark;
   g.player.x = lm.x + 4; g.player.y = lm.y + 3; g.player.hp = 1; g.afterMove();
+  assert.equal(g.propLook(lm.x + 4, lm.y + 2).name, 'hand bell', 'its own prop, not the drowned bell');
   assert.ok(g.move(0, -1));
   assert.ok(g.player.hp >= 11);
   g.move(0, -1);
   assert.ok(g.s.log.some((e) => e.text === 'The bell has said what it had to say.'));
+});
+
+// ---------- review fixes ----------
+test('the great kiln pours once a run: a second feeding is refused', () => {
+  const g = landmarkArena(reg, 'great_kiln');
+  const p = g.player;
+  assert.equal(KILN_POURS, 1);
+  p.inv = []; p.equip.weapon = null;
+  const hand = g.makeItem('dagger', { ench: 0 }); p.inv.push(hand); p.equip.weapon = hand.id;
+  for (let k = 0; k < 4; k++) p.inv.push(g.makeItem('dagger', { ench: 0 }));
+  const [kx, ky] = cellsOf(g, 'K')[0];
+  place(g, kx, ky + 1);
+  g.move(0, -1); assert.ok(g.choose(0));
+  assert.equal(hand.ench, 1);
+  g.move(0, -1);
+  assert.equal(g.s.pendingChoice, null, 'no second choice');
+  assert.ok(g.s.log.some((e) => e.text === WORDS.kilnCold));
+  // Even a stale choice cannot pour again.
+  g.s.pendingChoice = { kind: 'lm-kiln', lm: true, options: [{ id: p.inv[1].id }] };
+  assert.equal(g.choose(0), false);
+  assert.equal(hand.ench, 1, 'still +1');
+  assert.ok(g.lmSpent(g.level.landmark), 'the side panel calls it spent');
+});
+
+test('the kiln will not melt a relic, and says so', () => {
+  const g = landmarkArena(reg, 'great_kiln');
+  const p = g.player;
+  const relic = reg.items.find((d) => d.kind === 'weapon' && d.relic);
+  if (!relic) return;
+  p.inv = []; const r = g.makeItem(relic.id); p.inv.push(r, g.makeItem('dagger')); p.equip.weapon = r.id;
+  const [kx, ky] = cellsOf(g, 'K')[0];
+  place(g, kx, ky + 1);
+  g.move(0, -1);
+  assert.equal(g.s.pendingChoice, null);
+  assert.ok(g.s.log.some((e) => e.text === WORDS.kilnRelic));
+});
+
+test('a barrel three tiles from a blast survives it: the chain runs on fuses only', () => {
+  const g = landmarkArena(reg, 'last_cask');
+  const lv = g.level, p = g.player;
+  g.s.monsters = []; p.hp = p.maxHp = 500;
+  for (let i = 0; i < lv.tiles.length; i++) if (lv.tiles[i] === T.BARREL) lv.tiles[i] = T.FLOOR;
+  // Two barrels in open floor, 3 apart, with the player well away.
+  let at = null;
+  for (let y = 2; y < lv.h - 2 && !at; y++) for (let x = 2; x < lv.w - 6 && !at; x++) {
+    let ok = true;
+    for (let dy = -2; dy <= 2 && ok; dy++) for (let dx = -2; dx <= 5 && ok; dx++) if (lv.tiles[idx(lv, x + dx, y + dy)] !== T.FLOOR) ok = false;
+    if (ok && Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) > 8) at = [x, y];
+  }
+  assert.ok(at, 'room for the test');
+  const [x, y] = at;
+  lv.tiles[idx(lv, x, y)] = T.BARREL; lv.tiles[idx(lv, x + BARREL_BLAST.r + 1, y)] = T.BARREL;
+  g.explodeBarrel(x, y);
+  assert.deepEqual(lv.fuses, [], 'out of the blast radius: no fuse');
+  g.wait(); g.wait(); g.wait();
+  assert.equal(lv.tiles[idx(lv, x + BARREL_BLAST.r + 1, y)], T.BARREL, 'the far barrel is still there');
+  // One inside the radius still catches, on a fuse, and goes the turn after.
+  lv.tiles[idx(lv, x + 1, y + 1)] = T.BARREL; lv.tiles[idx(lv, x - 1, y)] = T.BARREL;
+  g.explodeBarrel(x + 1, y + 1);
+  assert.ok(lv.fuses.some((f) => f[0] === x - 1 && f[1] === y), 'hissing');
+  g.wait(); g.wait();
+  assert.equal(lv.tiles[idx(lv, x - 1, y)], T.RUBBLE, 'the near one went, on its fuse');
+});
+
+test('landmark lore is registered, so the chandelier, barrel, kiln, bell and window teach you', () => {
+  const g = landmarkArena(reg, 'great_kiln');
+  for (const e of LANDMARK_LORE) {
+    assert.ok(g.loreEntry(e.id), e.id);
+    assert.ok(e.hint && LANDMARK_LORE.some((q) => q !== e), e.id);
+  }
+  assert.equal(g.discover('kiln'), true);
+  assert.equal(g.discover('kiln'), false);
+});
+
+test('a unique sent to its lair takes its escort with it', () => {
+  const g = landmarkArena(reg, 'tallow_exchange', 'lair', { arrive: false });
+  const d = reg.monster.grisk;
+  const kin = new Set((d.escort || []).map((e) => e.id));
+  assert.ok(kin.size, 'grisk has an escort');
+  const lv = g.level, lm = lv.landmark;
+  // Far from the exchange, Grisk and two of his band; a stranger goblin further off.
+  let home = null;
+  for (let y = 2; y < lv.h - 2 && !home; y++) for (let x = 2; x < lv.w - 2 && !home; x++) {
+    if (Math.abs(x - lm.x) + Math.abs(y - lm.y) < 25) continue;
+    if ([[0, 0], [1, 0], [0, 1]].every(([dx, dy]) => free(g, x + dx, y + dy))) home = [x, y];
+  }
+  assert.ok(home);
+  const [kinId] = [...kin];
+  g.s.monsters = g.s.monsters.filter((m) => m.type !== 'grisk');
+  const grisk = g.spawn('grisk', home[0], home[1], { asleep: true });
+  const a = g.spawn(kinId, home[0] + 1, home[1], { asleep: true }), b = g.spawn(kinId, home[0], home[1] + 1, { asleep: true });
+  assert.ok(g.lmLair(lm, 'grisk'));
+  for (const m of [a, b]) assert.ok(Math.max(Math.abs(m.x - grisk.x), Math.abs(m.y - grisk.y)) <= LAIR_BAND + 2, 'the band came too');
+});
+
+test('walking into a prop goes through the bump filter, which a mod can use too', () => {
+  let bumped = 0;
+  const mod = { name: 'bump-test', setup(api) { api.filter('bump', (g, done, x, y) => { if (!done && g.level.tiles[idx(g.level, x, y)] === T.PILLAR) { bumped++; return true; } return done; }); } };
+  const r2 = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, [mod]);
+  const g = landmarkArena(r2, 'great_kiln');
+  const lv = g.level, p = g.player;
+  g.s.monsters = [];
+  const [bx, by] = cellsOf(g, 'ш')[0];
+  place(g, bx - 1, by);
+  assert.equal(g.move(1, 0), false, 'the brazier still rocks first');
+  lv.tiles[idx(lv, p.x, p.y + 1)] = T.PILLAR;
+  assert.ok(g.move(0, 1)); assert.equal(bumped, 1);
 });
 
 test('the bot ignores props and landmark interacts', () => {

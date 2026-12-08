@@ -42,7 +42,7 @@ export function installLandmarksRender(R) {
         if (view && (x < view.x0 || x > view.x1 || y < view.y0 || y > view.y1)) continue;
         const i = idx(lv, x, y);
         if (!lv.seen[i]) continue;
-        const id = lm.props[k], pr = PROPS[id];
+        const id = lm.props[k], pr = g.propDef ? g.propDef(id) : PROPS[id];
         if (!pr) continue;
         const vis = !!g.vis?.[i];
         const px = X(x) + cs / 2, py = Y(y) + cs / 2;

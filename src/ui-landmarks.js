@@ -21,7 +21,7 @@ function blockHtml(g) {
   const lm = lv.landmark, def = g.landmarkDef?.(lm.id);
   if (!def) return '';
   const near = [], under = [];
-  const nameAt = (k, t) => (PROPS[lm.props[k]] ? PROPS[lm.props[k]].name : t === T.LEVER ? 'a lever' : 'something');
+  const nameAt = (k, t) => { const pr = g.propDef?.(lm.props[k]) || PROPS[lm.props[k]]; return pr ? pr.name : t === T.LEVER ? 'a lever' : 'something'; };
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const x = p.x + dx, y = p.y + dy, k = `${x},${y}`;
     if (!lm.marks[k] || x < 0 || y < 0 || x >= lv.w || y >= lv.h) continue;
@@ -30,7 +30,9 @@ function blockHtml(g) {
     else if (!TILE[t]?.walk) near.push(nameAt(k, t));
   }
   let hint = '';
-  if (under.length) hint = `<p class="k">Here: ${esc(under[0])}. Press <kbd>g</kbd>.</p>`;
+  const spent = g.lmSpent?.(lm);
+  if (spent && (under.length || near.length)) { const n = String(under[0] || [...new Set(near)].join(', ')); hint = `<p class="k">${esc(n[0].toUpperCase() + n.slice(1))}: it has done what it does.</p>`; }
+  else if (under.length) hint = `<p class="k">Here: ${esc(under[0])}. Press <kbd>g</kbd>.</p>`;
   else if (near.length) hint = `<p class="k">Beside you: ${esc([...new Set(near)].join(', '))}. Walk into it, or press <kbd>g</kbd>.</p>`;
   return `<div class="lm-block"><p><b>${esc(def.name)}</b></p>${hint}</div>`;
 }

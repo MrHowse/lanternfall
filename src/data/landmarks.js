@@ -7,6 +7,7 @@
 //     legend: { char: 'TILE_NAME' | { tile, prop, item, monster, asleep, lit, zone, lair } },
 //     found: 'the line shown the first time you see it',
 //     interact: { char: (game, x, y, lm) => true if it took your turn },
+//     props: { id: { glyph, colour, name, desc } } (optional, props of its own),
 //     tick(game, lm)  (optional, every turn you are on the level),
 //     arrive(game, lm) (optional, the first time the level is entered) }
 // Chars every map can use without a legend entry are in STANDARD below.
@@ -19,6 +20,8 @@ export const BARREL_BLAST = { r: 2, dice: '3d6', slick: 2 }; // radius, damage, 
 export const BRAZIER_LIGHT = 3;
 export const BRAZIER_SPILL = { len: 3, dice: '1d6', burning: 3 };
 export const KILN_LIGHT = 2;
+export const LAIR_BAND = 4;             // a unique's escort within this many tiles follows it home
+export const KILN_POURS = 1;            // pours the Great Kiln gives a run before it cools
 export const CHANDELIER = { dice: '4d6', noise: 8 };
 export const BUCKET_LOADS = 3;           // items the well bucket hauls up, once per run
 export const CASK_VINEGAR = 3;           // turns confused by the vinegar
@@ -37,7 +40,7 @@ export const IVO_DROP = { depths: 2, dice: '1d6' };
 export const STANDARD = {
   '#': 'WALL', '.': 'FLOOR', '+': 'DOOR', '~': 'WATER', '≈': 'CANAL', '=': 'BRIDGE', '_': 'QUAY',
   '▒': 'GLASS', ':': 'RUBBLE', 'I': 'PILLAR', '"': 'FUNGUS', '*': { tile: 'FLOOR', lit: true },
-  '0': 'BARREL', 'Ψ': 'BRAZIER', '⌐': 'LEVER', '¥': 'CHANDELIER_FLOOR', 'Θ': 'CASK', '░': 'CHASM',
+  '0': 'BARREL', 'ш': 'BRAZIER', '⌐': 'LEVER', '¥': 'CHANDELIER_FLOOR', 'Θ': 'CASK', '░': 'CHASM',
   ' ': null, // leave whatever is there
 };
 
@@ -52,7 +55,7 @@ export const PROPS = {
   bell: { glyph: 'Ω', colour: '#d8b860', name: 'drowned bell', desc: 'A great bronze bell, sunk to its lip and green with age. Walk into it to ring it. Everything on this level will hear.' },
   gate: { glyph: '║', colour: '#7a8a90', name: 'lock gate', desc: 'A lock gate, swollen shut. Lock-gate Three, says the plate, unhelpfully.' },
   kilnwall: { glyph: '▓', colour: '#8a3a22', name: 'the Great Kiln', desc: 'Brick, baked by its own fire for longer than anyone has been alive.' },
-  kiln: { glyph: '◙', colour: '#ff8a3a', name: 'kiln mouth', desc: 'The mouth of the Great Kiln, still roaring. Feed it two weapons and it pours back one. Walk into it, or press g beside it.' },
+  kiln: { glyph: '◙', colour: '#ff8a3a', name: 'kiln mouth', desc: 'The mouth of the Great Kiln, still roaring. Feed it two weapons and it pours back one, once. Walk into it, or press g beside it.' },
   vent: { glyph: '≋', colour: '#c86a3a', name: 'bellows vent', desc: 'A grate in the floor, black with old fire. The whole gallery is lined with them.' },
   pane: { glyph: '▒', colour: '#e8c070', name: 'the Window of First Dawn', desc: 'Coloured glass, thick as a hand, lit from somewhere behind. Stand in its light a while.' },
   rail: { glyph: '┬', colour: '#9a8a70', name: 'loft rail', desc: 'A choir loft’s rail, and below it a long drop.' },
@@ -105,13 +108,13 @@ export const LANDMARKS = [
     id: 'tallow_exchange', name: 'The Tallow Exchange', district: 'chandlers', chance: 0.4,
     map: [
       '###############',
-      '#Ψ...........Ψ#',
+      '#ш...........ш#',
       '#..0.......0..#',
       '#...--...--...#',
       '+......G......+',
       '#...--...--...#',
       '#..0..g.g..0..#',
-      '#Ψ...........Ψ#',
+      '#ш...........ш#',
       '#######+#######',
     ],
     legend: {
@@ -182,7 +185,7 @@ export const LANDMARKS = [
     id: 'great_kiln', name: 'The Great Kiln', district: 'wickworks', chance: 0.4,
     map: [
       '###########',
-      '#:..Ψ.Ψ..:#',
+      '#:..ш.ш..:#',
       '#.........#',
       '#..kkkkk..#',
       '#..kkKkk..#',
@@ -198,10 +201,10 @@ export const LANDMARKS = [
     id: 'bellows_gallery', name: 'The Bellows Gallery', district: 'wickworks', chance: 0.3,
     map: [
       '###############',
-      '##Ψ#Ψ#Ψ#Ψ#Ψ####',
+      '##ш#ш#ш#ш#ш####',
       '+.vvvvvvvvvvv.#',
       '#⌐vvvvvvvvvvv.+',
-      '##Ψ#Ψ#Ψ#Ψ#Ψ####',
+      '##ш#ш#ш#ш#ш####',
       '###############',
     ],
     legend: { v: { tile: 'FLOOR', prop: 'vent', zone: 'blast' } },
@@ -296,6 +299,8 @@ export const WORDS = {
   refill: 'Water pours back into Lock-gate Three.',
   kilnNone: 'The kiln wants two weapons: the one in your hand and one more from your pack.',
   kiln: 'The kiln takes both and gives back one. It is warmer than it should be.',
+  kilnCold: 'The kiln has cooled. It gave you what it had.',
+  kilnRelic: 'The kiln will not take that. Some things are not for melting.',
   bellows: 'You throw the lever. The bellows draw one enormous breath, and the gallery fills with fire.',
   bellowsSpent: 'The lever is stuck fast. The bellows have had their one breath.',
   windowStand: 'The light from the window warms your face.',
@@ -319,14 +324,13 @@ export const WORDS = {
 };
 
 // Lore of Ruin entries for what landmarks teach you. The handlers call
-// game.discover?.(id) with these ids; the entries live with the rest of the
-// Lore (src/data/lore.js) once merged, so the Lore's own count stays put.
+// game.discover?.(id) with these ids; the landmarks pack adds them with api.addLore.
 export const LANDMARK_LORE = [
   { id: 'chandelier', name: 'Chandeliers', text: 'A chandelier hangs by one tired chain. Anything thrown through it is the last straw for the chain, and for whatever stands below.',
     hint: 'Oil barrels do not like fire. Nobody near them does either.' },
   { id: 'barrel', name: 'Oil barrels', text: 'A barrel of lamp oil goes up at the first touch of fire, and takes its neighbours with it.',
     hint: 'Some kilns in the Wickworks are older than the city, and still hungry.' },
-  { id: 'kiln', name: 'The Great Kiln', text: 'Feed the Great Kiln two blades and it pours back one, better than either.',
+  { id: 'kiln', name: 'The Great Kiln', text: 'Feed the Great Kiln two blades and it pours back one, better than either, but only once a descent.',
     hint: 'A bell under water still carries.' },
   { id: 'bell', name: 'The drowned bell', text: 'Ring the Drowned Belfry and everything on the level comes to see who did it. Be somewhere else.',
     hint: 'There is a window in the Nave that remembers the first morning.' },

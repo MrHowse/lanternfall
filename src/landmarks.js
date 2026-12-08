@@ -23,7 +23,7 @@ import { Rng, hashSeed } from './rng.js';
 import {
   STANDARD, PROPS, WORDS, LANDMARK_TRIES, TUNNEL_MAX, BARREL_BLAST, BRAZIER_LIGHT, BRAZIER_SPILL,
   CHANDELIER, BUCKET_LOADS, CASK_VINEGAR, BELL_TURNS, BELL_RADIUS, LOCK_DRAIN_TURNS, LOCK_BED_ITEMS,
-  GALLERY_BLAST, WINDOW_TURNS, THRONE_HOLD, CISTERN_TURNS, IVO_DROP,
+  GALLERY_BLAST, WINDOW_TURNS, THRONE_HOLD, CISTERN_TURNS, IVO_DROP, KILN_POURS, LAIR_BAND,
 } from './data/landmarks.js';
 
 const WALK = (t) => !!TILE[t]?.walk;
@@ -83,6 +83,12 @@ export function checkLandmark(def) {
   for (const [ch, e] of Object.entries(def.legend || {})) {
     const name = typeof e === 'string' ? e : e?.tile;
     if (name != null && typeof name !== 'number' && T[name] == null && name !== 'CHASM') out.push(`legend '${ch}' names an unknown tile ${name}`);
+  }
+  for (const [ch, e] of Object.entries(def.legend || {})) {
+    if (e && typeof e === 'object' && e.prop && !def.props?.[e.prop] && !PROPS[e.prop]) out.push(`legend '${ch}' uses a prop '${e.prop}' that is in neither props nor PROPS`);
+  }
+  for (const [id, pr] of Object.entries(def.props || {})) {
+    if (!pr || !pr.glyph || !pr.name) out.push(`prop '${id}' needs at least a glyph and a name`);
   }
   // Something on the edge has to be walkable, or nothing can get in.
   const edge = [];
@@ -237,6 +243,12 @@ export const landmarkMethods = {
     }
     return reg.landmark[id] || null;
   },
+  // A prop's look and words: the landmark def's own props first, then the shared PROPS.
+  propDef(id) {
+    if (!id) return null;
+    const own = this.level?.landmark && this.landmarkDef(this.level.landmark.id)?.props;
+    return own?.[id] || PROPS[id] || null;
+  },
   // The landmark on this level and its def, or null.
   landmarkHere() {
     const lm = this.level?.landmark;
@@ -283,7 +295,15 @@ export const landmarkMethods = {
     const [x, y] = lm.lair;
     const at = !this.monsterAt(x, y) && this.walkableAt(x, y, m) ? { x, y } : this.freeNear(x, y, 3, m);
     if (!at) return false;
+    // The band comes too: escorts spawn within 3 tiles of their unique, so take
+    // that kind within LAIR_BAND of where it stood.
+    const kin = new Set((this.mdef(m).escort || []).map((e) => e.id));
+    const band = kin.size ? this.s.monsters.filter((q) => q !== m && q.hp > 0 && kin.has(q.type) && Math.max(Math.abs(q.x - m.x), Math.abs(q.y - m.y)) <= LAIR_BAND) : [];
     m.x = at.x; m.y = at.y;
+    for (const q of band) {
+      const to = this.freeNear(at.x, at.y, LAIR_BAND + 2, q);
+      if (to) { q.x = to.x; q.y = to.y; }
+    }
     return true;
   },
 
@@ -390,6 +410,7 @@ export const landmarkMethods = {
   explodeBarrel(x, y) {
     const lv = this.level, p = this.player, i = idx(lv, x, y);
     if (lv.tiles[i] !== T.BARREL || this.s.over) return false;
+    const n0 = this.fx.length;
     this.setTile(x, y, T.RUBBLE);
     this.lmChanged();
     lv.fuses = (lv.fuses || []).filter(([fx, fy]) => fx !== x || fy !== y);
@@ -413,7 +434,13 @@ export const landmarkMethods = {
     }
     if (caught && this.vis?.[i]) this.msg(caught === 1 ? 'The barrel next to it starts to hiss.' : 'The barrels round it start to hiss.', 'warn');
     this.discover?.('barrel');
+    this.lmOwnFx(n0);
     return true;
+  },
+  // Mark effects a landmark pushed itself from index n0 on, so landmarkFx does not
+  // read them back next turn as new fire (that would skip the fuse and stretch the blast).
+  lmOwnFx(n0) {
+    for (let i = Math.max(0, n0); i < this.fx.length; i++) this.fx[i]._lmSelf = 1;
   },
   // Lit fuses that are due.
   burnFuses() {
@@ -461,7 +488,7 @@ export const landmarkMethods = {
   // Burning coals on these cells: fire surfaces if the surfaces module is in,
   // else a scorch to whatever stands there. Either way, barrels go up.
   spillFire(cells, dice = BRAZIER_SPILL.dice, burning = BRAZIER_SPILL.burning) {
-    const p = this.player;
+    const p = this.player, n0 = this.fx.length;
     for (const [cx, cy] of cells) {
       this.fx.push({ t: 'splash', x: cx, y: cy, r: 0, colour: '#ff9a4a' });
       if (this.addSurface) this.addSurface(cx, cy, 'fire');
@@ -472,6 +499,7 @@ export const landmarkMethods = {
       }
     }
     this.igniteNear(cells);
+    this.lmOwnFx(n0);
   },
 
   // ---- chandeliers ----
@@ -537,7 +565,7 @@ export const landmarkMethods = {
       const f = fx[i];
       if (f._lm || f.t === 'level') break;
       f._lm = 1;
-      fresh.push(f);
+      if (!f._lmSelf) fresh.push(f); // a landmark's own blast is not a fresh fire: its chain runs on lv.fuses
     }
     if (!fresh.length) return;
     const drops = [], fire = [];
@@ -690,7 +718,9 @@ export const landmarkMethods = {
 
   // The Great Kiln: the weapon in your hand and one more go in; one comes out.
   lmKiln(lm) {
+    if ((lm.state.pours || 0) >= KILN_POURS) { this.msg(WORDS.kilnCold, 'dim'); return false; }
     const opts = this.lmKilnOptions();
+    if (opts?.relic) { this.msg(WORDS.kilnRelic, 'dim'); return false; }
     if (!opts) { this.msg(WORDS.kilnNone, 'dim'); return false; }
     this.s.pendingChoice = {
       kind: 'lm-kiln', lm: true, x: this.player.x, y: this.player.y, title: 'The Great Kiln',
@@ -703,7 +733,8 @@ export const landmarkMethods = {
   lmKilnOptions() {
     const p = this.player, hand = p.inv.find((it) => it.id === p.equip.weapon);
     const meltable = (it) => { const d = this.idef(it); return d.kind === 'weapon' && !d.relic && d.kind !== 'quest'; };
-    if (!hand || !meltable(hand)) return null;
+    if (!hand) return null;
+    if (!meltable(hand)) return this.idef(hand).kind === 'weapon' ? { relic: true } : null;
     const others = p.inv.filter((it) => it !== hand && meltable(it)).slice(0, 9);
     if (!others.length) return null;
     return { hand, list: others.map((it) => ({ id: it.id, name: this.itemName(it), desc: `Pours: ${this.lmKilnPreview(hand, it)}` })) };
@@ -727,7 +758,7 @@ export const landmarkMethods = {
     const p = this.player, s = this.s;
     const hand = p.inv.find((it) => it.id === p.equip.weapon), other = p.inv.find((it) => it.id === id);
     s.pendingChoice = null;
-    if (!hand || !other) return false;
+    if (!hand || !other || (lm.state.pours || 0) >= KILN_POURS) return false;
     const r = this.kilnResult(hand, other);
     p.inv.splice(p.inv.indexOf(other), 1);
     const keep = { ...hand, type: r.type, ench: r.ench };
@@ -747,7 +778,7 @@ export const landmarkMethods = {
   lmBellows(lm) {
     if (lm.state.spent) { this.msg(WORDS.bellowsSpent, 'dim'); return false; }
     lm.state.spent = true;
-    const p = this.player, cells = lm.zones.blast || [];
+    const p = this.player, cells = lm.zones.blast || [], n0 = this.fx.length;
     this.msg(WORDS.bellows, 'warn');
     this.callout?.(lm.x + (lm.w >> 1), lm.y + (lm.h >> 1), 'WHOOMPH', '#ff7a2a', 3);
     this.fx.push({ t: 'dust', cells });
@@ -763,6 +794,7 @@ export const landmarkMethods = {
     }
     this.noise(p.x, p.y, 9, 'burst');
     this.igniteNear(cells);
+    this.lmOwnFx(n0);
     return true;
   },
 
@@ -796,6 +828,11 @@ export const landmarkMethods = {
     this.msg(WORDS.throne, 'good');
     this.callout?.(x, y, 'HELD', '#9ac070', 2);
     return true;
+  },
+  // True once a landmark's one-off fixture has been used up (the side panel stops offering it).
+  lmSpent(lm) {
+    const st = lm?.state || {};
+    return !!(st.sat || st.bucket || st.spent || st.drawn || (st.pours || 0) >= KILN_POURS);
   },
   lmThroneTick() {
     const p = this.player, lm = this.level.landmark;
@@ -875,7 +912,7 @@ export const landmarkMethods = {
   propLook(x, y) {
     const lm = this.level?.landmark;
     const id = lm?.props?.[key(x, y)];
-    const P = id && PROPS[id];
+    const P = this.propDef(id);
     if (!P) return null;
     return { ...TILE[this.level.tiles[idx(this.level, x, y)]], name: P.name, desc: P.desc };
   },

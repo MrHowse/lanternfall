@@ -1197,7 +1197,7 @@ export class Game {
       if (m) { this.attack(p, m); return true; }
       const t = tileAt(this.level, x, y);
       if (t === T.DOOR) { this.level.tiles[idx(this.level, x, y)] = T.OPEN; this.fx.push({ t: 'door', x, y }); this.noise(x, y, NOISE.door, 'door'); return true; }
-      if (this.propBump?.(x, y)) return true; // w3-landmarks: shove a barrel, tip a brazier, pull a lever
+      if (this.ask('bump', false, x, y)) return true; // w3-landmarks: the 'bump' filter (shove a barrel, tip a brazier, pull a lever)
       if (!this.walkableAt(x, y)) { if (!p.status.confused) { this.umbralBump?.(x, y); return false; } this.msg('You stumble into the wall.', 'dim'); return true; } // w2-umbral: say why
       // A trap you can see: the first move into it only warns (no turn used).
       const i = idx(this.level, x, y);
