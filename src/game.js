@@ -617,7 +617,7 @@ export class Game {
       const f = this.s.flavour[d.id] || ['strange', '#ccc'];
       base = d.kind === 'potion' ? `${f[0]} potion` : d.kind === 'wand' ? `${f[0]} wand` : `scroll titled "${f[0]}"`;
     } else base = d.name;
-    if (it.heirOf) base = `${String(it.heirOf).split(' ')[0]}’s ${base}`;
+    if (it.heirOf) base = `${String(it.heirOf).split(' ')[0]}'s ${base}`;
     const many = withQty && it.qty > 1;
     if (many) base = pluralName(base);
     if (it.ench) base += ` ${it.ench > 0 ? '+' : ''}${it.ench}`;

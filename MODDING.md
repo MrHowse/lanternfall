@@ -628,16 +628,26 @@ same memory, the next matching rule is tried):
 | id | when | what it does |
 |---|---|---|
 | `grudge-unique` | a unique killed them | that unique carries their lantern: a light of radius 3, a quarter more health, and it drops the heirloom and a flask of oil when killed |
-| `hush` | a hushwraith or other snuffer | once per depth, a snuff fails |
+| `hush` | a hushwraith or other snuffer | once per depth, a snuff fails (the `snuffFails` filter) |
+| `fall` | died within 40 turns of falling through the floor | falls do half damage (the `playerDamage` filter) |
 | `dread` | any other monster | `'Your flame shudders.'` when one is within 10 tiles, once per 20 turns |
-| `way-down` | died on depth 3 to 14 | on the depths above, an ember trail shows the first 6 steps to the stairs down |
-| `miser` | carrying 300 gold or more | shops pay 10% more (the `sellPrice` filter) |
 | `mire` | poison | bloats and gas vents within 8 tiles show on the minimap |
-| `fall` | a fall or collapse | falls do half damage (the `playerDamage` filter) |
+| `miser` | carrying 300 gold or more | shops pay 10% more (the `sellPrice` filter) |
+| `way-down` | died on depth 3 to 14 (the catch-all, so it goes last) | on the depths above, an ember trail shows the first 6 steps to the stairs down |
+
+Filters this uses, which a mod can hook too: `sellPrice` (a multiplier on what
+a shop pays, `(game, mult, item, shopId)`), `snuffFails` (`(game, false,
+monster)`; return true and a snuffing touch does nothing), `playerDamage` and
+`lightSources`.
+
+When you write a name into a sentence, use `aName(n)` and `theName(n)` from
+`src/data/memories.js`: some monster names carry their own article ('the
+Hollow Warden') and some are proper names ('Old Tollan'), and these leave
+those alone.
 
 A rule is plain data plus three small functions. The death record `rec` has
 `name, ancestry, calling, depth, place, killer` (a monster id), `killerName,
-killerUnique, killerSnuffs, cause, gold, oil, heirloom, night`.
+killerUnique, killerSnuffs, cause, fell, gold, oil, heirloom, night`.
 
 **Worked example: a memory for deaths by drowning.**
 

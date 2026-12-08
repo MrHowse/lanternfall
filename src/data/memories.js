@@ -5,10 +5,14 @@
 // Flame each give one memory. For each death record the rules are tried in
 // order and the first that matches wins; if that memory is already given by a
 // more recent death (two deaths to deep ogres), the next matching rule is used.
+// The order differs from the first plan on purpose: 'hush' must come before
+// 'dread' (a hushwraith is a monster too), 'fall' looks at a recent fall
+// through the floor (traps never kill outright, so the fall itself never does),
+// and 'way-down' matches almost any death, so it is the catch-all at the end.
 //
 // A rule: { id, match(rec) -> bool, name(rec), desc(rec), apply: { ... } }
 //   rec is a death record: { name, ancestry, calling, depth, place, killer,
-//   killerName, killerUnique, killerSnuffs, cause, turn, gold, oil, heirloom, night }
+//   killerName, killerUnique, killerSnuffs, cause, fell, turn, gold, oil, heirloom, night }
 //   apply holds the rule's numbers; the engine (src/flame.js and
 //   src/packs/flame.js) reads them by the rule's id.
 
@@ -24,7 +28,27 @@ export const MIRE_RANGE = 8; // bloats and gas vents within this show on the map
 export const HUSH_GUARD = 1; // snuffs refused per depth
 export const FALL_MULT = 0.5; // fall damage
 
+export const FALL_WINDOW = 40; // turns after a fall through the floor in which a death counts as the fall's
+
 const first = (name) => String(name || 'Someone').split(' ')[0];
+
+// Articles for monster names. Some already carry one ('the Hollow Warden') and
+// some are proper names ('Old Tallowmouth'); leave those alone.
+//   aName('deep ogre') -> 'a deep ogre';  aName('the Hollow Warden') -> 'the Hollow Warden'
+//   theName('deep ogre') -> 'the deep ogre';  theName('the Hollow Warden') -> 'the Hollow Warden'
+export function aName(n) {
+  n = String(n || 'something');
+  if (/^(the|an?) /i.test(n) || /^[A-Z]/.test(n)) return n;
+  return (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n;
+}
+export function theName(n) {
+  n = String(n || 'something');
+  if (/^the /i.test(n)) return 'the ' + n.slice(4);
+  if (/^an? /i.test(n)) n = n.replace(/^an? /i, '');
+  return /^[A-Z]/.test(n) ? n : 'the ' + n;
+}
+// The same, with a capital letter, to start a sentence.
+export const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export const MEMORIES = [
   {
@@ -42,25 +66,18 @@ export const MEMORIES = [
     apply: { guard: HUSH_GUARD },
   },
   {
+    id: 'fall',
+    match: (r) => !!r.fell || /fall|collapse/i.test(String(r.cause || '')),
+    name: () => 'Remembers the fall',
+    desc: () => 'Your flame remembers the drop. Falls hurt you half as much.',
+    apply: { mult: FALL_MULT },
+  },
+  {
     id: 'dread',
     match: (r) => !!r.killer && !r.killerUnique,
-    name: (r) => `Dread of the ${r.killerName}`,
+    name: (r) => `Dread of ${theName(r.killerName)}`,
     desc: () => 'Your flame shudders when one is near, even through stone.',
     apply: { range: DREAD_RANGE, every: DREAD_EVERY },
-  },
-  {
-    id: 'way-down',
-    match: (r) => r.depth >= 3 && r.depth < 15,
-    name: (r) => `Knows the way to depth ${r.depth}`,
-    desc: (r) => `On the depths above ${r.depth}, the first time you arrive, your flame leans towards the stairs down.`,
-    apply: { tiles: LEAN_TILES, turns: LEAN_TURNS },
-  },
-  {
-    id: 'miser',
-    match: (r) => (r.gold || 0) >= 300,
-    name: () => 'Miser’s glow',
-    desc: () => 'Shopkeepers see the old gleam in your lantern and pay a tenth more for what you sell.',
-    apply: { sell: MISER_SELL },
   },
   {
     id: 'mire',
@@ -70,11 +87,18 @@ export const MEMORIES = [
     apply: { range: MIRE_RANGE },
   },
   {
-    id: 'fall',
-    match: (r) => /fall|collapse/i.test(String(r.cause || '')),
-    name: () => 'Remembers the fall',
-    desc: () => 'Your flame remembers the drop. Falls hurt you half as much.',
-    apply: { mult: FALL_MULT },
+    id: 'miser',
+    match: (r) => (r.gold || 0) >= 300,
+    name: () => 'Miser’s glow',
+    desc: () => 'Shopkeepers see the old gleam in your lantern and pay a tenth more for what you sell.',
+    apply: { sell: MISER_SELL },
+  },
+  {
+    id: 'way-down',
+    match: (r) => r.depth >= 3 && r.depth < 15,
+    name: (r) => `Knows the way to depth ${r.depth}`,
+    desc: (r) => `On the depths above ${r.depth}, the first time you arrive, your flame leans towards the stairs down.`,
+    apply: { tiles: LEAN_TILES, turns: LEAN_TURNS },
   },
 ];
 

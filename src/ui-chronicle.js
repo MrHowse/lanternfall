@@ -5,7 +5,7 @@
 // at the bottom of ui.js. The engine side is src/chronicle.js and src/flame.js.
 import { Renderer } from './render.js';
 import { CHRONICLE_KEY, normaliseChronicle, advanceChronicle } from './chronicle.js';
-import { memoryFor, memoriesFor } from './data/memories.js';
+import { memoryFor, memoriesFor, aName } from './data/memories.js';
 import { GUTTER_NIGHTS } from './flame.js';
 import { MAX_DEPTH } from './game.js';
 import { TOWN_NAME } from './data/shops.js';
@@ -173,7 +173,7 @@ export function installChronicleUi(UI) {
     const parts = [];
     if (mem) parts.push(`Your flame will remember: <b>${esc(mem.name)}</b>.`);
     if (rec.depth > 0) parts.push(rec.killerUnique ? `${esc(rec.killerName)} takes your lantern.` : `Your lantern will burn on in ${esc(rec.place)} for ${GUTTER_NIGHTS} nights.`);
-    if (g.s.daily) parts.push('<span style="color:var(--dim)">(Today’s descent gives no memories to anyone, so everyone plays the same one.)</span>');
+    if (g.s.daily) parts.push('<span style="color:var(--dim)">(Today’s descent has no memories and no fallen lanterns in it, so everyone plays the same one.)</span>');
     return parts.length ? `<p class="flameline">${parts.join(' ')}</p>` : '';
   };
 
@@ -274,7 +274,7 @@ export function installChronicleUi(UI) {
     else if (sort === 'score') recs.sort((a, b) => (b.score || 0) - (a.score || 0));
     else recs.sort((a, b) => (b.night || 0) - (a.night || 0));
     const kin = (r) => [reg.ancestry?.[r.ancestry]?.name, reg.calling?.[r.calling || r.kit]?.name].filter(Boolean).join(' ');
-    const cause = (r) => (r.won ? 'Brought the Dawnstone home' : r.deathBy ? `Taken by ${/^[A-Z]/.test(r.deathBy) || ['poison', 'flames'].includes(r.deathBy) ? r.deathBy : 'a ' + r.deathBy}` : 'Lost in the dark');
+    const cause = (r) => (r.won ? 'Brought the Dawnstone home' : r.deathBy ? `Taken by ${['poison', 'flames'].includes(r.deathBy) ? r.deathBy : aName(r.deathBy)}` : 'Lost in the dark');
     const rows = recs.map((r) => `<tr class="${r.won ? 'won' : ''}"><td>${esc(r.name || 'Someone')}<small>${esc(kin(r))}</small></td><td class="n">${r.night ?? ''}</td>
       <td>${esc(r.deepestName || `Depth ${r.deepest ?? r.depth ?? '?'}`)}<small>depth ${r.deepest ?? '?'} · level ${r.level ?? '?'}</small></td><td>${esc(cause(r))}</td><td class="n">${r.score ?? 0}</td></tr>`).join('');
     const b = (id, name) => `<button data-sort="${id}" aria-pressed="${sort === id}">${name}</button>`;
@@ -290,7 +290,7 @@ export function installChronicleUi(UI) {
     const mems = live ? g.s.memories || [] : memoriesFor(c.line);
     const given = new Map(memoriesFor(c.line).map((m) => [m.from + ':' + m.night, m]));
     const kin = (r) => [reg.ancestry?.[r.ancestry]?.name, reg.calling?.[r.calling]?.name].filter(Boolean).join(' ');
-    const how = (r) => (r.killerName ? `taken by ${/^[A-Z]/.test(r.killerName) ? r.killerName : 'a ' + r.killerName}` : r.deathBy ? `taken by ${r.deathBy}` : 'lost');
+    const how = (r) => (r.killerName ? `taken by ${aName(r.killerName)}` : r.deathBy ? `taken by ${r.deathBy}` : 'lost');
     const chain = c.line.map((r, i) => {
       const m = given.get(r.name + ':' + r.night);
       return `<div class="candle${i >= 3 ? ' old' : ''}"><b>${esc(r.name)}</b><small>${esc(kin(r))}${kin(r) ? ' · ' : ''}night ${r.night}</small>

@@ -17,7 +17,7 @@ import { T, trapKind } from './tiles.js';
 import { randomFloor, distanceMap, idx, inSpecial } from './mapgen.js';
 import { dist } from './fov.js';
 import { emptyChronicle, normaliseChronicle, registerChronicleReducer, burnOut, LINE_MAX, GUTTERS_MAX } from './chronicle.js';
-import { MEMORIES, memoriesFor, memoryFor } from './data/memories.js';
+import { MEMORIES, memoriesFor, memoryFor, aName, theName, FALL_WINDOW } from './data/memories.js';
 
 export const GUTTER_NIGHTS = 4; // how many nights a fallen lantern burns
 export const GUTTER_MIN_OIL = 150; // the least oil a gutterlight holds
@@ -70,7 +70,7 @@ export const flameMethods = {
     }
     if (!best || (best.heir || 0) >= HEIR_MAX) return null; // worn out by the handing down
     const item = structuredClone(best);
-    delete item.id; delete item.x; delete item.y; delete item.seen;
+    delete item.id; delete item.x; delete item.y; delete item.seen; delete item.heirOf; // the label names only the item; heirOf names the new owner
     item.ench = Math.max(-1, (item.ench || 0) - 1);
     item.heir = (item.heir || 0) + 1;
     item.qty = 1;
@@ -91,6 +91,7 @@ export const flameMethods = {
       killer: killer ? killer.type : null, killerName: kd ? kd.name : null,
       killerUnique: !!kd?.unique, killerSnuffs: !!kd?.snuff, killerBoss: !!kd?.boss,
       cause: kind || null, deathBy: s.deathBy || null,
+      fell: this.flameState().fellAt != null && s.turn - this.flameState().fellAt <= FALL_WINDOW,
       turn: s.turn, gold: p.gold || 0, oil: Math.round(p.oil || 0), level: p.level,
       heirloom: this.heirloomOf(),
       night: (s.chron?.night || 0) + 1,
@@ -113,6 +114,7 @@ export const flameMethods = {
   placeGutters() {
     const s = this.s, lv = this.level;
     if (!lv || !s.depth || lv.gutters) return;
+    if (s.daily) { lv.gutters = []; return; } // the daily descent is the same for everyone
     const here = (s.chron?.gutters || []).filter((g) => g.depth === s.depth && !g.holder);
     lv.gutters = [];
     for (const g of here) {
@@ -130,7 +132,7 @@ export const flameMethods = {
     const d = this.gutterDef(g.id);
     if (!d) return 'A lantern, burning on its own.';
     const kin = [this.reg.ancestry?.[d.ancestry]?.name, this.reg.calling?.[d.calling]?.name].filter(Boolean).join(' ');
-    const by = d.killerName ? `Taken by ${/^[A-Z]/.test(d.killerName) ? d.killerName : 'a ' + d.killerName}.` : d.cause ? `Taken by ${d.cause}.` : '';
+    const by = d.killerName ? `Taken by ${aName(d.killerName)}.` : d.cause ? `Taken by ${d.cause}.` : '';
     const ep = (d.epitaph || []).length ? ` "...${d.epitaph.join(' ')}"` : '';
     return `The lantern of ${d.name}${kin ? `, ${kin}` : ''}, night ${d.night}. ${by}${ep}`;
   },
@@ -166,7 +168,6 @@ export const flameMethods = {
     if (opt.id === 'oil') {
       const gain = Math.max(0, Math.min(d.oil, p.maxOil - p.oil));
       p.oil += gain;
-      if (gain > 0) p.lanternOn = true;
       g.state = 'dark';
       this.msg(`You tip ${who}'s oil into your own lantern (+${Math.round(gain)}). The other flame goes out with a small sigh.`, 'good');
       this.fx.push({ t: 'gutter', x: g.x, y: g.y, act: 'oil' });
@@ -228,6 +229,7 @@ export const flameMethods = {
   flameArrive(info = {}) {
     const s = this.s, lv = this.level, F = this.flameState();
     if (!s.depth || !lv) return;
+    if (info.arrive === 'fell') F.fellAt = s.turn; // for 'Remembers the fall'
     if (!info.revisit) this.placeGutters();
     // A unique that took a lantern from your line carries it, and shows it.
     for (const mem of this.memories('grudge-unique')) {
@@ -342,7 +344,7 @@ registerChronicleReducer('death', (c, e) => {
   c.line.unshift(rec);
   if (c.line.length > LINE_MAX) c.line.length = LINE_MAX;
   const mem = memoryFor(rec);
-  if (mem) out.push(mem.id === 'dread' ? `The flame remembers the ${rec.killerName}.` : `The flame remembers: ${mem.name}.`);
+  if (mem) out.push(mem.id === 'dread' ? `The flame remembers ${theName(rec.killerName)}.` : `The flame remembers: ${mem.name}.`);
   return out;
 });
 

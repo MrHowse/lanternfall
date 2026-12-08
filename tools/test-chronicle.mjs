@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { emptyChronicle, advanceChronicle, registerChronicleReducer, normaliseChronicle, LINE_MAX, GUTTERS_MAX } from '../src/chronicle.js';
-import { MEMORIES, memoryFor, memoriesFor } from '../src/data/memories.js';
+import { MEMORIES, memoryFor, memoriesFor, aName, theName, FALL_WINDOW } from '../src/data/memories.js';
 import { TEND_OIL, GUTTER_MIN_OIL } from '../src/flame.js';
 import { T } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
@@ -127,7 +127,7 @@ test('memories: each rule matches its sample record, in priority order', () => {
     'way-down': REC({ killer: null, killerName: null, cause: 'a dart trap', depth: 6 }),
     miser: REC({ killer: null, killerName: null, cause: 'burning', depth: 2, gold: 450 }),
     mire: REC({ killer: null, killerName: null, cause: 'poison', depth: 2 }),
-    fall: REC({ killer: null, killerName: null, cause: 'a fall', depth: 2 }),
+    fall: REC({ killer: null, killerName: null, cause: 'poison', depth: 5, fell: true }),
   };
   for (const rule of MEMORIES) {
     const s = samples[rule.id];
@@ -210,7 +210,7 @@ test('heirlooms: worn by the handing down (ench -1, minimum -1), not after two h
   }
   // the heirloom's name says whose it was
   const named = g.makeItem('mace', { heirOf: 'Brannoc Peat' });
-  assert.equal(g.itemName(named), 'Brannoc’s mace');
+  assert.equal(g.itemName(named), "Brannoc's mace");
 });
 
 test('gutters: placed with a derived stream, away from the stairs; lit, saved and loaded', () => {
@@ -254,7 +254,7 @@ test('gutters: take the heirloom', () => {
   const it = g.player.inv.at(-1);
   assert.equal(g.player.inv.length, n + 1);
   assert.equal(it.type, 'mace');
-  assert.equal(g.itemName(it), 'Brannoc’s mace');
+  assert.equal(g.itemName(it), "Brannoc's mace");
   assert.notEqual(gl.state, 'dark', 'the light stays');
   assert.deepEqual(g.s.chronOut.at(-1), { t: 'gutter', id: gl.id, act: 'heir' });
   const r = advanceChronicle(g.s.chron, g.summary(), g.s.chronOut);
@@ -366,6 +366,115 @@ test('mire: bloats and gas vents within 8 tiles are marked', () => {
   assert.ok(marks.some((k) => k.kind === 'bloat'));
   assert.ok(marks.some((k) => k.kind === 'vent'));
   assert.equal(new Game(reg).newRun('mire-1', 'wanderer').mireMarks().length, 0);
+});
+
+// ---------- review fixes ----------
+test('names: articles are not doubled ("the Hollow Warden", proper names left alone)', () => {
+  assert.equal(aName('deep ogre'), 'a deep ogre');
+  assert.equal(aName('ember imp'), 'an ember imp');
+  assert.equal(aName('the Hollow Warden'), 'the Hollow Warden');
+  assert.equal(aName('Old Tollan'), 'Old Tollan');
+  assert.equal(theName('deep ogre'), 'the deep ogre');
+  assert.equal(theName('the Hollow Warden'), 'the Hollow Warden');
+  assert.equal(theName('Grisk Lampjaw'), 'Grisk Lampjaw');
+  const rec = REC({ killer: 'warden', killerName: 'the Hollow Warden', deathBy: 'the Hollow Warden', depth: 15, place: 'The Warden’s Hall' });
+  assert.equal(memoryFor(rec).name, 'Dread of the Hollow Warden');
+  const r = advanceChronicle(emptyChronicle(), SUM({ deathBy: 'the Hollow Warden' }), [death(rec)]);
+  assert.ok(r.changes.includes('The flame remembers the Hollow Warden.'), r.changes.join(' | '));
+  const g = new Game(reg).newRun('names-1', 'wanderer', { chronicle: r.chron });
+  const txt = g.gutterText({ id: r.chron.gutters[0].id });
+  assert.ok(/Taken by the Hollow Warden\./.test(txt), txt);
+  for (const line of [...r.changes, txt, memoryFor(rec).name]) assert.ok(!/\b(the|a|an) (the|a|an) /i.test(line), line);
+});
+
+// Kill the player for real on a depth, after `prep(g)`; returns the death record.
+function realDeath(seed, depth, prep, kill) {
+  const g = new Game(reg).newRun(seed, 'wanderer', { chronicle: emptyChronicle() });
+  g.enterLevel(depth);
+  g.s.monsters = []; g.s.wanderers = 1e9;
+  prep?.(g);
+  kill(g);
+  assert.ok(g.s.over, 'the player died');
+  return g.s.chronOut.find((e) => e.t === 'death').rec;
+}
+test('memories: every rule can be earned by a real death in the engine', () => {
+  const got = {};
+  // dread: a rat
+  got.dread = realDeath('real-1', 4, null, (g) => { const at = g.freeNear(g.player.x, g.player.y, 2); g.damage(g.player, 999, 'melee', g.spawn('rat', at.x, at.y, {})); });
+  // hush: a snuffer
+  const snuffer = reg.monsters.find((d) => d.snuff && !d.unique && !d.boss);
+  if (snuffer) got.hush = realDeath('real-2', 4, null, (g) => { const at = g.freeNear(g.player.x, g.player.y, 2); g.damage(g.player, 999, 'melee', g.spawn(snuffer.id, at.x, at.y, {})); });
+  // grudge: a unique
+  got['grudge-unique'] = realDeath('real-3', 5, null, (g) => { const at = g.freeNear(g.player.x, g.player.y, 2); g.damage(g.player, 999, 'melee', g.spawn('grisk', at.x, at.y, {})); });
+  // mire: poison ticking away on depth 6 (not "knows the way")
+  got.mire = realDeath('real-4', 6, null, (g) => { g.player.hp = 1; g.addStatus(g.player, 'poison', 5); for (let i = 0; i < 20 && !g.s.over; i++) g.rest?.() ?? g.wait?.() ?? g.endTurn?.(); if (!g.s.over) g.damage(g.player, 999, 'poison', null); });
+  // miser: burnt with a full purse
+  got.miser = realDeath('real-5', 6, (g) => { g.player.gold = 450; }, (g) => g.damage(g.player, 999, 'burning', null));
+  // fall: through a collapsing floor, then the poison finishes you off
+  got.fall = realDeath('real-6', 4, (g) => {
+    g.player.hp = 60; g.player.maxHp = 60;
+    const tr = { x: g.player.x, y: g.player.y, kind: 'collapse', found: true };
+    g.level.traps.push(tr); g.springTrap(tr);
+    assert.equal(g.s.depth, 5, 'you fell a depth');
+  }, (g) => g.damage(g.player, 999, 'poison', null));
+  // way-down: anything else, deep enough
+  got['way-down'] = realDeath('real-7', 6, null, (g) => g.damage(g.player, 999, 'a dart trap', null));
+  for (const [id, rec] of Object.entries(got)) assert.equal(memoryFor(rec)?.id, id, `${id} from a real death: got ${memoryFor(rec)?.id}`);
+  // a fall long ago does not count
+  const old = realDeath('real-8', 4, (g) => {
+    const tr = { x: g.player.x, y: g.player.y, kind: 'collapse', found: true };
+    g.level.traps.push(tr); g.springTrap(tr); g.s.turn += FALL_WINDOW + 1;
+  }, (g) => g.damage(g.player, 999, 'poison', null));
+  assert.equal(memoryFor(old).id, 'mire');
+});
+
+test('daily descents place no gutterlights, so they are the same for everyone', () => {
+  const c = advanceChronicle(emptyChronicle(), SUM(), [death(REC({ depth: 1, place: 'Cellar Row' }))]).chron;
+  const d = new Game(reg).newRun('daily-2026-12-08', 'wanderer', { chronicle: c });
+  d.enterLevel(1);
+  assert.deepEqual(d.level.gutters, []);
+  assert.equal(d.flameLights([]).length, 0);
+  const n = new Game(reg).newRun('not-daily', 'wanderer', { chronicle: c });
+  n.enterLevel(1);
+  assert.equal(n.level.gutters.length, 1);
+});
+
+test('heirlooms: handed down twice, the name says only the last owner', () => {
+  let c = emptyChronicle();
+  const names = ['Bryn Hale', 'Cass Moor', 'Dell Ash'];
+  let carried = null;
+  for (let run = 0; run < 3; run++) {
+    const g = new Game(reg).newRun(`chain-${run}`, 'wanderer', { chronicle: c });
+    g.player.name = names[run];
+    const p = g.player;
+    if (carried) { const it = g.makeItem(carried.type, structuredClone(carried)); p.inv.push(it); p.equip.weapon = it.id; }
+    else { const it = g.makeItem('mace', { ench: 1 }); p.inv.push(it); p.equip.weapon = it.id; }
+    p.equip.armour = null; p.equip.charm = null;
+    g.enterLevel(1); g.s.monsters = [];
+    if (run > 0) {
+      const gl = g.level.gutters[0];
+      const off = g.offerGutter(gl) && g.s.pendingChoice.options.find((o) => o.id === 'heir');
+      assert.ok(off, 'the heirloom is offered');
+      assert.ok(!/’/.test(off.desc) && (off.desc.match(/'s /g) || []).length === 1, off.desc);
+    }
+    g.damage(p, 999, 'a dart trap', null);
+    const rec = g.s.chronOut.find((e) => e.t === 'death').rec;
+    if (rec.heirloom) {
+      assert.ok(!/'s|’s/.test(rec.heirloom.label), `the label names only the item: ${rec.heirloom.label}`);
+      assert.equal(rec.heirloom.item.heirOf, names[run]);
+      carried = rec.heirloom.item;
+    }
+    c = advanceChronicle(c, g.summary(), g.s.chronOut).chron;
+  }
+});
+
+test('gutters: taking the oil does not relight a lantern you shuttered', () => {
+  const { g, gl } = gutterGame();
+  g.player.oil = 100; g.player.lanternOn = false;
+  stepOn(g, gl);
+  g.choose(g.s.pendingChoice.options.findIndex((o) => o.id === 'oil'));
+  assert.ok(g.player.oil > 100);
+  assert.equal(g.player.lanternOn, false);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
