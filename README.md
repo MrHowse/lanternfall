@@ -80,12 +80,19 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `src/data/` | Monsters, items, perks, ancestries, callings, rooms, shops. All plain data. |
 | `mods/` | Mods. See [MODDING.md](MODDING.md). |
 | `tools/test.mjs` | Quick checks (maps connect, saves round-trip, no crashes). |
+| `tools/test-all.mjs` | Runs `tools/test.mjs` plus every `tools/test-*.mjs`. |
 | `tools/sim.mjs` | A bot plays many games and reports balance numbers. |
 
 ## Checks
 
 ```bash
 node tools/test.mjs
+```
+
+To run the main checks and every feature's own `tools/test-*.mjs` file in one go:
+
+```bash
+node tools/test-all.mjs
 ```
 
 ```bash
