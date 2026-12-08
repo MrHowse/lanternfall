@@ -209,12 +209,25 @@ export const photicMethods = {
     this.interrupt = 'oil';
   },
 
+  // The light sources and light map as monsters judge them this turn. Kept for
+  // the turn (and while you stand still with the same dial): a moth or a shy
+  // thing asks many times a turn, and a kindled thing moving a step mid-turn
+  // doesn't change its mind.
+  photicView() {
+    const p = this.player, l = p.lantern, lv = this.level;
+    const key = `${this.s.turn}|${this.s.depth}|${lv.version ?? 0}|${p.x},${p.y}|${p.dial}|${p.oil > 0}|${l ? `${l.x},${l.y},${l.dial},${!!l.out}` : '-'}`;
+    const c = this._phView;
+    if (c && c.lv === lv && c.key === key) return c;
+    this._phView = { lv, key, srcs: this.lightSources(), map: this.lightMap() };
+    return this._phView;
+  },
+
   // ---------- moths ----------
   // The brightest light a moth can see: { x, y, r, kind, key } or null.
   mothLight(m) {
     const p = this.player;
     let best = null;
-    for (const q of this.lightSources()) {
+    for (const q of this.photicView().srcs) {
       if (q.kind === 'lantern' && !(p.dial >= 2)) continue; // a wick or a shutter doesn't draw it
       if (q.kind === 'kindled' && q.id === m.id) continue;
       if (!(q.r > 0)) continue;
@@ -268,7 +281,7 @@ export const photicMethods = {
 
   // ---------- shy things ----------
   // Dark enough for a shy thing: not lit by any source, and not moss-lit.
-  shyDark(x, y, map = this.lightMap()) {
+  shyDark(x, y, map = this.photicView().map) {
     const lv = this.level, i = idx(lv, x, y);
     return map[i] !== 2 && !lv.lit[i];
   },
@@ -291,7 +304,7 @@ export const photicMethods = {
     if (!m.hunting) { m.shyWait = 0; m.shyBold = false; }
     if (!this.lightHeld()) return false; // dim, dry or set down: it comes
     if (m.shyBold) return false;
-    const map = this.lightMap();
+    const map = this.photicView().map;
     const dark = (x, y) => this.shyDark(x, y, map);
     const pm = this.playerMap;
     const here = pm ? pm[idx(lv, m.x, m.y)] : -1;
@@ -362,7 +375,7 @@ export const photicMethods = {
     const p = this.player;
     if ((m.eatCool || 0) > this.s.turn) return false;
     let best = null;
-    for (const q of this.lightSources()) {
+    for (const q of this.photicView().srcs) {
       if (!EATS_KINDS.includes(q.kind)) continue;
       const qd = dist(m.x, m.y, q.x, q.y);
       const key = `${q.kind}:${q.x},${q.y}`;
@@ -456,9 +469,12 @@ export const photicMethods = {
     if (this.abbessNear()) L.light = Math.min(L.light, P.ABBESS_CAP);
   },
   abbessNear() {
-    const p = this.player;
+    const p = this.player, reg = this.reg;
+    // stats() asks this often: keep the set of light-shrinking kinds on the registry.
+    const kinds = (reg._antiLight ||= new Set(reg.monsters.filter((d) => d.antiLight).map((d) => d.id)));
+    if (!kinds.size) return null;
     for (const m of this.s.monsters || []) {
-      if (m.hp > 0 && this.mdef(m)?.antiLight && cheb(m, p) <= P.ABBESS_RANGE) return m;
+      if (m.hp > 0 && kinds.has(m.type) && cheb(m, p) <= P.ABBESS_RANGE) return m;
     }
     return null;
   },

@@ -52,7 +52,7 @@ export const PHOTIC_ICON = {
   moth: ['ʬ', '#f0e0b0', 'moth'],
   shy: ['◡', '#9aa0c8', 'shy'],
   eater: ['ɷ', '#ffd27a', 'light-eater'],
-  blind: ['ʔ', '#c8a090', 'blind'],
+  blind: ['♪', '#c8a090', 'blind'],
   kindled: ['♦', '#bff0ff', 'kindled'],
 };
 // The Habits line: one plain sentence a temperament.
@@ -96,7 +96,7 @@ export const PHOTIC_MONSTERS = [
   { id: 'abbess', name: 'the Lampless Abbess', glyph: 'A', colour: '#a8a0c8', aura: '#5a5080', hp: 70, atk: '2d7', acc: 80, dodge: 20, armour: 2, speed: 100, xp: 90, depth: [11, 13], freq: 0, unique: true, sleep: 0.3,
     photic: 'shy', antiLight: true, noDazzle: true,
     escort: [{ id: 'gaunt', n: [1, 2] }],
-    carries: 'abbess_veil', traits: ['your light shrinks near her'],
+    carries: 'abbess_veil',
     omen: 'Your flame ducks low for a moment, as if something on this level has disapproved of it.',
     arrive: 'A woman in grey, her face hidden. Your lantern shrinks from her as if ashamed.',
     dies: 'folds down into her grey robes, and your lantern stands up straight again',
