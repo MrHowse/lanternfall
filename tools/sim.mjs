@@ -46,7 +46,7 @@ export class Bot {
     // strict: only use the engine's own pathing (exploreStep/travelStep/pathTo), as a player would.
     this.strict = !!opts.strict;
     this.resting = false;
-    this.notes = { oilOut: 0, oilOutTurns: 0, mapsRead: 0, thrown: 0, quaffedUnknown: 0, readUnknown: 0, rests: 0, fled: 0, forcedExplore: 0 };
+    this.notes = { oilOut: 0, oilOutTurns: 0, mapsRead: 0, thrown: 0, quaffedUnknown: 0, readUnknown: 0, rests: 0, fled: 0, forcedExplore: 0, zapped: 0, banished: 0 };
     this.lastReason = '';
     this.chase = 0; this.calm = 0;
     this.mapped = -1;
@@ -123,6 +123,11 @@ export class Bot {
     if (hpFrac < 0.35 || (p.hp < 10 && adjacent.length)) {
       const heal = this.knownInv('p_heal');
       if (heal) { this.log('quaff heal'); return g.useItem(heal.id); }
+      // Banish the worst thing next to us before running away ourselves.
+      if (adjacent.length) {
+        const worst = adjacent.slice().sort((a, b) => this.danger(b.m) - this.danger(a.m))[0].m;
+        if (!g.mdef(worst).boss && this.zapWith('w_tele', worst)) { this.notes.banished++; return true; }
+      }
       const tele = this.knownInv('s_teleport');
       if (tele && adjacent.length) { this.log('teleport'); this.notes.fled++; return g.useItem(tele.id); }
       const fear = this.knownInv('s_fear');
@@ -143,6 +148,9 @@ export class Bot {
       const haste = this.knownInv('p_haste');
       if (haste && !p.status.haste && near[0].d <= 3) return g.useItem(haste.id);
     }
+
+    // Wands first: they don't run out of a stack we need for light or healing.
+    if (this.zapAt(near, totalDanger, hpFrac)) return true;
 
     // Throw something nasty at a dangerous monster that is not yet adjacent.
     if (!adjacent.length || adjacent.every(({ m }) => this.danger(m) < 40)) {
@@ -194,6 +202,54 @@ export class Bot {
     return g.throwItem(pick[0].id, m.x, m.y);
   }
 
+  // ---- wands ----
+  // Would a zap of this shape at m actually reach it (and not catch us in a blast)?
+  zapReaches(shape, m, radius = 1) {
+    const g = this.g, p = g.player;
+    const z = g.zapPath(m.x, m.y, shape);
+    if (shape === 'beam') return z.monsters.includes(m) ? z : null;
+    if (z.target !== m) return null;
+    if (shape === 'ball' && cheb(z.end[0], z.end[1], p.x, p.y) <= radius) return null;
+    return z;
+  }
+
+  zapWith(type, m) {
+    const g = this.g;
+    const it = this.g.player.inv.find((x) => x.type === type && g.isKnown(x) && x.charges > 0);
+    if (!it) return false;
+    const d = g.idef(it);
+    if (!this.zapReaches(d.shape || 'bolt', m, d.radius ?? 1)) return false;
+    this.notes.zapped++;
+    this.log('zap', type, 'at', m.type);
+    return g.zapWand(it.id, m.x, m.y);
+  }
+
+  zapAt(near, totalDanger, hpFrac) {
+    const g = this.g, p = g.player;
+    const wands = p.inv.filter((it) => g.idef(it).kind === 'wand' && (it.charges > 0 || !g.isKnown(it)));
+    if (!wands.length) return false;
+    const targets = near.filter(({ d }) => d <= 7).map(({ m, d }) => ({ m, d, dz: this.danger(m) })).sort((a, b) => b.dz - a.dz);
+    for (const { m, d, dz } of targets) {
+      const md = g.mdef(m);
+      const big = DANGEROUS.has(m.type) || dz > 120 || totalDanger > 200;
+      // Things that line up behind the target make a beam worth it.
+      const lined = this.zapReaches('beam', m)?.monsters.length || 0;
+      if (md.shadow && this.zapWith('w_light', m)) return true;
+      if (big && d <= 2 && hpFrac < 0.5 && !md.boss && this.zapWith('w_tele', m)) { this.notes.banished++; return true; }
+      if (m.hp >= 8 && (big || lined >= 2) && this.zapWith('w_lightning', m)) return true;
+      if (m.hp >= 8 && d >= 2 && (big || totalDanger > 150) && this.zapWith('w_fire', m)) return true;
+      if (big && m.hp > 15 && !m.status.slow && !md.boss && this.zapWith('w_slow', m)) return true;
+      if (big && m.hp > 15 && !m.status.confused && !md.boss && d >= 2 && this.zapWith('w_confuse', m)) return true;
+      if (m.hp >= 6 && (big || dz > 40) && this.zapWith('w_sparks', m)) return true;
+      // Unknown wand: try it on something worth hitting, from a safe distance.
+      if (big && d >= 2) {
+        const unk = wands.find((it) => !g.isKnown(it));
+        if (unk && this.zapReaches('bolt', m)) { this.notes.zapped++; this.log('zap unknown at', m.type); return g.zapWand(unk.id, m.x, m.y); }
+      }
+    }
+    return false;
+  }
+
   // ---- out of combat ----
   housekeeping() {
     const g = this.g, p = g.player;
@@ -216,10 +272,14 @@ export class Bot {
       const d = g.idef(it);
       if ((d.kind === 'weapon' || d.kind === 'armour' || d.kind === 'charm') && !g.isEquipped(it)) return g.drop(it.id);
       if (d.id === 's_summon' && g.isKnown(it)) return g.drop(it.id);
+      // The bot has no use for digging, and an empty wand is dead weight without recharging.
+      if (d.kind === 'wand' && g.isKnown(it) && (d.id === 'w_dig' || (it.charges <= 0 && !this.knownInv('s_recharge')))) return g.drop(it.id);
     }
 
     // Use permanently-good consumables.
     for (const id of ['p_vigor', 's_weapon', 's_armour']) { const it = this.knownInv(id); if (it) return g.useItem(it.id); }
+    const rc = this.knownInv('s_recharge');
+    if (rc && inv.some((it) => g.idef(it).kind === 'wand' && g.isKnown(it) && it.charges <= 1)) return g.useItem(rc.id);
     // Read mapping on arrival on a level.
     const map = this.knownInv('s_map');
     if (map && this.mapped !== g.s.depth && g.s.depth < MAX_DEPTH) { this.mapped = g.s.depth; this.notes.mapsRead++; return g.useItem(map.id); }
