@@ -91,6 +91,7 @@ export class Bot {
   step() {
     const g = this.g, p = g.player;
     if (g.s.over) return false;
+    this.tellCells = g.tellCellSet ? g.tellCellSet() : null; // w2-tells: fresh every step, before any early return
     if (g.s.pendingPerks) { this.pickPerk(); return true; }
     if (g.s.pendingChoice?.kind === 'gutter') { this.pickGutter(); return true; }
     if (g.s.pendingChoice) { this.pickBoon(); return true; }
@@ -114,12 +115,12 @@ export class Bot {
     const adj = threats.some((m) => cheb(m.x, m.y, p.x, p.y) <= 1);
     if (threats.length && !adj) { this.chase = (this.chase || 0) + 1; this.calm = 0; }
     else if (adj || ++this.calm > 20) this.chase = 0;
+    if (this.dodgeTell()) return true; // w2-tells: out of a telegraphed blow first, even when giving up a chase
     if (threats.length && this.chase > 30 && p.hp > p.maxHp * 0.5) {
       if (this.chase > 80) this.chase = 0;
       this.notes.gaveUpChase = (this.notes.gaveUpChase || 0) + 1;
       return this.explore(true);
     }
-    if (this.dodgeTell()) return true; // w2-tells: out of a telegraphed blow first
     if (threats.length) {
       if (this.resting) { g.endRest(); this.resting = false; }
       return this.fight(threats);

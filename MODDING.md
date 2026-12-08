@@ -993,13 +993,20 @@ engine, so nothing you change here can alter a seed or a sim run.
 ## Tells
 
 Heavy blows are **telegraphed**: a monster winds up in plain sight, the tiles
-it will hit are hatched on the floor in its colour, a red `!` hangs over it, and
+it will hit are hatched on the floor in its colour, a disc in that colour with
+the turns left hangs over it (a knight's raised shield shows a small shield), and
 the tooltip says what is coming (`Next turn: Overhead smash (3-tile cone, about
 14).`). On its next turn (or later, for a longer windup) the blow lands on those
 tiles, whoever is standing there now: you, or another monster, who then holds a
 grudge against the one that hit it (`monster.foe`). Step out and it lands on
 stone. Hit a winding-up monster for 20% of its health in one blow (30% for a
 boss) and it is **staggered**: the blow is lost, and so is its next turn.
+
+Two rules keep it fair. A monster only starts a tell while **you can see it**:
+a blow you were never shown would be an ambush, not a tell. And once a wind-up
+has started, nothing else spends the monster's turn: `tellHold` runs early in
+`monsterTurn`, before confusion, a def's own `act` and the `monsterAct` filter,
+so a staggered or winding-up boss cannot slip in its usual attack instead.
 
 The rules are in `src/tells.js`; the shipped tells in `src/data/tells.js`. A
 monster's def lists its tells, as ids from `TELLS` or as whole objects:
@@ -1081,6 +1088,11 @@ name }` Chronicle event, pops `NEW: <name>` over you, logs `You have learnt
 something: <name>.`, shows a toast, and emits `'discover'(id)`. It returns true
 only that first time, so call it as often as you like. Systems that may not be
 loaded call it defensively: `game.discover?.('ignition')`.
+
+`api.addLore` is set up by the `tells` pack, so it works in user mods and in
+packs listed after `tells` in `src/packs/index.js`. A pack listed earlier can
+use the filter underneath it instead:
+`api.filter('lore', (g, list) => [...list, entry])`.
 
 **Worked example: a lesson about mushrooms.**
 

@@ -1013,6 +1013,7 @@ export class Game {
     const seesPlayer = this.noticePlayer(m, st, dd, inLos);
     if (seesPlayer) { delete m.investigate; m.hunting = true; m.target = { x: p.x, y: p.y }; m.lost = 0; }
     else if (m.hunting && ++m.lost > 25) { m.hunting = false; m.target = null; }
+    if (this.tellHold?.(m, { dd, seesPlayer, inLos })) return; // staggered, or a blow being wound up (src/tells.js)
 
     if (m.status.confused || (d.erratic && rng.chance(d.erratic))) { this.randomStep(m); return; }
     // Special behaviour (uniques, the Warden): act(game, m, info) returns true when it used the turn.

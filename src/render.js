@@ -353,7 +353,7 @@ export class Renderer {
       ctx.fillStyle = 'rgba(8,10,12,.78)'; ctx.beginPath(); ctx.arc(bx, by, cs * 0.21, 0, 7); ctx.fill();
       ctx.fillStyle = b[1]; ctx.fillText(b[0], bx, by + 1);
     }
-    this.drawTellMarks(g, X, Y, cs, now); // the red '!' over a monster winding up
+    this.drawTellMarks(g, X, Y, cs, now); // a countdown disc over a monster winding up (src/render-tells.js)
     ctx.font = fontB;
 
     // Player

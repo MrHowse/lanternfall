@@ -89,7 +89,8 @@ export const tellMethods = {
   // Would `m` start `tell` against the player this turn (before the dice)?
   tellReady(m, tell, info) {
     const p = this.player;
-    if (!m.hunting || !info.seesPlayer || m.status.afraid || m.status.confused || m.peaceful) return false;
+    // Only in plain sight: a blow you were never shown is not a tell, it is an ambush.
+    if (!m.hunting || !info.seesPlayer || !this.canSee(m) || m.status.afraid || m.status.confused || m.peaceful) return false;
     if ((m.tellCd || 0) > this.s.turn) return false;
     if (tell.minPhase && (m.phase || 0) < tell.minPhase) return false;
     const reach = tell.maxRange ?? tell.reach ?? tell.range ?? 1;
@@ -99,22 +100,30 @@ export const tellMethods = {
   },
 
   // ---------- the turn ----------
-  // The 'monsterAct' filter (src/packs/tells.js). Returns true when the tell used the turn.
-  tellAct(done, m, info) {
-    if (done) return done;
+  // Called from monsterTurn (one line in game.js) before confusion, abilities, a
+  // def's own act() and the 'monsterAct' filter, so nothing else can spend a turn
+  // that a stagger took away or that a wind-up has promised. Returns true when
+  // it used the turn: staggered, holding a wind-up, or letting the blow land.
+  tellHold(m) {
     const s = this.s;
     if (m.status.staggered) {
       if (this.canSee(m)) this.msg(`${this.name(m, true)} reels, off balance.`, 'dim');
       return true;
     }
     if (m.guard && m.guard.until <= s.turn) delete m.guard;
-    if (m.tell) {
-      const tell = this.tellDef(m);
-      // A tell nobody got round to (it slept, it was far away): forget it.
-      if (!tell || s.turn > m.tell.due + 2) { this.cancelTell(m); return false; }
-      if (s.turn < m.tell.due) return true; // still winding up: holds its pose
-      return this.resolveTell(m);
-    }
+    if (!m.tell) return false;
+    const tell = this.tellDef(m);
+    // A tell nobody got round to (it slept, it was far away): forget it.
+    if (!tell || s.turn > m.tell.due + 2) { this.cancelTell(m); return false; }
+    if (s.turn < m.tell.due) return true; // still winding up: holds its pose
+    return this.resolveTell(m);
+  },
+
+  // The 'monsterAct' filter (src/packs/tells.js): perhaps start a tell. Returns
+  // true when it did. (It also holds and resolves, in case tellHold is not wired.)
+  tellAct(done, m, info) {
+    if (done) return done;
+    if (m.status.staggered || m.tell) return this.tellHold(m);
     for (const tell of this.tellsOf(m)) {
       if (!this.tellReady(m, tell, info)) continue;
       if (!this.rng.chance(tell.chance ?? 0.25)) continue;
@@ -128,9 +137,9 @@ export const tellMethods = {
     const s = this.s, p = this.player;
     const cells = this.tellCells(m, tell, tx, ty);
     if (!cells.length) return false;
-    m.tell = { id: tell.id, cells, due: s.turn + Math.max(1, tell.windup ?? 1), x: tx, y: ty, aimed: cells.some(([x, y]) => x === p.x && y === p.y) };
-    if (tell.effect === 'guard') m.guard = { until: m.tell.due, countered: false };
     const seen = this.canSee(m);
+    m.tell = { id: tell.id, cells, due: s.turn + Math.max(1, tell.windup ?? 1), x: tx, y: ty, aimed: cells.some(([x, y]) => x === p.x && y === p.y), seen };
+    if (tell.effect === 'guard') m.guard = { until: m.tell.due, countered: false };
     if (seen) {
       this.msg(`${this.name(m, true)} ${tell.start || 'gathers itself'}.`, 'warn');
       this.interrupt = 'monster';
@@ -147,7 +156,7 @@ export const tellMethods = {
   // The blow lands. Returns true if it used the monster's turn (a guard does not).
   resolveTell(m) {
     const tell = this.tellDef(m), s = this.s, p = this.player, rng = this.rng;
-    const { cells, aimed } = m.tell;
+    const { cells, aimed, seen: shown } = m.tell;
     delete m.tell;
     m.tellCd = s.turn + (tell.cooldown ?? TELL_COOLDOWN);
     if (tell.effect === 'guard') {
@@ -167,9 +176,9 @@ export const tellMethods = {
     const hitP = has(p.x, p.y);
     const victims = s.monsters.filter((o) => o !== m && o.hp > 0 && !o.peaceful && !this.mdef(o).townsfolk && has(o.x, o.y));
     // Words first, so the damage lines follow them.
-    if (hitP) this.msg(`${Name} ${tell.verb}. ${tell.hit || 'It catches you.'}`, 'hurt');
+    if (hitP) this.msg(`${Name} ${tell.verb}. ${tell.hit || (tell.dmg || tell.status ? 'It catches you.' : '')}`.trim(), 'hurt');
     else if (seen || aimed) this.msg(`${Name} ${tell.verb}. ${aimed ? tell.miss || 'You are not there any more.' : ''}`.trim(), aimed ? 'good' : 'warn');
-    this.fx.push({ t: 'tellHit', id: tell.id, x: m.x, y: m.y, cells, colour: tell.colour || '#ff6a3a', hitP });
+    if (seen || hitP || shown) this.fx.push({ t: 'tellHit', id: tell.id, x: m.x, y: m.y, cells, colour: tell.colour || '#ff6a3a', hitP, seen: seen || shown });
     if (tell.dmg) {
       if (hitP) {
         let n = rng.roll(tell.dmg);
@@ -298,11 +307,12 @@ export const tellMethods = {
   },
 
   // ---------- reading tells (renderer, tooltip, bot) ----------
-  // Tells being wound up by monsters you can see: [{ m, tell, cells, due }].
+  // Tells you have been shown: [{ m, tell, cells, due }]. A wind-up you saw stays
+  // marked even if you step round a corner and lose sight of the monster.
   activeTells(all = false) {
     const out = [];
     for (const m of this.s.monsters || []) {
-      if (!m.tell || m.hp <= 0 || (!all && !this.canSee(m))) continue;
+      if (!m.tell || m.hp <= 0 || (!all && !m.tell.seen && !this.canSee(m))) continue;
       const tell = this.tellDef(m);
       if (tell && tell.effect !== 'guard') out.push({ m, tell, cells: m.tell.cells, due: m.tell.due });
     }

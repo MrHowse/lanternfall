@@ -58,8 +58,14 @@ const has = (cells, x, y) => cells.some(([a, b]) => a === x && b === y);
 test('the pack hands tells to the base monsters; the drake breathes its old way half as often', () => {
   for (const id of ['ogre', 'golem', 'drake', 'hound', 'knight', 'priest', 'warden', 'grisk']) assert.ok(reg.monster[id].tells?.length, id);
   assert.ok(!reg.monster.deafogre || reg.monster.deafogre.tells?.length, 'no deafogre is invented');
-  const base = MONSTERS.find((d) => d.id === 'drake').ranged.chance;
-  assert.equal(reg.monster.drake.ranged.chance, base * 0.5);
+  // The drake's old breath is scaled once, on the first monster turn, from the live def.
+  const r2 = makeRegistry();
+  const base = r2.monster.drake.ranged.chance;
+  const g = arena('tell-0', r2);
+  hunter(g, 'rat', 30, 19); g.wait(); g.wait();
+  assert.equal(r2.monster.drake.ranged.chance, base * 0.5);
+  new Game(r2).newRun('tell-0b').wait();
+  assert.equal(r2.monster.drake.ranged.chance, base * 0.5, 'only once per registry');
   assert.equal(reg.monster.warden.tells[0].windup, 2);
 });
 
@@ -324,6 +330,98 @@ test('with normal odds, ogres still smash now and then in a long fight, determin
   const a = run(), b = run();
   assert.deepEqual(a, b);
   assert.ok(a[0] >= 5, `${a[0]} smashes`);
+});
+
+// ---------- review fixes ----------
+test('a monster you cannot see never starts a tell, even if it has spotted your lantern', () => {
+  for (const dial of [0, 1, 2]) {
+    const g = arena('tell-dark-' + dial);
+    g.level.lit.fill(0);
+    g.player.dial = dial; g.player.lanternOn = dial > 0; g.lightDirty(); g.afterMove();
+    const m = hunter(g, 'drake', 28, 19);
+    for (let i = 0; i < 8; i++) {
+      g.wait();
+      if (m.tell) assert.ok(g.canSee(m) || m.tell.seen, `dial ${dial}: a tell started out of sight`);
+      if (m.tell) assert.equal(g.activeTells().length, 1, 'a tell you are shown is on the map');
+    }
+  }
+  const g = arena('tell-dark-x');
+  const m = hunter(g, 'ogre', 24, 19);
+  g.vis = new Uint8Array(g.vis.length); // as if it stood just past your light
+  assert.equal(g.tellReady(m, g.tellDef(m, 'smash'), { dd: 2, seesPlayer: true }), false);
+});
+
+test('a wind-up you saw stays marked when the monster drops out of sight', () => {
+  const g = arena('tell-seen');
+  const m = hunter(g, 'ogre', 24, 19);
+  g.startTell(m, g.tellDef(m, 'smash'));
+  assert.equal(m.tell.seen, true);
+  g.vis = new Uint8Array(g.vis.length);
+  assert.equal(g.activeTells().length, 1);
+  assert.ok(g.tellCellSet().has(idx(g.level, 23, 19)));
+});
+
+test('a staggered Warden loses its turn: its lash and its own act do not get it', () => {
+  for (let k = 0; k < 40; k++) {
+    const g = arena('tell-wst-' + k);
+    const w = hunter(g, 'warden', 26, 19); // in reach of its chain lash
+    w.phase = 2; w.lashing = true; w.hp = w.maxHp = 400;
+    w.status.staggered = 2;
+    const hp = g.player.hp, mx = w.x, my = w.y, n = g.s.log.length;
+    g.wait();
+    assert.ok(!g.s.log.slice(n).some((l) => /lash|chain/i.test(l.text)), `seed ${k}: the staggered Warden still lashed`);
+    assert.equal(g.player.hp, hp, `seed ${k}: the staggered Warden still hurt you`);
+    assert.deepEqual([w.x, w.y], [mx, my]);
+  }
+});
+
+test('a held wind-up cannot be spent on anything else; the sweep always lands', () => {
+  for (let k = 0; k < 40; k++) {
+    const g = arena('tell-wsw-' + k);
+    const w = hunter(g, 'warden', 26, 19);
+    w.phase = 2; w.lashing = true; w.hp = w.maxHp = 4000;
+    g.startTell(w, g.tellDef(w, 'sweep'));
+    const due = w.tell.due;
+    let landed = false;
+    for (let i = 0; i < 4 && !landed; i++) {
+      g.fx.length = 0;
+      g.wait();
+      if (g.fx.some((e) => e.t === 'tellHit' && e.id === 'sweep')) landed = true;
+      else if (g.s.turn < due) assert.ok(w.tell, `seed ${k}: the wind-up was dropped early`);
+    }
+    assert.ok(landed, `seed ${k}: the chain sweep never landed`);
+  }
+});
+
+test('a confused monster holding a wind-up does not wander off its aim', () => {
+  const g = arena('tell-conf');
+  const m = hunter(g, 'ogre', 24, 19);
+  g.startTell(m, g.tellDef(m, 'smash'));
+  m.status.confused = 5;
+  g.player.x = 22; g.player.y = 16; g.afterMove(); // out of the cone
+  g.wait();
+  assert.deepEqual([m.x, m.y], [24, 19]);
+});
+
+test('the bone cage does not claim to catch you: it says bone closes round you', () => {
+  const g = arena('tell-cage-msg');
+  const m = hunter(g, 'priest', 26, 19);
+  g.startTell(m, g.tellDef(m, 'cage'));
+  g.resolveTell(m);
+  const last = g.s.log.map((l) => l.text).filter((t) => /bones burst/.test(t)).pop();
+  assert.ok(last && !/It catches you/.test(last) && /Bone closes round you/.test(last), last);
+});
+
+test('a blow that was never shown and misses you pushes no tellHit fx', () => {
+  const g = arena('tell-fx');
+  const m = hunter(g, 'ogre', 24, 19);
+  g.startTell(m, g.tellDef(m, 'smash'));
+  m.tell.seen = false; m.tell.aimed = false;
+  g.player.x = 22; g.player.y = 15; g.afterMove();
+  g.vis = new Uint8Array(g.vis.length);
+  g.fx.length = 0;
+  g.resolveTell(m);
+  assert.ok(!g.fx.some((e) => e.t === 'tellHit'));
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

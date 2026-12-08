@@ -182,7 +182,8 @@ export function installLoreUi(UI) {
     for (const t of g.activeTells()) {
       if (t.m === m || !t.cells.some(([x, y]) => idx(g.level, x, y) === i)) continue;
       const left = t.due - g.s.turn;
-      out.push(`${g.name(t.m, true)}’s ${t.tell.name} lands here ${left <= 1 ? 'next turn' : `in ${left} turns`}.`);
+      const when = left <= 1 ? 'next turn' : `in ${left} turns`, what = t.tell.name.toLowerCase();
+      out.push(g.canSee(t.m) ? `${g.name(t.m, true)}’s ${what} lands here ${when}.` : `The ${what} you saw coming lands here ${when}.`);
     }
     return out.map((s) => `<p class="tellnote">${esc(s)}</p>`).join('');
   };

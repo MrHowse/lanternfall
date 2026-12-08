@@ -9,6 +9,21 @@ import { MONSTERS } from '../data/monsters.js';
 // pack never creates a monster that isn't there.
 const BASE = new Set(MONSTERS.map((d) => d.id));
 
+// The drake breathes its old way half as often: the rest is the telegraphed Cold
+// breath. This is done once per registry, on the first monster turn, so it reads
+// the def as it stands after every pack and mod (an earlier pack's change to the
+// drake's ranged attack is kept, and only its chance is scaled).
+const RANGED_KEEP = { drake: DRAKE_RANGED_KEEP };
+const scaled = new WeakSet();
+function keepRanged(reg) {
+  if (!reg || scaled.has(reg)) return;
+  scaled.add(reg);
+  for (const [id, keep] of Object.entries(RANGED_KEEP)) {
+    const d = reg.monster?.[id];
+    if (d?.ranged && typeof d.ranged.chance === 'number') d.ranged = { ...d.ranged, chance: d.ranged.chance * keep };
+  }
+}
+
 export default {
   name: 'tells',
   setup(api) {
@@ -16,11 +31,10 @@ export default {
     for (const [id, list] of Object.entries(MONSTER_TELLS)) {
       if (BASE.has(id)) api.editMonster(id, { tells: list.map((t) => ({ ...TELLS[t] })) });
     }
-    // The drake breathes its old way half as often: the rest is the telegraphed Cold breath.
-    const drake = MONSTERS.find((d) => d.id === 'drake');
-    if (drake?.ranged) api.editMonster('drake', { ranged: { ...drake.ranged, chance: drake.ranged.chance * DRAKE_RANGED_KEEP } });
-    // A monster's turn: wind up, hold, or let the blow land.
-    api.filter('monsterAct', (g, done, m, info) => g.tellAct(done, m, info));
+    // A monster's turn: perhaps start winding up a blow. (Holding and landing it
+    // happen earlier in the turn, in tellHold.) The first call also scales the
+    // drake's old breath, see keepRanged below.
+    api.filter('monsterAct', (g, done, m, info) => { keepRanged(g.reg); return g.tellAct(done, m, info); });
     // The knight's shield wall.
     api.filter('meleeDamage', (g, n, att, def) => g.guardMelee(n, att, def));
     api.on('hit', (g, att, def) => g.guardCounter(att, def));
@@ -29,6 +43,8 @@ export default {
     api.on('turn', (g) => g.cageTurn());
     api.on('leaveLevel', (g) => g.tellsLeave());
     // The Lore of Ruin. Mods add entries with api.addLore({ id, name, text, hint }).
+    // addLore is defined here, so only packs listed after 'tells' and user mods can
+    // call it; an earlier pack should use api.filter('lore', ...) directly.
     api.addLore ||= (entry) => api.filter('lore', (g, list) => [...list.filter((e) => e.id !== entry.id), entry]);
     // The Sapper's perk: kept off the level-up list (max 0), granted by the calling.
     api.addPerk({

@@ -63,7 +63,7 @@ export const TELLS = {
   },
   cage: {
     id: 'cage', name: 'Bone cage', chance: 0.2, windup: 1, shape: 'ring', range: 1, at: 'target', reach: 6,
-    start: 'rattles a fistful of knucklebones at you', verb: 'closes its fist, and bones burst up out of the floor', colour: '#d9d2ff', effect: 'cage',
+    start: 'rattles a fistful of knucklebones at you', verb: 'closes its fist, and bones burst up out of the floor', hit: 'Bone closes round you.', colour: '#d9d2ff', effect: 'cage',
   },
   sweep: {
     id: 'sweep', name: 'Chain sweep', chance: 0.25, windup: 2, shape: 'cone', range: 5, dmg: '4d6', kind: 'melee', minPhase: 1,

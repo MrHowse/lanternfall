@@ -3,7 +3,7 @@
 //   tellFx(e, now)          fx 'callout', 'tell' and 'tellHit' from the game
 //   hitstopTick(now)        freezes animation for a moment after a big callout
 //   drawTells(g, X, Y, cs, now)       the pulsing hatch over cells about to be hit
-//   drawTellMarks(g, X, Y, cs, now)   the red '!' over a monster winding up
+//   drawTellMarks(g, X, Y, cs, now)   a countdown disc over a monster winding up, a shield over a shield wall
 //   drawCallouts(X, Y, cs, now)       the words that pop over the map
 import { idx } from './mapgen.js';
 
@@ -37,6 +37,8 @@ export function installTellsRender(Renderer) {
         break;
       case 'tellHit':
         // The blow: dust kicked up along the cells, and a jolt if it caught you.
+        // A blow you were never shown and that missed you is not drawn at all.
+        if (e.seen === false && !e.hitP) break;
         for (const [x, y] of e.cells || []) if (Math.random() < 0.5) this.burst(x, y, e.colour || '#ff6a3a', 3, now, 0.7);
         this.shake = Math.max(this.shake, e.hitP ? 8 : 3);
         break;
@@ -88,22 +90,42 @@ export function installTellsRender(Renderer) {
     ctx.restore();
   };
 
+  // The mark over a monster winding up: a disc in the tell's colour with the
+  // turns left before the blow lands, drawn where the awareness badge sits (it
+  // covers the hunting '!', so a winding-up monster wears one mark, not two).
+  // A raised shield wall gets a small shield in the same place.
   P.drawTellMarks = function drawTellMarks(g, X, Y, cs, now) {
     const tells = g.activeTells ? g.activeTells() : [];
-    if (!tells.length) return;
+    const guards = (g.s.monsters || []).filter((m) => m.guard && m.hp > 0 && g.canSee(m));
+    if (!tells.length && !guards.length) return;
     const ctx = this.ctx;
     ctx.save();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (const { m, tell } of tells) {
+    for (const { m, tell, due } of tells) {
+      if (!g.canSee(m)) continue; // the hatch stays; the monster's mark does not give it away
       const q = this.pos(m, 0);
-      const s = this.reduced ? 1 : 1 + 0.15 * Math.sin(now / 90);
-      const bx = X(q.x) + cs / 2, by = Y(q.y) - cs * 0.2;
-      ctx.fillStyle = 'rgba(8,10,12,.85)';
-      ctx.beginPath(); ctx.arc(bx, by, cs * 0.24 * s, 0, 7); ctx.fill();
-      ctx.strokeStyle = tell.colour || '#ff6a3a'; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = '#ff4a3a';
+      const s = this.reduced ? 1 : 1 + 0.12 * Math.sin((now / 1000) * Math.PI * 4);
+      const bx = X(q.x) + cs * 0.84, by = Y(q.y) + cs * 0.18, r = cs * 0.27 * s;
+      ctx.fillStyle = 'rgba(8,10,12,.9)';
+      ctx.beginPath(); ctx.arc(bx, by, r + 2, 0, 7); ctx.fill();
+      ctx.fillStyle = tell.colour || '#ff6a3a';
+      ctx.beginPath(); ctx.arc(bx, by, r, 0, 7); ctx.fill();
+      ctx.fillStyle = '#120a08';
       ctx.font = `900 ${Math.round(cs * 0.4 * s)}px ${FONT}`;
-      ctx.fillText('!', bx, by + 1);
+      ctx.fillText(String(Math.max(1, due - g.s.turn)), bx, by + 1);
+    }
+    for (const m of guards) {
+      const q = this.pos(m, 0);
+      const bx = X(q.x) + cs * 0.84, by = Y(q.y) + cs * 0.18, w = cs * 0.22, h = cs * 0.26;
+      ctx.fillStyle = 'rgba(8,10,12,.9)';
+      ctx.beginPath(); ctx.arc(bx, by, cs * 0.25, 0, 7); ctx.fill();
+      // A heater shield: flat top, curving to a point.
+      ctx.beginPath();
+      ctx.moveTo(bx - w / 2, by - h / 2); ctx.lineTo(bx + w / 2, by - h / 2);
+      ctx.quadraticCurveTo(bx + w / 2, by + h * 0.2, bx, by + h / 2);
+      ctx.quadraticCurveTo(bx - w / 2, by + h * 0.2, bx - w / 2, by - h / 2);
+      ctx.fillStyle = '#d8c8a8'; ctx.fill();
+      ctx.strokeStyle = '#5a4a32'; ctx.lineWidth = 1; ctx.stroke();
     }
     ctx.restore();
   };
