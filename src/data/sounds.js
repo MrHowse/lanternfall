@@ -127,6 +127,8 @@ export const FX_SOUNDS = {
   // Effects later features add (contracts, section 7).
   noise: 'noise', callout: 'callout', card: 'card', flash: 'flash', lance: 'lance', tell: 'tell',
   ripple: 'knock', ink: 'ink', kindle: 'kindle', echo: 'echo', unweave: 'unweave',
+  // Wave 2: a telegraphed blow landing (src/tells.js).
+  tellHit: 'dust',
   // The Chronicle (src/flame.js): a gutterlight choice, a dread shudder, the ember trail.
   gutter: 'gutter', shudder: 'shudder', ember: 'kindle',
 };

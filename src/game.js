@@ -1929,6 +1929,8 @@ export function buildRegistry(base, mods = []) {
     on: (event, fn) => { (reg.hooks[event] ||= []).push(fn); },
     filter: (name, fn) => { (reg.filters[name] ||= []).push(fn); },
     addGenerator: (id, fn) => { reg.generators[id] = fn; },
+    // A Lore of Ruin entry { id, name, text, hint } (src/lore.js), for any pack or mod.
+    addLore: (entry) => { (reg.filters.lore ||= []).push((g, list) => [...list.filter((e) => e.id !== entry.id), entry]); },
     T, TILE,
   };
   for (const pack of PACKS) {

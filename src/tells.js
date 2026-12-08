@@ -54,7 +54,8 @@ export const tellMethods = {
   // The cells a tell covers if `m` aims it at (tx, ty) now.
   tellCells(m, tell, tx, ty) {
     const lv = this.level, cells = [];
-    const see = (x, y) => inside(lv, x, y) && !!TILE[lv.tiles[idx(lv, x, y)]]?.see;
+    // Open ground only: a blow stops at walls and at things you can see through but not cross (the Nave's glass).
+    const see = (x, y) => inside(lv, x, y) && !!TILE[lv.tiles[idx(lv, x, y)]]?.see && !!TILE[lv.tiles[idx(lv, x, y)]]?.walk;
     const clear = (ax, ay, bx, by) => { for (const [x, y] of line(ax, ay, bx, by)) { if (x === bx && y === by) return true; if (!see(x, y)) return false; } return true; };
     const r = tell.range ?? 1;
     if (tell.shape === 'ring') {
@@ -202,7 +203,7 @@ export const tellMethods = {
     }
     if (tell.effect === 'rubble') this.flattenRubble(cells);
     if (tell.effect === 'freeze') {
-      const wet = cells.filter(([x, y]) => tileAt(this.level, x, y) === T.WATER);
+      const wet = cells.filter(([x, y]) => [T.WATER, T.CANAL].includes(tileAt(this.level, x, y)));
       if (wet.length) this.emit('freeze', wet, FREEZE_TURNS);
     }
     if (tell.effect === 'cage') this.raiseCage(m, cells);

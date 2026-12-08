@@ -67,6 +67,8 @@ export const LORE = [
     hint: 'Narrow the flame enough and light goes in a straight line.' },
   { id: 'lance', name: 'Lance', text: 'Pinch the flame down to one beam and it cuts.',
     hint: 'The canals of Bellwater rise and fall, and so does what they carry.' },
+  { id: 'swimming', name: 'Swimming', text: 'You can swim the canals, slowly, lantern held up and shuttered. Most things hunting you cannot follow.',
+    hint: 'The canals of Bellwater rise and fall, and so does what they carry.' },
   { id: 'tide', name: 'The tide', text: 'Bellwater’s canals keep a clock of their own. Learn it and the bridges are yours.',
     hint: 'Not everyone left down there wants you dead. Try the dark, and talk.' },
   { id: 'parley', name: 'Parley', text: 'The people who never left will talk to you, but only with your shutter down.',

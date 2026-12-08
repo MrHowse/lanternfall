@@ -1291,9 +1291,8 @@ something: <name>.`, shows a toast, and emits `'discover'(id)`. It returns true
 only that first time, so call it as often as you like. Systems that may not be
 loaded call it defensively: `game.discover?.('ignition')`.
 
-`api.addLore` is set up by the `tells` pack, so it works in user mods and in
-packs listed after `tells` in `src/packs/index.js`. A pack listed earlier can
-use the filter underneath it instead:
+`api.addLore(entry)` works in any pack or mod. Underneath it is the `'lore'`
+filter, which you can use directly too:
 `api.filter('lore', (g, list) => [...list, entry])`.
 
 **Worked example: a lesson about mushrooms.**

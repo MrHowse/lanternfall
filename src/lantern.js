@@ -470,7 +470,9 @@ export const lanternMethods = {
     const lv = this.level;
     // Kept for one turn only: doors, digging and collapses change the map
     // without bumping lv.version, and a reload must path the same way.
-    const key = `${tx},${ty},${lv.version ?? 0}`;
+    // Swimmers and umbral walkers path differently, so they get maps of their own.
+    const d = this.mdef(m);
+    const key = `${tx},${ty},${lv.version ?? 0},${d?.swim ? 1 : 0}${d?.umbral ? 1 : 0}`;
     if (this._stepMapsTurn !== this.s.turn) { this._stepMaps?.clear(); this._stepMapsTurn = this.s.turn; }
     this._stepMaps ||= new Map();
     if (this._stepMapsLv !== lv) { this._stepMaps.clear(); this._stepMapsLv = lv; }

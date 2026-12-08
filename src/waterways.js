@@ -98,7 +98,7 @@ export const waterwaysMethods = {
     if (lit) { this.setDialRaw(0); }
     this.msg(lit ? MSG.enter : MSG.enterDark, 'info');
     if (p.status.burning) { delete p.status.burning; this.msg(MSG.quench, 'good'); }
-    this.fx.push({ t: 'ripple', x: p.x, y: p.y, cells: ring(p.x, p.y) });
+    this.fx.push({ t: 'ripple', water: true, x: p.x, y: p.y, cells: ring(p.x, p.y) });
     this.noise(p.x, p.y, WATER.splash, 'water');
     this.lightDirty();
     this.discover?.('swimming');
@@ -119,7 +119,7 @@ export const waterwaysMethods = {
       this.setDialRaw(was.dial);
       this.msg(MSG.out, 'info');
     } else this.msg(MSG.outDark, 'dim');
-    this.fx.push({ t: 'ripple', x: p.x, y: p.y, cells: ring(p.x, p.y) });
+    this.fx.push({ t: 'ripple', water: true, x: p.x, y: p.y, cells: ring(p.x, p.y) });
     this.lightDirty();
   },
   // Turn the dial past the water guard, quietly.
@@ -157,7 +157,7 @@ export const waterwaysMethods = {
     for (const it of gone) {
       const seen = this.vis?.[idx(lv, it.x, it.y)] || (it.x === this.player.x && it.y === this.player.y);
       if (seen) this.msg(it.type === 'oil' && it.float === 0 ? MSG.floatSinks : MSG.sinks(cap(`the ${this.itemName(it, false)}`)), 'dim');
-      if (seen) this.fx.push({ t: 'ripple', x: it.x, y: it.y, cells: ring(it.x, it.y) });
+      if (seen) this.fx.push({ t: 'ripple', water: true, x: it.x, y: it.y, cells: ring(it.x, it.y) });
     }
     this.s.items = this.s.items.filter((it) => !gone.includes(it));
   },
@@ -180,7 +180,7 @@ export const waterwaysMethods = {
         const saw = seenAt(it.x, it.y) || seenAt(x, y);
         const onto = t === T.BRIDGE ? 'bridge' : t === T.QUAY ? 'quay' : 'bank';
         if (saw) this.msg(cap(MSG.washes(`the ${this.itemName(it, false)}`, onto)), 'loot');
-        if (saw) this.fx.push({ t: 'ripple', x: it.x, y: it.y, cells: ring(it.x, it.y) });
+        if (saw) this.fx.push({ t: 'ripple', water: true, x: it.x, y: it.y, cells: ring(it.x, it.y) });
         it.x = x; it.y = y;
         return true;
       }
@@ -334,7 +334,7 @@ export function wetThrown(base, kind) {
       g.msg(MSG.bobs, 'dim');
       g.s.items.push(g.makeItem('oil', { x, y, float: WATER.float }));
     } else g.msg(MSG.hiss, 'dim');
-    g.fx.push({ t: 'ripple', x, y, cells: ring(x, y) });
+    g.fx.push({ t: 'ripple', water: true, x, y, cells: ring(x, y) });
     return undefined;
   };
 }

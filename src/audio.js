@@ -353,8 +353,9 @@ export class Audio {
       case 'move': {
         if (e.id !== 0 || !e.to) return null;
         const lv = game.level, t = lv?.tiles?.[e.to[1] * lv.w + e.to[0]];
-        return t === T.WATER ? 'splash' : t === T.RUBBLE ? 'step' : null;
+        return t === T.WATER || t === T.CANAL ? 'splash' : t === T.RUBBLE ? 'step' : null;
       }
+      case 'ripple': return e.water ? 'splash' : 'knock'; // canal water (src/waterways.js) or the knock (src/echo.js)
       default: return FX_SOUNDS[e.t] || null;
     }
   }

@@ -977,7 +977,7 @@ export class UI {
           <dt><kbd>f</kbd></dt><dd>Shutter or open your lantern (it reopens at the setting you last used).</dd>
           <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Turn the lantern down or up: Shuttered, Wick, Open, Blaze. Costs no time.</dd>
           <dt><kbd>d</kbd></dt><dd>Set the lantern down where you stand, or pick it up again.</dd>
-          <dt><kbd>c</kbd></dt><dd>Your character: attributes, ancestry, calling and perks.</dd>
+          <dt><kbd>c</kbd></dt><dd>Your character: attributes, ancestry, calling and perks. <kbd>→</kbd> opens the Lore of Ruin.</dd>
           <dt><kbd>;</kbd></dt><dd>The Chronicle: the Shaft, the Wall of Names and the Line of the Flame.</dd>
           <dt><kbd>q</kbd></dt><dd>Knock on your lantern. The echo maps the walls round you and rings hollow on umbral ground. Loud.</dd>
           <dt><kbd>g</kbd></dt><dd>Pick up (you pick up most things just by walking over them).</dd>
@@ -989,6 +989,9 @@ export class UI {
           <p><b>Your lantern</b> has four settings. <b>Wick</b> barely sips oil and only gives you away close up; <b>Open</b> is the everyday light; <b>Blaze</b> shows you a great deal and shows you to everything. Monsters wear a mark over their heads: <span style="color:#bcd">z</span> asleep, <span style="color:#ffc24d">?</span> looking for something, <span style="color:#ff5a4a">!</span> hunting you. Hit an awake monster that hasn’t spotted you while you stand in the dark (Wick or shuttered) and you strike for double.</p>
           <p><b>Set the lantern down</b> (<kbd>d</kbd>) and it keeps burning: you can watch its pool of light from the dark, and whatever notices it goes to look at the lantern, not at you. It still burns your oil, and it stays where you left it. Doors, rubble, water, fighting and breaking glass all make noise.</p>
           <p><b>Umbral ground</b> <span class="hg" style="color:#aa8cff">∏ ≫ ·</span> is there only in the dark: bridges over chasms, arches through solid rock, shadow stairs. Shutter the lantern and it holds you; let any light touch it and it forgets itself, with you on it. A <b>chasm</b> <span class="hg" style="color:#5a4c80">░</span> drops you to the next depth if you walk into it twice.</p>
+          <p><b>Heavy blows are telegraphed.</b> A monster winding up shows a countdown disc, and the tiles it will hit are hatched in its colour. Step out of them. Hit it hard enough while it winds up and it staggers, losing the blow and its next turn.</p>
+          <p><b>Monsters read the light.</b> Moths circle a bright lantern instead of biting; shy things wait at the edge of your light; light-eaters drink a lantern you set down; blind hounds hunt by sound. Hover over a monster to see its habits.</p>
+          <p><b>Canals</b> <span class="hg" style="color:#2a5a8a">≈</span> in Bellwater can be swum, slowly, with the lantern held up and shuttered. Most hunters cannot follow. <b>Glass walls</b> <span class="hg" style="color:#bfe0f0">▒</span> in the Nave let sight and light through, but not you or arrows.</p>
           <p><b>The city</b> under ${TOWN_NAME} has six districts, from the Cellarways down to Rootward, and the Warden’s Hall at the bottom. Each depth has its own street name, map shape and residents.</p>
           <p><b>The flame remembers.</b> Your lantern is lit from the last delver who died, and carries up to three of their memories. Where someone died, their lantern may still burn: a gutterlight <span class="hg" style="color:#ffb347">¤</span>. Step on it to take its oil or their heirloom, or to tend it. Press <kbd>;</kbd> to see it all.</p>
           <p><b>Potions, scrolls and wands</b> are unidentified until you use one. A potion that would hurt you can be a great weapon when thrown.</p>

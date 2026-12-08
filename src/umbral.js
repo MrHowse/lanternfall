@@ -8,6 +8,7 @@
 import { T, TILE, isUmbral } from './tiles.js';
 import { idx, inside, tileAt, randomFloor } from './mapgen.js';
 import { dist, edist } from './fov.js';
+import { registerChronicleReducer } from './chronicle.js';
 import { umbralCells, FALL_DICE, ARCH_DICE, GLOAM_TURNS, SHARD_RADIUS, SHARD_TURNS, SHARD_NOTICE } from './data/umbral.js';
 
 // The Warden's hall is depth 15 (MAX_DEPTH in src/game.js, not imported here to
@@ -489,3 +490,6 @@ export const umbralMethods = {
     return t === T.UMBRAL_BRIDGE ? TILE[T.CHASM] : TILE[T.WALL];
   },
 };
+
+// The Chronicle counts your falls (chron.totals.falls), for the records and for mods.
+registerChronicleReducer('fell', (c) => { c.totals.falls = (c.totals.falls || 0) + 1; });

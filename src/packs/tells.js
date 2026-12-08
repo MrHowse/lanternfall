@@ -42,9 +42,8 @@ export default {
     // Bone cages crumble; nothing carries over to the next visit.
     api.on('turn', (g) => g.cageTurn());
     api.on('leaveLevel', (g) => g.tellsLeave());
-    // The Lore of Ruin. Mods add entries with api.addLore({ id, name, text, hint }).
-    // addLore is defined here, so only packs listed after 'tells' and user mods can
-    // call it; an earlier pack should use api.filter('lore', ...) directly.
+    // The Lore of Ruin. Packs and mods add entries with api.addLore({ id, name, text, hint })
+    // (buildRegistry's api has it; this fallback is for an api built elsewhere).
     api.addLore ||= (entry) => api.filter('lore', (g, list) => [...list.filter((e) => e.id !== entry.id), entry]);
     // The Sapper's perk: kept off the level-up list (max 0), granted by the calling.
     api.addPerk({
