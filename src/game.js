@@ -577,7 +577,9 @@ export class Game {
     this.fx.push({ t: 'dmg', x: target.x, y: target.y, n, crit, kind, player: isP });
     if (isP) {
       this.s.stats.dmgTaken += n;
-      this.interrupt = 'hurt';
+      // Poison or flames ticking away interrupt as 'poison' / 'burning', so the UI
+      // can rest (or keep exploring) through them; anything else is 'hurt'.
+      this.interrupt = !source && (kind === 'poison' || kind === 'burning') ? this.interrupt || kind : 'hurt';
       if (source && source !== this.player) this.s.hurtTurn = this.s.turn;
       if (target.status.asleep) delete target.status.asleep;
     } else {

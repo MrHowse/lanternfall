@@ -199,7 +199,7 @@ export class UI {
       case 'rest': {
         const p = g.player;
         if (p.hp >= p.maxHp && !p.status.poison) { g.msg('You are already rested.', 'dim'); this.after(); break; }
-        this.runAuto(() => g.restStep(), 'Resting', () => g.endRest());
+        this.runAuto(() => g.restStep(), 'Resting', () => g.endRest(), ['poison', 'burning']);
         break;
       }
       case 'stairs': this.goStairs(); break;
@@ -267,7 +267,9 @@ export class UI {
   }
 
   // Repeats a step function until it returns a value, or something happens.
-  runAuto(step, label, onEnd) {
+  // `ignore` lists interrupts that don't stop it: poison ticking away doesn't
+  // stop you exploring, and neither poison nor flames stop a rest.
+  runAuto(step, label, onEnd, ignore = ['poison']) {
     const g = this.game;
     this.auto = { label, onEnd };
     if (label) this.banner(`${label}... press any key to stop`);
@@ -276,7 +278,7 @@ export class UI {
       g.interrupt = null;
       const r = step();
       this.after();
-      if (r !== null || g.interrupt || g.s.over || g.s.pendingPerks) {
+      if (r !== null || (g.interrupt && !ignore.includes(g.interrupt)) || g.s.over || g.s.pendingPerks) {
         if (typeof r === 'string' && !['arrived', 'rested', 'over', 'blocked', 'done', 'stop'].includes(r)) { g.msg(r, 'info'); }
         if (r === 'rested') g.msg('You feel rested.', 'good');
         this.stopAuto();

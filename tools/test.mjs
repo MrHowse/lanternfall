@@ -790,6 +790,14 @@ test('statuses: haste and slow cancel out; a slumber potion puts monsters to sle
   // Statuses tick down and end.
   for (let i = 0; i < 12; i++) g.wait();
   assert.ok(!p.status.haste && !p.status.slow);
+  // Poison ticking interrupts as 'poison' (the UI rests through it); a blow is 'hurt'.
+  const h = arena('status-tick'), ph = h.player;
+  ph.hp = 10; h.addStatus(ph, 'poison', 5);
+  h.interrupt = null; h.wait();
+  assert.equal(h.interrupt, 'poison');
+  h.interrupt = null;
+  h.damage(ph, 1, 'melee', h.spawn('rat', ph.x + 1, ph.y, {}));
+  assert.equal(h.interrupt, 'hurt');
 });
 
 test('save/load in odd states: pending perks, mid-rest, after a fall', () => {
