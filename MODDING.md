@@ -999,7 +999,7 @@ named constants, so you can tune them), and the wiring in `src/packs/photic.js`.
 
 | `photic` | What it does |
 |---|---|
-| `'moth'` | Goes for the **brightest** light it can see within 15 tiles (your lantern at Open or Blaze, a set-down lantern, a gutterlight, a glowing monster) and circles it at 1-2 tiles instead of attacking. While circling it is `m.status.distracted`: you hit it for half again as much, and it only fights back if struck. At most 8 turns per light, then it attacks normally for 20 turns. A wick or a shutter does not draw it. |
+| `'moth'` | Goes for the **brightest** light it can see within 15 tiles (your lantern at Open or Blaze, a set-down lantern, a gutterlight, a glowing monster) and circles it at 1-2 tiles instead of attacking. While circling it is `m.status.distracted`: your melee blows hit it for half again as much (shots, throws and zaps do not), and it only fights back if struck. At most 8 turns per light, then it attacks normally for 20 turns. A wick or a shutter does not draw it. |
 | `'shy'` | Will not step onto a lit tile (`lightMap()` 2, or moss light) while you hold your lantern at Open or brighter. It waits at the edge, out of reach. It comes for you if you dim, run dry, set the lantern down or corner it. A Blaze within 6 tiles sends it running for 5 turns. After 30 turns of waiting it loses patience and charges anyway. |
 | `'eater'` | Drinks light. It goes for set-down lanterns, gutterlights and lamps before you. Beside your set-down lantern it drinks 30 oil a turn. Moss it walks over goes dark. Add `drainOil` too and its touch drinks from the lantern in your hand. |
 | `'blind'` | Ignores light: it notices you from 3 tiles, whatever the dial. But any `noise()` it hears sends it hunting straight to the sound, not to you. |
@@ -1021,8 +1021,9 @@ quarrelling.
 
 **The Lampless Abbess** (depths 11-13, `antiLight: true`) is shy, comes with
 lightless gaunts, and within 4 tiles of her your light reaches no further than 2.
-She carries the **Abbess's Veil**, a charm with `veil: true`: while your lantern
-is dark, blows against you lose up to 1 point for every 3 levels you have, and
+She carries the **Abbess's Veil**, a charm with `veil: true`: while no lantern
+of yours burns (shuttered or dry in your hand, or set down and gone dark; a lit
+lantern you set down or lost to a magpie does not count), blows against you lose up to 1 point for every 3 levels you have, and
 shy things notice you only from 2 tiles.
 
 **Worked example: a lamp-eating slug.** One data entry is enough. It glows, so
@@ -1054,4 +1055,6 @@ Under the hood, the pack uses the `monsterAct`, `notice`, `lightSources`,
 `meleeDamage` and `playerDamage` filters and the `noise`, `moved`, `kill`,
 `turn` and `leaveLevel` events. `game.describeMonster(m)` gains `habits` (the
 line the info panel shows), `photicIcon` and, while a habit keeps a monster
-busy, a `state` such as "circling the light" or "feeding".
+busy, a short `state` for the side list ("circling", "has your lantern") and
+`stateLong`, the full phrase for the tooltip ("circling the light", "fighting
+the hollow hound").

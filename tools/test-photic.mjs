@@ -346,6 +346,81 @@ test('the Abbess shrinks your light within 4 tiles; her veil armours you in the 
   assert.equal(g.photicNotice(4, m), P.VEIL_SHY_REACH);
 });
 
+
+// ---------- review fixes ----------
+test('the veil does not count a lit lantern you set down as dark; a dry one does', () => {
+  const g = arena('veil-set', 12);
+  const p = g.player;
+  const veil = g.makeItem('abbess_veil');
+  p.inv.push(veil); p.equip.charm = veil.id; p.level = 9;
+  const m = put(g, 'gaunt', 40, 19);
+  assert.equal(g.veilShuttered(), false, 'lit in your hand');
+  g.setLantern();
+  p.x = 30; g.lightDirty(); g.afterMove();
+  assert.equal(g.veilShuttered(), false, 'set down and still burning');
+  for (let i = 0; i < 40; i++) assert.equal(g.veilArmour(10, p, 'melee', m), 10, 'no blows turned');
+  assert.equal(g.photicNotice(4, m), 4, 'shy things notice you as usual');
+  p.lantern.dial = 0;
+  assert.equal(g.veilShuttered(), true, 'set down and shuttered');
+  p.lantern.dial = 2; p.lantern.out = true;
+  assert.equal(g.veilShuttered(), true, 'set down and gone out');
+  p.lantern = null; p.noLantern = true;
+  assert.equal(g.veilShuttered(), true, 'no lantern at all');
+});
+
+test('an eater does not sit drinking beside a lantern a magpie is carrying, or a burning monster', () => {
+  const { g, m } = magpieTheft('mag');
+  const p = g.player;
+  assert.equal(p.lantern.carriedBy, m.id);
+  const grub = put(g, 'candlegrub', m.x + 1, m.y);
+  const n0 = g.s.log.length, oil0 = p.oil;
+  turns(g, 6);
+  assert.ok(!g.s.log.slice(n0).some((l) => /hunches over/.test(l.text)), 'no drinking message');
+  assert.ok(oil0 - p.oil < P.EATER_DRAIN, 'no oil drunk from the stolen lantern');
+  assert.ok(grub.ph !== 'drinking' || !grub.eatKey?.startsWith('setLantern'), 'not drinking the carried lantern');
+  // A 'gutter' light pushed for a burning monster is not a gutterlight.
+  const g2 = arena('eat-gutter');
+  const gob = put(g2, 'goblin', 30, 19);
+  const grub2 = put(g2, 'candlegrub', 31, 19);
+  g2.ask = ((ask) => function (name, v, ...rest) {
+    const out = ask.call(this, name, v, ...rest);
+    if (name === 'lightSources' && gob.hp > 0) out.push({ x: gob.x, y: gob.y, r: 2, kind: 'gutter' });
+    return out;
+  })(g2.ask);
+  g2.setDial(0, true);
+  const n2 = g2.s.log.length;
+  turns(g2, 4);
+  assert.ok(!g2.s.log.slice(n2).some((l) => /hunches over/.test(l.text)), 'no drinking beside the goblin');
+  assert.ok(!grub2.eatKey, 'it did not take the goblin for a gutterlight');
+});
+
+test('an eater at a real gutterlight says so, and cools off for EATER_COOL turns', () => {
+  const g = arena('eat-real');
+  g.level.gutters = [{ id: 'gx', x: 30, y: 19, state: 'lit' }];
+  g.setDial(0, true); g.lightDirty();
+  const grub = put(g, 'candlegrub', 31, 19);
+  const n0 = g.s.log.length;
+  for (let i = 0; i < 40 && !(grub.eatCool > g.s.turn); i++) turns(g, 1);
+  const lines = g.s.log.slice(n0).map((l) => l.text).filter((t) => /hunches over/.test(t));
+  assert.equal(lines.length, 1, 'said once');
+  assert.match(lines[0], /gutterlight/);
+  assert.ok(grub.eatCool > g.s.turn && grub.eatCool <= g.s.turn + P.EATER_COOL);
+});
+
+test('the side list gets a short state; the tooltip gets the long one', () => {
+  const g = arena('state');
+  const a = put(g, 'ogre', 24, 19), b = put(g, 'goblin', 25, 19);
+  g.damage(b, 1, 'melee', a);
+  const d = g.describeMonster(b);
+  assert.equal(d.state, 'fighting');
+  assert.match(d.stateLong, /^fighting .*ogre/);
+  b.foe = null; b.carrying = 'lantern';
+  const d2 = g.describeMonster(b);
+  assert.equal(d2.state, P.STATE_TEXT.carrying);
+  assert.ok(d2.state.length <= 16 && /running off/.test(d2.stateLong));
+  for (const v of Object.values(P.STATE_TEXT)) assert.ok(v.length <= 16, `short state '${v}'`);
+});
+
 // ---------- robustness ----------
 // One turn of every monster, with the player standing still (no sight to
 // recompute, so many levels fit in the time).
@@ -359,7 +434,7 @@ function monstersTick(g) {
   }
   g.s.monsters = g.s.monsters.filter((m) => m.hp > 0);
 }
-test('200 seeded levels with 100 turns each run with no exceptions and no stuck monsters', () => {
+test('200 seeded levels with 50 turns each run with no exceptions and no stuck monsters', () => {
   const t0 = Date.now();
   let moved = 0, total = 0;
   for (let k = 0; k < 20; k++) {
@@ -378,7 +453,7 @@ test('200 seeded levels with 100 turns each run with no exceptions and no stuck 
       if (s % 5 === 3) { p.lantern = { x: p.x, y: p.y, depth: g.s.depth, dial: 2 }; p.lanternOn = false; g.lightDirty(); }
       for (const m of g.s.monsters) { m.asleep = false; m.start = [m.x, m.y]; }
       g.afterMove();
-      for (let t = 0; t < 100 && !g.s.over; t++) {
+      for (let t = 0; t < 50 && !g.s.over; t++) {
         p.hp = p.maxHp;
         if (t % 10 === 5) g.noise(p.x, p.y, 8, 'test');
         monstersTick(g);

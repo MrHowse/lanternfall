@@ -411,6 +411,10 @@ export const photicMethods = {
     let best = null;
     for (const q of this.photicView().srcs) {
       if (!EATS_KINDS.includes(q.kind)) continue;
+      // A lantern in a magpie's claws is not on the floor; a 'gutter' light that is not
+      // an actual gutterlight (a burning monster, say) is not something to sit and drink.
+      if (q.kind === 'setLantern' && p.lantern?.carriedBy) continue;
+      if (q.kind === 'gutter' && !this.gutterAt?.(q.x, q.y)) continue;
       const qd = dist(m.x, m.y, q.x, q.y);
       const key = `${q.kind}:${q.x},${q.y}`;
       if (qd > P.EATER_RANGE || (best && qd >= best.d)) continue;
@@ -433,9 +437,10 @@ export const photicMethods = {
       if (p.oil <= 0 && before > 0) { p.lantern.out = true; this.msg('Your lantern gutters out where you left it.', 'bad'); this.lightDirty(); }
       return true;
     }
+    if (best.kind === 'setLantern') return false; // dry or stolen: nothing to drink
     // Anything else (a gutterlight, a lamp): it hunches over it a while.
-    if (m.eatT === 1 && this.canSee(m)) this.msg(P.PHOTIC_MSG.eaterGutter(this.name(m, true)), 'info');
-    if (m.eatT > P.EATER_LINGER) { m.eatCool = this.s.turn + 40; m.eatKey = null; }
+    if (m.eatT === 1 && this.canSee(m)) this.msg((best.kind === 'lamp' ? P.PHOTIC_MSG.eaterLamp : P.PHOTIC_MSG.eaterGutter)(this.name(m, true)), 'info');
+    if (m.eatT > P.EATER_LINGER) { m.eatCool = this.s.turn + P.EATER_COOL; m.eatKey = null; }
     return true;
   },
   // 'moved': an eater withers the moss it crosses.
@@ -518,10 +523,14 @@ export const photicMethods = {
     const c = this.equipped('charm');
     return !!c && !!this.idef(c)?.veil;
   },
-  // Wearing the veil with your own lantern dark.
+  // Wearing the veil with no lantern of yours burning anywhere: shuttered or dry in
+  // your hand, or no lantern at all. A lantern set down (or stolen) that still burns counts as burning.
   veilShuttered() {
     const p = this.player;
-    return this.veilWorn() && !(p.dial > 0 && p.oil > 0 && !p.lantern && !p.noLantern);
+    if (!this.veilWorn()) return false;
+    if (p.noLantern) return true;
+    if (p.lantern) return !(p.lantern.dial > 0 && p.oil > 0 && !p.lantern.out);
+    return !(p.dial > 0) || p.oil <= 0;
   },
   // 'playerDamage': the veil turns blows aside while you are dark.
   veilArmour(n, target, kind, source) {
@@ -622,13 +631,13 @@ export const photicMethods = {
     const icon = d.photic && P.PHOTIC_ICON[d.photic];
     if (icon) { out.photicIcon = icon[0]; out.photicColour = icon[1]; out.photicLabel = icon[2]; }
     if (!m.asleep) {
-      let st = null;
+      let st = null, long = null;
       if (m.carrying === 'lantern') st = P.STATE_TEXT.carrying;
       else if (m.feeding > 0) st = P.STATE_TEXT.feeding;
-      else if (m.foe && this.liveMonster(m.foe.id)) st = `fighting ${this.name(this.liveMonster(m.foe.id))}`;
+      else if (m.foe && this.liveMonster(m.foe.id)) { st = P.STATE_TEXT.fighting; long = `fighting ${this.name(this.liveMonster(m.foe.id))}`; }
       else if (m.status?.distracted) st = P.STATE_TEXT.circling;
       else if (m.ph && P.STATE_TEXT[m.ph]) st = P.STATE_TEXT[m.ph];
-      if (st) out.state = st;
+      if (st) { out.state = st; out.stateLong = long || P.STATE_LONG[st] || st; }
     }
     return out;
   },

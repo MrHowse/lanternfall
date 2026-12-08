@@ -12,7 +12,7 @@ export const MOTH_RANGE = 15;         // how far a moth looks for a light
 export const MOTH_CIRCLE = 2;         // it circles at 1 to this many tiles
 export const MOTH_MAX_TURNS = 8;      // the most turns it circles one light
 export const MOTH_COOL = 20;          // then it attacks normally this long before it can be drawn again
-export const MOTH_DMG_MULT = 1.5;     // you hit a circling moth this much harder
+export const MOTH_DMG_MULT = 1.5;     // your melee blows on a circling moth (shots and zaps are unchanged)
 // ---- shy things: will not step into your light while you are at Open or brighter ----
 export const SHY_PATIENCE = 30;       // turns it waits at the edge before it charges anyway
 export const SHY_BLAZE_RANGE = 6;     // a Blaze this close sends it running...
@@ -21,6 +21,7 @@ export const SHY_BLAZE_FLEE = 5;      // ...for this many turns
 export const EATER_RANGE = 14;        // how far an eater goes for a light that isn't you
 export const EATER_DRAIN = 30;        // oil a turn it drinks from your set-down lantern
 export const EATER_LINGER = 12;       // turns it hunches over a gutterlight before it loses interest
+export const EATER_COOL = 40;         // turns before it bothers with a gutterlight again
 // ---- blind hunters ----
 export const BLIND_NOTICE = 3;        // how far it notices you, whatever the dial
 export const BLIND_HEAR_TURNS = 10;   // turns it hunts towards a sound before giving up
@@ -57,7 +58,7 @@ export const PHOTIC_ICON = {
 };
 // The Habits line: one plain sentence a temperament.
 export const PHOTIC_TEXT = {
-  moth: 'Drawn to bright light. Distracted while it circles.',
+  moth: 'Drawn to bright light. Easier to hit hard in melee while it circles.',
   shy: 'Shuns the light. Waits at its edge.',
   eater: 'Eats light.',
   blind: 'Blind. Hunts by sound.',
@@ -65,15 +66,26 @@ export const PHOTIC_TEXT = {
 };
 
 // What a monster is doing, when a habit has it busy (the info panel's state).
+// Short, for the 'In sight' list (the name column needs the room).
 export const STATE_TEXT = {
+  circling: 'circling',
+  waiting: 'waiting',
+  feeding: 'feeding',
+  drinking: 'drinking',
+  listening: 'listening',
+  fire: 'wary of fire',
+  carrying: 'has your lantern',
+  fleeing: 'keeping away',
+  fighting: 'fighting',
+};
+// The full phrase for the hover tooltip, keyed by the short one.
+export const STATE_LONG = {
   circling: 'circling the light',
   waiting: 'waiting past your light',
-  feeding: 'feeding',
   drinking: 'drinking light',
   listening: 'following a sound',
-  fire: 'keeping clear of the fire',
-  carrying: 'running off with your lantern',
-  fleeing: 'keeping away',
+  'wary of fire': 'keeping clear of the fire',
+  'has your lantern': 'running off with your lantern',
 };
 
 // ---- new monsters ----
@@ -108,7 +120,7 @@ export const PHOTIC_MONSTERS = [
 export const PHOTIC_ITEMS = [
   { id: 'abbess_veil', kind: 'charm', value: 650, relic: true, name: 'Abbess’s Veil', glyph: '=', colour: '#a8a0c8', depth: [11, 15], freq: 0, veil: true,
     found: 'Grey gauze, cool as a cellar. Your lantern seems to lean away from it.',
-    desc: 'While your lantern is shuttered you gain +1 armour for every 3 levels you have, and shy things will not hunt you beyond 2 tiles.' },
+    desc: 'While no lantern of yours burns, in your hand or on the floor, you gain +1 armour for every 3 levels you have, and shy things will not hunt you beyond 2 tiles.' },
 ];
 
 // Messages.
@@ -122,7 +134,8 @@ export const PHOTIC_MSG = {
   eaterMoss: 'The moss dims where it passed.',
   eaterDrinks: (n) => `${n} drinks from your lantern.`,
   eaterDrinksUnseen: 'Somewhere over there, something is drinking your lantern.',
-  eaterGutter: (n) => `${n} hunches over the lantern on the floor, drinking.`,
+  eaterGutter: (n) => `${n} hunches over the gutterlight, drinking.`,
+  eaterLamp: (n) => `${n} hunches over the old lamp, drinking.`,
   heard: (n) => `${n} turns its blind face towards the sound.`,
   steal: 'A soot magpie snatches up your lantern and makes off with it. The light bobs away into the dark.',
   dropFar: 'Somewhere far off, something drops your lantern with a clatter.',
