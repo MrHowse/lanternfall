@@ -21,7 +21,7 @@ export const ANCESTRIES = [
     id: 'gloamling', name: 'Gloamling', unlock: null,
     desc: 'Small, pale and quick. Their grandparents were born after the light went out.',
     mods: { agility: 2, wits: 0, might: -1, grit: -1 },
-    trait: { name: 'Gloam-eyed', desc: 'With the lantern shuttered or empty you still see 2 tiles around you, not 1.', darkSight: 2.5 },
+    trait: { name: 'Gloam-eyed', desc: 'With the lantern shuttered or empty you still see 2 tiles around you, not 1. Your knock (q) is soft: it carries 7 tiles and wakes less.', darkSight: 2.5, quietKnock: true },
   },
   {
     id: 'cinderkin', name: 'Cinderkin', unlock: { stat: 'runs', n: 3, text: 'Make 3 descents' },

@@ -69,6 +69,12 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
   the dark while monsters go to look at it; strike an unsuspecting one from the
   shadows for double damage. Doors, rubble, water and fighting make noise, and a
   mark over each monster says whether it sleeps, searches or hunts.
+- **Umbral ground.** From depth 3 some levels hide things that only exist in the
+  dark: bridges over chasms to loot ledges, arches through solid rock into
+  sealed caches, shadow stairs that skip the lit ones. Shutter the lantern and
+  they hold; let light touch one while you are on it and you fall a depth.
+  Knock on the lantern (`q`) to hear the shape of the dark: walls, hollow
+  places and the size of whatever is near. Gloamglass makes the light slide off.
 - **Unidentified potions and scrolls.** Random looks each run. Bad potions are
   good grenades.
 - **Phosphor moss** lights some rooms and caves; gloom shades are visible only

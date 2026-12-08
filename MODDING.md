@@ -769,6 +769,139 @@ Side panel blocks: a UI installer (see `src/ui-lantern.js`) can push
 `{ id, order, html(game) }` onto `UI.sideBlocks`; they are drawn in order under
 the health bar. The lantern gauge is order 0.
 
+## Umbral architecture
+
+Some things in the undercity are only there in the dark. Tiles 21-24 in
+`src/tiles.js`:
+
+| Tile | `T.` | What it is |
+|---|---|---|
+| 21 | `CHASM` | A drop to the next depth. Walk into it twice (like a spotted trap) and you go. |
+| 22 | `UMBRAL_BRIDGE` | A bridge over a chasm. Under the hood, a chasm. |
+| 23 | `UMBRAL_DOOR` | An arch through solid rock. Under the hood, a wall. |
+| 24 | `UMBRAL_STAIR` | Shadow steps down. Under the hood, a wall. `>` on it lands you next to the next depth's down stairs. |
+
+**The rule.** An umbral tile holds only while no light touches it. The check is
+`game.umbralLitAt(x, y, who)`:
+
+- for a monster (or `who = null`) it reads `game.lightMap()`: `lv.lit` moss and
+  glowcaps, a set-down lantern, gutterlights and every other light source, minus
+  whatever a gloamglass shard is drinking;
+- for you, while the lantern in your hand burns, every umbral tile counts as
+  lit, wherever it is (your light reaches the ground you would step on first),
+  unless the tile is inside a shard's dark;
+- if you are `gloamed`, your own lantern stops counting, but every other light
+  still does (a light map built without the `'lantern'` source).
+
+Monsters with `umbral: true` (gloom shades, hushwraiths) walk umbral ground in
+any light, and no monster ever steps into a chasm. `game.avoidUmbral = true`
+(the sim bot sets it) treats all of it as wall.
+
+The rule is enforced through a `'walkable'` filter in `src/packs/umbral.js`, so
+`walkableAt`, `passable` and every path use it. That filter runs for every tile
+of every path search, so it says which tiles it is about:
+
+```js
+const walkable = (g, ok, x, y, who) => /* ... */ ok;
+walkable.tiles = [21, 22, 23, 24];   // only these tiles ask this filter
+api.filter('walkable', walkable);
+```
+
+When every `'walkable'` filter carries a `tiles` list, other tiles skip the
+filters, and a level with none of those tiles keeps the fast tile-only path. One
+filter without a list switches that off for everyone, so give yours one.
+
+**When the light arrives.** `game.umbralRefresh()` looks again at the start of
+every turn (`'turn'`), whenever the dial turns or the lantern is set down or
+picked up (`'dial'`, `'lanternSet'`, `'lanternTaken'`), and after each of your
+steps (`'moved'`; then only for monsters and items, so a monster your light
+has just reached falls before it can step off). Newly lit umbral tiles play the
+`{ t: 'unweave' }` fx and bump `lv.version`. If you stand on a lit bridge you
+fall; on a lit arch or stair you are spat back to where you came from (1d4).
+Monsters and items on a lit bridge fall too, into `s.pendingFalls[depth + 1]`,
+and turn up when anyone next arrives there. Walk into lit umbral ground and
+nothing happens but a line saying why (`game.umbralBump(x, y)`).
+
+**Falls** (`game.fallTo(who, why)`) cost 2d4 and never kill (you keep at least
+1 HP). Nothing falls past depth 14, and carrying the Dawnstone stops you
+falling at all: the bridge just will not let go, and a chasm will not let you
+step in (`game.fallRefusal()` gives the reason, and the step costs nothing).
+A chasm can carry its own confirm line in its TILE entry (`warn`). Stepping into
+a chasm costs no time (the `'stepCost'` filter returns 0), so you are gone
+before anything else moves.
+
+**Gloamglass.** Found only in umbral caches. The `gloam_vial` gives the
+`gloamed` status for 20 turns: your own lantern no longer counts against umbral
+tiles. A `gloam_shard`, thrown or used, adds a dark zone `{ x, y, r: 3, until }` to
+`lv.darkZones`. Dark zones are not light sources: `lightSources()` never lists
+them, so code looking for lamps won't mistake one for a lamp. Instead
+`lightMap()` asks `game.darkSources()` once the real lights are cast, and lets
+each zone drink every light inside it for 10 turns. `unlitAt()` is true inside a
+zone and on a gloamed player's own tile, and monsters notice you inside a zone
+from no further than 4 (`'notice'`).
+
+**Writing an umbral room.** It is an ordinary room def (see Special rooms) with
+`umbral: true` and `weight: 0`, so the usual picker leaves it alone, plus a
+`dig` function. `placeUmbral()` (one call in `src/mapgen.js`) runs on 45% of
+levels from depth 3 to 13, picks one or two defs by `umbralWeight`, and rolls
+each def with its own `chance` separately. Each dug room is checked: if any tile
+you could reach before now needs umbral ground to reach, it is undone, so umbral
+tiles never sit on the way to the stairs. Give it `loot: 0` (its loot is a
+reward for the risk, not taken from the level) and call `game.umbralEvict(room)`
+first thing in `populate`, so no monster starts the level inside it.
+
+```js
+api.addRoom({
+  id: 'shadow_shelf', name: 'shadow shelf', umbral: true, weight: 0, umbralWeight: 1, depth: [5, 12],
+  found: 'A shelf of rock across a drop. You can only just see where it ought to be.',
+  // k: { T, rng, room(len, wide, anyOffset), passage(len), set, lit, unlit, rect, solid, wallSpots }
+  dig(lv, rng, depth, k) {
+    // A pocket 5 deep and 3 across behind a wall next to open floor; null if none fits.
+    // room.at(u, v) maps room coordinates (u away from the door, v across) to the map.
+    const room = k.room(5, 3);
+    if (!room) return null;
+    for (let u = 0; u < 5; u++) for (let v = 0; v < 3; v++) {
+      const [x, y] = room.at(u, v);
+      k.set(x, y, u === 4 ? k.T.FLOOR : v === 1 ? k.T.UMBRAL_BRIDGE : k.T.CHASM);
+    }
+    k.set(room.door.x, room.door.y, k.T.OPEN);
+    const [lx, ly] = room.at(4, 1);
+    room.ledge = { x: lx, y: ly };
+    k.unlit(room);                         // umbral rooms are dark, or nothing holds
+    delete room.at;                        // the room is saved with the level: plain data only
+    return room;
+  },
+  loot: 0,
+  populate(game, room) {
+    game.umbralEvict(room);                // nobody waits on the shelf
+    game.placeIn({ x: room.ledge.x, y: room.ledge.y, w: 1, h: 1 }, 'gold', { qty: 40 });
+  },
+});
+```
+
+Monsters: add `umbral: true` to a monster def and it walks umbral ground in any
+light. Useful methods: `game.umbralLitAt(x, y, who)`, `game.umbralRefresh()`,
+`game.fallTo(who, why)`, `game.takeUmbralStair()`, `game.gloamShard(x, y)`,
+`game.tileLook(x, y)` (the umbral tile's real name and text, if you know it).
+
+## The knock
+
+`q` raps on the lantern's tin (`game.knock()`, one turn). The echo spreads
+through walkable and see-through tiles for 10 steps, at half what is left
+through a closed door. Every wall, door and stair it reaches goes into
+`lv.seen`; umbral tiles go into `lv.hollow` and are remembered as violet
+outlines ("Something in the echo rings hollow."). Monsters it touches show for
+one turn as grey `?` shapes sized by hit points (`echoSize(hp)`: small, medium,
+large, huge), not as themselves, and sleepers wake half the time. It makes noise
+10. A player with the `quietKnock` trait (Gloamlings, Night walkers) knocks at
+radius 7 and noise 5.
+
+The ripple fx is `{ t: 'ripple', x, y, cells, r, quiet }`; the event is
+`'knock'` (`(game, x, y, r)`). The knock needs a lantern in
+your hand: with it set down or lost, or in Emberwell, it does nothing and costs
+no turn. The numbers live at the top of
+`src/data/umbral.js`.
+
 ## The Chronicle
 
 The Chronicle is everything Lanternfall remembers between descents. It is one
