@@ -13,10 +13,14 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
   del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
 };
+// Can this page keep a save at all? (Not in some sandboxed frames.)
+const storageWorks = (() => { try { const k = 'lanternfall.probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch { return false; } })();
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => document.getElementById(id);
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+// "a deep ogre", "an ogre", but "the Hollow Warden", "Grubnak", "poison".
+const withArticle = (n) => (/^(the|an?) /i.test(n) || /^[A-Z]/.test(n) ? n : (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n);
 
 const DIRS = {
   ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
@@ -75,6 +79,7 @@ export class UI {
     this.modalKey = null;
     this.actions = 0;
     this.bind();
+    this.soundLabel();
     const loop = () => { this.r.frame(); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
@@ -82,7 +87,11 @@ export class UI {
   boot(save) {
     const s = save || store.get(SAVE_KEY, null);
     if (s && !s.over) {
-      try { this.setGame(new Game(this.reg, s)); this.game.msg('Welcome back. Your descent continues.', 'story'); this.after(); return; }
+      try {
+        const g = new Game(this.reg, s);
+        g.endRest(); // a save made mid-rest has the lantern shuttered for the rest
+        this.setGame(g); g.msg('Welcome back. Your descent continues.', 'story'); this.after(); return;
+      }
       catch (e) { console.warn('Could not load save', e); store.del(SAVE_KEY); }
     }
     this.showTitle();
@@ -92,6 +101,8 @@ export class UI {
     this.game = g;
     this.r.setGame(g);
     this.r.target = null; this.r.hoverPath = null;
+    this.targeting = null;
+    this.srLast = null; this.logStick = true;
     this.after();
   }
 
@@ -138,27 +149,38 @@ export class UI {
       if (m) this.clickMonster(Number(m.dataset.mon));
     });
     $('side').addEventListener('pointerover', (e) => { const m = e.target.closest('[data-mon]'); this.r.highlight = m ? Number(m.dataset.mon) : null; });
+    $('side').addEventListener('pointerleave', () => { this.r.highlight = null; });
     const persist = () => this.save(true);
     addEventListener('pagehide', persist);
     document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
   }
 
   onKey(e) {
-    if (e.target.tagName === 'INPUT') { if (e.key === 'Enter' && this.modalKey) this.modalKey(e); return; }
+    if (e.target.tagName === 'INPUT') { if ((e.key === 'Enter' || e.key === 'Escape') && this.modalKey) this.modalKey(e); return; }
     this.sfx.ensure();
-    if (this.modalKey) { this.modalKey(e); return; }
-    if (this.auto) { e.preventDefault(); this.stopAuto(); return; }
+    if (this.modalKey) {
+      if (e.key === 'Tab') { this.trapTab(e); return; }
+      // Enter or space on a focused button presses that button (and nothing else).
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('#sheet button')) return;
+      this.modalKey(e);
+      return;
+    }
+    // Any key stops automatic movement. A held-down key's repeats don't, so
+    // holding x doesn't start and stop exploring over and over.
+    if (this.auto) { e.preventDefault(); if (!e.repeat) this.stopAuto(); return; }
     const g = this.game; if (!g || g.s.over) return;
     if (this.targeting) { this.targetKey(e); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    let dir = DIRS[e.code?.startsWith('Numpad') ? e.code : e.key] || DIRS[e.key.toLowerCase?.()];
+    // Numpad keys go by position (so they work with NumLock on or off); letters by character.
+    const dir = DIRS[e.code?.startsWith('Numpad') ? e.code : e.key] || DIRS[e.key.toLowerCase?.()];
     const isVi = 'hjklyubnHJKLYUBN'.includes(e.key) && e.key.length === 1;
-    if (dir && (e.key.startsWith('Arrow') || e.code.startsWith('Numpad') || isVi || ['Home', 'End', 'PageUp', 'PageDown'].includes(e.key))) {
+    if (dir && (e.key.startsWith('Arrow') || e.code?.startsWith('Numpad') || isVi || ['Home', 'End', 'PageUp', 'PageDown'].includes(e.key))) {
       e.preventDefault();
-      if (e.shiftKey && e.key !== e.key.toLowerCase() || (e.shiftKey && e.key.startsWith('Arrow'))) this.run(dir);
+      if (e.shiftKey) this.run(dir);
       else this.do(() => g.move(dir[0], dir[1]));
       return;
     }
+    if (e.repeat && !['.', ' ', '5', 'Clear', '+', '=', '-'].includes(e.key)) return;
     const k = e.key;
     const map = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', f: 'lantern', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
     const act = map[e.code === 'Numpad5' ? 'Numpad5' : k];
@@ -168,6 +190,8 @@ export class UI {
   command(act) {
     const g = this.game; if (!g) return;
     if (this.auto) this.stopAuto();
+    // Doing something else puts away a wand or throw you were aiming.
+    if (this.targeting && !['help', 'sound', 'zoomin', 'zoomout', 'menu'].includes(act)) this.endTarget();
     if (g.s.over && !['help', 'sound', 'menu'].includes(act)) return;
     switch (act) {
       case 'wait': this.do(() => g.wait()); break;
@@ -197,10 +221,16 @@ export class UI {
     this.meta.zoom = this.r.zoom; store.set(META_KEY, this.meta);
   }
 
+  soundLabel() {
+    const b = $('b-sound');
+    b.textContent = this.sfx.on ? 'Sound on' : 'Sound off';
+    b.setAttribute('aria-pressed', String(this.sfx.on));
+  }
+
   toggleSound() {
     this.sfx.on = !this.sfx.on;
     this.meta.sound = this.sfx.on; store.set(META_KEY, this.meta);
-    $('b-sound').textContent = this.sfx.on ? 'Sound on' : 'Sound off';
+    this.soundLabel();
     if (this.sfx.on) this.sfx.play('pickup');
   }
 
@@ -223,7 +253,8 @@ export class UI {
     let first = true, shape = open(), steps = 0;
     this.runAuto(() => {
       const p = g.player, nx = p.x + dir[0], ny = p.y + dir[1];
-      if (g.threats().length && !first) return 'stop';
+      // Stop for an awake monster you can actually see (not ones a potion of clarity lets you sense).
+      if (!first && g.threats().some((m) => g.vis[idx(g.level, m.x, m.y)])) return 'stop';
       if (!walkable(tileAt(g.level, nx, ny)) || g.monsterAt(nx, ny) || tileAt(g.level, nx, ny) === T.DOOR) return first ? (g.move(dir[0], dir[1]), 'stop') : 'stop';
       g.move(dir[0], dir[1]);
       if (++steps > 60) return 'stop';
@@ -276,6 +307,7 @@ export class UI {
 
   onHover(e) {
     const g = this.game; if (!g || !g.level) return;
+    this.pointer = { clientX: e.clientX, clientY: e.clientY, px: g.player.x, py: g.player.y };
     const c = this.cellFromEvent(e); if (!c) return;
     const same = this.r.hover && this.r.hover.x === c.x && this.r.hover.y === c.y;
     this.r.hover = c;
@@ -308,6 +340,19 @@ export class UI {
     if (cheb(c.x, c.y, p.x, p.y) === 1) { this.do(() => g.move(c.x - p.x, c.y - p.y)); return; }
     if (!inside(lv, c.x, c.y) || !lv.seen[idx(lv, c.x, c.y)]) return;
     this.runAuto(() => g.travelStep(c.x, c.y), 'Travelling');
+  }
+
+  // After an action: keep the tooltip up to date (a monster's health, say). Once
+  // you have moved, the map has scrolled under the pointer, so hide it until the
+  // pointer moves again.
+  refreshHover() {
+    const g = this.game, c = this.r.hover, at = this.pointer;
+    if (!c || !at || $('tip').hidden || this.modalKey) return;
+    if (at.px !== g.player.x || at.py !== g.player.y) {
+      $('tip').hidden = true; this.r.hover = null; this.r.hoverPath = null;
+      return;
+    }
+    this.tooltip(c, at);
   }
 
   clickMonster(id) {
@@ -356,11 +401,13 @@ export class UI {
     }
     tip.innerHTML = html;
     tip.hidden = false;
-    const st = $('stage').getBoundingClientRect();
+    // Beside the pointer, flipped to the other side near the stage's right or bottom edge.
+    const st = $('stage').getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
     let x = e.clientX - st.left + 16, y = e.clientY - st.top + 16;
-    if (x + 300 > st.width) x = e.clientX - st.left - 300;
-    if (y + tip.offsetHeight > st.height) y = Math.max(4, e.clientY - st.top - tip.offsetHeight - 10);
-    tip.style.left = Math.max(4, x) + 'px'; tip.style.top = y + 'px';
+    if (x + w > st.width - 4) x = e.clientX - st.left - w - 12;
+    if (y + h > st.height - 4) y = e.clientY - st.top - h - 10;
+    tip.style.left = Math.max(4, Math.min(x, st.width - w - 4)) + 'px';
+    tip.style.top = Math.max(4, Math.min(y, st.height - h - 4)) + 'px';
   }
 
   // ---------- throwing and zapping: one targeting mode ----------
@@ -385,24 +432,31 @@ export class UI {
 
   setTarget(x, y) {
     const g = this.game, t = this.targeting; if (!t) return;
+    const lv = g.level, p = g.player;
+    x = Math.max(0, Math.min(lv.w - 1, x)); y = Math.max(0, Math.min(lv.h - 1, y));
     t.x = x; t.y = y;
     const m = g.monsterAt(x, y);
-    const id = m && g.canSee(m) ? m.id : null;
+    // (A mimic still pretending to be an item doesn't get a target box.)
+    const id = m && g.canSee(m) && !m.disguised ? m.id : null;
+    // Warn when a blast or splash would reach you.
+    const hurtsYou = (end, r) => !!(r && end && cheb(end[0], end[1], p.x, p.y) <= r && g.blastReaches(end[0], end[1], p.x, p.y));
     if (t.mode === 'zap') {
-      const it = g.player.inv.find((q) => q.id === t.itemId), d = it && g.idef(it);
+      const it = p.inv.find((q) => q.id === t.itemId), d = it && g.idef(it);
       const z = g.zapPath(x, y, t.shape, d?.range ?? 8, d?.radius ?? 1);
-      // Warn when a blast would reach you.
-      const danger = !!(z.radius && z.end && cheb(z.end[0], z.end[1], g.player.x, g.player.y) <= z.radius);
+      const danger = hurtsYou(z.end, z.radius);
       this.r.target = { path: z.path, radius: z.radius, id, danger };
       this.banner(danger ? 'Careful: the blast will reach you! Enter to zap anyway, Esc cancels' : t.label);
     } else {
-      this.r.target = { path: g.throwPath(x, y), radius: t.radius, id };
-      this.banner(t.label);
+      const path = g.throwPath(x, y);
+      const danger = hurtsYou(path[path.length - 1], t.radius);
+      this.r.target = { path, radius: t.radius, id, danger };
+      this.banner(danger ? 'Careful: the splash will reach you! Enter to throw anyway, Esc cancels' : t.label);
     }
   }
 
   targetKey(e) {
     const t = this.targeting;
+    if (e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     if (e.key === 'Escape') { this.endTarget(); return; }
     if (e.key === 'Enter' || e.key === 'f' || e.key === (t.mode === 'zap' ? 'z' : 't')) { this.fire(); return; }
@@ -411,8 +465,9 @@ export class UI {
       t.i = (t.i + (e.shiftKey ? -1 : 1) + t.list.length) % t.list.length;
       const m = t.list[t.i]; this.setTarget(m.x, m.y); return;
     }
-    const dir = DIRS[e.code?.startsWith('Numpad') ? e.code : e.key];
-    if (dir) this.setTarget(t.x + dir[0], t.y + dir[1]);
+    const dir = DIRS[e.code?.startsWith('Numpad') ? e.code : e.key] || DIRS[e.key.toLowerCase?.()];
+    // Shift moves the aim five tiles at a time.
+    if (dir) { const k = e.shiftKey ? 5 : 1; this.setTarget(t.x + dir[0] * k, t.y + dir[1] * k); }
   }
 
   fire() {
@@ -442,13 +497,15 @@ export class UI {
     this.r.consume(g.fx);
     this.renderSide();
     this.renderLog();
+    this.refreshHover();
     if (++this.actions % 12 === 0) this.save();
     if (g.s.over && !this.overShown) {
       this.overShown = true;
       this.recordRun();
       store.del(SAVE_KEY);
       if (this.auto) this.stopAuto();
-      setTimeout(() => this.showGameOver(), 1300);
+      // (Unless a new descent has been started in the meantime.)
+      setTimeout(() => { if (this.game === g) this.showGameOver(); }, 1300);
     } else if (!g.s.over) this.overShown = false;
     if (g.s.pendingPerks && !this.modalKey && !this.auto) this.showPerks();
     else if (g.s.pendingChoice && !g.s.over && !this.modalKey && !this.auto) this.showChoice();
@@ -526,25 +583,59 @@ export class UI {
   }
 
   renderLog() {
-    const g = this.game, el = $('log');
-    const lines = g.s.log.slice(-80);
+    const g = this.game, el = $('log'), log = g.s.log;
+    const lines = log.slice(-80);
     const t = g.s.turn;
+    // Stay at the newest message, unless you have scrolled up to read older ones.
+    const stick = this.logStick || el.scrollHeight - el.scrollTop - el.clientHeight < 30;
     el.innerHTML = lines.map((l) => `<p class="c-${l.cls || 'info'}${t - l.turn > 2 ? ' old' : ''}">${esc(l.text)}${l.n > 1 ? `<span class="n">×${l.n}</span>` : ''}</p>`).join('');
-    el.scrollTop = el.scrollHeight;
+    if (stick) el.scrollTop = el.scrollHeight;
+    this.logStick = false;
+    // Screen readers hear only what is new since last time.
+    const last = log[log.length - 1];
+    if (last && (last !== this.srLast || last.n !== this.srN)) {
+      const from = this.srLast ? log.indexOf(this.srLast) : -1;
+      const fresh = from < 0 ? [last] : log.slice(this.srN === this.srLast.n ? from + 1 : from);
+      $('sr-log').textContent = fresh.slice(-6).map((l) => l.text).join(' ');
+      this.srLast = last; this.srN = last.n;
+    }
   }
 
   // ---------- modals ----------
   openModal(html, onKey, closable = true) {
-    $('sheet').innerHTML = html;
+    const sheet = $('sheet');
+    sheet.innerHTML = html;
     $('modal').hidden = false;
+    // The page behind can't be clicked or tabbed to while a dialog is open.
+    $('app').inert = true;
     this.modalKey = onKey;
     this.modalClosable = closable;
     $('tip').hidden = true;
-    const first = $('sheet').querySelector('.main') || $('sheet').querySelector('button, input');
+    this.labelSheet();
+    this.focusSheet();
+  }
+  // Name the dialog after its heading, for screen readers.
+  labelSheet() {
+    const sheet = $('sheet'), h = sheet.querySelector('h2');
+    if (h) { h.id = 'sheet-title'; sheet.setAttribute('aria-labelledby', 'sheet-title'); } else sheet.removeAttribute('aria-labelledby');
+  }
+  focusSheet() {
+    const first = $('sheet').querySelector('.main') || $('sheet').querySelector('button:not([disabled]), input');
     if (first && navigator.userActivation?.hasBeenActive !== false) first.focus({ preventScroll: true });
+  }
+  // Keep Tab inside the open dialog.
+  trapTab(e) {
+    const els = [...$('sheet').querySelectorAll('button:not([disabled]), input, [tabindex="0"]')];
+    if (!els.length) { e.preventDefault(); return; }
+    const i = els.indexOf(document.activeElement);
+    if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === els.length - 1)) {
+      e.preventDefault();
+      els[e.shiftKey ? els.length - 1 : 0].focus();
+    }
   }
   closeModal() {
     $('modal').hidden = true;
+    $('app').inert = false;
     this.modalKey = null;
     if (this.game) this.after();
   }
@@ -562,10 +653,14 @@ export class UI {
 <span>#</span>··<b>@</b>·····<i>+</i>··········<i>'</i>···<u>g</u>···<span>#</span>
 <span>#</span>······<b>¡</b>·<span>#</span>##########<span>#</span>···<i>&gt;</i>···<span>#</span>
 <span>##########</span>          <span>#########</span>`;
+    const live = !!(this.game && !this.game.s.over);
     const cont = () => {
-      if (this.game && !this.game.s.over) { this.closeModal(); return; }
-      this.modalKey = null; $('modal').hidden = true; this.boot();
+      if (live) { this.closeModal(); return; }
+      this.modalKey = null; $('modal').hidden = true; $('app').inert = false; this.boot();
     };
+    // Starting over abandons the descent in progress: ask first (no confirm() in a sandboxed frame).
+    const at = live ? this.game.s : save;
+    const start = (seed) => (hasSave && at ? this.confirmAbandon(() => this.newRun(seed), at.depth, at.player?.level) : this.newRun(seed));
     const rows = runs.slice(0, 6).map((r) => `<tr><td>${r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}</td><td class="n">${r.deepest}</td><td class="n">${r.level}</td><td class="n">${r.score}</td><td>${esc(r.seed)}</td></tr>`).join('');
     this.openModal(`
       <h2>Lanternfall</h2>
@@ -582,22 +677,42 @@ export class UI {
       ${runs.length ? `<h3 style="margin-top:18px;color:var(--dim)">Past descents</h3>
       <p class="k" style="color:var(--dim)">${runs.length} played · ${wins} won${best ? ` · best score ${best.score} (depth ${best.deepest})` : ''}</p>
       <div class="scroll"><table><thead><tr><th>Result</th><th>Depth</th><th>Level</th><th>Score</th><th>Seed</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
-      ${this.reg.modNames.length ? `<p style="color:var(--dim);font-size:14px;margin-top:12px">Mods loaded: ${esc(this.reg.modNames.join(', '))}</p>` : ''}`,
+      ${this.reg.modNames.length ? `<p style="color:var(--dim);font-size:14px;margin-top:12px">Mods loaded: ${esc(this.reg.modNames.join(', '))}</p>` : ''}
+      ${storageWorks ? '' : '<p style="color:var(--dim);font-size:14px;margin-top:12px">This page can’t save here, so your descent lasts until you close or reload it.</p>'}`,
     (e) => {
-      if (e.target.id === 't-seed') { if (e.key === 'Enter') this.newRun($('t-seed').value.trim() || undefined); return; }
-      if (e.key === 'Escape' && this.game && !this.game.s.over) this.closeModal();
+      if (e.target.id === 't-seed') {
+        if (e.key === 'Enter') start($('t-seed').value.trim() || undefined);
+        if (e.key === 'Escape') { e.target.blur(); if (live) this.closeModal(); }
+        return;
+      }
+      if (e.key === 'Escape' && live) this.closeModal();
       if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') (hasSave ? cont() : this.newRun());
-      if (e.key === 'n') this.newRun();
-    }, !!(this.game && !this.game.s.over));
+      // n starts a new descent only when there is none to lose (n is also a movement key).
+      if (e.key === 'n' && !hasSave) this.newRun();
+    }, live);
     if ($('t-cont')) $('t-cont').onclick = cont;
-    $('t-new').onclick = () => this.newRun();
+    $('t-new').onclick = () => start();
     for (const b of document.querySelectorAll('.kit:not([disabled])')) b.onclick = () => {
       this.meta.kit = b.dataset.kit; store.set(META_KEY, this.meta);
       for (const o of document.querySelectorAll('.kit')) o.classList.toggle('sel', o === b);
     };
-    $('t-daily').onclick = () => this.newRun(daily);
+    $('t-daily').onclick = () => start(daily);
     $('t-help').onclick = () => this.showHelp(() => this.showTitle());
-    $('t-seedgo').onclick = () => this.newRun($('t-seed').value.trim() || undefined);
+    $('t-seedgo').onclick = () => start($('t-seed').value.trim() || undefined);
+  }
+
+  confirmAbandon(go, depth, level) {
+    const back = () => this.showTitle();
+    this.openModal(`
+      <h2>Abandon this descent?</h2>
+      <p>Your current descent is on depth ${Number(depth) || 1}${level ? ` at level ${Number(level)}` : ''}. Starting again throws it away for good.</p>
+      <div class="btns">
+        <button class="btn main" id="a-back"><kbd>Esc</kbd> Go back</button>
+        <button class="btn" id="a-yes">Abandon it and start again</button>
+      </div>`,
+    (e) => { if (e.key === 'Escape') { e.preventDefault(); back(); } }, false);
+    $('a-back').onclick = back;
+    $('a-yes').onclick = go;
   }
 
   kitPicker() {
@@ -619,14 +734,14 @@ export class UI {
       <div class="cols">
         <dl class="keys">
           <dt><kbd>arrows</kbd> <kbd>hjkl</kbd></dt><dd>Move or attack. <kbd>yubn</kbd> or the numpad move diagonally.</dd>
-          <dt><kbd>shift</kbd>+move</dt><dd>Run until something changes.</dd>
+          <dt><kbd>shift</kbd>+move</dt><dd>Run until something changes. Any key stops a run, explore or rest.</dd>
           <dt>Click</dt><dd>Walk there, attack a monster, or act on your own tile.</dd>
           <dt><kbd>x</kbd></dt><dd>Explore automatically. Stops when something appears.</dd>
           <dt><kbd>&gt;</kbd></dt><dd>Go down the stairs, or walk to them if you have found them.</dd>
           <dt><kbd>r</kbd></dt><dd>Rest until healed (shutters the lantern while you rest).</dd>
           <dt><kbd>z</kbd></dt><dd>Zap a wand. Tab picks targets; the line shows where it goes.</dd>
           <dt><kbd>.</kbd> <kbd>space</kbd></dt><dd>Wait a turn.</dd>
-          <dt><kbd>i</kbd></dt><dd>Your pack: use, equip, throw or drop things.</dd>
+          <dt><kbd>i</kbd></dt><dd>Your pack: use, equip, throw or drop things. Letters pick items; <kbd>esc</kbd> closes.</dd>
           <dt><kbd>t</kbd></dt><dd>Throw something. Tab picks targets.</dd>
           <dt><kbd>f</kbd></dt><dd>Shutter or open your lantern.</dd>
           <dt><kbd>g</kbd></dt><dd>Pick up (you pick up most things just by walking over them).</dd>
@@ -683,22 +798,27 @@ export class UI {
 
   showInventory(mode = 'use', selectId = null) {
     const g = this.game; if (!g || g.s.over) return;
+    if (this.targeting) this.endTarget();
     const inv = g.player.inv;
     if (!inv.length) { g.msg('Your pack is empty.', 'dim'); this.after(); return; }
+    // Zapping lists only wands; using and throwing list everything. Items keep
+    // the letters they have in the side panel.
+    const list = mode === 'zap' ? inv.filter((it) => g.idef(it).kind === 'wand') : inv.slice();
     if (mode === 'zap') {
-      const wands = inv.filter((it) => g.idef(it).kind === 'wand');
-      if (!wands.length) { g.msg('You have no wands to zap.', 'dim'); this.after(); return; }
-      if (wands.length === 1) { this.startZap(wands[0].id); return; }
+      if (!list.length) { g.msg('You have no wands to zap.', 'dim'); this.after(); return; }
+      if (list.length === 1) { this.startZap(list[0].id); return; }
     }
-    let sel = Math.max(0, inv.findIndex((it) => (mode === 'zap' ? g.idef(it).kind === 'wand' : it.id === selectId)));
+    let sel = Math.max(0, list.findIndex((it) => it.id === selectId));
+    const letter = (it) => LETTERS[inv.indexOf(it)];
     const verb = (it) => {
       const d = g.idef(it);
       if (['weapon', 'armour', 'charm'].includes(d.kind)) return g.isEquipped(it) ? 'Remove' : d.kind === 'weapon' ? 'Wield' : 'Wear';
       return { potion: 'Drink', scroll: 'Read', oil: 'Refill lantern', wand: 'Zap' }[d.kind] || 'Use';
     };
     const draw = () => {
-      const it = inv[sel], d = it && g.idef(it);
+      const it = list[sel], d = it && g.idef(it);
       const known = it && g.isKnown(it);
+      const refocus = $('sheet').contains(document.activeElement);
       let facts = '';
       if (d?.kind === 'weapon') facts = `Damage ${diceRange(d.dmg).map((v) => v + (it.ench || 0)).join('-')} · accuracy ${d.acc >= 0 ? '+' : ''}${d.acc + (it.ench || 0) * 3}`;
       if (d?.kind === 'armour') facts = `Armour ${d.ac + (it.ench || 0)} · dodge ${d.dodge}`;
@@ -706,44 +826,49 @@ export class UI {
       $('sheet').innerHTML = `
         <h2>${{ throw: 'Throw what?', zap: 'Zap which wand?' }[mode] || 'Your pack'}</h2>
         <div class="inv">
-          <div class="list">${inv.map((x, i) => `<button class="row${i === sel ? ' sel' : ''}${g.isEquipped(x) ? ' eq' : ''}" data-i="${i}"><span class="g" style="color:${g.itemColour(x)}">${esc(g.idef(x).glyph)}</span><span class="nm">${esc(g.itemName(x))}</span><span class="r">${LETTERS[i]}</span></button>`).join('')}</div>
+          <div class="list">${list.map((x, i) => `<button class="row${i === sel ? ' sel' : ''}${g.isEquipped(x) ? ' eq' : ''}" data-i="${i}"${i === sel ? ' aria-current="true"' : ''}><span class="g" style="color:${g.itemColour(x)}">${esc(g.idef(x).glyph)}</span><span class="nm">${esc(g.itemName(x))}</span><span class="r">${letter(x)}</span></button>`).join('')}</div>
           <div class="detail">${it ? `
             <h3><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span>${esc(g.itemName(it))}</h3>
             ${facts ? `<p class="k">${facts}</p>` : ''}
             <p>${esc(known ? d.desc : 'You don’t know what this does yet. Use it to find out, or throw it at something.')}</p>
             <div class="btns">
-              ${mode === 'throw' ? '<button class="btn main" id="i-throw"><kbd>Enter</kbd> Throw</button>' : mode === 'zap' && d.kind !== 'wand' ? '' : `<button class="btn main" id="i-use"><kbd>Enter</kbd> ${verb(it)}</button><button class="btn" id="i-throw"><kbd>T</kbd> Throw</button>`}
+              ${mode === 'throw' ? '<button class="btn main" id="i-throw"><kbd>Enter</kbd> Throw</button>' : `<button class="btn main" id="i-use"><kbd>Enter</kbd> ${verb(it)}</button><button class="btn" id="i-throw"><kbd>T</kbd> Throw</button>`}
               <button class="btn" id="i-drop"><kbd>D</kbd> Drop</button>
               <button class="btn" id="i-close"><kbd>Esc</kbd> Close</button>
             </div>` : ''}</div>
         </div>
-        <p style="color:var(--dim);font-size:14px">Press a letter to choose an item. ${inv.length} of ${INV_MAX} slots used.</p>`;
+        <p style="color:var(--dim);font-size:14px">Press an item’s letter (or use the arrow keys) to choose it. Esc closes. ${inv.length} of ${INV_MAX} slots used.</p>`;
       for (const b of document.querySelectorAll('.inv .row')) b.onclick = () => { sel = Number(b.dataset.i); draw(); };
       const use = $('i-use'), thr = $('i-throw'), drop = $('i-drop');
       if (use) use.onclick = () => doUse();
       if (thr) thr.onclick = () => doThrow();
       if (drop) drop.onclick = () => doDrop();
       $('i-close').onclick = () => this.closeModal();
+      this.labelSheet();
+      if (refocus || first) this.focusSheet();
+      first = false;
     };
+    let first = true;
     const doUse = () => {
-      const it = inv[sel];
+      const it = list[sel];
       if (g.idef(it).kind === 'wand') { this.closeModal(); this.startZap(it.id); return; }
-      if (mode === 'zap') return;
       this.closeModal(); g.useItem(it.id); this.after();
     };
-    const doThrow = () => { const it = inv[sel]; this.closeModal(); this.startThrow(it.id); };
-    const doDrop = () => { const it = inv[sel]; this.closeModal(); g.drop(it.id); this.after(); };
+    const doThrow = () => { const it = list[sel]; this.closeModal(); this.startThrow(it.id); };
+    const doDrop = () => { const it = list[sel]; this.closeModal(); g.drop(it.id); this.after(); };
     this.openModal('', (e) => {
-      if (e.key === 'Escape' || (e.key === 'i' && mode === 'use') || (e.key === 'z' && mode === 'zap')) { e.preventDefault(); this.closeModal(); return; }
+      // i (or z, t) closes the menu it opened, unless it is also the letter of an item here.
+      const own = { use: 'i', zap: 'z', throw: 't' }[mode];
+      const byLetter = e.key.length === 1 ? list.indexOf(inv[LETTERS.indexOf(e.key)]) : -1;
+      if (e.key === 'Escape' || (e.key === own && byLetter < 0)) { e.preventDefault(); this.closeModal(); return; }
       if (e.key === 'Enter') { e.preventDefault(); mode === 'throw' ? doThrow() : doUse(); return; }
       if (e.key === 'T') { doThrow(); return; }
       if (e.key === 'D') { doDrop(); return; }
-      if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(inv.length - 1, sel + 1); draw(); return; }
+      if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(list.length - 1, sel + 1); draw(); return; }
       if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); draw(); return; }
-      const i = LETTERS.indexOf(e.key);
-      if (i >= 0 && i < inv.length) {
-        sel = i;
-        if (mode === 'throw') doThrow(); else if (mode === 'zap' && g.idef(inv[i]).kind === 'wand') doUse(); else draw();
+      if (byLetter >= 0) {
+        sel = byLetter;
+        if (mode === 'throw') doThrow(); else if (mode === 'zap') doUse(); else draw();
       }
     });
     draw();
@@ -756,7 +881,7 @@ export class UI {
     const title = s.won ? 'The Dawnstone is yours' : `You died on depth ${s.depth}`;
     const line = s.won
       ? `You carried the light out of the dark after ${s.turn} turns.`
-      : `Killed by ${esc(s.deathBy && !['poison', 'flames'].includes(s.deathBy) ? 'a ' + s.deathBy : s.deathBy || 'the dark')} after ${s.turn} turns.`;
+      : `Killed by ${esc(s.deathBy && !['poison', 'flames'].includes(s.deathBy) ? withArticle(s.deathBy) : s.deathBy || 'the dark')} after ${s.turn} turns.`;
     this.openModal(`
       <h2>${title}</h2>
       <p>${line}</p>
@@ -778,7 +903,7 @@ export class UI {
         <button class="btn" id="o-same"><kbd>s</kbd> Same seed again</button>
         <button class="btn" id="o-title">Title screen</button>
       </div>`,
-    (e) => { if (e.key === 'Enter') this.newRun(); if (e.key === 's') this.newRun(s.seed); }, false);
+    (e) => { if (e.key === 'Enter') { e.preventDefault(); this.newRun(); } if (e.key === 's') this.newRun(s.seed); }, false);
     $('o-new').onclick = () => this.newRun();
     $('o-same').onclick = () => this.newRun(s.seed);
     $('o-title').onclick = () => this.showTitle();

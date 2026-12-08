@@ -17,14 +17,14 @@
     <h1>Lanternfall</h1>
     <div id="where"></div>
     <nav>
-      <button id="b-sound" class="ghost" title="Sound (m)">Sound on</button>
+      <button id="b-sound" class="ghost" title="Sound (m)" aria-pressed="true">Sound on</button>
       <button id="b-help" class="ghost" title="Help (?)">Help</button>
       <button id="b-menu" class="ghost" title="Title screen">Menu</button>
     </nav>
   </header>
   <main id="play">
     <section id="stage">
-      <canvas id="map" aria-label="Dungeon map"></canvas>
+      <canvas id="map" role="img" aria-label="Dungeon map. The message log below describes what happens."></canvas>
       <div id="tip" hidden></div>
       <div id="banner" hidden></div>
     </section>
@@ -38,7 +38,8 @@
       <button data-act="inv"><kbd>i</kbd> Pack</button>
       <button data-act="pickup"><kbd>g</kbd> Pick up</button>
     </div>
-    <section id="log" aria-live="polite"></section>
+    <section id="log" aria-label="Message log"></section>
+    <div id="sr-log" class="sr-only" aria-live="polite"></div>
     <aside id="side">
       <div id="vitals"></div>
       <div id="statuses"></div>
@@ -48,7 +49,7 @@
       <div id="gear"></div>
       <h2>Pack <span id="pack-count"></span></h2>
       <div id="pack"></div>
-      <canvas id="mini" width="216" height="120" aria-label="Map overview"></canvas>
+      <canvas id="mini" width="216" height="120" role="img" aria-label="Map overview"></canvas>
     </aside>
   </main>
 </div>
