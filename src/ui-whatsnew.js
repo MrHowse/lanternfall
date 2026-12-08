@@ -87,7 +87,7 @@ export function installWhatsNewUi(UI) {
         <button class="btn main" id="wn-show">${guided ? 'Show me (guided descent)' : 'Show me (how to play)'}</button>
         <button class="btn" id="wn-play"><kbd>Esc</kbd> Just play</button>
       </div>`,
-    (e) => { if (e.key === 'Escape') { e.preventDefault(); done(); } }, true);
+    (e) => { if (e.key === 'Escape') { e.preventDefault(); done(); } }, false); // clicking outside doesn't strand you on an empty screen
     document.getElementById('sheet').classList.add('whatsnew');
     this.onModalClose = null;
     document.getElementById('wn-show').onclick = () => (guided ? this.startGuided() : this.showHelp(() => this.showTitle()));

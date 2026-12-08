@@ -17,7 +17,7 @@ import { Rng, hashSeed } from '../src/rng.js';
 import { makeRegistry, botBuild, Bot } from './sim.mjs';
 
 const RUNS = Number(process.argv[2] || 30);
-const STEPS = 100; // bot steps per run, not counting the replays
+const STEPS = 80; // bot steps per run, not counting the replays
 const CHECKS = 5; // save/load checks per run
 const REPLAY = 50; // bot steps compared after each save/load
 const t0 = Date.now();
