@@ -338,6 +338,30 @@ test('glass: blocks movement, not sight or light', () => {
   assert.ok(g.isLitAt(spot.x, spot.y - 1), 'the lantern light stops at the glass');
 });
 
+test('glass: shots do not pass it; a shooter behind glass comes round instead', () => {
+  let g = null;
+  for (let k = 0; k < 20 && !g; k++) {
+    const gg = new Game(reg); gg.newRun(`shot${k}`, botBuild(reg, `shot${k}`, {}));
+    gg.enterLevel(11);
+    if (gg.level.kind === 'nave') g = gg;
+  }
+  const lv = g.level, p = g.player;
+  g.s.monsters = [];
+  let spot = null;
+  for (let y = 1; y < lv.h - 4 && !spot; y++) for (let x = 2; x < lv.w - 2 && !spot; x++) {
+    if (at(lv, x, y) === T.GLASS && at(lv, x - 1, y) === T.GLASS && at(lv, x + 1, y) === T.GLASS && at(lv, x, y - 2) === T.FLOOR && at(lv, x, y + 2) === T.FLOOR && at(lv, x, y + 1) === T.FLOOR) spot = { x, y };
+  }
+  p.x = spot.x; p.y = spot.y + 2; p.maxHp = p.hp = 1e5; g.afterMove();
+  const archer = reg.monsters.find((d) => d.ranged && d.depth[0] <= 11).id;
+  const m = g.spawn(archer, spot.x, spot.y - 2, { hunting: true });
+  assert.ok(g.behindGlass(m.x, m.y, p.x, p.y));
+  assert.equal(g.glassHold(false, m, { dd: 4, seesPlayer: true, inLos: true }), true);
+  let shots = 0;
+  const shoot = g.shoot; g.shoot = function (...a) { if (this.behindGlass(a[0].x, a[0].y, a[1].x, a[1].y)) shots++; return shoot.apply(this, a); };
+  for (let t = 0; t < 60; t++) { p.hp = p.maxHp; g.wait(); }
+  assert.equal(shots, 0, 'shot through glass');
+});
+
 test('nave: Sir Hollowglass waits in the apse when he comes to the Nave', () => {
   let g = null;
   for (let k = 0; k < 20 && !g; k++) {
