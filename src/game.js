@@ -8,9 +8,10 @@ import { computeFov, line, dist, edist } from './fov.js';
 import { POTION_LOOKS, SCROLL_WORDS, WAND_WOODS } from './data/items.js';
 import { ROOMS, THEMES, BOONS } from './data/rooms.js';
 import { legendMethods } from './legends.js';
+import { ANCESTRIES } from './data/ancestries.js';
 
 export const MAX_DEPTH = 15;
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const INV_MAX = 18;
 // How far a wand reaches unless its definition says otherwise, and the most
 // charges a wand can hold after recharging.
@@ -23,6 +24,115 @@ export const WANDER_EVERY = 260;
 export const WANDER_MAX = 8;
 
 export const xpNeed = (level) => Math.round(20 * level ** 2.2);
+
+// ---------- character attributes ----------
+// Four attributes, 10 is average. A new character buys them: each starts at
+// ATTR_BASE and ATTR_POINTS (plus an ancestry's extraPoints) are spent on them,
+// 1 point a step up to 14 and 2 a step above that, up to ATTR_MAX. Spending
+// evenly gives 10 in everything, which plays exactly like the game before
+// attributes. The ancestry's mods are added on top.
+export const ATTRS = ['might', 'agility', 'wits', 'grit'];
+export const ATTR_BASE = 8;
+export const ATTR_POINTS = 8;
+export const ATTR_MAX = 15;
+export const ATTR_NAMES = { might: 'Might', agility: 'Agility', wits: 'Wits', grit: 'Grit' };
+export const BASELINE_ATTR = Object.freeze({ might: 10, agility: 10, wits: 10, grit: 10 });
+export const attrCost = (v) => (v <= 14 ? v - ATTR_BASE : 6 + 2 * (v - 14));
+export const buildCost = (attr) => ATTRS.reduce((n, k) => n + attrCost(attr[k]), 0);
+
+// What the attributes do, as offsets from an average (10) character. Kept small:
+// 14 in one attribute is worth about two perks. The UI previews these too.
+export function attrEffects(attr = BASELINE_ATTR) {
+  const d = (k) => (attr[k] ?? 10) - 10, t = (x) => Math.trunc(x) || 0;
+  const m = d('might'), a = d('agility'), w = d('wits'), g = d('grit');
+  return {
+    dmg: t(m / 2),                        // melee damage
+    throwDmg: t(m / 2),                   // thrown weapons
+    throwRange: t(m / 3),                 // tiles added to the throw range of 8
+    acc: 2 * a, dodge: 2 * a,             // also ranged dodging
+    oilSave: 0.03 * w,                    // fraction of oil saved (or wasted, below 10)
+    xp: 1 + 0.03 * w,                     // experience from kills
+    wandSave: Math.max(0, 0.05 * w),      // chance a zap spends no charge
+    identify: Math.max(0, 0.04 * w),      // chance to recognise an unknown potion or scroll on pickup
+    trapSense: w,                         // >0: sense traps nearby even in the dark; <0: only spot them in your own light
+    hp: 2 * g,                            // maximum health
+    levelHp: t(g / 3),                    // added to the +3 health of each level
+    regen: 1 + 0.05 * g,                  // healing speed multiplier
+    poison: Math.max(0.3, 1 - 0.05 * g),  // poison duration multiplier
+  };
+}
+
+// Default character names, picked from the seed.
+export const NAMES = ['Wren Tallow', 'Odile', 'Bram Ashby', 'Tamsin', 'Corwick', 'Hesper', 'Ysolde Marr', 'Jory Flint', 'Liesl', 'Anselm Gray', 'Fenna', 'Dace', 'Merrit Coil', 'Sabine', 'Tobiah Wick', 'Calla Rook'];
+export const defaultName = (seed) => NAMES[hashSeed(String(seed ?? '')) % NAMES.length];
+const cleanName = (n) => (typeof n === 'string' ? n.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) : '');
+
+// An ancestry's attribute mods applied to bought attributes.
+export function applyAncestry(attr, anc) {
+  const out = {};
+  for (const k of ATTRS) out[k] = Math.max(3, attr[k] + (anc?.mods?.[k] || 0));
+  return out;
+}
+export const attrPool = (reg, ancestryId) => ATTR_POINTS + ((reg.ancestry?.[ancestryId] || (reg.ancestries || [])[0])?.trait?.extraPoints || 0);
+
+// A calling's suggested spread, with any extra ancestry points added to its best attribute.
+export function recommendedAttr(reg, callingId, ancestryId) {
+  const cal = reg.calling?.[callingId] || (reg.callings || [])[0];
+  const attr = { ...BASELINE_ATTR, ...(cal?.attr || {}) };
+  if (!ATTRS.every((k) => Number.isInteger(attr[k]) && attr[k] >= ATTR_BASE && attr[k] <= ATTR_MAX)) return { ...BASELINE_ATTR };
+  const pool = attrPool(reg, ancestryId);
+  const order = ATTRS.slice().sort((a, b) => attr[b] - attr[a] || ['grit', 'might', 'agility', 'wits'].indexOf(a) - ['grit', 'might', 'agility', 'wits'].indexOf(b));
+  for (let guard = 0; guard < 20 && buildCost(attr) < pool; guard++) {
+    const k = order.find((x) => attr[x] < ATTR_MAX && buildCost({ ...attr, [x]: attr[x] + 1 }) <= pool);
+    if (!k) break;
+    attr[k]++;
+  }
+  return buildCost(attr) <= pool ? attr : { ...BASELINE_ATTR };
+}
+
+// Check a build: { ancestry, calling, attr: { might, agility, wits, grit }, name }.
+// A string is a calling id (the old kit argument). Anything unknown or impossible
+// falls back to the default (first ancestry, first calling, 10 in everything, a
+// name from the seed); `errors` says what was wrong. Unlocks are the UI's business.
+export function validateBuild(reg, build, seed = '') {
+  if (build == null || typeof build === 'string') build = { calling: build ?? undefined };
+  const errors = [];
+  const ancs = reg.ancestries || [], cals = reg.callings || reg.kits || [];
+  let anc = ancs.find((a) => a.id === build.ancestry);
+  if (build.ancestry != null && !anc) errors.push(`unknown ancestry "${build.ancestry}"`);
+  anc ||= ancs[0] || null;
+  let cal = cals.find((c) => c.id === build.calling);
+  if (build.calling != null && !cal) errors.push(`unknown calling "${build.calling}"`);
+  cal ||= cals[0] || null;
+  const pool = ATTR_POINTS + (anc?.trait?.extraPoints || 0);
+  let base = { ...BASELINE_ATTR };
+  if (build.attr != null) {
+    const a = {};
+    let ok = typeof build.attr === 'object';
+    for (const k of ATTRS) {
+      const v = ok ? build.attr[k] : NaN;
+      if (!Number.isInteger(v) || v < ATTR_BASE || v > ATTR_MAX) ok = false;
+      a[k] = v;
+    }
+    if (ok && buildCost(a) > pool) { ok = false; errors.push(`attributes cost ${buildCost(a)} points, only ${pool} to spend`); }
+    else if (!ok) errors.push(`attributes must be whole numbers from ${ATTR_BASE} to ${ATTR_MAX}`);
+    if (ok) base = a;
+  }
+  const name = cleanName(build.name) || defaultName(seed);
+  return { ancestry: anc?.id ?? null, calling: cal?.id ?? null, base, attr: applyAncestry(base, anc), name, pool, spent: buildCost(base), errors };
+}
+
+// Bring an older save up to date (version 1 had no attributes, name or ancestry).
+export function migrateSave(save) {
+  if ((save.v || 1) < 2) {
+    const p = save.player;
+    if (p && !p.attr) p.attr = { ...BASELINE_ATTR };
+    if (p && !p.name) p.name = defaultName(save.seed);
+    if (save.ancestry === undefined) save.ancestry = null; // no ancestry: no mods, no trait
+    save.v = 2;
+  }
+  return save;
+}
 
 // "flask of oil" -> "flasks of oil", "amber potion" -> "amber potions",
 // 'scroll titled "X"' -> 'scrolls titled "X"', "short sword" -> "short swords".
@@ -42,15 +152,18 @@ export class Game {
     this.fx = [];
     this.interrupt = null;
     if (save) {
-      this.s = save;
+      this.s = migrateSave(save);
       this.rng = new Rng(save.rngS);
       this.afterMove();
     }
   }
 
   // ---------- setup ----------
-  newRun(seed, kitId = 'wanderer') {
+  // build: { ancestry, calling, attr, name } (see validateBuild), or just a calling id.
+  // opts.preview: set up the character only (no level, no events), for the creation screen.
+  newRun(seed, build = 'wanderer', opts = {}) {
     seed = String(seed ?? Math.floor(Math.random() * 1e9));
+    const b = validateBuild(this.reg, build, seed);
     this.rng = new Rng(hashSeed(seed));
     const potions = this.reg.items.filter((d) => d.kind === 'potion' && !d.known);
     const scrolls = this.reg.items.filter((d) => d.kind === 'scroll' && !d.known);
@@ -69,7 +182,7 @@ export class Game {
       stats: { kills: {}, gold: 0, deepest: 1, potions: 0, scrolls: 0, zaps: 0, dmgDealt: 0, dmgTaken: 0 },
       log: [], monsters: [], items: [], level: null,
       player: {
-        id: 0, x: 0, y: 0, hp: 30, maxHp: 30, level: 1, xp: 0, energy: 100, speed: 100,
+        id: 0, name: b.name, attr: { ...b.attr }, x: 0, y: 0, hp: 30, maxHp: 30, level: 1, xp: 0, energy: 100, speed: 100,
         status: {}, inv: [], equip: { weapon: null, armour: null, charm: null },
         oil: 900, maxOil: 1500, lanternOn: true, regenTick: 0, restDim: false,
         bonus: { dmg: 0, acc: 0, dodge: 0, ac: 0, light: 0, oilSave: 0, regen: 0, onKill: 0, fury: 0, stealth: 0, crit: 0, potion: 0 },
@@ -84,16 +197,57 @@ export class Game {
       return it;
     };
     this.s.known.p_heal = true;
-    const kits = this.reg.kits || [];
-    const kit = kits.find((k) => k.id === kitId) || kits[0];
-    this.s.kit = kit ? kit.id : null;
-    if (kit) kit.setup(this, give);
-    else { this.player.equip.weapon = give('dagger').id; this.player.equip.armour = give('leather').id; give('p_heal', { qty: 2 }); give('oil'); }
+    this.setupCharacter(b, give);
+    if (opts.preview) return this;
     this.emit('newRun');
     this.enterLevel(1);
     this.msg('You light your lantern and step into the Undercroft. Somewhere below lies the Dawnstone.', 'story');
     return this;
   }
+
+  // The character: attributes (bought, plus ancestry), then the calling's gear and the ancestry's setup.
+  setupCharacter(b, give) {
+    const p = this.player, s = this.s;
+    s.ancestry = b.ancestry;
+    s.build = { ancestry: b.ancestry, calling: b.calling, attr: { ...b.base } };
+    const extra = attrEffects(p.attr).hp;
+    p.maxHp += extra; p.hp = p.maxHp;
+    const kit = this.reg.calling?.[b.calling] || (this.reg.callings || this.reg.kits || [])[0];
+    s.kit = kit ? kit.id : null;
+    if (kit) kit.setup(this, give);
+    else { p.equip.weapon = give('dagger').id; p.equip.armour = give('leather').id; give('p_heal', { qty: 2 }); give('oil'); }
+    const anc = this.reg.ancestry?.[b.ancestry];
+    if (anc?.setup) anc.setup(this, give);
+  }
+
+  // A trait of the character's ancestry (or calling): see MODDING.md. Undefined when it has none.
+  trait(k) {
+    const reg = this.reg;
+    const a = reg.ancestry?.[this.s.ancestry]?.trait, c = reg.calling?.[this.s.kit]?.trait;
+    return a?.[k] ?? c?.[k];
+  }
+  attrEffects() { return attrEffects(this.player.attr); }
+
+  // Raise (or lower) an attribute after the character is made; Grit's health follows.
+  raiseAttr(k, n = 1) {
+    const p = this.player;
+    if (!ATTRS.includes(k)) return false;
+    p.attr ||= { ...BASELINE_ATTR };
+    const before = attrEffects(p.attr).hp;
+    p.attr[k] = Math.max(3, p.attr[k] + n);
+    const dh = attrEffects(p.attr).hp - before;
+    if (dh) { p.maxHp += dh; p.hp = Math.max(1, Math.min(p.maxHp, p.hp + dh)); }
+    return true;
+  }
+
+  // How long a status lasts on the player: ancestry traits and Grit (for poison) shorten it.
+  statusTurns(k, turns) {
+    let f = this.trait('statusScale')?.[k] ?? 1;
+    if (k === 'poison') f *= this.attrEffects().poison;
+    return f === 1 ? turns : Math.max(1, Math.round(turns * f));
+  }
+
+  throwRange() { return 8 + this.attrEffects().throwRange; }
 
   get player() { return this.s.player; }
   get level() { return this.s.level; }
@@ -292,18 +446,20 @@ export class Game {
     const has = (k) => defs.find((d) => d[k]);
     const moss = has('mossRegen'), lv = this.level;
     const onMoss = !!moss && !!lv && !!lv.lit[idx(lv, p.x, p.y)];
+    const A = attrEffects(p.attr);
     return {
       dice: wd ? wd.dmg : '1d3',
-      dmgBonus: b.dmg + (w ? w.ench : 0) + sum('dmgBonus') + fury,
-      acc: 60 + (wd?.acc || 0) + b.acc + (w ? w.ench * 3 : 0),
-      dodge: 10 + (ad?.dodge || 0) + b.dodge + (cd?.dodge || 0),
+      dmgBonus: b.dmg + (w ? w.ench : 0) + sum('dmgBonus') + fury + A.dmg,
+      acc: 60 + (wd?.acc || 0) + b.acc + (w ? w.ench * 3 : 0) + A.acc,
+      dodge: 10 + (ad?.dodge || 0) + b.dodge + (cd?.dodge || 0) + A.dodge,
       ac: (ad?.ac || 0) + (a ? a.ench : 0) + b.ac + (cd?.ac || 0),
-      light: lit ? 5 + b.light + sum('light') : 1.5,
+      light: lit ? 5 + b.light + sum('light') : this.trait('darkSight') || 1.5,
+      lit,
       crit: 0.05 + b.crit,
       stealth: b.stealth + sum('stealth'),
-      regen: (1 + b.regen * 0.6) * defs.reduce((n, d) => n * (d.regen || 1), 1) * (onMoss ? moss.mossRegen : 1),
+      regen: (1 + b.regen * 0.6) * defs.reduce((n, d) => n * (d.regen || 1), 1) * (onMoss ? moss.mossRegen : 1) * A.regen,
       fury: !!fury,
-      oilSave: Math.min(0.8, b.oilSave + sum('oilSave')),
+      oilSave: Math.max(-0.5, Math.min(0.8, b.oilSave + sum('oilSave') + A.oilSave)),
       // Relic flags (see MODDING.md).
       doorLight: lit && !!has('doorLight'),
       unseen: !lit && !!has('shroud'),
@@ -549,6 +705,7 @@ export class Game {
   // Returns false if the status could not take hold.
   addStatus(a, k, turns) {
     if (a === this.player && k === 'poison' && this.stats().poisonImmune) return false;
+    if (a === this.player) turns = this.statusTurns(k, turns);
     a.status[k] = Math.max(a.status[k] || 0, turns);
     if (a === this.player) this.interrupt = 'status';
     return true;
@@ -592,7 +749,7 @@ export class Game {
       }
       if (md.drainOil && def.oil > 0) {
         const before = def.oil;
-        def.oil = Math.max(0, def.oil - md.drainOil);
+        def.oil = Math.max(0, def.oil - md.drainOil * (1 - (this.trait('drainResist') || 0)));
         this.msg(`${this.name(att, true)} drinks the flame from your lantern!`, 'bad');
         this.fx.push({ t: 'drain', x: def.x, y: def.y });
         this.oilToHealth(before - def.oil, 8);
@@ -603,8 +760,11 @@ export class Game {
 
   damage(target, n, kind, source, crit = false) {
     if (target.hp <= 0) return;
-    target.hp -= n;
     const isP = target === this.player;
+    // Ancestry resistances: { fire: 0.5 } takes half from fire.
+    const resist = isP && this.trait('resist')?.[kind];
+    if (resist) n = Math.max(1, Math.round(n * (1 - resist)));
+    target.hp -= n;
     this.fx.push({ t: 'dmg', x: target.x, y: target.y, n, crit, kind, player: isP });
     if (isP) {
       this.s.stats.dmgTaken += n;
@@ -663,7 +823,7 @@ export class Game {
     }
     if (byPlayer) {
       this.s.stats.kills[a.type] = (this.s.stats.kills[a.type] || 0) + 1;
-      this.gainXp(d.xp);
+      this.gainXp(Math.round(d.xp * attrEffects(this.player.attr).xp));
       if (this.player.bonus.onKill) this.heal(this.player, this.player.bonus.onKill);
       this.gearHook('onKill', a);
     }
@@ -675,7 +835,8 @@ export class Game {
     p.xp += n;
     while (p.xp >= xpNeed(p.level)) {
       p.level++;
-      p.maxHp += 3; p.hp += 3;
+      const gain = Math.max(1, 3 + attrEffects(p.attr).levelHp);
+      p.maxHp += gain; p.hp += gain;
       this.s.perkQueue++;
       this.msg(`You reach level ${p.level}! Choose a perk.`, 'level');
       this.fx.push({ t: 'levelup', x: p.x, y: p.y });
@@ -750,7 +911,7 @@ export class Game {
       return;
     }
 
-    const notice = st.light > 2 ? 13 : 4;
+    const notice = st.lit && st.light > 2 ? 13 : 4;
     // A shroud relic hides you completely while your lantern is dark, unless you are adjacent.
     const seesPlayer = inLos && dd <= notice && !p.status.invisible && !(st.unseen && dd > 1);
     if (seesPlayer) { m.hunting = true; m.target = { x: p.x, y: p.y }; m.lost = 0; }
@@ -941,7 +1102,12 @@ export class Game {
         continue;
       }
       this.s.items.splice(this.s.items.indexOf(it), 1);
-      this.msg(`You pick up ${this.aName(it)}.`, 'loot');
+      // Sharp Wits sometimes recognise a potion or scroll at a glance.
+      const wasName = this.aName(it), A = attrEffects(this.player.attr);
+      if ((d.kind === 'potion' || d.kind === 'scroll') && !this.isKnown(it) && A.identify > 0 && this.rng.chance(A.identify)) {
+        this.identify(d.id);
+        this.msg(`You pick up ${wasName}. You recognise it: ${this.aName(it)}.`, 'loot');
+      } else this.msg(`You pick up ${this.aName(it)}.`, 'loot');
       this.fx.push({ t: 'pickup', x: p.x, y: p.y, colour: this.itemColour(it) });
       if (d.relic) this.foundRelic(it);
       this.emit('pickup', it);
@@ -1031,7 +1197,7 @@ export class Game {
   throwPath(tx, ty) {
     const p = this.player, pts = [];
     for (const [x, y] of line(p.x, p.y, tx, ty)) {
-      if (dist(x, y, p.x, p.y) > 8 || !walkable(tileAt(this.level, x, y)) || tileAt(this.level, x, y) === T.DOOR) break;
+      if (dist(x, y, p.x, p.y) > this.throwRange() || !walkable(tileAt(this.level, x, y)) || tileAt(this.level, x, y) === T.DOOR) break;
       pts.push([x, y]);
       if (this.monsterAt(x, y)) break;
     }
@@ -1063,7 +1229,7 @@ export class Game {
         const acc = this.stats().acc + 10;
         const chance = target.asleep ? 1 : Math.max(0.1, Math.min(0.95, 0.35 + (acc - this.combatOf(target).dodge) / 100));
         if (this.rng.chance(chance)) {
-          const dmg = d.kind === 'weapon' ? this.rng.roll(d.dmg) + (one.ench || 0) + (d.id === 'dagger' ? 2 : 0) : this.rng.int(1, 2);
+          const dmg = d.kind === 'weapon' ? Math.max(1, this.rng.roll(d.dmg) + (one.ench || 0) + (d.id === 'dagger' ? 2 : 0) + attrEffects(p.attr).throwDmg) : this.rng.int(1, 2);
           this.msg(`The ${this.itemName(one, false)} hits ${this.name(target)}.`, 'hit');
           this.damage(target, dmg, 'thrown', p);
         } else this.msg(`The ${this.itemName(one, false)} misses ${this.name(target)}.`, 'dim');
@@ -1131,7 +1297,9 @@ export class Game {
     if (!z.path.length) { this.msg('There is no room to zap that way.', 'dim'); return false; }
     return this.act(() => {
       if (!(it.charges > 0)) { this.msg(`You wave the ${this.itemName(it, false)}. Nothing happens.`, 'dim'); return true; }
-      it.charges--;
+      // Keen Wits sometimes coax a zap out of a wand without spending the charge.
+      const save = attrEffects(p.attr).wandSave;
+      if (save > 0 && this.rng.chance(save)) { if (known) this.msg('You coax the zap out without spending a charge.', 'magic'); } else it.charges--;
       this.s.stats.zaps = (this.s.stats.zaps || 0) + 1;
       this.msg(`You zap ${known ? 'your ' + d.name : 'the ' + this.itemName(it, false)}.`, 'info');
       this.zapFx(d, z);
@@ -1267,12 +1435,17 @@ export class Game {
 
   // Traps are spotted as soon as they are in the light: inside your lantern's
   // radius or on a lit tile. Shutter the lantern and you only see the next step.
+  // Wits change that: above 10 you sense traps close by even in the dark; below
+  // 10 you miss the ones lying in moss light beyond your own lantern's.
   spotTraps() {
-    const lv = this.level;
+    const lv = this.level, p = this.player, sense = attrEffects(p.attr).trapSense;
+    let own = null;
     for (const tr of lv.traps || []) {
       if (tr.found) continue;
-      const i = idx(lv, tr.x, tr.y);
-      if (!this.vis[i]) continue;
+      const i = idx(lv, tr.x, tr.y), e = edist(tr.x, tr.y, p.x, p.y);
+      const sensed = sense > 0 && !!this.los[i] && e <= 1 + Math.trunc(sense / 2);
+      if (!this.vis[i] && !sensed) continue;
+      if (sense < 0 && !sensed && e > (own ??= this.stats().light) + 0.5) continue;
       tr.found = true;
       lv.tiles[i] = TRAP_TILE[tr.kind] ?? T.PLATE;
       this.msg(`You spot a ${TILE[lv.tiles[i]].name}.`, 'warn');
@@ -1535,7 +1708,7 @@ export class Game {
     const kills = Object.values(s.stats.kills).reduce((a, b) => a + b, 0);
     const score = s.stats.gold + s.stats.deepest * 100 + p.xp * 2 + (s.won ? 3000 : 0);
     const L = this.legend();
-    return { uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now() };
+    return { uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', calling: s.kit || 'wanderer', ancestry: s.ancestry || null, name: p.name || '', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now() };
   }
 }
 
@@ -1545,7 +1718,8 @@ export function buildRegistry(base, mods = []) {
     monsters: base.monsters.map((d) => ({ ...d })),
     items: base.items.map((d) => ({ ...d })),
     perks: base.perks.map((d) => ({ ...d })),
-    kits: (base.kits || []).map((d) => ({ ...d })),
+    callings: (base.callings || base.kits || []).map((d) => ({ ...d })),
+    ancestries: (base.ancestries || ANCESTRIES).map((d) => ({ ...d })),
     rooms: (base.rooms || ROOMS).map((d) => ({ ...d })),
     themes: (base.themes || THEMES).map((d) => ({ ...d })),
     boons: (base.boons || BOONS).map((d) => ({ ...d })),
@@ -1560,7 +1734,9 @@ export function buildRegistry(base, mods = []) {
     addMonster: (def) => upsert(reg.monsters, def),
     addItem: (def) => upsert(reg.items, def),
     addPerk: (def) => upsert(reg.perks, def),
-    addKit: (def) => upsert(reg.kits, def),
+    addCalling: (def) => upsert(reg.callings, def),
+    addKit: (def) => upsert(reg.callings, def), // the old name for addCalling
+    addAncestry: (def) => upsert(reg.ancestries, def),
     addRoom: (def) => upsert(reg.rooms, def),
     addTheme: (def) => upsert(reg.themes, def),
     addBoon: (def) => upsert(reg.boons, def),
@@ -1579,6 +1755,9 @@ export function buildRegistry(base, mods = []) {
   reg.room = Object.fromEntries(reg.rooms.map((d) => [d.id, d]));
   reg.theme = Object.fromEntries(reg.themes.map((d) => [d.id, d]));
   reg.boon = Object.fromEntries(reg.boons.map((d) => [d.id, d]));
+  reg.kits = reg.callings; // the old name
+  reg.calling = Object.fromEntries(reg.callings.map((d) => [d.id, d]));
+  reg.ancestry = Object.fromEntries(reg.ancestries.map((d) => [d.id, d]));
   return reg;
 }
 

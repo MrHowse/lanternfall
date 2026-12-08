@@ -1,6 +1,7 @@
 // Level-up perks. Each level you choose one of three. `max` caps how many
 // times a perk can be taken. Perks only change numbers on the player, which
-// the game reads through game.stats().
+// the game reads through game.stats(). The last four raise an attribute
+// (see game.raiseAttr); that is how attributes grow after the character is made.
 export const PERKS = [
   { id: 'tough', name: 'Tough', desc: '+7 maximum health.', max: 5, apply(p) { p.maxHp += 7; p.hp += 7; } },
   { id: 'brawler', name: 'Brawler', desc: '+1 damage on every hit.', max: 3, apply(p) { p.bonus.dmg += 1; } },
@@ -14,4 +15,8 @@ export const PERKS = [
   { id: 'quiet', name: 'Soft step', desc: 'Sleeping monsters wake much less often.', max: 1, apply(p) { p.bonus.stealth += 1; } },
   { id: 'crit', name: 'Killer instinct', desc: '+8% chance to land a critical hit (double damage).', max: 3, apply(p) { p.bonus.crit += 0.08; } },
   { id: 'alch', name: 'Alchemist', desc: 'Identify every potion and scroll you are carrying, and potions heal you 30% more.', max: 1, apply(p, g) { p.bonus.potion = 0.3; g.identifyAll(); } },
+  { id: 'a_might', attr: 'might', name: 'Heavy hand', desc: '+2 Might: harder blows, longer and harder throws.', max: 2, apply(p, g) { g.raiseAttr('might', 2); } },
+  { id: 'a_agility', attr: 'agility', name: 'Light feet', desc: '+2 Agility: +4 accuracy and +4 dodge.', max: 2, apply(p, g) { g.raiseAttr('agility', 2); } },
+  { id: 'a_wits', attr: 'wits', name: 'Sharp mind', desc: '+2 Wits: thriftier lantern, sharper eye for traps, more from wands and experience.', max: 2, apply(p, g) { g.raiseAttr('wits', 2); } },
+  { id: 'a_grit', attr: 'grit', name: 'Hard bones', desc: '+2 Grit: +4 maximum health, faster healing, shorter poisonings.', max: 2, apply(p, g) { g.raiseAttr('grit', 2); } },
 ];

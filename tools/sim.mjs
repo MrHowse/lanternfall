@@ -3,6 +3,12 @@
 //
 //   node tools/sim.mjs [runs] [--seed-prefix x] [--verbose] [--no-mods] [--max-turns N]
 //                     [--seed exact-seed] [--trace] [--strict]
+//                     [--calling id] [--ancestry id|random] [--baseline]
+//
+// The bot makes a character for each run: the calling's recommended attribute
+// spread (Wanderer unless --calling says otherwise) and, unless --ancestry names
+// one, a random ancestry from those open at the start. --baseline plays the old
+// way: default ancestry, 10 in every attribute.
 //
 // --strict makes the bot use only the engine's pathing (exploreStep, travelStep,
 // pathTo) instead of its own monster-ignoring search, to catch places where a
@@ -13,17 +19,30 @@
 // It prints win rate, depth distribution, causes of death, oil trouble, and a
 // list of "stuck" runs (no progress for a long time) with seed and depth, which
 // are almost always engine or map bugs worth looking at.
-import { Game, buildRegistry, MAX_DEPTH, INV_MAX } from '../src/game.js';
+import { Game, buildRegistry, MAX_DEPTH, INV_MAX, recommendedAttr } from '../src/game.js';
+import { hashSeed } from '../src/rng.js';
 import { MONSTERS } from '../src/data/monsters.js';
 import { ITEMS, OIL_FLASK } from '../src/data/items.js';
 import { PERKS } from '../src/data/perks.js';
-import { KITS } from '../src/data/kits.js';
+import { CALLINGS } from '../src/data/callings.js';
 import { T, walkable, trapKind } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import mods from '../mods/index.js';
 
 export function makeRegistry(useMods = true) {
-  return buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, kits: KITS }, useMods ? mods : []);
+  return buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, useMods ? mods : []);
+}
+
+// The character the bot plays for a seed (see the header).
+export function botBuild(reg, seed, opts = {}) {
+  if (opts.baseline) return opts.calling || 'wanderer';
+  const calling = opts.calling || 'wanderer';
+  let ancestry = opts.ancestry && opts.ancestry !== 'random' ? opts.ancestry : null;
+  if (!ancestry) {
+    const open = reg.ancestries.filter((a) => !a.unlock);
+    ancestry = open.length ? open[hashSeed('ancestry-' + seed) % open.length].id : undefined;
+  }
+  return { calling, ancestry, attr: recommendedAttr(reg, calling, ancestry), name: 'Bot' };
 }
 
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -33,7 +52,7 @@ const avgDice = (d) => {
   return m ? (Number(m[1]) * (Number(m[2]) + 1)) / 2 + Number(m[3] || 0) : 0;
 };
 
-const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'nimble', 'crit', 'lamp', 'blood', 'alch', 'fury', 'quiet'];
+const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'a_might', 'nimble', 'a_agility', 'a_grit', 'crit', 'lamp', 'a_wits', 'blood', 'alch', 'fury', 'quiet'];
 // Relic charms first: the bot plays with its lantern open, so the oil ones pay every turn.
 const CHARM_PRIORITY = ['r_wreath', 'r_ember', 'r_wick', 'ring_might', 'ring_regen', 'ring_ward', 'r_lens', 'ring_shadow', 'lucky_coin', 'ring_light'];
 const DANGEROUS = new Set(['ogre', 'knight', 'golem', 'drake', 'warden', 'shambler', 'mimic', 'adder', 'priest', 'shade', 'grisk', 'tollan', 'hollowglass', 'velvetcap']);
@@ -484,7 +503,7 @@ export function playRun(reg, seed, opts = {}) {
   const maxTurns = opts.maxTurns ?? 60000;
   const stuckTurns = opts.stuckTurns ?? 2000;
   const g = new Game(reg);
-  g.newRun(seed);
+  g.newRun(seed, opts.build ?? botBuild(reg, seed, opts));
   const bot = new Bot(g, opts);
   let lastTurn = -1, noTurn = 0;
   let progressKey = '', progressTurn = 0;
@@ -512,6 +531,7 @@ export function playRun(reg, seed, opts = {}) {
   const sum = g.summary();
   return {
     seed, won: g.s.won, over: g.s.over, depth: g.s.depth, level: g.player.level, turn: g.s.turn,
+    ancestry: g.s.ancestry, calling: g.s.kit,
     deathBy: g.s.deathBy, stuck: stuck && { ...stuck, depth: g.s.depth, x: g.player.x, y: g.player.y }, error,
     oilOut: oilOutEver, oilOutTurns: bot.notes.oilOutTurns, notes: bot.notes, depthTurns, score: sum.score, kills: sum.kills,
     legend: g.s.legend ? JSON.parse(JSON.stringify(g.s.legend)) : null,
@@ -531,6 +551,9 @@ export function report(results) {
   const out = [];
   out.push(`Runs: ${n}   wins: ${wins.length} (${pct(wins.length, n)})   deaths: ${deaths.length}   stuck: ${stuck.length}   errors: ${errs.length}`);
   out.push(`Median turns: ${median(results.map((r) => r.turn))}   median depth: ${median(results.map((r) => r.depth))}   median level: ${median(results.map((r) => r.level))}`);
+  const builds = {};
+  for (const r of results) { const k = `${r.ancestry || '-'}/${r.calling || '-'}`; (builds[k] ||= [0, 0])[0]++; if (r.won) builds[k][1]++; }
+  out.push('Builds (runs/wins): ' + Object.entries(builds).map(([k, [c, w]]) => `${k} ${c}/${w}`).join('  '));
   const byDepth = {};
   for (const r of results) byDepth[r.depth] = (byDepth[r.depth] || 0) + 1;
   out.push('Depth reached (final depth):');
@@ -591,7 +614,7 @@ if (isMain) {
   const t0 = Date.now();
   const seeds = exact ? [exact] : Array.from({ length: runs }, (_, i) => `${prefix}-${i}`);
   for (const seed of seeds) {
-    const r = playRun(reg, seed, { verbose: flag('--verbose'), trace: flag('--trace'), maxTurns: Number(opt('--max-turns', 60000)), strict: flag('--strict') });
+    const r = playRun(reg, seed, { verbose: flag('--verbose'), trace: flag('--trace'), maxTurns: Number(opt('--max-turns', 60000)), strict: flag('--strict'), calling: opt('--calling'), ancestry: opt('--ancestry'), baseline: flag('--baseline') });
     results.push(r);
     if (flag('--verbose') || exact) {
       console.log(`${seed}: ${r.won ? 'WON' : r.stuck ? 'STUCK ' + r.stuck.kind : r.error ? 'ERROR ' + r.error.message : 'died to ' + r.deathBy} depth ${r.depth} L${r.level} turn ${r.turn}${r.oilOut ? ' (oil ran out)' : ''}`);

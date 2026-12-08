@@ -238,7 +238,7 @@ export const ITEMS = [
   // ---- other ----
   { id: 'oil', kind: 'oil', name: 'flask of oil', glyph: '¡', colour: '#ffb347', freq: 5, depth: [1, 15], stack: true, known: true,
     desc: 'Refills your lantern. Or throw it to set things on fire.',
-    use(g) { const p = g.player; if (p.oil >= p.maxOil - 20) { g.msg('Your lantern is already full.'); return false; } p.oil = Math.min(p.maxOil, p.oil + OIL_FLASK); p.lanternOn = true; g.msg('You refill your lantern. The light swells.', 'good'); },
+    use(g) { const p = g.player; if (p.oil >= p.maxOil - 20) { g.msg('Your lantern is already full.'); return false; } p.oil = Math.min(p.maxOil, p.oil + Math.round(OIL_FLASK * (g.trait?.('oilGain') || 1))); p.lanternOn = true; g.msg('You refill your lantern. The light swells.', 'good'); },
     thrown(g, x, y) { g.splash(x, y, 1, (m) => { g.damage(m, g.rng.roll('2d4'), 'fire', g.player); if (m.hp > 0) g.addStatus(m, 'burning', 3); }, '#ffb347'); } },
   { id: 'gold', kind: 'gold', name: 'gold', glyph: '$', colour: '#ffd34d', freq: 12, depth: [1, 15], known: true, desc: 'Old city coins. Counts towards your score.' },
   { id: 'dawnstone', kind: 'quest', name: 'the Dawnstone', glyph: '✹', colour: '#fff1a8', freq: 0, depth: [99, 99], known: true, desc: 'The lost light of the city. Take it, and the descent is won.' },
