@@ -10,11 +10,11 @@
 // ---- moths: drawn to the brightest light they can see ----
 export const MOTH_RANGE = 15;         // how far a moth looks for a light
 export const MOTH_CIRCLE = 2;         // it circles at 1 to this many tiles
-export const MOTH_MAX_TURNS = 8;      // the most turns it circles one light
-export const MOTH_COOL = 20;          // then it attacks normally this long before it can be drawn again
-export const MOTH_DMG_MULT = 1.5;     // your melee blows on a circling moth (shots and zaps are unchanged)
+export const MOTH_MAX_TURNS = 4;      // the most turns it circles one light
+export const MOTH_COOL = 30;          // then it attacks normally this long before it can be drawn again
+export const MOTH_DMG_MULT = 1.25;     // your melee blows on a circling moth (shots and zaps are unchanged)
 // ---- shy things: will not step into your light while you are at Open or brighter ----
-export const SHY_PATIENCE = 30;       // turns it waits at the edge before it charges anyway
+export const SHY_PATIENCE = 10;       // turns it waits at the edge before it charges anyway
 export const SHY_BLAZE_RANGE = 6;     // a Blaze this close sends it running...
 export const SHY_BLAZE_FLEE = 5;      // ...for this many turns
 // ---- eaters: drink light ----
@@ -23,7 +23,7 @@ export const EATER_DRAIN = 30;        // oil a turn it drinks from your set-down
 export const EATER_LINGER = 12;       // turns it hunches over a gutterlight before it loses interest
 export const EATER_COOL = 40;         // turns before it bothers with a gutterlight again
 // ---- blind hunters ----
-export const BLIND_NOTICE = 3;        // how far it notices you, whatever the dial
+export const BLIND_NOTICE = 5;        // how far it notices you, whatever the dial
 export const BLIND_HEAR_TURNS = 10;   // turns it hunts towards a sound before giving up
 // ---- kindled things: carry their own glow ----
 export const KINDLED_RADIUS = 2;
@@ -39,7 +39,7 @@ export const MAGPIE_GOLD_RANGE = 6;   // how far a magpie spots loose coins
 // ---- habits ----
 export const PREY_RANGE = 8;          // how far a hunter goes for its prey instead of you
 export const FEED_TURNS = 3;          // turns it spends feeding after a kill
-export const GRUDGE_TURNS = 8;        // turns a monster fights whatever hurt it
+export const GRUDGE_TURNS = 5;        // turns a monster fights whatever hurt it
 export const RALLY_RANGE = 9;         // a unique's kin this close drop their grudges
 export const FIRE_FEAR = 'fire';
 // ---- the Lampless Abbess ----

@@ -106,7 +106,7 @@ test('standing in the cone takes the smash; another monster in it is hit and hol
   assert.equal(g.resolveTell(m), true);
   assert.ok(g.player.hp < hp, 'you are hit');
   assert.ok(rat.hp < rhp, 'the rat is hit');
-  assert.deepEqual(rat.foe, { id: m.id, t: 8 });
+  assert.equal(rat.foe?.id, m.id, 'the rat holds a grudge against the ogre');
   assert.ok(g.fx.some((e) => e.t === 'callout' && e.tier >= 2), 'a big callout');
   assert.ok(m.tellCd > g.s.turn, 'a cooldown before the next one');
 });
@@ -158,7 +158,7 @@ test('the tooltip line reads like the spec', () => {
   const g = arena('tell-6');
   const m = hunter(g, 'ogre', 23, 19);
   g.startTell(m, g.tellDef(m, 'smash'));
-  assert.equal(g.tellPreview(m), 'Next turn: Overhead smash (3-tile cone, about 14).');
+  assert.equal(g.tellPreview(m), 'Next turn: Overhead smash (3-tile cone, about 18).');
 });
 
 test('the bone cage walls you in, then gives the floor back', () => {

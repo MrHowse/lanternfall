@@ -104,7 +104,7 @@ test('a moth ignores a lantern at Wick; struck while circling, it takes half aga
   g.setDial(2, true);
   assert.equal(g.mothLight(m).key, 'lantern');
   m.status.distracted = 2;
-  assert.equal(g.photicMelee(4, p, m), 6, 'half again');
+  assert.equal(g.photicMelee(4, p, m), Math.round(4 * P.MOTH_DMG_MULT), 'MOTH_DMG_MULT more');
   assert.equal(g.photicMelee(4, m, p), 4);
   g.damage(m, 1, 'melee', p);
   assert.ok(!m.status.distracted && m.mothCool > g.s.turn, 'struck: it stops circling');

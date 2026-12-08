@@ -42,19 +42,19 @@ export const CONE_HALF_ANGLE = 35;
 
 export const TELLS = {
   smash: {
-    id: 'smash', name: 'Overhead smash', chance: 0.35, windup: 1, shape: 'cone', range: 3, dmg: '3d8', kind: 'melee',
+    id: 'smash', name: 'Overhead smash', chance: 0.3, windup: 1, shape: 'cone', range: 3, dmg: '4d8', kind: 'melee',
     start: 'raises its club overhead', verb: 'brings its club down', colour: '#ff6a3a', hitsAll: true,
   },
   stomp: {
-    id: 'stomp', name: 'Ground stomp', chance: 0.3, windup: 1, shape: 'ring', range: 1, dmg: '2d6', kind: 'shove', status: 'slow', turns: 2,
+    id: 'stomp', name: 'Ground stomp', chance: 0.3, windup: 1, shape: 'ring', range: 1, dmg: '3d6', kind: 'shove', status: 'slow', turns: 2,
     start: 'lifts one great stone foot', verb: 'stamps, and the floor jumps', colour: '#c9b89a', effect: 'rubble', hitsAll: true,
   },
   breath: {
-    id: 'breath', name: 'Cold breath', chance: 0.4, windup: 1, shape: 'line', range: 6, minRange: 2, dmg: '3d6', kind: 'cold',
+    id: 'breath', name: 'Cold breath', chance: 0.3, windup: 1, shape: 'line', range: 6, minRange: 2, dmg: '4d6', kind: 'cold',
     start: 'draws in a long, crackling breath', verb: 'breathes out a sheet of frost', colour: '#8ad8ff', effect: 'freeze', hitsAll: true,
   },
   lunge: {
-    id: 'lunge', name: 'Lunge', chance: 0.3, windup: 1, shape: 'leap', range: 2, minRange: 2, dmg: '1d8+2', kind: 'melee',
+    id: 'lunge', name: 'Lunge', chance: 0.3, windup: 1, shape: 'leap', range: 2, minRange: 2, dmg: '2d6+2', kind: 'melee',
     start: 'drops low, haunches bunched', verb: 'lunges', colour: '#ff9a6a', effect: 'leap', hitsAll: true,
   },
   shieldwall: {

@@ -1143,10 +1143,10 @@ named constants, so you can tune them), and the wiring in `src/packs/photic.js`.
 
 | `photic` | What it does |
 |---|---|
-| `'moth'` | Goes for the **brightest** light it can see within 15 tiles (your lantern at Open or Blaze, a set-down lantern, a gutterlight, a glowing monster) and circles it at 1-2 tiles instead of attacking. While circling it is `m.status.distracted`: your melee blows hit it for half again as much (shots, throws and zaps do not), and it only fights back if struck. At most 8 turns per light, then it attacks normally for 20 turns. A wick or a shutter does not draw it. |
-| `'shy'` | Will not step onto a lit tile (`lightMap()` 2, or moss light) while you hold your lantern at Open or brighter. It waits at the edge, out of reach. It comes for you if you dim, run dry, set the lantern down or corner it. A Blaze within 6 tiles sends it running for 5 turns. After 30 turns of waiting it loses patience and charges anyway. |
+| `'moth'` | Goes for the **brightest** light it can see within 15 tiles (your lantern at Open or Blaze, a set-down lantern, a gutterlight, a glowing monster) and circles it at 1-2 tiles instead of attacking. While circling it is `m.status.distracted`: your melee blows hit it for a quarter again as much (`MOTH_DMG_MULT`) (shots, throws and zaps do not), and it only fights back if struck. At most 4 turns per light, then it attacks normally for 30 turns. A wick or a shutter does not draw it. |
+| `'shy'` | Will not step onto a lit tile (`lightMap()` 2, or moss light) while you hold your lantern at Open or brighter. It waits at the edge, out of reach. It comes for you if you dim, run dry, set the lantern down or corner it. A Blaze within 6 tiles sends it running for 5 turns. After 10 turns of waiting it loses patience and charges anyway. |
 | `'eater'` | Drinks light. It goes for set-down lanterns, gutterlights and lamps before you. Beside your set-down lantern it drinks 30 oil a turn. Moss it walks over goes dark. Add `drainOil` too and its touch drinks from the lantern in your hand. |
-| `'blind'` | Ignores light: it notices you from 3 tiles, whatever the dial. But any `noise()` it hears sends it hunting straight to the sound, not to you. |
+| `'blind'` | Ignores light: it notices you from 5 tiles, whatever the dial. But any `noise()` it hears sends it hunting straight to the sound, not to you. |
 | `'kindled'` | Carries its own glow (radius 2, through the `lightSources` filter), so you see it in the dark. When it dies it leaves a little light behind (or its own `deathLight`). |
 
 `flee: 1` (or more) means the monster always keeps away from you, not only when hurt.
@@ -1158,7 +1158,7 @@ named constants, so you can tune them), and the wiring in `src/packs/photic.js`.
 - `hoards: ['gold', 'lantern']`. It picks up loose coins before it bothers with you, and drops the pile where it dies. With `'lantern'`, it steals your **set-down** lantern if it stands beside it while you cannot see it (40% a turn). The light then moves with it (`player.lantern.carriedBy` is its id) and it runs. Kill it and the lantern drops on its tile. After 200 turns, or if you leave the level, it drops the lantern somewhere far away.
 
 **Grudges.** Any monster hurt by another monster (a burst, a confused swing, a
-blow meant for something else) turns on it for 8 turns: `m.foe = { id, t }`.
+blow meant for something else) turns on it for 5 turns: `m.foe = { id, t }`.
 A confused monster that stumbles into another one hits it. Monster-on-monster
 kills give you no experience. A unique with an escort stops its own kin
 quarrelling.
