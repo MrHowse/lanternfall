@@ -13,8 +13,10 @@ import { AMMO_NAMES } from './archery.js';
 const KEYMAP = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', '<': 'upstairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', v: 'fire', f: 'lantern', c: 'char', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
 Object.assign(KEYMAP, { '[': 'dialdown', ']': 'dialup', d: 'setdown' }); // w1-lantern
 Object.assign(KEYMAP, { ';': 'chronicle' }); // w1-chronicle
+Object.assign(KEYMAP, { q: 'knock' }); // w2-umbral
 import { installDistrictsUi } from './ui-districts.js';
 import { installChronicleUi } from './ui-chronicle.js';
+import { installUmbralUi } from './ui-umbral.js';
 import { Audio as Sfx, installSoundUi } from './audio.js';
 
 const SAVE_KEY = 'lanternfall.save.v1';
@@ -218,6 +220,7 @@ export class UI {
       case 'setdown': this.do(() => g.lanternKey()); break;
       case 'char': this.showCharacter(); break;
       case 'chronicle': this.showChronicle(); break;
+      case 'knock': this.do(() => g.knock()); break; // w2-umbral
       case 'help': this.showHelp(); break;
       case 'sound': this.toggleSound(); break;
       case 'zoomin': this.zoomBy(2); break;
@@ -248,6 +251,7 @@ export class UI {
 
   goStairs() {
     const g = this.game, p = g.player, lv = g.level;
+    if (g.umbralStairHere?.()) { g.takeUmbralStair(); this.after(); return; } // w2-umbral: the lightless stair
     if (tileAt(lv, p.x, p.y) === T.STAIRS) { g.descend(); this.after(); return; }
     if (!lv.stairs || !lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)]) {
       g.msg(lv.stairs ? 'You haven’t found the stairs down yet.' : 'There is no way further down. The Dawnstone is here somewhere.', 'dim');
@@ -424,7 +428,7 @@ export class UI {
       html = `<h4><span class="g" style="color:${shop.colour}">${esc(shop.glyph)}</span> ${esc(shop.name)}</h4>
         ${shop.keeper ? `<p class="k">Kept by ${esc(shop.keeper)}</p>` : ''}<p>${esc(shop.stash ? 'Your room, and the chest where you can leave things between trips. Step in to open it.' : shop.board ? 'The bounty board. Step into the doorway to read the contracts posted this trip.' : 'Step into the doorway to trade.')}</p>`;
     } else if (!html) {
-      const t = TILE[lv.tiles[i]];
+      const t = g.tileLook?.(c.x, c.y) || TILE[lv.tiles[i]]; // w2-umbral: unfound umbral ground looks like what is under it
       const lit = lv.lit[i] && lv.tiles[i] !== T.WALL ? (lv.warm ? '<p class="k">Lit by the town’s lamps.</p>' : '<p class="k">Lit by glowing moss.</p>') : '';
       html = `<h4>${esc(t.name[0].toUpperCase() + t.name.slice(1))}</h4><p>${esc(t.desc)}</p>${lit}${vis ? '' : '<p class="k">Remembered, not currently seen.</p>'}`;
     }
@@ -970,6 +974,7 @@ export class UI {
           <dt><kbd>d</kbd></dt><dd>Set the lantern down where you stand, or pick it up again.</dd>
           <dt><kbd>c</kbd></dt><dd>Your character: attributes, ancestry, calling and perks.</dd>
           <dt><kbd>;</kbd></dt><dd>The Chronicle: the Shaft, the Wall of Names and the Line of the Flame.</dd>
+          <dt><kbd>q</kbd></dt><dd>Knock on your lantern. The echo maps the walls round you and rings hollow on umbral ground. Loud.</dd>
           <dt><kbd>g</kbd></dt><dd>Pick up (you pick up most things just by walking over them).</dd>
           <dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>Zoom the map.</dd>
           <dt><kbd>m</kbd> <kbd>?</kbd> <kbd>esc</kbd></dt><dd>Sound, this help, menu.</dd>
@@ -978,6 +983,7 @@ export class UI {
           <p><b>${TOWN_NAME}</b> is the last lit street, at the top. Walk into a shop’s doorway to buy, sell and pay for services; your lodging has a chest for things you want to keep. Levels stay as you leave them, so you can climb back up (<kbd>&lt;</kbd>). A <b>scroll of recall</b> takes you home from any depth, and back down to the deepest one.</p>
           <p><b>Your lantern</b> has four settings. <b>Wick</b> barely sips oil and only gives you away close up; <b>Open</b> is the everyday light; <b>Blaze</b> shows you a great deal and shows you to everything. Monsters wear a mark over their heads: <span style="color:#bcd">z</span> asleep, <span style="color:#ffc24d">?</span> looking for something, <span style="color:#ff5a4a">!</span> hunting you. Hit an awake monster that hasn’t spotted you while you stand in the dark (Wick or shuttered) and you strike for double.</p>
           <p><b>Set the lantern down</b> (<kbd>d</kbd>) and it keeps burning: you can watch its pool of light from the dark, and whatever notices it goes to look at the lantern, not at you. It still burns your oil, and it stays where you left it. Doors, rubble, water, fighting and breaking glass all make noise.</p>
+          <p><b>Umbral ground</b> <span class="hg" style="color:#aa8cff">∏ ≫ ·</span> is there only in the dark: bridges over chasms, arches through solid rock, shadow stairs. Shutter the lantern and it holds you; let any light touch it and it forgets itself, with you on it. A <b>chasm</b> <span class="hg" style="color:#5a4c80">░</span> drops you to the next depth if you walk into it twice.</p>
           <p><b>The city</b> under ${TOWN_NAME} has six districts, from the Cellarways down to Rootward, and the Warden’s Hall at the bottom. Each depth has its own street name, map shape and residents.</p>
           <p><b>The flame remembers.</b> Your lantern is lit from the last delver who died, and carries up to three of their memories. Where someone died, their lantern may still burn: a gutterlight <span class="hg" style="color:#ffb347">¤</span>. Step on it to take its oil or their heirloom, or to tend it. Press <kbd>;</kbd> to see it all.</p>
           <p><b>Potions, scrolls and wands</b> are unidentified until you use one. A potion that would hurt you can be a great weapon when thrown.</p>
@@ -1416,3 +1422,5 @@ installDistrictsUi(UI);
 installChronicleUi(UI);
 // Sound and motion settings and the title tune (src/audio.js).
 installSoundUi(UI);
+// Umbral ground, chasms and the knock in the side panel (src/ui-umbral.js).
+installUmbralUi(UI);

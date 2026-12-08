@@ -6,6 +6,7 @@ import { idx, inside } from './mapgen.js';
 import { LANTERN_GLYPH, LANTERN_COLOUR } from './lantern.js';
 import { districtLook, districtMoss, districtTint } from './districts.js';
 import { Atmos } from './atmos.js';
+import { installUmbralRender, UMBRAL_LOOK } from './render-umbral.js';
 
 const GLYPH_FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
 const WARM = [1.0, 0.8, 0.55];
@@ -61,6 +62,7 @@ const LOOK = {
 const BADGE = { asleep: ['z', 'rgba(190,210,255,.9)'], investigating: ['?', '#ffc24d'], hunting: ['!', '#ff5a4a'] };
 const TRAP_KIND = Object.fromEntries(Object.entries(TILE).filter(([, v]) => v.trap).map(([k, v]) => [k, v.trap]));
 const TRAP_FX = { dart: '#ff8a5a', alarm: '#e8d27a', gas: '#b48cff', collapse: '#c9a27a' };
+Object.assign(LOOK, UMBRAL_LOOK); // w2-umbral: what lies under umbral ground (src/render-umbral.js)
 // Tiles with no look here (added by packs and mods) use their TILE glyph and colour.
 for (const k in TILE) if (!LOOK[k] && TILE[k].glyph) LOOK[k] = { bg: TILE[k].bg || '#24201c', fg: TILE[k].colour || '#b0a898', g: [TILE[k].glyph], bold: !!TILE[k].bold };
 for (const k in LOOK) { LOOK[k].bgc = hexRgb(LOOK[k].bg); LOOK[k].fgc = hexRgb(LOOK[k].fg); }
@@ -163,6 +165,7 @@ export class Renderer {
         case 'noise': if (this.g?.vis?.[idx(this.g.level, e.x, e.y)] || Math.hypot(e.x - this.g.player.x, e.y - this.g.player.y) <= 8) (this.rings ||= []).push({ x: e.x, y: e.y, colour: '#d8cfb8', maxR: e.r, dur: 650 + e.r * 40, t0: now, width: 1.5 }); break;
         case 'kindle': this.flashes.push({ x: e.x, y: e.y, r: 2, colour: '#ffd27a', t0: now, dur: 700 }); this.burst(e.x, e.y, '#ffd27a', 10, now, 0.6); break;
         case 'boon': this.flashes.push({ x: e.x, y: e.y, r: 4, colour: '#ffe9a8', t0: now, dur: 1200 }); this.burst(e.x, e.y, '#ffb860', 24, now, 1.2); break;
+        case 'ripple': case 'unweave': this.umbralFx(e, now); break; // w2-umbral
         default: this.legendFx(e, now);
       }
     }
@@ -235,7 +238,7 @@ export class Renderer {
     // not change from frame to frame.
     const reach = light + 1.2;
     // Pools of light other than your own: a set-down lantern, or a mod's light sources.
-    const SL = g.setLanternHere?.(), xs = g.lightSources ? g.lightSources().filter((q) => q.kind !== 'lantern') : [], lmap = xs.length ? g.lightMap() : null;
+    const SL = g.setLanternHere?.(), xs = g.lightSources ? g.lightSources().filter((q) => q.kind !== 'lantern' && !q.dark) : [], lmap = xs.length ? g.lightMap() : null;
     const poolAt = (x, y) => { let v = 0; for (const q of xs) v = Math.max(v, 1 - (Math.hypot(x - q.x, y - q.y) / (q.r + 1.2)) ** 1.8); return v; };
     const MC = litColour(lv), MS = litStrength(lv);
     const lightAt = (x, y) => {
@@ -278,6 +281,7 @@ export class Renderer {
     }
 
     this.drawSigns(g, lv, X, Y, cs);
+    this.drawUmbral(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // w2-umbral: umbral ground, chasms, gloamglass
 
     // Items
     ctx.font = fontB;
@@ -460,6 +464,7 @@ export class Renderer {
 
     (this.atmos ||= new Atmos()).draw(ctx, g, { X, Y, cs, pp, light, now, dt, x0, x1, y0, y1, W: this.W, H: this.H, reduced: this.reduced });
     this.drawLegendFx(X, Y, now);
+    this.drawUmbralFx(g, X, Y, now, dt); // w2-umbral: the knock, echo shapes, unweaving
 
     // Vignette (and a pulsing red edge when badly hurt). Full-screen gradients
     // are slow to fill on some machines, so each is drawn once per canvas size.
@@ -734,3 +739,6 @@ export class Renderer {
     c.fillStyle = '#fff'; c.fillRect(g.player.x * s - 1, g.player.y * s - 1, s + 2, s + 2);
   }
 }
+
+// Umbral ground, the knock's ripple and echo shapes (src/render-umbral.js).
+installUmbralRender(Renderer);
