@@ -6,6 +6,7 @@ import { Renderer } from './render.js';
 import { TILE, T, walkable } from './tiles.js';
 import { idx, inside, tileAt } from './mapgen.js';
 import { diceRange } from './rng.js';
+import { installChronicleUi } from './ui-chronicle.js';
 
 const SAVE_KEY = 'lanternfall.save.v1';
 const META_KEY = 'lanternfall.meta.v1';
@@ -75,7 +76,7 @@ class Sfx {
 export class UI {
   constructor(reg) {
     this.reg = reg;
-    this.meta = store.get(META_KEY, { runs: [], sound: true, zoom: 26 });
+    this.meta = store.get(META_KEY, { sound: true, zoom: 26 }); // settings only; lifetime data is in the Chronicle
     this.sfx = new Sfx(this.meta.sound !== false);
     this.r = new Renderer($('map'));
     this.r.zoom = this.meta.zoom || 26;
@@ -118,14 +119,7 @@ export class UI {
   }
 
   // Lifetime totals that unlock callings and ancestries.
-  totals() {
-    if (!this.meta.totals) {
-      const t = { runs: 0, kills: 0, potions: 0, scrolls: 0, deepest: 0, wins: 0, gold: 0 };
-      for (const r of this.meta.runs || []) { t.runs++; t.kills += r.kills || 0; t.deepest = Math.max(t.deepest, r.deepest || 0); t.wins += r.won ? 1 : 0; t.gold += r.gold || 0; }
-      this.meta.totals = t;
-    }
-    return this.meta.totals;
-  }
+  totals() { return this.chronicle().totals; } // src/ui-chronicle.js
   unlocked(def) { return !def.unlock || (this.totals()[def.unlock.stat] || 0) >= def.unlock.n; }
   kitUnlocked(k) { return this.unlocked(k); }
   chosenKit() { return this.lastBuild().calling; }
@@ -149,7 +143,7 @@ export class UI {
     this.meta.build = { ancestry: build.ancestry, calling: build.calling, attr: { ...build.attr }, name: build.name };
     this.meta.kit = build.calling;
     store.set(META_KEY, this.meta);
-    this.setGame(new Game(this.reg).newRun(seed, build));
+    this.setGame(new Game(this.reg).newRun(seed, build, { chronicle: this.chronicle() }));
     this.save(true);
   }
 
@@ -209,7 +203,7 @@ export class UI {
     }
     if (e.repeat && !['.', ' ', '5', 'Clear', '+', '=', '-'].includes(e.key)) return;
     const k = e.key;
-    const map = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', '<': 'upstairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', v: 'fire', f: 'lantern', c: 'char', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
+    const map = { ';': 'chronicle', '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', '<': 'upstairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', v: 'fire', f: 'lantern', c: 'char', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
     const act = map[e.code === 'Numpad5' ? 'Numpad5' : k];
     if (act) { e.preventDefault(); this.command(act); }
   }
@@ -238,6 +232,7 @@ export class UI {
       case 'fire': this.startFire(); break;
       case 'lantern': g.toggleLantern(); this.after(); break;
       case 'char': this.showCharacter(); break;
+      case 'chronicle': this.showChronicle(); break;
       case 'help': this.showHelp(); break;
       case 'sound': this.toggleSound(); break;
       case 'zoomin': this.zoomBy(2); break;
@@ -581,15 +576,10 @@ export class UI {
   }
 
   recordRun() {
-    const sum = this.game.summary();
-    const t = this.totals();
     const unlockable = [...this.reg.callings, ...this.reg.ancestries];
     const before = unlockable.filter((k) => this.unlocked(k));
-    t.runs++; t.kills += sum.kills; t.potions += sum.potions || 0; t.scrolls += sum.scrolls || 0;
-    t.deepest = Math.max(t.deepest, sum.deepest); t.wins += sum.won ? 1 : 0; t.gold += sum.gold;
+    this.advanceChronicle(this.game); // src/ui-chronicle.js: folds the run into the Chronicle and stores it
     this.newlyUnlocked = unlockable.filter((k) => this.unlocked(k) && !before.includes(k));
-    this.meta.runs = [sum, ...(this.meta.runs || [])].slice(0, 30);
-    store.set(META_KEY, this.meta);
   }
 
   // ---------- panels ----------
@@ -720,7 +710,7 @@ export class UI {
   showTitle() {
     const save = store.get(SAVE_KEY, null);
     const hasSave = this.game && !this.game.s.over ? true : !!(save && !save.over && save.v === SAVE_VERSION);
-    const runs = this.meta.runs || [];
+    const runs = this.chronicle().records;
     const best = runs.reduce((b, r) => (r.score > (b?.score ?? -1) ? r : b), null);
     const wins = runs.filter((r) => r.won).length;
     const today = new Date();
@@ -753,6 +743,7 @@ export class UI {
         ${last ? `<button class="btn" id="t-again" title="Start at once with the character you made last time">Again as ${esc(last.name)}</button>` : ''}
         <button class="btn" id="t-daily">Today’s descent</button>
         <button class="btn" id="t-help">How to play</button>
+        <button class="btn" id="t-chron" title="The Shaft, the Wall of Names and the Line of the Flame (;)">The Chronicle</button>
       </div>
       ${last ? `<p class="lastchar">Last character: <b>${esc(last.name)}</b>, ${esc(this.buildLabel(last))} · ${ATTRS.map((k) => `${ATTR_NAMES[k]} ${applyAncestry(last.attr, this.reg.ancestry[last.ancestry])[k]}`).join(' · ')}</p>` : ''}
       <div class="field"><label for="t-seed">Seed</label><input id="t-seed" maxlength="40" placeholder="random" autocomplete="off"><button class="btn" id="t-seedgo">Start with this seed</button></div>
@@ -777,6 +768,7 @@ export class UI {
     if ($('t-again')) $('t-again').onclick = () => start(undefined, last);
     $('t-daily').onclick = () => create(daily, 'Today’s descent');
     $('t-help').onclick = () => this.showHelp(() => this.showTitle());
+    $('t-chron').onclick = () => this.showChronicle(() => this.showTitle());
     $('t-seedgo').onclick = () => { const v = $('t-seed').value.trim() || undefined; create(v, v ? `Seed ${v}` : null); };
   }
 
@@ -1275,7 +1267,7 @@ export class UI {
       : `Killed by ${esc(s.deathBy && !['poison', 'flames'].includes(s.deathBy) ? withArticle(s.deathBy) : s.deathBy || 'the dark')} after ${s.turn} turns.`);
     // The same character as this run (older saves made before characters: the last one made).
     const b = g.s.build ? { ...g.s.build, attr: { ...g.s.build.attr }, name: g.player.name } : this.lastBuild();
-    const fresh = () => this.showCreate({ begin: (b) => this.newRun(undefined, b), back: () => this.showGameOver() });
+    const fresh = () => this.showNightCard(() => this.showCreate({ begin: (b) => this.newRun(undefined, b), back: () => this.showGameOver() }));
     this.openModal(`
       <h2>${title}</h2>
       <p>${line}</p>
@@ -1290,17 +1282,20 @@ export class UI {
         </tbody></table>
         <table><thead><tr><th>Slain</th><th></th></tr></thead><tbody>${kills || '<tr><td>Nothing.</td><td></td></tr>'}</tbody></table>
       </div>
+      ${this.flameLine(g)}
       ${this.newlyUnlocked?.length ? `<p class="unlock">Unlocked: <b>${this.newlyUnlocked.map((k) => `${esc(k.name)} (${this.reg.calling[k.id] === k ? 'calling' : 'ancestry'})`).join(', ')}</b>. Choose it when you make your next character.</p>` : ''}
       <p style="color:var(--dim);font-size:14px">Seed: ${esc(s.seed)}</p>
       <div class="btns">
         <button class="btn main" id="o-new"><kbd>Enter</kbd> New descent</button>
         <button class="btn" id="o-same"><kbd>s</kbd> Same seed and character again</button>
+        <button class="btn" id="o-chron"><kbd>;</kbd> The Chronicle</button>
         <button class="btn" id="o-title">Title screen</button>
       </div>`,
-    (e) => { if (e.key === 'Enter') { e.preventDefault(); fresh(); } if (e.key === 's') this.newRun(s.seed, b); }, false);
+    (e) => { if (e.key === 'Enter') { e.preventDefault(); fresh(); } if (e.key === 's') this.newRun(s.seed, b); if (e.key === ';') this.showChronicle(() => this.showGameOver()); }, false);
     $('o-new').onclick = fresh;
     $('o-same').onclick = () => this.newRun(s.seed, b);
     $('o-title').onclick = () => this.showTitle();
+    if ($('o-chron')) $('o-chron').onclick = () => this.showChronicle(() => this.showGameOver());
   }
 
   // ---------- uniques and relics ----------
@@ -1394,3 +1389,6 @@ export class UI {
     if (btns) btns.before(el); else $('sheet').appendChild(el);
   }
 }
+
+// The Chronicle, the Shaft and the Night card (src/ui-chronicle.js).
+installChronicleUi(UI);

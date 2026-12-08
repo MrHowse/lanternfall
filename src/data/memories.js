@@ -29,7 +29,7 @@ const first = (name) => String(name || 'Someone').split(' ')[0];
 export const MEMORIES = [
   {
     id: 'grudge-unique',
-    match: (r) => !!r.killer && !!r.killerUnique,
+    match: (r) => !!r.killer && !!r.killerUnique && !r.avenged,
     name: (r) => `${r.killerName} has their lantern`,
     desc: (r) => `${r.killerName} took ${first(r.name)}'s lantern and carries it still. You will see them coming by its light, and they are the tougher for it. Bring the lantern home.`,
     apply: { light: GRUDGE_LIGHT, hp: GRUDGE_HP },
@@ -96,7 +96,6 @@ export function memoryFor(rec, rules = MEMORIES, taken = null) {
 // Two memories are the same if they have the same rule and the same subject.
 export function memoryKey(id, rec) {
   if (id === 'dread' || id === 'grudge-unique') return `${id}:${rec.killer}`;
-  if (id === 'way-down') return id; // the deepest wins: see memoriesFor
   return id;
 }
 

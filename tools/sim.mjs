@@ -28,6 +28,7 @@ import { CALLINGS } from '../src/data/callings.js';
 import { T, walkable, trapKind } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import mods from '../mods/index.js';
+import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
 
 export function makeRegistry(useMods = true) {
   return buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, useMods ? mods : []);
@@ -89,6 +90,7 @@ export class Bot {
     const g = this.g, p = g.player;
     if (g.s.over) return false;
     if (g.s.pendingPerks) { this.pickPerk(); return true; }
+    if (g.s.pendingChoice?.kind === 'gutter') { this.pickGutter(); return true; }
     if (g.s.pendingChoice) { this.pickBoon(); return true; }
     g.interrupt = null;
     if (g.s.depth === 0) return this.inTown();
@@ -133,6 +135,24 @@ export class Bot {
     this.log('perk', ids[best]);
     g.choosePerk(best);
   }
+
+  // --- w1-chronicle: gutterlight policy ---
+  // Low on oil: take the oil. Otherwise the heirloom if it beats what we wear. Otherwise tend it.
+  pickGutter() {
+    const g = this.g, p = g.player, c = g.s.pendingChoice, d = g.gutterDef?.(c.id);
+    const ids = c.options.map((o) => o.id);
+    let pick = 'tend';
+    if (p.oil < p.maxOil * 0.4 && ids.includes('oil')) pick = 'oil';
+    else if (ids.includes('heir') && d?.heirloom?.item) {
+      const it = d.heirloom.item, kind = g.reg.item[it.type]?.kind, cur = kind && g.equipped(kind);
+      if (!cur || g.itemValue(it) > g.itemValue(cur)) pick = 'heir';
+    }
+    if (pick === 'tend' && p.oil < 50 + 100) { g.declineChoice(); this.notes.gutterLeft = (this.notes.gutterLeft || 0) + 1; return; }
+    this.notes['gutter_' + pick] = (this.notes['gutter_' + pick] || 0) + 1;
+    this.log('gutter', pick);
+    g.choose(ids.indexOf(pick));
+  }
+  // --- end w1-chronicle ---
 
   // Shrine altars: patch up if hurt, otherwise make the weapon better.
   pickBoon() {
@@ -606,7 +626,7 @@ export function playRun(reg, seed, opts = {}) {
   const maxTurns = opts.maxTurns ?? 60000;
   const stuckTurns = opts.stuckTurns ?? 2000;
   const g = new Game(reg);
-  g.newRun(seed, opts.build ?? botBuild(reg, seed, opts));
+  g.newRun(seed, opts.build ?? botBuild(reg, seed, opts), { chronicle: opts.chronicle }); // w1-chronicle: --campaign carries one
   const bot = new Bot(g, opts);
   let lastTurn = -1, noTurn = 0;
   let progressKey = '', progressTurn = 0;
@@ -639,6 +659,7 @@ export function playRun(reg, seed, opts = {}) {
     oilOut: oilOutEver, oilOutTurns: bot.notes.oilOutTurns, notes: bot.notes, depthTurns, score: sum.score, kills: sum.kills,
     legend: g.s.legend ? JSON.parse(JSON.stringify(g.s.legend)) : null,
     hp: g.player.hp, maxHp: g.player.maxHp,
+    summary: sum, chronOut: g.s.chronOut || [], memories: (g.s.memories || []).map((m) => m.id),
   };
 }
 
@@ -717,12 +738,27 @@ if (isMain) {
   const results = [];
   const t0 = Date.now();
   const seeds = exact ? [exact] : Array.from({ length: runs }, (_, i) => `${prefix}-${i}`);
+  // --- w1-chronicle: --campaign N plays N runs in a row, carrying the Chronicle between them ---
+  const campaign = Number(opt('--campaign', 0));
+  if (campaign > 0) seeds.length = 0, seeds.push(...Array.from({ length: campaign }, (_, i) => `${prefix}-c${i}`));
+  let chron = campaign > 0 ? emptyChronicle() : undefined;
+  // --- end w1-chronicle ---
   for (const seed of seeds) {
-    const r = playRun(reg, seed, { verbose: flag('--verbose'), trace: flag('--trace'), maxTurns: Number(opt('--max-turns', 60000)), strict: flag('--strict'), calling: opt('--calling'), ancestry: opt('--ancestry'), baseline: flag('--baseline') });
+    const r = playRun(reg, seed, { chronicle: chron, verbose: flag('--verbose'), trace: flag('--trace'), maxTurns: Number(opt('--max-turns', 60000)), strict: flag('--strict'), calling: opt('--calling'), ancestry: opt('--ancestry'), baseline: flag('--baseline') });
     results.push(r);
+    if (campaign > 0) chron = advanceChronicle(chron, r.summary, r.chronOut).chron; // w1-chronicle
     if (flag('--verbose') || exact) {
       console.log(`${seed}: ${r.won ? 'WON' : r.stuck ? 'STUCK ' + r.stuck.kind : r.error ? 'ERROR ' + r.error.message : 'died to ' + r.deathBy} depth ${r.depth} L${r.level} turn ${r.turn}${r.oilOut ? ' (oil ran out)' : ''}`);
     }
+  }
+  if (campaign > 0) { // --- w1-chronicle: campaign report ---
+    console.log('Campaign windows of 10 (wins, median deepest, memories, gutter choices):');
+    for (let i = 0; i < results.length; i += 10) {
+      const w = results.slice(i, i + 10), mem = {}, gut = {};
+      for (const r of w) { for (const id of r.memories) mem[id] = (mem[id] || 0) + 1; for (const [k, v] of Object.entries(r.notes)) if (k.startsWith('gutter')) gut[k] = (gut[k] || 0) + v; }
+      console.log(`  runs ${String(i + 1).padStart(3)}-${String(i + w.length).padEnd(3)} wins ${w.filter((r) => r.won).length}/${w.length}  median deepest ${median(w.map((r) => r.summary.deepest))}  memories ${Object.entries(mem).map(([k, v]) => `${k}:${v}`).join(' ') || '-'}  ${Object.entries(gut).map(([k, v]) => `${k}:${v}`).join(' ')}`);
+    }
+    console.log(`Chronicle after ${chron.night} nights: line ${chron.line.length}, gutters ${chron.gutters.length}, freed lines ${chron.flags.freedLines || 0}`);
   }
   console.log(report(results));
   console.log(`(${((Date.now() - t0) / 1000).toFixed(1)}s)`);

@@ -1,0 +1,453 @@
+// The Chronicle in the browser: loading and storing it, the Shaft panel (;),
+// the Night card between descents, the game-over line about the flame, the
+// flame side block, and drawing gutterlights, the ember trail and mire marks
+// on the map. Installed onto the UI (and the Renderer) by installChronicleUi(UI)
+// at the bottom of ui.js. The engine side is src/chronicle.js and src/flame.js.
+import { Renderer } from './render.js';
+import { CHRONICLE_KEY, normaliseChronicle, advanceChronicle } from './chronicle.js';
+import { memoryFor, memoriesFor } from './data/memories.js';
+import { GUTTER_NIGHTS } from './flame.js';
+import { MAX_DEPTH } from './game.js';
+import { TOWN_NAME } from './data/shops.js';
+import { idx, inside } from './mapgen.js';
+
+// Later chunks add marks to the Shaft: SHAFT_MARKERS.push((game, depth, chron) => html).
+// game is the descent in progress (or the one just ended), or null on the title screen.
+export const SHAFT_MARKERS = [];
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (id) => document.getElementById(id);
+const first = (name) => String(name || 'Someone').split(' ')[0];
+const NIGHT_LINES = 4; // change lines on the Night card
+
+// The city's strata, for when the districts module (game.districtFor) is not there.
+const BANDS = [
+  { id: 'town', name: TOWN_NAME, depths: [0, 0], colour: '#6a5236' },
+  { id: 'cellarways', name: 'The Cellarways', depths: [1, 2], colour: '#5a4a3a' },
+  { id: 'chandlers', name: 'The Chandlers’ Ward', depths: [3, 5], colour: '#6a5a40' },
+  { id: 'bellwater', name: 'Bellwater', depths: [6, 8], colour: '#3e5560' },
+  { id: 'wickworks', name: 'The Wickworks', depths: [9, 10], colour: '#5e3f30' },
+  { id: 'nave', name: 'The Glass Nave', depths: [11, 12], colour: '#4a4a5e' },
+  { id: 'rootward', name: 'Rootward', depths: [13, 14], colour: '#3e4a32' },
+  { id: 'hall', name: 'The Warden’s Hall', depths: [15, 15], colour: '#4a2430' },
+];
+function bandOf(depth, game) {
+  const fb = BANDS.find((b) => depth >= b.depths[0] && depth <= b.depths[1]) || BANDS[BANDS.length - 1];
+  let d = null;
+  try { d = depth > 0 ? game?.districtFor?.(depth) : null; } catch { d = null; }
+  if (!d) return fb;
+  return { id: d.id || fb.id, name: d.name || fb.name, colour: d.palette?.floor || fb.colour };
+}
+
+// The name of a depth this run, if the player has been there.
+function placeThisRun(game, depth) {
+  const s = game?.s;
+  if (!s) return null;
+  if (depth === 0) return TOWN_NAME;
+  if (s.depth === depth && s.level) return s.level.name || `Depth ${depth}`;
+  const lv = s.levels?.[depth];
+  if (lv) return lv.name || `Depth ${depth}`;
+  return null;
+}
+
+const CSS = `
+#sheet.chron{width:min(1000px,100%);padding:20px 24px 18px}
+.chron .tabs{display:flex;gap:6px;margin:10px 0 12px;border-bottom:1px solid var(--line)}
+.chron .tabs button{background:none;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;padding:7px 14px;color:var(--dim);font:400 19px "IM Fell English SC",serif;margin-bottom:-1px}
+.chron .tabs button[aria-selected="true"]{color:var(--amber);border-color:var(--line);background:var(--panel2)}
+.chron .tabs button:hover{color:var(--ink)}
+.chron .tabs kbd{margin-right:6px}
+.chron .head{color:var(--dim);font-size:15px;margin:0}
+.chron .head b{color:var(--ink)}
+.shaft{display:grid;grid-template-columns:42px minmax(0,1fr) 150px;gap:0 10px;position:relative;margin-top:6px}
+.shaft .sky{grid-column:1/4;height:26px;border-radius:10px 10px 0 0;background:radial-gradient(ellipse at 50% 120%,#ffb86055,transparent 70%);text-align:center;color:#ffd9a0;font:13px var(--glyph);letter-spacing:.3em;padding-top:4px}
+.shaft .dn{font:700 13px var(--glyph);color:var(--dim);text-align:right;align-self:center}
+.shaft .st{position:relative;min-height:27px;border-left:2px solid #0008;border-right:2px solid #0008;padding:2px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  background:linear-gradient(90deg,#0007,transparent 20%,transparent 80%,#0007),repeating-linear-gradient(-8deg,#ffffff06 0 3px,transparent 3px 9px),var(--band)}
+.shaft .st.first{border-top:1px solid #ffffff22}
+.shaft .st.town{background:linear-gradient(#ffb86033,#0000),var(--band)}
+.shaft .st.hall{background:radial-gradient(ellipse at 50% 100%,#ff5a7a44,transparent 70%),var(--band);border-radius:0 0 12px 12px;min-height:38px}
+.shaft .st .pl{font:400 16px "IM Fell English SC",serif;color:#efe3c8;text-shadow:0 1px 2px #000}
+.shaft .st .pl.un{color:#ffffff40;font-style:italic;font-family:"Alegreya Sans",sans-serif;font-size:14px}
+.shaft .st .here{font:800 15px var(--glyph);color:#fff1d6;text-shadow:0 0 10px #ffb860;animation:chronPulse 1.6s ease-in-out infinite}
+.shaft .st .here.dead{color:#ff8a7a;text-shadow:0 0 8px #ff5d5d;animation:none}
+.shaft .gut{font:13px "Alegreya Sans",sans-serif;color:#ffd9a0;background:#0006;border:1px solid #ffb86055;border-radius:20px;padding:0 8px 0 6px;white-space:nowrap}
+.shaft .gut b{font:800 14px var(--glyph);color:#ffb347;text-shadow:0 0 8px #ffb347}
+.shaft .gut.held{border-color:#ff9db055;color:#ffc4cf}
+.shaft .gut.held b{color:#ff9db0;text-shadow:none}
+.shaft .dag{font:700 14px var(--glyph);color:#d8cbb8;opacity:.8}
+.shaft .side{align-self:center;font-size:13px;color:var(--dim);line-height:1.2}
+.shaft .side .dist{color:#d9cdb8;font-family:"IM Fell English SC",serif;font-size:14px}
+.shaft .mk{margin-left:auto;display:flex;gap:6px;align-items:center}
+.chron .legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--dim);font-size:13px;margin-top:10px}
+.chron .legend b{font-family:var(--glyph)}
+.names{width:100%;border-collapse:collapse;font-size:15px}
+.names th{text-align:left;color:var(--dim);font-weight:500;border-bottom:1px solid var(--line);padding:4px 6px}
+.names td{padding:4px 6px;border-bottom:1px solid #ffffff0a;vertical-align:top}
+.names td.n{text-align:right;font-family:var(--glyph);font-size:13px}
+.names td small{display:block;color:var(--dim);font-size:13px}
+.names tr.won td{color:#ffe08a}
+.names tr.won td:first-child::before{content:"\\2600 ";color:#ffd34d}
+.chron .sorts{display:flex;gap:6px;align-items:center;color:var(--dim);font-size:14px;margin-bottom:8px}
+.chron .sorts button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:2px 10px}
+.chron .sorts button[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
+.chron .scrollbox{max-height:min(56vh,520px);overflow:auto;padding-right:4px}
+.line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.chain{position:relative;padding-left:34px}
+.chain::before{content:"";position:absolute;left:13px;top:10px;bottom:10px;width:2px;background:linear-gradient(#ffb86088,#ffb86011)}
+.candle{position:relative;margin:0 0 12px;padding:6px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+.candle::before{content:"";position:absolute;left:-27px;top:9px;width:10px;height:14px;border-radius:50% 50% 45% 45%/60% 60% 40% 40%;background:radial-gradient(circle at 50% 70%,#fff3c4,#ffb347 45%,#ff7a2a 75%,transparent 80%);box-shadow:0 0 10px #ffb347aa;animation:chronFlick 2.4s ease-in-out infinite}
+.candle.old::before{background:radial-gradient(circle at 50% 70%,#c9b8a0,#7a6a58 60%,transparent 75%);box-shadow:none;animation:none}
+.candle b{font:400 17px "IM Fell English SC",serif;color:#efe3c8}
+.candle small{display:block;color:var(--dim);font-size:13px}
+.candle .gives{color:#ffd9a0;font-size:13px;margin-top:2px}
+.mems h3{font-size:20px;color:var(--amber);margin:2px 0 8px}
+.mem{border-left:3px solid #ffb347;background:#2a221622;padding:6px 10px;margin:0 0 8px;border-radius:0 6px 6px 0}
+.mem b{color:#ffe0b0}
+.mem p{margin:2px 0 0;color:#cfc8ba;font-size:14px}
+.mems .none{color:var(--dim)}
+.mems .ama{margin-top:14px;color:var(--dim);font-size:13px;font-style:italic}
+#sheet.nightcard{width:min(460px,100%);text-align:center;padding:34px 30px 24px;background:radial-gradient(ellipse at 50% 0%,#ffb86018,transparent 60%),var(--panel)}
+.nightcard h2{font-size:46px!important;letter-spacing:.02em}
+.nightcard .ch{list-style:none;padding:0;margin:14px 0 6px}
+.nightcard .ch li{margin:6px 0;color:#e8dcc4;font-style:italic;opacity:0;animation:chronIn .6s ease forwards}
+.nightcard .any{color:var(--dim);font-size:14px;margin-top:16px}
+.flameline{border-left:3px solid #ffb347;padding:4px 10px;background:#2a221633;color:#ffe0b0}
+.flameblock{background:#1d1812;border:1px solid #3a2e20;border-radius:8px;padding:6px 9px;font-size:14px}
+.flameblock h4{margin:0 0 3px;font:400 15px "IM Fell English SC",serif;color:#ffb860;display:flex;gap:6px;align-items:center}
+.flameblock h4 i{display:inline-block;width:8px;height:12px;border-radius:50% 50% 45% 45%/60% 60% 40% 40%;background:radial-gradient(circle at 50% 70%,#fff3c4,#ffb347 50%,#ff7a2a 80%);box-shadow:0 0 8px #ffb347}
+.flameblock.shudder h4 i{animation:chronShudder .12s linear 6}
+.flameblock.shudder{border-color:#ffb347}
+.flameblock span{display:inline-block;margin:2px 4px 0 0;padding:0 7px;border-radius:12px;background:#0005;border:1px solid #ffb86040;color:#ffd9a0;font-size:13px}
+.bar.oil.shudder i{animation:chronShudder .12s linear 6}
+@keyframes chronPulse{50%{opacity:.55}}
+@keyframes chronFlick{0%,100%{transform:scale(1)}40%{transform:scale(.9,1.08)}70%{transform:scale(1.05,.95)}}
+@keyframes chronShudder{0%{transform:translateX(0);filter:brightness(1)}25%{transform:translateX(-2px);filter:brightness(.6)}75%{transform:translateX(2px);filter:brightness(1.4)}}
+@keyframes chronIn{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.candle::before,.shaft .st .here,.flameblock.shudder h4 i,.bar.oil.shudder i{animation:none}.nightcard .ch li{animation:none;opacity:1}}
+`;
+
+export function installChronicleUi(UI) {
+  if (typeof document !== 'undefined' && !document.getElementById('chronicle-css')) {
+    const st = document.createElement('style');
+    st.id = 'chronicle-css';
+    st.textContent = CSS;
+    document.head.appendChild(st);
+  }
+  const P = UI.prototype;
+
+  // ---------- the store ----------
+  P.chronicle = function chronicle() {
+    if (!this.chron) {
+      let raw = null;
+      try { raw = JSON.parse(localStorage.getItem(CHRONICLE_KEY) || 'null'); } catch { raw = null; }
+      this.chron = normaliseChronicle(raw);
+    }
+    return this.chron;
+  };
+  P.storeChronicle = function storeChronicle() {
+    try { localStorage.setItem(CHRONICLE_KEY, JSON.stringify(this.chronicle())); } catch { /* storage unavailable */ }
+  };
+  // A finished run joins the Chronicle (once).
+  P.advanceChronicle = function advance(game) {
+    if (!game || this.chronRecorded === game) return null;
+    this.chronRecorded = game;
+    const { chron, changes } = advanceChronicle(this.chronicle(), game.summary(), game.s.chronOut || []);
+    this.chron = chron;
+    this.nightChanges = changes;
+    this.storeChronicle();
+    return changes;
+  };
+
+  // ---------- game over: what the flame will remember ----------
+  P.flameLine = function flameLine(g) {
+    if (!g?.s) return '';
+    if (g.s.won) {
+      return this.chronicle().flags.freedLines ? '<p class="flameline">Your flame is freed. The line begins again with whoever comes next.</p>' : '';
+    }
+    const ev = (g.s.chronOut || []).find((e) => e.t === 'death');
+    if (!ev) return '';
+    const rec = ev.rec, mem = memoryFor(rec);
+    const parts = [];
+    if (mem) parts.push(`Your flame will remember: <b>${esc(mem.name)}</b>.`);
+    if (rec.depth > 0) parts.push(rec.killerUnique ? `${esc(rec.killerName)} takes your lantern.` : `Your lantern will burn on in ${esc(rec.place)} for ${GUTTER_NIGHTS} nights.`);
+    if (g.s.daily) parts.push('<span style="color:var(--dim)">(Today’s descent gives no memories to anyone, so everyone plays the same one.)</span>');
+    return parts.length ? `<p class="flameline">${parts.join(' ')}</p>` : '';
+  };
+
+  // ---------- the Night card ----------
+  P.showNightCard = function showNightCard(then) {
+    const c = this.chronicle();
+    const lines = (this.nightChanges || []).slice(0, NIGHT_LINES);
+    if (!lines.length) lines.push('The chapel bell counts another night. Nobody below is listening.');
+    let done = false;
+    const go = () => { if (done) return; done = true; then(); };
+    this.openModal(`
+      <h2>Night ${c.night + 1}.</h2>
+      <ul class="ch">${lines.map((l, i) => `<li style="animation-delay:${0.25 + i * 0.35}s">${esc(l)}</li>`).join('')}</ul>
+      <p class="any">Press any key.</p>
+      <div class="btns" style="justify-content:center"><button class="btn main" id="n-go">Go on</button></div>`,
+    (e) => { if (['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) return; e.preventDefault(); go(); }, false);
+    $('sheet').className = 'nightcard';
+    $('n-go').onclick = go;
+    this.nightChanges = null;
+  };
+
+  // ---------- the Chronicle panel ----------
+  P.showChronicle = function showChronicle(back, tab = this.chronTab || 'shaft') {
+    const ui = this;
+    back ||= () => this.closeModal();
+    const tabs = [['shaft', 'The Shaft'], ['names', 'The Wall of Names'], ['line', 'The Line of the Flame']];
+    let sort = this.chronSort || 'night';
+    const draw = () => {
+      this.chronTab = tab;
+      const c = this.chronicle(), t = c.totals;
+      const body = tab === 'shaft' ? this.shaftHtml() : tab === 'names' ? this.namesHtml(sort) : this.lineHtml();
+      const sheet = $('sheet');
+      const y = sheet.querySelector('.scrollbox')?.scrollTop || 0;
+      sheet.innerHTML = `
+        <h2>The Chronicle</h2>
+        <p class="head">Night <b>${c.night}</b> · <b>${t.runs || 0}</b> descents · <b>${t.wins || 0}</b> won · deepest <b>${t.deepest || 0}</b> · <b>${t.kills || 0}</b> slain</p>
+        <div class="tabs" role="tablist">${tabs.map(([id, name], i) => `<button role="tab" data-tab="${id}" aria-selected="${tab === id}"><kbd>${i + 1}</kbd>${name}</button>`).join('')}</div>
+        <div role="tabpanel">${body}</div>
+        <div class="btns"><button class="btn main" id="ch-back"><kbd>Esc</kbd> Back</button></div>`;
+      sheet.className = 'chron';
+      const box = sheet.querySelector('.scrollbox'); if (box) box.scrollTop = y;
+      for (const b of sheet.querySelectorAll('[data-tab]')) b.onclick = () => { tab = b.dataset.tab; draw(); };
+      for (const b of sheet.querySelectorAll('[data-sort]')) b.onclick = () => { sort = ui.chronSort = b.dataset.sort; draw(); };
+      $('ch-back').onclick = back;
+      this.labelSheet();
+    };
+    this.openModal('<h2>The Chronicle</h2>', (e) => {
+      if (e.key === 'Escape' || e.key === ';') { e.preventDefault(); back(); return; }
+      const i = ['1', '2', '3'].indexOf(e.key);
+      const cur = tabs.findIndex(([id]) => id === tab);
+      if (i >= 0) { tab = tabs[i][0]; draw(); return; }
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); tab = tabs[(cur + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length][0]; draw(); }
+    }, false);
+    draw();
+    this.focusSheet();
+  };
+
+  // (1) The Shaft: the city in cross-section, Emberwell at the top.
+  P.shaftHtml = function shaftHtml() {
+    const c = this.chronicle(), g = this.game?.s ? this.game : null;
+    const rows = [];
+    let lastBand = null;
+    for (let d = 0; d <= MAX_DEPTH; d++) {
+      const band = bandOf(d, g);
+      const firstOf = band.id !== lastBand;
+      lastBand = band.id;
+      const place = placeThisRun(g, d);
+      const marks = [];
+      for (const gu of c.gutters) {
+        if (gu.depth !== d) continue;
+        if (gu.holder) marks.push(`<span class="gut held" title="${esc(gu.killerName)} carries it. Kill them to bring it home."><b>¤</b> ${esc(first(gu.name))}, carried</span>`);
+        else marks.push(`<span class="gut" title="${esc(gu.name)}, night ${gu.night}. Taken by ${esc(gu.cause || 'the dark')}. ${gu.nights} night${gu.nights === 1 ? '' : 's'} of oil left."><b>¤</b> ${esc(first(gu.name))} · ${gu.nights} night${gu.nights === 1 ? '' : 's'}</span>`);
+      }
+      const deaths = c.line.filter((r) => r.depth === d);
+      if (deaths.length) marks.push(`<span class="dag" title="${esc(deaths.map((r) => `${r.name}, night ${r.night}`).join('; '))}">${'†'.repeat(Math.min(deaths.length, 6))}</span>`);
+      const here = g && g.s.depth === d ? `<span class="here${g.s.over && !g.s.won ? ' dead' : ''}" title="${g.s.over ? (g.s.won ? 'Where you won' : 'Where you fell') : 'You are here'}">@</span>` : '';
+      let extra = '';
+      for (const fn of SHAFT_MARKERS) { try { extra += fn(g, d, c) || ''; } catch { /* a broken marker draws nothing */ } }
+      const label = d === 0 ? TOWN_NAME : place || (d === MAX_DEPTH ? 'The Warden’s Hall' : g ? 'not yet' : '');
+      const cls = `st${firstOf ? ' first' : ''}${d === 0 ? ' town' : d === MAX_DEPTH ? ' hall' : ''}`;
+      rows.push(`<div class="dn">${d === 0 ? '' : d}</div>
+        <div class="${cls}" style="--band:${band.colour}">${here}<span class="pl${place || d === 0 || d === MAX_DEPTH ? '' : ' un'}">${esc(label)}</span>${marks.join('')}${extra ? `<span class="mk">${extra}</span>` : ''}</div>
+        <div class="side">${firstOf && d > 0 && d < MAX_DEPTH ? `<span class="dist">${esc(band.name)}</span>` : ''}</div>`);
+    }
+    return `<div class="shaft"><div class="sky">· · · the sky · · ·</div>${rows.join('')}</div>
+      <div class="legend"><span><b style="color:#fff1d6">@</b> you</span><span><b style="color:#ffb347">¤</b> a gutterlight (nights of oil left)</span><span><b>†</b> where your line went out</span>${c.flags.freedLines ? `<span>Lines freed: ${c.flags.freedLines}</span>` : ''}</div>`;
+  };
+
+  // (2) The Wall of Names: every descent, newest first.
+  P.namesHtml = function namesHtml(sort = 'night') {
+    const c = this.chronicle(), reg = this.reg;
+    const recs = c.records.slice();
+    if (sort === 'depth') recs.sort((a, b) => (b.deepest || 0) - (a.deepest || 0) || (b.night || 0) - (a.night || 0));
+    else if (sort === 'score') recs.sort((a, b) => (b.score || 0) - (a.score || 0));
+    else recs.sort((a, b) => (b.night || 0) - (a.night || 0));
+    const kin = (r) => [reg.ancestry?.[r.ancestry]?.name, reg.calling?.[r.calling || r.kit]?.name].filter(Boolean).join(' ');
+    const cause = (r) => (r.won ? 'Brought the Dawnstone home' : r.deathBy ? `Taken by ${/^[A-Z]/.test(r.deathBy) || ['poison', 'flames'].includes(r.deathBy) ? r.deathBy : 'a ' + r.deathBy}` : 'Lost in the dark');
+    const rows = recs.map((r) => `<tr class="${r.won ? 'won' : ''}"><td>${esc(r.name || 'Someone')}<small>${esc(kin(r))}</small></td><td class="n">${r.night ?? ''}</td>
+      <td>${esc(r.deepestName || `Depth ${r.deepest ?? r.depth ?? '?'}`)}<small>depth ${r.deepest ?? '?'} · level ${r.level ?? '?'}</small></td><td>${esc(cause(r))}</td><td class="n">${r.score ?? 0}</td></tr>`).join('');
+    const b = (id, name) => `<button data-sort="${id}" aria-pressed="${sort === id}">${name}</button>`;
+    return `<div class="sorts">Sort by ${b('night', 'night')}${b('depth', 'depth')}${b('score', 'score')}</div>
+      ${recs.length ? `<div class="scrollbox"><table class="names"><thead><tr><th>Name</th><th>Night</th><th>Reached</th><th>How it ended</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table></div>`
+        : '<p class="k" style="color:var(--dim)">No names yet. The wall is clean, and waiting.</p>'}`;
+  };
+
+  // (3) The Line of the Flame: the dead your flame came from, and what it remembers.
+  P.lineHtml = function lineHtml() {
+    const c = this.chronicle(), reg = this.reg, g = this.game?.s ? this.game : null;
+    const live = g && !g.s.over;
+    const mems = live ? g.s.memories || [] : memoriesFor(c.line);
+    const given = new Map(memoriesFor(c.line).map((m) => [m.from + ':' + m.night, m]));
+    const kin = (r) => [reg.ancestry?.[r.ancestry]?.name, reg.calling?.[r.calling]?.name].filter(Boolean).join(' ');
+    const how = (r) => (r.killerName ? `taken by ${/^[A-Z]/.test(r.killerName) ? r.killerName : 'a ' + r.killerName}` : r.deathBy ? `taken by ${r.deathBy}` : 'lost');
+    const chain = c.line.map((r, i) => {
+      const m = given.get(r.name + ':' + r.night);
+      return `<div class="candle${i >= 3 ? ' old' : ''}"><b>${esc(r.name)}</b><small>${esc(kin(r))}${kin(r) ? ' · ' : ''}night ${r.night}</small>
+        <small>${esc(r.place || `Depth ${r.depth}`)}, ${esc(how(r))}</small>${m ? `<div class="gives">Gives: ${esc(m.name)}</div>` : ''}</div>`;
+    }).join('');
+    const ama = c.flags.ama || [];
+    return `<div class="line">
+      <div class="scrollbox"><div class="chain">${chain || '<p class="k" style="color:var(--dim)">The line is empty. Your flame was lit fresh at the Chapel of the Last Candle, and remembers nothing.</p>'}</div></div>
+      <div class="mems"><h3>${live ? 'Your flame remembers' : 'The next flame will remember'}</h3>
+        ${mems.length ? mems.map((m) => `<div class="mem"><b>${esc(m.name)}</b><p>${esc(m.desc)}</p><p style="color:var(--dim)">From ${esc(m.from)}, night ${m.night}.</p></div>`).join('') : `<p class="none">${g?.s.daily ? 'Nothing. Today’s descent is the same for everyone, so the flame keeps its memories to itself.' : 'Nothing yet. Memories come from the three most recent deaths in the line.'}</p>`}
+        <p style="color:var(--dim);font-size:14px">Each death passes a warning to the next flame, not a gift. A win frees the flame, and the line starts again.${c.flags.freedLines ? ` Lines freed so far: <b>${c.flags.freedLines}</b>.` : ''}</p>
+        ${ama.length ? `<p class="ama">Sister Ama's list of lanterns burnt down: ${esc(ama.slice(-12).join(', '))}${ama.length > 12 ? ', and more' : ''}.</p>` : ''}
+      </div></div>`;
+  };
+
+  // ---------- the side panel: the flame's memories ----------
+  const flameBlock = {
+    id: 'flame', order: 30,
+    html(g) {
+      const mems = g?.s?.memories || [];
+      if (!mems.length) return '';
+      const shudder = g.player.flameShudder != null && g.s.turn - g.player.flameShudder <= 1;
+      return `<div class="flameblock${shudder ? ' shudder' : ''}" title="Press ; for the Line of the Flame"><h4><i></i>The flame remembers</h4>${mems.map((m) => `<span title="${esc(m.desc)}">${esc(m.name)}</span>`).join('')}</div>`;
+    },
+  };
+  const origSide = P.renderSide;
+  P.renderSide = function renderSide(...a) {
+    if (this.sideBlocks && !this.sideBlocks.includes(flameBlock)) this.sideBlocks.push(flameBlock);
+    const r = origSide.apply(this, a);
+    const g = this.game;
+    if (!this.sideBlocks && g && typeof document !== 'undefined') {
+      let el = $('flame-block');
+      const vit = $('vitals');
+      if (!el && vit) { el = document.createElement('div'); el.id = 'flame-block'; vit.after(el); }
+      if (el) el.innerHTML = flameBlock.html(g);
+    }
+    const oil = document.querySelector('#side .bar.oil');
+    if (oil && g) oil.classList.toggle('shudder', g.player.flameShudder != null && g.s.turn - g.player.flameShudder <= 1);
+    return r;
+  };
+
+  // ---------- hover: a gutterlight ----------
+  const origTip = P.tooltip;
+  P.tooltip = function tooltip(c, e) {
+    origTip.call(this, c, e);
+    const g = this.game, lv = g?.level, tip = $('tip');
+    if (!lv || !inside(lv, c.x, c.y) || !lv.seen[idx(lv, c.x, c.y)]) return;
+    const gu = (lv.gutters || []).find((q) => q.x === c.x && q.y === c.y);
+    if (!gu || (c.x === g.player.x && c.y === g.player.y)) return;
+    const m = g.monsterAt(c.x, c.y);
+    if (m && g.canSee(m)) return;
+    const d = g.gutterDef(gu.id), done = g.flameState().done[gu.id];
+    if (!d) return;
+    tip.innerHTML = gu.state === 'dark'
+      ? `<h4><span class="g" style="color:#6a5a48">¤</span> ${esc(d.name)}'s lantern</h4><p>Cold now. You took the last of its oil.</p>`
+      : `<h4><span class="g" style="color:#ffb347">¤</span> ${esc(d.name)}'s lantern</h4><p>${esc(g.gutterText(gu))}</p>
+        <p class="k">${done ? 'You have done what you came to do here.' : 'Step on it, or press g there, to take its oil, take the heirloom, or tend it.'}${gu.state === 'tended' ? ' You tended it.' : ''}</p>`;
+    tip.hidden = false;
+    const st = $('stage').getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = e.clientX - st.left + 16, y = e.clientY - st.top + 16;
+    if (x + w > st.width - 4) x = e.clientX - st.left - w - 12;
+    if (y + h > st.height - 4) y = e.clientY - st.top - h - 10;
+    tip.style.left = Math.max(4, Math.min(x, st.width - w - 4)) + 'px';
+    tip.style.top = Math.max(4, Math.min(y, st.height - h - 4)) + 'px';
+  };
+
+  installChronicleRender(Renderer);
+}
+
+// ---------- the map: gutterlights, stolen lanterns, the ember trail, shudders ----------
+function hashf(a, b, c) { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+
+export function installChronicleRender(R) {
+  const P = R.prototype;
+  if (P.chronicleInstalled) return;
+  P.chronicleInstalled = true;
+
+  const origConsume = P.consume;
+  P.consume = function consume(fx) {
+    const now = performance.now();
+    for (const e of fx) {
+      if (e.t === 'shudder') {
+        this.flashes.push({ x: e.x, y: e.y, r: 1.6, colour: '#ffb347', t0: now, dur: 450 });
+        this.shake = Math.max(this.shake, 2.5);
+      } else if (e.t === 'gutter') {
+        const col = e.act === 'oil' ? '#ffd27a' : e.act === 'tend' ? '#fff1a8' : e.act === 'avenged' ? '#ffb347' : '#ffe9c0';
+        this.flashes.push({ x: e.x, y: e.y, r: e.act === 'avenged' ? 3 : 2, colour: col, t0: now, dur: 900 });
+        this.burst(e.x, e.y, col, e.act === 'oil' ? 16 : 22, now, e.act === 'oil' ? 0.6 : 1.1);
+      } else if (e.t === 'ember') {
+        (e.cells || []).forEach(([x, y], i) => this.burst(x, y, '#ffb347', 3, now + i * 90, 0.35));
+      }
+    }
+    return origConsume.call(this, fx);
+  };
+
+  const origSigns = P.drawSigns;
+  P.drawSigns = function drawSigns(g, lv, X, Y, cs) {
+    const r = origSigns ? origSigns.call(this, g, lv, X, Y, cs) : undefined;
+    try { drawFlame(this, g, lv, X, Y, cs); } catch { /* never break the frame */ }
+    return r;
+  };
+
+  const origMini = P.minimap;
+  P.minimap = function minimap(canvas) {
+    const r = origMini.call(this, canvas);
+    const g = this.g; if (!g || !g.level) return r;
+    const lv = g.level, c = canvas.getContext('2d');
+    const s = Math.max(1, Math.floor(canvas.width / lv.w));
+    for (const gu of lv.gutters || []) {
+      if (!lv.seen[idx(lv, gu.x, gu.y)] || gu.state === 'dark') continue;
+      c.fillStyle = '#ffb347'; c.fillRect(gu.x * s - 1, gu.y * s - 1, s + 2, s + 2);
+    }
+    for (const m of g.mireMarks?.() || []) {
+      c.strokeStyle = m.kind === 'vent' ? '#b48cff' : '#9ac86a';
+      c.lineWidth = 1;
+      c.strokeRect(m.x * s - 1.5, m.y * s - 1.5, s + 3, s + 3);
+    }
+    return r;
+  };
+}
+
+function drawFlame(R, g, lv, X, Y, cs) {
+  const ctx = R.ctx, now = performance.now(), s = g.s, F = s.flame;
+  const reduced = R.reduced;
+  // The ember trail: where the flame leans.
+  if (F?.trail && F.trail.depth === s.depth && s.turn < F.trail.until) {
+    const life = Math.max(0, Math.min(1, (F.trail.until - s.turn) / 30));
+    F.trail.cells.forEach(([x, y], i) => {
+      if (!inside(lv, x, y)) return;
+      const wave = reduced ? 0.7 : 0.5 + 0.5 * Math.sin(now / 260 - i * 0.9);
+      const a = (0.25 + 0.55 * wave) * life * (1 - i * 0.08);
+      const px = X(x) + cs / 2, py = Y(y) + cs / 2;
+      R.glow(px, py, cs * 0.7, 'rgba(255,160,70,', 0.35 * a);
+      ctx.fillStyle = `rgba(255,${190 + Math.round(40 * wave)},120,${a})`;
+      ctx.beginPath(); ctx.arc(px, py, Math.max(1.5, cs * 0.09), 0, 7); ctx.fill();
+    });
+  }
+  // Gutterlights.
+  for (const gu of lv.gutters || []) {
+    const i = idx(lv, gu.x, gu.y);
+    if (!lv.seen[i]) continue;
+    const vis = g.vis?.[i];
+    const px = X(gu.x) + cs / 2, py = Y(gu.y) + cs / 2;
+    if (gu.state === 'dark') {
+      ctx.fillStyle = vis ? '#7a6a58' : '#4a4238';
+      ctx.font = `700 ${Math.round(cs * 0.78)}px "JetBrains Mono",monospace`;
+      ctx.fillText('¤', px, py + 1);
+      continue;
+    }
+    const fl = reduced ? 1 : 0.85 + 0.1 * Math.sin(now / 110 + gu.x) + 0.06 * Math.sin(now / 47 + gu.y);
+    if (vis) R.glow(px, py, cs * (gu.state === 'tended' ? 3.6 : 3.1), 'rgba(255,170,80,', 0.2 * fl);
+    if (vis) R.glow(px, py, cs * 0.9, 'rgba(255,220,150,', 0.35 * fl);
+    ctx.font = `800 ${Math.round(cs * 0.82)}px "JetBrains Mono",monospace`;
+    ctx.fillStyle = 'rgba(0,0,0,.5)';
+    ctx.fillText('¤', px + 1.5, py + 2.5);
+    ctx.fillStyle = vis ? `rgba(255,${Math.round(170 + 40 * fl)},80,1)` : '#8a6a3a';
+    ctx.fillText('¤', px, py + 1);
+    if (vis && !reduced && hashf(gu.x, gu.y, Math.floor(now / 140)) < 0.18) R.burst(gu.x, gu.y - 0.2, '#ffcf7a', 1, now, 0.25);
+  }
+  // A unique carrying a stolen lantern: its light goes with it.
+  for (const m of s.monsters || []) {
+    if (m.hp <= 0 || !m.grudge || !g.canSee(m)) continue;
+    const d = R.disp?.get(m.id) || m;
+    R.glow(X(d.x) + cs / 2, Y(d.y) + cs / 2, cs * 3.2, 'rgba(255,170,80,', 0.16 * (reduced ? 1 : 0.9 + 0.1 * Math.sin(now / 130)));
+  }
+}

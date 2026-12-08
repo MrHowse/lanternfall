@@ -65,11 +65,10 @@ export const flameMethods = {
       if (!it) continue;
       const d = this.idef(it);
       if (!d || d.relic || d.kind === 'quest') continue;
-      if ((it.heir || 0) >= HEIR_MAX) continue;
       const v = this.itemValue ? this.itemValue(it) : (d.value || 1);
       if (v > bestV) { bestV = v; best = it; }
     }
-    if (!best) return null;
+    if (!best || (best.heir || 0) >= HEIR_MAX) return null; // worn out by the handing down
     const item = structuredClone(best);
     delete item.id; delete item.x; delete item.y; delete item.seen;
     item.ench = Math.max(-1, (item.ench || 0) - 1);
@@ -349,12 +348,16 @@ registerChronicleReducer('death', (c, e) => {
 
 // What became of a gutterlight this run.
 registerChronicleReducer('gutter', (c, e) => {
+  if (e.act === 'avenged') for (const r of c.line) if (r.gutter === e.id) r.avenged = true; // the grudge is settled
   const i = c.gutters.findIndex((g) => g.id === e.id);
   if (i < 0) return null;
   const g = c.gutters[i], who = first(g.name);
   if (e.act === 'oil') { c.gutters.splice(i, 1); return `You burnt the last of ${who}'s oil. Their lantern is dark now.`; }
   if (e.act === 'heir') { const l = g.heirloom?.label; g.heirloom = null; return l ? `You carry ${who}'s ${l}.` : null; }
   if (e.act === 'tend') { g.nights = (g.nights || 0) + TEND_NIGHTS; return `${g.name}'s lantern will burn ${g.nights} more nights.`; }
-  if (e.act === 'avenged') { c.gutters.splice(i, 1); return `${g.killerName || 'Its keeper'} is dead, and ${who}'s lantern has come home.`; }
+  if (e.act === 'avenged') {
+    c.gutters.splice(i, 1);
+    return `${g.killerName || 'Its keeper'} is dead, and ${who}'s lantern has come home.`;
+  }
   return null;
 });
