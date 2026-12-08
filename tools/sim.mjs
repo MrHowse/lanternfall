@@ -4,12 +4,13 @@
 //   node tools/sim.mjs [runs] [--seed-prefix x] [--verbose] [--no-mods] [--max-turns N]
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
-//                     [--tune name=value ...] [--json] [--compare a.json b.json]
+//                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
 //
 // --tune changes a balance number for this run only (repeat it for more), e.g.
 // --tune DIAL.2.burn=1.2 or --tune wanderEvery=300. The names are listed in
 // src/data/tuning.js. --json prints the results as JSON instead of the report
 // (save it with > a.json); --compare a.json b.json prints how two saved results differ.
+// --jobs N plays the runs in N processes at once (same seeds, same results, sooner).
 //
 // The bot makes a character for each run: the calling's recommended attribute
 // spread (Wanderer unless --calling says otherwise) and, unless --ancestry names
@@ -917,7 +918,7 @@ if (isMain) {
   for (const t of tunes) { try { if (/^(wanderEvery|oilBurnMult)=/.test(t)) later.push(t); else tuned.push(applyTune(t)); } catch (e) { console.error(e.message); process.exit(2); } }
   const reg = makeRegistry(!flag('--no-mods'));
   for (const t of later) tuned.push(applyTune(t, reg));
-  if (tuned.length && !flag('--json')) console.log('Tuned: ' + tuned.join('; '));
+  if (tuned.length && !flag('--json') && !flag('--slice')) console.log('Tuned: ' + tuned.join('; '));
   // --- end w5-polish ---
   const results = [];
   const t0 = Date.now();
@@ -927,6 +928,24 @@ if (isMain) {
   if (campaign > 0) seeds.length = 0, seeds.push(...Array.from({ length: campaign }, (_, i) => `${prefix}-c${i}`));
   let chron = campaign > 0 ? emptyChronicle() : undefined;
   // --- end w1-chronicle ---
+  // --- w5-polish: --jobs N plays the runs in N processes at once (not with --campaign) ---
+  const jobs = campaign > 0 ? 1 : Math.max(1, Number(opt('--jobs', 1)));
+  const slice = opt('--slice', null); // internal: 'i/n' plays every n-th seed from i and prints raw results
+  if (slice) { const [i, n] = slice.split('/').map(Number); const mine = seeds.filter((_, k) => k % n === i); seeds.length = 0; seeds.push(...mine); }
+  if (jobs > 1 && !slice) {
+    const { spawn } = await import('node:child_process');
+    const pass = args.filter((a, k) => !['--jobs', '--json'].includes(a) && !['--jobs'].includes(args[k - 1]));
+    const parts = await Promise.all(Array.from({ length: jobs }, (_, i) => new Promise((res, rej) => {
+      const ch = spawn(process.execPath, [process.argv[1], ...pass, '--slice', `${i}/${jobs}`], { stdio: ['ignore', 'pipe', 'inherit'] });
+      let out = '';
+      ch.stdout.on('data', (d) => { out += d; });
+      ch.on('close', (code) => { try { res(JSON.parse(out.slice(out.indexOf('[')))); } catch (e) { rej(new Error(`job ${i} failed (exit ${code})`)); } });
+    })));
+    const bySeed = new Map(parts.flat().map((r) => [r.seed, r]));
+    for (const seed of seeds) { const r = bySeed.get(seed); if (r.error) r.error = Object.assign(new Error(r.error.message), { stack: r.error.stack }); results.push(r); }
+    seeds.length = 0; // played already
+  }
+  // --- end w5-polish ---
   for (const seed of seeds) {
     const r = playRun(reg, seed, { chronicle: chron, verbose: flag('--verbose'), trace: flag('--trace'), maxTurns: Number(opt('--max-turns', 60000)), strict: flag('--strict'), calling: opt('--calling'), ancestry: opt('--ancestry'), baseline: flag('--baseline') });
     results.push(r);
@@ -935,6 +954,7 @@ if (isMain) {
       console.log(`${seed}: ${r.won ? 'WON' : r.stuck ? 'STUCK ' + r.stuck.kind : r.error ? 'ERROR ' + r.error.message : 'died to ' + r.deathBy} depth ${r.depth} L${r.level} turn ${r.turn}${r.oilOut ? ' (oil ran out)' : ''}`);
     }
   }
+  if (slice) { console.log(JSON.stringify(results.map((r) => ({ ...r, error: r.error ? { message: r.error.message, stack: r.error.stack } : null })))); process.exit(0); } // w5-polish: --jobs
   if (campaign > 0) { // --- w1-chronicle: campaign report ---
     console.log('Campaign windows of 10 (wins, median deepest, memories, gutter choices):');
     for (let i = 0; i < results.length; i += 10) {
