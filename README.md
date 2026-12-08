@@ -57,6 +57,13 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
   Each has its own colours, its own monsters and its own lore, and every depth a
   street name from your seed ("Lower Brineway"). The Cellarways are a maze of
   vaulted cellars joined by low arches. A card names the place when you arrive.
+- **Canals and glass.** Bellwater is cut into blocks by deep canals with quays
+  and humped bridges; the way down is always across the water. You can swim
+  (slowly, lantern held up and shuttered, oil slipping out of your pack), and most
+  things hunting you cannot, though crabs and the drowned can. Islands hold
+  caches only a swimmer reaches. The Glass Nave is a mirrored cathedral: pillars,
+  walls of coloured glass you see through but cannot cross, side chapels, shafts of
+  dawn light, and an apse at the far end where the way down is.
 - **Up and down.** Every depth has stairs up (`<`) as well as down. Levels stay as
   you left them, dead monsters and dropped items included, though new things
   move in while you are away. A **scroll of recall** takes you home from any

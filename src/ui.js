@@ -15,6 +15,7 @@ Object.assign(KEYMAP, { '[': 'dialdown', ']': 'dialup', d: 'setdown' }); // w1-l
 Object.assign(KEYMAP, { ';': 'chronicle' }); // w1-chronicle
 import { installDistrictsUi } from './ui-districts.js';
 import { installChronicleUi } from './ui-chronicle.js';
+import { installWaterglassUi } from './ui-waterglass.js';
 import { Audio as Sfx, installSoundUi } from './audio.js';
 
 const SAVE_KEY = 'lanternfall.save.v1';
@@ -1416,3 +1417,5 @@ installDistrictsUi(UI);
 installChronicleUi(UI);
 // Sound and motion settings and the title tune (src/audio.js).
 installSoundUi(UI);
+// The swimming note in the side panel (src/ui-waterglass.js).
+installWaterglassUi(UI);

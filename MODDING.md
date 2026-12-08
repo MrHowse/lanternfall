@@ -989,3 +989,114 @@ picks one of those; a district's `tint` (a colour like `'#2f8f96'`) colours the 
 edge of your light. Both are read by `src/audio.js` and `src/atmos.js` and never by the
 engine, so nothing you change here can alter a seed or a sim run.
 
+
+## Writing a level generator
+
+The short version is under "Level generators" above. This is the long version: how
+the Glass Nave (`src/gen/nave.js`) is built, as a worked example you can copy.
+
+### The idea: build half, mirror it
+
+A cathedral is symmetrical, and a level that is symmetrical reads as *designed*
+rather than random. The trick is cheap: draw only the left half of the map, then
+copy every column across to its mirror image. Column `x` lands in column
+`lv.w - 1 - x`.
+
+```js
+// After drawing x = 0 .. half-1, copy it across.
+const W = lv.w, half = W >> 1;
+for (let y = 0; y < lv.h; y++)
+  for (let x = 0; x < half; x++)
+    lv.tiles[y * W + (W - 1 - x)] = lv.tiles[y * W + x];
+```
+
+Anything random you do *before* the copy (where the glass has gaps, how far apart
+the pillars are, where the chapels sit) comes out matching on both sides. Anything
+you do *after* it happens once. The Nave keeps a short list of once-only things:
+the apse (a half-round of floor at one end, where the stairs down end up), one
+altar in one chapel, the start, and a little fallen rubble.
+
+### Step by step
+
+1. **Start from rock.** `const lv = ctx.blank(depth, 'nave');` gives a 72x40
+   level, all `T.WALL`. Pick your own `kind` word.
+2. **Draw the left half.** The nave is a band of floor across the middle. A row of
+   `T.GLASS` runs either side of it (glass has `walk: false, see: true`, so you see
+   through it but cannot cross), with a gap every 6-10 tiles. Beyond the glass is a
+   3-wide aisle, then rock, then chapels: small rooms with a door in the aisle wall.
+   `T.PILLAR`s stand in two rows inside the nave.
+3. **Mirror it** (the loop above). Keep any rooms you made in a list, and mirror
+   those too: `{ ...r, x: W - r.x - r.w }`.
+4. **Do the once-only things.** Carve the apse, place the altar, sprinkle rubble.
+   Mark light with `lv.lit[i] = 1` (the Nave lights a "dawn shaft" every 8 tiles
+   down the middle; the district's `palette.moss` colours it).
+5. **Set `lv.start` and `lv.rooms`.** The first room is where you arrive. Leave
+   out rooms you don't want a special room carved into (the Nave leaves out the
+   apse and the aisles).
+6. **Check, and say no if it went wrong.** `ctx.connected(lv)` must be true. The
+   game puts the stairs down on the floor tile farthest from the start, so the Nave
+   works that out with `ctx.distanceMap` and returns `null` if it isn't in the apse.
+   Wrap the whole thing in a loop of a few tries; if every try fails, return `null`
+   and the game uses rooms and corridors instead.
+
+```js
+export function nave(rng, depth, ctx) {
+  for (let tries = 0; tries < 20; tries++) {
+    const lv = attempt(rng, depth, ctx);
+    if (lv) return lv;
+  }
+  return null; // the game falls back to rooms and corridors
+}
+```
+
+7. **Face both ways.** The Nave builds the apse on the east, then flips the whole
+   level left to right half the time (tiles, light, rooms and marks), so you don't
+   always walk the same way. A mirrored level flipped is still mirrored.
+
+### Testing it
+
+`tools/test-waterglass.mjs` is a good model: it builds 300 levels, checks every
+walkable tile can be reached, checks the stairs both ways, and checks the left half
+matches the flipped right half. To test the generator's own output (before the game
+adds special rooms and traps), wrap it when building the registry and keep a copy:
+
+```js
+const raw = [];
+const capReg = { ...reg, generators: { ...reg.generators,
+  nave: (rng, depth, ctx) => { const lv = nave(rng, depth, ctx); if (lv) raw.push(lv.tiles.slice()); return lv; } } };
+```
+
+### Water, and things that swim
+
+Bellwater (`src/gen/bellwater.js`) is the other example: canals (`T.CANAL`) cross
+the map with quays (`T.QUAY`) along both banks and bridges (`T.BRIDGE`) across.
+Its checks are stricter: the stairs must be across at least one canal from the
+start, and every floor tile must be reachable on foot (canals as walls), so
+nothing that cannot swim is ever stranded. Islands are made of quay, not floor, so
+no monster or ordinary loot spawns on them; the generator lists them in
+`lv.caches` and the game stocks each with two finds from a depth deeper.
+
+The player can swim (src/waterways.js): a canal step costs double (the
+`'stepCost'` filter), the lantern is shuttered while you are in the water and
+opened again when you climb out, flames go out, and each stroke has a one in ten
+chance of losing a flask of oil. Things that sink: everything except oil flasks,
+which bob for three turns.
+
+A monster enters a canal only if its def has `swim: true` (the drowned shambler,
+gutter leech, lockjaw crab and Old Tollan do). Land-bound hunters walk round by
+the bridges. Give your own monster `swim: true` to let it follow you in:
+
+```js
+// mods/eel.js
+export default {
+  name: 'Canal eel',
+  setup(api) {
+    api.addMonster({ id: 'eel', name: 'canal eel', glyph: 'e', colour: '#5f8fb0', swim: true,
+      hp: 12, atk: '1d6', acc: 70, dodge: 20, armour: 0, speed: 120, xp: 6, depth: [6, 8], freq: 3, sleep: 0.5 });
+  },
+};
+```
+
+Anything that would rather not swim can set `game.avoidWater = true`: the player
+then treats canals as walls unless already in the water (the sim bot does this
+while it carries spare oil).
