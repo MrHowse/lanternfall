@@ -299,6 +299,7 @@ export class UI {
     if (c.x === p.x && c.y === p.y) {
       if (g.itemsAt(p.x, p.y).length) this.do(() => g.pickup());
       else if (tileAt(lv, p.x, p.y) === T.STAIRS) this.command('stairs');
+      else if (tileAt(lv, p.x, p.y) === T.ALTAR) this.do(() => g.pickup());
       else this.do(() => g.wait());
       return;
     }
@@ -638,6 +639,8 @@ export class UI {
           <p><b>Wands</b> <span style="color:#d8c8ff">¦</span> hold a few charges of magic: bolts, beams, fireballs, digging and more. Zapping one identifies it and shows its charges. A scroll of recharging fills them up again.</p>
           <p><b>Sleeping monsters</b> take double damage from a first strike. Hover over anything to learn about it.</p>
           <p><b>Glowing moss</b> lights some rooms and caves. Shadows can only be seen in its light.</p>
+          <p><b>Shrines</b> hold an altar that offers one gift. Step on it, or press <kbd>g</kbd> on it, to kneel.</p>
+          <p><b>Traps</b> (<span style="color:var(--amber)">^</span>) only show up in the light. Walking into a known trap warns you first.</p>
           <p><b>Death is permanent.</b> Your game saves as you play, and you can close the page and come back.</p>
         </div>
       </div>
