@@ -10,10 +10,12 @@ import { GUTTER_NIGHTS } from './flame.js';
 import { MAX_DEPTH } from './game.js';
 import { TOWN_NAME } from './data/shops.js';
 import { idx, inside } from './mapgen.js';
+import { landmarkMarker } from './ui-landmarks.js';
 
 // Later chunks add marks to the Shaft: SHAFT_MARKERS.push((game, depth, chron) => html).
 // game is the descent in progress (or the one just ended), or null on the title screen.
 export const SHAFT_MARKERS = [];
+SHAFT_MARKERS.push(landmarkMarker); // w3-landmarks: landmarks found, by depth (src/ui-landmarks.js)
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => document.getElementById(id);

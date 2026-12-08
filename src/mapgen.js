@@ -2,6 +2,7 @@
 import { T, TILE, walkable } from './tiles.js';
 import { ROOMS, THEMES } from './data/rooms.js';
 import { placeUmbral } from './data/umbral.js';
+import { stampLandmark } from './landmarks.js';
 
 const WALK = Object.fromEntries(Object.entries(TILE).map(([k, v]) => [k, v.walk]));
 
@@ -362,6 +363,7 @@ export function generateLevel(rng, depth, maxDepth, content = {}, district = nul
       if (!connected(lv)) { lv.tiles = tiles; lv.lit = lit; }
     }
   }
+  if (lv.kind !== 'hall') stampLandmark(lv, rng, depth, district, content, { connected, inSpecial }); // w3-landmarks: one hand-drawn set piece
   placeUmbral(lv, rng, depth, maxDepth, rooms, { connected, distanceMap, inSpecial }); // w2-umbral: chasm galleries, night doors, lightless stairs
   // Every depth has a way back up, where you arrive from above.
   set(lv, lv.start.x, lv.start.y, T.UPSTAIRS);

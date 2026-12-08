@@ -749,6 +749,7 @@ export function playRun(reg, seed, opts = {}) {
   const maxTurns = opts.maxTurns ?? 60000;
   const stuckTurns = opts.stuckTurns ?? 2000;
   const g = new Game(reg);
+  g.ignoreLandmarks = true; // --- w3-landmarks: the bot never shoves, tips, pulls or sits ---
   g.newRun(seed, opts.build ?? botBuild(reg, seed, opts), { chronicle: opts.chronicle }); // w1-chronicle: --campaign carries one
   const bot = new Bot(g, opts);
   let lastTurn = -1, noTurn = 0;

@@ -38,6 +38,11 @@ export const T = {
   // Dead and relit city lamps (src/lamps.js).
   LAMP_DEAD: 29,
   LAMP_LIT: 30,
+  // Landmark props (src/landmarks.js): oil barrels, braziers, levers, a floor under a chandelier.
+  BARREL: 31,
+  BRAZIER: 32,
+  LEVER: 33,
+  CHANDELIER_FLOOR: 34,
   // The Cellarways (src/gen/cellarways.js).
   CELLAR_ARCH: 40,
   CASK: 41,
@@ -78,6 +83,10 @@ export const TILE = {
   [T.GLASS]: { name: 'glass wall', walk: false, see: true, glyph: '▒', colour: '#bfe0f0', bg: '#1a2430', desc: 'A wall of old coloured glass, thick as your hand. You can see through it. You cannot get through it.' },
   [T.LAMP_DEAD]: { name: 'dead city lamp', walk: false, see: true, glyph: 'Ψ', colour: '#5a6a7a', bg: '#1a1d22', bold: true, desc: 'An old city lamp, iron and cracked glass. It has been dark since the city went down. It would take oil, if you had any to spare.' },
   [T.LAMP_LIT]: { name: 'city lamp', walk: false, see: true, glyph: 'Ψ', colour: '#ffd27a', bg: '#3a3020', bold: true, desc: 'A city lamp, burning again. The dark keeps its distance here.' },
+  [T.BARREL]: { name: 'oil barrel', walk: false, see: true, glyph: '0', colour: '#b07a3a', bg: '#24201c', bold: true, desc: 'A barrel of lamp oil, swollen and sweating. It would go up beautifully. Walk into it to shove it along.' },
+  [T.BRAZIER]: { name: 'brazier', walk: false, see: true, glyph: 'ш', colour: '#ff9a4a', bg: '#2a1c14', bold: true, desc: 'An iron brazier of coals. Somebody keeps it fed. Knock it over and it will keep the floor fed instead.' },
+  [T.LEVER]: { name: 'lever', walk: false, see: true, glyph: '⌐', colour: '#c0c0c0', bg: '#24201c', bold: true, desc: 'An iron lever, rusted but not past it. Walk into it to pull it.' },
+  [T.CHANDELIER_FLOOR]: { name: 'floor under a chandelier', walk: true, see: true, glyph: '¥', colour: '#8a7a48', bg: '#24201c', desc: 'High above, a chandelier of black iron hangs by one tired chain. Anything thrown through it would be the last straw.' },
   [T.CELLAR_ARCH]: { name: 'cellar arch', walk: true, see: true, glyph: '∩', colour: '#8a7258', bg: '#2a221b', bold: true, desc: 'A low brick arch. Mind your head.' },
   [T.CASK]: { name: 'great cask', walk: false, see: false, glyph: 'Θ', colour: '#9a6a3a', bg: '#2a1e14', bold: true, desc: 'A great cask, long since drunk or turned to vinegar. Either way, not for you.' },
 };

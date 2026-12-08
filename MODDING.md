@@ -1546,3 +1546,153 @@ export default {
 Test it without winning by hand: make a chronicle with
 `wardenMemory: ['tinker']` and start a run with it (`newRun(seed, build, { chronicle })`),
 then `enterLevel(15)`.
+
+## Landmarks: draw a room in ASCII
+
+A landmark is a set piece you draw by hand: a little map in plain text, a legend
+that says what each character is, and (if you like) something that happens when
+the player walks into part of it. The game stamps at most one landmark on a level,
+and each landmark at most once a run. The twelve that ship are in
+`src/data/landmarks.js`; the code that stamps them and runs their props is
+`src/landmarks.js`. This lesson builds a small one from scratch.
+
+### 1. Draw it
+
+Use graph paper, or just a text editor in a monospace font. Every row must be the
+same width. Keep it between 7 and 15 wide and 5 to 11 tall, so it fits on most
+levels. Put walls round the outside and leave at least one way in on the edge:
+a door `+` or a floor `.`.
+
+```
+#########
+#ш.....ш#
+#...a...#
++.......+
+#0.....0#
+####+####
+```
+
+These characters mean the same thing on every map, so you never need to put them
+in your legend:
+
+| char | tile | char | tile |
+|---|---|---|---|
+| `#` | rock wall | `.` | floor |
+| `+` | door | `~` | shallow water |
+| `≈` | canal (swim) | `=` | bridge |
+| `_` | quay | `▒` | glass (see through, can't cross) |
+| `:` | rubble | `I` | pillar |
+| `"` | glowcap fungus | `*` | floor lit by moss |
+| `0` | oil barrel | `ш` | brazier (light 3) |
+| `⌐` | lever | `¥` | floor under a chandelier |
+| `Θ` | great cask | `░` | chasm (a drop to the next depth) |
+| space | leave whatever was there | | |
+
+The props behave on their own: walk into a **barrel** to shove it one tile; any
+fire next to it (a fire potion, a burning monster, burning oil) blows it up
+(radius 2, 3d6, and its neighbours catch a turn later). Walk into a **brazier**
+twice and it tips over the way you pushed, spilling burning coals in a line of 3.
+Anything thrown, shot or zapped across a **chandelier** floor brings the
+chandelier down: 4d6 to everything in the 3x3 below, and rubble.
+
+### 2. Give it a legend
+
+Any other character needs a legend entry. The simplest entry is a tile name (a key
+of `T` in `src/tiles.js`): `{ a: 'ALTAR' }`. The long form is an object:
+
+| field | what it does |
+|---|---|
+| `tile` | the tile name (default: the standard tile for that char, else floor) |
+| `prop` | a prop drawn on top, with its own name and words: an id from the def's own `props`, or from `PROPS` in `src/data/landmarks.js` |
+| `monster` | a monster id to put here when the level is first entered; `asleep: false` to wake it |
+| `item` | an item id to leave here |
+| `lit` | `true`: moss light on this cell |
+| `zone` | a name; the cells are collected in `lm.zones[name]` for your handlers |
+| `lair` | `true`: where a unique on this level goes to live (`game.lmLair(lm, id)`) |
+| `light` | a light radius for this cell (the kiln's mouth glows) |
+
+### 3. Add an interact
+
+`interact` maps a character to a function `(game, x, y, lm) => boolean`. It runs
+when the player walks into that cell (if it is a wall-like tile) or presses `g`
+next to it or on it. Return `true` if it took the player's turn. `lm` is the
+level's record of your landmark: keep your own state in `lm.state`, which is
+saved with the level. `tick(game, lm)` runs every turn you are on the level,
+and `arrive(game, lm)` once, the first time the level is entered.
+
+### A complete example
+
+```js
+// mods/shrine-of-small-hours.js
+export default {
+  name: 'shrine-of-small-hours',
+  setup(api) {
+    api.addLandmark({
+      id: 'small_hours', name: 'The Shrine of Small Hours', district: 'chandlers', chance: 0.5,
+      map: [
+        '#########',
+        '#ш.....ш#',
+        '#...a...#',
+        '+.......+',
+        '#0.....0#',
+        '####+####',
+      ],
+      legend: { a: { tile: 'PILLAR', prop: 'handbell' } },
+      // Props of your own: what is drawn on the cell, and what the tooltip says.
+      props: {
+        handbell: { glyph: 'δ', colour: '#ffe2a0', name: 'hand bell',
+          desc: 'A little brass bell on a plinth. Walk into it and it will ring, once.' },
+      },
+      found: 'A tiny shrine, braziers lit, a hand bell on a plinth. Somebody still comes here.',
+      interact: {
+        a(game, x, y, lm) {
+          if (lm.state.rung) { game.msg('The bell has said what it had to say.', 'dim'); return false; }
+          lm.state.rung = true;
+          game.heal(game.player, 10);
+          game.msg('You ring the little bell. Your aches go quiet.', 'good');
+          game.callout?.(x, y, 'DING', '#ffe2a0', 1);
+          return true;
+        },
+      },
+    });
+  },
+};
+```
+
+Add it to `mods/index.js` and it can turn up on any level of the Chandlers' Ward.
+
+### 4. Test it
+
+Run the landmark kit with your mod:
+
+```
+node tools/landmark-kit.mjs mods/shrine-of-small-hours.js --only small_hours
+```
+
+It lists any problems with your def (a ragged row, a character with no legend
+entry, an interact for a character that is not on the map, no way in), then tries
+your landmark on 50 levels of its district and prints how it came out on the first
+one. If it finds a home on fewer than about 15 of 50, make it smaller.
+
+For a proper test, `landmarkArena(reg, id)` from the kit builds a game with your
+landmark stamped in an open hall and the player standing in it, so you can walk
+into things and check what happened (see `tools/test-landmarks.mjs`):
+
+```js
+import { landmarkArena } from './landmark-kit.mjs';
+const g = landmarkArena(reg, 'small_hours');
+const lm = g.level.landmark;
+g.player.x = lm.x + 4; g.player.y = lm.y + 3; g.player.hp = 1; g.afterMove();
+g.move(0, -1);                       // walk into the bell
+assert.ok(g.player.hp >= 11);
+```
+
+`checkLandmark(def)` (from `src/landmarks.js`) returns the same list of problems
+the kit prints, as an array of sentences: `[]` means it is fine.
+
+Events and filters it uses: `newRun`, `leaveLevel`, `levelStart` and `turn`
+events; the `interact`, `lightSources` and `bump` filters. `bump` (value `false`,
+then `x, y`) runs when the player walks into a cell, after doors and before the
+wall check: return `true` if your thing used the turn, so anything you add can be
+shoved, rung or kicked the same way. The pack is
+`src/packs/landmarks.js`.
