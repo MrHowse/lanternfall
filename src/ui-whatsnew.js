@@ -1,0 +1,119 @@
+// "Lanternfall has changed." A one-page card for people who played before the
+// big update: eight short lines on what is new, then a guided descent or
+// straight back to the title. It shows once, the first time the title screen
+// comes up after the update (a flag in the meta store), and only for someone
+// with descents behind them; after that the title screen has a "What's new"
+// button. Installed into the UI class with one line at the bottom of src/ui.js.
+//
+// The lines are plain data. Each may say what it needs (`needs`: a test on the
+// game's code), so a line about a system that isn't in this build is skipped and
+// the next one down the list takes its place. The card shows the first eight
+// that are available. A mod can push its own: WHATS_NEW.push({ id, title, text }).
+import { Game } from './game.js';
+import { T } from './tiles.js';
+import { META_KEY } from './audio.js';
+
+// Bump this when the card says something new: everyone sees it once more.
+export const WHATS_NEW_ID = 'city-of-light-1';
+export const WHATS_NEW_SHOWN = 8;
+
+const has = (name) => typeof Game.prototype[name] === 'function';
+const hasLike = (re) => Object.getOwnPropertyNames(Game.prototype).some((k) => re.test(k));
+
+export const WHATS_NEW = [
+  { id: 'dial', title: 'Your lantern is a dial.', text: 'Shuttered, Wick, Open, Blaze (<kbd>[</kbd> <kbd>]</kbd>). Brighter shows you more, and shows you to more. Set it down (<kbd>d</kbd>) and it turns into bait.' },
+  { id: 'umbral', title: 'Some of the city only exists in the dark.', text: 'Shutter the lantern, knock on it (<kbd>q</kbd>) to hear the shape of things, and cross bridges your own light would unmake.', needs: () => T.UMBRAL_BRIDGE != null },
+  { id: 'districts', title: 'Six districts, always in the same order.', text: 'Cellars, chandleries, canals, forges, a glass cathedral, roots. Each has its own streets, monsters and noises, and every depth a name from your seed.' },
+  { id: 'tells', title: 'Big blows are wound up in plain sight.', text: 'The floor about to be hit is hatched in the monster’s colour. Step out of it. Hit hard enough first and it staggers.', needs: () => has('tellHold') },
+  { id: 'chronicle', title: 'The city remembers you.', text: 'Every descent is a night (<kbd>;</kbd>). Your flame is lit from the last delver to fall and remembers how they went, and their lantern burns on where they dropped it.' },
+  { id: 'lamps', title: 'Dead lamps can be lit again.', text: 'Spend your oil on the city’s old lamps. A lit one is somewhere to rest, and every one you light leaves the Warden a little weaker.', needs: () => T.LAMP_DEAD != null },
+  { id: 'fire', title: 'Oil burns.', text: 'Spill it, light it, and stand well back. So does most of the Chandlers’ Ward.', needs: () => T.BARREL != null || has('spillOil') },
+  { id: 'dawn', title: 'Carry it home.', text: 'Lift the Dawnstone and you can take the long way back, up the road you lit. Optional. Not short.', needs: () => hasLike(/dawnRoad|roadHome/i) },
+  // Taken when one of the above isn't in this build.
+  { id: 'photic', title: 'Monsters have opinions about your light.', text: 'Moths circle it, shy things wait outside it, light-eaters drink it, and blind hounds could not care less.', needs: () => has('photicAct') },
+  { id: 'water', title: 'Bellwater has flooded.', text: 'Swim the canals, slowly and shuttered; most things hunting you can’t follow. The Glass Nave lets you look, not pass.', needs: () => has('inCanal') },
+  { id: 'lore', title: 'What you learn the hard way, you keep.', text: 'Tells, temperaments and tricks go into the Lore of Ruin (<kbd>c</kbd>, then <kbd>→</kbd>), from one night to the next.' },
+];
+
+// The lines the card shows in this build (pure; tested in tools/test-whatsnew.mjs).
+export function whatsNewLines(list = WHATS_NEW, n = WHATS_NEW_SHOWN) {
+  const out = [];
+  for (const b of list) {
+    let ok = true;
+    try { ok = !b.needs || !!b.needs(); } catch { ok = false; }
+    if (ok) out.push(b);
+    if (out.length >= n) break;
+  }
+  return out;
+}
+
+// Should the card come up on its own? Once per WHATS_NEW_ID, and only for
+// someone who has played before (a brand-new player has nothing to compare with).
+export function shouldShowWhatsNew(meta, runsPlayed) {
+  if (!meta || meta.whatsNew === WHATS_NEW_ID) return false;
+  return runsPlayed > 0 || !!meta.build;
+}
+
+const CSS = `
+#sheet.whatsnew{width:min(720px,100%)}
+#sheet.whatsnew h2{margin-bottom:2px}
+#sheet.whatsnew .lede{color:var(--dim);margin:0 0 12px}
+.wn-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}
+.wn-list li{padding:9px 12px 10px 34px;position:relative;border-radius:9px;background:#ffffff07;border:1px solid #ffffff10;line-height:1.35}
+.wn-list li::before{content:'¤';position:absolute;left:12px;top:8px;color:var(--amber);font:700 15px var(--glyph);opacity:.85}
+.wn-list b{display:block;color:#f3ead8;margin-bottom:2px}
+.wn-list span{color:#cfc8ba;font-size:15px}
+@media (max-width:640px){.wn-list{grid-template-columns:1fr}}`;
+
+export function installWhatsNewUi(UI) {
+  const P = UI.prototype;
+
+  P.showWhatsNew = function (back) {
+    const done = back || (() => this.showTitle());
+    if (!document.getElementById('whatsnew-css')) {
+      const st = document.createElement('style');
+      st.id = 'whatsnew-css'; st.textContent = CSS;
+      document.head.appendChild(st);
+    }
+    this.meta.whatsNew = WHATS_NEW_ID;
+    this.persist(META_KEY, this.meta);
+    const guided = typeof this.startGuided === 'function';
+    const lines = whatsNewLines();
+    this.openModal(`
+      <h2>Lanternfall has changed.</h2>
+      <p class="lede">The city is the same city. It just pays more attention to you now.</p>
+      <ul class="wn-list">${lines.map((b) => `<li><b>${b.title}</b><span>${b.text}</span></li>`).join('')}</ul>
+      <div class="btns">
+        <button class="btn main" id="wn-show">${guided ? 'Show me (guided descent)' : 'Show me (how to play)'}</button>
+        <button class="btn" id="wn-play"><kbd>Esc</kbd> Just play</button>
+      </div>`,
+    (e) => { if (e.key === 'Escape') { e.preventDefault(); done(); } }, true);
+    document.getElementById('sheet').classList.add('whatsnew');
+    this.onModalClose = null;
+    document.getElementById('wn-show').onclick = () => (guided ? this.startGuided() : this.showHelp(() => this.showTitle()));
+    document.getElementById('wn-play').onclick = done;
+  };
+
+  const showTitle = P.showTitle;
+  P.showTitle = function (...a) {
+    const live = !!(this.game && !this.game.s.over);
+    // The first title screen after the update: the card instead (once).
+    if (!live && !this._whatsNewChecked) {
+      this._whatsNewChecked = true;
+      let runs = 0;
+      try { runs = this.chronicle?.().records?.length || 0; } catch { runs = 0; }
+      if (shouldShowWhatsNew(this.meta, runs)) { this.showWhatsNew(); return; }
+      if (this.meta && this.meta.whatsNew !== WHATS_NEW_ID) { this.meta.whatsNew = WHATS_NEW_ID; this.persist(META_KEY, this.meta); }
+    }
+    const r = showTitle.apply(this, a);
+    const btns = document.querySelector('#sheet .btns');
+    if (btns && !document.getElementById('t-whatsnew')) {
+      const b = document.createElement('button');
+      b.className = 'btn'; b.id = 't-whatsnew'; b.textContent = 'What’s new';
+      b.title = 'What changed in the big update';
+      b.onclick = () => this.showWhatsNew(() => this.showTitle());
+      btns.appendChild(b);
+    }
+    return r;
+  };
+}

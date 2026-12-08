@@ -20,6 +20,8 @@ import { installUmbralUi } from './ui-umbral.js';
 import { installLoreUi, mergeLog } from './ui-lore.js';
 import { installWaterglassUi } from './ui-waterglass.js';
 import { Audio as Sfx, installSoundUi } from './audio.js';
+import { installPaceUi } from './ui-pace.js';
+import { installWhatsNewUi } from './ui-whatsnew.js';
 
 const SAVE_KEY = 'lanternfall.save.v1';
 const META_KEY = 'lanternfall.meta.v1';
@@ -310,7 +312,7 @@ export class UI {
         this.stopAuto();
         return;
       }
-      this.auto.timer = setTimeout(tick, this.r.reduced ? 10 : 45);
+      this.auto.timer = setTimeout(tick, this.autoDelay ? this.autoDelay() : this.r.reduced ? 10 : 45); // pace: src/ui-pace.js
     };
     tick();
   }
@@ -521,7 +523,8 @@ export class UI {
     // aim; anything else puts it away and does that instead (see command()).
     if (e.altKey || e.repeat && !['+', '=', '-'].includes(e.key)) return;
     const act = KEYMAP[e.key];
-    if (act) this.command(act);
+    // Keys that would act (wait, explore, pick up...) only put the aim away; looking keys keep it.
+    if (act) { if (['help', 'sound', 'zoomin', 'zoomout', 'char'].includes(act)) this.command(act); else this.endTarget(); }
   }
 
   fire() {
@@ -1436,3 +1439,7 @@ installUmbralUi(UI);
 installLoreUi(UI);
 // The swimming note in the side panel (src/ui-waterglass.js).
 installWaterglassUi(UI);
+// Auto-explore pace and the Ctrl+Shift+P performance meter (src/ui-pace.js).
+installPaceUi(UI);
+// The "Lanternfall has changed" card and the title screen's What's new button (src/ui-whatsnew.js).
+installWhatsNewUi(UI);

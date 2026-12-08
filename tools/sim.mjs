@@ -911,7 +911,7 @@ if (isMain) {
   const prefix = opt('--seed-prefix', 'sim');
   const exact = opt('--seed', null);
   // --- w5-polish: --compare, --tune and --json ---
-  if (flag('--compare')) { const i = args.indexOf('--compare'); console.log(compareResults(JSON.parse(readFileSync(args[i + 1], 'utf8')), JSON.parse(readFileSync(args[i + 2], 'utf8')), args[i + 1], args[i + 2])); process.exit(0); }
+  if (flag('--compare')) { const i = args.indexOf('--compare'); console.log(compareResults(JSON.parse(readFileSync(args[i + 1], 'utf8')), JSON.parse(readFileSync(args[i + 2], 'utf8')), args[i + 1].split('/').pop(), args[i + 2].split('/').pop())); process.exit(0); }
   const tunes = args.flatMap((a, i) => (a === '--tune' ? [args[i + 1]] : []));
   const tuned = [], later = [];
   for (const t of tunes) { try { if (/^(wanderEvery|oilBurnMult)=/.test(t)) later.push(t); else tuned.push(applyTune(t)); } catch (e) { console.error(e.message); process.exit(2); } }

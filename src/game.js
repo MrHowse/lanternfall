@@ -1565,7 +1565,8 @@ export class Game {
   splash(x, y, r, fn, colour = '#9ad') {
     this.fx.push({ t: 'splash', x, y, r, colour });
     const reaches = (a) => dist(a.x, a.y, x, y) <= r && this.blastReaches(x, y, a.x, a.y);
-    const hit = this.s.monsters.filter((m) => m.hp > 0 && reaches(m));
+    // Townsfolk step out of the way of a splash (they never fight, and a throw at a rat beside one shouldn't scald them).
+    const hit = this.s.monsters.filter((m) => m.hp > 0 && !this.mdef(m).townsfolk && reaches(m));
     if (reaches(this.player)) hit.push(this.player);
     for (const m of hit) fn(m);
   }
