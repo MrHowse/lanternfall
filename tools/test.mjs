@@ -748,5 +748,137 @@ test('wands: a mod can add a wand with its own zap', () => {
   assert.equal(g.itemName(w), 'wand of frost (1)');
 });
 
+test('blasts: walls shield creatures; fire kills are credited; your own blast can kill you', () => {
+  const g = arena('blast-walls');
+  const p = g.player, lv = g.level;
+  // A wall two tiles east, with a rat behind it and one in the open.
+  for (let y = 1; y < lv.h - 1; y++) lv.tiles[idx(lv, p.x + 3, y)] = T.WALL;
+  const behind = g.spawn('rat', p.x + 4, p.y, {}), open = g.spawn('rat', p.x + 2, p.y + 2, {});
+  g.afterMove();
+  const hit = [];
+  g.splash(p.x + 2, p.y, 2, (a) => hit.push(a));
+  assert.ok(hit.includes(open) && !hit.includes(behind), 'a radius-2 blast stops at the wall');
+  assert.ok(hit.includes(p), 'and reaches you in the open');
+  // A thrown fire potion kills a rat: the kill and its xp are yours.
+  const q = arena('blast-credit'), pq = q.player;
+  const rat = q.spawn('rat', pq.x + 3, pq.y, { asleep: true });
+  const pot = q.makeItem('p_fire'); pq.inv.push(pot);
+  q.throwItem(pot.id, rat.x, rat.y);
+  assert.ok(rat.hp <= 0 && q.s.stats.kills.rat === 1 && pq.xp >= 1, 'fire kill credited');
+  // Throwing it at something right next to you burns you too, and can end the run.
+  const r = arena('blast-self'), pr = r.player;
+  r.spawn('rat', pr.x + 1, pr.y, {});
+  const pot2 = r.makeItem('p_fire'); pr.inv.push(pot2); pr.hp = 1;
+  r.throwItem(pot2.id, pr.x + 1, pr.y);
+  assert.ok(r.s.over && !r.s.won && r.s.deathBy === 'flames');
+});
+
+test('statuses: haste and slow cancel out; a slumber potion puts monsters to sleep', () => {
+  const g = arena('status');
+  const p = g.player;
+  g.addStatus(p, 'haste', 10); g.addStatus(p, 'slow', 10);
+  assert.equal(g.speedOf(p), p.speed);
+  const m = g.spawn('goblin', p.x + 3, p.y, { hunting: true });
+  g.addStatus(m, 'slow', 10);
+  assert.equal(g.speedOf(m), g.mdef(m).speed / 2);
+  g.addStatus(m, 'haste', 10);
+  assert.equal(g.speedOf(m), g.mdef(m).speed);
+  const pot = g.makeItem('p_sleep'); p.inv.push(pot);
+  g.throwItem(pot.id, m.x, m.y);
+  assert.ok(m.asleep, 'goblin asleep');
+  assert.equal(g.hitChance(p, m), 1, 'sleepers are always hit');
+  // Statuses tick down and end.
+  for (let i = 0; i < 12; i++) g.wait();
+  assert.ok(!p.status.haste && !p.status.slow);
+});
+
+test('save/load in odd states: pending perks, mid-rest, after a fall', () => {
+  // Several level-ups queued: all of them survive a save and can be taken.
+  const g = arena('odd-perks');
+  g.gainXp(xpNeed(4));
+  assert.ok(g.s.perkQueue >= 3 && g.s.pendingPerks);
+  assert.equal(g.wait(), false, 'no turns while a perk is pending');
+  const g2 = new Game(reg, JSON.parse(JSON.stringify(g.toJSON())));
+  let n = 0;
+  while (g2.s.pendingPerks && n < 10) { assert.ok(g2.choosePerk(0)); n++; }
+  assert.equal(n, g.s.perkQueue);
+  assert.equal(g2.s.perkQueue, 0);
+  assert.ok(g2.wait(), 'turns resume');
+  // Resting shutters the lantern; a game saved mid-rest gets it back on endRest().
+  const h = arena('odd-rest');
+  h.player.hp = 5;
+  assert.equal(h.restStep(), null);
+  assert.ok(!h.player.lanternOn && h.player.restDim);
+  const h2 = new Game(reg, JSON.parse(JSON.stringify(h.toJSON())));
+  h2.endRest();
+  assert.ok(h2.player.lanternOn && !h2.player.restDim, 'lantern open again after loading');
+  // Falling through a cracked floor, then saving: the new level round-trips.
+  const f = sandbox('odd-fall');
+  f.level.traps.push({ x: f.player.x + 1, y: f.player.y, kind: 'collapse', found: false });
+  f.s.depth = 3; f.afterMove();
+  f.move(1, 0); f.move(1, 0);
+  assert.equal(f.s.depth, 4);
+  const snap = JSON.stringify(f.toJSON());
+  const f2 = new Game(reg, JSON.parse(snap));
+  assert.equal(JSON.stringify(f2.toJSON()), snap);
+  for (let i = 0; i < 50; i++) { f.wait(); f2.wait(); }
+  assert.equal(JSON.stringify(f2.toJSON()), JSON.stringify(f.toJSON()), 'same future after loading');
+});
+
+test('pack: full packs still stack; explore comes back for items once there is room', () => {
+  const g = arena('pack-full');
+  const p = g.player;
+  while (p.inv.length < INV_MAX) p.inv.push(g.makeItem('dagger'));
+  const heal = p.inv.find((x) => x.type === 'p_heal').qty;
+  g.s.items.push(g.makeItem('w_sparks', { x: p.x + 1, y: p.y }), g.makeItem('p_heal', { x: p.x + 1, y: p.y }));
+  g.move(1, 0);
+  assert.equal(p.inv.find((x) => x.type === 'p_heal').qty, heal + 1, 'potion stacked into a full pack');
+  assert.deepEqual(g.s.items.map((i) => i.type), ['w_sparks'], 'wand left behind');
+  g.move(-1, 0);
+  assert.match(g.exploreStep(), /^(Explored|Nothing left)/, 'explore ignores it while the pack is full');
+  g.drop(p.inv.find((x) => x.type === 'dagger' && !g.isEquipped(x)).id);
+  for (let i = 0; i < 3 && !p.inv.some((x) => x.type === 'w_sparks'); i++) g.exploreStep();
+  assert.ok(p.inv.some((x) => x.type === 'w_sparks'), 'explore went back for the wand');
+  // Starting kits stack their potions too.
+  for (let s = 0; s < 30; s++) {
+    const k = new Game(reg).newRun('kit-stack-' + s, 'alchemist');
+    const types = k.player.inv.map((x) => x.type);
+    assert.equal(new Set(types).size, types.length, `no split stacks: ${types}`);
+  }
+});
+
+test('throwing: the last of an equipped item is unequipped; stacks keep the rest', () => {
+  const g = arena('throw-equip');
+  const p = g.player, d = g.equipped('weapon');
+  const rat = g.spawn('rat', p.x + 3, p.y, { asleep: true });
+  assert.ok(g.throwItem(d.id, rat.x, rat.y));
+  assert.equal(p.equip.weapon, null, 'dagger no longer wielded');
+  assert.ok(!p.inv.includes(d) && g.s.items.some((it) => it.type === 'dagger'), 'dagger on the floor');
+  checkInvariants(g);
+  const oil = p.inv.find((x) => x.type === 'oil'); oil.qty = 3;
+  g.throwItem(oil.id, p.x + 4, p.y + 4);
+  assert.equal(oil.qty, 2);
+  assert.ok(p.inv.includes(oil));
+});
+
+test('the Dawnstone wins the run even with a full pack', () => {
+  const g = arena('win-full');
+  const p = g.player;
+  while (p.inv.length < INV_MAX) p.inv.push(g.makeItem('dagger'));
+  g.s.items.push(g.makeItem('dawnstone', { x: p.x + 1, y: p.y }));
+  g.move(1, 0);
+  assert.ok(g.s.won && g.s.over);
+  assert.ok(g.summary().score >= 3000);
+  assert.equal(g.move(1, 0), false, 'no moves after the end');
+});
+
+test('a cold altar says so once', () => {
+  const g = arena('cold-altar');
+  g.level.tiles[idx(g.level, g.player.x, g.player.y)] = T.ALTAR_USED;
+  const n = g.s.log.length;
+  assert.equal(g.pickup(), false);
+  assert.deepEqual(g.s.log.slice(n).map((l) => l.text), ['The altar is cold. It has nothing more to give.']);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

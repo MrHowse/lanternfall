@@ -74,7 +74,14 @@ export class Game {
         bonus: { dmg: 0, acc: 0, dodge: 0, ac: 0, light: 0, oilSave: 0, regen: 0, onKill: 0, fury: 0, stealth: 0, crit: 0, potion: 0 },
       },
     };
-    const give = (type, extra = {}) => { const it = this.makeItem(type, extra); this.player.inv.push(it); return it; };
+    // Starting items stack like picked-up ones (two random potions of the same kind share a slot).
+    const give = (type, extra = {}) => {
+      const it = this.makeItem(type, extra), inv = this.player.inv;
+      const same = ['potion', 'scroll', 'oil'].includes(this.idef(it).kind) && inv.find((x) => x.type === type);
+      if (same) { same.qty += it.qty; return same; }
+      inv.push(it);
+      return it;
+    };
     this.s.known.p_heal = true;
     const kits = this.reg.kits || [];
     const kit = kits.find((k) => k.id === kitId) || kits[0];
@@ -887,7 +894,7 @@ export class Game {
       }
       if (!this.addToInventory(it)) {
         if (!this.s.ignore[it.id]) this.msg(`You see ${this.aName(it)} here, but your pack is full.`, 'warn');
-        this.s.ignore[it.id] = true;
+        this.s.ignore[it.id] = 'full'; // explore comes back for it once there is room
         continue;
       }
       this.s.items.splice(this.s.items.indexOf(it), 1);
@@ -913,7 +920,11 @@ export class Game {
   pickup() {
     const here = this.itemsAt(this.player.x, this.player.y);
     if (!here.length && this.interact()) return true;
-    if (!here.length) { this.msg('There is nothing here.', 'dim'); return false; }
+    if (!here.length) {
+      // (interact() has already said the altar is cold.)
+      if (tileAt(this.level, this.player.x, this.player.y) !== T.ALTAR_USED) this.msg('There is nothing here.', 'dim');
+      return false;
+    }
     for (const it of here) delete this.s.ignore[it.id];
     return this.act(() => { this.autoPickup(); return true; });
   }
@@ -1145,11 +1156,21 @@ export class Game {
     return ws.length;
   }
 
+  // Everything within r of (x, y) that the blast can reach: walls and closed
+  // doors between the centre and a creature shield it.
   splash(x, y, r, fn, colour = '#9ad') {
     this.fx.push({ t: 'splash', x, y, r, colour });
-    const hit = this.s.monsters.filter((m) => m.hp > 0 && dist(m.x, m.y, x, y) <= r);
-    if (dist(this.player.x, this.player.y, x, y) <= r) hit.push(this.player);
+    const reaches = (a) => dist(a.x, a.y, x, y) <= r && this.blastReaches(x, y, a.x, a.y);
+    const hit = this.s.monsters.filter((m) => m.hp > 0 && reaches(m));
+    if (reaches(this.player)) hit.push(this.player);
     for (const m of hit) fn(m);
+  }
+  blastReaches(x, y, tx, ty) {
+    for (const [lx, ly] of line(x, y, tx, ty)) {
+      if (lx === tx && ly === ty) return true;
+      if (!transparent(tileAt(this.level, lx, ly))) return false;
+    }
+    return true;
   }
 
   descend() {
@@ -1312,7 +1333,7 @@ export class Game {
       if (!inside && !this.vis[idx(lv, cx, cy)]) continue;
       r.found = true;
       const def = this.reg.room[r.id];
-      if (def?.found) this.msg(def.found, 'story');
+      if (def?.found) { this.msg(def.found, 'story'); this.interrupt = 'room'; }
     }
   }
 
@@ -1378,7 +1399,8 @@ export class Game {
     if (this.dangers().length) return 'Not with enemies in sight.';
     const lv = this.level;
     const wanted = new Set();
-    for (const it of this.s.items) if (!this.s.ignore[it.id]) wanted.add(idx(lv, it.x, it.y));
+    const room = this.player.inv.length < INV_MAX;
+    for (const it of this.s.items) if (!this.s.ignore[it.id] || (room && this.s.ignore[it.id] === 'full')) wanted.add(idx(lv, it.x, it.y));
     const frontier = (x, y, i) => {
       if (wanted.has(i)) return true;
       for (const [dx, dy] of N8) {
