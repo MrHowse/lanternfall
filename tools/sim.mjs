@@ -1,0 +1,474 @@
+#!/usr/bin/env node
+// Headless bot + Monte Carlo runner for Lanternfall.
+//
+//   node tools/sim.mjs [runs] [--seed-prefix x] [--verbose] [--no-mods] [--max-turns N]
+//                     [--seed exact-seed] [--trace] [--strict]
+//
+// --strict makes the bot use only the engine's pathing (exploreStep, travelStep,
+// pathTo) instead of its own monster-ignoring search, to catch places where a
+// player using auto-explore would be stuck.
+//
+// The bot plays through the public Game API only (the same calls the UI makes),
+// so anything it gets stuck on is something a player could get stuck on too.
+// It prints win rate, depth distribution, causes of death, oil trouble, and a
+// list of "stuck" runs (no progress for a long time) with seed and depth, which
+// are almost always engine or map bugs worth looking at.
+import { Game, buildRegistry, MAX_DEPTH, INV_MAX } from '../src/game.js';
+import { MONSTERS } from '../src/data/monsters.js';
+import { ITEMS, OIL_FLASK } from '../src/data/items.js';
+import { PERKS } from '../src/data/perks.js';
+import { T } from '../src/tiles.js';
+import { idx } from '../src/mapgen.js';
+import mods from '../mods/index.js';
+
+export function makeRegistry(useMods = true) {
+  return buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS }, useMods ? mods : []);
+}
+
+const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+const avgDice = (d) => {
+  if (typeof d === 'number') return d;
+  const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(d);
+  return m ? (Number(m[1]) * (Number(m[2]) + 1)) / 2 + Number(m[3] || 0) : 0;
+};
+
+const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'nimble', 'crit', 'lamp', 'blood', 'alch', 'fury', 'quiet'];
+const CHARM_PRIORITY = ['ring_might', 'ring_regen', 'ring_ward', 'ring_shadow', 'lucky_coin', 'ring_light'];
+const DANGEROUS = new Set(['ogre', 'knight', 'golem', 'drake', 'warden', 'shambler', 'mimic', 'adder', 'priest', 'shade']);
+
+// ---------------------------------------------------------------------------
+export class Bot {
+  constructor(game, opts = {}) {
+    this.g = game;
+    this.verbose = !!opts.verbose;
+    this.trace = !!opts.trace;
+    // strict: only use the engine's own pathing (exploreStep/travelStep/pathTo), as a player would.
+    this.strict = !!opts.strict;
+    this.resting = false;
+    this.notes = { oilOut: 0, oilOutTurns: 0, mapsRead: 0, thrown: 0, quaffedUnknown: 0, readUnknown: 0, rests: 0, fled: 0, forcedExplore: 0 };
+    this.lastReason = '';
+    this.chase = 0; this.calm = 0;
+    this.mapped = -1;
+  }
+
+  log(...a) { if (this.trace) console.log(`[t${this.g.s.turn} d${this.g.s.depth} hp${this.g.player.hp}/${this.g.player.maxHp} oil${Math.round(this.g.player.oil)}]`, ...a); }
+
+  inv(type) { return this.g.player.inv.find((it) => it.type === type); }
+  knownInv(type) { const it = this.inv(type); return it && this.g.isKnown(it) ? it : null; }
+  countOil() { const it = this.inv('oil'); return it ? it.qty : 0; }
+
+  // One decision. Returns false when the game is over.
+  step() {
+    const g = this.g, p = g.player;
+    if (g.s.over) return false;
+    if (g.s.pendingPerks) { this.pickPerk(); return true; }
+    g.interrupt = null;
+    if (p.oil <= 0) this.notes.oilOutTurns++;
+
+    // On the last level, the Dawnstone is the only thing that matters once it is on the floor.
+    if (g.s.depth >= MAX_DEPTH && g.s.items.some((it) => it.type === 'dawnstone') && p.hp > p.maxHp * 0.3) {
+      if (this.bossLevel()) return true;
+    }
+    // Hurt by something we can't see (often while resting in the dark): light up, heal if needed.
+    if (g.s.hurtTurn >= g.s.turn - 1) {
+      if (this.resting) { g.endRest(); this.resting = false; }
+      if (!p.lanternOn && p.oil > 0) g.toggleLantern();
+      if (p.hp < p.maxHp * 0.35) { const h = this.knownInv('p_heal'); if (h) return g.useItem(h.id); }
+    }
+    const threats = g.dangers();
+    // Something we can't catch (kiting, fleeing): after a while, stop chasing and get on with it.
+    const adj = threats.some((m) => cheb(m.x, m.y, p.x, p.y) <= 1);
+    if (threats.length && !adj) { this.chase = (this.chase || 0) + 1; this.calm = 0; }
+    else if (adj || ++this.calm > 20) this.chase = 0;
+    if (threats.length && this.chase > 30 && p.hp > p.maxHp * 0.5) {
+      if (this.chase > 80) this.chase = 0;
+      this.notes.gaveUpChase = (this.notes.gaveUpChase || 0) + 1;
+      return this.explore(true);
+    }
+    if (threats.length) {
+      if (this.resting) { g.endRest(); this.resting = false; }
+      return this.fight(threats);
+    }
+    if (this.resting) {
+      const r = g.restStep();
+      if (r !== null) { g.endRest(); this.resting = false; this.log('rest end', r); } else return true;
+    }
+    if (this.housekeeping()) return true;
+    return this.explore();
+  }
+
+  pickPerk() {
+    const g = this.g, ids = g.s.pendingPerks;
+    let best = 0, bestR = 1e9;
+    ids.forEach((id, i) => { const r = PERK_PRIORITY.indexOf(id); const rr = r < 0 ? 50 : r; if (rr < bestR) { bestR = rr; best = i; } });
+    this.log('perk', ids[best]);
+    g.choosePerk(best);
+  }
+
+  // ---- combat ----
+  danger(m) {
+    const d = this.g.mdef(m);
+    return m.hp * avgDice(d.atk) * (d.speed / 100) + (d.ranged ? 20 : 0) + (d.boss ? 1000 : 0);
+  }
+
+  fight(threats) {
+    const g = this.g, p = g.player;
+    const near = threats.map((m) => ({ m, d: cheb(m.x, m.y, p.x, p.y) })).sort((a, b) => a.d - b.d);
+    const adjacent = near.filter((x) => x.d <= 1);
+    const hpFrac = p.hp / p.maxHp;
+    const totalDanger = threats.reduce((s, m) => s + this.danger(m), 0);
+
+    // Emergency: low health.
+    if (hpFrac < 0.35 || (p.hp < 10 && adjacent.length)) {
+      const heal = this.knownInv('p_heal');
+      if (heal) { this.log('quaff heal'); return g.useItem(heal.id); }
+      const tele = this.knownInv('s_teleport');
+      if (tele && adjacent.length) { this.log('teleport'); this.notes.fled++; return g.useItem(tele.id); }
+      const fear = this.knownInv('s_fear');
+      if (fear && adjacent.length) return g.useItem(fear.id);
+      const vig = this.knownInv('p_vigor');
+      if (vig) return g.useItem(vig.id);
+      // Gamble on an unknown potion: healing is the most common.
+      const unk = p.inv.find((it) => g.idef(it).kind === 'potion' && !g.isKnown(it));
+      if (unk) { this.notes.quaffedUnknown++; this.log('gamble potion'); return g.useItem(unk.id); }
+      const unks = p.inv.find((it) => g.idef(it).kind === 'scroll' && !g.isKnown(it));
+      if (unks && adjacent.length) { this.notes.readUnknown++; return g.useItem(unks.id); }
+    }
+
+    // Big fights: buffs and area attacks.
+    if (totalDanger > 250 || threats.length >= 3) {
+      const storm = this.knownInv('s_lightning');
+      if (storm && threats.length >= 2) return g.useItem(storm.id);
+      const haste = this.knownInv('p_haste');
+      if (haste && !p.status.haste && near[0].d <= 3) return g.useItem(haste.id);
+    }
+
+    // Throw something nasty at a dangerous monster that is not yet adjacent.
+    if (!adjacent.length || adjacent.every(({ m }) => this.danger(m) < 40)) {
+      const tgt = near.filter(({ d }) => d >= 2 && d <= 6).sort((a, b) => this.danger(b.m) - this.danger(a.m))[0];
+      if (tgt && this.throwAt(tgt.m, totalDanger)) return true;
+    }
+
+    // Melee whatever is adjacent (weakest first, so packs thin out).
+    if (adjacent.length) {
+      adjacent.sort((a, b) => a.m.hp - b.m.hp);
+      const m = adjacent[0].m;
+      return g.move(m.x - p.x, m.y - p.y);
+    }
+    // Approach the nearest threat, unless it is fleeing/out of reach: then carry on exploring.
+    // Let monsters come to us if they are hunting and close: we get the first swing.
+    const tgt = near[0].m;
+    const st = g.describeMonster(tgt).state;
+    if (st === 'hunting you' && near[0].d <= 2 && !g.mdef(tgt).ranged) return g.wait();
+    for (const { m } of near) {
+      const path = g.pathTo((x, y) => cheb(x, y, m.x, m.y) <= 1);
+      if (path && g.stepAlong(path)) return true;
+    }
+    return this.explore(true);
+  }
+
+  throwAt(m, totalDanger) {
+    const g = this.g, p = g.player;
+    const path = g.throwPath(m.x, m.y);
+    if (!path.length) return false;
+    const [lx, ly] = path[path.length - 1];
+    if (lx !== m.x || ly !== m.y) return false;
+    if (cheb(lx, ly, p.x, p.y) < 2) return false;
+    const dz = this.danger(m);
+    const big = DANGEROUS.has(m.type) || dz > 120 || totalDanger > 200;
+    const pick = [];
+    const fire = this.knownInv('p_fire'); if (fire && m.hp >= 8) pick.push(fire);
+    if (big) {
+      const sl = this.knownInv('p_sleep'); if (sl && !g.mdef(m).boss) pick.push(sl);
+      const cf = this.knownInv('p_confuse'); if (cf) pick.push(cf);
+    }
+    const oil = this.inv('oil');
+    if (oil && m.hp >= 8 && (big || dz > 60)) {
+      const spare = oil.qty >= 3 || (oil.qty >= 2 && p.oil > 600) || (p.oil > 1100 && oil.qty >= 1) || g.mdef(m).boss;
+      if (spare) pick.push(oil);
+    }
+    if (!pick.length) return false;
+    this.notes.thrown++;
+    this.log('throw', pick[0].type, 'at', m.type);
+    return g.throwItem(pick[0].id, m.x, m.y);
+  }
+
+  // ---- out of combat ----
+  housekeeping() {
+    const g = this.g, p = g.player;
+    const inv = p.inv;
+    // Equipment upgrades.
+    const wScore = (it) => { const d = g.idef(it); return (0.8 + ((d.acc || 0) + 3 * (it.ench || 0)) / 100) * (avgDice(d.dmg) + (it.ench || 0) + p.bonus.dmg); };
+    const aScore = (it) => { const d = g.idef(it); return d.ac + (it.ench || 0) + (d.dodge || 0) / 8; };
+    for (const [kind, score] of [['weapon', wScore], ['armour', aScore]]) {
+      const cur = g.equipped(kind);
+      let best = cur, bs = cur ? score(cur) : -1;
+      for (const it of inv) if (g.idef(it).kind === kind && score(it) > bs + 0.01) { best = it; bs = score(it); }
+      if (best && best !== cur) { this.log('equip', best.type); return g.toggleEquip(best.id); }
+    }
+    const charm = g.equipped('charm');
+    const crank = (it) => { const r = CHARM_PRIORITY.indexOf(it.type); return r < 0 ? 40 : r; };
+    for (const it of inv) if (g.idef(it).kind === 'charm' && (!charm || crank(it) < crank(charm))) return g.toggleEquip(it.id);
+
+    // Drop junk: unequipped gear that is worse than what we wear, known bad scrolls.
+    for (const it of inv) {
+      const d = g.idef(it);
+      if ((d.kind === 'weapon' || d.kind === 'armour' || d.kind === 'charm') && !g.isEquipped(it)) return g.drop(it.id);
+      if (d.id === 's_summon' && g.isKnown(it)) return g.drop(it.id);
+    }
+
+    // Use permanently-good consumables.
+    for (const id of ['p_vigor', 's_weapon', 's_armour']) { const it = this.knownInv(id); if (it) return g.useItem(it.id); }
+    // Read mapping on arrival on a level.
+    const map = this.knownInv('s_map');
+    if (map && this.mapped !== g.s.depth && g.s.depth < MAX_DEPTH) { this.mapped = g.s.depth; this.notes.mapsRead++; return g.useItem(map.id); }
+
+    // Heal up. Poison: drink healing if it would kill us.
+    if (p.status.poison && p.hp <= p.status.poison + 2) { const h = this.knownInv('p_heal'); if (h) return g.useItem(h.id); }
+    if (p.hp < p.maxHp * 0.7 || p.status.poison) {
+      this.resting = true; this.notes.rests++;
+      const r = g.restStep();
+      if (r !== null) { g.endRest(); this.resting = false; } else return true;
+    }
+
+    // Refuel.
+    const oil = this.inv('oil');
+    if (oil && p.oil <= p.maxOil - OIL_FLASK) { this.log('refuel'); return g.useItem(oil.id); }
+    if (!p.lanternOn && p.oil > 0) g.toggleLantern();
+
+    // Identify unknowns while safe and healthy. Keep one unknown potion as an emergency gamble
+    // only if we have no healing at all.
+    if (p.hp >= p.maxHp * 0.8) {
+      const hasHeal = !!this.knownInv('p_heal');
+      const unkP = inv.filter((it) => g.idef(it).kind === 'potion' && !g.isKnown(it));
+      if (unkP.length && (hasHeal || unkP.length > 1 || unkP[0].qty > 1)) { this.notes.quaffedUnknown++; this.log('id potion'); return g.useItem(unkP[0].id); }
+      const unkS = inv.find((it) => g.idef(it).kind === 'scroll' && !g.isKnown(it));
+      if (unkS) { this.notes.readUnknown++; this.log('id scroll'); return g.useItem(unkS.id); }
+    }
+    return false;
+  }
+
+  explore(inFight = false) {
+    const g = this.g, p = g.player, lv = g.level;
+    // Kill sleeping things that are next to us (free critical hit) unless they are terrifying.
+    for (const m of g.visibleMonsters()) {
+      if (m.asleep && cheb(m.x, m.y, p.x, p.y) <= 1 && (this.danger(m) < 300 || p.hp > p.maxHp * 0.8)) return g.move(m.x - p.x, m.y - p.y);
+    }
+    const lowOil = p.oil < 250 && !this.inv('oil');
+    const stairsKnown = lv.stairs && lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)];
+    if (!(lowOil && stairsKnown)) {
+      let r = inFight ? 'fight' : g.exploreStep();
+      if (r === null) { this.lastReason = 'explore'; return true; }
+      if (r === 'blocked' || r === 'fight' || r === 'Not with enemies in sight.') {
+        // Explore by hand, treating visible monsters as passable (we will fight what we bump into).
+        const path = this.frontierPath();
+        if (path) { this.notes.forcedExplore++; if (g.stepAlong(path)) return true; }
+      }
+      if (typeof r === 'string' && r.endsWith('blocks the way.') && this.attackBlocker()) return true;
+      this.lastReason = r;
+    }
+    if (lv.depth >= MAX_DEPTH) return this.bossLevel();
+    if (stairsKnown) {
+      if (p.x === lv.stairs.x && p.y === lv.stairs.y) {
+        if (p.hp < p.maxHp * 0.85 && !p.status.poison) { this.resting = true; const r = g.restStep(); if (r === null) return true; g.endRest(); this.resting = false; }
+        this.log('descend');
+        return g.descend();
+      }
+      const r = g.travelStep(lv.stairs.x, lv.stairs.y);
+      if (r === null) return true;
+      // Something sleeping in the way: path through it and attack.
+      if (r.endsWith('blocks the way.') && this.attackBlocker()) return true;
+      const path = this.strict ? null : this.pathIgnoringMonsters((x, y) => x === lv.stairs.x && y === lv.stairs.y);
+      if (path && g.stepAlong(path)) return true;
+      // Stairs seen from afar but no known route yet: keep exploring.
+      const fr = this.frontierPath();
+      if (fr && g.stepAlong(fr)) return true;
+      this.lastReason = 'travel:' + r;
+      return g.wait();
+    }
+    // Nothing left to explore and no stairs seen: try a map, then teleport, else wait.
+    const map = this.knownInv('s_map') || this.knownInv('s_teleport');
+    if (map) return g.useItem(map.id);
+    const path = this.frontierPath();
+    if (path && g.stepAlong(path)) return true;
+    this.lastReason = 'no-stairs:' + this.lastReason;
+    return g.wait();
+  }
+
+  // The engine said a known monster blocks the way: go and hit the nearest one.
+  attackBlocker() {
+    const g = this.g, p = g.player;
+    const m = g.blocker;
+    if (m && m.hp > 0) {
+      if (cheb(m.x, m.y, p.x, p.y) <= 1) return g.move(m.x - p.x, m.y - p.y);
+      const path = g.pathTo((x, y) => cheb(x, y, m.x, m.y) <= 1);
+      if (path && g.stepAlong(path)) return true;
+    }
+    return false;
+  }
+
+  bossLevel() {
+    const g = this.g, p = g.player;
+    const stone = g.s.items.find((it) => it.type === 'dawnstone');
+    if (stone) {
+      const path = this.pathIgnoringMonsters((x, y) => x === stone.x && y === stone.y);
+      if (path && g.stepAlong(path)) return true;
+    }
+    const w = g.s.monsters.find((m) => g.mdef(m).boss);
+    if (w) {
+      const path = this.pathIgnoringMonsters((x, y) => cheb(x, y, w.x, w.y) <= 1);
+      if (path && path.length && g.stepAlong(path)) return true;
+      if (cheb(w.x, w.y, p.x, p.y) <= 1) return g.move(w.x - p.x, w.y - p.y);
+    }
+    this.lastReason = 'boss-level';
+    return g.wait();
+  }
+
+  // BFS over seen walkable tiles that ignores monsters (we attack whatever we bump).
+  pathIgnoringMonsters(isGoal) {
+    const g = this.g, lv = g.level, p = g.player;
+    const n = lv.w * lv.h, prev = new Int32Array(n).fill(-1);
+    const start = idx(lv, p.x, p.y); prev[start] = start;
+    const q = [start];
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], x = i % lv.w, y = (i / lv.w) | 0;
+      if (i !== start && isGoal(x, y, i)) {
+        const path = [];
+        for (let c = i; c !== start; c = prev[c]) path.push([c % lv.w, (c / lv.w) | 0]);
+        return path.reverse();
+      }
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= lv.w || ny >= lv.h) continue;
+        const j = idx(lv, nx, ny);
+        const t = lv.tiles[j];
+        if (prev[j] >= 0 || !lv.seen[j] || t === T.WALL || t === T.PILLAR) continue;
+        prev[j] = i; q.push(j);
+      }
+    }
+    return null;
+  }
+
+  frontierPath() {
+    const g = this.g, lv = g.level;
+    const search = this.strict ? (goal) => g.pathTo(goal) : (goal) => this.pathIgnoringMonsters(goal);
+    return search((x, y) => {
+      if (g.s.items.some((it) => it.x === x && it.y === y && !g.s.ignore[it.id])) return true;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx >= 0 && ny >= 0 && nx < lv.w && ny < lv.h && !lv.seen[idx(lv, nx, ny)]) return true;
+      }
+      return false;
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+export function playRun(reg, seed, opts = {}) {
+  const maxTurns = opts.maxTurns ?? 60000;
+  const stuckTurns = opts.stuckTurns ?? 2000;
+  const g = new Game(reg);
+  g.newRun(seed);
+  const bot = new Bot(g, opts);
+  let lastTurn = -1, noTurn = 0;
+  let progressKey = '', progressTurn = 0;
+  const depthTurns = {};
+  let stuck = null, error = null;
+  let oilOutEver = false;
+  try {
+    for (let iter = 0; iter < maxTurns * 4; iter++) {
+      if (!bot.step()) break;
+      const s = g.s, p = g.player;
+      if (p.oil <= 0 && !oilOutEver) { oilOutEver = true; }
+      depthTurns[s.depth] = (depthTurns[s.depth] || 0) + (s.turn !== lastTurn ? 1 : 0);
+      if (s.turn === lastTurn) { if (++noTurn > 200) { stuck = { kind: 'no-op loop', reason: bot.lastReason }; break; } }
+      else noTurn = 0;
+      lastTurn = s.turn;
+      const seen = g.level.seen.reduce((a, b) => a + b, 0);
+      const key = `${s.depth}|${seen}|${p.xp}|${p.inv.length}|${p.inv.reduce((a, it) => a + it.qty, 0)}|${s.stats.gold}`;
+      if (key !== progressKey || bot.resting) { progressKey = key; progressTurn = s.turn; }
+      else if (s.turn - progressTurn > stuckTurns) { stuck = { kind: 'no progress', reason: bot.lastReason }; break; }
+      if (s.turn > maxTurns) { stuck = { kind: 'turn limit', reason: bot.lastReason }; break; }
+    }
+  } catch (e) {
+    error = e;
+  }
+  const sum = g.summary();
+  return {
+    seed, won: g.s.won, over: g.s.over, depth: g.s.depth, level: g.player.level, turn: g.s.turn,
+    deathBy: g.s.deathBy, stuck: stuck && { ...stuck, depth: g.s.depth, x: g.player.x, y: g.player.y }, error,
+    oilOut: oilOutEver, oilOutTurns: bot.notes.oilOutTurns, notes: bot.notes, depthTurns, score: sum.score, kills: sum.kills,
+    hp: g.player.hp, maxHp: g.player.maxHp,
+  };
+}
+
+function pct(n, d) { return d ? `${((100 * n) / d).toFixed(1)}%` : '-'; }
+function median(a) { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; }
+
+export function report(results) {
+  const n = results.length;
+  const wins = results.filter((r) => r.won);
+  const deaths = results.filter((r) => r.over && !r.won);
+  const stuck = results.filter((r) => r.stuck);
+  const errs = results.filter((r) => r.error);
+  const out = [];
+  out.push(`Runs: ${n}   wins: ${wins.length} (${pct(wins.length, n)})   deaths: ${deaths.length}   stuck: ${stuck.length}   errors: ${errs.length}`);
+  out.push(`Median turns: ${median(results.map((r) => r.turn))}   median depth: ${median(results.map((r) => r.depth))}   median level: ${median(results.map((r) => r.level))}`);
+  const byDepth = {};
+  for (const r of results) byDepth[r.depth] = (byDepth[r.depth] || 0) + 1;
+  out.push('Depth reached (final depth):');
+  let cum = n;
+  for (let d = 1; d <= MAX_DEPTH; d++) {
+    const c = byDepth[d] || 0;
+    out.push(`  ${String(d).padStart(2)}: ${String(c).padStart(4)} ${'#'.repeat(Math.round((50 * c) / n))}   reached ${pct(cum, n)}`);
+    cum -= c;
+  }
+  const killers = {};
+  for (const r of deaths) killers[r.deathBy] = (killers[r.deathBy] || 0) + 1;
+  out.push('Top killers: ' + Object.entries(killers).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k} ${v}`).join(', '));
+  const lv = {};
+  for (const r of results) lv[r.level] = (lv[r.level] || 0) + 1;
+  out.push('Character level at end: ' + Object.entries(lv).sort((a, b) => a[0] - b[0]).map(([k, v]) => `L${k}:${v}`).join(' '));
+  const oil = results.filter((r) => r.oilOut);
+  out.push(`Oil ran out at least once: ${oil.length} (${pct(oil.length, n)}); median turns spent dark (those runs): ${median(oil.map((r) => r.oilOutTurns))}`);
+  const tpd = {};
+  for (const r of results) for (const [d, t] of Object.entries(r.depthTurns)) (tpd[d] ||= []).push(t);
+  out.push('Median turns per depth: ' + Object.entries(tpd).sort((a, b) => a[0] - b[0]).map(([d, a]) => `${d}:${median(a)}`).join(' '));
+  const sumNotes = {};
+  for (const r of results) for (const [k, v] of Object.entries(r.notes)) sumNotes[k] = (sumNotes[k] || 0) + v;
+  out.push('Bot totals: ' + Object.entries(sumNotes).map(([k, v]) => `${k}=${v}`).join(' '));
+  if (stuck.length) {
+    out.push('STUCK runs (possible bugs):');
+    for (const r of stuck.slice(0, 20)) out.push(`  seed=${r.seed} depth=${r.stuck.depth} at ${r.stuck.x},${r.stuck.y} turn=${r.turn} ${r.stuck.kind} (last: ${r.stuck.reason})`);
+  }
+  if (errs.length) {
+    out.push('ERRORS:');
+    for (const r of errs.slice(0, 10)) out.push(`  seed=${r.seed}: ${r.error.stack.split('\n').slice(0, 3).join(' | ')}`);
+  }
+  return out.join('\n');
+}
+
+// ---------------------------------------------------------------------------
+const isMain = import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('sim.mjs');
+if (isMain) {
+  const args = process.argv.slice(2);
+  const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
+  const flag = (name) => args.includes(name);
+  const runs = Number(args.find((a, i) => /^\d+$/.test(a) && !/^--/.test(args[i - 1] || '')) || 100);
+  const prefix = opt('--seed-prefix', 'sim');
+  const exact = opt('--seed', null);
+  const reg = makeRegistry(!flag('--no-mods'));
+  const results = [];
+  const t0 = Date.now();
+  const seeds = exact ? [exact] : Array.from({ length: runs }, (_, i) => `${prefix}-${i}`);
+  for (const seed of seeds) {
+    const r = playRun(reg, seed, { verbose: flag('--verbose'), trace: flag('--trace'), maxTurns: Number(opt('--max-turns', 60000)), strict: flag('--strict') });
+    results.push(r);
+    if (flag('--verbose') || exact) {
+      console.log(`${seed}: ${r.won ? 'WON' : r.stuck ? 'STUCK ' + r.stuck.kind : r.error ? 'ERROR ' + r.error.message : 'died to ' + r.deathBy} depth ${r.depth} L${r.level} turn ${r.turn}${r.oilOut ? ' (oil ran out)' : ''}`);
+    }
+  }
+  console.log(report(results));
+  console.log(`(${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+  if (results.some((r) => r.error)) process.exitCode = 1;
+}

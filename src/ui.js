@@ -1,0 +1,693 @@
+// Browser UI: input, panels, modals, saving, sound. Talks to the Game through
+// its public commands and redraws after every one.
+import { Game, MAX_DEPTH, INV_MAX, xpNeed } from './game.js';
+import { Renderer } from './render.js';
+import { TILE, T, walkable } from './tiles.js';
+import { idx, inside, tileAt } from './mapgen.js';
+import { diceRange } from './rng.js';
+
+const SAVE_KEY = 'lanternfall.save.v1';
+const META_KEY = 'lanternfall.meta.v1';
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
+  del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
+};
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (id) => document.getElementById(id);
+const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+
+const DIRS = {
+  ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+  Home: [-1, -1], PageUp: [1, -1], End: [-1, 1], PageDown: [1, 1],
+  k: [0, -1], j: [0, 1], h: [-1, 0], l: [1, 0], y: [-1, -1], u: [1, -1], b: [-1, 1], n: [1, 1],
+  Numpad8: [0, -1], Numpad2: [0, 1], Numpad4: [-1, 0], Numpad6: [1, 0], Numpad7: [-1, -1], Numpad9: [1, -1], Numpad1: [-1, 1], Numpad3: [1, 1],
+};
+
+// ---------- sound: tiny synthesised blips ----------
+class Sfx {
+  constructor(on) { this.on = on; this.ctx = null; }
+  ensure() {
+    if (this.ctx || !this.on) return;
+    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { this.on = false; }
+  }
+  tone(freq, to, dur, type = 'square', vol = 0.06, delay = 0) {
+    const c = this.ctx; if (!c) return;
+    const t = c.currentTime + delay;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+  }
+  play(kind) {
+    if (!this.on) return;
+    this.ensure(); if (!this.ctx) return;
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    switch (kind) {
+      case 'hit': this.tone(220, 90, 0.08, 'square', 0.05); break;
+      case 'crit': this.tone(330, 80, 0.14, 'square', 0.07); break;
+      case 'hurt': this.tone(140, 50, 0.16, 'sawtooth', 0.07); break;
+      case 'miss': this.tone(500, 380, 0.04, 'sine', 0.025); break;
+      case 'pickup': this.tone(660, 990, 0.08, 'sine', 0.05); break;
+      case 'kill': this.tone(300, 60, 0.22, 'triangle', 0.07); break;
+      case 'level': [523, 659, 784, 1046].forEach((f, i) => this.tone(f, f, 0.14, 'triangle', 0.05, i * 0.08)); break;
+      case 'stairs': this.tone(300, 70, 0.6, 'sine', 0.08); break;
+      case 'shatter': this.tone(1400, 300, 0.12, 'square', 0.03); break;
+      case 'zap': this.tone(900, 120, 0.25, 'sawtooth', 0.05); break;
+      case 'door': this.tone(110, 70, 0.08, 'triangle', 0.06); break;
+      case 'death': this.tone(220, 40, 1.2, 'sawtooth', 0.08); break;
+      case 'win': [392, 523, 659, 784, 1046].forEach((f, i) => this.tone(f, f, 0.5, 'triangle', 0.05, i * 0.12)); break;
+    }
+  }
+}
+
+export class UI {
+  constructor(reg) {
+    this.reg = reg;
+    this.meta = store.get(META_KEY, { runs: [], sound: true, zoom: 26 });
+    this.sfx = new Sfx(this.meta.sound !== false);
+    this.r = new Renderer($('map'));
+    this.r.zoom = this.meta.zoom || 26;
+    this.game = null;
+    this.auto = null;
+    this.targeting = null;
+    this.modalKey = null;
+    this.actions = 0;
+    this.bind();
+    const loop = () => { this.r.frame(); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+
+  boot(save) {
+    const s = save || store.get(SAVE_KEY, null);
+    if (s && !s.over) {
+      try { this.setGame(new Game(this.reg, s)); this.game.msg('Welcome back. Your descent continues.', 'story'); this.after(); return; }
+      catch (e) { console.warn('Could not load save', e); store.del(SAVE_KEY); }
+    }
+    this.showTitle();
+  }
+
+  setGame(g) {
+    this.game = g;
+    this.r.setGame(g);
+    this.r.target = null; this.r.hoverPath = null;
+    this.after();
+  }
+
+  newRun(seed) {
+    this.closeModal();
+    this.setGame(new Game(this.reg).newRun(seed));
+    this.save(true);
+  }
+
+  // ---------- input ----------
+  bind() {
+    addEventListener('keydown', (e) => this.onKey(e));
+    const map = $('map');
+    map.addEventListener('pointermove', (e) => this.onHover(e));
+    map.addEventListener('pointerleave', () => { this.r.hover = null; this.r.hoverPath = null; $('tip').hidden = true; });
+    map.addEventListener('click', (e) => this.onClick(e));
+    map.addEventListener('contextmenu', (e) => e.preventDefault());
+    map.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); this.zoomBy(e.deltaY < 0 ? 2 : -2); } }, { passive: false });
+    new ResizeObserver(() => this.r.resize()).observe($('stage'));
+    $('actions').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { this.sfx.ensure(); this.command(b.dataset.act); } });
+    $('b-help').onclick = () => this.showHelp();
+    $('b-menu').onclick = () => this.showTitle();
+    $('b-sound').onclick = () => this.toggleSound();
+    $('modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && this.modalClosable) this.closeModal(); });
+    $('side').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-item]');
+      if (b) this.showInventory('use', Number(b.dataset.item));
+      const m = e.target.closest('[data-mon]');
+      if (m) this.clickMonster(Number(m.dataset.mon));
+    });
+    $('side').addEventListener('pointerover', (e) => { const m = e.target.closest('[data-mon]'); this.r.highlight = m ? Number(m.dataset.mon) : null; });
+    const persist = () => this.save(true);
+    addEventListener('pagehide', persist);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
+  }
+
+  onKey(e) {
+    if (e.target.tagName === 'INPUT') { if (e.key === 'Enter' && this.modalKey) this.modalKey(e); return; }
+    this.sfx.ensure();
+    if (this.modalKey) { this.modalKey(e); return; }
+    if (this.auto) { e.preventDefault(); this.stopAuto(); return; }
+    const g = this.game; if (!g || g.s.over) return;
+    if (this.targeting) { this.targetKey(e); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    let dir = DIRS[e.code?.startsWith('Numpad') ? e.code : e.key] || DIRS[e.key.toLowerCase?.()];
+    const isVi = 'hjklyubnHJKLYUBN'.includes(e.key) && e.key.length === 1;
+    if (dir && (e.key.startsWith('Arrow') || e.code.startsWith('Numpad') || isVi || ['Home', 'End', 'PageUp', 'PageDown'].includes(e.key))) {
+      e.preventDefault();
+      if (e.shiftKey && e.key !== e.key.toLowerCase() || (e.shiftKey && e.key.startsWith('Arrow'))) this.run(dir);
+      else this.do(() => g.move(dir[0], dir[1]));
+      return;
+    }
+    const k = e.key;
+    const map = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'rest', '>': 'stairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', f: 'lantern', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
+    const act = map[e.code === 'Numpad5' ? 'Numpad5' : k];
+    if (act) { e.preventDefault(); this.command(act); }
+  }
+
+  command(act) {
+    const g = this.game; if (!g) return;
+    if (this.auto) this.stopAuto();
+    if (g.s.over && !['help', 'sound', 'menu'].includes(act)) return;
+    switch (act) {
+      case 'wait': this.do(() => g.wait()); break;
+      case 'explore': this.runAuto(() => g.exploreStep(), 'Exploring'); break;
+      case 'rest': {
+        const p = g.player;
+        if (p.hp >= p.maxHp && !p.status.poison) { g.msg('You are already rested.', 'dim'); this.after(); break; }
+        this.runAuto(() => g.restStep(), 'Resting', () => g.endRest());
+        break;
+      }
+      case 'stairs': this.goStairs(); break;
+      case 'pickup': this.do(() => g.pickup()); break;
+      case 'inv': this.showInventory('use'); break;
+      case 'throw': this.showInventory('throw'); break;
+      case 'lantern': g.toggleLantern(); this.after(); break;
+      case 'help': this.showHelp(); break;
+      case 'sound': this.toggleSound(); break;
+      case 'zoomin': this.zoomBy(2); break;
+      case 'zoomout': this.zoomBy(-2); break;
+      case 'menu': if (this.targeting) this.endTarget(); else this.showTitle(); break;
+    }
+  }
+
+  zoomBy(d) {
+    this.r.zoom = Math.max(14, Math.min(44, this.r.zoom + d));
+    this.meta.zoom = this.r.zoom; store.set(META_KEY, this.meta);
+  }
+
+  toggleSound() {
+    this.sfx.on = !this.sfx.on;
+    this.meta.sound = this.sfx.on; store.set(META_KEY, this.meta);
+    $('b-sound').textContent = this.sfx.on ? 'Sound on' : 'Sound off';
+    if (this.sfx.on) this.sfx.play('pickup');
+  }
+
+  do(fn) { fn(); this.after(); }
+
+  goStairs() {
+    const g = this.game, p = g.player, lv = g.level;
+    if (tileAt(lv, p.x, p.y) === T.STAIRS) { g.descend(); this.after(); return; }
+    if (!lv.stairs || !lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)]) {
+      g.msg(lv.stairs ? 'You haven’t found the stairs down yet.' : 'There is no way further down. The Dawnstone is here somewhere.', 'dim');
+      this.after(); return;
+    }
+    const { x, y } = lv.stairs;
+    this.runAuto(() => { const r = g.travelStep(x, y); if (r === 'arrived') { g.descend(); return 'done'; } return r; }, 'Heading for the stairs');
+  }
+
+  run(dir) {
+    const g = this.game;
+    const open = () => { const p = g.player; let n = 0; for (const [dx, dy] of Object.values(DIRS).slice(0, 8)) if (walkable(tileAt(g.level, p.x + dx, p.y + dy))) n++; return n; };
+    let first = true, shape = open(), steps = 0;
+    this.runAuto(() => {
+      const p = g.player, nx = p.x + dir[0], ny = p.y + dir[1];
+      if (g.threats().length && !first) return 'stop';
+      if (!walkable(tileAt(g.level, nx, ny)) || g.monsterAt(nx, ny) || tileAt(g.level, nx, ny) === T.DOOR) return first ? (g.move(dir[0], dir[1]), 'stop') : 'stop';
+      g.move(dir[0], dir[1]);
+      if (++steps > 60) return 'stop';
+      const now = open();
+      if (!first && now !== shape) return 'stop';
+      if (g.itemsAt(p.x, p.y).length || tileAt(g.level, p.x, p.y) === T.STAIRS) return 'stop';
+      first = false; shape = now;
+      return null;
+    }, null);
+  }
+
+  // Repeats a step function until it returns a value, or something happens.
+  runAuto(step, label, onEnd) {
+    const g = this.game;
+    this.auto = { label, onEnd };
+    if (label) this.banner(`${label}... press any key to stop`);
+    const tick = () => {
+      if (!this.auto) return;
+      g.interrupt = null;
+      const r = step();
+      this.after();
+      if (r !== null || g.interrupt || g.s.over || g.s.pendingPerks) {
+        if (typeof r === 'string' && !['arrived', 'rested', 'over', 'blocked', 'done', 'stop'].includes(r)) { g.msg(r, 'info'); }
+        if (r === 'rested') g.msg('You feel rested.', 'good');
+        this.stopAuto();
+        return;
+      }
+      this.auto.timer = setTimeout(tick, this.r.reduced ? 10 : 45);
+    };
+    tick();
+  }
+
+  stopAuto() {
+    if (!this.auto) return;
+    clearTimeout(this.auto.timer);
+    const end = this.auto.onEnd;
+    this.auto = null;
+    if (end) end();
+    this.banner(null);
+    this.after();
+  }
+
+  banner(text) { const b = $('banner'); b.hidden = !text; if (text) b.textContent = text; }
+
+  // ---------- mouse ----------
+  cellFromEvent(e) {
+    const rect = $('map').getBoundingClientRect();
+    return this.r.cellAt(e.clientX - rect.left, e.clientY - rect.top);
+  }
+
+  onHover(e) {
+    const g = this.game; if (!g || !g.level) return;
+    const c = this.cellFromEvent(e); if (!c) return;
+    const same = this.r.hover && this.r.hover.x === c.x && this.r.hover.y === c.y;
+    this.r.hover = c;
+    if (this.targeting) { this.setTarget(c.x, c.y); }
+    else if (!same) {
+      const lv = g.level;
+      const ok = inside(lv, c.x, c.y) && lv.seen[idx(lv, c.x, c.y)] && walkable(lv.tiles[idx(lv, c.x, c.y)]) && !(c.x === g.player.x && c.y === g.player.y);
+      const path = ok ? g.pathTo((x, y) => x === c.x && y === c.y) : null;
+      this.r.hoverPath = path && path.length > 1 && path.length < 80 ? path.slice(0, -1) : null;
+    }
+    this.tooltip(c, e);
+  }
+
+  onClick(e) {
+    const g = this.game; if (!g || g.s.over || this.modalKey) return;
+    this.sfx.ensure();
+    if (this.auto) { this.stopAuto(); return; }
+    const c = this.cellFromEvent(e); if (!c) return;
+    if (this.targeting) { this.setTarget(c.x, c.y); this.fire(); return; }
+    const p = g.player, lv = g.level;
+    if (c.x === p.x && c.y === p.y) {
+      if (g.itemsAt(p.x, p.y).length) this.do(() => g.pickup());
+      else if (tileAt(lv, p.x, p.y) === T.STAIRS) this.command('stairs');
+      else this.do(() => g.wait());
+      return;
+    }
+    const m = g.monsterAt(c.x, c.y);
+    if (m && g.canSee(m)) { this.clickMonster(m.id); return; }
+    if (cheb(c.x, c.y, p.x, p.y) === 1) { this.do(() => g.move(c.x - p.x, c.y - p.y)); return; }
+    if (!inside(lv, c.x, c.y) || !lv.seen[idx(lv, c.x, c.y)]) return;
+    this.runAuto(() => g.travelStep(c.x, c.y), 'Travelling');
+  }
+
+  clickMonster(id) {
+    const g = this.game, p = g.player;
+    const m = g.s.monsters.find((q) => q.id === id); if (!m) return;
+    if (this.targeting) { this.setTarget(m.x, m.y); return; }
+    if (cheb(m.x, m.y, p.x, p.y) === 1) { this.do(() => g.move(m.x - p.x, m.y - p.y)); return; }
+    this.runAuto(() => {
+      if (m.hp <= 0) return 'done';
+      if (cheb(m.x, m.y, p.x, p.y) === 1) { g.move(m.x - p.x, m.y - p.y); return 'done'; }
+      const path = g.pathTo((x, y) => cheb(x, y, m.x, m.y) === 1);
+      if (!path) return 'You can’t reach it.';
+      g.stepAlong(path);
+      return null;
+    }, null);
+  }
+
+  tooltip(c, e) {
+    const g = this.game, lv = g.level, tip = $('tip');
+    if (!inside(lv, c.x, c.y) || !lv.seen[idx(lv, c.x, c.y)]) { tip.hidden = true; return; }
+    const i = idx(lv, c.x, c.y), vis = g.vis[i];
+    let html = '';
+    const m = g.monsterAt(c.x, c.y);
+    if (c.x === g.player.x && c.y === g.player.y) {
+      const st = g.stats();
+      html = `<h4><span class="g" style="color:#fff1d6">@</span> You</h4><p>${g.player.hp} of ${g.player.maxHp} health. Your lantern lights ${st.light > 2 ? st.light + ' tiles' : 'almost nothing'}.</p>`;
+    } else if (m && g.canSee(m) && !m.disguised) {
+      const d = g.describeMonster(m);
+      html = `<h4><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span> ${esc(d.name)}</h4>
+        <p class="k">${esc(d.state)} · ${d.hp}/${d.maxHp} health · hits ${d.dmg} · armour ${d.armour}</p>
+        ${d.traits.length ? `<p class="k">${esc(d.traits.join(', '))}</p>` : ''}
+        <p>${esc(d.desc)}</p><p class="k">Your chance to hit: ${d.hit}%</p>`;
+    }
+    const items = g.itemsAt(c.x, c.y).filter((it) => vis || it.seen);
+    if (m && m.disguised && g.canSee(m)) items.unshift(null);
+    if (!html && items.length) {
+      html = items.map((it) => {
+        if (!it) { const d = g.mdef(m).mimic; return `<h4><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span> ${esc(d.name)}</h4>`; }
+        const d = g.idef(it);
+        return `<h4><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span> ${esc(g.itemName(it))}</h4><p>${esc(g.isKnown(it) ? d.desc : 'You don’t know what this does yet.')}</p>`;
+      }).join('');
+    }
+    if (!html) {
+      const t = TILE[lv.tiles[i]];
+      html = `<h4>${esc(t.name[0].toUpperCase() + t.name.slice(1))}</h4><p>${esc(t.desc)}</p>${lv.lit[i] && lv.tiles[i] !== T.WALL ? '<p class="k">Lit by glowing moss.</p>' : ''}${vis ? '' : '<p class="k">Remembered, not currently seen.</p>'}`;
+    }
+    tip.innerHTML = html;
+    tip.hidden = false;
+    const st = $('stage').getBoundingClientRect();
+    let x = e.clientX - st.left + 16, y = e.clientY - st.top + 16;
+    if (x + 300 > st.width) x = e.clientX - st.left - 300;
+    if (y + tip.offsetHeight > st.height) y = Math.max(4, e.clientY - st.top - tip.offsetHeight - 10);
+    tip.style.left = Math.max(4, x) + 'px'; tip.style.top = y + 'px';
+  }
+
+  // ---------- throwing ----------
+  startThrow(itemId) {
+    const g = this.game, p = g.player;
+    const it = p.inv.find((x) => x.id === itemId); if (!it) return;
+    const kind = g.idef(it).kind;
+    const list = g.visibleMonsters().filter((m) => cheb(m.x, m.y, p.x, p.y) <= 8)
+      .sort((a, b) => (a.asleep - b.asleep) || cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
+    this.targeting = { itemId, list, i: 0, radius: kind === 'potion' || kind === 'oil' ? 1 : 0 };
+    const first = list[0];
+    this.setTarget(first ? first.x : p.x + 1, first ? first.y : p.y);
+    this.banner(`Throw ${g.itemName({ ...it, qty: 1 })}: aim with mouse or arrows, Tab cycles targets, Enter throws, Esc cancels`);
+  }
+
+  setTarget(x, y) {
+    const g = this.game, t = this.targeting; if (!t) return;
+    t.x = x; t.y = y;
+    const path = g.throwPath(x, y);
+    const m = g.monsterAt(x, y);
+    this.r.target = { path, radius: t.radius, id: m && g.canSee(m) ? m.id : null };
+  }
+
+  targetKey(e) {
+    const t = this.targeting;
+    e.preventDefault();
+    if (e.key === 'Escape') { this.endTarget(); return; }
+    if (e.key === 'Enter' || e.key === 't' || e.key === 'f') { this.fire(); return; }
+    if (e.key === 'Tab' || e.key === ' ') {
+      if (!t.list.length) return;
+      t.i = (t.i + (e.shiftKey ? -1 : 1) + t.list.length) % t.list.length;
+      const m = t.list[t.i]; this.setTarget(m.x, m.y); return;
+    }
+    const dir = DIRS[e.code?.startsWith('Numpad') ? e.code : e.key];
+    if (dir) this.setTarget(t.x + dir[0], t.y + dir[1]);
+  }
+
+  fire() {
+    const g = this.game, t = this.targeting; if (!t) return;
+    const ok = g.throwItem(t.itemId, t.x, t.y);
+    if (ok) this.endTarget();
+    this.after();
+  }
+
+  endTarget() { this.targeting = null; this.r.target = null; this.banner(null); }
+
+  // ---------- after every action ----------
+  after() {
+    const g = this.game; if (!g) return;
+    for (const e of g.fx) {
+      if (e.t === 'dmg') this.sfx.play(e.player ? 'hurt' : e.crit ? 'crit' : 'hit');
+      else if (e.t === 'miss') this.sfx.play('miss');
+      else if (e.t === 'pickup') this.sfx.play('pickup');
+      else if (e.t === 'levelup') this.sfx.play('level');
+      else if (e.t === 'level') { this.sfx.play('stairs'); this.save(true); }
+      else if (e.t === 'death') this.sfx.play(e.player ? 'death' : 'kill');
+      else if (e.t === 'splash') this.sfx.play('shatter');
+      else if (e.t === 'bolt') this.sfx.play('zap');
+      else if (e.t === 'door') this.sfx.play('door');
+      else if (e.t === 'win') this.sfx.play('win');
+    }
+    this.r.consume(g.fx);
+    this.renderSide();
+    this.renderLog();
+    if (++this.actions % 12 === 0) this.save();
+    if (g.s.over && !this.overShown) {
+      this.overShown = true;
+      this.recordRun();
+      store.del(SAVE_KEY);
+      if (this.auto) this.stopAuto();
+      setTimeout(() => this.showGameOver(), 1300);
+    } else if (!g.s.over) this.overShown = false;
+    if (g.s.pendingPerks && !this.modalKey && !this.auto) this.showPerks();
+  }
+
+  save(force) {
+    const g = this.game;
+    if (!g || g.s.over) return;
+    if (force || this.actions % 12 === 0) store.set(SAVE_KEY, g.toJSON());
+  }
+
+  recordRun() {
+    const sum = this.game.summary();
+    this.meta.runs = [sum, ...(this.meta.runs || [])].slice(0, 30);
+    store.set(META_KEY, this.meta);
+  }
+
+  // ---------- panels ----------
+  renderSide() {
+    const g = this.game, p = g.player, st = g.stats();
+    const [lo, hi] = diceRange(st.dice);
+    const pct = (a, b) => Math.max(0, Math.min(100, (a / b) * 100)).toFixed(1);
+    const prevNeed = p.level > 1 ? xpNeed(p.level - 1) : 0, need = xpNeed(p.level);
+    $('where').textContent = `Depth ${g.s.depth} of ${MAX_DEPTH} · turn ${g.s.turn} · ${g.s.stats.gold} gold`;
+    $('vitals').innerHTML = `
+      <div class="who"><h3>Level ${p.level}</h3><span>Depth ${g.s.depth} / ${MAX_DEPTH}</span></div>
+      <div class="bar hp"><i style="width:${pct(p.hp, p.maxHp)}%"></i><b><span>Health</span><span>${Math.max(0, p.hp)} / ${p.maxHp}</span></b></div>
+      <div class="bar oil"><i style="width:${pct(p.oil, p.maxOil)}%"></i><b><span>Oil${p.lanternOn ? '' : ' (shuttered)'}</span><span>${Math.ceil(p.oil)} · light ${Math.floor(st.light)}</span></b></div>
+      <div class="bar xp"><i style="width:${pct(p.xp - prevNeed, need - prevNeed)}%"></i><b><span>Experience</span><span>${p.xp} / ${need}</span></b></div>
+      <div class="nums">
+        <div><b>${lo + st.dmgBonus}-${hi + st.dmgBonus}</b><small>damage</small></div>
+        <div><b>${st.acc}</b><small>accuracy</small></div>
+        <div><b>${st.dodge}</b><small>dodge</small></div>
+        <div><b>${st.ac}</b><small>armour</small></div>
+      </div>`;
+    const chips = [];
+    const S = p.status;
+    const lab = { haste: ['Hasted', 'good'], mind: ['Sensing life', 'good'], confused: ['Confused', 'bad'], poison: ['Poisoned', 'bad'], burning: ['Burning', 'bad'], asleep: ['Asleep', 'bad'] };
+    for (const k of Object.keys(S)) if (lab[k]) chips.push(`<span class="chip ${lab[k][1]}">${lab[k][0]} ${S[k]}</span>`);
+    if (st.fury) chips.push('<span class="chip good">Last stand</span>');
+    if (!p.lanternOn && p.oil > 0) chips.push('<span class="chip">Lantern shuttered</span>');
+    if (p.oil <= 0) chips.push('<span class="chip bad">No light</span>');
+    else if (p.oil < 200) chips.push('<span class="chip bad">Oil low</span>');
+    $('statuses').innerHTML = chips.join('');
+    $('lantern-label').textContent = p.lanternOn ? 'Shutter lantern' : 'Open lantern';
+
+    const vm = g.visibleMonsters().sort((a, b) => cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
+    $('sight').innerHTML = vm.length ? vm.slice(0, 8).map((m) => {
+      const d = g.describeMonster(m), f = m.hp / m.maxHp;
+      return `<button class="row" data-mon="${m.id}"><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span>
+        <span class="nm">${esc(d.name)}<div class="mhp"><i style="width:${(f * 100).toFixed(0)}%;background:${f > 0.5 ? '#7ddf6a' : f > 0.25 ? '#ffc24d' : '#ff5a4a'}"></i></div></span>
+        <span class="r">${esc(d.state)}</span></button>`;
+    }).join('') + (vm.length > 8 ? `<div class="empty">and ${vm.length - 8} more</div>` : '') : '<div class="empty">Nothing you can see.</div>';
+
+    const gear = ['weapon', 'armour', 'charm'].map((slot) => {
+      const it = g.equipped(slot);
+      if (!it) return `<div class="row"><span class="g" style="color:#555">-</span><span class="nm" style="color:var(--dim)">no ${slot}</span><span></span></div>`;
+      const d = g.idef(it);
+      const info = d.kind === 'weapon' ? diceRange(d.dmg).join('-') : d.kind === 'armour' ? `armour ${d.ac + (it.ench || 0)}` : '';
+      return `<button class="row" data-item="${it.id}"><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${info}</span></button>`;
+    });
+    $('gear').innerHTML = gear.join('');
+    const pack = p.inv.filter((it) => !g.isEquipped(it));
+    $('pack-count').textContent = `${p.inv.length} / ${INV_MAX}`;
+    $('pack').innerHTML = pack.length ? pack.map((it) => {
+      const d = g.idef(it);
+      return `<button class="row" data-item="${it.id}"><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${LETTERS[p.inv.indexOf(it)]}</span></button>`;
+    }).join('') : '<div class="empty">Empty.</div>';
+    this.r.minimap($('mini'));
+  }
+
+  renderLog() {
+    const g = this.game, el = $('log');
+    const lines = g.s.log.slice(-80);
+    const t = g.s.turn;
+    el.innerHTML = lines.map((l) => `<p class="c-${l.cls || 'info'}${t - l.turn > 2 ? ' old' : ''}">${esc(l.text)}${l.n > 1 ? `<span class="n">×${l.n}</span>` : ''}</p>`).join('');
+    el.scrollTop = el.scrollHeight;
+  }
+
+  // ---------- modals ----------
+  openModal(html, onKey, closable = true) {
+    $('sheet').innerHTML = html;
+    $('modal').hidden = false;
+    this.modalKey = onKey;
+    this.modalClosable = closable;
+    $('tip').hidden = true;
+    const first = $('sheet').querySelector('.main') || $('sheet').querySelector('button, input');
+    if (first && navigator.userActivation?.hasBeenActive !== false) first.focus({ preventScroll: true });
+  }
+  closeModal() {
+    $('modal').hidden = true;
+    this.modalKey = null;
+    if (this.game) this.after();
+  }
+
+  showTitle() {
+    const save = store.get(SAVE_KEY, null);
+    const hasSave = this.game && !this.game.s.over ? true : !!(save && !save.over);
+    const runs = this.meta.runs || [];
+    const best = runs.reduce((b, r) => (r.score > (b?.score ?? -1) ? r : b), null);
+    const wins = runs.filter((r) => r.won).length;
+    const today = new Date();
+    const daily = `daily-${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const art = `<span>##########</span>          <span>#########</span>
+<span>#</span>········<span>#</span>##########<span>#</span>·······<span>#</span>
+<span>#</span>··<b>@</b>·····<i>+</i>··········<i>'</i>···<u>g</u>···<span>#</span>
+<span>#</span>······<b>¡</b>·<span>#</span>##########<span>#</span>···<i>&gt;</i>···<span>#</span>
+<span>##########</span>          <span>#########</span>`;
+    const cont = () => {
+      if (this.game && !this.game.s.over) { this.closeModal(); return; }
+      this.modalKey = null; $('modal').hidden = true; this.boot();
+    };
+    const rows = runs.slice(0, 6).map((r) => `<tr><td>${r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}</td><td class="n">${r.deepest}</td><td class="n">${r.level}</td><td class="n">${r.score}</td><td>${esc(r.seed)}</td></tr>`).join('');
+    this.openModal(`
+      <h2>Lanternfall</h2>
+      <div class="title-art">${art}</div>
+      <p>The city above sank into the earth long ago, and took its light with it. Fifteen depths down, the Hollow Warden guards the Dawnstone. Your lantern has oil for now.</p>
+      <div class="btns">
+        ${hasSave ? '<button class="btn main" id="t-cont">Continue descent</button>' : ''}
+        <button class="btn ${hasSave ? '' : 'main'}" id="t-new">New descent</button>
+        <button class="btn" id="t-daily">Today’s descent</button>
+        <button class="btn" id="t-help">How to play</button>
+      </div>
+      <div class="field"><label for="t-seed">Seed</label><input id="t-seed" maxlength="40" placeholder="random" autocomplete="off"><button class="btn" id="t-seedgo">Start with this seed</button></div>
+      ${runs.length ? `<h3 style="margin-top:18px;color:var(--dim)">Past descents</h3>
+      <p class="k" style="color:var(--dim)">${runs.length} played · ${wins} won${best ? ` · best score ${best.score} (depth ${best.deepest})` : ''}</p>
+      <div class="scroll"><table><thead><tr><th>Result</th><th>Depth</th><th>Level</th><th>Score</th><th>Seed</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
+      ${this.reg.modNames.length ? `<p style="color:var(--dim);font-size:14px;margin-top:12px">Mods loaded: ${esc(this.reg.modNames.join(', '))}</p>` : ''}`,
+    (e) => {
+      if (e.target.id === 't-seed') { if (e.key === 'Enter') this.newRun($('t-seed').value.trim() || undefined); return; }
+      if (e.key === 'Escape' && this.game && !this.game.s.over) this.closeModal();
+      if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') (hasSave ? cont() : this.newRun());
+      if (e.key === 'n') this.newRun();
+    }, !!(this.game && !this.game.s.over));
+    if ($('t-cont')) $('t-cont').onclick = cont;
+    $('t-new').onclick = () => this.newRun();
+    $('t-daily').onclick = () => this.newRun(daily);
+    $('t-help').onclick = () => this.showHelp(() => this.showTitle());
+    $('t-seedgo').onclick = () => this.newRun($('t-seed').value.trim() || undefined);
+  }
+
+  showHelp(back) {
+    const done = () => (back ? back() : this.closeModal());
+    this.openModal(`
+      <h2>How to play</h2>
+      <div class="cols">
+        <dl class="keys">
+          <dt><kbd>arrows</kbd> <kbd>hjkl</kbd></dt><dd>Move or attack. <kbd>yubn</kbd> or the numpad move diagonally.</dd>
+          <dt><kbd>shift</kbd>+move</dt><dd>Run until something changes.</dd>
+          <dt>Click</dt><dd>Walk there, attack a monster, or act on your own tile.</dd>
+          <dt><kbd>x</kbd></dt><dd>Explore automatically. Stops when something appears.</dd>
+          <dt><kbd>&gt;</kbd></dt><dd>Go down the stairs, or walk to them if you have found them.</dd>
+          <dt><kbd>r</kbd></dt><dd>Rest until healed (shutters the lantern while you rest).</dd>
+          <dt><kbd>.</kbd> <kbd>space</kbd></dt><dd>Wait a turn.</dd>
+          <dt><kbd>i</kbd></dt><dd>Your pack: use, equip, throw or drop things.</dd>
+          <dt><kbd>t</kbd></dt><dd>Throw something. Tab picks targets.</dd>
+          <dt><kbd>f</kbd></dt><dd>Shutter or open your lantern.</dd>
+          <dt><kbd>g</kbd></dt><dd>Pick up (you pick up most things just by walking over them).</dd>
+          <dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>Zoom the map.</dd>
+          <dt><kbd>m</kbd> <kbd>?</kbd> <kbd>esc</kbd></dt><dd>Sound, this help, menu.</dd>
+        </dl>
+        <div>
+          <p><b>Your lantern</b> burns oil every turn. More light means you see further, but monsters also spot you from further away. Shutter it to sneak past sleepers or to save oil. Refill it with flasks of oil, or throw a flask to set monsters alight.</p>
+          <p><b>Potions and scrolls</b> are unidentified until you use one. A potion that would hurt you can be a great weapon when thrown.</p>
+          <p><b>Sleeping monsters</b> take double damage from a first strike. Hover over anything to learn about it.</p>
+          <p><b>Glowing moss</b> lights some rooms and caves. Shadows can only be seen in its light.</p>
+          <p><b>Death is permanent.</b> Your game saves as you play, and you can close the page and come back.</p>
+        </div>
+      </div>
+      <div class="btns"><button class="btn main" id="h-close">Back to the dark</button></div>`,
+    (e) => { if (['Escape', 'Enter', '?'].includes(e.key)) { e.preventDefault(); done(); } });
+    $('h-close').onclick = done;
+  }
+
+  showPerks() {
+    const g = this.game;
+    const perks = g.s.pendingPerks.map((id) => this.reg.perks.find((k) => k.id === id));
+    const pick = (i) => { if (g.choosePerk(i)) { this.closeModal(); } };
+    this.openModal(`
+      <h2>Level ${g.player.level}</h2>
+      <p>You grow stronger. Choose one.</p>
+      <div class="perks">${perks.map((k, i) => `<button class="perk" data-i="${i}"><kbd>${i + 1}</kbd><b>${esc(k.name)}</b><span>${esc(k.desc)}</span>${g.s.perksTaken[k.id] ? `<span style="color:var(--dim);font-size:13px">Taken ${g.s.perksTaken[k.id]}×</span>` : ''}</button>`).join('')}</div>`,
+    (e) => { const n = Number(e.key); if (n >= 1 && n <= perks.length) pick(n - 1); }, false);
+    for (const b of document.querySelectorAll('.perk')) b.onclick = () => pick(Number(b.dataset.i));
+  }
+
+  showInventory(mode = 'use', selectId = null) {
+    const g = this.game; if (!g || g.s.over) return;
+    const inv = g.player.inv;
+    if (!inv.length) { g.msg('Your pack is empty.', 'dim'); this.after(); return; }
+    let sel = Math.max(0, inv.findIndex((it) => it.id === selectId));
+    const verb = (it) => {
+      const d = g.idef(it);
+      if (['weapon', 'armour', 'charm'].includes(d.kind)) return g.isEquipped(it) ? 'Remove' : d.kind === 'weapon' ? 'Wield' : 'Wear';
+      return { potion: 'Drink', scroll: 'Read', oil: 'Refill lantern' }[d.kind] || 'Use';
+    };
+    const draw = () => {
+      const it = inv[sel], d = it && g.idef(it);
+      const known = it && g.isKnown(it);
+      let facts = '';
+      if (d?.kind === 'weapon') facts = `Damage ${diceRange(d.dmg).map((v) => v + (it.ench || 0)).join('-')} · accuracy ${d.acc >= 0 ? '+' : ''}${d.acc + (it.ench || 0) * 3}`;
+      if (d?.kind === 'armour') facts = `Armour ${d.ac + (it.ench || 0)} · dodge ${d.dodge}`;
+      $('sheet').innerHTML = `
+        <h2>${mode === 'throw' ? 'Throw what?' : 'Your pack'}</h2>
+        <div class="inv">
+          <div class="list">${inv.map((x, i) => `<button class="row${i === sel ? ' sel' : ''}${g.isEquipped(x) ? ' eq' : ''}" data-i="${i}"><span class="g" style="color:${g.itemColour(x)}">${esc(g.idef(x).glyph)}</span><span class="nm">${esc(g.itemName(x))}</span><span class="r">${LETTERS[i]}</span></button>`).join('')}</div>
+          <div class="detail">${it ? `
+            <h3><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span>${esc(g.itemName(it))}</h3>
+            ${facts ? `<p class="k">${facts}</p>` : ''}
+            <p>${esc(known ? d.desc : 'You don’t know what this does yet. Use it to find out, or throw it at something.')}</p>
+            <div class="btns">
+              ${mode === 'throw' ? '<button class="btn main" id="i-throw"><kbd>Enter</kbd> Throw</button>' : `<button class="btn main" id="i-use"><kbd>Enter</kbd> ${verb(it)}</button><button class="btn" id="i-throw"><kbd>T</kbd> Throw</button>`}
+              <button class="btn" id="i-drop"><kbd>D</kbd> Drop</button>
+              <button class="btn" id="i-close"><kbd>Esc</kbd> Close</button>
+            </div>` : ''}</div>
+        </div>
+        <p style="color:var(--dim);font-size:14px">Press a letter to choose an item. ${inv.length} of ${INV_MAX} slots used.</p>`;
+      for (const b of document.querySelectorAll('.inv .row')) b.onclick = () => { sel = Number(b.dataset.i); draw(); };
+      const use = $('i-use'), thr = $('i-throw'), drop = $('i-drop');
+      if (use) use.onclick = () => doUse();
+      if (thr) thr.onclick = () => doThrow();
+      if (drop) drop.onclick = () => doDrop();
+      $('i-close').onclick = () => this.closeModal();
+    };
+    const doUse = () => { const it = inv[sel]; this.closeModal(); g.useItem(it.id); this.after(); };
+    const doThrow = () => { const it = inv[sel]; this.closeModal(); this.startThrow(it.id); };
+    const doDrop = () => { const it = inv[sel]; this.closeModal(); g.drop(it.id); this.after(); };
+    this.openModal('', (e) => {
+      if (e.key === 'Escape' || (e.key === 'i' && mode === 'use')) { e.preventDefault(); this.closeModal(); return; }
+      if (e.key === 'Enter') { e.preventDefault(); mode === 'throw' ? doThrow() : doUse(); return; }
+      if (e.key === 'T') { doThrow(); return; }
+      if (e.key === 'D') { doDrop(); return; }
+      if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(inv.length - 1, sel + 1); draw(); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); draw(); return; }
+      const i = LETTERS.indexOf(e.key);
+      if (i >= 0 && i < inv.length) {
+        sel = i;
+        if (mode === 'throw') doThrow(); else draw();
+      }
+    });
+    draw();
+  }
+
+  showGameOver() {
+    const g = this.game, s = g.summary();
+    const kills = Object.entries(g.s.stats.kills).sort((a, b) => b[1] - a[1]).slice(0, 6)
+      .map(([id, n]) => `<tr><td>${esc(this.reg.monster[id]?.name || id)}</td><td class="n">${n}</td></tr>`).join('');
+    const title = s.won ? 'The Dawnstone is yours' : `You died on depth ${s.depth}`;
+    const line = s.won
+      ? `You carried the light out of the dark after ${s.turn} turns.`
+      : `Killed by ${esc(s.deathBy && !['poison', 'flames'].includes(s.deathBy) ? 'a ' + s.deathBy : s.deathBy || 'the dark')} after ${s.turn} turns.`;
+    this.openModal(`
+      <h2>${title}</h2>
+      <p>${line}</p>
+      <div class="cols">
+        <table><tbody>
+          <tr><td>Deepest depth</td><td class="n">${s.deepest} of ${MAX_DEPTH}</td></tr>
+          <tr><td>Character level</td><td class="n">${s.level}</td></tr>
+          <tr><td>Monsters slain</td><td class="n">${s.kills}</td></tr>
+          <tr><td>Gold</td><td class="n">${s.gold}</td></tr>
+          <tr><td>Damage dealt / taken</td><td class="n">${g.s.stats.dmgDealt} / ${g.s.stats.dmgTaken}</td></tr>
+          <tr><td><b>Score</b></td><td class="n"><b>${s.score}</b></td></tr>
+        </tbody></table>
+        <table><thead><tr><th>Slain</th><th></th></tr></thead><tbody>${kills || '<tr><td>Nothing.</td><td></td></tr>'}</tbody></table>
+      </div>
+      <p style="color:var(--dim);font-size:14px">Seed: ${esc(s.seed)}</p>
+      <div class="btns">
+        <button class="btn main" id="o-new"><kbd>Enter</kbd> New descent</button>
+        <button class="btn" id="o-same"><kbd>s</kbd> Same seed again</button>
+        <button class="btn" id="o-title">Title screen</button>
+      </div>`,
+    (e) => { if (e.key === 'Enter') this.newRun(); if (e.key === 's') this.newRun(s.seed); }, false);
+    $('o-new').onclick = () => this.newRun();
+    $('o-same').onclick = () => this.newRun(s.seed);
+    $('o-title').onclick = () => this.showTitle();
+  }
+}

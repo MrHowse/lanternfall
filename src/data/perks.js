@@ -1,0 +1,17 @@
+// Level-up perks. Each level you choose one of three. `max` caps how many
+// times a perk can be taken. Perks only change numbers on the player, which
+// the game reads through game.stats().
+export const PERKS = [
+  { id: 'tough', name: 'Tough', desc: '+7 maximum health.', max: 5, apply(p) { p.maxHp += 7; p.hp += 7; } },
+  { id: 'brawler', name: 'Brawler', desc: '+1 damage on every hit.', max: 3, apply(p) { p.bonus.dmg += 1; } },
+  { id: 'keen', name: 'Keen eye', desc: '+10 accuracy.', max: 3, apply(p) { p.bonus.acc += 10; } },
+  { id: 'nimble', name: 'Nimble', desc: '+8 dodge.', max: 4, apply(p) { p.bonus.dodge += 8; } },
+  { id: 'thick', name: 'Thick skin', desc: '+1 armour.', max: 3, apply(p) { p.bonus.ac += 1; } },
+  { id: 'lamp', name: 'Lamplighter', desc: '+1 light radius and your lantern burns oil 25% slower.', max: 2, apply(p) { p.bonus.light += 1; p.bonus.oilSave += 0.25; } },
+  { id: 'mend', name: 'Second wind', desc: 'You heal noticeably faster.', max: 3, apply(p) { p.bonus.regen += 1; } },
+  { id: 'blood', name: 'Bloodthirst', desc: 'Heal 3 health whenever you kill something.', max: 2, apply(p) { p.bonus.onKill += 3; } },
+  { id: 'fury', name: 'Last stand', desc: '+4 damage while below 40% health.', max: 1, apply(p) { p.bonus.fury = 4; } },
+  { id: 'quiet', name: 'Soft step', desc: 'Sleeping monsters wake much less often.', max: 1, apply(p) { p.bonus.stealth += 1; } },
+  { id: 'crit', name: 'Killer instinct', desc: '+8% chance to land a critical hit (double damage).', max: 3, apply(p) { p.bonus.crit += 0.08; } },
+  { id: 'alch', name: 'Alchemist', desc: 'Identify every potion and scroll you are carrying, and potions heal you 30% more.', max: 1, apply(p, g) { p.bonus.potion = 0.3; g.identifyAll(); } },
+];

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanternfall</title>
+<meta name="claude:search" content="Lanternfall is a browser roguelike dungeon crawler: descend fifteen depths beneath a buried city with only a lantern, fighting monsters drawn as coloured letters on a dark, softly lit grid. Turn-based, with click-to-move, auto-explore, hover info, unidentified potions and scrolls, and permadeath. Similar to classic roguelikes like Moria or Angband, with a modern interface.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=IM+Fell+English+SC&family=JetBrains+Mono:wght@500;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <h1>Lanternfall</h1>
+    <div id="where"></div>
+    <nav>
+      <button id="b-sound" class="ghost" title="Sound (m)">Sound on</button>
+      <button id="b-help" class="ghost" title="Help (?)">Help</button>
+      <button id="b-menu" class="ghost" title="Title screen">Menu</button>
+    </nav>
+  </header>
+  <main id="play">
+    <section id="stage">
+      <canvas id="map" aria-label="Dungeon map"></canvas>
+      <div id="tip" hidden></div>
+      <div id="banner" hidden></div>
+    </section>
+    <div id="actions">
+      <button data-act="explore"><kbd>x</kbd> Explore</button>
+      <button data-act="rest"><kbd>r</kbd> Rest</button>
+      <button data-act="stairs"><kbd>&gt;</kbd> Stairs</button>
+      <button data-act="lantern"><kbd>f</kbd> <span id="lantern-label">Shutter lantern</span></button>
+      <button data-act="throw"><kbd>t</kbd> Throw</button>
+      <button data-act="inv"><kbd>i</kbd> Pack</button>
+      <button data-act="pickup"><kbd>g</kbd> Pick up</button>
+    </div>
+    <section id="log" aria-live="polite"></section>
+    <aside id="side">
+      <div id="vitals"></div>
+      <div id="statuses"></div>
+      <h2>In sight</h2>
+      <div id="sight"></div>
+      <h2>Equipped</h2>
+      <div id="gear"></div>
+      <h2>Pack <span id="pack-count"></span></h2>
+      <div id="pack"></div>
+      <canvas id="mini" width="216" height="120" aria-label="Map overview"></canvas>
+    </aside>
+  </main>
+</div>
+<div id="modal" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

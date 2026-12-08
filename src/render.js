@@ -1,0 +1,380 @@
+// Canvas renderer: glyphs on a lit grid, with smooth movement, lantern
+// flicker, floating numbers, particles and projectiles. Reads the game state;
+// never changes it.
+import { T } from './tiles.js';
+import { idx, inside } from './mapgen.js';
+
+const GLYPH_FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
+const WARM = [1.0, 0.8, 0.55];
+const COOL = [0.45, 0.95, 0.85];
+const MEMORY = [0.32, 0.36, 0.5];
+
+const hexRgb = (h) => {
+  const n = parseInt(h.slice(1), 16);
+  return h.length === 4
+    ? [((n >> 8) & 15) * 17, ((n >> 4) & 15) * 17, (n & 15) * 17]
+    : [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+const rgb = (c) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+const hash = (x, y) => {
+  let h = (x * 374761393 + y * 668265263) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+
+// Base look of each terrain: background, glyph, glyph colour.
+const LOOK = {
+  [T.FLOOR]: { bg: '#24201c', fg: '#5c5248', g: ['·', '·', '·', '·', '·', ',', '˙', ' '] },
+  [T.RUBBLE]: { bg: '#26211c', fg: '#7d6c58', g: ['%', '∴', '%'] },
+  [T.DOOR]: { bg: '#2b2118', fg: '#d08f4f', g: ['+'] },
+  [T.OPEN]: { bg: '#24201c', fg: '#b07a45', g: ["'"] },
+  [T.STAIRS]: { bg: '#2d2818', fg: '#ffe08a', g: ['>'] },
+  [T.WATER]: { bg: '#15303d', fg: '#5fb0d8', g: ['~', '≈'] },
+  [T.WALL]: { bg: '#4d453c', fg: '#4d453c', g: [' '] },
+  [T.PILLAR]: { bg: '#24201c', fg: '#8a7f72', g: ['●'] },
+};
+for (const k in LOOK) { LOOK[k].bgc = hexRgb(LOOK[k].bg); LOOK[k].fgc = hexRgb(LOOK[k].fg); }
+
+export class Renderer {
+  constructor(canvas) {
+    this.c = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.zoom = 26;
+    this.disp = new Map();
+    this.bumps = new Map();
+    this.floats = [];
+    this.parts = [];
+    this.projs = [];
+    this.flashes = [];
+    this.shake = 0;
+    this.cam = null;
+    this.hover = null;
+    this.hoverPath = null;
+    this.target = null;
+    this.highlight = null;
+    this.last = performance.now();
+    this.reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.resize();
+  }
+
+  setGame(g) { this.g = g; this.disp.clear(); this.cam = null; this.floats = []; this.parts = []; this.projs = []; }
+
+  resize() {
+    const r = this.c.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = dpr;
+    this.W = Math.max(100, r.width);
+    this.H = Math.max(100, r.height);
+    this.c.width = Math.round(this.W * dpr);
+    this.c.height = Math.round(this.H * dpr);
+  }
+
+  // Screen pixel -> map cell.
+  cellAt(px, py) {
+    if (!this.cam) return null;
+    const cs = this.zoom;
+    const x = Math.floor((px - this.W / 2) / cs + this.cam.x + 0.5);
+    const y = Math.floor((py - this.H / 2) / cs + this.cam.y + 0.5);
+    return { x, y };
+  }
+
+  // ---------- events from the game ----------
+  consume(fx) {
+    const now = performance.now();
+    const hasProj = fx.some((e) => e.t === 'proj');
+    const delay = hasProj ? 140 : 0;
+    for (const e of fx) {
+      switch (e.t) {
+        case 'bump': this.bumps.set(e.id, { dx: e.dx, dy: e.dy, t0: now }); break;
+        case 'dmg':
+          this.floats.push({ x: e.x, y: e.y, text: String(e.n), colour: e.player ? '#ff5d5d' : e.crit ? '#ffe066' : '#fff4e0', size: e.crit ? 1.25 : 1, t0: now + delay, dur: 900 });
+          this.burst(e.x, e.y, e.player ? '#ff4d4d' : '#ffcf99', e.crit ? 14 : 7, now + delay);
+          if (e.player) this.shake = Math.min(9, 2 + e.n * 0.8);
+          break;
+        case 'miss': this.floats.push({ x: e.x, y: e.y, text: 'miss', colour: '#8f8a80', size: 0.7, t0: now + delay, dur: 700 }); break;
+        case 'heal': this.floats.push({ x: e.x, y: e.y, text: '+' + e.n, colour: '#7dff9a', size: 1, t0: now, dur: 900 }); break;
+        case 'death': this.burst(e.x, e.y, e.colour || '#ff4d4d', 22, now + delay, 1.6); break;
+        case 'proj': this.projs.push({ ...e, t0: now, dur: 60 + 22 * Math.hypot(e.to[0] - e.from[0], e.to[1] - e.from[1]) }); break;
+        case 'splash': this.flashes.push({ x: e.x, y: e.y, r: e.r + 0.5, colour: e.colour, t0: now + delay, dur: 500 }); this.burst(e.x, e.y, e.colour, 26, now + delay, 2); break;
+        case 'bolt': this.flashes.push({ x: e.x, y: e.y, r: 1.2, colour: '#bfe6ff', t0: now, dur: 350, bolt: true }); this.burst(e.x, e.y, '#dff2ff', 10, now); break;
+        case 'pickup': this.burst(e.x, e.y, e.colour || '#ffd34d', 8, now, 0.7); break;
+        case 'levelup': this.flashes.push({ x: e.x, y: e.y, r: 3, colour: '#ffe9a8', t0: now, dur: 900 }); this.floats.push({ x: e.x, y: e.y - 0.4, text: 'Level up!', colour: '#ffe9a8', size: 1, t0: now, dur: 1500 }); break;
+        case 'drain': this.burst(e.x, e.y, '#ffd27a', 12, now); break;
+        case 'summon': this.flashes.push({ x: e.x, y: e.y, r: 1, colour: '#b9a8ff', t0: now, dur: 500 }); break;
+        case 'radiance': this.flashes.push({ x: e.x, y: e.y, r: e.r, colour: '#c9fff0', t0: now, dur: 900 }); break;
+        case 'blink': this.burst(e.from[0], e.from[1], '#b9a8ff', 16, now); this.disp.delete(0); break;
+        case 'win': this.flashes.push({ x: e.x, y: e.y, r: 12, colour: '#fff1a8', t0: now, dur: 2500 }); break;
+        case 'level': this.disp.clear(); this.cam = null; break;
+      }
+    }
+    fx.length = 0;
+  }
+
+  burst(x, y, colour, n, t0, speed = 1) {
+    if (this.reduced) n = Math.min(n, 4);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = (0.6 + Math.random() * 2.2) * speed;
+      this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.8, life: 0.45 + Math.random() * 0.4, age: 0, colour, t0 });
+    }
+  }
+
+  // Smoothed display position of an actor.
+  pos(a, dt) {
+    let d = this.disp.get(a.id);
+    if (!d || Math.abs(d.x - a.x) > 3 || Math.abs(d.y - a.y) > 3) { d = { x: a.x, y: a.y }; this.disp.set(a.id, d); }
+    const k = this.reduced ? 1 : Math.min(1, dt * 20);
+    d.x += (a.x - d.x) * k; d.y += (a.y - d.y) * k;
+    let ox = 0, oy = 0;
+    const b = this.bumps.get(a.id);
+    if (b) {
+      const t = (performance.now() - b.t0) / 140;
+      if (t >= 1) this.bumps.delete(a.id);
+      else { const s = Math.sin(t * Math.PI) * 0.3; ox = b.dx * s; oy = b.dy * s; }
+    }
+    return { x: d.x + ox, y: d.y + oy };
+  }
+
+  // ---------- drawing ----------
+  frame() {
+    const g = this.g;
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    const ctx = this.ctx;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.fillStyle = '#07090b';
+    ctx.fillRect(0, 0, this.W, this.H);
+    if (!g || !g.s || !g.level) return;
+    const lv = g.level, p = g.player, cs = this.zoom;
+    const pp = this.pos(p, dt);
+    if (!this.cam) this.cam = { x: pp.x, y: pp.y };
+    const ck = this.reduced ? 1 : Math.min(1, dt * 8);
+    this.cam.x += (pp.x - this.cam.x) * ck;
+    this.cam.y += (pp.y - this.cam.y) * ck;
+    let sx = 0, sy = 0;
+    if (this.shake > 0.1 && !this.reduced) { sx = (Math.random() - 0.5) * this.shake; sy = (Math.random() - 0.5) * this.shake; this.shake *= 0.86; } else this.shake = 0;
+    const ox = this.W / 2 - this.cam.x * cs - cs / 2 + sx;
+    const oy = this.H / 2 - this.cam.y * cs - cs / 2 + sy;
+    const X = (x) => ox + x * cs, Y = (y) => oy + y * cs;
+
+    const st = g.stats();
+    const light = st.light;
+    const flick = this.reduced ? 1 : 0.94 + 0.04 * Math.sin(now / 90) + 0.03 * Math.sin(now / 37 + 1.3);
+    const x0 = Math.max(0, Math.floor((-ox) / cs) - 1), x1 = Math.min(lv.w - 1, Math.ceil((this.W - ox) / cs));
+    const y0 = Math.max(0, Math.floor((-oy) / cs) - 1), y1 = Math.min(lv.h - 1, Math.ceil((this.H - oy) / cs));
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const fontN = `500 ${Math.round(cs * 0.72)}px ${GLYPH_FONT}`;
+    const fontB = `800 ${Math.round(cs * 0.82)}px ${GLYPH_FONT}`;
+    ctx.font = fontN;
+
+    // Light level per visible cell, reused for entities.
+    const lightAt = (x, y) => {
+      const i = idx(lv, x, y);
+      if (!g.vis[i]) return null;
+      const d = Math.hypot(x - pp.x, y - pp.y);
+      const L = Math.max(0, 1 - (d / (light + 1.2)) ** 1.8) * flick;
+      const M = lv.lit[i] ? 0.62 : 0;
+      return [WARM[0] * L + COOL[0] * M + 0.1, WARM[1] * L + COOL[1] * M + 0.1, WARM[2] * L + COOL[2] * M + 0.12];
+    };
+    const shade = (c, l) => [Math.min(255, c[0] * l[0] * 1.15), Math.min(255, c[1] * l[1] * 1.15), Math.min(255, c[2] * l[2] * 1.15)];
+
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const i = idx(lv, x, y);
+        if (!lv.seen[i]) continue;
+        const t = lv.tiles[i];
+        const look = LOOK[t];
+        const L = lightAt(x, y);
+        const l = L || MEMORY;
+        const px = X(x), py = Y(y);
+        const n = hash(x, y);
+        if (t === T.WALL) {
+          const base = look.bgc.map((v) => v * (0.88 + n * 0.22));
+          ctx.fillStyle = rgb(shade(base, l));
+          ctx.fillRect(px, py, cs + 0.5, cs + 0.5);
+          // A lighter lip where the wall meets open floor below it.
+          if (y + 1 < lv.h && lv.tiles[idx(lv, x, y + 1)] !== T.WALL && lv.seen[idx(lv, x, y + 1)]) {
+            ctx.fillStyle = rgb(shade([150, 135, 115], l));
+            ctx.fillRect(px, py + cs * 0.78, cs + 0.5, cs * 0.22 + 0.5);
+          }
+          continue;
+        }
+        ctx.fillStyle = rgb(shade(look.bgc, l));
+        ctx.fillRect(px, py, cs + 0.5, cs + 0.5);
+        let glyph = look.g[Math.floor(n * look.g.length)];
+        if (t === T.WATER && L && !this.reduced) glyph = look.g[(Math.floor(now / 600 + n * 4)) % 2];
+        if (glyph !== ' ') {
+          ctx.fillStyle = rgb(shade(look.fgc, l));
+          if (t === T.STAIRS || t === T.DOOR || t === T.PILLAR) ctx.font = fontB;
+          ctx.fillText(glyph, px + cs / 2, py + cs / 2 + 1);
+          if (t === T.STAIRS || t === T.DOOR || t === T.PILLAR) ctx.font = fontN;
+        }
+        if (t === T.STAIRS && L) this.glow(px + cs / 2, py + cs / 2, cs * 1.4, 'rgba(255,224,138,', 0.22 + 0.08 * Math.sin(now / 300));
+      }
+    }
+
+    // Items
+    ctx.font = fontB;
+    for (const it of g.s.items) {
+      const i = idx(lv, it.x, it.y);
+      if (!lv.seen[i] || (!g.vis[i] && !it.seen)) continue;
+      const L = lightAt(it.x, it.y) || MEMORY;
+      const col = hexRgb(g.itemColour(it));
+      const px = X(it.x) + cs / 2, py = Y(it.y) + cs / 2;
+      if (g.vis[i] && g.idef(it).kind === 'quest') this.glow(px, py, cs * 3, 'rgba(255,241,168,', 0.35 + 0.1 * Math.sin(now / 250));
+      ctx.fillStyle = rgb(shade(col, L.map((v) => Math.max(v, g.vis[i] ? 0.55 : 0))));
+      ctx.fillText(g.idef(it).glyph, px, py + 1);
+    }
+
+    // Monsters
+    for (const m of g.s.monsters) {
+      if (m.hp <= 0 || !g.canSee(m)) continue;
+      const d = g.mdef(m);
+      const q = this.pos(m, dt);
+      const px = X(q.x) + cs / 2, py = Y(q.y) + cs / 2;
+      const glyph = m.disguised ? d.mimic.glyph : d.glyph;
+      const colour = m.disguised ? d.mimic.colour : d.colour;
+      if (this.highlight === m.id || (this.target && this.target.id === m.id)) {
+        ctx.strokeStyle = this.target && this.target.id === m.id ? '#ff6a5a' : '#ffe9c0';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(X(q.x) + 1.5, Y(q.y) + 1.5, cs - 3, cs - 3);
+      }
+      if (d.boss) this.glow(px, py, cs * 2.4, 'rgba(255,90,122,', 0.3);
+      ctx.fillStyle = 'rgba(0,0,0,.45)';
+      ctx.fillText(glyph, px + 1.5, py + 2.5);
+      ctx.fillStyle = m.status.afraid ? '#e0e0ff' : colour;
+      ctx.fillText(glyph, px, py + 1);
+      if (!m.disguised && m.hp < m.maxHp) {
+        const w = cs * 0.8, f = Math.max(0, m.hp / m.maxHp);
+        ctx.fillStyle = 'rgba(0,0,0,.7)';
+        ctx.fillRect(px - w / 2, py + cs * 0.42, w, 3);
+        ctx.fillStyle = f > 0.5 ? '#7ddf6a' : f > 0.25 ? '#ffc24d' : '#ff5a4a';
+        ctx.fillRect(px - w / 2, py + cs * 0.42, w * f, 3);
+      }
+      if (m.asleep && !m.disguised) {
+        ctx.font = `700 ${Math.round(cs * 0.38)}px ${GLYPH_FONT}`;
+        ctx.fillStyle = 'rgba(190,210,255,.85)';
+        const bob = this.reduced ? 0 : Math.sin(now / 400 + m.id) * 2;
+        ctx.fillText('z', px + cs * 0.38, py - cs * 0.36 + bob);
+        ctx.font = fontB;
+      }
+    }
+
+    // Player
+    {
+      const px = X(pp.x) + cs / 2, py = Y(pp.y) + cs / 2;
+      if (p.lanternOn && p.oil > 0) this.glow(px, py, cs * (light + 1) * 0.9, 'rgba(255,190,110,', 0.13 * flick);
+      ctx.fillStyle = 'rgba(0,0,0,.5)';
+      ctx.fillText('@', px + 1.5, py + 2.5);
+      ctx.fillStyle = p.hp > 0 ? (p.status.haste ? '#bff6ff' : '#fff1d6') : '#7a2a2a';
+      ctx.fillText('@', px, py + 1);
+    }
+
+    // Hover path / throw line
+    if (this.hoverPath) {
+      ctx.fillStyle = 'rgba(255,233,192,.5)';
+      for (const [x, y] of this.hoverPath) { ctx.beginPath(); ctx.arc(X(x) + cs / 2, Y(y) + cs / 2, Math.max(2, cs * 0.09), 0, 7); ctx.fill(); }
+    }
+    if (this.target && this.target.path) {
+      ctx.fillStyle = 'rgba(255,120,90,.55)';
+      for (const [x, y] of this.target.path) ctx.fillRect(X(x) + cs * 0.4, Y(y) + cs * 0.4, cs * 0.2, cs * 0.2);
+      const end = this.target.path[this.target.path.length - 1];
+      if (end) {
+        ctx.strokeStyle = '#ff6a5a'; ctx.lineWidth = 2;
+        const r = this.target.radius || 0;
+        ctx.strokeRect(X(end[0] - r) + 1, Y(end[1] - r) + 1, cs * (2 * r + 1) - 2, cs * (2 * r + 1) - 2);
+      }
+    }
+    if (this.hover && inside(lv, this.hover.x, this.hover.y)) {
+      ctx.strokeStyle = 'rgba(255,233,192,.6)'; ctx.lineWidth = 1.5;
+      ctx.strokeRect(X(this.hover.x) + 0.75, Y(this.hover.y) + 0.75, cs - 1.5, cs - 1.5);
+    }
+
+    // Effects
+    this.flashes = this.flashes.filter((f) => now - f.t0 < f.dur);
+    for (const f of this.flashes) {
+      const t = (now - f.t0) / f.dur; if (t < 0) continue;
+      const px = X(f.x) + cs / 2, py = Y(f.y) + cs / 2;
+      const rgbc = hexRgb(f.colour);
+      const gr = ctx.createRadialGradient(px, py, 0, px, py, cs * (f.r + 0.5) * (0.6 + t * 0.6));
+      gr.addColorStop(0, `rgba(${rgbc},${0.55 * (1 - t)})`);
+      gr.addColorStop(1, `rgba(${rgbc},0)`);
+      ctx.fillStyle = gr;
+      ctx.fillRect(px - cs * (f.r + 2), py - cs * (f.r + 2), cs * (f.r + 2) * 2, cs * (f.r + 2) * 2);
+      if (f.bolt && t < 0.6) {
+        ctx.strokeStyle = `rgba(220,240,255,${1 - t})`; ctx.lineWidth = 2; ctx.beginPath();
+        let yy = py - this.H; ctx.moveTo(px, yy);
+        while (yy < py) { yy += cs * 0.8; ctx.lineTo(px + (Math.random() - 0.5) * cs, Math.min(py, yy)); }
+        ctx.stroke();
+      }
+    }
+    this.projs = this.projs.filter((q) => now - q.t0 < q.dur);
+    for (const q of this.projs) {
+      const t = Math.max(0, (now - q.t0) / q.dur);
+      const x = q.from[0] + (q.to[0] - q.from[0]) * t, y = q.from[1] + (q.to[1] - q.from[1]) * t;
+      const px = X(x) + cs / 2, py = Y(y) + cs / 2;
+      ctx.save(); ctx.translate(px, py);
+      if (q.spin) ctx.rotate(t * 9);
+      ctx.fillStyle = q.colour || '#fff'; ctx.font = fontB; ctx.fillText(q.glyph || '*', 0, 0);
+      ctx.restore();
+    }
+    for (const s of this.parts) {
+      if (now < s.t0) continue;
+      s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 3 * dt; s.vx *= 0.96;
+      const a = 1 - s.age / s.life;
+      if (a <= 0) continue;
+      ctx.globalAlpha = a; ctx.fillStyle = s.colour;
+      ctx.fillRect(X(s.x) + cs / 2 - 1.5, Y(s.y) + cs / 2 - 1.5, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+    this.parts = this.parts.filter((s) => s.age < s.life);
+    this.floats = this.floats.filter((f) => now - f.t0 < f.dur);
+    for (const f of this.floats) {
+      const t = (now - f.t0) / f.dur; if (t < 0) continue;
+      const px = X(f.x) + cs / 2, py = Y(f.y) + cs * (0.1 - t * 0.9);
+      ctx.font = `800 ${Math.round(cs * 0.6 * f.size)}px ${GLYPH_FONT}`;
+      ctx.globalAlpha = Math.min(1, 2.2 * (1 - t));
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.strokeText(f.text, px, py);
+      ctx.fillStyle = f.colour; ctx.fillText(f.text, px, py);
+    }
+    ctx.globalAlpha = 1;
+
+    // Vignette
+    const vg = ctx.createRadialGradient(this.W / 2, this.H / 2, Math.min(this.W, this.H) * 0.35, this.W / 2, this.H / 2, Math.max(this.W, this.H) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, this.W, this.H);
+    if (p.hp > 0 && p.hp < p.maxHp * 0.3) {
+      const a = 0.18 + 0.1 * Math.sin(now / 250);
+      const rg = ctx.createRadialGradient(this.W / 2, this.H / 2, Math.min(this.W, this.H) * 0.3, this.W / 2, this.H / 2, Math.max(this.W, this.H) * 0.7);
+      rg.addColorStop(0, 'rgba(160,0,0,0)'); rg.addColorStop(1, `rgba(160,0,0,${a})`);
+      ctx.fillStyle = rg; ctx.fillRect(0, 0, this.W, this.H);
+    }
+  }
+
+  glow(x, y, r, rgbaPrefix, a) {
+    const ctx = this.ctx;
+    const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, rgbaPrefix + a + ')');
+    gr.addColorStop(1, rgbaPrefix + '0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  // Small overview map.
+  minimap(canvas) {
+    const g = this.g; if (!g || !g.level) return;
+    const lv = g.level, c = canvas.getContext('2d');
+    const s = Math.max(1, Math.floor(canvas.width / lv.w));
+    c.fillStyle = '#07090b'; c.fillRect(0, 0, canvas.width, canvas.height);
+    for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) {
+      const i = idx(lv, x, y); if (!lv.seen[i]) continue;
+      const t = lv.tiles[i];
+      c.fillStyle = t === T.WALL || t === T.PILLAR ? '#4a4239' : t === T.WATER ? '#24546a' : t === T.STAIRS ? '#ffe08a' : t === T.DOOR || t === T.OPEN ? '#a06a3a' : g.vis[i] ? (lv.lit[i] ? '#3f7a6c' : '#6d5f4c') : lv.lit[i] ? '#24443d' : '#2e2924';
+      c.fillRect(x * s, y * s, s, s);
+    }
+    if (lv.stairs && lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)]) { c.fillStyle = '#ffe08a'; c.fillRect(lv.stairs.x * s - 1, lv.stairs.y * s - 1, s + 2, s + 2); }
+    for (const m of g.s.monsters) if (m.hp > 0 && !m.disguised && g.canSee(m)) { c.fillStyle = g.mdef(m).colour; c.fillRect(m.x * s, m.y * s, s, s); }
+    c.fillStyle = '#fff'; c.fillRect(g.player.x * s - 1, g.player.y * s - 1, s + 2, s + 2);
+  }
+}
