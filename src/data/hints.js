@@ -47,27 +47,29 @@ export function facts(g) {
   cache.set(g, { key, lv, f });
   return f;
 }
+const P = (g) => g?.player || {};
+const S = (g) => g?.s || {};
 const below = (g) => (g?.s?.depth || 0) > 0;
-const def = (g, m) => g.reg?.monster?.[m.type] || {};
-const idef = (g, it) => g.reg?.item?.[it.type] || {};
+const def = (g, m) => g?.reg?.monster?.[m?.type] || {};
+const idef = (g, it) => g?.reg?.item?.[it?.type] || {};
 const seesMon = (g, fn) => facts(g).mons.some((m) => !def(g, m).townsfolk && fn(m, def(g, m)));
 const seesTile = (g, id) => id != null && facts(g).tiles.has(id);
 const tick = (e) => e?.t === 'tick';
-const has = (g, fn) => (g.player?.inv || []).some((it) => fn(idef(g, it), it));
+const has = (g, fn) => (g?.player?.inv || []).some((it) => fn(idef(g, it), it));
 
 export const HINTS = [
   // ---- urgent: things happening to you right now ----
   { id: 'tell', when: (g, e) => e?.t === 'tell',
     text: 'That hatching is where the blow will land. Step out of it.' },
-  { id: 'hp-half', when: (g, e) => tick(e) && below(g) && g.player.hp > 0 && g.player.hp < g.player.maxHp / 2,
+  { id: 'hp-half', when: (g, e) => tick(e) && below(g) && P(g).hp > 0 && P(g).hp < P(g).maxHp / 2,
     text: 'Potions of healing are red until you know them otherwise. Rest (r) when nothing is near.', key: 'r' },
-  { id: 'oil-out', when: (g, e) => tick(e) && below(g) && g.player.oil <= 0,
+  { id: 'oil-out', when: (g, e) => tick(e) && below(g) && P(g).oil <= 0,
     text: 'Your lantern is dry. You can still see a step or two. Find oil, or turn back for Emberwell.' },
-  { id: 'oil-low', when: (g, e) => tick(e) && below(g) && g.player.oil > 0 && g.player.oil < LOW_OIL,
+  { id: 'oil-low', when: (g, e) => tick(e) && below(g) && P(g).oil > 0 && P(g).oil < LOW_OIL,
     text: 'Oil runs low. Flasks fill the lantern; use them from the pack.', key: 'i' },
-  { id: 'burning', when: (g, e) => tick(e) && !!g.player.status?.burning,
+  { id: 'burning', when: (g, e) => tick(e) && !!P(g).status?.burning,
     text: 'You are on fire. Water puts it out. So does waiting, painfully.' },
-  { id: 'poison', when: (g, e) => tick(e) && !!g.player.status?.poison,
+  { id: 'poison', when: (g, e) => tick(e) && !!P(g).status?.poison,
     text: 'Poison takes a point of health a turn until it wears off. Grit makes it shorter.' },
   { id: 'stagger', when: (g, e) => e?.t === 'callout' && /STAGGER/.test(e.text || ''),
     text: 'Hit something hard while it winds up and it staggers: the blow is lost, and so is its next turn.' },
@@ -77,11 +79,11 @@ export const HINTS = [
   // ---- the lantern ----
   { id: 'sleeper', when: (g, e) => tick(e) && below(g) && seesMon(g, (m) => m.asleep || m.status?.asleep),
     text: 'It’s asleep. Shutter your lantern and you may slip past, or open with an ambush from the dark.', key: 'f' },
-  { id: 'blaze', when: (g, e) => tick(e) && below(g) && g.player.dial === 3,
+  { id: 'blaze', when: (g, e) => tick(e) && below(g) && P(g).dial === 3,
     text: 'Blaze shows you a great deal, and shows you to everything. It drinks oil three times as fast as Open.' },
-  { id: 'shuttered', when: (g, e) => tick(e) && below(g) && g.player.dial === 0 && !g.player.lantern,
+  { id: 'shuttered', when: (g, e) => tick(e) && below(g) && P(g).dial === 0 && !P(g).lantern,
     text: 'Shuttered, you see almost nothing, and almost nothing sees you. Strike from the dark and you hit twice as hard.' },
-  { id: 'set-down', when: (g, e) => tick(e) && !!g.player.lantern,
+  { id: 'set-down', when: (g, e) => tick(e) && !!P(g).lantern,
     text: 'Your lantern burns on where you left it. Whatever comes to look finds the lantern, not you. Stand on it and press d to take it back.', key: 'd' },
 
   // ---- the ground ----
@@ -121,25 +123,25 @@ export const HINTS = [
   // ---- your things ----
   { id: 'relic', when: (g, e) => (tick(e) && facts(g).items.some((it) => idef(g, it).relic)) || (e?.t === 'relic'),
     text: 'A relic: one of a kind, and it changes how you play. Look at it in your pack.', key: 'i' },
-  { id: 'unknown-potion', when: (g, e) => tick(e) && below(g) && has(g, (d, it) => d.kind === 'potion' && !g.isKnown(it)),
+  { id: 'unknown-potion', when: (g, e) => tick(e) && below(g) && has(g, (d, it) => d.kind === 'potion' && !g.isKnown?.(it)),
     text: 'An unknown potion is a gamble. Drink it when you are safe, or throw it at something you dislike.', key: 'i' },
   { id: 'wand', when: (g, e) => tick(e) && has(g, (d) => d.kind === 'wand'),
     text: 'A wand. Zap it at something to learn what it does.', key: 'z' },
-  { id: 'launcher', when: (g, e) => tick(e) && has(g, (d, it) => d.kind === 'weapon' && d.launcher && !g.isEquipped(it)),
+  { id: 'launcher', when: (g, e) => tick(e) && has(g, (d, it) => d.kind === 'weapon' && d.launcher && !g.isEquipped?.(it)),
     text: 'You have something that shoots. Wield it from your pack, then press v to fire.', key: 'v' },
-  { id: 'pack-full', when: (g, e) => tick(e) && (g.player.inv || []).length >= INV_MAX - 1,
+  { id: 'pack-full', when: (g, e) => tick(e) && (P(g).inv || []).length >= INV_MAX - 1,
     text: 'Your pack is nearly full. Drop what you won’t use, or sell it in town.' },
-  { id: 'perk', when: (g, e) => tick(e) && !!g.s.pendingPerks,
+  { id: 'perk', when: (g, e) => tick(e) && !!S(g).pendingPerks,
     text: 'Each level you choose a perk. None of them is wrong, though some are wrong for you.' },
 
   // ---- town and the way down ----
-  { id: 'board', when: (g, e) => tick(e) && !!g.s.shop && !!g.shopDef?.(g.s.shop)?.board,
+  { id: 'board', when: (g, e) => tick(e) && !!S(g).shop && !!g.shopDef?.(S(g).shop)?.board,
     text: 'The Wick Ledger posts jobs. Hold two at once, and come back up to be paid.' },
-  { id: 'shop', when: (g, e) => tick(e) && !!g.s.shop && !g.shopDef?.(g.s.shop)?.board && !g.shopDef?.(g.s.shop)?.stash,
+  { id: 'shop', when: (g, e) => tick(e) && !!S(g).shop && !g.shopDef?.(S(g).shop)?.board && !g.shopDef?.(S(g).shop)?.stash,
     text: 'Shops buy as well as sell. Anything you won’t use is worth a little gold here.' },
-  { id: 'levels-kept', when: (g, e) => tick(e) && g.s.depth >= 2,
+  { id: 'levels-kept', when: (g, e) => tick(e) && S(g).depth >= 2,
     text: 'Levels stay as you leave them. The stairs up (<) take you back the way you came.', key: '<' },
-  { id: 'memories', when: (g, e) => tick(e) && below(g) && (g.s.memories || []).length > 0,
+  { id: 'memories', when: (g, e) => tick(e) && below(g) && (S(g).memories || []).length > 0,
     text: 'Your flame carries memories of whoever fell before you. Press ; to read them.', key: ';' },
 ];
 

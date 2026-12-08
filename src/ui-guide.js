@@ -354,7 +354,8 @@ export function installGuideUi(UI) {
     const m = L.id != null ? s.monsters.find((q) => q.id === L.id && q.hp > 0) : null;
     if (s.depth !== 0) {
       // You left before it was done: the rest is called after you.
-      for (let i = L.said; i < GUIDE_LINES.length; i++) say(i, i === L.said ? `${GUIDE_SPEAKER} calls down the stairs after you:` : `${GUIDE_SPEAKER}:`);
+      const from = L.said;
+      for (let i = from; i < GUIDE_LINES.length; i++) say(i, i === from ? `${GUIDE_SPEAKER} calls down the stairs after you:` : `${GUIDE_SPEAKER}:`);
       return;
     }
     const lm = m || this.findLamplighter();
