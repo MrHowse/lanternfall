@@ -71,6 +71,7 @@ export const STATE_TEXT = {
   feeding: 'feeding',
   drinking: 'drinking light',
   listening: 'following a sound',
+  fire: 'keeping clear of the fire',
   carrying: 'running off with your lantern',
   fleeing: 'keeping away',
 };

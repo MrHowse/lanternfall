@@ -37,6 +37,7 @@ export const photicMethods = {
     if (!d || d.townsfolk || m.peaceful || m.disguised) return false;
     delete m.ph;
     if (m.feeding > 0) { m.feeding--; m.ph = 'feeding'; return true; }
+    if (has(d.habits?.fears, P.FIRE_FEAR) && this.fearAct(m, info)) return true;
     if (m.foe && this.foeAct(m)) return true;
     if (m.carrying === 'lantern') return this.magpieRun(m, info);
     if (d.habits?.eats && this.preyAct(m, d, info)) return true;
@@ -107,6 +108,39 @@ export const photicMethods = {
     const [x, y, o] = this.rng.pick(opts);
     if (o) this.monsterStrike(m, o);
     else this.moveMonster(m, x, y);
+    return true;
+  },
+
+  // ---------- habits: fear of fire ----------
+  // Is (x, y) on or beside burning ground? (Burning surfaces come from
+  // surfaceAt(), when a module that spills burning oil provides it.)
+  nearFire(x, y) {
+    if (!this.surfaceAt) return false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (this.surfaceAt(x + dx, y + dy) === P.FIRE_FEAR) return true;
+    return false;
+  },
+  // With fire about, a monster that fears it picks its own steps: never onto or
+  // next to a burning tile. Returns false when there is no fire nearby (or it
+  // can just hit you), so it acts as usual.
+  fearAct(m, info) {
+    if (!this.surfaceAt) return false;
+    let fire = false;
+    for (let dy = -3; dy <= 3 && !fire; dy++) for (let dx = -3; dx <= 3; dx++) if (this.surfaceAt(m.x + dx, m.y + dy) === P.FIRE_FEAR) { fire = true; break; }
+    if (!fire) return false;
+    if (info.dd === 1 && m.hunting && !this.nearFire(m.x, m.y)) return false; // it can hit you from where it stands
+    const lv = this.level, pm = this.playerMap, here = this.nearFire(m.x, m.y);
+    const steps = [];
+    for (const [dx, dy] of N8) {
+      const x = m.x + dx, y = m.y + dy;
+      if (inside(lv, x, y) && this.canStep(m, x, y) && !this.nearFire(x, y)) steps.push([x, y, pm ? pm[idx(lv, x, y)] : 0]);
+    }
+    m.ph = 'fire';
+    if (!steps.length) return true; // hemmed in by flames: it cowers
+    let pick;
+    if (here) pick = steps.sort((a, b) => b[2] - a[2])[0]; // get clear of it
+    else if (m.hunting) pick = steps.filter((s) => s[2] >= 0 && s[2] < pm[idx(lv, m.x, m.y)]).sort((a, b) => a[2] - b[2])[0];
+    else if (this.rng.chance(0.25)) pick = this.rng.pick(steps);
+    if (pick) this.moveMonster(m, pick[0], pick[1]);
     return true;
   },
 

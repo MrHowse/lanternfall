@@ -989,3 +989,69 @@ picks one of those; a district's `tint` (a colour like `'#2f8f96'`) colours the 
 edge of your light. Both are read by `src/audio.js` and `src/atmos.js` and never by the
 engine, so nothing you change here can alter a seed or a sim run.
 
+
+## Photic temperaments and habits
+
+Monsters have a relationship to light. Give a monster `photic` and it stops
+acting like every other monster that walks towards you and hits you. The
+behaviour lives in `src/photic.js`, the numbers in `src/data/photic.js` (all
+named constants, so you can tune them), and the wiring in `src/packs/photic.js`.
+
+| `photic` | What it does |
+|---|---|
+| `'moth'` | Goes for the **brightest** light it can see within 15 tiles (your lantern at Open or Blaze, a set-down lantern, a gutterlight, a glowing monster) and circles it at 1-2 tiles instead of attacking. While circling it is `m.status.distracted`: you hit it for half again as much, and it only fights back if struck. At most 8 turns per light, then it attacks normally for 20 turns. A wick or a shutter does not draw it. |
+| `'shy'` | Will not step onto a lit tile (`lightMap()` 2, or moss light) while you hold your lantern at Open or brighter. It waits at the edge, out of reach. It comes for you if you dim, run dry, set the lantern down or corner it. A Blaze within 6 tiles sends it running for 5 turns. After 30 turns of waiting it loses patience and charges anyway. |
+| `'eater'` | Drinks light. It goes for set-down lanterns, gutterlights and lamps before you. Beside your set-down lantern it drinks 30 oil a turn. Moss it walks over goes dark. Add `drainOil` too and its touch drinks from the lantern in your hand. |
+| `'blind'` | Ignores light: it notices you from 3 tiles, whatever the dial. But any `noise()` it hears sends it hunting straight to the sound, not to you. |
+| `'kindled'` | Carries its own glow (radius 2, through the `lightSources` filter), so you see it in the dark. When it dies it leaves a little light behind (or its own `deathLight`). |
+
+`flee: 1` (or more) means the monster always keeps away from you, not only when hurt.
+
+**Habits** go in `habits`:
+
+- `eats: ['rat', 'leech']`. If it sees one of these closer than you, it goes for that instead, then spends 3 turns feeding after the kill. That is your window.
+- `fears: ['fire']`. It will not step onto or beside a burning tile (any tile where `game.surfaceAt(x, y)` says `'fire'`). With fire about it picks its own way round, or cowers.
+- `hoards: ['gold', 'lantern']`. It picks up loose coins before it bothers with you, and drops the pile where it dies. With `'lantern'`, it steals your **set-down** lantern if it stands beside it while you cannot see it (40% a turn). The light then moves with it (`player.lantern.carriedBy` is its id) and it runs. Kill it and the lantern drops on its tile. After 200 turns, or if you leave the level, it drops the lantern somewhere far away.
+
+**Grudges.** Any monster hurt by another monster (a burst, a confused swing, a
+blow meant for something else) turns on it for 8 turns: `m.foe = { id, t }`.
+A confused monster that stumbles into another one hits it. Monster-on-monster
+kills give you no experience. A unique with an escort stops its own kin
+quarrelling.
+
+**The Lampless Abbess** (depths 11-13, `antiLight: true`) is shy, comes with
+lightless gaunts, and within 4 tiles of her your light reaches no further than 2.
+She carries the **Abbess's Veil**, a charm with `veil: true`: while your lantern
+is dark, blows against you lose up to 1 point for every 3 levels you have, and
+shy things notice you only from 2 tiles.
+
+**Worked example: a lamp-eating slug.** One data entry is enough. It glows, so
+you see it coming, and it goes for your set-down lantern first.
+
+```js
+export default {
+  name: 'oilslug',
+  setup(api) {
+    api.addMonster({
+      id: 'oilslug', name: 'oil slug', glyph: 's', colour: '#c8b060',
+      hp: 12, atk: '1d4', acc: 55, dodge: 5, armour: 1, speed: 60, xp: 6,
+      depth: [3, 9], freq: 3,
+      photic: 'eater',                 // drinks set-down lanterns and moss
+      habits: { fears: ['fire'] },     // keeps off burning oil
+      drainOil: 25,                    // and sips from your hand lantern when it hits
+      desc: 'Slow, shiny and always thirsty.',
+    });
+  },
+};
+```
+
+To change how a temperament works for everyone, change the numbers in
+`src/data/photic.js` (for example `SHY_PATIENCE` or `MOTH_MAX_TURNS`). To
+change it for one monster, give it an `act()` of its own: that runs before the
+temperament and can take the turn.
+
+Under the hood, the pack uses the `monsterAct`, `notice`, `lightSources`,
+`meleeDamage` and `playerDamage` filters and the `noise`, `moved`, `kill`,
+`turn` and `leaveLevel` events. `game.describeMonster(m)` gains `habits` (the
+line the info panel shows), `photicIcon` and, while a habit keeps a monster
+busy, a `state` such as "circling the light" or "feeding".

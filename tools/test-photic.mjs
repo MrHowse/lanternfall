@@ -309,6 +309,22 @@ test('a confused monster that stumbles into another attacks it', () => {
   assert.ok(others.some((o) => o.hp < 99) || g.s.log.some((l) => /misses/.test(l.text)), 'it swung at a neighbour');
 });
 
+test('a monster that fears fire will not step onto or beside a burning tile', () => {
+  const g = arena('fear');
+  const p = g.player;
+  reg.monster.goblin.habits = { fears: ['fire'] };
+  try {
+    // A wall of fire across the hall at x = 28, from y 12 to 26.
+    const fire = new Set();
+    for (let y = 12; y <= 26; y++) fire.add(`28,${y}`);
+    g.surfaceAt = (x, y) => (fire.has(`${x},${y}`) ? 'fire' : null);
+    const m = put(g, 'goblin', 34, 19, { hunting: true });
+    turns(g, 15, () => assert.ok(!g.nearFire(m.x, m.y), `stayed clear (${m.x},${m.y})`));
+    assert.ok(m.x >= 30, 'it never crossed');
+    assert.match(g.describeMonster(m).habits, /Fears fire\./);
+  } finally { delete reg.monster.goblin.habits; }
+});
+
 // ---------- the Abbess ----------
 test('the Abbess shrinks your light within 4 tiles; her veil armours you in the dark', () => {
   const g = arena('abbess', 12);
