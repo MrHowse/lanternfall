@@ -9,15 +9,17 @@ export default {
     // A new level gets its dead lamp; the hall wakes its Warden; the lamp line sets you down.
     api.on('levelStart', (g, info) => g.lampsLevelStart(info));
     // Coaxing a lamp: each turn beside it counts, a step away puts it out.
-    api.on('turn', (g) => g.kindleTurn());
+    // Holding a lit lamp's post: a few turns, then the line takes you home.
+    api.on('turn', (g) => { g.kindleTurn(); g.rideTurn(); });
     api.on('moved', (g, who) => { g.kindleMoved(who); g.wardenFirstStrike(who); });
-    api.on('leaveLevel', (g) => g.cancelKindle(true));
+    api.on('leaveLevel', (g) => { g.cancelKindle(true); g.cancelRide(true); });
     // Word reaches Emberwell.
     api.on('enterTown', (g) => g.townHearsLamps());
     // The Warden remembers whoever beat it (the reducer is in src/lamps.js).
     api.on('win', (g) => g.chronEvent?.({ t: 'win', calling: g.s.kit || 'wanderer' }));
-    // A thrown potion shatters just before it splashes: an alchemist's Warden needs to know.
-    api.on('noise', (g, x, y, r, kind) => { if (kind === 'shatter') g._shatter = { x, y, turn: g.s.turn }; });
+    // A thrown potion shatters just before it splashes: an alchemist's Warden needs
+    // to know. A flask of oil also shatters, but it is no potion.
+    api.on('noise', (g, x, y, r, kind) => { if (kind === 'shatter' && g._throwKind === 'potion') g._shatter = { x, y, turn: g.s.turn }; });
 
     // g beside a lamp (or a lamp post in town).
     api.filter('interact', (g, done, x, y) => g.lampInteract(done, x, y));

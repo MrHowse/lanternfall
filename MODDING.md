@@ -1455,18 +1455,21 @@ A lit lamp (`T.LAMP_LIT`) is permanent:
   moss rules, gloom shades and umbral ground all treat it as light;
 - no wanderer turns up inside its ring (`game.lampSheltered(x, y)`; the inkdark
   asks the same question);
-- `g` beside it rides the **lamp line** home to Emberwell, free; from any lamp
-  post in town you can ride back down to any lamp you have lit, for 10 gold a depth;
+- `g` beside it rides the **lamp line** home to Emberwell, free: you hold the
+  post for 3 turns (`RIDE_TURNS`; stepping away lets go), and it will not start
+  while anything is hunting you. From any lamp post in town you can ride back
+  down to any lamp you have lit, for 10 gold a depth;
 - every one takes 6 from the Hollow Warden's health (180, never under 102); with
   8 lit it can no longer drink the hall's light, and for every 4 a pool of light
   stays round each of the hall's pillars when it does.
 
-Run state: `s.lamps = { depth: true }`, `s.kindle` while you coax, and
+Run state: `s.lamps = { depth: true }`, `s.kindle` while you coax, `s.lampRide`
+while you hold a lit lamp's post, and
 `level.lamp = { x, y, lit, paid, roused }`. Every number is a named constant in
 `src/data/lamps.js`.
 
 Events and filters it uses: `levelStart` (placing, the hall, arriving by the
-line), `turn` and `moved` (coaxing, stepping away), `enterTown` (the square
+line), `turn` and `moved` (coaxing, holding the post, stepping away), `enterTown` (the square
 hears of it), `'interact'`, `'lightSources'`. It emits **`lampLit`** `(depth,
 lamp)` when a lamp catches, **`lampLine`** `(depth)` when you ride the line
 (0 is home), and a `{ t: 'lampLit', depth }` Chronicle event.

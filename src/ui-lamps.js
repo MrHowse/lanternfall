@@ -5,7 +5,7 @@
 import { T } from './tiles.js';
 import { inside, tileAt } from './mapgen.js';
 import { SHAFT_MARKERS } from './ui-chronicle.js';
-import { KINDLE_TURNS, LAMP_OIL, LAMP_DEPTHS, STARVE_AT } from './data/lamps.js';
+import { KINDLE_TURNS, LAMP_OIL, LAMP_DEPTHS, STARVE_AT, RIDE_TURNS } from './data/lamps.js';
 import { MAX_DEPTH } from './game.js';
 
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
@@ -40,8 +40,14 @@ export function lampsHtml(g) {
   const n = g.lampsLit?.() || 0;
   const lines = [];
   let kindling = false, button = '';
-  const k = s.kindle;
-  if (k && k.depth === s.depth) {
+  const k = s.kindle, r = s.lampRide;
+  if (r && r.depth === s.depth) {
+    kindling = true;
+    const done = RIDE_TURNS - r.left;
+    lines.push(`<b>Holding the post.</b> The line takes you home in ${r.left} more turn${r.left === 1 ? '' : 's'}.`);
+    lines.push(`<div class="wick" aria-hidden="true">${Array.from({ length: RIDE_TURNS }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}</div>`);
+    button = '<button data-lact="wait" title="Wait a turn holding the post (. or space)">Wait</button><span>Step away and you let go.</span>';
+  } else if (k && k.depth === s.depth) {
     kindling = true;
     const done = KINDLE_TURNS - k.left;
     lines.push(`<b>Kindling the lamp.</b> Stay beside it while it catches: ${k.left} more turn${k.left === 1 ? '' : 's'}.`);
@@ -56,7 +62,7 @@ export function lampsHtml(g) {
     const l = lv.lamp;
     const near = l && Math.max(Math.abs(l.x - p.x), Math.abs(l.y - p.y)) === 1;
     if (near && l.lit) {
-      lines.push('<b>A burning city lamp.</b> It will carry you home to Emberwell, free.');
+      lines.push(`<b>A burning city lamp.</b> Hold its post for ${RIDE_TURNS} turns and it carries you home to Emberwell, free. Not with anything hunting you.`);
       button = '<button data-lact="pickup" title="Ride the line home (g)">Ride home</button><span><kbd>g</kbd></span>';
     } else if (near) {
       lines.push(l.paid ? '<b>A dead city lamp, full of your oil.</b> It only wants coaxing.' : `<b>A dead city lamp.</b> ${LAMP_OIL} oil or a flask, and ${KINDLE_TURNS} turns beside it. The work is loud.`);
@@ -75,7 +81,7 @@ export function lampMarker(g, d) {
   return `<span class="lampmk ${lit ? 'lit' : 'dark'}" title="${lit ? 'Its city lamp burns again' : 'Its city lamp is dark'}">Ψ</span>`;
 }
 
-const HELP = '<p><b>Dead city lamps</b> <span class="hg" style="color:#5a6a7a">Ψ</span> stand on every depth from 2 to 14. Press <kbd>g</kbd> beside one (or walk into it) to kindle it with oil, then stay beside it for a few turns: the work is loud, and things come. A relit lamp <span class="hg" style="color:#ffd27a">Ψ</span> keeps a ring of light where no wanderer turns up, carries you home free, and every one leaves the Warden thinner. From any lamp post in Emberwell you can ride the line back down to the lamps you have lit.</p>';
+const HELP = '<p><b>Dead city lamps</b> <span class="hg" style="color:#5a6a7a">Ψ</span> stand on every depth from 2 to 14. Press <kbd>g</kbd> beside one (or walk into it) to kindle it with oil, then stay beside it for a few turns: the work is loud, and things come. A relit lamp <span class="hg" style="color:#ffd27a">Ψ</span> keeps a ring of light where no wanderer turns up, carries you home free if you hold its post a few turns with nothing hunting you, and every one leaves the Warden thinner. From any lamp post in Emberwell you can ride the line back down to the lamps you have lit.</p>';
 
 export function installLampsUi(UI) {
   UI.sideBlocks ||= [];
@@ -87,9 +93,10 @@ export function installLampsUi(UI) {
   P.after = function afterWithKindling(...args) {
     const r = after.apply(this, args);
     const g = this.game;
-    if (g && g.s?.kindle?.auto && !g.s.over && !this.auto && !this.modalKey && !g.s.pendingChoice && !g.s.pendingPerks) {
-      g.s.kindle.auto = false;
-      this.runAuto(() => g.kindleStep(), 'Kindling the lamp', null, ['poison', 'burning']);
+    const job = g?.s?.lampRide?.auto ? g.s.lampRide : g?.s?.kindle?.auto ? g.s.kindle : null;
+    if (job && !g.s.over && !this.auto && !this.modalKey && !g.s.pendingChoice && !g.s.pendingPerks) {
+      job.auto = false;
+      this.runAuto(() => g.kindleStep(), job === g.s.lampRide ? 'Holding the post' : 'Kindling the lamp', null, ['poison', 'burning']);
     }
     return r;
   };

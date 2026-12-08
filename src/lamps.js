@@ -8,6 +8,7 @@
 // Run state (plain JSON, saved with the run):
 //   s.lamps        { depth: true }   depths whose city lamp you have relit
 //   s.kindle       { depth, x, y, left, auto } while you coax a lamp, else null
+//   s.lampRide     { depth, x, y, left, auto } while you hold a lit lamp's post to ride home
 //   s.lampBark     how many lamps the town had heard of last time you came home
 //   level.lamp     { x, y, lit, paid, roused }   the level's city lamp (or null)
 //   level.hallPool radius of the light pools kept round the hall's pillars
@@ -31,6 +32,13 @@ const LAMP_TILES = new Set([T.LAMP_DEAD, T.LAMP_LIT]);
 const CHOICES = new Set(['lamp', 'lampline', 'lamphome']);
 
 export const lampMethods = {
+  // A line written while a level is arriving waits until enterLevel has told
+  // you where you are (see the enterLevel wrapper in guardLamps).
+  lampSay(text, cls = '') {
+    if (this._lampSay) this._lampSay.push([text, cls]);
+    else this.msg(text, cls);
+  },
+
   // ---------- queries ----------
   lampsLit() { return Object.keys(this.s?.lamps || {}).length; },
   // The current level's city lamp, or null.
@@ -135,6 +143,7 @@ export const lampMethods = {
   },
   touchLamp() {
     const l = this.level.lamp, s = this.s;
+    if (l.lit && s.lampRide && s.lampRide.depth === s.depth) { s.lampRide.auto = true; return true; }
     if (l.lit) return this.offerLineHome();
     if (s.kindle && s.kindle.depth === s.depth && s.kindle.x === l.x && s.kindle.y === l.y) {
       s.kindle.auto = true;
@@ -165,7 +174,7 @@ export const lampMethods = {
     const o = c.options[i];
     if (!o) return false;
     if (c.kind === 'lampline') return this.rideLine(Number(o.id));
-    if (c.kind === 'lamphome') return this.rideHome();
+    if (c.kind === 'lamphome') return this.startRide();
     const lv = this.level, l = lv.lamp, p = this.player;
     this.s.pendingChoice = null;
     if (!l || l.lit || l.x !== c.x || l.y !== c.y || cheb(p.x, p.y, l.x, l.y) !== 1) return false;
@@ -199,17 +208,20 @@ export const lampMethods = {
   // One turn's coaxing for the UI's auto-run: wait a turn beside the lamp.
   // Returns null to carry on, 'done' when it is lit (or nothing to do), or a
   // reason to stop.
+  // Also serves the ride home (s.lampRide), which waits the same way.
   kindleStep() {
-    const k = this.s.kindle;
+    const k = this.s.kindle || this.s.lampRide;
     if (!k) return 'done';
+    const riding = k === this.s.lampRide;
     k.auto = false;
     const foes = this.dangers?.() || [];
     if (foes.length) {
       const p = this.player, m = foes.reduce((a, b) => (dist(b.x, b.y, p.x, p.y) < dist(a.x, a.y, p.x, p.y) ? b : a));
-      return `${this.name(m, true)} is coming${foes.length > 1 ? `, and ${foes.length - 1} more` : ''}. Hold the lamp: every turn beside it still counts.`;
+      return `${this.name(m, true)} is coming${foes.length > 1 ? `, and ${foes.length - 1} more` : ''}. ${riding ? 'Hold the post: the line still counts every turn.' : 'Hold the lamp: every turn beside it still counts.'}`;
     }
+    const depth = this.s.depth;
     this.wait();
-    return this.s.kindle ? null : 'done';
+    return (riding ? this.s.lampRide && this.s.depth === depth : this.s.kindle) ? null : 'done';
   },
 
   // 'turn': a turn spent beside the lamp brings it closer to catching.
@@ -228,7 +240,10 @@ export const lampMethods = {
   // 'moved': stepping away from the lamp lets the wick go out.
   kindleMoved(who) {
     const k = this.s.kindle, p = this.player;
-    if (!k || who !== p || k.depth !== this.s.depth) return;
+    if (who !== p) return;
+    const r = this.s.lampRide;
+    if (r && (r.depth !== this.s.depth || cheb(p.x, p.y, r.x, r.y) > 1)) this.cancelRide();
+    if (!k || k.depth !== this.s.depth) return;
     if (cheb(p.x, p.y, k.x, k.y) > 1) this.cancelKindle();
   },
   cancelKindle(quiet = false) {
@@ -273,15 +288,52 @@ export const lampMethods = {
     this.interrupt = 'choice';
     return true;
   },
+  // Take hold of the post: the ride goes after RIDE_TURNS turns beside the lamp
+  // (stepping away lets go). Not while anything is hunting you.
+  startRide() {
+    const s = this.s, l = this.level?.lamp, p = this.player;
+    s.pendingChoice = null;
+    if (s.depth <= 0 || !l?.lit || cheb(p.x, p.y, l.x, l.y) !== 1) return false;
+    const foes = this.dangers?.() || [];
+    if (foes.length) {
+      const m = foes.reduce((a, b) => (dist(b.x, b.y, p.x, p.y) < dist(a.x, a.y, p.x, p.y) ? b : a));
+      this.msg(L.LAMP_TEXT.rideBusy(this.name(m)), 'warn');
+      return false;
+    }
+    if (s.lampRide) return true;
+    s.lampRide = { depth: s.depth, x: l.x, y: l.y, left: L.RIDE_TURNS, auto: true };
+    this.msg(L.LAMP_TEXT.rideStart, 'info');
+    this.fx.push({ t: 'kindle', x: l.x, y: l.y });
+    return true;
+  },
+  // 'turn': one more turn holding the post.
+  rideTurn() {
+    const s = this.s, r = s.lampRide, p = this.player;
+    if (!r || s.over) return;
+    const l = this.level?.lamp;
+    if (r.depth !== s.depth || !l?.lit || cheb(p.x, p.y, r.x, r.y) > 1) { this.cancelRide(); return; }
+    r.left--;
+    this.fx.push({ t: 'kindle', x: r.x, y: r.y });
+    if (r.left <= 0) { this.rideHome(); return; }
+    const line = L.LAMP_TEXT.rideHold[L.RIDE_TURNS - r.left - 1];
+    if (line) this.msg(line, 'dim');
+  },
+  cancelRide(quiet = false) {
+    if (!this.s.lampRide) return;
+    this.s.lampRide = null;
+    if (!quiet) { this.msg(L.LAMP_TEXT.rideCancel, 'warn'); this.interrupt = 'kindle'; }
+  },
+  // The line carries you home. The square's own arrival line is told as the ride.
   rideHome() {
     const s = this.s;
+    s.lampRide = null;
     s.pendingChoice = null;
     if (s.depth <= 0 || !this.level?.lamp?.lit) return false;
     this.cancelKindle(true);
     s.recall = null;
-    this.msg(L.LAMP_TEXT.home, 'story');
+    this.interrupt = 'recall';
     this.emit('lampLine', 0);
-    this.enterLevel(0, { arrive: 'recall' });
+    this.enterLevel(0, { arrive: 'recall', lampHome: true });
     return true;
   },
   // Depths you can ride to from Emberwell, deepest last.
@@ -322,7 +374,7 @@ export const lampMethods = {
     }
     spot ||= this.freeNear(l.x, l.y, 3);
     if (spot) { p.x = spot.x; p.y = spot.y; }
-    this.msg(L.LAMP_TEXT.ride, 'story');
+    this.lampSay(L.LAMP_TEXT.ride, 'story');
     this.afterMove();
   },
 
@@ -347,7 +399,7 @@ export const lampMethods = {
     const d = depths.find((x) => !s.lampHeard?.[x]) ?? depths[depths.length - 1];
     s.lampBark = n;
     s.lampHeard = { ...(s.lampHeard || {}), ...Object.fromEntries(depths.map((x) => [x, true])) };
-    if (d != null) this.msg(L.LAMP_TEXT.bark(this.depthName?.(d, true) ?? `depth ${d}`), 'story');
+    if (d != null) this.lampSay(L.LAMP_TEXT.bark(this.depthName?.(d, true) ?? `depth ${d}`), 'story');
   },
   // A new town, once someone has won: lamplighters come out.
   townLamplighters() {
@@ -411,8 +463,8 @@ export const lampMethods = {
     if (!m || m.memory) return;
     m.maxHp = m.hp = this.wardenHpFor(n);
     m.memory = {}; m.remembers = []; m.shrugged = {};
-    if (n === 1) this.msg('Somewhere above you, one of the city\'s lamps is burning. The Warden is a little thinner for it.', 'story');
-    else if (n > 1) this.msg(`Somewhere above you, ${n} of the city's lamps are burning. The Warden is thinner for every one.`, 'story');
+    if (n === 1) this.lampSay('Somewhere above you, one of the city\'s lamps is burning. The Warden is a little thinner for it.', 'story');
+    else if (n > 1) this.lampSay(`Somewhere above you, ${n} of the city's lamps are burning. The Warden is thinner for every one.`, 'story');
     const mem = (this.s.chron?.wardenMemory || []).slice(-WARDEN_MEMORY_MAX);
     mem.forEach((id, k) => {
       const a = WARDEN_ADAPT[id];
@@ -421,7 +473,7 @@ export const lampMethods = {
       const line = a ? a.line : DEFAULT_ADAPT.line(who);
       try { (a || DEFAULT_ADAPT).apply(this, m); } catch (e) { console.error('Warden memory failed:', id, e); }
       m.remembers.push(who);
-      this.msg(k === 0 ? `${HALL_GREETING} ${line}.` : `${line}.`, 'warn');
+      this.lampSay(k === 0 ? `${HALL_GREETING} ${line}.` : `${line}.`, 'warn');
     });
   },
 
@@ -429,6 +481,19 @@ export const lampMethods = {
   wardenDarken() {
     const lv = this.level, m = this.warden(), p = this.player;
     if (!lv?.boss || !m) return false;
+    const starved = this.lampsLit() >= L.STARVE_AT;
+    if (starved) {
+      // The phase has just been told as a black-out: tell it as it happens
+      // instead, and let the screen keep its light.
+      const log = this.s.log;
+      for (let i = log.length - 1; i >= Math.max(0, log.length - 6); i--) {
+        if (/drinks the moss-light/.test(log[i].text)) { log[i].text = 'The Hollow Warden reaches for the moss-light in the walls.'; break; }
+      }
+      for (let i = this.fx.length - 1; i >= 0; i--) {
+        const f = this.fx[i];
+        if (f.t === 'phase' && f.kind === 'darken') { f.kind = 'pulse'; break; }
+      }
+    }
     if (m.memory?.drainOil && p.oil > 0) {
       const before = p.oil;
       p.oil = Math.max(0, p.oil - m.memory.drainOil);
@@ -436,10 +501,7 @@ export const lampMethods = {
       this.fx.push({ t: 'drain', x: p.x, y: p.y });
       this.oilToHealth?.(before - p.oil, 8);
     }
-    if (this.lampsLit() >= L.STARVE_AT) {
-      // The phase message has just been written; tell it as it happened instead.
-      const last = this.s.log[this.s.log.length - 1];
-      if (last && /drinks the moss-light/.test(last.text)) last.text = 'The Hollow Warden reaches for the moss-light in the walls.';
+    if (starved) {
       this.msg('It reaches for the dark and finds the city\'s lamps burning. The hall stays lit.', 'good');
       this.callout?.(m.x, m.y, 'Starved', '#ffd27a', 2);
       this.discover?.('warden-starved');
@@ -505,6 +567,9 @@ registerChronicleReducer('win', rememberWin);
 
 // ---------- wrapped engine methods ----------
 // Called once at the bottom of game.js, after every other mixin:
+//   enterLevel    lines from a level's arrival (the Warden, the line, the bark)
+//                 come after enterLevel's own; the ride home is told as the ride
+//   throwItem     notes what was thrown, so only a potion counts for an alchemist's Warden
 //   umbralBump    walking into a city lamp or a town lamp post touches it
 //   choose        lamp, lamp-line and line-home choices
 //   maybeWander, moveIn   newcomers never turn up inside a lit lamp's ring
@@ -514,6 +579,28 @@ registerChronicleReducer('win', rememberWin);
 //   combatOf      ...one that remembers a sellsword wears more armour
 //   describeMonster       its tooltip says what it remembers
 export function guardLamps(proto) {
+  const enter = proto.enterLevel;
+  proto.enterLevel = function enterLevelThenLamps(depth, opts = {}) {
+    const outer = this._lampSay, said = [];
+    this._lampSay = said;
+    const from = this.s.log.length;
+    try { enter.call(this, depth, opts); } finally { this._lampSay = outer; }
+    if (opts.lampHome) {
+      // Not a scroll: the line. Tell the square's arrival as the ride.
+      const log = this.s.log;
+      for (let i = Math.max(0, Math.min(from, log.length) - 1); i < log.length; i++) {
+        if (/world lurches/.test(log[i].text)) { log[i].text = L.LAMP_TEXT.home; break; }
+      }
+    }
+    for (const [text, cls] of said) this.msg(text, cls);
+  };
+  const throwIt = proto.throwItem;
+  proto.throwItem = function throwItemNoted(id, ...rest) {
+    const it = this.player?.inv.find((x) => x.id === id);
+    const outer = this._throwKind;
+    this._throwKind = it ? this.idef(it)?.kind : null;
+    try { return throwIt.call(this, id, ...rest); } finally { this._throwKind = outer; }
+  };
   const bump = proto.umbralBump;
   proto.umbralBump = function umbralOrLampBump(x, y) {
     if (this.lampBump(x, y)) return true;

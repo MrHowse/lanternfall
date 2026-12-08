@@ -247,12 +247,16 @@ test('the lamp line: from a post in Emberwell to a lit lamp, and home again for 
   assert.equal(g.s.depth, 3);
   assert.equal(g.player.gold, 70);
   assert.equal(Math.max(Math.abs(g.player.x - l.x), Math.abs(g.player.y - l.y)), 1, 'set down beside the lamp');
-  // Home again, free.
+  // Home again, free, after holding the post a few turns.
   g.interact();
   c = g.s.pendingChoice;
   assert.equal(c.kind, 'lamphome');
+  const t0 = g.s.turn;
   g.choose(0);
+  assert.equal(g.s.depth, 3, 'the line takes a little while');
+  for (let k = 0; k < L.RIDE_TURNS && g.s.depth; k++) g.wait();
   assert.equal(g.s.depth, 0);
+  assert.equal(g.s.turn - t0, L.RIDE_TURNS);
   assert.equal(g.player.gold, 70);
   // With no lamps lit, the post only hums.
   const h = onDepth(0);
@@ -357,7 +361,7 @@ test('each adaptation applies', () => {
   // Alchemist: the first thrown potion of each phase runs off it.
   ({ g, w } = hallWith(['alchemist']));
   let hits = 0;
-  const throwAt = () => { g.noise(w.x, w.y, 8, 'shatter'); g.splash(w.x, w.y, 1, (a) => { if (a === w) hits++; }); };
+  const throwAt = () => { g._throwKind = 'potion'; g.noise(w.x, w.y, 8, 'shatter'); g._throwKind = null; g.splash(w.x, w.y, 1, (a) => { if (a === w) hits++; }); };
   throwAt();
   assert.equal(hits, 0, 'shrugged off');
   throwAt();
@@ -399,6 +403,108 @@ test('each adaptation applies', () => {
   const h = onDepth(15, 'mem-3', { chronicle: chron, lamps: [2, 3, 4, 5, 6] });
   assert.equal(h.warden().maxHp, 150 + WANDERER_HP);
   assert.equal(h.warden().remembers.length, 3);
+});
+
+test('riding home: refused with something hunting you, takes turns, letting go cancels it', () => {
+  // A hunter at your back: the line will not go.
+  let g = onDepth(6, 'ride-1');
+  besideLamp(g);
+  g.lightLamp();
+  const spot = g.freeNear(g.player.x, g.player.y, 1);
+  const m = g.spawn('ogre', spot.x, spot.y, { hunting: true });
+  g.player.hp = 1; g.afterMove();
+  const t0 = g.s.turn;
+  assert.ok(g.interact());
+  assert.equal(g.s.pendingChoice?.kind, 'lamphome');
+  g.choose(0);
+  assert.equal(g.s.depth, 6);
+  assert.equal(g.s.turn, t0, 'no turn spent');
+  assert.equal(g.s.lampRide ?? null, null);
+  assert.ok(logHas(g, /Not with the [a-z ]*ogre at your back/));
+  // Nothing about: hold the post; stepping away lets go.
+  g = onDepth(6, 'ride-1');
+  const at = besideLamp(g);
+  g.lightLamp();
+  g.interact(); g.choose(0);
+  assert.equal(g.s.lampRide.left, L.RIDE_TURNS);
+  g.wait();
+  assert.equal(g.s.lampRide.left, L.RIDE_TURNS - 1);
+  const l = g.level.lamp;
+  const away = N8.map(([dx, dy]) => [at.x + dx, at.y + dy]).find(([x, y]) => g.walkableAt(x, y) && !g.monsterAt(x, y) && Math.max(Math.abs(x - l.x), Math.abs(y - l.y)) > 1);
+  assert.ok(away, 'somewhere to step away to');
+  g.move(away[0] - at.x, away[1] - at.y);
+  assert.equal(g.s.lampRide, null);
+  assert.ok(logHas(g, /let go of the post/));
+  for (let k = 0; k < 5; k++) g.wait();
+  assert.equal(g.s.depth, 6);
+});
+
+test('arrival lines come after the level\'s own; the ride home is told as the ride', () => {
+  const at = (g, re) => g.s.log.findIndex((e) => re.test(e.text));
+  // The hall: you see it before the Warden looks at you.
+  const chron = emptyChronicle();
+  chron.wardenMemory = ['lamplighter'];
+  const h = onDepth(15, 'order-1', { chronicle: chron, lamps: [2, 3] });
+  assert.ok(at(h, /A vast hall/) >= 0 && at(h, /A vast hall/) < at(h, /turns its empty face/));
+  assert.ok(at(h, /A vast hall/) < at(h, /lamps are burning/));
+  // Down the line: where you are, then how you got there.
+  const g = onDepth(4, 'order-2');
+  besideLamp(g); g.lightLamp();
+  g.enterLevel(3, { arrive: 'up' });
+  g.enterLevel(0, { arrive: 'up' });
+  g.s.log.length = 0;
+  g.player.gold = 100;
+  g.rideLine(4);
+  assert.equal(g.s.depth, 4);
+  assert.ok(at(g, /You return to/) >= 0 && at(g, /You return to/) < at(g, /line drops you down/));
+  // Home: the ride, then the square's news; no scroll.
+  g.s.log.length = 0;
+  g.s.lampBark = 0;
+  g.rideHome();
+  assert.equal(g.s.depth, 0);
+  assert.ok(!logHas(g, /world lurches/));
+  assert.ok(at(g, /pulls you up through the dark/) >= 0 && at(g, /pulls you up through the dark/) < at(g, /A voice in the square/));
+});
+
+test('a starved Warden that remembers a lamplighter: one story, and no black-out', () => {
+  const chron = emptyChronicle();
+  chron.wardenMemory = ['lamplighter'];
+  const g = onDepth(15, 'starve-1', { chronicle: chron, lamps: [2, 3, 4, 5, 6, 7, 8, 9] });
+  const w = g.warden();
+  g.player.oil = 1000;
+  g.fx.length = 0;
+  g.damage(w, Math.ceil(w.maxHp * 0.4), 'melee', g.player);
+  assert.ok(!logHas(g, /drinks the moss-light/), 'the black-out line is rewritten');
+  assert.ok(logHas(g, /reaches for the moss-light/));
+  assert.ok(logHas(g, /finds the city's lamps burning/));
+  assert.ok(!g.fx.some((f) => f.t === 'phase' && f.kind === 'darken'), 'the screen keeps its light');
+  // Fewer lamps: it still goes black.
+  const d = onDepth(15, 'starve-1', { lamps: [2] });
+  const w2 = d.warden();
+  d.fx.length = 0;
+  d.damage(w2, Math.ceil(w2.maxHp * 0.4), 'melee', d.player);
+  assert.ok(d.fx.some((f) => f.t === 'phase' && f.kind === 'darken'));
+});
+
+test('an alchemist\'s Warden shrugs off a thrown potion, not a flask of oil', () => {
+  const chron = emptyChronicle();
+  chron.wardenMemory = ['alchemist'];
+  const g = onDepth(15, 'alch-1', { chronicle: chron });
+  const w = g.warden();
+  w.asleep = false;
+  const spot = g.freeNear(w.x - 3, w.y, 2);
+  g.player.x = spot.x; g.player.y = spot.y; g.afterMove();
+  const oil = giveFlask(g, 1);
+  const hp0 = w.hp;
+  g.throwItem(oil.id, w.x, w.y);
+  assert.ok(!logHas(g, /runs off it like rain/), 'oil is no potion');
+  assert.ok(!w.shrugged?.[w.phase || 0]);
+  assert.ok(w.hp < hp0, 'the oil burns it');
+  const pot = g.makeItem('p_confuse', {});
+  g.player.inv.push(pot);
+  g.throwItem(pot.id, w.x, w.y);
+  assert.ok(logHas(g, /runs off it like rain/));
+  assert.ok(!w.status.confused);
 });
 
 test('a lamp survives leaving and coming back (packed level)', () => {

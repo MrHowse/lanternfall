@@ -15,8 +15,11 @@ export const LAMP_RADIUS = 6;
 // Placement: the least number of open tiles round the lamp.
 export const LAMP_MIN_OPEN = 5;
 
-// The lamp line: gold per depth to ride it down from Emberwell. Home is free.
+// The lamp line: gold per depth to ride it down from Emberwell. Home is free,
+// but you hold the post this many turns first (a scroll of recall takes 15-25),
+// and it will not take you with something at your back.
 export const LINE_COST = 10;
+export const RIDE_TURNS = 3;
 
 // Starving the Warden: max health = base - per lamp x lamps lit, never under min.
 export const WARDEN_BASE_HP = 180;
@@ -59,10 +62,14 @@ export const LAMP_TEXT = {
   bell: 'Far above, a bell in Emberwell rings once.',
   litDesc: 'A city lamp, burning again. Press g beside it to ride the line home.',
   homeTitle: 'The lamp line',
-  homeText: 'The lamp hums with the warmth of every other lamp on the line. Hold on to the post and it will carry you home to Emberwell, free.',
+  homeText: `The lamp hums with the warmth of every other lamp on the line. Hold on to the post for ${RIDE_TURNS} turns and it will carry you home to Emberwell, free. It will not go with anything hunting you.`,
   homeOpt: 'Ride the line home',
   homeDesc: 'Up to Emberwell’s square, in a rush of warm air. You can ride back down from any lamp post, for a fare.',
   homeLeave: 'You let go of the post.',
+  rideStart: `You take hold of the post. The line hums, gathering itself: hold on for ${RIDE_TURNS} turns.`,
+  rideBusy: (name) => `Not with ${name} at your back. The line wants both your hands.`,
+  rideHold: ['The post warms under your hands.', 'The hum climbs into your teeth.'],
+  rideCancel: 'You let go of the post, and the hum dies away.',
   home: 'You hold on to the post. The line pulls you up through the dark in a rush of warm air, and sets you down in Emberwell.',
   postNone: 'The lamp post hums faintly. If a city lamp were burning somewhere below, you could ride the line down to it.',
   postTitle: 'Ride the lamp line',
