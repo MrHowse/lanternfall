@@ -68,7 +68,7 @@ export const DISTRICTS = [
   },
   {
     id: 'nave', name: 'The Glass Nave', depths: [11, 12], ambience: 'choir',
-    palette: { floor: '#4a4a5e', wall: '#2c2c3c', tint: 'rgba(180,200,255,0.10)' },
+    palette: { floor: '#4a4a5e', wall: '#2c2c3c', tint: 'rgba(180,200,255,0.10)', moss: '#e8dcb8' }, // moss: the Nave's dawn shafts (w2-waterglass)
     gen: 'nave', cavesChance: 0,
     ecology: { priest: 2, veil: 2, shade: 1.5, hush: 1.5, knight: 1.3 },
     conditions: ['ruined'],

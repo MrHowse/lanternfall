@@ -30,6 +30,11 @@ export const T = {
   UMBRAL_BRIDGE: 22,
   UMBRAL_DOOR: 23,
   UMBRAL_STAIR: 24,
+  // Bellwater and the Glass Nave (src/gen/bellwater.js, src/gen/nave.js).
+  CANAL: 25,
+  BRIDGE: 26,
+  QUAY: 27,
+  GLASS: 28,
   // The Cellarways (src/gen/cellarways.js).
   CELLAR_ARCH: 40,
   CASK: 41,
@@ -64,6 +69,10 @@ export const TILE = {
   [T.UMBRAL_BRIDGE]: { name: 'umbral bridge', walk: true, see: true, umbral: true, glyph: '·', colour: '#aa8cff', bg: '#08070c', desc: 'A bridge that is only there when nobody is looking. Light makes it forget itself.' },
   [T.UMBRAL_DOOR]: { name: 'umbral arch', walk: true, see: false, umbral: true, glyph: '∏', colour: '#aa8cff', bg: '#4d453c', desc: 'A shadow arch through solid stone. It holds in the dark.' },
   [T.UMBRAL_STAIR]: { name: 'umbral stair', walk: true, see: false, umbral: true, glyph: '≫', colour: '#aa8cff', bg: '#4d453c', desc: 'Steps of shadow, going down. They lead somewhere the lit stairs don’t.' },
+  [T.CANAL]: { name: 'canal', walk: true, see: true, glyph: '≈', colour: '#2a5a8a', bg: '#0b1622', desc: 'Deep, black canal water. You can swim it. Your lantern will not thank you.' },
+  [T.BRIDGE]: { name: 'bridge', walk: true, see: true, glyph: '=', colour: '#9a7a50', bg: '#1e1912', bold: true, desc: 'A humped stone bridge. The parapet has gone; the bridge has not, yet.' },
+  [T.QUAY]: { name: 'quay', walk: true, see: true, glyph: '_', colour: '#6a7a80', bg: '#1d2326', desc: 'A stone quay along the canal, worn smooth by ten thousand barrels.' },
+  [T.GLASS]: { name: 'glass wall', walk: false, see: true, glyph: '▒', colour: '#bfe0f0', bg: '#1a2430', desc: 'A wall of old coloured glass, thick as your hand. You can see through it. You cannot get through it.' },
   [T.CELLAR_ARCH]: { name: 'cellar arch', walk: true, see: true, glyph: '∩', colour: '#8a7258', bg: '#2a221b', bold: true, desc: 'A low brick arch. Mind your head.' },
   [T.CASK]: { name: 'great cask', walk: false, see: false, glyph: 'Θ', colour: '#9a6a3a', bg: '#2a1e14', bold: true, desc: 'A great cask, long since drunk or turned to vinegar. Either way, not for you.' },
 };

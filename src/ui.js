@@ -18,6 +18,7 @@ import { installDistrictsUi } from './ui-districts.js';
 import { installChronicleUi } from './ui-chronicle.js';
 import { installUmbralUi } from './ui-umbral.js';
 import { installLoreUi, mergeLog } from './ui-lore.js';
+import { installWaterglassUi } from './ui-waterglass.js';
 import { Audio as Sfx, installSoundUi } from './audio.js';
 
 const SAVE_KEY = 'lanternfall.save.v1';
@@ -1430,3 +1431,5 @@ installSoundUi(UI);
 installUmbralUi(UI);
 // The Lore of Ruin tab, its toast, the lore unlock count and tell tooltips (src/ui-lore.js).
 installLoreUi(UI);
+// The swimming note in the side panel (src/ui-waterglass.js).
+installWaterglassUi(UI);
