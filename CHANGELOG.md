@@ -29,7 +29,8 @@ What changed, newest first, written for players. Each entry ends with a short
 - `src/data/tuning.js` lists the main balance numbers in one place (re-exported
   from where they live, with a line each). `node tools/sim.mjs --tune
   DIAL.2.burn=1.2` tries a change without editing a file; `--json` and
-  `--compare a.json b.json` save and compare results; the report now has a 95%
+  `--compare a.json b.json` save and compare results, `--jobs N` plays runs N at a
+  time; the report now has a 95%
   interval on the win rate, deepest-depth quartiles, deaths by cause and by
   district, and oil-starved deaths.
 - `tools/bench.mjs` times the engine per turn; `tools/test-smoke.mjs` plays 30

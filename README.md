@@ -188,6 +188,7 @@ their seeds, which are usually bugs).
 ```bash
 node tools/sim.mjs 200                        # 200 runs as a Wanderer
 node tools/sim.mjs 400 --calling all          # every calling in turn
+node tools/sim.mjs 400 --calling all --jobs 4 # the same runs, four at a time
 node tools/sim.mjs --seed sim-12 --trace      # one run, every decision printed
 node tools/sim.mjs --campaign 50              # 50 runs in a row, carrying the Chronicle
 node tools/sim.mjs 200 --tune DIAL.2.burn=1.2 --tune wanderEvery=300   # try a number
