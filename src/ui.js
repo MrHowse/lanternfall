@@ -1279,7 +1279,8 @@ export class UI {
     };
     this.openModal('', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); this.closeModal(); return; }
-      if (e.key === 'Enter') { e.preventDefault(); did(() => g.claimBounties()); return; }
+      // Enter while a Give up is armed confirms that (even if focus has wandered off the button).
+      if (e.key === 'Enter') { e.preventDefault(); const armed = [...this.boardArmed][0]; if (armed) { $('sheet').querySelector(`[data-drop="${CSS.escape(armed)}"]`)?.click(); return; } did(() => g.claimBounties()); return; }
       const n = Number(e.key);
       if (n >= 1 && n <= g.bounties().offers.length) did(() => g.acceptBounty(n - 1));
     });
