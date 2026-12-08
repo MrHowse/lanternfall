@@ -6,7 +6,8 @@ Dawnstone from the Hollow Warden.
 
 Classic deep-dungeon play with a modern interface: coloured glyphs on a softly
 lit grid, smooth movement, click-to-move, auto-explore, hover info on everything,
-floating damage numbers, and permadeath with starting kits you unlock over time.
+floating damage numbers, and permadeath with characters you build from
+ancestries and callings you unlock over time.
 
 ## Play
 
@@ -41,9 +42,17 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 - **The Hollow Warden** fights in phases: it drinks the hall's moss light, then
   tears its chains loose. Lift the Dawnstone and the light comes back.
 - **Sleeping monsters** take double damage from a first strike.
-- **Perks** on level-up: choose one of three.
-- **Starting kits** unlock from milestones across runs (depth reached, kills,
-  potions drunk, wins).
+- **Characters.** Name your delver, pick an ancestry (Wickfolk, Mirefolk,
+  Gloamling, and two more to unlock), each with attribute changes and one trait,
+  and a calling (Wanderer, Lamplighter, Sellsword, Alchemist, Night walker,
+  Veteran) that sets your starting gear. Then spend points on four attributes:
+  **Might** (melee damage, throws), **Agility** (accuracy, dodge), **Wits**
+  (lantern oil, traps, wands, experience) and **Grit** (health, healing,
+  poison). Ten in everything is the plain average delver. Press `c` in a run
+  for your character sheet.
+- **Perks** on level-up: choose one of three. Some raise an attribute.
+- **Unlocks**: callings and ancestries open up from milestones across runs
+  (depth reached, kills, potions drunk, runs made, wins).
 - **Seeds**: every run has one. Replay a seed, or play today's daily descent.
 
 ## Project layout
@@ -55,7 +64,7 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `src/mapgen.js`, `src/fov.js`, `src/tiles.js`, `src/rng.js` | Levels, sight, terrain, seeded randomness. |
 | `src/render.js` | Canvas renderer: lighting, animation, effects. |
 | `src/ui.js`, `src/main.js` | Input, panels, dialogs, saving, sound. |
-| `src/data/` | Monsters, items, perks, starting kits. All plain data. |
+| `src/data/` | Monsters, items, perks, ancestries, callings. All plain data. |
 | `mods/` | Mods. See [MODDING.md](MODDING.md). |
 | `tools/test.mjs` | Quick checks (maps connect, saves round-trip, no crashes). |
 | `tools/sim.mjs` | A bot plays many games and reports balance numbers. |
