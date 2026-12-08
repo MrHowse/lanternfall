@@ -961,7 +961,9 @@ if (isMain) {
       console.log(`${seed}: ${r.won ? 'WON' : r.stuck ? 'STUCK ' + r.stuck.kind : r.error ? 'ERROR ' + r.error.message : 'died to ' + r.deathBy} depth ${r.depth} L${r.level} turn ${r.turn}${r.oilOut ? ' (oil ran out)' : ''}`);
     }
   }
-  if (slice) { console.log(JSON.stringify(results.map((r) => ({ ...r, error: r.error ? { message: r.error.message, stack: r.error.stack } : null })))); process.exit(0); } // w5-polish: --jobs
+  // w5-polish: --jobs. A child writes its results and stops (process.exit would cut a long write short).
+  if (slice) process.stdout.write(JSON.stringify(results.map((r) => ({ ...r, error: r.error ? { message: r.error.message, stack: r.error.stack } : null }))) + '\n');
+  else {
   if (campaign > 0) { // --- w1-chronicle: campaign report ---
     console.log('Campaign windows of 10 (wins, median deepest, memories, gutter choices):');
     for (let i = 0; i < results.length; i += 10) {
@@ -979,4 +981,5 @@ if (isMain) {
     console.log(`(${((Date.now() - t0) / 1000).toFixed(1)}s)`);
   }
   if (results.some((r) => r.error)) process.exitCode = 1;
+  } // w5-polish: end of the not-a---jobs-child part
 }
