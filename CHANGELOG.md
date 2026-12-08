@@ -33,5 +33,5 @@
   and past descents carry over into the Chronicle the first time you load, so nothing you
   had unlocked locks again.
 - Auto-explore and resting name the monster that stops them and where it is ("Not with the
-  tunnel goblin in sight (18 tiles south)"), ignore monsters fleeing from you, and the
+  tunnel goblin in sight (18 tiles south)"), ignore monsters fleeing from you well off, and the
   camera leans towards a danger that would be off the edge of the view.

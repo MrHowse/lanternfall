@@ -589,8 +589,9 @@ export class Game {
       const d = this.mdef(m), dd = dist(m.x, m.y, p.x, p.y);
       // Monsters you only sense (potion of clarity) count once they are close.
       if (!this.vis[idx(this.level, m.x, m.y)] && dd > 3) return false;
-      // One running away from you is no danger until it is cornered next to you.
-      if (this.isFleeing(m) && dd > 2) return false;
+      // One running away from you is no danger once it is well off (close by, it
+      // may be cornered and still bite).
+      if (this.isFleeing(m) && dd > 5) return false;
       return m.hunting || dd <= 5 || (d.ranged && dd <= d.ranged.range);
     });
   }
