@@ -18,6 +18,8 @@ import { flameMethods } from './flame.js';
 import { SHOPS, START_GOLD, TOWN_NAME } from './data/shops.js';
 import PACKS from './packs/index.js';
 import { districtMethods } from './districts.js';
+import { tellMethods } from './tells.js';
+import { loreMethods } from './lore.js';
 
 export const MAX_DEPTH = 15;
 // 2: characters (attributes, ancestry, calling). 3: the town, kept levels, spendable gold.
@@ -879,6 +881,7 @@ export class Game {
           this.msg(`${this.name(target, true)} splits in two!`, 'warn');
         }
       }
+      if (target.hp > 0) this.staggerCheck?.(target, n); // tells (src/tells.js)
       if (d.phases && target.hp > 0) this.checkPhases(target);
     }
     if (target.hp <= 0) this.die(target, source, kind);
@@ -1933,3 +1936,6 @@ Object.assign(Game.prototype, bestiaryMethods, archeryMethods, bountyMethods);
 Object.assign(Game.prototype, districtMethods);
 // The Line of the Flame and gutterlights (src/flame.js).
 Object.assign(Game.prototype, flameMethods);
+// Tells, stagger and callouts (src/tells.js); the Lore of Ruin (src/lore.js).
+Object.assign(Game.prototype, tellMethods);
+Object.assign(Game.prototype, loreMethods);

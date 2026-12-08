@@ -4,5 +4,6 @@
 import lantern from './lantern.js';
 import districts from './districts.js';
 import flame from './flame.js';
+import tells from './tells.js';
 
-export default [lantern, districts, flame];
+export default [lantern, districts, flame, tells];

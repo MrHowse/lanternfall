@@ -81,6 +81,17 @@ export const CALLINGS = [
       g.gainXp(require3(g));
     },
   },
+  {
+    id: 'sapper', name: 'Sapper', unlock: { stat: 'lore', n: 8, text: 'Discover 8 entries in the Lore of Ruin' },
+    attr: { might: 11, agility: 10, wits: 10, grit: 9 }, lean: 'Might, to shove things into other things.',
+    desc: 'Starts with a lamphook, three flasks of oil and the Kindler perk: your fires burn two turns longer. Leather armour, and no potions.',
+    setup(g, give) {
+      g.player.equip.weapon = give('lamphook').id;
+      g.player.equip.armour = give('leather').id;
+      give('oil', { qty: 3 });
+      g.grantPerk('kindler');
+    },
+  },
 ];
 
 export const KITS = CALLINGS;

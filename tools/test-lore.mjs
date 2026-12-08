@@ -1,0 +1,109 @@
+#!/usr/bin/env node
+// Tests for the Lore of Ruin (src/lore.js, src/data/lore.js) and the Sapper.
+// Run with: node tools/test-lore.mjs
+import assert from 'node:assert/strict';
+import { Game, buildRegistry } from '../src/game.js';
+import { MONSTERS } from '../src/data/monsters.js';
+import { ITEMS } from '../src/data/items.js';
+import { PERKS } from '../src/data/perks.js';
+import { CALLINGS } from '../src/data/callings.js';
+import { ANCESTRIES } from '../src/data/ancestries.js';
+import { LORE, LORE_SAPPER, LORE_TITLE } from '../src/data/lore.js';
+import { withLoreTotal } from '../src/lore.js';
+import { emptyChronicle, advanceChronicle } from '../src/chronicle.js';
+import { makeRegistry } from './sim.mjs';
+
+const reg = makeRegistry();
+let failed = 0, passed = 0;
+function test(name, fn) {
+  const t0 = Date.now();
+  try { fn(); passed++; console.log(`ok   ${name} (${Date.now() - t0}ms)`); }
+  catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.stack.split('\n').slice(0, 6).join('\n     ')}`); }
+}
+const run = (seed, chronicle, r = reg) => { const g = new Game(r).newRun(seed, 'wanderer', { chronicle }); g.enterLevel(1); return g; };
+// Mirrors UI.unlocked (src/ui.js) with the lore total the Lore UI adds.
+const unlocked = (def, chron) => !def.unlock || (withLoreTotal(chron.totals, chron)[def.unlock.stat] || 0) >= def.unlock.n;
+
+test('the data: about two dozen entries, unique ids, one-sentence texts, hints, British spelling', () => {
+  assert.ok(LORE.length >= 24, `${LORE.length}`);
+  const ids = new Set(LORE.map((e) => e.id));
+  assert.equal(ids.size, LORE.length);
+  for (const id of ['ambush', 'staggered', 'grudge', 'echo', 'unweave', 'fell', 'distracted', 'shy-wait', 'magpie-lantern', 'ignition', 'conduction', 'slammed', 'collided', 'dropped', 'hooked', 'spill', 'smoke', 'lamp-lit', 'warden-starved', 'ink-burnt', 'flash', 'lance', 'tide', 'parley']) assert.ok(ids.has(id), id);
+  for (const e of LORE) {
+    assert.ok(e.name && e.text && e.hint, e.id);
+    assert.ok(!/!/.test(e.text + e.hint), `no exclamations: ${e.id}`);
+    assert.ok(!/\b(color|armor|gray)\b/i.test(e.text + e.hint), `British spelling: ${e.id}`);
+  }
+  assert.equal(LORE.find((e) => e.id === 'ignition').text, 'Fire meets oil, and oil remembers what it was for.');
+});
+
+test('discover() writes once, emits once, and says so', () => {
+  const counter = { name: 'count', setup(api) { api.on('discover', (g, id) => { (g.heard ||= []).push(id); }); } };
+  const r = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES }, [counter]);
+  const g = run('lore-1', undefined, r);
+  g.fx.length = 0;
+  assert.equal(g.discover('ignition'), true);
+  assert.equal(g.discover('ignition'), false);
+  assert.equal(g.discover('no-such-thing'), false);
+  assert.deepEqual(g.heard, ['ignition']);
+  assert.equal(g.s.chronOut.filter((e) => e.t === 'lore').length, 1);
+  assert.deepEqual(g.s.chronOut.find((e) => e.t === 'lore'), { t: 'lore', id: 'ignition', name: 'Ignition' });
+  assert.ok(g.s.log.some((l) => l.text === 'You have learnt something: Ignition.'));
+  assert.ok(g.fx.some((e) => e.t === 'callout' && e.text === 'NEW: IGNITION' && e.tier === 1));
+  assert.ok(g.fx.some((e) => e.t === 'lore' && e.id === 'ignition'));
+  assert.equal(g.loreCount(), 1);
+});
+
+test('the reducer stores the night, once; an entry known from an earlier night is not found again', () => {
+  const g = run('lore-2');
+  g.discover('flash'); g.discover('lance');
+  const { chron, changes } = advanceChronicle(emptyChronicle(), g.summary(), g.s.chronOut);
+  assert.deepEqual(chron.lore, { flash: 1, lance: 1 });
+  assert.ok(changes.includes('Written into the Lore of Ruin: Flash.'));
+  const g2 = run('lore-3', chron);
+  assert.equal(g2.loreKnown('flash'), true);
+  assert.equal(g2.discover('flash'), false);
+  assert.equal(g2.discover('tide'), true);
+  const next = advanceChronicle(chron, g2.summary(), [...g2.s.chronOut, { t: 'lore', id: 'flash' }]).chron;
+  assert.deepEqual(next.lore, { flash: 1, lance: 1, tide: 2 }, 'flash keeps its first night');
+});
+
+test('a mod adds an entry with api.addLore and finds it with discover', () => {
+  const mod = { name: 'moth-lore', setup(api) { api.addLore({ id: 'moth-dust', name: 'Moth dust', text: 'It gets everywhere.', hint: 'Look up.' }); } };
+  const r = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES }, [mod]);
+  const g = run('lore-4', undefined, r);
+  assert.ok(g.loreList().some((e) => e.id === 'moth-dust'));
+  assert.equal(g.loreList().length, LORE.length + 1);
+  assert.equal(g.discover('moth-dust'), true);
+});
+
+test('the Sapper unlocks at 8 entries, and the title comes at 16', () => {
+  const sapper = reg.calling.sapper;
+  assert.ok(sapper);
+  assert.deepEqual(sapper.unlock, { stat: 'lore', n: LORE_SAPPER, text: 'Discover 8 entries in the Lore of Ruin' });
+  const c = emptyChronicle();
+  for (const e of LORE.slice(0, 7)) c.lore[e.id] = 1;
+  assert.equal(unlocked(sapper, c), false);
+  c.lore[LORE[7].id] = 2;
+  assert.equal(unlocked(sapper, c), true);
+  const g = run('lore-5', c);
+  assert.equal(g.loreTitle(), '');
+  for (const e of LORE.slice(8, LORE_TITLE)) g.discover(e.id);
+  assert.equal(g.loreCount(), LORE_TITLE);
+  assert.equal(g.loreTitle(), 'Student of Ruin');
+});
+
+test('a Sapper starts with a lamphook, three flasks of oil and Kindler', () => {
+  const g = new Game(reg).newRun('sap-1', { calling: 'sapper', attr: reg.calling.sapper.attr });
+  const p = g.player;
+  assert.equal(g.equipped('weapon').type, 'lamphook');
+  assert.equal(p.inv.find((it) => it.type === 'oil').qty, 3);
+  assert.equal(g.s.perksTaken.kindler, 1);
+  assert.equal(p.bonus.fireTurns, 2);
+  assert.deepEqual(p.attr, { might: 11, agility: 10, wits: 10, grit: 9 });
+  // Kindler is never offered on levelling up.
+  for (let i = 0; i < 30; i++) { g.offerPerks(); assert.ok(!(g.s.pendingPerks || []).includes('kindler')); }
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed) process.exitCode = 1;
