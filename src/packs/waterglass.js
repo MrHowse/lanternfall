@@ -23,6 +23,8 @@ export default {
     api.on('moved', (g, who, fx, fy) => g.waterMoved(who, fx, fy));
     api.on('turn', (g) => g.waterTurn());
     api.on('levelStart', (g, info) => g.waterLevelStart(info));
+    // A flask fished out of the water forgets how long it had left to bob.
+    api.on('pickup', (g, it) => { if (it) delete it.float; });
     // Oil thrown into a canal floats instead of burning; fire fizzles out.
     for (const id of ['oil', 'p_fire']) {
       const base = ITEMS.find((d) => d.id === id)?.thrown;

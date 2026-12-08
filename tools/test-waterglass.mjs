@@ -362,6 +362,112 @@ test('glass: shots do not pass it; a shooter behind glass comes round instead', 
   assert.equal(shots, 0, 'shot through glass');
 });
 
+// A nave level with the player two tiles below a glass pane that has floor on both sides.
+function glassGame(seed) {
+  for (let k = 0; k < 30; k++) {
+    const g = new Game(reg); g.newRun(`${seed}${k}`, botBuild(reg, `${seed}${k}`, {}));
+    g.enterLevel(11);
+    if (g.level.kind !== 'nave') continue;
+    const lv = g.level, p = g.player;
+    g.s.monsters = [];
+    for (let y = 3; y < lv.h - 3; y++) for (let x = 2; x < lv.w - 2; x++) {
+      if (at(lv, x, y) === T.GLASS && at(lv, x - 1, y) === T.GLASS && at(lv, x + 1, y) === T.GLASS
+        && at(lv, x, y - 1) === T.FLOOR && at(lv, x, y - 2) === T.FLOOR && at(lv, x, y + 1) === T.FLOOR && at(lv, x, y + 2) === T.FLOOR) {
+        p.x = x; p.y = y + 2; g.afterMove();
+        return { g, spot: { x, y } };
+      }
+    }
+  }
+  throw new Error('no nave level with a glass pane');
+}
+
+test('glass: your wand bolts and balls stop at glass too, and so do bursts', () => {
+  const { g, spot } = glassGame('zap');
+  const m = g.spawn('goblin', spot.x, spot.y - 2, {});
+  for (const kind of ['bolt', 'ball', 'beam']) {
+    const z = g.zapPath(spot.x, spot.y - 2, kind);
+    assert.equal(z.target, null, `${kind} reached through glass`);
+    assert.ok(z.path.every(([x, y]) => y > spot.y), `${kind} path crosses the glass`);
+  }
+  assert.equal(g.blastReaches(spot.x, spot.y + 1, m.x, m.y), false, 'a burst reached through glass');
+  assert.equal(g.clearShot(m, g.player), false);
+  // A real zap does it no harm.
+  const hp = m.hp;
+  const w = g.makeItem('w_bolt' in reg.item ? 'w_bolt' : reg.items.find((d) => d.kind === 'wand' && d.shape !== 'dig' && d.zap).id, { charges: 3 });
+  g.player.inv.push(w);
+  g.zapWand(w.id, m.x, m.y);
+  assert.equal(m.hp, hp, 'the wand hurt a goblin through glass');
+  // With no glass in the way, the bolt does reach.
+  const open = g.zapPath(spot.x, spot.y + 1, 'bolt');
+  assert.ok(open.path.length > 0);
+});
+
+test('glass: a frightened shooter behind glass runs instead of coming round', () => {
+  const { g, spot } = glassGame('fear');
+  const p = g.player;
+  const archer = reg.monsters.find((d) => d.ranged && !d.summon && !d.unique && d.depth[0] <= 11).id;
+  const m = g.spawn(archer, spot.x, spot.y - 2, { hunting: true });
+  m.status.afraid = 5;
+  assert.equal(g.glassHold(false, m, { dd: 4, seesPlayer: true, inLos: true }), false);
+  const d0 = Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y));
+  g.monsterTurn(m);
+  assert.ok(Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y)) >= d0, 'the frightened shooter came closer');
+});
+
+test('swimming: a relic dropped in the canal washes up on dry land instead of sinking', () => {
+  const { g, dx, dy } = canalGame('relic');
+  const p = g.player, lv = g.level;
+  const cx = p.x + dx, cy = p.y + dy;
+  const m = g.spawn('tollan', cx, cy, {});
+  assert.ok(g.inCanal(m.x, m.y));
+  g.damage(m, 9999, 'hit', p);
+  assert.ok(m.hp <= 0);
+  for (let t = 0; t < 5; t++) g.waterTurn();
+  const bell = g.s.items.find((it) => it.type === 'r_bell');
+  assert.ok(bell, 'the Drowned Bell sank');
+  assert.ok(!g.inCanal(bell.x, bell.y) && TILE[at(lv, bell.x, bell.y)].walk, `the bell is at ${bell.x},${bell.y}`);
+  assert.ok(Math.max(Math.abs(bell.x - cx), Math.abs(bell.y - cy)) <= 3, 'washed up far away');
+  assert.ok(g.s.log.some((l) => /current rolls/.test(l.text)));
+  // An heirloom is kept the same way; a plain dagger still sinks.
+  g.s.items.push(g.makeItem('dagger', { x: cx, y: cy, heir: 1 }), g.makeItem('dagger', { x: cx, y: cy }));
+  g.waterTurn();
+  const daggers = g.s.items.filter((it) => it.type === 'dagger');
+  assert.equal(daggers.length, 1);
+  assert.equal(daggers[0].heir, 1);
+});
+
+test('swimming: no healing and no resting in the water', () => {
+  const { g, dx, dy } = canalGame('cold');
+  const p = g.player;
+  g.move(dx, dy); g.move(dx, dy);
+  assert.ok(g.inCanal());
+  g.s.monsters = [];
+  p.hp = 5;
+  for (let t = 0; t < 100; t++) { g.wait(); if (!g.inCanal()) break; }
+  assert.equal(p.hp, 5, 'healed in the water');
+  assert.match(g.restStep(), /cannot rest in the water/);
+  g.move(-dx, -dy); g.move(-dx, -dy);
+  assert.ok(!g.inCanal());
+  for (let t = 0; t < 100; t++) g.wait();
+  assert.ok(p.hp > 5, 'no healing on the quay either');
+});
+
+test('swimming: setting the lantern down is refused in the water; a fished-out flask forgets its float', () => {
+  const { g, dx, dy } = canalGame('setdown');
+  const p = g.player;
+  g.move(dx, dy);
+  assert.equal(g.setLantern(), false);
+  assert.ok(/Not while you are swimming/.test(g.s.log[g.s.log.length - 1].text));
+  assert.equal(p.lantern, null);
+  // An oil flask bobbing where you swim: pick it up, and it is plain oil again.
+  p.inv = p.inv.filter((it) => it.type !== 'oil');
+  g.s.items.push(g.makeItem('oil', { x: p.x, y: p.y, float: 2 }));
+  g.pickup();
+  const fl = p.inv.find((it) => it.type === 'oil');
+  assert.ok(fl);
+  assert.equal(fl.float, undefined);
+});
+
 test('nave: Sir Hollowglass waits in the apse when he comes to the Nave', () => {
   let g = null;
   for (let k = 0; k < 20 && !g; k++) {

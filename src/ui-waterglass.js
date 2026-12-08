@@ -25,12 +25,25 @@ function swimHtml(g) {
   return `<div class="swim-note" role="status"><b><span class="w" aria-hidden="true">≈</span>Swimming</b><ul>
     <li>Each stroke takes ${WATER.stepCost === 2 ? 'twice' : `${WATER.stepCost} times`} as long as a step.</li>
     ${lantern ? `<li>${lantern}</li>` : ''}${oil}
+    <li>No healing in the water. The cold keeps your wounds open.</li>
     <li>Most things cannot follow you in. Some can.</li></ul></div>`;
 }
 
 export function installWaterglassUi(UI) {
   UI.sideBlocks ||= [];
   UI.sideBlocks.push({ id: 'swim', order: 5, html: swimHtml });
+  // The lantern button cannot open the shutter in the water, so it does not offer to.
+  const baseSide = UI.prototype.renderSide;
+  if (baseSide) UI.prototype.renderSide = function renderSideSwimming(...args) {
+    const out = baseSide.apply(this, args);
+    const g = this.game, label = typeof document !== 'undefined' && document.getElementById('lantern-label');
+    if (label && g?.player && g.s?.depth > 0 && g.inCanal?.() && !g.player.lantern && !g.player.noLantern) {
+      label.textContent = 'Held up (swimming)';
+      label.parentElement?.setAttribute('title', 'You cannot open the shutter in the water.');
+      label.dataset.swim = '1';
+    } else if (label?.dataset.swim) { delete label.dataset.swim; label.parentElement?.removeAttribute('title'); }
+    return out;
+  };
   if (typeof document !== 'undefined') {
     const style = document.createElement('style');
     style.textContent = STYLE;

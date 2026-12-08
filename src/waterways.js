@@ -22,6 +22,7 @@ export const WATER = {
   lurkFar: 12, // and at least this far (walking) from where you arrive
   hush: 0.6, // in the Glass Nave, chance each waking thing is found at rest instead
   sealed: 0.35, // and chance each ordinary monster never got in (the choir sealed the doors)
+  regen: 0, // how fast you heal in the water, as a multiplier (the cold keeps wounds open)
 };
 
 const MSG = {
@@ -36,6 +37,9 @@ const MSG = {
   bobs: 'It lands in the canal whole, and bobs there, cork up.',
   floatSinks: 'The flask of oil fills, tips and sinks.',
   hiss: 'The fire hisses out on the black water.',
+  washes: (name, onto) => `The current rolls ${name} up onto the ${onto}.`,
+  noSet: 'Not while you are swimming. The only place to set it down is the bottom.',
+  noRest: 'You cannot rest in the water. The cold keeps your wounds open.',
 };
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -146,6 +150,7 @@ export const waterwaysMethods = {
         it.float = (it.float ?? WATER.float) - 1;
         if (it.float > 0) continue;
       }
+      if (this.precious(it) && this.washUp(it)) continue;
       (gone ||= []).push(it);
     }
     if (!gone) return;
@@ -155,6 +160,38 @@ export const waterwaysMethods = {
       if (seen) this.fx.push({ t: 'ripple', x: it.x, y: it.y, cells: ring(it.x, it.y) });
     }
     this.s.items = this.s.items.filter((it) => !gone.includes(it));
+  },
+  // Things the canal will not keep: relics, the Dawnstone, an heirloom. They are
+  // one of a kind, and a run should not lose them to a lucky kill in the water.
+  precious(it) {
+    const d = this.idef(it);
+    return !!(d?.relic || d?.kind === 'quest' || it.heir || it.heirOf);
+  },
+  // Move an item to the nearest dry ground (quay, bridge, floor) with nothing on
+  // it. Says so if you can see either end. Returns false if there is nowhere.
+  washUp(it) {
+    const lv = this.level, start = idx(lv, it.x, it.y);
+    const seenAt = (x, y) => !!this.vis?.[idx(lv, x, y)] || (x === this.player.x && y === this.player.y);
+    const seen = new Uint8Array(lv.tiles.length), queue = [start];
+    seen[start] = 1;
+    for (let q = 0; q < queue.length; q++) {
+      const i = queue[q], x = i % lv.w, y = (i / lv.w) | 0, t = lv.tiles[i];
+      if (t !== T.CANAL && TILE[t]?.walk && !this.itemsAt(x, y).length) {
+        const saw = seenAt(it.x, it.y) || seenAt(x, y);
+        const onto = t === T.BRIDGE ? 'bridge' : t === T.QUAY ? 'quay' : 'bank';
+        if (saw) this.msg(cap(MSG.washes(`the ${this.itemName(it, false)}`, onto)), 'loot');
+        if (saw) this.fx.push({ t: 'ripple', x: it.x, y: it.y, cells: ring(it.x, it.y) });
+        it.x = x; it.y = y;
+        return true;
+      }
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, yy = y + dy;
+        if ((!dx && !dy) || !inside(lv, xx, yy)) continue;
+        const j = idx(lv, xx, yy);
+        if (!seen[j] && TILE[lv.tiles[j]]?.walk) { seen[j] = 1; queue.push(j); }
+      }
+    }
+    return false;
   },
   // 'levelStart': stock the island caches on a new canal level; on the Glass
   // Nave, Sir Hollowglass waits in the apse if he came to this level.
@@ -253,6 +290,9 @@ export const waterwaysMethods = {
     if (done || !info.seesPlayer || info.dd <= 1) return done;
     const d = this.mdef(m), p = this.player;
     if (!d.ranged || info.dd > d.ranged.range || !this.behindGlass(m.x, m.y, p.x, p.y)) return false;
+    // Running away, or calling for help, comes first: the usual code does both.
+    if ((m.status?.afraid || (d.flee && m.hp < m.maxHp * d.flee)) && !m.status?.rallied) return false;
+    if (d.summon && (m.summoned || 0) < d.summon.max) return false;
     if (m.hunting) this.stepToward(m);
     return true;
   },
@@ -299,6 +339,52 @@ export function guardWater(proto) {
       return false;
     }
     return baseDial.call(this, n, quiet);
+  };
+  // - clearShot (monsters), zapPath and blastReaches (your wands, balls and
+  //   bursts): glass stops a shot as surely as a wall, whoever fires it.
+  const baseShot = proto.clearShot;
+  proto.clearShot = function clearShotNotGlass(a, b) {
+    if (this.level && this.behindGlass(a.x, a.y, b.x, b.y)) return false;
+    return baseShot.call(this, a, b);
+  };
+  const baseZap = proto.zapPath;
+  proto.zapPath = function zapPathNotGlass(tx, ty, kind = 'bolt', ...rest) {
+    const res = baseZap.call(this, tx, ty, kind, ...rest);
+    const lv = this.level;
+    const k = lv ? res.path.findIndex(([x, y]) => inside(lv, x, y) && lv.tiles[idx(lv, x, y)] === T.GLASS) : -1;
+    if (k < 0) return res;
+    res.path = res.path.slice(0, k);
+    const before = new Set(res.path.map(([x, y]) => idx(lv, x, y)));
+    res.monsters = res.monsters.filter((m) => before.has(idx(lv, m.x, m.y)));
+    res.target = res.monsters[0] || null;
+    res.end = res.path.length ? res.path[res.path.length - 1] : null;
+    return res;
+  };
+  const baseBlast = proto.blastReaches;
+  proto.blastReaches = function blastReachesNotGlass(x, y, tx, ty) {
+    if (this.level && (x !== tx || y !== ty) && this.behindGlass(x, y, tx, ty)) return false;
+    return baseBlast.call(this, x, y, tx, ty);
+  };
+  // - setLantern: there is nowhere to set it down in a canal.
+  const baseSet = proto.setLantern;
+  if (baseSet) proto.setLantern = function setLanternNotInWater(...args) {
+    if (this.level && this.player && !this.player.lantern && !this.player.noLantern && this.inCanal()) {
+      this.msg(MSG.noSet, 'dim');
+      return false;
+    }
+    return baseSet.apply(this, args);
+  };
+  // - stats and restStep: no healing in the water, and so no resting there.
+  const baseStats = proto.stats;
+  proto.stats = function statsInWater(...args) {
+    const st = baseStats.apply(this, args);
+    if (st && this.level && this.player && this.s?.depth > 0 && this.inCanal()) st.regen *= WATER.regen;
+    return st;
+  };
+  const baseRest = proto.restStep;
+  proto.restStep = function restStepNotInWater(...args) {
+    if (this.level && this.player && this.s?.depth > 0 && this.inCanal() && this.player.hp < this.player.maxHp) return MSG.noRest;
+    return baseRest.apply(this, args);
   };
   const basePath = proto.pathTo;
   proto.pathTo = function pathToDryFirst(...args) {
