@@ -1197,6 +1197,7 @@ export class Game {
       if (m) { this.attack(p, m); return true; }
       const t = tileAt(this.level, x, y);
       if (t === T.DOOR) { this.level.tiles[idx(this.level, x, y)] = T.OPEN; this.fx.push({ t: 'door', x, y }); this.noise(x, y, NOISE.door, 'door'); return true; }
+      if (this.propBump?.(x, y)) return true; // w3-landmarks: shove a barrel, tip a brazier, pull a lever
       if (!this.walkableAt(x, y)) { if (!p.status.confused) { this.umbralBump?.(x, y); return false; } this.msg('You stumble into the wall.', 'dim'); return true; } // w2-umbral: say why
       // A trap you can see: the first move into it only warns (no turn used).
       const i = idx(this.level, x, y);
@@ -1930,6 +1931,7 @@ export function buildRegistry(base, mods = []) {
     on: (event, fn) => { (reg.hooks[event] ||= []).push(fn); },
     filter: (name, fn) => { (reg.filters[name] ||= []).push(fn); },
     addGenerator: (id, fn) => { reg.generators[id] = fn; },
+    addLandmark: (def) => upsert(reg.landmarks ||= [], def), // w3-landmarks: a hand-drawn set piece (src/data/landmarks.js)
     // A Lore of Ruin entry { id, name, text, hint } (src/lore.js), for any pack or mod.
     addLore: (entry) => { (reg.filters.lore ||= []).push((g, list) => [...list.filter((e) => e.id !== entry.id), entry]); },
     T, TILE,
@@ -1976,3 +1978,6 @@ Object.assign(Game.prototype, tellMethods);
 Object.assign(Game.prototype, loreMethods);
 // Swimming the canals of Bellwater (src/waterways.js): the dial stays shut in the water, auto-explore keeps dry.
 Object.assign(Game.prototype, waterwaysMethods); guardWater(Game.prototype);
+// Landmarks and their props: barrels, braziers, levers, chandeliers (src/landmarks.js).
+import { landmarkMethods, installLandmarks } from './landmarks.js';
+Object.assign(Game.prototype, landmarkMethods); installLandmarks(Game.prototype);

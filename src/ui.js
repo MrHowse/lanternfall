@@ -19,6 +19,7 @@ import { installChronicleUi } from './ui-chronicle.js';
 import { installUmbralUi } from './ui-umbral.js';
 import { installLoreUi, mergeLog } from './ui-lore.js';
 import { installWaterglassUi } from './ui-waterglass.js';
+import { installLandmarksUi } from './ui-landmarks.js';
 import { Audio as Sfx, installSoundUi } from './audio.js';
 
 const SAVE_KEY = 'lanternfall.save.v1';
@@ -1436,3 +1437,5 @@ installUmbralUi(UI);
 installLoreUi(UI);
 // The swimming note in the side panel (src/ui-waterglass.js).
 installWaterglassUi(UI);
+// Landmark choices, the landmark side line (src/ui-landmarks.js).
+installLandmarksUi(UI);

@@ -9,6 +9,7 @@ import { Atmos } from './atmos.js';
 import { installUmbralRender, UMBRAL_LOOK } from './render-umbral.js';
 import { photicGlow, photicMark } from './render-photic.js';
 import { installTellsRender } from './render-tells.js';
+import { installLandmarksRender } from './render-landmarks.js';
 import { DMG_COLOURS } from './data/tells.js';
 
 const GLYPH_FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
@@ -308,6 +309,7 @@ export class Renderer {
     this.drawSigns(g, lv, X, Y, cs);
     this.drawUmbral(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // w2-umbral: umbral ground, chasms, gloamglass
     this.drawTells(g, X, Y, cs, now); // telegraphed blows: hatched cells (src/render-tells.js)
+    this.drawLandmarks?.(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // w3-landmarks: props, brazier glow (src/render-landmarks.js)
 
     // Items
     ctx.font = fontB;
@@ -774,3 +776,5 @@ export class Renderer {
 installUmbralRender(Renderer);
 // Tells and callouts (src/render-tells.js).
 installTellsRender(Renderer);
+// Landmark props and brazier glow (src/render-landmarks.js).
+installLandmarksRender(Renderer);
