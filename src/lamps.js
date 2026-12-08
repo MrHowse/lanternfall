@@ -203,8 +203,11 @@ export const lampMethods = {
     const k = this.s.kindle;
     if (!k) return 'done';
     k.auto = false;
-    const why = this.dangerReason?.();
-    if (why) return why;
+    const foes = this.dangers?.() || [];
+    if (foes.length) {
+      const p = this.player, m = foes.reduce((a, b) => (dist(b.x, b.y, p.x, p.y) < dist(a.x, a.y, p.x, p.y) ? b : a));
+      return `${this.name(m, true)} is coming${foes.length > 1 ? `, and ${foes.length - 1} more` : ''}. Hold the lamp: every turn beside it still counts.`;
+    }
     this.wait();
     return this.s.kindle ? null : 'done';
   },
@@ -408,7 +411,8 @@ export const lampMethods = {
     if (!m || m.memory) return;
     m.maxHp = m.hp = this.wardenHpFor(n);
     m.memory = {}; m.remembers = []; m.shrugged = {};
-    if (n > 0) this.msg(`Somewhere above you, ${n} of the city's lamps ${n === 1 ? 'is' : 'are'} burning. The Warden is thinner for every one.`, 'story');
+    if (n === 1) this.msg('Somewhere above you, one of the city\'s lamps is burning. The Warden is a little thinner for it.', 'story');
+    else if (n > 1) this.msg(`Somewhere above you, ${n} of the city's lamps are burning. The Warden is thinner for every one.`, 'story');
     const mem = (this.s.chron?.wardenMemory || []).slice(-WARDEN_MEMORY_MAX);
     mem.forEach((id, k) => {
       const a = WARDEN_ADAPT[id];

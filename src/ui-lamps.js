@@ -15,7 +15,7 @@ const STYLE = `
 .lamps-block p{margin:2px 0}
 .lamps-block b{color:#ffd27a;font-weight:600}
 .lamps-block .lk{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12.5px;margin-top:3px}
-.lamps-block .lk button{font-size:12px;padding:1px 8px;border:1px solid #ffd27a66;border-radius:5px;background:#2a2216;color:#ffd27a;cursor:pointer}
+.lamps-block .lk button{flex-shrink:0;white-space:nowrap;font-size:12px;padding:1px 8px;border:1px solid #ffd27a66;border-radius:5px;background:#2a2216;color:#ffd27a;cursor:pointer}
 .lamps-block .lk button:hover,.lamps-block .lk button:focus-visible{border-color:#ffd27a;outline:none}
 .lamps-block .wick{display:flex;gap:3px;margin:4px 0 2px}
 .lamps-block .wick i{flex:1;height:7px;border-radius:3px;background:#3a3222}
