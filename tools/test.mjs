@@ -2,12 +2,12 @@
 // Fast deterministic sanity tests. Run with: node tools/test.mjs
 // Exits non-zero on the first failing test group (each group reports separately).
 import assert from 'node:assert/strict';
-import { Game, buildRegistry, MAX_DEPTH, INV_MAX, xpNeed, pluralName, WAND_MAX_CHARGES } from '../src/game.js';
+import { Game, buildRegistry, MAX_DEPTH, INV_MAX, xpNeed, pluralName, WAND_MAX_CHARGES, SAVE_VERSION, ATTR_POINTS, validateBuild, buildCost, attrPool, recommendedAttr, attrEffects, defaultName } from '../src/game.js';
 import { generateLevel, distanceMap, idx } from '../src/mapgen.js';
 import { Rng, hashSeed } from '../src/rng.js';
 import { T, TILE, walkable } from '../src/tiles.js';
 import { MONSTERS } from '../src/data/monsters.js';
-import { ITEMS } from '../src/data/items.js';
+import { ITEMS, OIL_FLASK } from '../src/data/items.js';
 import { PERKS } from '../src/data/perks.js';
 import { KITS } from '../src/data/kits.js';
 import mods from '../mods/index.js';
@@ -1276,6 +1276,178 @@ test('legends: a mod can add its own unique and relic', () => {
   g.player.x = tooth.x; g.player.y = tooth.y;
   g.autoPickup();
   assert.ok(g.legend().relics.r_tooth != null && g.s.log.some((l) => /^A relic: Ratking Tooth/.test(l.text)));
+});
+
+// ---------- characters: attributes, ancestries, callings ----------
+const TENS = { might: 10, agility: 10, wits: 10, grit: 10 };
+
+test('characters: build validation rejects impossible spends and unknown ids', () => {
+  const ok = validateBuild(reg, { ancestry: 'mirefolk', calling: 'sellsword', attr: { might: 12, agility: 11, wits: 8, grit: 9 }, name: '  Odo  ' });
+  assert.deepEqual(ok.errors, []);
+  assert.equal(ok.name, 'Odo');
+  assert.deepEqual(ok.base, { might: 12, agility: 11, wits: 8, grit: 9 });
+  assert.deepEqual(ok.attr, { might: 13, agility: 10, wits: 7, grit: 10 }, 'mirefolk mods applied');
+  assert.equal(buildCost(TENS), ATTR_POINTS, 'ten in everything costs exactly the pool');
+  // Too many points, out of range, not whole numbers, missing: all fall back to tens.
+  for (const attr of [{ might: 15, agility: 15, wits: 8, grit: 8 }, { might: 16, agility: 8, wits: 8, grit: 8 }, { might: 7, agility: 12, wits: 10, grit: 10 },
+    { might: 10.5, agility: 10, wits: 10, grit: 9 }, { might: 10, agility: 10, wits: 10 }, 'lots']) {
+    const v = validateBuild(reg, { ancestry: 'mirefolk', attr });
+    assert.ok(v.errors.length, 'rejected ' + JSON.stringify(attr));
+    assert.deepEqual(v.base, TENS);
+  }
+  // Wickfolk have one extra point; others don't.
+  const nine = { might: 11, agility: 10, wits: 10, grit: 10 };
+  assert.deepEqual(validateBuild(reg, { ancestry: 'wickfolk', attr: nine }).errors, []);
+  assert.ok(validateBuild(reg, { ancestry: 'gloamling', attr: nine }).errors.length);
+  assert.equal(attrPool(reg, 'wickfolk'), ATTR_POINTS + 1);
+  // Unknown ancestry and calling fall back to the first of each.
+  const bad = validateBuild(reg, { ancestry: 'elf', calling: 'wizard' }, 'seed-x');
+  assert.equal(bad.errors.length, 2);
+  assert.equal(bad.ancestry, reg.ancestries[0].id);
+  assert.equal(bad.calling, 'wanderer');
+  assert.equal(bad.name, defaultName('seed-x'), 'name from the seed');
+  // The engine applies the fallback too.
+  const g = new Game(reg).newRun('cheat', { ancestry: 'gloamling', attr: { might: 15, agility: 15, wits: 15, grit: 15 } });
+  assert.deepEqual(g.player.attr, { might: 9, agility: 12, wits: 11, grit: 8 }, 'tens plus gloamling mods');
+  // Every calling's suggested spread is legal for every ancestry, and recommendedAttr spends the whole pool.
+  for (const c of reg.callings) for (const a of reg.ancestries) {
+    const attr = recommendedAttr(reg, c.id, a.id);
+    assert.deepEqual(validateBuild(reg, { ancestry: a.id, calling: c.id, attr }).errors, [], `${a.id} ${c.id}`);
+    assert.equal(buildCost(attr), attrPool(reg, a.id), `${a.id} ${c.id} spends every point`);
+  }
+});
+
+test('characters: a baseline build plays exactly like the old Wanderer', () => {
+  const A = attrEffects(TENS);
+  for (const k of ['dmg', 'throwDmg', 'throwRange', 'acc', 'dodge', 'oilSave', 'wandSave', 'identify', 'trapSense', 'hp', 'levelHp']) assert.equal(A[k], 0, k);
+  for (const k of ['xp', 'regen', 'poison']) assert.equal(A[k], 1, k);
+  const g = new Game(reg).newRun('base');
+  assert.deepEqual(g.player.attr, TENS);
+  assert.equal(g.s.ancestry, 'wickfolk');
+  const st = g.stats();
+  assert.equal(g.player.maxHp, 30);
+  assert.equal(st.acc, 60 + 15, 'dagger accuracy only');
+  assert.equal(st.dodge, 10);
+  assert.equal(st.ac, 2);
+  assert.equal(st.dmgBonus, 0);
+  assert.equal(st.light, 5);
+  assert.equal(st.regen, 1);
+  assert.equal(st.oilSave, 0);
+  assert.equal(g.throwRange(), 8);
+  // A full build with tens in everything is the same run as the plain call, move for move.
+  const g2 = new Game(reg).newRun('base', { ancestry: 'wickfolk', calling: 'wanderer', attr: { ...TENS }, name: g.player.name });
+  assert.equal(JSON.stringify(g2.toJSON()), JSON.stringify(g.toJSON()));
+  const r1 = new Rng(hashSeed('b1')), r2 = new Rng(hashSeed('b1'));
+  for (let i = 0; i < 400; i++) { randomAction(g, r1); randomAction(g2, r2); }
+  assert.equal(JSON.stringify(g2.toJSON()), JSON.stringify(g.toJSON()));
+  // Level-ups still give 3 health.
+  const g3 = new Game(reg).newRun('base-lv');
+  g3.gainXp(g3.xpForLevel(2));
+  assert.equal(g3.player.maxHp, 33);
+});
+
+test('characters: attributes and ancestry mods change the numbers', () => {
+  const strong = new Game(reg).newRun('s', { ancestry: 'mirefolk', attr: { might: 15, agility: 8, wits: 8, grit: 8 } });
+  assert.equal(strong.player.attr.might, 16);
+  assert.equal(strong.stats().dmgBonus, 3, 'might 16: +3 damage');
+  assert.equal(strong.throwRange(), 10);
+  assert.equal(strong.stats().acc, 75 - 6, 'agility 7: -6 accuracy');
+  assert.equal(strong.player.maxHp, 30 - 2, 'grit 9: -2 health');
+  const quick = new Game(reg).newRun('q', { ancestry: 'gloamling', attr: { ...TENS } });
+  assert.deepEqual(quick.player.attr, { might: 9, agility: 12, wits: 11, grit: 8 });
+  assert.equal(quick.stats().acc, 79);
+  assert.equal(quick.stats().dodge, 14);
+  assert.equal(quick.stats().dmgBonus, 0, 'might 9 costs no damage');
+  assert.equal(quick.player.maxHp, 26);
+  assert.ok(Math.abs(quick.stats().oilSave - 0.03) < 1e-9);
+  // Wits: kill experience.
+  const wise = new Game(reg).newRun('w', { ancestry: 'gloamling', attr: { might: 8, agility: 8, wits: 15, grit: 8 } });
+  const rat = wise.spawn('rat', wise.player.x + 1, wise.player.y);
+  const xp0 = wise.player.xp;
+  wise.damage(rat, 999, 'melee', wise.player);
+  assert.equal(wise.player.xp - xp0, Math.round(reg.monster.rat.xp * 1.18));
+  // Attribute perks raise an attribute, and Grit's health follows.
+  const g = new Game(reg).newRun('perk');
+  g.grantPerk('a_grit');
+  assert.equal(g.player.attr.grit, 12);
+  assert.equal(g.player.maxHp, 34);
+  g.grantPerk('a_might');
+  assert.equal(g.stats().dmgBonus, 1);
+  assert.ok(reg.perks.filter((k) => k.attr).length === 4);
+});
+
+test('characters: ancestry traits work', () => {
+  // Mirefolk: poison wears off twice as fast (Grit 11 shaves a little more).
+  const mire = new Game(reg).newRun('t1', { ancestry: 'mirefolk' });
+  mire.addStatus(mire.player, 'poison', 10);
+  assert.equal(mire.player.status.poison, 5);
+  const plain = new Game(reg).newRun('t1b');
+  plain.addStatus(plain.player, 'poison', 10);
+  assert.equal(plain.player.status.poison, 10);
+  // Cinderkin: half damage from fire and burning.
+  const cinder = new Game(reg).newRun('t2', { ancestry: 'cinderkin' });
+  const hp = cinder.player.hp;
+  cinder.damage(cinder.player, 10, 'fire', null);
+  assert.equal(cinder.player.hp, hp - 5);
+  cinder.damage(cinder.player, 10, 'melee', null);
+  assert.equal(cinder.player.hp, hp - 15, 'other damage in full');
+  // Gloamling: sees further in the dark, but monsters still only notice it close by.
+  const gl = new Game(reg).newRun('t3', { ancestry: 'gloamling' });
+  gl.toggleLantern();
+  assert.equal(gl.stats().light, 2.5);
+  assert.equal(gl.stats().lit, false);
+  const pl = new Game(reg).newRun('t3');
+  pl.toggleLantern();
+  assert.equal(pl.stats().light, 1.5);
+  // Mothkin: more oil from a flask.
+  const moth = new Game(reg).newRun('t4', { ancestry: 'mothkin' });
+  moth.player.oil = 100;
+  const flask = moth.player.inv.find((it) => it.type === 'oil');
+  moth.useItem(flask.id);
+  assert.ok(moth.player.oil > 100 + OIL_FLASK * 1.4, 'half again as much oil');
+  // A mod can add an ancestry with its own trait and setup.
+  const r2 = buildRegistry(base, [{ name: 'a', setup(api) {
+    api.addAncestry({ id: 'stoneborn', name: 'Stoneborn', mods: { grit: 3, agility: -3 }, trait: { name: 'Heavy', desc: '', resist: { melee: 0.25 } }, setup(g) { g.player.bonus.ac += 1; } });
+    api.addCalling({ id: 'digger', name: 'Digger', attr: { might: 11, agility: 9, wits: 10, grit: 10 }, desc: 'A pick.', setup(g, give) { g.player.equip.weapon = give('mace').id; } });
+    api.addKit({ id: 'oldkit', name: 'Old kit', desc: '', setup(g, give) { give('oil'); } });
+  } }]);
+  const sb = new Game(r2).newRun('mod', { ancestry: 'stoneborn', calling: 'digger', attr: { might: 11, agility: 9, wits: 10, grit: 10 } });
+  assert.equal(sb.player.attr.grit, 13);
+  assert.equal(sb.stats().ac, 1);
+  assert.equal(sb.equipped('weapon').type, 'mace');
+  assert.ok(r2.kits.some((k) => k.id === 'oldkit') && r2.calling.oldkit, 'addKit still works');
+});
+
+test('characters: newRun(seed, callingId) still works; saves keep the character', () => {
+  const vet = new Game(reg).newRun('compat', 'veteran');
+  assert.equal(vet.s.kit, 'veteran');
+  assert.ok(vet.player.level >= 3);
+  assert.deepEqual(vet.player.attr, TENS);
+  assert.equal(new Game(reg).newRun('compat', 'no-such-calling').s.kit, 'wanderer');
+  assert.equal(new Game(reg).newRun('compat').player.name, defaultName('compat'));
+  // Round trip.
+  const g = new Game(reg).newRun('rt', { ancestry: 'gloamling', calling: 'wanderer', attr: { might: 8, agility: 14, wits: 9, grit: 9 }, name: 'Fenna' });
+  const r = new Rng(hashSeed('rt'));
+  for (let i = 0; i < 300 && !g.s.over; i++) randomAction(g, r);
+  const snap = JSON.stringify(g.toJSON());
+  const back = new Game(reg, JSON.parse(snap));
+  assert.deepEqual(back.player.attr, g.player.attr);
+  assert.equal(back.player.name, 'Fenna');
+  assert.equal(back.s.ancestry, 'gloamling');
+  assert.deepEqual(back.stats(), g.stats());
+  assert.equal(back.s.v, SAVE_VERSION);
+  assert.equal(back.summary().name, 'Fenna');
+  assert.equal(back.summary().ancestry, 'gloamling');
+  // A version 1 save (no attributes, name or ancestry) loads as an average character.
+  const old = JSON.parse(JSON.stringify(new Game(reg).newRun('v1').toJSON()));
+  delete old.player.attr; delete old.player.name; delete old.ancestry; delete old.build; old.v = 1;
+  const g1 = new Game(reg, old);
+  assert.deepEqual(g1.player.attr, TENS);
+  assert.equal(g1.s.v, SAVE_VERSION);
+  assert.ok(g1.player.name);
+  assert.equal(g1.trait('extraPoints'), undefined, 'no ancestry, no trait');
+  const r1 = new Rng(hashSeed('v1'));
+  for (let i = 0; i < 200 && !g1.s.over; i++) randomAction(g1, r1);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

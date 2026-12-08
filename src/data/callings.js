@@ -1,0 +1,89 @@
+// Callings: what your character did before the descent. A calling sets the
+// starting gear (and sometimes a perk), and suggests an attribute spread
+// (`attr`, used by the "Recommended" button and the sim bot; it must be a legal
+// point-buy, see ATTR_POINTS in game.js). The Wanderer is always available; the
+// rest unlock through milestones that carry over between runs (kept in the
+// browser, per player). `unlock.stat` reads the lifetime totals the UI keeps:
+// runs, kills, potions, scrolls, deepest, wins, gold. `setup(game, give)`
+// builds the starting pack; `give(type, extra)` adds an item and returns it.
+// (Callings used to be called kits; KITS below is the same list.)
+export const CALLINGS = [
+  {
+    id: 'wanderer', name: 'Wanderer', unlock: null,
+    attr: { might: 10, agility: 10, wits: 10, grit: 10 }, lean: 'An even hand at everything.',
+    desc: 'A dagger, leather armour, two potions of healing and a spare flask of oil.',
+    setup(g, give) {
+      g.player.equip.weapon = give('dagger').id;
+      g.player.equip.armour = give('leather').id;
+      give('p_heal', { qty: 2 });
+      give('oil');
+    },
+  },
+  {
+    id: 'lamplighter', name: 'Lamplighter', unlock: { stat: 'deepest', n: 4, text: 'Reach depth 4' },
+    attr: { might: 9, agility: 10, wits: 12, grit: 9 }, lean: 'Wits, for a lantern that lasts.',
+    desc: 'Starts with the Lamplighter perk, three flasks of oil and one potion of healing.',
+    setup(g, give) {
+      g.player.equip.weapon = give('dagger').id;
+      g.player.equip.armour = give('leather').id;
+      give('p_heal');
+      give('oil', { qty: 3 });
+      g.grantPerk('lamp');
+    },
+  },
+  {
+    id: 'sellsword', name: 'Sellsword', unlock: { stat: 'kills', n: 60, text: 'Slay 60 monsters (across all runs)' },
+    attr: { might: 12, agility: 11, wits: 8, grit: 9 }, lean: 'Might first, then agility.',
+    desc: 'A good short sword and studded leather. One potion of healing. No spare oil.',
+    setup(g, give) {
+      g.player.equip.weapon = give('shortsword', { ench: 1 }).id;
+      g.player.equip.armour = give('studded').id;
+      give('p_heal');
+    },
+  },
+  {
+    id: 'alchemist', name: 'Alchemist', unlock: { stat: 'potions', n: 20, text: 'Drink 20 potions (across all runs)' },
+    attr: { might: 8, agility: 10, wits: 12, grit: 10 }, lean: 'Wits and grit.',
+    desc: 'Knows every potion on sight and heals more from them. Starts with four random potions.',
+    setup(g, give) {
+      g.player.equip.weapon = give('dagger').id;
+      g.player.equip.armour = give('leather').id;
+      give('oil');
+      const potions = g.reg.items.filter((d) => d.kind === 'potion' && d.freq > 0 && d.id !== 'p_vigor');
+      for (let i = 0; i < 4; i++) give(g.rng.pick(potions).id);
+      for (const d of potions) g.identify(d.id);
+      g.identify('p_vigor');
+      g.player.bonus.potion = 0.3;
+    },
+  },
+  {
+    id: 'shade', name: 'Night walker', unlock: { stat: 'deepest', n: 8, text: 'Reach depth 8' },
+    attr: { might: 9, agility: 13, wits: 9, grit: 9 }, lean: 'Agility above all.',
+    desc: 'Wears a ring of shadows and has the Soft step perk. Light armour, a dagger and two flasks of oil.',
+    setup(g, give) {
+      g.player.equip.weapon = give('dagger', { ench: 1 }).id;
+      g.player.equip.armour = give('leather').id;
+      g.player.equip.charm = give('ring_shadow').id;
+      give('oil', { qty: 2 });
+      give('p_heal');
+      g.grantPerk('quiet');
+    },
+  },
+  {
+    id: 'veteran', name: 'Veteran', unlock: { stat: 'wins', n: 1, text: 'Win once' },
+    attr: { might: 11, agility: 10, wits: 8, grit: 11 }, lean: 'Might and grit.',
+    desc: 'Has been down before. Starts at level 3 with two perks to choose, a mace and chain mail.',
+    setup(g, give) {
+      g.player.equip.weapon = give('mace').id;
+      g.player.equip.armour = give('chain').id;
+      give('p_heal', { qty: 2 });
+      give('oil');
+      g.gainXp(require3(g));
+    },
+  },
+];
+
+export const KITS = CALLINGS;
+
+// XP that takes a new character to level 3.
+function require3(g) { return g.xpForLevel(3); }

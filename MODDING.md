@@ -1,7 +1,7 @@
 # Modding Lanternfall
 
-Everything in the game (monsters, uniques, items, relics, perks, special rooms, level themes and
-shrine gifts) is plain data in `src/data/`.
+Everything in the game (monsters, uniques, items, relics, perks, ancestries, callings, special
+rooms, level themes and shrine gifts) is plain data in `src/data/`.
 You can change the game in two ways:
 
 1. **Edit the data files directly.** Quickest for tuning numbers.
@@ -37,11 +37,68 @@ If a mod throws an error, the game skips it and logs the error to the browser co
 | `api.removeMonster(id)` | Stop a monster from appearing. |
 | `api.addItem(def)` / `api.editItem(id, changes)` | Same for items. |
 | `api.addPerk(def)` | Add a level-up perk. |
+| `api.addAncestry(def)` | Add an ancestry (or replace one with the same `id`). See Characters. |
+| `api.addCalling(def)` | Add a calling. `api.addKit` is the old name and still works. See Characters. |
 | `api.addRoom(def)` | Add a special room (or replace one with the same `id`). See Special rooms. |
 | `api.addTheme(def)` | Add a level theme. See Level themes. |
 | `api.addBoon(def)` | Add a gift that shrine altars can offer. See Shrine gifts. |
 | `api.on(event, fn)` | Run `fn(game, ...)` when something happens (see Events). |
 | `api.T`, `api.TILE` | Terrain codes and info, for mods that change the map. |
+
+## Characters
+
+A character is a name, an ancestry, a calling and four attributes, stored as
+`game.player.name`, `game.s.ancestry`, `game.s.kit` (the calling's id) and
+`game.player.attr = { might, agility, wits, grit }` (after ancestry changes).
+`game.newRun(seed, build)` takes `build = { ancestry, calling, attr, name }`, or
+just a calling id as before. The engine checks it with `validateBuild(reg, build)`
+and falls back to the defaults (first ancestry, first calling, 10 everywhere, a name
+from the seed) for anything unknown or impossible.
+
+**Attributes** start at 8; the player spends 8 points (1 a step up to 14, 2 for 15).
+10 in everything is average and plays exactly like the game before attributes.
+`attrEffects(attr)` in `src/game.js` says what they do, as offsets from 10:
+
+| Attribute | Effect per point above (or below) 10 |
+|---|---|
+| Might | +1 melee and thrown damage per 2, +1 throw range per 3 |
+| Agility | +2 accuracy, +2 dodge |
+| Wits | 3% less oil burnt, 3% more kill experience; above 10, 5% chance a zap is free, 4% chance to recognise a potion or scroll on pickup, and you sense traps within 1 + points/2 tiles even in the dark; below 10, you only spot traps in your own lantern light |
+| Grit | +2 maximum health, +1 health per level per 3, 5% faster healing, poison 5% shorter |
+
+`game.raiseAttr(name, n)` changes an attribute mid-run (Grit's health follows). The
+perks with an `attr` field (Heavy hand, Light feet, Sharp mind, Hard bones) use it.
+
+**Ancestries** (`src/data/ancestries.js`):
+
+```js
+api.addAncestry({
+  id: 'stoneborn', name: 'Stoneborn',
+  unlock: { stat: 'kills', n: 100, text: 'Slay 100 monsters' }, // or null: open from the start
+  desc: 'Quarry folk, slow and hard to break.',
+  mods: { grit: 2, might: 1, agility: -2, wits: -1 },            // keep them adding up to 0
+  trait: { name: 'Stone skin', desc: 'Melee hurts you a quarter less.', resist: { melee: 0.25 } },
+  setup(game, give) { /* optional: once, when the character is made, after the calling's setup */ },
+});
+```
+
+Trait fields the engine reads (through `game.trait(name)`):
+
+| Field | Effect |
+|---|---|
+| `extraPoints: n` | n more attribute points to spend. |
+| `statusScale: { poison: 0.5 }` | Statuses on you last this much as long. |
+| `resist: { fire: 0.5 }` | Take this much less damage of a kind (`fire`, `burning`, `melee`, `ranged`, `poison`, `lightning`, ...). |
+| `darkSight: 2.5` | Sight radius with the lantern shuttered or empty (normally 1.5). |
+| `oilGain: 1.5` | Oil flasks refill this many times as much. |
+| `drainResist: 0.5` | Wisps drink this much less oil from your lantern. |
+
+A mod can read its own trait fields with `game.trait('myField')` in an event hook.
+
+**Callings** (`src/data/callings.js`, the old starting kits) have `id`, `name`, `desc`,
+`unlock`, `setup(game, give)` (gear and perks), a suggested spread `attr` (used by the
+Recommended button and the sim bot; must cost no more than 8 points) and `lean` (a few
+words about it). A calling may also have a `trait` with the same fields as an ancestry's.
 
 ## Monster fields
 

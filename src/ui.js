@@ -1,6 +1,6 @@
 // Browser UI: input, panels, modals, saving, sound. Talks to the Game through
 // its public commands and redraws after every one.
-import { Game, MAX_DEPTH, INV_MAX, xpNeed } from './game.js';
+import { Game, MAX_DEPTH, INV_MAX, xpNeed, ATTRS, ATTR_NAMES, ATTR_BASE, ATTR_MAX, attrCost, buildCost, attrPool, recommendedAttr, validateBuild, attrEffects, applyAncestry, NAMES } from './game.js';
 import { Renderer } from './render.js';
 import { TILE, T, walkable } from './tiles.js';
 import { idx, inside, tileAt } from './mapgen.js';
@@ -20,6 +20,11 @@ const $ = (id) => document.getElementById(id);
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 // "a deep ogre", "an ogre", but "the Hollow Warden", "Grubnak", "poison".
+const randomName = () => NAMES[Math.floor(Math.random() * NAMES.length)];
+const signed = (n) => (n > 0 ? '+' + n : n < 0 ? '\u2212' + -n : '\u00b10');
+const pctOf = (f) => Math.round(f * 100);
+// What each attribute is for, in a few words.
+const ATTR_HINT = { might: 'melee damage, throws', agility: 'accuracy, dodge', wits: 'oil, traps, wands, experience', grit: 'health, healing, poison' };
 const withArticle = (n) => (/^(the|an?) /i.test(n) || /^[A-Z]/.test(n) ? n : (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n);
 
 const DIRS = {
@@ -107,7 +112,7 @@ export class UI {
     this.after();
   }
 
-  // Lifetime totals that unlock starting kits.
+  // Lifetime totals that unlock callings and ancestries.
   totals() {
     if (!this.meta.totals) {
       const t = { runs: 0, kills: 0, potions: 0, scrolls: 0, deepest: 0, wins: 0, gold: 0 };
@@ -116,15 +121,30 @@ export class UI {
     }
     return this.meta.totals;
   }
-  kitUnlocked(k) { return !k.unlock || (this.totals()[k.unlock.stat] || 0) >= k.unlock.n; }
-  chosenKit() {
-    const k = (this.reg.kits || []).find((x) => x.id === this.meta.kit);
-    return k && this.kitUnlocked(k) ? k.id : 'wanderer';
+  unlocked(def) { return !def.unlock || (this.totals()[def.unlock.stat] || 0) >= def.unlock.n; }
+  kitUnlocked(k) { return this.unlocked(k); }
+  chosenKit() { return this.lastBuild().calling; }
+
+  // The character made last time (kept in meta), checked against what is unlocked now.
+  lastBuild() {
+    const reg = this.reg, b = this.meta.build || {};
+    const anc = reg.ancestries.find((a) => a.id === b.ancestry && this.unlocked(a)) || reg.ancestries.find((a) => this.unlocked(a));
+    const cal = reg.callings.find((c) => c.id === (b.calling || this.meta.kit) && this.unlocked(c)) || reg.callings.find((c) => this.unlocked(c));
+    const v = b.attr && validateBuild(reg, { ancestry: anc?.id, calling: cal?.id, attr: b.attr });
+    const attr = v && !v.errors.length ? v.base : recommendedAttr(reg, cal?.id, anc?.id);
+    return { ancestry: anc?.id, calling: cal?.id, attr: { ...attr }, name: b.name || randomName() };
+  }
+  buildLabel(b) {
+    const a = this.reg.ancestry[b.ancestry], c = this.reg.calling[b.calling];
+    return [a?.name, c?.name].filter(Boolean).join(' ');
   }
 
-  newRun(seed) {
+  newRun(seed, build = this.lastBuild()) {
     this.closeModal();
-    this.setGame(new Game(this.reg).newRun(seed, this.chosenKit()));
+    this.meta.build = { ancestry: build.ancestry, calling: build.calling, attr: { ...build.attr }, name: build.name };
+    this.meta.kit = build.calling;
+    store.set(META_KEY, this.meta);
+    this.setGame(new Game(this.reg).newRun(seed, build));
     this.save(true);
   }
 
@@ -148,6 +168,7 @@ export class UI {
       if (b) this.showInventory('use', Number(b.dataset.item));
       const m = e.target.closest('[data-mon]');
       if (m) this.clickMonster(Number(m.dataset.mon));
+      if (e.target.closest('#v-attrs')) this.showCharacter();
     });
     $('side').addEventListener('pointerover', (e) => { const m = e.target.closest('[data-mon]'); this.r.highlight = m ? Number(m.dataset.mon) : null; });
     $('side').addEventListener('pointerleave', () => { this.r.highlight = null; });
@@ -183,7 +204,7 @@ export class UI {
     }
     if (e.repeat && !['.', ' ', '5', 'Clear', '+', '=', '-'].includes(e.key)) return;
     const k = e.key;
-    const map = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', f: 'lantern', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
+    const map = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', f: 'lantern', c: 'char', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
     const act = map[e.code === 'Numpad5' ? 'Numpad5' : k];
     if (act) { e.preventDefault(); this.command(act); }
   }
@@ -192,8 +213,8 @@ export class UI {
     const g = this.game; if (!g) return;
     if (this.auto) this.stopAuto();
     // Doing something else puts away a wand or throw you were aiming.
-    if (this.targeting && !['help', 'sound', 'zoomin', 'zoomout', 'menu'].includes(act)) this.endTarget();
-    if (g.s.over && !['help', 'sound', 'menu'].includes(act)) return;
+    if (this.targeting && !['help', 'sound', 'zoomin', 'zoomout', 'menu', 'char'].includes(act)) this.endTarget();
+    if (g.s.over && !['help', 'sound', 'menu', 'char'].includes(act)) return;
     switch (act) {
       case 'wait': this.do(() => g.wait()); break;
       case 'explore': this.runAuto(() => g.exploreStep(), 'Exploring'); break;
@@ -209,6 +230,7 @@ export class UI {
       case 'throw': this.showInventory('throw'); break;
       case 'zap': this.showInventory('zap'); break;
       case 'lantern': g.toggleLantern(); this.after(); break;
+      case 'char': this.showCharacter(); break;
       case 'help': this.showHelp(); break;
       case 'sound': this.toggleSound(); break;
       case 'zoomin': this.zoomBy(2); break;
@@ -422,7 +444,7 @@ export class UI {
     const it = p.inv.find((x) => x.id === itemId); if (!it) return;
     const d = g.idef(it), kind = d.kind;
     if (mode === 'zap' && g.isKnown(it) && !(it.charges > 0)) { g.msg(`Your ${g.itemName(it, false)} is out of charges.`, 'dim'); this.after(); return; }
-    const reach = mode === 'zap' ? d.range ?? 8 : 8;
+    const reach = mode === 'zap' ? d.range ?? 8 : g.throwRange();
     const list = g.visibleMonsters().filter((m) => cheb(m.x, m.y, p.x, p.y) <= reach)
       .sort((a, b) => (a.asleep - b.asleep) || cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
     const shape = mode === 'zap' ? g.zapShape(it) : null;
@@ -524,10 +546,11 @@ export class UI {
   recordRun() {
     const sum = this.game.summary();
     const t = this.totals();
-    const before = (this.reg.kits || []).filter((k) => this.kitUnlocked(k)).map((k) => k.id);
+    const unlockable = [...this.reg.callings, ...this.reg.ancestries];
+    const before = unlockable.filter((k) => this.unlocked(k));
     t.runs++; t.kills += sum.kills; t.potions += sum.potions || 0; t.scrolls += sum.scrolls || 0;
     t.deepest = Math.max(t.deepest, sum.deepest); t.wins += sum.won ? 1 : 0; t.gold += sum.gold;
-    this.newlyUnlocked = (this.reg.kits || []).filter((k) => this.kitUnlocked(k) && !before.includes(k.id));
+    this.newlyUnlocked = unlockable.filter((k) => this.unlocked(k) && !before.includes(k));
     this.meta.runs = [sum, ...(this.meta.runs || [])].slice(0, 30);
     store.set(META_KEY, this.meta);
   }
@@ -538,9 +561,12 @@ export class UI {
     const [lo, hi] = diceRange(st.dice);
     const pct = (a, b) => Math.max(0, Math.min(100, (a / b) * 100)).toFixed(1);
     const prevNeed = p.level > 1 ? xpNeed(p.level - 1) : 0, need = xpNeed(p.level);
-    $('where').textContent = `Depth ${g.s.depth} of ${MAX_DEPTH} · turn ${g.s.turn} · ${g.s.stats.gold} gold`;
+    $('where').textContent = `${p.name ? p.name + ' · ' : ''}Depth ${g.s.depth} of ${MAX_DEPTH} · turn ${g.s.turn} · ${g.s.stats.gold} gold`;
+    const kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit });
+    const at = p.attr || {};
     $('vitals').innerHTML = `
-      <div class="who"><h3>Level ${p.level}</h3><span>Depth ${g.s.depth} / ${MAX_DEPTH}</span></div>
+      <div class="who"><h3>${esc(p.name || 'You')}</h3><span>Level ${p.level} · depth ${g.s.depth}</span></div>
+      ${kin ? `<div class="kin">${esc(kin)}</div>` : ''}
       <div class="bar hp"><i style="width:${pct(p.hp, p.maxHp)}%"></i><b><span>Health</span><span>${Math.max(0, p.hp)} / ${p.maxHp}</span></b></div>
       <div class="bar oil"><i style="width:${pct(p.oil, p.maxOil)}%"></i><b><span>Oil${p.lanternOn ? '' : ' (shuttered)'}</span><span>${Math.ceil(p.oil)} · light ${Math.floor(st.light)}</span></b></div>
       <div class="bar xp"><i style="width:${pct(p.xp - prevNeed, need - prevNeed)}%"></i><b><span>Experience</span><span>${p.xp} / ${need}</span></b></div>
@@ -549,7 +575,8 @@ export class UI {
         <div><b>${st.acc}</b><small>accuracy</small></div>
         <div><b>${st.dodge}</b><small>dodge</small></div>
         <div><b>${st.ac}</b><small>armour</small></div>
-      </div>`;
+      </div>
+      <button class="attrs-mini" id="v-attrs" title="Character sheet (c)" aria-label="Attributes: ${ATTRS.map((k) => `${ATTR_NAMES[k]} ${at[k] ?? 10}`).join(', ')}. Open the character sheet.">${ATTRS.map((k) => `<span><b>${at[k] ?? 10}</b><small>${ATTR_NAMES[k]}</small></span>`).join('')}</button>`;
     const chips = [];
     const S = p.status;
     const lab = { haste: ['Hasted', 'good'], mind: ['Sensing life', 'good'], confused: ['Confused', 'bad'], poison: ['Poisoned', 'bad'], burning: ['Burning', 'bad'], asleep: ['Asleep', 'bad'], slow: ['Slowed', 'bad'] };
@@ -608,6 +635,7 @@ export class UI {
   // ---------- modals ----------
   openModal(html, onKey, closable = true) {
     const sheet = $('sheet');
+    sheet.className = '';
     sheet.innerHTML = html;
     $('modal').hidden = false;
     // The page behind can't be clicked or tabbed to while a dialog is open.
@@ -664,8 +692,11 @@ export class UI {
     };
     // Starting over abandons the descent in progress: ask first (no confirm() in a sandboxed frame).
     const at = live ? this.game.s : save;
-    const start = (seed) => (hasSave && at ? this.confirmAbandon(() => this.newRun(seed), at.depth, at.player?.level) : this.newRun(seed));
-    const rows = runs.slice(0, 6).map((r) => `<tr><td>${r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}</td><td class="n">${r.deepest}</td><td class="n">${r.level}</td><td class="n">${r.score}</td><td>${esc(r.seed)}</td></tr>`).join('');
+    const start = (seed, build) => (hasSave && at ? this.confirmAbandon(() => this.newRun(seed, build), at.depth, at.player?.level) : this.newRun(seed, build));
+    const who = (r) => { const kin = this.buildLabel({ ancestry: r.ancestry, calling: r.calling || r.kit }); return `${esc(r.name || '-')}${kin ? `<small>${esc(kin)}</small>` : ''}`; };
+    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}</td><td class="n">${r.deepest}</td><td class="n">${r.level}</td><td class="n">${r.score}</td><td>${esc(r.seed)}</td></tr>`).join('');
+    const last = this.meta.build ? this.lastBuild() : null;
+    const create = (seed, label) => this.showCreate({ seed, label, begin: (b) => start(seed, b) });
     this.openModal(`
       <h2>Lanternfall</h2>
       <div class="title-art">${art}</div>
@@ -673,36 +704,34 @@ export class UI {
       <div class="btns">
         ${hasSave ? '<button class="btn main" id="t-cont">Continue descent</button>' : ''}
         <button class="btn ${hasSave ? '' : 'main'}" id="t-new">New descent</button>
+        ${last ? `<button class="btn" id="t-again" title="Start at once with the character you made last time">Again as ${esc(last.name)}</button>` : ''}
         <button class="btn" id="t-daily">Today’s descent</button>
         <button class="btn" id="t-help">How to play</button>
       </div>
-      ${this.kitPicker()}
+      ${last ? `<p class="lastchar">Last character: <b>${esc(last.name)}</b>, ${esc(this.buildLabel(last))} · ${ATTRS.map((k) => `${ATTR_NAMES[k]} ${applyAncestry(last.attr, this.reg.ancestry[last.ancestry])[k]}`).join(' · ')}</p>` : ''}
       <div class="field"><label for="t-seed">Seed</label><input id="t-seed" maxlength="40" placeholder="random" autocomplete="off"><button class="btn" id="t-seedgo">Start with this seed</button></div>
       ${runs.length ? `<h3 style="margin-top:18px;color:var(--dim)">Past descents</h3>
       <p class="k" style="color:var(--dim)">${runs.length} played · ${wins} won${best ? ` · best score ${best.score} (depth ${best.deepest})` : ''}</p>
-      <div class="scroll"><table><thead><tr><th>Result</th><th>Depth</th><th>Level</th><th>Score</th><th>Seed</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
+      <div class="scroll"><table class="runs"><thead><tr><th>Character</th><th>Result</th><th>Depth</th><th>Level</th><th>Score</th><th>Seed</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
       ${this.reg.modNames.length ? `<p style="color:var(--dim);font-size:14px;margin-top:12px">Mods loaded: ${esc(this.reg.modNames.join(', '))}</p>` : ''}
       ${storageWorks ? '' : '<p style="color:var(--dim);font-size:14px;margin-top:12px">This page can’t save here, so your descent lasts until you close or reload it.</p>'}`,
     (e) => {
       if (e.target.id === 't-seed') {
-        if (e.key === 'Enter') start($('t-seed').value.trim() || undefined);
+        if (e.key === 'Enter') { const v = $('t-seed').value.trim() || undefined; create(v, v ? `Seed ${v}` : null); }
         if (e.key === 'Escape') { e.target.blur(); if (live) this.closeModal(); }
         return;
       }
       if (e.key === 'Escape' && live) this.closeModal();
-      if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') (hasSave ? cont() : this.newRun());
+      if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') (hasSave ? cont() : create());
       // n starts a new descent only when there is none to lose (n is also a movement key).
-      if (e.key === 'n' && !hasSave) this.newRun();
+      if (e.key === 'n' && !hasSave) create();
     }, live);
     if ($('t-cont')) $('t-cont').onclick = cont;
-    $('t-new').onclick = () => start();
-    for (const b of document.querySelectorAll('.kit:not([disabled])')) b.onclick = () => {
-      this.meta.kit = b.dataset.kit; store.set(META_KEY, this.meta);
-      for (const o of document.querySelectorAll('.kit')) o.classList.toggle('sel', o === b);
-    };
-    $('t-daily').onclick = () => start(daily);
+    $('t-new').onclick = () => create();
+    if ($('t-again')) $('t-again').onclick = () => start(undefined, last);
+    $('t-daily').onclick = () => create(daily, 'Today’s descent');
     $('t-help').onclick = () => this.showHelp(() => this.showTitle());
-    $('t-seedgo').onclick = () => start($('t-seed').value.trim() || undefined);
+    $('t-seedgo').onclick = () => { const v = $('t-seed').value.trim() || undefined; create(v, v ? `Seed ${v}` : null); };
   }
 
   confirmAbandon(go, depth, level) {
@@ -719,16 +748,171 @@ export class UI {
     $('a-yes').onclick = go;
   }
 
-  kitPicker() {
-    const kits = this.reg.kits || [];
-    if (kits.length < 2) return '';
-    const t = this.totals(), cur = this.chosenKit();
-    return `<h3 style="margin-top:16px;color:var(--dim)">Starting kit</h3><div class="kits">${kits.map((k) => {
-      const open = this.kitUnlocked(k);
-      const prog = k.unlock ? `${Math.min(t[k.unlock.stat] || 0, k.unlock.n)} / ${k.unlock.n}` : '';
-      return `<button class="kit${k.id === cur ? ' sel' : ''}" data-kit="${esc(k.id)}" ${open ? '' : 'disabled'}>
-        <b>${esc(k.name)}</b><span>${esc(open ? k.desc : 'Locked. ' + k.unlock.text + '.')}</span>${!open ? `<small>${prog}</small>` : ''}</button>`;
-    }).join('')}</div>`;
+  // ---------- making a character ----------
+  // One sheet: name, ancestry, calling, attribute point-buy with a live preview.
+  // opts: { seed, label, begin(build), back() }. Starts from the last character.
+  showCreate(opts = {}) {
+    const reg = this.reg;
+    const d = this.lastBuild();
+    if (!this.meta.build?.name) d.name = randomName();
+    let touched = !!this.meta.build; // a spread the player chose themselves isn't replaced when the calling changes
+    const back = opts.back || (() => this.showTitle());
+    const begin = () => {
+      const b = { ...d, attr: { ...d.attr }, name: d.name.trim() || randomName() };
+      if (validateBuild(reg, b).errors.length) return;
+      (opts.begin || ((x) => this.newRun(opts.seed, x)))(b);
+    };
+    const pool = () => attrPool(reg, d.ancestry);
+    const left = () => pool() - buildCost(d.attr);
+    const canUp = (k) => d.attr[k] < ATTR_MAX && attrCost(d.attr[k] + 1) - attrCost(d.attr[k]) <= left();
+    const canDown = (k) => d.attr[k] > ATTR_BASE;
+    const recommend = () => { d.attr = recommendedAttr(reg, d.calling, d.ancestry); touched = false; };
+    const modsText = (a) => ATTRS.filter((k) => a.mods?.[k]).sort((x, y) => a.mods[y] - a.mods[x]).map((k) => `${signed(a.mods[k])}\u00a0${ATTR_NAMES[k]}`).join(' · ') || 'No attribute changes';
+    const prog = (k) => (k.unlock ? `${Math.min(this.totals()[k.unlock.stat] || 0, k.unlock.n)} / ${k.unlock.n}` : '');
+    const card = (k, kind, body) => {
+      const open = this.unlocked(k), sel = d[kind] === k.id;
+      return `<button class="kit card${sel ? ' sel' : ''}" id="${kind}-${esc(k.id)}" data-${kind}="${esc(k.id)}" aria-pressed="${sel}" ${open ? '' : 'disabled'}>
+        <b>${esc(k.name)}</b>${open ? body : `<span>Locked. ${esc(k.unlock.text)}.</span><small>${prog(k)}</small>`}</button>`;
+    };
+    const preview = () => {
+      const g = new Game(reg).newRun('preview', d, { preview: true }), st = g.stats(), A = attrEffects(g.player.attr);
+      const [lo, hi] = diceRange(st.dice);
+      const extra = [];
+      if (A.oilSave) extra.push(`Your lantern burns ${Math.abs(pctOf(A.oilSave))}% ${A.oilSave > 0 ? 'less' : 'more'} oil`);
+      if (A.xp !== 1) extra.push(`${Math.abs(pctOf(A.xp - 1))}% ${A.xp > 1 ? 'more' : 'less'} experience from kills`);
+      if (A.trapSense > 0) extra.push(`Senses traps within ${1 + Math.trunc(A.trapSense / 2)} tiles, even in the dark`);
+      if (A.trapSense < 0) extra.push('Spots traps only in your own lantern light');
+      if (A.wandSave) extra.push(`${pctOf(A.wandSave)}% chance a zap spends no charge`);
+      if (A.identify) extra.push(`${pctOf(A.identify)}% chance to recognise a potion or scroll`);
+      if (A.throwRange || A.throwDmg) extra.push(`Throws: range ${g.throwRange()}${A.throwDmg ? `, ${signed(A.throwDmg)} damage` : ''}`);
+      if (A.regen !== 1) extra.push(`Heals ${Math.abs(pctOf(A.regen - 1))}% ${A.regen > 1 ? 'faster' : 'slower'}`);
+      if (A.poison !== 1) extra.push(`Poison wears off ${Math.abs(pctOf(A.poison - 1))}% ${A.poison < 1 ? 'sooner' : 'later'}`);
+      if (A.levelHp) extra.push(`${signed(A.levelHp)} health each level`);
+      return `<div class="nums prev">
+          <div><b>${g.player.maxHp}</b><small>health</small></div>
+          <div><b>${lo + st.dmgBonus}-${hi + st.dmgBonus}</b><small>damage</small></div>
+          <div><b>${st.acc}</b><small>accuracy</small></div>
+          <div><b>${st.dodge}</b><small>dodge</small></div>
+          <div><b>${st.ac}</b><small>armour</small></div>
+          <div><b>${st.light}</b><small>light</small></div>
+        </div>
+        <ul class="effects">${extra.length ? extra.map((x) => `<li>${esc(x)}</li>`).join('') : '<li>Average in everything: no bonuses, no weaknesses.</li>'}</ul>`;
+    };
+    const draw = () => {
+      const focus = document.activeElement?.id;
+      const anc = reg.ancestry[d.ancestry], cal = reg.calling[d.calling];
+      const fin = applyAncestry(d.attr, anc);
+      $('sheet').innerHTML = `
+        <h2>${esc(opts.label || 'A new descent')}</h2>
+        <p class="sub">Who goes down with the lantern this time?${opts.seed ? ` <span class="k">Seed: ${esc(opts.seed)}</span>` : ''}</p>
+        <div class="field namefield"><label for="c-name">Name</label><input id="c-name" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(d.name)}"><button class="btn" id="c-rname" title="Pick a random name">Another name</button></div>
+        <h3 class="sect">Ancestry</h3>
+        <div class="cards anc" role="group" aria-label="Ancestry">${reg.ancestries.map((a) => card(a, 'ancestry',
+          `<em>${esc(modsText(a))}</em><span class="trait"><i>${esc(a.trait?.name || '')}.</i> ${esc(a.trait?.desc || '')}</span>`)).join('')}</div>
+        <h3 class="sect">Calling</h3>
+        <div class="cards cal" role="group" aria-label="Calling">${reg.callings.map((c) => card(c, 'calling',
+          `<span>${esc(c.desc || '')}</span>${c.lean ? `<small>${esc(c.lean)}</small>` : ''}`)).join('')}</div>
+        <h3 class="sect">Attributes <span class="pool${left() ? '' : ' spent'}">${left()} of ${pool()} points left</span></h3>
+        <div class="create-attrs">
+          <div class="attrs">${ATTRS.map((k) => {
+            const m = anc?.mods?.[k] || 0;
+            return `<div class="attr"><span class="an"><b>${ATTR_NAMES[k]}</b><small>${ATTR_HINT[k]}</small></span>
+              <button class="pm" id="c-dn-${k}" data-dn="${k}" aria-label="Lower ${ATTR_NAMES[k]}" ${canDown(k) ? '' : 'disabled'}>−</button>
+              <b class="av" aria-live="polite">${d.attr[k]}</b>
+              <button class="pm" id="c-up-${k}" data-up="${k}" aria-label="Raise ${ATTR_NAMES[k]}" ${canUp(k) ? '' : 'disabled'}>+</button>
+              <span class="fin">${m ? `<span title="${esc(anc.name)}">${signed(m)}</span> = <b>${fin[k]}</b>` : ''}</span></div>`;
+          }).join('')}
+            <p class="hint">Every attribute starts at ${ATTR_BASE}. Raising one costs 1 point a step up to 14, then 2 for 15. Lowering gives the points back. 10 is average; ten in everything plays like the plain Wanderer. Your ancestry adds its changes on top.</p>
+          </div>
+          <div class="preview"><h4>${esc(d.name.trim() || 'Your character')}, ${esc(withArticle(this.buildLabel(d)))}</h4>${anc?.desc ? `<p class="flav">${esc(anc.desc)}</p>` : ''}${preview()}</div>
+        </div>
+        <div class="btns">
+          <button class="btn main" id="c-go"><kbd>Enter</kbd> Begin the descent</button>
+          <button class="btn" id="c-rec" title="The spread this calling suggests">Recommended</button>
+          <button class="btn" id="c-rand">Randomise</button>
+          <button class="btn" id="c-back"><kbd>Esc</kbd> Back</button>
+        </div>`;
+      $('sheet').classList.add('wide');
+      this.labelSheet();
+      for (const b of document.querySelectorAll('#sheet [data-ancestry]')) b.onclick = () => {
+        d.ancestry = b.dataset.ancestry;
+        if (!touched || buildCost(d.attr) > pool()) recommend();
+        draw();
+      };
+      for (const b of document.querySelectorAll('#sheet [data-calling]')) b.onclick = () => { d.calling = b.dataset.calling; if (!touched) recommend(); draw(); };
+      for (const b of document.querySelectorAll('#sheet [data-up]')) b.onclick = () => { const k = b.dataset.up; if (canUp(k)) { d.attr[k]++; touched = true; draw(); } };
+      for (const b of document.querySelectorAll('#sheet [data-dn]')) b.onclick = () => { const k = b.dataset.dn; if (canDown(k)) { d.attr[k]--; touched = true; draw(); } };
+      const nm = $('c-name');
+      nm.oninput = () => { d.name = nm.value; const h = $('sheet').querySelector('.preview h4'); if (h) h.textContent = `${d.name.trim() || 'Your character'}, ${withArticle(this.buildLabel(d))}`; };
+      $('c-rname').onclick = () => { d.name = randomName(); draw(); };
+      $('c-rec').onclick = () => { recommend(); draw(); };
+      $('c-rand').onclick = () => {
+        const pick = (list) => { const ok = list.filter((x) => this.unlocked(x)); return ok[Math.floor(Math.random() * ok.length)].id; };
+        d.ancestry = pick(reg.ancestries); d.calling = pick(reg.callings); d.name = randomName();
+        d.attr = { might: ATTR_BASE, agility: ATTR_BASE, wits: ATTR_BASE, grit: ATTR_BASE };
+        for (let guard = 0; guard < 100 && left() > 0; guard++) { const k = ATTRS[Math.floor(Math.random() * 4)]; if (canUp(k)) d.attr[k]++; else if (!ATTRS.some(canUp)) break; }
+        touched = true;
+        draw();
+      };
+      $('c-go').onclick = begin;
+      $('c-back').onclick = back;
+      // A disabled button can't keep focus; fall back to its pair, then Begin.
+      const f = focus && ($(focus) && !$(focus).disabled ? $(focus) : $(focus?.replace('-up-', '-dn-')) && !$(focus.replace('-up-', '-dn-')).disabled ? $(focus.replace('-up-', '-dn-')) : $(focus?.replace('-dn-', '-up-')));
+      if (f && !f.disabled) f.focus({ preventScroll: true });
+      else if (focus) $('c-go').focus({ preventScroll: true });
+    };
+    this.openModal('', (e) => {
+      if (e.target.id === 'c-name') {
+        if (e.key === 'Enter') { e.preventDefault(); begin(); }
+        if (e.key === 'Escape') { e.preventDefault(); e.target.blur(); }
+        return;
+      }
+      if (e.key === 'Escape') { e.preventDefault(); back(); return; }
+      if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); begin(); }
+    }, false);
+    draw();
+    $('c-go').focus({ preventScroll: true });
+  }
+
+  // The character sheet (c): who you are, what your attributes do, what you have learned.
+  showCharacter() {
+    const g = this.game; if (!g) return;
+    if (this.targeting) this.endTarget();
+    const p = g.player, st = g.stats(), A = g.attrEffects(), at = p.attr || {};
+    const anc = this.reg.ancestry[g.s.ancestry], cal = this.reg.calling[g.s.kit];
+    const kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit });
+    const [lo, hi] = diceRange(st.dice);
+    const what = {
+      might: `${signed(A.dmg)} melee damage · throws reach ${g.throwRange()}${A.throwDmg ? `, ${signed(A.throwDmg)} damage` : ''}`,
+      agility: `${signed(A.acc)} accuracy · ${signed(A.dodge)} dodge`,
+      wits: `oil burnt ${signed(-pctOf(A.oilSave))}% · experience ${signed(pctOf(A.xp - 1))}%${A.wandSave ? ` · ${pctOf(A.wandSave)}% free zaps` : ''}${A.trapSense > 0 ? ` · senses traps within ${1 + Math.trunc(A.trapSense / 2)}` : A.trapSense < 0 ? ' · misses distant traps' : ''}`,
+      grit: `${signed(A.hp)} health · healing ${signed(pctOf(A.regen - 1))}% · poison lasts ${signed(pctOf(A.poison - 1))}%`,
+    };
+    const perks = Object.entries(g.s.perksTaken).map(([id, n]) => { const k = this.reg.perks.find((x) => x.id === id); return k ? `<li><b>${esc(k.name)}</b>${n > 1 ? ` ×${n}` : ''}: ${esc(k.desc)}</li>` : ''; }).join('');
+    this.openModal(`
+      <h2>${esc(p.name || 'You')}</h2>
+      <p>${kin ? esc(withArticle(kin)) + ', ' : ''}level ${p.level}, on depth ${g.s.depth}. ${p.hp} of ${p.maxHp} health.</p>
+      <div class="cols">
+        <div>
+          <table class="attrtab"><tbody>${ATTRS.map((k) => `<tr><td><b>${ATTR_NAMES[k]}</b></td><td class="n big">${at[k] ?? 10}</td><td class="k">${what[k]}</td></tr>`).join('')}</tbody></table>
+          <div class="nums" style="margin-top:12px">
+            <div><b>${lo + st.dmgBonus}-${hi + st.dmgBonus}</b><small>damage</small></div>
+            <div><b>${st.acc}</b><small>accuracy</small></div>
+            <div><b>${st.dodge}</b><small>dodge</small></div>
+            <div><b>${st.ac}</b><small>armour</small></div>
+          </div>
+        </div>
+        <div>
+          ${anc ? `<h3 class="sect">${esc(anc.name)}</h3><p class="k">${esc(anc.desc || '')}</p>${anc.trait ? `<p><b>${esc(anc.trait.name)}.</b> ${esc(anc.trait.desc)}</p>` : ''}` : ''}
+          ${cal ? `<h3 class="sect">${esc(cal.name)}</h3><p class="k">${esc(cal.desc || '')}</p>` : ''}
+          <h3 class="sect">Perks</h3>
+          ${perks ? `<ul class="effects">${perks}</ul>` : '<p class="k">None yet. You choose one each level.</p>'}
+        </div>
+      </div>
+      <div class="btns"><button class="btn main" id="ch-close"><kbd>Esc</kbd> Close</button></div>`,
+    (e) => { if (['Escape', 'c', 'Enter'].includes(e.key)) { e.preventDefault(); this.closeModal(); } });
+    $('sheet').classList.add('wide');
+    $('ch-close').onclick = () => this.closeModal();
   }
 
   showHelp(back) {
@@ -748,6 +932,7 @@ export class UI {
           <dt><kbd>i</kbd></dt><dd>Your pack: use, equip, throw or drop things. Letters pick items; <kbd>esc</kbd> closes.</dd>
           <dt><kbd>t</kbd></dt><dd>Throw something. Tab picks targets.</dd>
           <dt><kbd>f</kbd></dt><dd>Shutter or open your lantern.</dd>
+          <dt><kbd>c</kbd></dt><dd>Your character: attributes, ancestry, calling and perks.</dd>
           <dt><kbd>g</kbd></dt><dd>Pick up (you pick up most things just by walking over them).</dd>
           <dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>Zoom the map.</dd>
           <dt><kbd>m</kbd> <kbd>?</kbd> <kbd>esc</kbd></dt><dd>Sound, this help, menu.</dd>
@@ -882,10 +1067,14 @@ export class UI {
     const g = this.game, s = g.summary();
     const kills = Object.entries(g.s.stats.kills).sort((a, b) => b[1] - a[1]).slice(0, 6)
       .map(([id, n]) => `<tr><td>${esc(this.reg.monster[id]?.name || id)}</td><td class="n">${n}</td></tr>`).join('');
-    const title = s.won ? 'The Dawnstone is yours' : `You died on depth ${s.depth}`;
-    const line = s.won
-      ? `You carried the light out of the dark after ${s.turn} turns.`
-      : `Killed by ${esc(s.deathBy && !['poison', 'flames'].includes(s.deathBy) ? withArticle(s.deathBy) : s.deathBy || 'the dark')} after ${s.turn} turns.`;
+    const who = s.name || 'You', kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit });
+    const title = s.won ? 'The Dawnstone is yours' : `${esc(who)} died on depth ${s.depth}`;
+    const line = (kin ? `${esc(who)}, ${esc(withArticle(kin))}. ` : '') + (s.won
+      ? `${s.name ? esc(s.name) + ' carried' : 'You carried'} the light out of the dark after ${s.turn} turns.`
+      : `Killed by ${esc(s.deathBy && !['poison', 'flames'].includes(s.deathBy) ? withArticle(s.deathBy) : s.deathBy || 'the dark')} after ${s.turn} turns.`);
+    // The same character as this run (older saves made before characters: the last one made).
+    const b = g.s.build ? { ...g.s.build, attr: { ...g.s.build.attr }, name: g.player.name } : this.lastBuild();
+    const fresh = () => this.showCreate({ begin: (b) => this.newRun(undefined, b), back: () => this.showGameOver() });
     this.openModal(`
       <h2>${title}</h2>
       <p>${line}</p>
@@ -900,16 +1089,16 @@ export class UI {
         </tbody></table>
         <table><thead><tr><th>Slain</th><th></th></tr></thead><tbody>${kills || '<tr><td>Nothing.</td><td></td></tr>'}</tbody></table>
       </div>
-      ${this.newlyUnlocked?.length ? `<p class="unlock">New starting kit unlocked: <b>${this.newlyUnlocked.map((k) => esc(k.name)).join(', ')}</b>. Choose it on the title screen.</p>` : ''}
+      ${this.newlyUnlocked?.length ? `<p class="unlock">Unlocked: <b>${this.newlyUnlocked.map((k) => `${esc(k.name)} (${this.reg.calling[k.id] === k ? 'calling' : 'ancestry'})`).join(', ')}</b>. Choose it when you make your next character.</p>` : ''}
       <p style="color:var(--dim);font-size:14px">Seed: ${esc(s.seed)}</p>
       <div class="btns">
         <button class="btn main" id="o-new"><kbd>Enter</kbd> New descent</button>
-        <button class="btn" id="o-same"><kbd>s</kbd> Same seed again</button>
+        <button class="btn" id="o-same"><kbd>s</kbd> Same seed and character again</button>
         <button class="btn" id="o-title">Title screen</button>
       </div>`,
-    (e) => { if (e.key === 'Enter') { e.preventDefault(); this.newRun(); } if (e.key === 's') this.newRun(s.seed); }, false);
-    $('o-new').onclick = () => this.newRun();
-    $('o-same').onclick = () => this.newRun(s.seed);
+    (e) => { if (e.key === 'Enter') { e.preventDefault(); fresh(); } if (e.key === 's') this.newRun(s.seed, b); }, false);
+    $('o-new').onclick = fresh;
+    $('o-same').onclick = () => this.newRun(s.seed, b);
     $('o-title').onclick = () => this.showTitle();
   }
 
