@@ -56,7 +56,8 @@ export const bountyMethods = {
       const kind = rng.weighted(['slay', 'slay', 'slay', 'unique', 'depth'], () => 1);
       let c = null;
       if (kind === 'slay') {
-        const pool = this.reg.monsters.filter((d) => d.freq > 0 && !d.unique && !d.boss && !d.townsfolk && !d.mimic && d.depth[0] <= hi && d.depth[1] >= lo);
+        // Only kinds that can still turn up on a level you have not been to yet.
+        const pool = this.reg.monsters.filter((d) => d.freq > 0 && !d.unique && !d.boss && !d.townsfolk && !d.mimic && d.depth[0] <= hi && d.depth[1] > lo);
         const d = rng.weighted(pool, (x) => x.freq);
         if (!d) continue;
         const n = d.pack ? rng.int(5, 8) : rng.int(2, 4);
@@ -93,7 +94,11 @@ export const bountyMethods = {
     let have = 0, need = c.n;
     if (c.kind === 'slay') have = Math.max(0, (s.stats.kills[c.target] || 0) - (c.base ?? s.stats.kills[c.target] ?? 0));
     else if (c.kind === 'unique') { need = 1; have = this.legend().slain[c.target] != null ? 1 : 0; }
-    else { need = c.n; have = Math.min(c.n, s.stats.deepest || 0); }
+    else {
+      // stats.deepest starts at 1, so only count it once you have actually been down.
+      const been = s.depth > 0 || Object.keys(s.levels || {}).some((d) => +d > 0);
+      need = c.n; have = been ? Math.min(c.n, s.stats.deepest || 0) : 0;
+    }
     have = Math.min(have, need);
     return { have, need, done: have >= need };
   },

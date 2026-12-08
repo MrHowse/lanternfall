@@ -28,6 +28,8 @@ import { CALLINGS } from '../src/data/callings.js';
 import { T, walkable, trapKind } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import mods from '../mods/index.js';
+// What blockedBy() says when a known monster stands in the way (asleep or awake).
+const BLOCKED = / is asleep across your path\.| is in your way\./;
 
 export function makeRegistry(useMods = true) {
   return buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, useMods ? mods : []);
@@ -405,7 +407,7 @@ export class Bot {
         const path = this.frontierPath();
         if (path) { this.notes.forcedExplore++; if (g.stepAlong(path)) return true; }
       }
-      if (typeof r === 'string' && r.endsWith('blocks the way.') && this.attackBlocker()) return true;
+      if (typeof r === 'string' && BLOCKED.test(r) && this.attackBlocker()) return true;
       this.lastReason = r;
     }
     if (lv.depth >= MAX_DEPTH) return this.bossLevel();
@@ -425,7 +427,7 @@ export class Bot {
       const r = g.travelStep(lv.stairs.x, lv.stairs.y);
       if (r === null) return true;
       // Something sleeping in the way: path through it and attack.
-      if (r.endsWith('blocks the way.') && this.attackBlocker()) return true;
+      if (BLOCKED.test(r) && this.attackBlocker()) return true;
       const path = this.strict ? null : this.pathIgnoringMonsters((x, y) => x === lv.stairs.x && y === lv.stairs.y);
       if (path && g.stepAlong(path)) return true;
       // Stairs seen from afar but no known route yet: keep exploring.

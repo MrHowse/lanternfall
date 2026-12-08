@@ -454,8 +454,8 @@ test('auto-explore terminates with sleeping monsters about (no flip-flopping pat
     let reason = null, i = 0;
     for (; i < 6000 && !reason; i++) { if (g.s.pendingPerks) g.choosePerk(0); reason = g.exploreStep(); }
     assert.ok(reason, `explore never finished (seed sleepers-${s}, depth ${depth})`);
-    assert.ok(reason === 'Explored. Press > to head for the stairs.' || / blocks the way\.$/.test(reason) || reason === 'Nothing left to explore here.', `odd reason "${reason}"`);
-    if (/blocks the way/.test(reason)) assert.ok(g.blocker && g.blocker.asleep, 'blocker is reported');
+    assert.ok(reason === 'Explored. Press > to head for the stairs.' || / is asleep across your path\. .*another way round\.$/.test(reason) || reason === 'Nothing left to explore here.', `odd reason "${reason}"`);
+    if (/asleep across your path/.test(reason)) assert.ok(g.blocker && g.blocker.asleep, 'blocker is reported');
   }
 });
 

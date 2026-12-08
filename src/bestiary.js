@@ -36,7 +36,7 @@ export const bestiaryMethods = {
       return true;
     }
     // A thief with full pockets keeps running.
-    if (d.steal && m.stolen && c.dd <= 10) { if (this.stepAway(m)) return true; }
+    if (d.steal && m.stolenGold && c.dd <= 10) { if (this.stepAway(m)) return true; }
     return false;
   },
 
@@ -47,10 +47,10 @@ export const bestiaryMethods = {
       m.hp = Math.min(m.maxHp, m.hp + n);
       if (this.canSee(m)) this.msg(`${this.name(m, true)} swells as it feeds.`, 'bad');
     }
-    if (d.steal?.gold && (p.gold || 0) > 0 && !m.stolen) {
+    if (d.steal?.gold && (p.gold || 0) > 0 && !m.stolenGold) {
       const n = Math.min(p.gold, d.steal.gold + this.s.depth * 4);
       p.gold -= n;
-      m.stolen = n;
+      m.stolenGold = n;
       m.status.afraid = 60;
       this.msg(`${this.name(m, true)} snatches ${n} gold from your purse and makes off with it!`, 'bad');
       this.interrupt = 'hurt';
@@ -75,9 +75,11 @@ export const bestiaryMethods = {
 
   abilityDeath(m, source) {
     const d = this.mdef(m);
-    if (m.stolen) {
-      this.s.items.push(this.makeItem('gold', { x: m.x, y: m.y, qty: m.stolen }));
-      m.stolen = 0;
+    // (Mother Wick keeps stolen oil in m.stolen; a thief's gold lives in its own field.)
+    if (d.steal?.gold && m.stolenGold) {
+      // Marked as recovered, so picking it up again does not count as gold found.
+      this.s.items.push(this.makeItem('gold', { x: m.x, y: m.y, qty: m.stolenGold, recovered: true }));
+      m.stolenGold = 0;
     }
     if (d.deathLight) {
       this.lightArea(m.x, m.y, d.deathLight);
@@ -91,7 +93,7 @@ export const bestiaryMethods = {
         // Bursts the player set off count as theirs (experience, kills).
         this.damage(t, this.rng.roll(b.dmg || '1d4'), b.kind || 'burst', t === this.player ? m : source === this.player ? this.player : null);
         if (t.hp > 0 && b.status && this.addStatus(t, b.status, b.turns || 4) && t === this.player) {
-          this.msg({ poison: 'You are poisoned!', burning: 'You catch fire!', confused: 'Your head spins.', slow: 'You feel sluggish.' }[b.status] || `You are ${b.status}.`, 'bad');
+          this.msg(this.statusMsg(b.status), 'bad');
         }
       }, b.colour || '#c8e070');
     }

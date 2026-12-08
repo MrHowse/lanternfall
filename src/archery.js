@@ -11,6 +11,10 @@ import { T, walkable } from './tiles.js';
 import { tileAt } from './mapgen.js';
 import { line, dist } from './fov.js';
 
+// What each kind of ammunition is called, in the plural.
+export const AMMO_NAMES = { stone: 'sling stones', arrow: 'arrows', bolt: 'crossbow bolts' };
+const LAUNCHER_FOR = { stone: 'a sling', arrow: 'a bow', bolt: 'a crossbow' };
+
 export const archeryMethods = {
   // The launcher you are wielding, or null.
   launcher() {
@@ -29,8 +33,14 @@ export const archeryMethods = {
     this.player.quiver = it.id;
     const w = this.launcher();
     const fits = w && this.idef(w).launcher === this.idef(it).ammo;
-    this.msg(`You ready your ${this.itemName(it)}.${fits ? ' Press v to shoot.' : ` You need ${{ stone: 'a sling', arrow: 'a bow', bolt: 'a crossbow' }[this.idef(it).ammo] || 'a launcher'} to shoot ${this.itemName(it, false).replace(/^\d+ /, '')}.`}`, 'info');
+    const kind = this.idef(it).ammo;
+    this.msg(`You ready your ${this.itemName(it)}.${fits ? ' Press v to shoot.' : ` You need ${LAUNCHER_FOR[kind] || 'a launcher'} to shoot ${AMMO_NAMES[kind] || 'them'}.`}`, 'info');
     return false;
+  },
+  // 'You have nothing your sling can shoot. It takes sling stones.'
+  nothingToShoot(w) {
+    const wd = this.idef(w), need = AMMO_NAMES[wd.launcher];
+    return `You have nothing your ${wd.name} can shoot.${need ? ` It takes ${need}.` : ''}`;
   },
   shotRange(launcher = this.launcher()) { return launcher ? this.idef(launcher).range ?? 8 : 0; },
 
@@ -52,10 +62,11 @@ export const archeryMethods = {
     const p = this.player, w = this.launcher();
     if (!w) { this.msg('You need to wield a sling, bow or crossbow to shoot.', 'dim'); return false; }
     const wd = this.idef(w), ammo = this.ammoFor(w)[0];
-    if (!ammo) { this.msg(`You have nothing your ${wd.name} can shoot.`, 'dim'); return false; }
+    if (!ammo) { this.msg(this.nothingToShoot(w), 'dim'); return false; }
     if (tx === p.x && ty === p.y) { this.msg('Aim away from yourself.', 'dim'); return false; }
     const path = this.shotPath(tx, ty);
     if (!path.length) { this.msg('There is no room to shoot that way.', 'dim'); return false; }
+    if (this.spareFolk(this.monsterAt(...path[path.length - 1]), `You lower the ${wd.name}.`)) return false;
     return this.act(() => {
       const ad = this.idef(ammo), st = this.stats();
       const [lx, ly] = path[path.length - 1];
@@ -68,6 +79,7 @@ export const archeryMethods = {
       delete one.x; delete one.y; delete one.seen;
       this.consume(ammo);
       if (ammo.qty <= 0 && p.quiver === ammo.id) p.quiver = null;
+      const last = ammo.qty <= 0 && !this.ammoFor(w).length;
       if (wd.reload) p.energy -= wd.reload;
       let broke = false;
       if (target) {
@@ -95,6 +107,7 @@ export const archeryMethods = {
         if (pile) pile.qty += 1;
         else { one.x = lx; one.y = ly; this.s.items.push(one); }
       }
+      if (last) this.msg(`That was your last ${ad.name}.`, 'dim');
       return true;
     });
   },

@@ -121,7 +121,7 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 | `sleep` | Chance it starts asleep (0 to 1). |
 | `erratic`, `flee`, `keepAway` | Movement habits. |
 | `ranged: { dmg, range, chance, verb, glyph, colour, element }` | A ranged attack. |
-| `onHit: { status, turns, chance }` | Statuses: `poison`, `burning`, `confused`, `haste`, `slow`. |
+| `onHit: { status, turns, chance, msg }` | Statuses: `poison`, `burning`, `confused`, `haste`, `slow`. `msg` (optional) is what the player reads when it takes hold. |
 | `ranged.status`, `ranged.turns` | A status the ranged attack puts on you when it hits (the goblin hexer's slowing hex). |
 | `drops: { items: [ids], chance }` | May drop one of these items when it dies (wands get random charges). |
 | `townsfolk` | Lives in Emberwell: wanders the town, never fights, swaps places with you. (Give it `depth: [0, 0], freq: 0`.) |
@@ -309,7 +309,8 @@ api.editItem('w_sparks', { shop: 'tinker', shopQty: 1 }); // an item can ask to 
 
 | Field | Meaning |
 |---|---|
-| `plot` | Which of the town's eight building plots it takes (0-7). The six base shops use 0-5; a new shop takes the first free plot. Shops beyond eight don't appear. |
+| `plot` | Which of the town's eight building plots it takes (0-7). The base shops use 0-6; a new shop takes the first free plot. Shops beyond eight don't appear. A town kept in a save from before the shop existed gets a door for it on load. |
+| `enter` | The log line when you walk in (default `You step into <name>.`). |
 | `pool(def)` | Narrows the random stock further than `sells`. |
 | `buysAll` | Buys anything (the Salvage Exchange). |
 | `stash: true` | Your lodging: a chest instead of a counter. |

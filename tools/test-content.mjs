@@ -59,9 +59,9 @@ test('bestiary: the soot magpie steals gold, flees, and gives it back when kille
   g.player.gold = 100;
   const m = g.spawn('magpie', g.player.x + 1, g.player.y, { hunting: true });
   hit(g, m);
-  assert.ok(m.stolen > 0 && g.player.gold === 100 - m.stolen, 'stole');
+  assert.ok(m.stolenGold > 0 && g.player.gold === 100 - m.stolenGold, 'stole');
   assert.ok(m.status.afraid, 'flees');
-  const x = m.x, y = m.y, stolen = m.stolen;
+  const x = m.x, y = m.y, stolen = m.stolenGold;
   g.damage(m, 999, 'melee', g.player);
   const coins = g.itemsAt(x, y).find((it) => it.type === 'gold');
   assert.ok(coins && coins.qty === stolen, 'dropped the gold');
