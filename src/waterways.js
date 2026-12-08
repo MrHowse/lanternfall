@@ -20,6 +20,7 @@ export const WATER = {
   splash: NOISE.water, // how far your splash carries when you go in
   lurkers: [0, 1], // swimmers already in the water on a new canal level
   lurkFar: 12, // and at least this far (walking) from where you arrive
+  hush: 0.6, // in the Glass Nave, chance each waking thing is found at rest instead
 };
 
 const MSG = {
@@ -172,6 +173,11 @@ export const waterwaysMethods = {
     }
     if (lv.apse) {
       seatApseStairs(lv, distanceMap);
+      // The Nave keeps its hush: much of what lives there is still, as if at prayer.
+      // (One long hall with glass for walls would otherwise wake all at once.)
+      for (const q of this.s.monsters) {
+        if (q.hp > 0 && !q.asleep && !q.hunting && !this.mdef(q).unique && this.rng.chance(WATER.hush)) q.asleep = true;
+      }
       const m = this.s.monsters.find((q) => q.hp > 0 && this.mdef(q).id === 'hollowglass');
       const at = m && this.freeNear(lv.apse.x, lv.apse.y, 3, m);
       if (m && at) { m.x = at.x; m.y = at.y; }
