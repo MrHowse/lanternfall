@@ -472,8 +472,8 @@ export class Audio {
       }
       case 'tallow': {
         room('brown', 'lowpass', 520, 0.055);
-        const cr = room('crackle', 'bandpass', 2600, 0.5, 0.8);
-        lfo(cr.gain.gain, 0.09, 0.25);
+        const cr = room('crackle', 'bandpass', 2600, 0.3, 0.8);
+        lfo(cr.gain.gain, 0.09, 0.15);
         break;
       }
       case 'canal': {
@@ -489,7 +489,7 @@ export class Audio {
         break;
       }
       case 'forge': {
-        for (const [f, g] of [[47, 0.05], [41.5, 0.04]]) {
+        for (const [f, g] of [[47, 0.035], [41.5, 0.028]]) {
           const o = keep(c.createOscillator()), gg = keep(c.createGain());
           o.frequency.value = f; gg.gain.value = g; o.connect(gg).connect(out); o.start(t);
         }
@@ -549,7 +549,7 @@ export class Audio {
         lfo(lp.frequency, 0.04, 60);
         const beat = (at) => {
           const thump = (dt, g) => blip({ type: 'tone', wave: 'sine', freq: 64, to: 38, dur: 0.22, gain: g }, { delay: at - this.ctx.currentTime + dt });
-          thump(0, 0.11); thump(0.26, 0.07);
+          thump(0, 0.08); thump(0.26, 0.05);
         };
         every(1.7, 1.6, 1.8, beat);
         break;
@@ -645,17 +645,23 @@ export function installSoundUi(UI) {
   P.showSound = function (back) {
     const done = back || (() => this.closeModal());
     const a = this.sfx, pct = (v) => Math.round(v * 100);
-    const slider = (id, label, v, hint) => `<div class="field snd"><label for="snd-${id}">${label}</label>
-      <input type="range" id="snd-${id}" min="0" max="100" step="5" value="${pct(v)}" aria-describedby="snd-${id}-v"><output id="snd-${id}-v">${pct(v)}%</output>
-      <small>${hint}</small></div>`;
+    // Laid out inline: a grid of label, control, value, with the hint underneath.
+    const row = 'display:grid;grid-template-columns:11em minmax(0,1fr) 3.5em;align-items:center;gap:2px 14px;margin:10px 0';
+    const hintCss = 'grid-column:2 / 4;color:var(--dim);font-size:14px';
+    const slider = (id, label, v, hint) => `<div class="snd" style="${row}"><label for="snd-${id}">${label}</label>
+      <input type="range" id="snd-${id}" min="0" max="100" step="5" value="${pct(v)}" style="width:100%"><output id="snd-${id}-v" for="snd-${id}">${pct(v)}%</output>
+      <small style="${hintCss}">${hint}</small></div>`;
+    const toggle = (id, label, on, hint) => `<div class="snd" style="${row}"><label for="snd-${id}">${label}</label>
+      <span><button class="btn" id="snd-${id}" aria-pressed="${on}" style="min-width:5em">${on ? 'On' : 'Off'}</button></span><span></span>
+      <small style="${hintCss}">${hint}</small></div>`;
     this.openModal(`
       <h2>Sound and motion</h2>
       <p>Everything you hear is made on the spot, as you play. Nothing is recorded, so nothing needs downloading.</p>
-      <div class="field snd"><label for="snd-on">Sound</label><button class="btn" id="snd-on" aria-pressed="${a.on}">${a.on ? 'On' : 'Off'}</button><small>Press <kbd>m</kbd> at any time to switch it.</small></div>
+      ${toggle('on', 'Sound', a.on, 'Press <kbd>m</kbd> at any time to switch it.')}
       ${slider('master', 'Master', a.vol.master, 'All of it.')}
       ${slider('sfx', 'Effects', a.vol.sfx, 'Blows, doors, coins, your lantern.')}
       ${slider('amb', 'Ambience and music', a.vol.amb, 'Each part of the city sounds different. The title tune changes daily.')}
-      <div class="field snd"><label for="snd-motion">Reduce motion</label><button class="btn" id="snd-motion" aria-pressed="${!!this.meta.reduceMotion}">${this.meta.reduceMotion ? 'On' : 'Off'}</button><small>No drifting dust, shimmering water, flickering flame or screen shake.</small></div>
+      ${toggle('motion', 'Reduce motion', !!this.meta.reduceMotion, 'No drifting dust, shimmering water, flickering flame or screen shake.')}
       <div class="btns"><button class="btn main" id="snd-done"><kbd>Esc</kbd> Done</button></div>`,
     (e) => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); done(); } else if (e.key === 'm') { $('snd-on').click(); } }, true);
     const $ = (id) => document.getElementById(id);

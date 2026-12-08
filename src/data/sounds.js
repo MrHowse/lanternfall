@@ -29,7 +29,7 @@ export const LIMITS = { gain: 0.2, dur: 3, delay: 2, freqMin: 20, freqMax: 20000
 
 export const SOUNDS = {
   // Footsteps: only on rubble (step) and in water (splash).
-  step: { type: 'noise', color: 'white', filter: 'bandpass', freq: 1100, q: 1.4, dur: 0.045, gain: 0.03 },
+  step: { type: 'noise', color: 'white', filter: 'bandpass', freq: 1100, q: 1.4, dur: 0.045, gain: 0.05 },
   splash: { type: 'noise', color: 'white', filter: 'bandpass', freq: 1500, to: 600, q: 1.1, dur: 0.2, attack: 0.01, gain: 0.05,
     also: [{ type: 'tone', wave: 'sine', freq: 950, to: 420, dur: 0.07, gain: 0.014, delay: 0.03 }] },
 
@@ -49,7 +49,7 @@ export const SOUNDS = {
   // Things you find.
   pickup: { type: 'pluck', freqs: [880, 1320], step: 0.05, dur: 0.22, gain: 0.06, bright: 4200 },
   gold: { type: 'pluck', freqs: [1568, 2093], step: 0.07, dur: 0.3, gain: 0.06, bright: 7000, rev: 0.15 },
-  level: { type: 'chord', wave: 'triangle', freqs: [523, 659, 784, 1046], step: 0.09, dur: 0.4, gain: 0.05, rev: 0.3 },
+  level: { type: 'chord', wave: 'triangle', freqs: [523, 659, 784, 1046], step: 0.09, dur: 0.4, gain: 0.09, rev: 0.3 },
   boon: { type: 'chord', wave: 'sine', freqs: [659, 880, 1109], step: 0.12, dur: 1.2, gain: 0.04, rev: 0.5 },
   heal: { type: 'chord', wave: 'sine', freqs: [523, 784], step: 0.1, dur: 0.6, gain: 0.03, rev: 0.3 },
 

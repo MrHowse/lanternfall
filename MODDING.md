@@ -542,3 +542,76 @@ node tools/sim.mjs 200
 
 The first runs quick checks. The second has a bot play 200 games and reports how
 far it gets and what kills it, so you can see whether your new monster is too strong.
+
+## Sounds
+
+Lanternfall has no sound files. Every sound is built by `src/audio.js` from a small
+recipe at the moment it plays, and the recipes live in `src/data/sounds.js`. That
+means a mod can add a new sound with a few numbers, and hook it to anything the game does.
+
+### Three tables
+
+| Table | Maps | Example |
+|---|---|---|
+| `SOUNDS` | sound key → recipe | `door: { type: 'noise', filter: 'bandpass', freq: 180, ... }` |
+| `FX_SOUNDS` | effect type (`game.fx` entry's `t`) → sound key | `door: 'door'` |
+| `EVENT_SOUNDS` | game event (`game.emit`) → sound key | `lanternSet: 'lanternSet'` |
+
+Effects are the things the engine shows (a hit, a door opening, a bolt). Events are the
+things mods can listen to (see Events). Use `FX_SOUNDS` when your feature pushes an effect,
+and `EVENT_SOUNDS` when it emits an event. Map each thing in only one table, or it plays twice.
+
+### Recipe fields
+
+Every recipe has a `type`, a `dur` (seconds, at most 3) and a `gain` (peak loudness, at most
+0.2; the game's own sounds stay under 0.15, and most sit near 0.05).
+
+| Type | What it is | Its fields |
+|---|---|---|
+| `tone` | one oscillator, gliding | `wave` (`'sine'`, `'triangle'`, `'square'`, `'sawtooth'`), `freq` → `to` (Hz), `lp` (lowpass, Hz), `wobble` (vibrato speed, Hz) and `depth` (vibrato width, 0.05 is 5%) |
+| `noise` | a filtered burst of hiss | `color` (`'white'` bright, `'pink'` softer, `'brown'` rumbly), `filter` (`'lowpass'`, `'bandpass'`, `'highpass'`), `freq` → `to` (the filter sweeps), `q` (how narrow), `stutter` (chops it into a guttering on-off) |
+| `chord` | several notes | `freqs: [Hz, ...]`, `gains: [0..1, ...]` (one per note), `step` (seconds between notes; 0 plays them together), `wave` |
+| `pluck` | plucked string notes | `freq` or `freqs`, `step`, `bright` (how bright the attack is, Hz) |
+
+All types also take `attack` (fade-in seconds), `delay` (seconds), `rev` (0-1, how much
+goes into the shared echo) and `pan` (-1 left to 1 right). `also: [recipe, ...]` stacks
+more recipes on top: the game's door is a bandpassed noise knock *also* a short low sine.
+
+Sounds that happen somewhere on the map are panned left or right by where they happened and
+get quieter with distance. Things further than 14 tiles away are not heard at all.
+
+### Worked example: a bell when you take a bounty
+
+`bountyTaken` is an event (see Bounties). Add a recipe, then map the event to it:
+
+```js
+// mods/bounty-bell.js
+import { SOUNDS, EVENT_SOUNDS } from '../src/data/sounds.js';
+
+export default {
+  name: 'Bounty bell',
+  setup() {
+    // One bright bell: three inharmonic partials, a slow fade, a little echo.
+    SOUNDS.bountyBell = { type: 'chord', wave: 'sine', freqs: [660, 1822, 3564],
+      gains: [1, 0.4, 0.15], step: 0, dur: 1.8, gain: 0.06, rev: 0.4 };
+    EVENT_SOUNDS.bountyTaken = 'bountyBell';
+  },
+};
+```
+
+To give your own effect a sound, push it from your code with `game.fx.push({ t: 'myFx', x, y })`
+and add `FX_SOUNDS.myFx = 'mySound'`. Effects the renderer does not know are simply not drawn,
+so this works for sound-only effects too.
+
+To try a recipe without playing, open the browser console on the game page and run
+`lanternfall.sfx.play('bountyBell')`. `node tools/test-sounds.mjs` checks every recipe's
+fields and limits, including ones your mod adds if you import the mod there.
+
+### Ambience and atmosphere
+
+Each district has a quiet background bed, chosen by its ambience key (`drip`, `tallow`,
+`canal`, `forge`, `choir`, `roots`, `warden`, and `town`). A district that sets `ambience`
+picks one of those; a district's `tint` (a colour like `'#2f8f96'`) colours the dark at the
+edge of your light. Both are read by `src/audio.js` and `src/atmos.js` and never by the
+engine, so nothing you change here can alter a seed or a sim run.
+

@@ -72,6 +72,13 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 - **Unlocks**: callings and ancestries open up from milestones across runs
   (depth reached, kills, potions drunk, runs made, wins).
 - **Seeds**: every run has one. Replay a seed, or play today's daily descent.
+- **Sound and atmosphere, made on the spot.** Every sound is generated in code as
+  it plays: no audio files. Each part of the city has its own quiet bed (cellar
+  drips, a guttering chandlery, canal water, forge bellows, a choir that is not
+  quite there, creaking roots, a heartbeat in the hall), darker the deeper you go
+  and louder when your lantern is shuttered. Dust drifts in your light, water
+  shimmers and the flame flickers when oil runs low. The title tune changes daily.
+  Volumes and a Reduce motion switch live under *Sound and motion* on the title screen.
 
 ## Project layout
 

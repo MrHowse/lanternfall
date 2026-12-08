@@ -58,7 +58,7 @@ export function flickerAt(ms, oil) {
 }
 
 export class Atmos {
-  constructor() { this.motes = []; this.slow = 0; this.cost = 0; }
+  constructor() { this.motes = []; this.slow = 0; this.cost = 0; this.ft = null; }
 
   // o: { X, Y, cs, pp, light, now, dt, x0, x1, y0, y1, W, H, reduced }
   draw(ctx, g, o) {
@@ -71,7 +71,8 @@ export class Atmos {
     const lv = g.level, p = g.player, cs = o.cs;
     const calm = !!o.reduced;
     // Frames running slow (dt is in seconds): skip the particles for a while.
-    if (o.dt * 1000 > ATMOS.slowFrame) this.slow = 30; else if (this.slow > 0) this.slow--;
+    this.ft = this.ft == null ? o.dt * 1000 : this.ft * 0.9 + o.dt * 100;
+    if (this.ft > ATMOS.slowFrame) this.slow = 30; else if (this.slow > 0) this.slow--;
     const lit = p.lanternOn && p.oil > 0 && p.hp > 0;
     const px = o.X(o.pp.x) + cs / 2, py = o.Y(o.pp.y) + cs / 2;
     const R = (o.light + 1) * cs;
@@ -80,8 +81,8 @@ export class Atmos {
     const tint = !lv.warm && tintFor(g);
     if (tint) {
       const c = hexRgb(tint);
-      const r0 = lit ? R * 0.85 : cs * 1.5;
-      const gr = ctx.createRadialGradient(px, py, r0, px, py, r0 + cs * 3);
+      const r0 = lit ? R * 1.05 : cs * 1.5;
+      const gr = ctx.createRadialGradient(px, py, r0, px, py, r0 + cs * 4);
       gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(1, `rgba(${c},${ATMOS.fog})`);
       ctx.fillStyle = gr; ctx.fillRect(0, 0, o.W, o.H);
     }
@@ -131,13 +132,14 @@ export class Atmos {
     // ring that sits just inside the edge moves with the wobble.
     {
       const f = flickerAt(o.now, p.oil);
-      const edge = R * 0.92 * f;
-      const inner = Math.max(cs, edge - cs * 2.2), outer = edge + cs * 1.2;
-      const dark = p.oil < ATMOS.gutter ? 0.34 : p.oil < ATMOS.lowOil ? 0.26 : 0.2;
-      const k = Math.max(0, Math.min(1, (f - 0.8) / 0.4)); // a dip darkens the ring
+      const edge = R * 0.9 * f;
+      const inner = Math.max(cs, edge - cs * 1.2), outer = edge + cs * 2.4;
+      const dark = p.oil < ATMOS.gutter ? 0.3 : p.oil < ATMOS.lowOil ? 0.24 : 0.18;
+      const k = Math.max(0, Math.min(1, (f - 0.8) / 0.4)); // a dip darkens the edge
+      const a = (dark * (1.5 - k)).toFixed(3);
       const gr = ctx.createRadialGradient(px, py, inner, px, py, outer);
       gr.addColorStop(0, 'rgba(0,0,0,0)');
-      gr.addColorStop(0.65, `rgba(0,0,0,${(dark * (1.5 - k)).toFixed(3)})`);
+      gr.addColorStop(0.38, `rgba(0,0,0,${a})`);
       gr.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = gr;
       ctx.fillRect(px - outer, py - outer, outer * 2, outer * 2);
@@ -157,7 +159,7 @@ export class Atmos {
       const sp = ATMOS.moteSpeed * (0.4 + Math.random());
       const dir = Math.random() * Math.PI * 2;
       m.vx = Math.cos(dir) * sp; m.vy = Math.sin(dir) * sp * 0.6 - 0.03;
-      m.ph = Math.random() * 6.3; m.age = 0; m.size = Math.random() < 0.2 ? 2 : 1.3;
+      m.ph = Math.random() * 6.3; m.age = 0; m.size = Math.random() < 0.25 ? 2.4 : 1.6;
       return m;
     };
     while (this.motes.length < want) this.motes.push(spawn({}));
