@@ -8,7 +8,7 @@ import { ITEMS } from '../src/data/items.js';
 import { PERKS } from '../src/data/perks.js';
 import { CALLINGS } from '../src/data/callings.js';
 import { ANCESTRIES } from '../src/data/ancestries.js';
-import { TELLS, MONSTER_TELLS } from '../src/data/tells.js';
+import { TELLS, MONSTER_TELLS, STAGGER_FRAC, STAGGER_FRAC_BOSS } from '../src/data/tells.js';
 import { T } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import { makeRegistry } from './sim.mjs';
@@ -116,9 +116,9 @@ test('a big enough hit staggers: the tell is gone and the next turn is lost', ()
   const m = hunter(g, 'ogre', 23, 19);
   g.startTell(m, g.tellDef(m, 'smash'));
   assert.ok(m.tell);
-  g.damage(m, Math.ceil(m.maxHp * 0.19) - 1, 'melee', g.player);
+  g.damage(m, Math.ceil(m.maxHp * (STAGGER_FRAC - 0.01)) - 1, 'melee', g.player);
   assert.ok(m.tell, 'a small hit does not stagger');
-  g.damage(m, Math.ceil(m.maxHp * 0.2), 'melee', g.player);
+  g.damage(m, Math.ceil(m.maxHp * STAGGER_FRAC), 'melee', g.player);
   assert.equal(m.tell, undefined, 'the tell is cancelled');
   assert.equal(m.status.staggered, 2);
   assert.ok(g.fx.some((e) => e.t === 'callout' && e.text === 'STAGGERED' && e.tier === 2));
@@ -130,14 +130,14 @@ test('a big enough hit staggers: the tell is gone and the next turn is lost', ()
   assert.ok(!m.status.staggered || m.status.staggered < 2);
 });
 
-test('bosses stagger only on 30%', () => {
+test('bosses stagger only on STAGGER_FRAC_BOSS', () => {
   const g = arena('tell-4');
   const w = hunter(g, 'warden', 26, 19);
   w.phase = 1;
   g.startTell(w, g.tellDef(w, 'sweep'));
-  g.damage(w, Math.ceil(w.maxHp * 0.25), 'melee', g.player);
-  assert.ok(w.tell, '25% is not enough');
-  g.damage(w, Math.ceil(w.maxHp * 0.3), 'melee', g.player);
+  g.damage(w, Math.ceil(w.maxHp * (STAGGER_FRAC_BOSS - 0.05)), 'melee', g.player);
+  assert.ok(w.tell, 'a little under is not enough');
+  g.damage(w, Math.ceil(w.maxHp * STAGGER_FRAC_BOSS), 'melee', g.player);
   assert.equal(w.tell, undefined);
 });
 
@@ -151,7 +151,7 @@ test('the Warden only sweeps from phase 2, and winds up for two turns', () => {
   const t = g.s.turn;
   g.startTell(w, g.tellDef(w, 'sweep'));
   assert.equal(w.tell.due, t + 2);
-  assert.match(g.tellPreview(w), /^In 2 turns: Chain sweep \(5-tile cone, about 14\)\.$/);
+  assert.match(g.tellPreview(w), /^In 2 turns: Chain sweep \(5-tile cone, about 18\)\.$/);
 });
 
 test('the tooltip line reads like the spec', () => {

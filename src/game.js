@@ -603,7 +603,8 @@ export class Game {
   }
   isFleeing(m) {
     const d = this.mdef(m);
-    return !!(m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee)) && !m.status.rallied;
+    // flee: 1 or more is a timid thing (src/photic.js) that keeps away even unhurt.
+    return !!(m.status.afraid || (d.flee && (d.flee >= 1 || m.hp < m.maxHp * d.flee))) && !m.status.rallied;
   }
   // Why auto-explore and resting won't go on, naming the nearest danger and where
   // it is (it may be off the edge of the screen): 'Not with the tunnel goblin in

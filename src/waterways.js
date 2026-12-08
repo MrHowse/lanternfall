@@ -20,8 +20,8 @@ export const WATER = {
   splash: NOISE.water, // how far your splash carries when you go in
   lurkers: [0, 1], // swimmers already in the water on a new canal level
   lurkFar: 12, // and at least this far (walking) from where you arrive
-  hush: 0.6, // in the Glass Nave, chance each waking thing is found at rest instead
-  sealed: 0.35, // and chance each ordinary monster never got in (the choir sealed the doors)
+  hush: 0.45, // in the Glass Nave, chance each waking thing is found at rest instead
+  sealed: 0.2, // and chance each ordinary monster never got in (the choir sealed the doors)
   regen: 0, // how fast you heal in the water, as a multiplier (the cold keeps wounds open)
 };
 

@@ -28,6 +28,12 @@
 - **Working together.** Every new find teaches its Lore entry; canal ripples splash while
   the knock rings; telegraphed blows stop at glass and freeze canal water; falls are
   counted in the Chronicle; `api.addLore` works in any pack or mod.
+- **Balance.** The new systems together made the sim bot win one run in five, so: moths circle for
+  4 turns and take a quarter more, shy things lose patience after 10 turns, blind hounds notice
+  you from 5 tiles, grudges last 5 turns; tells are rarer but heavier (the ogre's smash 4d8) and
+  stagger needs 30% of a monster's health (40% for a boss); the Nave keeps fewer of its monsters
+  asleep or out; the Hollow Warden has 200 health and a rarer, heavier chain sweep. A cornered
+  monster that cannot run now fights, and a timid one no longer stops your exploring.
 - **Saves.** SAVE_VERSION is 5. A descent saved before wave 2 cannot be continued; the
   title screen says so and starts you fresh.
 

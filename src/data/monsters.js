@@ -126,7 +126,7 @@ export const MONSTERS = [
   { id: 'hush', name: 'hushwraith', glyph: 'H', colour: '#6a7aa8', hp: 30, atk: '2d5', acc: 75, dodge: 20, armour: 1, speed: 110, xp: 32, depth: [11, 15], freq: 2, photic: 'shy', shadow: true, umbral: true, snuff: 120, sleep: 0.3,
     traits: ['snuffs your lantern'],
     desc: 'Something the dark made to put lights out. It cannot be seen outside the light, and its touch smothers your lantern flame.' },
-  { id: 'warden', name: 'the Hollow Warden', glyph: '&', colour: '#ff5a7a', aura: '#ff5a7a', hp: 165, atk: '3d7', acc: 75, dodge: 15, armour: 4, speed: 100, xp: 200, depth: [99, 99], freq: 0, boss: true, sleep: 0,
+  { id: 'warden', name: 'the Hollow Warden', glyph: '&', colour: '#ff5a7a', aura: '#ff5a7a', hp: 200, atk: '3d7', acc: 75, dodge: 15, armour: 4, speed: 100, xp: 200, depth: [99, 99], freq: 0, boss: true, sleep: 0,
     summon: { id: 'shade', chance: 0.12, max: 3 },
     ranged: { dmg: '3d6', range: 7, chance: 0.3, verb: 'lashes a chain of light at', glyph: '✦', colour: '#ff5a7a' },
     carries: 'dawnstone',

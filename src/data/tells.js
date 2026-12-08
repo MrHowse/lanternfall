@@ -28,8 +28,8 @@
 export const TELL_COOLDOWN = 3;
 // Stagger: one hit of at least this fraction of the monster's maximum health
 // cancels the tell it is winding up and costs it its next turn.
-export const STAGGER_FRAC = 0.2;
-export const STAGGER_FRAC_BOSS = 0.3;
+export const STAGGER_FRAC = 0.3;
+export const STAGGER_FRAC_BOSS = 0.4;
 // The knight's shield wall: extra armour (rolled 0..n off each blow) and the counter's dice.
 export const GUARD_ARMOUR = 6;
 export const GUARD_COUNTER = '1d6';
@@ -66,7 +66,7 @@ export const TELLS = {
     start: 'rattles a fistful of knucklebones at you', verb: 'closes its fist, and bones burst up out of the floor', hit: 'Bone closes round you.', colour: '#d9d2ff', effect: 'cage',
   },
   sweep: {
-    id: 'sweep', name: 'Chain sweep', chance: 0.25, windup: 2, shape: 'cone', range: 5, dmg: '4d6', kind: 'melee', minPhase: 1,
+    id: 'sweep', name: 'Chain sweep', chance: 0.15, windup: 2, shape: 'cone', range: 5, dmg: '5d6', kind: 'melee', minPhase: 1,
     start: 'gathers its burning chains in both fists', verb: 'sweeps its chains through the dark', colour: '#ff5a7a', hitsAll: true,
   },
   fling: {

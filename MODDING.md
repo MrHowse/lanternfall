@@ -1212,7 +1212,7 @@ the tooltip says what is coming (`Next turn: Overhead smash (3-tile cone, about
 14).`). On its next turn (or later, for a longer windup) the blow lands on those
 tiles, whoever is standing there now: you, or another monster, who then holds a
 grudge against the one that hit it (`monster.foe`). Step out and it lands on
-stone. Hit a winding-up monster for 20% of its health in one blow (30% for a
+stone. Hit a winding-up monster for 30% of its health in one blow (40% for a
 boss) and it is **staggered**: the blow is lost, and so is its next turn.
 
 Two rules keep it fair. A monster only starts a tell while **you can see it**:
