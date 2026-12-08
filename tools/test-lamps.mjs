@@ -395,13 +395,13 @@ test('each adaptation applies', () => {
   assert.equal(w.hp, hp2 - 5, 'after its first phase, fire hurts again');
   // A modded calling: a tenth more health.
   ({ g, w } = hallWith(['tinker']));
-  assert.equal(w.maxHp, 198);
+  assert.equal(w.maxHp, 220);
   assert.ok(logHas(g, /It remembers a tinker/));
   // Three at once, with lamps: lamps first, then the memories.
   const chron = emptyChronicle();
   chron.wardenMemory = ['wanderer', 'sellsword', 'sapper'];
   const h = onDepth(15, 'mem-3', { chronicle: chron, lamps: [2, 3, 4, 5, 6] });
-  assert.equal(h.warden().maxHp, 150 + WANDERER_HP);
+  assert.equal(h.warden().maxHp, 170 + WANDERER_HP);
   assert.equal(h.warden().remembers.length, 3);
 });
 
