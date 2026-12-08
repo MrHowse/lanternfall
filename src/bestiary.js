@@ -55,7 +55,7 @@ export const bestiaryMethods = {
       this.msg(`${this.name(m, true)} snatches ${n} gold from your purse and makes off with it!`, 'bad');
       this.interrupt = 'hurt';
     }
-    if (d.snuff && p.lanternOn && p.oil > 0) {
+    if (d.snuff && p.lanternOn && p.oil > 0 && !this.ask?.('snuffFails', false, m)) {
       p.oil = Math.max(0, p.oil - d.snuff);
       p.lanternOn = false;
       p.restDim = false;

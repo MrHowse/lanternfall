@@ -1,0 +1,481 @@
+#!/usr/bin/env node
+// Tests for the Chronicle (src/chronicle.js), the Line of the Flame and
+// gutterlights (src/flame.js, src/data/memories.js, src/packs/flame.js).
+// Run with: node tools/test-chronicle.mjs
+import assert from 'node:assert/strict';
+import { Game } from '../src/game.js';
+import { emptyChronicle, advanceChronicle, registerChronicleReducer, normaliseChronicle, LINE_MAX, GUTTERS_MAX } from '../src/chronicle.js';
+import { MEMORIES, memoryFor, memoriesFor, aName, theName, FALL_WINDOW } from '../src/data/memories.js';
+import { TEND_OIL, GUTTER_MIN_OIL } from '../src/flame.js';
+import { T } from '../src/tiles.js';
+import { idx } from '../src/mapgen.js';
+import { makeRegistry, Bot, botBuild } from './sim.mjs';
+
+const reg = makeRegistry();
+let failed = 0, passed = 0;
+function test(name, fn) {
+  const t0 = Date.now();
+  try { fn(); passed++; console.log(`ok   ${name} (${Date.now() - t0}ms)`); }
+  catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.stack.split('\n').slice(0, 5).join('\n     ')}`); }
+}
+
+// A death record as the engine writes it.
+const REC = (over = {}) => ({
+  name: 'Brannoc Peat', ancestry: 'mirefolk', calling: 'sellsword', depth: 7, place: 'Lower Brineway', killer: 'ogre', killerName: 'deep ogre',
+  killerUnique: false, killerSnuffs: false, cause: 'melee', deathBy: 'deep ogre', turn: 4000, gold: 120, oil: 80, level: 7,
+  heirloom: { item: { type: 'mace', qty: 1, ench: 0, heir: 1, heirOf: 'Brannoc Peat' }, label: 'mace' }, night: 1, epitaph: ['The mourning veil sings.', 'You feel dizzy.'], ...over,
+});
+const SUM = (over = {}) => ({ name: 'Brannoc Peat', kills: 10, gold: 200, deepest: 7, potions: 2, scrolls: 1, turn: 4000, won: false, score: 900, deathBy: 'deep ogre', date: 1, ...over });
+const death = (rec) => ({ t: 'death', rec });
+
+// Play the bot for a number of turns; returns a trace of the run.
+function botTrace(seed, opts, turns = 300) {
+  const g = new Game(reg);
+  g.newRun(seed, botBuild(reg, seed, { calling: 'wanderer' }), opts);
+  const bot = new Bot(g);
+  const trace = [];
+  for (let i = 0; i < turns * 6 && g.s.turn < turns && !g.s.over; i++) {
+    bot.step();
+    trace.push(`${g.s.turn}:${g.s.depth}:${g.player.x},${g.player.y}:${g.player.hp}:${Math.round(g.player.oil)}`);
+  }
+  return { g, trace: trace.join('|'), rng: g.rng.s };
+}
+
+// Depth 1 with nothing on it, a gutterlight next to the player. Returns { g, gl }.
+function gutterGame(over = {}) {
+  const c0 = advanceChronicle(emptyChronicle(), SUM(), [death(REC({ depth: 1, place: 'Cellar Row', ...over }))]).chron;
+  const g = new Game(reg).newRun('gutter-test', 'wanderer', { chronicle: c0 });
+  g.enterLevel(1);
+  g.s.monsters = []; g.s.wanderers = 1e9;
+  const gl = g.level.gutters[0];
+  assert.ok(gl, 'a gutterlight was placed on depth 1');
+  return { g, gl, c0 };
+}
+const stepOn = (g, gl) => {
+  const spot = g.freeNear(gl.x, gl.y, 1);
+  g.player.x = spot.x; g.player.y = spot.y; g.afterMove();
+  g.move(gl.x - spot.x, gl.y - spot.y);
+};
+
+test('chronicle: empty chronicle has the reserved keys and survives a JSON round trip', () => {
+  const c = emptyChronicle();
+  for (const k of ['v', 'night', 'totals', 'records', 'line', 'gutters', 'lore', 'codex', 'wardenMemory', 'hints', 'flags', 'mods']) assert.ok(k in c, k);
+  const { chron } = advanceChronicle(c, SUM(), [death(REC())]);
+  const back = normaliseChronicle(JSON.parse(JSON.stringify(chron)));
+  assert.deepEqual(back, chron);
+  assert.deepEqual(normaliseChronicle(null), emptyChronicle());
+  assert.equal(normaliseChronicle({ night: 3 }).totals.runs, 0);
+});
+
+test('chronicle: advanceChronicle is pure and deterministic, and counts totals', () => {
+  const c = advanceChronicle(emptyChronicle(), SUM(), [death(REC())]).chron;
+  const snap = JSON.parse(JSON.stringify(c));
+  const sum = SUM({ kills: 5, won: true, deepest: 15 }), ev = [{ t: 'gutter', id: c.gutters[0].id, act: 'tend' }];
+  const sumSnap = JSON.parse(JSON.stringify(sum)), evSnap = JSON.parse(JSON.stringify(ev));
+  const a = advanceChronicle(c, sum, ev), b = advanceChronicle(c, sum, ev);
+  assert.deepEqual(c, snap, 'input chronicle unchanged');
+  assert.deepEqual(sum, sumSnap); assert.deepEqual(ev, evSnap);
+  assert.deepEqual(a, b, 'same input, same output');
+  assert.equal(a.chron.night, 2);
+  assert.equal(a.chron.totals.runs, 2);
+  assert.equal(a.chron.totals.kills, 15);
+  assert.equal(a.chron.totals.wins, 1);
+  assert.equal(a.chron.totals.deepest, 15);
+  assert.equal(a.chron.records[0].night, 2, 'newest record first, stamped with its night');
+  assert.ok(a.changes.includes('The flame is freed. A new line begins.'));
+  assert.equal(a.chron.line.length, 0);
+  assert.equal(a.chron.flags.freedLines, 1);
+});
+
+test('chronicle: reducers see events in order; a mod counts goblin kills in chron.mods', () => {
+  registerChronicleReducer('test-goblins', (c, e) => { c.mods.test = (c.mods.test || 0) + e.n; return `Goblins: ${c.mods.test}`; });
+  const r = advanceChronicle(emptyChronicle(), SUM(), [{ t: 'test-goblins', n: 2 }, { t: 'test-goblins', n: 3 }]);
+  assert.equal(r.chron.mods.test, 5);
+  assert.deepEqual(r.changes, ['Goblins: 2', 'Goblins: 5']);
+  assert.equal(advanceChronicle(emptyChronicle(), SUM({ tally: { pies: 2 } }), []).chron.totals.pies, 2);
+});
+
+test('chronicle: records cap at 100, the line at 12, gutters at 6 (the oldest burns out)', () => {
+  let c = emptyChronicle(), all = [];
+  for (let i = 0; i < 110; i++) {
+    const r = advanceChronicle(c, SUM({ name: `D${i}` }), [death(REC({ name: `D${i}`, depth: 2 + (i % 10) }))]);
+    c = r.chron; all.push(...r.changes);
+  }
+  assert.equal(c.records.length, 100);
+  assert.equal(c.line.length, LINE_MAX);
+  assert.ok(c.gutters.length <= GUTTERS_MAX);
+  assert.equal(c.line[0].name, 'D109');
+  assert.ok(all.some((l) => /lantern has burnt down\. Sister Ama adds the name to her list\./.test(l)));
+  assert.ok(c.flags.ama.length > 0);
+});
+
+test('chronicle: an untouched gutter loses a night each night and goes out at none', () => {
+  let c = advanceChronicle(emptyChronicle(), SUM(), [death(REC())]).chron;
+  assert.equal(c.gutters[0].nights, 4, 'a fresh gutter does not burn a night on the night it is lit');
+  assert.equal(c.gutters[0].oil, Math.max(GUTTER_MIN_OIL, 80));
+  for (let n = 3; n >= 1; n--) { c = advanceChronicle(c, SUM({ won: true }), []).chron; assert.equal(c.gutters[0].nights, n); }
+  const r = advanceChronicle(c, SUM({ won: true }), []);
+  assert.equal(r.chron.gutters.length, 0);
+  assert.ok(r.changes.some((l) => l.startsWith("Brannoc Peat's lantern has burnt down")));
+});
+
+test('memories: each rule matches its sample record, in priority order', () => {
+  const samples = {
+    'grudge-unique': REC({ killer: 'grisk', killerName: 'Grisk Lampjaw', killerUnique: true }),
+    hush: REC({ killer: 'hush', killerName: 'hushwraith', killerSnuffs: true }),
+    dread: REC(),
+    'way-down': REC({ killer: null, killerName: null, cause: 'a dart trap', depth: 6 }),
+    miser: REC({ killer: null, killerName: null, cause: 'burning', depth: 2, gold: 450 }),
+    mire: REC({ killer: null, killerName: null, cause: 'poison', depth: 2 }),
+    fall: REC({ killer: null, killerName: null, cause: 'poison', depth: 5, fell: true }),
+  };
+  for (const rule of MEMORIES) {
+    const s = samples[rule.id];
+    assert.ok(s, `a sample for ${rule.id}`);
+    assert.ok(rule.match(s), `${rule.id} matches its sample`);
+    assert.equal(memoryFor(s).id, rule.id, `${rule.id} wins for its sample`);
+  }
+  assert.equal(memoryFor(samples.dread).name, 'Dread of the deep ogre');
+  assert.equal(memoryFor(samples['way-down']).name, 'Knows the way to depth 6');
+  assert.equal(memoryFor(REC({ killer: null, cause: 'a dart trap', depth: 15 })), null, 'the hall gives no way down');
+  // Two deaths to the same monster give one dread; the older one falls through to the next rule.
+  const ms = memoriesFor([REC(), REC({ depth: 9 })]);
+  assert.deepEqual(ms.map((m) => m.id), ['dread', 'way-down']);
+  // A settled grudge is no longer carried.
+  assert.notEqual(memoryFor({ ...samples['grudge-unique'], avenged: true })?.id, 'grudge-unique');
+});
+
+test('memories: the three most recent deaths give memories at newRun; daily runs and no chronicle give none', () => {
+  let c = emptyChronicle();
+  for (const r of [REC({ killer: null, cause: 'poison', depth: 4 }), REC({ gold: 500, killer: null, cause: 'a dart trap', depth: 2 }), REC(), REC({ killer: 'hush', killerName: 'hushwraith', killerSnuffs: true })]) c = advanceChronicle(c, SUM(), [death(r)]).chron;
+  const g = new Game(reg).newRun('mem-1', 'wanderer', { chronicle: c });
+  assert.deepEqual(g.s.memories.map((m) => m.id), ['hush', 'dread', 'miser']);
+  assert.equal(new Game(reg).newRun('daily-2026-12-08', 'wanderer', { chronicle: c }).s.memories.length, 0);
+  assert.equal(new Game(reg).newRun('mem-1', 'wanderer').s.memories.length, 0);
+  assert.equal(new Game(reg).newRun('mem-1', 'wanderer', { chronicle: c, memories: false }).s.memories.length, 0);
+  assert.notEqual(g.s.chron, c, 'the run keeps its own copy');
+});
+
+test('determinism: same seed and chronicle give the same first 300 turns; empty chronicle = no option', () => {
+  let c = emptyChronicle();
+  for (const r of [REC({ depth: 1, place: 'Cellar Row' }), REC({ depth: 2, killer: null, cause: 'poison' }), REC({ depth: 5, killer: 'grisk', killerName: 'Grisk Lampjaw', killerUnique: true })]) c = advanceChronicle(c, SUM(), [death(r)]).chron;
+  const a = botTrace('det-1', { chronicle: c }), b = botTrace('det-1', { chronicle: structuredClone(c) });
+  assert.equal(a.trace, b.trace);
+  assert.equal(a.rng, b.rng);
+  const e = botTrace('det-2', { chronicle: emptyChronicle() }), n = botTrace('det-2', {});
+  assert.equal(e.trace, n.trace);
+  assert.equal(e.rng, n.rng);
+});
+
+test('death: the engine records a death with killer, place, heirloom and epitaph', () => {
+  const g = new Game(reg).newRun('death-1', 'wanderer', { chronicle: emptyChronicle() });
+  g.enterLevel(1);
+  const at = g.freeNear(g.player.x, g.player.y, 2);
+  const m = g.spawn('rat', at.x, at.y, {});
+  g.msg('One.'); g.msg('Two.');
+  g.damage(g.player, 999, 'melee', m);
+  const ev = g.s.chronOut.find((e) => e.t === 'death');
+  assert.ok(ev);
+  assert.equal(ev.rec.killer, 'rat');
+  assert.equal(ev.rec.depth, 1);
+  assert.equal(ev.rec.night, 1);
+  assert.deepEqual(ev.rec.epitaph, ['One.', 'Two.']);
+  assert.ok(ev.rec.heirloom?.item, 'the best gear is handed down');
+  const r = advanceChronicle(g.s.chron, g.summary(), g.s.chronOut);
+  assert.equal(r.chron.line.length, 1);
+  assert.equal(r.chron.gutters[0].depth, 1);
+  // a win leaves no death record
+  const w = new Game(reg).newRun('death-2', 'wanderer');
+  w.s.won = true; w.s.over = true;
+  assert.equal(w.s.chronOut.length, 0);
+});
+
+test('heirlooms: worn by the handing down (ench -1, minimum -1), not after two hand-downs, never relics', () => {
+  const g = new Game(reg).newRun('heir-1', 'wanderer');
+  const p = g.player;
+  const sword = g.makeItem('greatsword', { ench: 2 }); p.inv.push(sword); p.equip.weapon = sword.id; p.equip.armour = null; p.equip.charm = null;
+  let h = g.heirloomOf();
+  assert.equal(h.item.type, 'greatsword'); assert.equal(h.item.ench, 1); assert.equal(h.item.heir, 1);
+  assert.equal(h.item.heirOf, p.name);
+  sword.ench = -1; sword.heir = 1;
+  h = g.heirloomOf();
+  assert.equal(h.item.ench, -1); assert.equal(h.item.heir, 2);
+  for (const it of p.inv) it.heir = 2;
+  assert.equal(g.heirloomOf(), null, 'worn out');
+  const relic = reg.items.find((d) => d.relic && d.kind === 'weapon');
+  if (relic) {
+    for (const it of p.inv) it.heir = 0;
+    const r = g.makeItem(relic.id); p.inv.push(r); p.equip.weapon = r.id; p.equip.armour = null; p.equip.charm = null;
+    assert.equal(g.heirloomOf(), null, 'relics stay where they fall');
+  }
+  // the heirloom's name says whose it was
+  const named = g.makeItem('mace', { heirOf: 'Brannoc Peat' });
+  assert.equal(g.itemName(named), "Brannoc's mace");
+});
+
+test('gutters: placed with a derived stream, away from the stairs; lit, saved and loaded', () => {
+  const { g, gl } = gutterGame();
+  const lv = g.level;
+  assert.equal(lv.tiles[idx(lv, gl.x, gl.y)], T.FLOOR);
+  assert.ok(Math.max(Math.abs(gl.x - lv.start.x), Math.abs(gl.y - lv.start.y)) >= 2);
+  const again = gutterGame().gl;
+  assert.deepEqual([again.x, again.y], [gl.x, gl.y], 'the same seed puts it in the same place');
+  const lights = g.ask('lightSources', []);
+  assert.ok(lights.some((l) => l.x === gl.x && l.y === gl.y && l.r === 3 && l.kind === 'gutter'));
+  assert.match(g.gutterText(gl), /^The lantern of Brannoc Peat, .*night 1\. Taken by a deep ogre\. "\.\.\.The mourning veil sings\. You feel dizzy\."$/);
+  const back = new Game(reg, JSON.parse(JSON.stringify(g.toJSON())));
+  assert.deepEqual(back.level.gutters, g.level.gutters);
+});
+
+test('gutters: take the oil', () => {
+  const { g, gl, c0 } = gutterGame();
+  g.player.oil = 300;
+  stepOn(g, gl);
+  assert.equal(g.s.pendingChoice?.kind, 'gutter', 'stepping on it offers the choice');
+  const i = g.s.pendingChoice.options.findIndex((o) => o.id === 'oil');
+  const before = g.player.oil;
+  assert.ok(g.choose(i));
+  assert.equal(g.player.oil, Math.min(g.player.maxOil, before + c0.gutters[0].oil));
+  assert.equal(gl.state, 'dark');
+  assert.deepEqual(g.s.chronOut.at(-1), { t: 'gutter', id: gl.id, act: 'oil', oil: c0.gutters[0].oil });
+  assert.equal(g.offerGutter(gl), false, 'one choice per gutter per run');
+  const r = advanceChronicle(g.s.chron, g.summary(), g.s.chronOut);
+  assert.equal(r.chron.gutters.length, 0);
+  assert.ok(r.changes.some((l) => /burnt the last of Brannoc's oil/.test(l)));
+});
+
+test('gutters: take the heirloom', () => {
+  const { g, gl } = gutterGame();
+  stepOn(g, gl);
+  const i = g.s.pendingChoice.options.findIndex((o) => o.id === 'heir');
+  assert.ok(i >= 0);
+  const n = g.player.inv.length;
+  assert.ok(g.choose(i));
+  const it = g.player.inv.at(-1);
+  assert.equal(g.player.inv.length, n + 1);
+  assert.equal(it.type, 'mace');
+  assert.equal(g.itemName(it), "Brannoc's mace");
+  assert.notEqual(gl.state, 'dark', 'the light stays');
+  assert.deepEqual(g.s.chronOut.at(-1), { t: 'gutter', id: gl.id, act: 'heir' });
+  const r = advanceChronicle(g.s.chron, g.summary(), g.s.chronOut);
+  assert.equal(r.chron.gutters[0].heirloom, null);
+  assert.equal(r.chron.gutters[0].nights, 4, 'touched tonight: it does not lose a night');
+});
+
+test('gutters: tend it (and the bot policy picks something sensible)', () => {
+  const { g, gl } = gutterGame();
+  g.player.oil = 600;
+  stepOn(g, gl);
+  const i = g.s.pendingChoice.options.findIndex((o) => o.id === 'tend');
+  const before = g.player.oil;
+  assert.ok(g.choose(i));
+  assert.equal(g.player.oil, before - TEND_OIL);
+  assert.equal(gl.state, 'tended');
+  assert.deepEqual(g.s.chronOut.at(-1), { t: 'gutter', id: gl.id, act: 'tend' });
+  const r = advanceChronicle(g.s.chron, g.summary(), g.s.chronOut);
+  assert.equal(r.chron.gutters[0].nights, 8);
+  // the bot: low on oil takes it
+  const b = gutterGame();
+  b.g.player.oil = 100;
+  stepOn(b.g, b.gl);
+  new Bot(b.g).step();
+  assert.equal(b.g.s.chronOut.at(-1).act, 'oil');
+  // declining says goodbye in the gutter's own words
+  const d = gutterGame();
+  stepOn(d.g, d.gl);
+  d.g.declineChoice();
+  assert.match(d.g.s.log.at(-1).text, /You leave Brannoc's lantern burning\./);
+});
+
+test('memory effects: dread shudders, the way down leans, the miser sells high, the hush fails, falls hurt less', () => {
+  let c = emptyChronicle();
+  for (const r of [REC({ killer: null, cause: 'a fall', depth: 2 }), REC({ depth: 6, killer: null, cause: 'a dart trap' }), REC({ killer: 'rat', killerName: 'giant rat' })]) c = advanceChronicle(c, SUM(), [death(r)]).chron;
+  const g = new Game(reg).newRun('fx-1', 'wanderer', { chronicle: c });
+  assert.deepEqual(g.s.memories.map((m) => m.id), ['dread', 'way-down', 'fall']);
+  g.enterLevel(1);
+  assert.ok(g.s.flame.trail && g.s.flame.trail.cells.length > 0 && g.s.flame.trail.cells.length <= 6, 'the flame leans');
+  assert.ok(g.s.log.some((l) => l.text === 'Your flame leans one way, as if it remembers.'));
+  assert.ok(g.fx.some((e) => e.t === 'ember'));
+  g.s.monsters = []; g.s.wanderers = 1e9;
+  const at = g.freeNear(g.player.x, g.player.y, 3);
+  g.spawn('rat', at.x, at.y, { asleep: true });
+  g.wait();
+  assert.ok(g.s.log.some((l) => l.text === 'Your flame shudders.'));
+  assert.equal(g.player.flameShudder, g.s.turn);
+  const n = g.s.log.filter((l) => l.text === 'Your flame shudders.').length;
+  g.wait();
+  assert.equal(g.s.log.filter((l) => l.text === 'Your flame shudders.').length, n, 'once per 20 turns');
+  assert.equal(g.ask('playerDamage', 10, g.player, 'a fall', null), 5);
+  assert.equal(g.ask('playerDamage', 10, g.player, 'melee', null), 10);
+  // miser and hush
+  let c2 = emptyChronicle();
+  for (const r of [REC({ gold: 400, killer: null, cause: 'a dart trap', depth: 1 }), REC({ killer: 'hush', killerName: 'hushwraith', killerSnuffs: true })]) c2 = advanceChronicle(c2, SUM(), [death(r)]).chron;
+  const h = new Game(reg).newRun('fx-2', 'wanderer', { chronicle: c2 });
+  const plain = new Game(reg).newRun('fx-2', 'wanderer');
+  const sword = h.makeItem('mace');
+  const shop = reg.shops.find((s) => !s.stash && (s.buysAll || s.sells(reg.item.mace)));
+  assert.ok(h.sellPrice(sword, shop.id) > plain.sellPrice(sword, shop.id), 'Miser’s glow pays more');
+  h.enterLevel(1);
+  h.s.monsters = [];
+  const hp = h.freeNear(h.player.x, h.player.y, 1);
+  const hush = h.spawn('hush', hp.x, hp.y, {});
+  h.player.oil = 500; h.player.lanternOn = true;
+  h.abilityHit(hush, 1);
+  assert.equal(h.player.lanternOn, true, 'the first snuff on a depth fails');
+  assert.equal(h.player.oil, 500);
+  h.abilityHit(hush, 1);
+  assert.equal(h.player.lanternOn, false, 'the second one works');
+});
+
+test('grudge: a unique that took a lantern carries it, is tougher, lights up, and gives it back', () => {
+  const c = advanceChronicle(emptyChronicle(), SUM(), [death(REC({ killer: 'grisk', killerName: 'Grisk Lampjaw', killerUnique: true, depth: 3 }))]).chron;
+  assert.equal(c.gutters[0].holder, 'grisk', 'the gutter goes to the unique');
+  const g = new Game(reg).newRun('grudge-1', 'wanderer', { chronicle: c });
+  assert.equal(g.s.memories[0].id, 'grudge-unique');
+  g.enterLevel(2);
+  assert.equal((g.level.gutters || []).length, 0, 'not placed on the floor');
+  g.s.monsters = [];
+  const at = g.freeNear(g.player.x, g.player.y, 3);
+  const m = g.spawn('grisk', at.x, at.y, {});
+  const base = m.maxHp;
+  g.flameArrive({ revisit: true });
+  assert.equal(m.maxHp, Math.round(base * 1.25));
+  assert.ok(g.ask('lightSources', []).some((l) => l.x === m.x && l.y === m.y && l.r === 3));
+  g.wait();
+  assert.ok(g.s.log.some((l) => l.text === 'Grisk Lampjaw wears Brannoc Peat\'s lantern. It burns brighter for it.'));
+  const items = g.s.items.length;
+  g.damage(m, 9999, 'melee', g.player);
+  const drops = g.s.items.slice(items).map((it) => it.type);
+  assert.ok(drops.includes('mace') && drops.includes('oil'));
+  assert.equal(g.s.chronOut.at(-1).act, 'avenged');
+  const r = advanceChronicle(g.s.chron, g.summary(), g.s.chronOut);
+  assert.equal(r.chron.gutters.length, 0);
+  assert.equal(memoriesFor(r.chron.line)[0]?.id !== 'grudge-unique', true, 'the grudge is settled');
+});
+
+test('mire: bloats and gas vents within 8 tiles are marked', () => {
+  const c = advanceChronicle(emptyChronicle(), SUM(), [death(REC({ killer: null, cause: 'poison', depth: 2 }))]).chron;
+  const g = new Game(reg).newRun('mire-1', 'wanderer', { chronicle: c });
+  assert.equal(g.s.memories[0].id, 'mire');
+  g.enterLevel(1);
+  g.s.monsters = [];
+  const at = g.freeNear(g.player.x, g.player.y, 4);
+  g.spawn('bloat', at.x, at.y, { asleep: true });
+  g.level.traps.push({ x: g.player.x + 1, y: g.player.y, kind: 'gas', found: false });
+  const marks = g.mireMarks();
+  assert.ok(marks.some((k) => k.kind === 'bloat'));
+  assert.ok(marks.some((k) => k.kind === 'vent'));
+  assert.equal(new Game(reg).newRun('mire-1', 'wanderer').mireMarks().length, 0);
+});
+
+// ---------- review fixes ----------
+test('names: articles are not doubled ("the Hollow Warden", proper names left alone)', () => {
+  assert.equal(aName('deep ogre'), 'a deep ogre');
+  assert.equal(aName('ember imp'), 'an ember imp');
+  assert.equal(aName('the Hollow Warden'), 'the Hollow Warden');
+  assert.equal(aName('Old Tollan'), 'Old Tollan');
+  assert.equal(theName('deep ogre'), 'the deep ogre');
+  assert.equal(theName('the Hollow Warden'), 'the Hollow Warden');
+  assert.equal(theName('Grisk Lampjaw'), 'Grisk Lampjaw');
+  const rec = REC({ killer: 'warden', killerName: 'the Hollow Warden', deathBy: 'the Hollow Warden', depth: 15, place: 'The Warden’s Hall' });
+  assert.equal(memoryFor(rec).name, 'Dread of the Hollow Warden');
+  const r = advanceChronicle(emptyChronicle(), SUM({ deathBy: 'the Hollow Warden' }), [death(rec)]);
+  assert.ok(r.changes.includes('The flame remembers the Hollow Warden.'), r.changes.join(' | '));
+  const g = new Game(reg).newRun('names-1', 'wanderer', { chronicle: r.chron });
+  const txt = g.gutterText({ id: r.chron.gutters[0].id });
+  assert.ok(/Taken by the Hollow Warden\./.test(txt), txt);
+  for (const line of [...r.changes, txt, memoryFor(rec).name]) assert.ok(!/\b(the|a|an) (the|a|an) /i.test(line), line);
+});
+
+// Kill the player for real on a depth, after `prep(g)`; returns the death record.
+function realDeath(seed, depth, prep, kill) {
+  const g = new Game(reg).newRun(seed, 'wanderer', { chronicle: emptyChronicle() });
+  g.enterLevel(depth);
+  g.s.monsters = []; g.s.wanderers = 1e9;
+  prep?.(g);
+  kill(g);
+  assert.ok(g.s.over, 'the player died');
+  return g.s.chronOut.find((e) => e.t === 'death').rec;
+}
+test('memories: every rule can be earned by a real death in the engine', () => {
+  const got = {};
+  // dread: a rat
+  got.dread = realDeath('real-1', 4, null, (g) => { const at = g.freeNear(g.player.x, g.player.y, 2); g.damage(g.player, 999, 'melee', g.spawn('rat', at.x, at.y, {})); });
+  // hush: a snuffer
+  const snuffer = reg.monsters.find((d) => d.snuff && !d.unique && !d.boss);
+  if (snuffer) got.hush = realDeath('real-2', 4, null, (g) => { const at = g.freeNear(g.player.x, g.player.y, 2); g.damage(g.player, 999, 'melee', g.spawn(snuffer.id, at.x, at.y, {})); });
+  // grudge: a unique
+  got['grudge-unique'] = realDeath('real-3', 5, null, (g) => { const at = g.freeNear(g.player.x, g.player.y, 2); g.damage(g.player, 999, 'melee', g.spawn('grisk', at.x, at.y, {})); });
+  // mire: poison ticking away on depth 6 (not "knows the way")
+  got.mire = realDeath('real-4', 6, null, (g) => { g.player.hp = 1; g.addStatus(g.player, 'poison', 5); for (let i = 0; i < 20 && !g.s.over; i++) g.rest?.() ?? g.wait?.() ?? g.endTurn?.(); if (!g.s.over) g.damage(g.player, 999, 'poison', null); });
+  // miser: burnt with a full purse
+  got.miser = realDeath('real-5', 6, (g) => { g.player.gold = 450; }, (g) => g.damage(g.player, 999, 'burning', null));
+  // fall: through a collapsing floor, then the poison finishes you off
+  got.fall = realDeath('real-6', 4, (g) => {
+    g.player.hp = 60; g.player.maxHp = 60;
+    const tr = { x: g.player.x, y: g.player.y, kind: 'collapse', found: true };
+    g.level.traps.push(tr); g.springTrap(tr);
+    assert.equal(g.s.depth, 5, 'you fell a depth');
+  }, (g) => g.damage(g.player, 999, 'poison', null));
+  // way-down: anything else, deep enough
+  got['way-down'] = realDeath('real-7', 6, null, (g) => g.damage(g.player, 999, 'a dart trap', null));
+  for (const [id, rec] of Object.entries(got)) assert.equal(memoryFor(rec)?.id, id, `${id} from a real death: got ${memoryFor(rec)?.id}`);
+  // a fall long ago does not count
+  const old = realDeath('real-8', 4, (g) => {
+    const tr = { x: g.player.x, y: g.player.y, kind: 'collapse', found: true };
+    g.level.traps.push(tr); g.springTrap(tr); g.s.turn += FALL_WINDOW + 1;
+  }, (g) => g.damage(g.player, 999, 'poison', null));
+  assert.equal(memoryFor(old).id, 'mire');
+});
+
+test('daily descents place no gutterlights, so they are the same for everyone', () => {
+  const c = advanceChronicle(emptyChronicle(), SUM(), [death(REC({ depth: 1, place: 'Cellar Row' }))]).chron;
+  const d = new Game(reg).newRun('daily-2026-12-08', 'wanderer', { chronicle: c });
+  d.enterLevel(1);
+  assert.deepEqual(d.level.gutters, []);
+  assert.equal(d.flameLights([]).length, 0);
+  const n = new Game(reg).newRun('not-daily', 'wanderer', { chronicle: c });
+  n.enterLevel(1);
+  assert.equal(n.level.gutters.length, 1);
+});
+
+test('heirlooms: handed down twice, the name says only the last owner', () => {
+  let c = emptyChronicle();
+  const names = ['Bryn Hale', 'Cass Moor', 'Dell Ash'];
+  let carried = null;
+  for (let run = 0; run < 3; run++) {
+    const g = new Game(reg).newRun(`chain-${run}`, 'wanderer', { chronicle: c });
+    g.player.name = names[run];
+    const p = g.player;
+    if (carried) { const it = g.makeItem(carried.type, structuredClone(carried)); p.inv.push(it); p.equip.weapon = it.id; }
+    else { const it = g.makeItem('mace', { ench: 1 }); p.inv.push(it); p.equip.weapon = it.id; }
+    p.equip.armour = null; p.equip.charm = null;
+    g.enterLevel(1); g.s.monsters = [];
+    if (run > 0) {
+      const gl = g.level.gutters[0];
+      const off = g.offerGutter(gl) && g.s.pendingChoice.options.find((o) => o.id === 'heir');
+      assert.ok(off, 'the heirloom is offered');
+      assert.ok(!/’/.test(off.desc) && (off.desc.match(/'s /g) || []).length === 1, off.desc);
+    }
+    g.damage(p, 999, 'a dart trap', null);
+    const rec = g.s.chronOut.find((e) => e.t === 'death').rec;
+    if (rec.heirloom) {
+      assert.ok(!/'s|’s/.test(rec.heirloom.label), `the label names only the item: ${rec.heirloom.label}`);
+      assert.equal(rec.heirloom.item.heirOf, names[run]);
+      carried = rec.heirloom.item;
+    }
+    c = advanceChronicle(c, g.summary(), g.s.chronOut).chron;
+  }
+});
+
+test('gutters: taking the oil does not relight a lantern you shuttered', () => {
+  const { g, gl } = gutterGame();
+  g.player.oil = 100; g.player.lanternOn = false;
+  stepOn(g, gl);
+  g.choose(g.s.pendingChoice.options.findIndex((o) => o.id === 'oil'));
+  assert.ok(g.player.oil > 100);
+  assert.equal(g.player.lanternOn, false);
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed) process.exitCode = 1;

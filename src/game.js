@@ -14,6 +14,7 @@ import { bestiaryMethods } from './bestiary.js';
 import { archeryMethods, AMMO_NAMES } from './archery.js';
 import { bountyMethods } from './bounties.js';
 import { lanternMethods, NOISE, AMBUSH_MULT } from './lantern.js';
+import { flameMethods } from './flame.js';
 import { SHOPS, START_GOLD, TOWN_NAME } from './data/shops.js';
 import PACKS from './packs/index.js';
 import { districtMethods } from './districts.js';
@@ -227,6 +228,7 @@ export class Game {
       inv.push(it);
       return it;
     };
+    this.chronStart(opts); // the Chronicle, flame memories (src/flame.js)
     this.player.gold = START_GOLD;
     this.s.levels = {}; this.s.town = null; this.s.shop = null; this.s.recall = null;
     this.s.known.p_heal = true;
@@ -654,6 +656,7 @@ export class Game {
       const f = this.s.flavour[d.id] || ['strange', '#ccc'];
       base = d.kind === 'potion' ? `${f[0]} potion` : d.kind === 'wand' ? `${f[0]} wand` : `scroll titled "${f[0]}"`;
     } else base = d.name;
+    if (it.heirOf) base = `${String(it.heirOf).split(' ')[0]}'s ${base}`;
     const many = withQty && it.qty > 1;
     if (many) base = pluralName(base);
     if (it.ench) base += ` ${it.ench > 0 ? '+' : ''}${it.ench}`;
@@ -886,6 +889,7 @@ export class Game {
       this.s.over = true;
       // source is the player when you catch yourself in your own blast.
       this.s.deathBy = source && source !== this.player ? this.mdef(source).name : { poison: 'poison', burning: 'flames', fire: 'flames' }[kind] || kind;
+      this.flameDeath(source, kind); // the Line of the Flame (src/flame.js)
       this.msg(`You die in ${this.placeName(this.s.depth)}...`, 'bad');
       this.fx.push({ t: 'death', x: a.x, y: a.y, player: true });
       this.emit('death');
@@ -1657,6 +1661,7 @@ export class Game {
   choose(i) {
     const c = this.s.pendingChoice, p = this.player;
     if (!c || this.s.over || !c.options[i]) return false;
+    if (c.kind === 'gutter') return this.chooseGutter(i);
     if (c.kind === 'altar') {
       if (p.x !== c.x || p.y !== c.y || tileAt(this.level, c.x, c.y) !== T.ALTAR) { this.s.pendingChoice = null; return false; }
       const boon = this.reg.boon[c.options[i].id];
@@ -1674,8 +1679,9 @@ export class Game {
 
   declineChoice() {
     if (!this.s.pendingChoice) return false;
+    const leave = this.s.pendingChoice.leave;
     this.s.pendingChoice = null;
-    this.msg('You rise. The altar will wait.', 'dim');
+    this.msg(leave || 'You rise. The altar will wait.', 'dim');
     return true;
   }
 
@@ -1924,3 +1930,5 @@ Object.assign(Game.prototype, townMethods);
 Object.assign(Game.prototype, bestiaryMethods, archeryMethods, bountyMethods);
 // Districts: which quarter of the city each depth is, street names, arrival cards (src/districts.js).
 Object.assign(Game.prototype, districtMethods);
+// The Line of the Flame and gutterlights (src/flame.js).
+Object.assign(Game.prototype, flameMethods);

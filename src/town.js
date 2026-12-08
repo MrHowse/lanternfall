@@ -72,7 +72,7 @@ export const townMethods = {
     if (!this.shopBuys(shopId, it)) return 0;
     const d = this.idef(it);
     if (!this.isKnown(it)) return UNKNOWN_SELL[d.kind] ?? 5;
-    return Math.max(1, Math.floor(this.itemValue(it) * (this.shopDef(shopId).buyRate ?? 0.4)));
+    return Math.max(1, Math.floor(this.itemValue(it) * (this.shopDef(shopId).buyRate ?? 0.4) * (this.ask?.('sellPrice', 1, it, shopId) ?? 1)));
   },
   // Unidentified potion, scroll and wand kinds in your pack.
   unknownKinds() {

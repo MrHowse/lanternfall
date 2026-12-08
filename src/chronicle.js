@@ -1,0 +1,109 @@
+// The Chronicle: everything Lanternfall remembers between descents, in one
+// plain JSON object (see MODDING.md, "The Chronicle"). This file is pure and
+// Node-safe: no DOM, no storage, no clock. The UI loads the object from
+// localStorage, the engine reads a copy of it during a run (game.s.chron) and
+// writes events into game.s.chronOut, and when the run ends
+// advanceChronicle(chron, summary, events) folds the run into a new chronicle.
+//
+// Schema v1 (keys are reserved even when nothing uses them yet):
+//   v            1
+//   night        how many descents have ended (each one is a "night")
+//   totals       lifetime counts: runs, kills, deepest, wins, gold, potions, scrolls, turns, ...
+//   records      run summaries, newest first (max RECORDS_MAX)
+//   line         the Line of the Flame: death records, newest first (max LINE_MAX)
+//   gutters      gutterlights: lanterns of the dead still burning below (max GUTTERS_MAX)
+//   lore         { loreId: night }       codex    { pageId: night }
+//   wardenMemory [callingId, max 3]      hints    { id: true }
+//   flags        { ... }                 mods     { modName: anything }
+
+export const CHRONICLE_KEY = 'lanternfall.chronicle.v1';
+export const RECORDS_MAX = 100;
+export const LINE_MAX = 12;
+export const GUTTERS_MAX = 6;
+
+export function emptyChronicle() {
+  return {
+    v: 1, night: 0,
+    totals: { runs: 0, kills: 0, deepest: 0, wins: 0, gold: 0, potions: 0, scrolls: 0, turns: 0 },
+    records: [], line: [], gutters: [],
+    lore: {}, codex: {}, wardenMemory: [], hints: {}, flags: {}, mods: {},
+  };
+}
+
+// Fill in anything missing (a chronicle from storage, or one a test made by hand).
+// Returns a new object; the input is not changed.
+export function normaliseChronicle(c) {
+  const e = emptyChronicle();
+  if (!c || typeof c !== 'object') return e;
+  const out = { ...e, ...structuredClone(c) };
+  out.totals = { ...e.totals, ...(out.totals || {}) };
+  for (const k of ['records', 'line', 'gutters', 'wardenMemory']) if (!Array.isArray(out[k])) out[k] = [];
+  for (const k of ['lore', 'codex', 'hints', 'flags', 'mods']) if (!out[k] || typeof out[k] !== 'object') out[k] = {};
+  out.v = 1;
+  out.night = Number(out.night) || 0;
+  return out;
+}
+
+// Reducers: fn(chron, event, summary) changes chron (a private copy) for one
+// event type, and may return a change line (or a list of them) for the Night card.
+const REDUCERS = {};
+export function registerChronicleReducer(t, fn) { (REDUCERS[t] ||= []).push(fn); }
+export function chronicleReducers() { return REDUCERS; }
+
+// Totals the summary adds up (as the old unlock code did), and ones it keeps the best of.
+const SUM = { kills: 'kills', gold: 'gold', potions: 'potions', scrolls: 'scrolls', turns: 'turn' };
+const BEST = { deepest: 'deepest' };
+
+// Fold one finished run into the chronicle. Pure: it returns a new chronicle and
+// does not touch its arguments.
+//   summary: game.summary() (it must carry `date` itself: no clock in here)
+//   events:  game.s.chronOut, in order
+// Returns { chron, changes: [string] }.
+export function advanceChronicle(chron, summary = {}, events = []) {
+  const c = normaliseChronicle(chron);
+  const changes = [];
+  const say = (r) => { if (Array.isArray(r)) for (const x of r) say(x); else if (typeof r === 'string' && r) changes.push(r); };
+  c.night++;
+  const t = c.totals;
+  t.runs = (t.runs || 0) + 1;
+  for (const [k, from] of Object.entries(SUM)) t[k] = (t[k] || 0) + (Number(summary[from]) || 0);
+  for (const [k, from] of Object.entries(BEST)) t[k] = Math.max(t[k] || 0, Number(summary[from]) || 0);
+  if (summary.won) t.wins = (t.wins || 0) + 1;
+  // Anything else a mod or later system counts: summary.tally = { key: n } adds up.
+  for (const [k, v] of Object.entries(summary.tally || {})) if (typeof v === 'number') t[k] = (t[k] || 0) + v;
+  const rec = structuredClone({ ...summary, night: c.night });
+  c.records.unshift(rec);
+  if (c.records.length > RECORDS_MAX) c.records.length = RECORDS_MAX;
+  // Gutters this night touched (taken from, tended) don't burn down tonight.
+  const touched = new Set();
+  for (const e of events || []) {
+    if (!e || !e.t) continue;
+    if (e.t === 'gutter' && e.id != null) touched.add(e.id);
+    for (const fn of REDUCERS[e.t] || []) say(fn(c, structuredClone(e), summary));
+  }
+  // Night's end: every untouched gutter loses a night, and goes out at none.
+  const keep = [];
+  for (const g of c.gutters) {
+    if (g.night !== c.night && !touched.has(g.id)) g.nights = (g.nights ?? 0) - 1;
+    if ((g.nights ?? 0) <= 0) say(burnOut(c, g));
+    else keep.push(g);
+  }
+  c.gutters = keep;
+  // A win frees the flame: the line starts again.
+  if (summary.won) {
+    if (c.line.length) {
+      c.flags.freedLines = (c.flags.freedLines || 0) + 1;
+      c.line = [];
+      say('The flame is freed. A new line begins.');
+    }
+  }
+  return { chron: c, changes };
+}
+
+// A gutterlight goes out for good. Sister Ama, at the Chapel of the Last Candle, keeps the names.
+export function burnOut(c, g) {
+  const list = (c.flags.ama ||= []);
+  if (g.name && !list.includes(g.name)) list.push(g.name);
+  if (list.length > 60) list.splice(0, list.length - 60);
+  return `${g.name || 'Someone'}'s lantern has burnt down. Sister Ama adds the name to her list.`;
+}

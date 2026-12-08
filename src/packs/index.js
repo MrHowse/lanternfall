@@ -3,5 +3,6 @@
 // any user mods. Add a pack: import it and put it in the list.
 import lantern from './lantern.js';
 import districts from './districts.js';
+import flame from './flame.js';
 
-export default [lantern, districts];
+export default [lantern, districts, flame];
