@@ -434,6 +434,17 @@ test('nothing starts the level inside an umbral room or on umbral ground; their 
   assert.ok(rooms > 20, `rooms ${rooms}`);
   assert.equal(inside, 0);
   for (const id of ['chasm_gallery', 'night_door']) assert.equal(reg.room[id].loot, 0, `${id} takes nothing from the level`);
+  // The level's ordinary loot and monsters that landed inside go back out where anyone can reach them.
+  const g = arena('evict');
+  const room = { x: 40, y: 15, w: 4, h: 4, door: { x: 39, y: 16 }, umbral: true, id: 'night_door' };
+  g.level.specials.push(room);
+  g.s.items.push(g.makeItem('oil', { x: 41, y: 16 }));
+  const m = g.spawn('rat', 42, 17, { asleep: true });
+  g.umbralEvict(room);
+  const out = (x, y) => !(x >= 39 && x <= 43 && y >= 15 && y <= 18);
+  assert.ok(out(g.s.items[0].x, g.s.items[0].y), 'the oil moved out');
+  assert.ok(g.s.monsters.includes(m) && out(m.x, m.y), 'the rat moved out, not deleted');
+  assert.ok(g.umbralSolid(g.s.items[0].x, g.s.items[0].y));
 });
 
 test('umbral state survives a save and reload', () => {

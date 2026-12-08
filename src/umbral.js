@@ -14,6 +14,7 @@ import { umbralCells, FALL_DICE, ARCH_DICE, GLOAM_TURNS, SHARD_RADIUS, SHARD_TUR
 // keep the module graph simple). Nothing falls into it.
 const HALL_DEPTH = 15;
 const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+const inUmbralRoom = (r, x, y) => (x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h) || (r.door && r.door.x === x && r.door.y === y);
 
 export const umbralMethods = {
   // ---------- the rule ----------
@@ -332,12 +333,12 @@ export const umbralMethods = {
       let monsters = 0;
       for (const f of list) {
         if (f.kind === 'item') {
-          const at = randomFloor(lv, this.rng, (x, y) => this.walkableAt(x, y, { type: '' }) && !this.itemsAt(x, y).length);
+          const at = randomFloor(lv, this.rng, (x, y) => this.umbralSolid(x, y) && !this.itemsAt(x, y).length);
           if (at) s.items.push({ ...f.item, x: at.x, y: at.y });
           continue;
         }
         if (!this.reg.monster[f.type]) continue;
-        const at = randomFloor(lv, this.rng, (x, y) => this.isFree(x, y, { type: f.type }) && dist(x, y, p.x, p.y) >= 3);
+        const at = randomFloor(lv, this.rng, (x, y) => this.isFree(x, y, { type: f.type }) && this.umbralSolid(x, y) && dist(x, y, p.x, p.y) >= 3);
         if (!at) continue;
         const m = this.spawn(f.type, at.x, at.y, { asleep: false });
         m.hp = Math.max(1, Math.min(f.hp, f.maxHp ?? m.maxHp));
@@ -356,10 +357,34 @@ export const umbralMethods = {
   // ---------- for umbral rooms ----------
   // Called from an umbral room's populate: nobody starts the level inside it
   // (a sealed cache is sealed), and nothing starts on umbral ground.
+  // The level's ordinary loot that landed in here goes back out where anyone can
+  // reach it (the room's own stock is a bonus, not the level's share). Run it
+  // before the room stocks itself.
   umbralEvict(room) {
     const s = this.s, lv = this.level;
-    const inRoom = (x, y) => (x >= room.x && y >= room.y && x < room.x + room.w && y < room.y + room.h) || (room.door && room.door.x === x && room.door.y === y);
-    s.monsters = s.monsters.filter((m) => !(inRoom(m.x, m.y) || TILE[tileAt(lv, m.x, m.y)]?.umbral || tileAt(lv, m.x, m.y) === T.CHASM));
+    const inRoom = (x, y) => inUmbralRoom(room, x, y);
+    const odd = (x, y) => !!TILE[tileAt(lv, x, y)]?.umbral || tileAt(lv, x, y) === T.CHASM;
+    const solid = (x, y) => this.umbralSolid(x, y) && !this.trapAt(x, y);
+    const p = this.player;
+    for (const m of s.monsters.slice()) {
+      if (!inRoom(m.x, m.y) && !odd(m.x, m.y)) continue;
+      const at = randomFloor(lv, this.rng, (x, y) => solid(x, y) && !this.monsterAt(x, y) && dist(x, y, lv.start.x, lv.start.y) >= 8 && !(p.x === x && p.y === y));
+      if (at) { m.x = at.x; m.y = at.y; } else m.hp = 0;
+    }
+    s.monsters = s.monsters.filter((m) => m.hp > 0);
+    for (const it of s.items) {
+      if (!inRoom(it.x, it.y) && !odd(it.x, it.y)) continue;
+      const at = randomFloor(lv, this.rng, (x, y) => solid(x, y) && !this.itemsAt(x, y).length);
+      if (at) { it.x = at.x; it.y = at.y; }
+    }
+  },
+
+  // Ordinary ground anyone can reach: not umbral, not a chasm, not inside an umbral room.
+  umbralSolid(x, y) {
+    const lv = this.level, t = tileAt(lv, x, y);
+    if (TILE[t]?.umbral || t === T.CHASM) return false;
+    if ((lv.specials || []).some((r) => r.umbral && inUmbralRoom(r, x, y))) return false;
+    return this.walkableAt(x, y, { type: '' });
   },
 
   // ---------- the glowcap puzzle ----------
