@@ -888,5 +888,395 @@ test('a cold altar says so once', () => {
   assert.deepEqual(g.s.log.slice(n).map((l) => l.text), ['The altar is cold. It has nothing more to give.']);
 });
 
+// ---------- uniques, relics and the Warden's phases ----------
+const UNIQUES = reg.monsters.filter((d) => d.unique);
+const RELICS = reg.items.filter((d) => d.relic);
+const cheb2 = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+// Give the player an item and equip it if it is gear.
+function wear(g, type, extra = {}) {
+  const it = g.makeItem(type, extra);
+  g.player.inv.push(it);
+  const kind = g.idef(it).kind;
+  if (kind in g.player.equip) g.player.equip[kind] = it.id;
+  g.afterMove();
+  return it;
+}
+
+test('uniques: 4-6 of them, each with a band, a relic drop, an arrival message and an aura', () => {
+  assert.ok(UNIQUES.length >= 4 && UNIQUES.length <= 6, `${UNIQUES.length} uniques`);
+  for (const d of UNIQUES) {
+    assert.equal(d.freq, 0, `${d.id} never spawns by frequency`);
+    assert.ok(d.depth[0] >= 2 && d.depth[1] <= 14, `${d.id} band ${d.depth}`);
+    assert.ok(d.arrive && d.omen && d.aura, `${d.id} has arrive/omen/aura`);
+    assert.ok(reg.item[d.carries]?.relic, `${d.id} carries a relic`);
+  }
+  assert.ok(RELICS.length >= 5 && RELICS.length <= 8, `${RELICS.length} relics`);
+  assert.ok(RELICS.filter((d) => d.vault).length >= 2, 'some relics turn up in vaults');
+});
+
+test('uniques: each appears at most once a run, inside its band, and never again once slain', () => {
+  const seenAt = {};
+  for (let s = 0; s < 30; s++) {
+    const g = new Game(reg).newRun(`uniq-${s}`);
+    const count = {};
+    for (let depth = 2; depth < MAX_DEPTH; depth++) {
+      g.enterLevel(depth);
+      for (const m of g.s.monsters) {
+        const d = g.mdef(m);
+        if (!d.unique) continue;
+        count[m.type] = (count[m.type] || 0) + 1;
+        assert.ok(depth >= d.depth[0] && depth <= d.depth[1], `${m.type} at depth ${depth}`);
+        (seenAt[m.type] ||= new Set()).add(depth);
+        // Kill it: it must not come back even if we replay its band.
+        g.damage(m, m.hp, 'melee', g.player);
+      }
+    }
+    for (const d of UNIQUES) assert.ok((count[d.id] || 0) <= 1, `${d.id} spawned ${count[d.id]} times`);
+    assert.ok(Object.keys(count).length >= UNIQUES.length - 1, `most uniques turn up (${Object.keys(count)})`);
+    for (const d of UNIQUES) if (count[d.id]) assert.ok(g.legend().slain[d.id] != null, `${d.id} recorded as slain`);
+    for (let depth = 4; depth < MAX_DEPTH; depth++) { g.enterLevel(depth); assert.ok(!g.s.monsters.some((m) => g.mdef(m).unique), 'slain uniques stay dead'); }
+  }
+  // Spread over their bands, not always on the first depth.
+  for (const d of UNIQUES) assert.ok(seenAt[d.id]?.size >= 2, `${d.id} turns up on more than one depth of its band`);
+  // Deterministic: same seed, same uniques in the same places.
+  const place = (seed) => { const g = new Game(reg).newRun(seed); const out = []; for (let d = 2; d < MAX_DEPTH; d++) { g.enterLevel(d); for (const m of g.s.monsters) if (g.mdef(m).unique) out.push(`${d}:${m.type}@${m.x},${m.y}`); } return out.join(' '); };
+  assert.equal(place('uniq-det'), place('uniq-det'));
+});
+
+test('uniques: arrival message, proper names, unique trait, and their relic drops', () => {
+  const g = arena('uniq-arrive');
+  const p = g.player;
+  const m = g.spawn('grisk', p.x + 3, p.y, { asleep: true });
+  g.afterMove();
+  assert.ok(g.s.log.some((l) => l.text.startsWith('Grisk Lampjaw, chieftain')), 'arrival message');
+  assert.ok(g.fx.some((e) => e.t === 'unique'), 'arrival effect');
+  assert.ok(g.legend().seen.grisk);
+  assert.equal(g.name(m, true), 'Grisk Lampjaw');
+  const info = g.describeMonster(m);
+  assert.ok(info.unique && info.traits[0] === 'unique', 'marked unique for the UI');
+  // Seen again later: the ordinary "You see" line, not the arrival.
+  const n = g.s.log.length;
+  m.x = p.x + 30; g.afterMove(); g.s.turn += 20; m.x = p.x + 3; g.afterMove();
+  assert.ok(!g.s.log.slice(n).some((l) => l.text.startsWith('Grisk Lampjaw, chieftain')), 'arrival only once');
+  // Every unique drops its relic.
+  for (const d of UNIQUES) {
+    const u = g.spawn(d.id, p.x + 2, p.y + 2, {});
+    g.s.items = [];
+    g.damage(u, u.hp, 'melee', p);
+    assert.ok(g.s.items.some((it) => it.type === d.carries), `${d.id} drops ${d.carries}`);
+    assert.equal(g.legend().slain[d.id], g.s.depth);
+  }
+  assert.ok(g.summary().uniques.length >= UNIQUES.length);
+});
+
+test('uniques: Grisk rallies fleeing goblins; his death breaks them', () => {
+  const g = arena('grisk');
+  const p = g.player;
+  const grisk = g.spawn('grisk', p.x + 4, p.y, { hunting: true });
+  const gob = g.spawn('goblin', p.x + 2, p.y + 2, { hunting: true });
+  gob.hp = 1; // below its flee threshold
+  g.afterMove();
+  assert.equal(g.describeMonster(gob).state, 'fleeing');
+  for (let i = 0; i < 6 && !gob.status.rallied; i++) g.monsterTurn(grisk);
+  assert.ok(gob.status.rallied > 0, 'goblin rallied');
+  assert.equal(g.describeMonster(gob).state, 'rallied');
+  assert.ok(g.s.log.some((l) => /war-cry/.test(l.text)));
+  g.damage(grisk, grisk.hp, 'melee', p);
+  assert.ok(gob.status.afraid && !gob.status.rallied, 'warband loses its nerve');
+});
+
+test('uniques: Old Tollan\'s bell wakes the neighbourhood', () => {
+  const g = arena('tollan');
+  const p = g.player;
+  const t = g.spawn('tollan', p.x + 3, p.y, { hunting: true });
+  const sleepers = [g.spawn('rat', 22, 10, { asleep: true }), g.spawn('ogre', 46, 30, { asleep: true })];
+  const distant = g.spawn('rat', 5, 5, { asleep: true });
+  g.afterMove();
+  g.monsterTurn(t);
+  assert.ok(sleepers.every((m) => !m.asleep && m.hunting), 'everything wakes and hunts');
+  assert.ok(distant.asleep, 'but not the far corners');
+  assert.ok(g.fx.some((e) => e.t === 'toll'));
+  assert.equal(t.tolls, 1);
+  g.monsterTurn(t);
+  assert.equal(t.tolls, 1, 'not every turn');
+});
+
+test('uniques: Mother Wick steals oil, flees with it, and gives it back with interest', () => {
+  const g = arena('wick');
+  const p = g.player;
+  p.oil = 1000;
+  const w = g.spawn('motherwick', p.x + 1, p.y, { hunting: true });
+  g.afterMove();
+  let tries = 0;
+  while (!w.stolen && tries++ < 60) { p.hp = p.maxHp; g.attack(w, p); }
+  assert.ok(w.stolen > 0 && p.oil === 1000 - w.stolen, 'oil stolen');
+  const before = cheb2(w, p);
+  g.monsterTurn(w);
+  assert.ok(cheb2(w, p) >= before, 'she flees with it');
+  g.s.items = [];
+  g.damage(w, w.hp, 'melee', p);
+  const oil = g.s.items.find((it) => it.type === 'oil');
+  assert.ok(oil && oil.qty * 350 > w.stolen, 'oil back, and more');
+  assert.ok(g.s.items.some((it) => it.type === 'r_wick'));
+});
+
+test('uniques: Sir Hollowglass reflects bolts and fireballs, not beams', () => {
+  const g = arena('mirror');
+  const p = g.player;
+  p.maxHp = p.hp = 300;
+  const k = g.spawn('hollowglass', p.x + 4, p.y, { asleep: true });
+  const w = giveAllWands(g, 5);
+  g.identify('w_sparks'); g.identify('w_lightning');
+  const hp0 = p.hp;
+  assert.ok(g.zapWand(w.w_sparks.id, k.x, k.y));
+  assert.equal(k.hp, k.maxHp, 'the knight is untouched');
+  assert.ok(p.hp < hp0, 'the bolt comes back at you');
+  assert.ok(g.s.log.some((l) => /rebounds at you/.test(l.text)));
+  assert.equal(w.w_sparks.charges, 4, 'the charge is still spent');
+  assert.ok(g.zapWand(w.w_lightning.id, k.x, k.y));
+  assert.ok(k.hp < k.maxHp, 'lightning beams pass through his guard');
+  // An unknown slow wand reflected slows you, and identifies itself.
+  assert.ok(g.zapWand(w.w_slow.id, k.x, k.y));
+  assert.ok(p.status.slow && g.isKnown(w.w_slow));
+  // Death by your own reflected bolt names the knight.
+  p.hp = 1;
+  g.zapWand(w.w_sparks.id, k.x, k.y);
+  if (g.s.over) assert.equal(g.s.deathBy, 'Sir Hollowglass');
+});
+
+test('uniques: Velvetcap breeds spores that burst into poison', () => {
+  const g = arena('velvet');
+  const p = g.player;
+  g.level.lit.fill(0);
+  const v = g.spawn('velvetcap', p.x + 5, p.y, { hunting: true });
+  g.afterMove();
+  for (let i = 0; i < 30; i++) { p.hp = p.maxHp; g.s.turn++; g.monsterTurn(v); }
+  const spores = g.s.monsters.filter((m) => m.type === 'sporeling');
+  assert.ok(spores.length >= 1 && spores.length <= 4, `${spores.length} spores`);
+  assert.ok(g.level.lit.some((x) => x) && g.level.tiles.includes(T.FUNGUS), 'glowcaps and their light sprout around her');
+  const s = spores[0];
+  g.s.monsters = [s];
+  s.x = p.x + 1; s.y = p.y;
+  const items = g.s.items.length;
+  g.monsterTurn(s);
+  assert.ok(s.hp <= 0 && p.status.poison, 'it burst and poisoned you');
+  assert.equal(g.s.items.length, items, 'spores drop nothing');
+});
+
+test('relics: one of each per run; vaults sometimes hold one', () => {
+  let found = 0;
+  for (let s = 0; s < 40; s++) {
+    const g = new Game(reg).newRun(`vault-relic-${s}`);
+    const made = {};
+    for (let depth = 2; depth < MAX_DEPTH; depth++) {
+      g.enterLevel(depth);
+      for (const it of g.s.items) if (g.isRelic(it)) {
+        assert.ok(!made[it.type], `${it.type} made twice`);
+        made[it.type] = true;
+        if (g.idef(it).vault) found++;
+      }
+    }
+    assert.equal(g.rollRelic(5, (d) => made[d.id]), null, 'made relics are not rolled again');
+  }
+  assert.ok(found >= 5, `vault relics found: ${found}`);
+  const g = new Game(reg).newRun('relic-names');
+  const blade = g.makeItem('r_blade');
+  assert.equal(g.aName(blade), 'the Hungering Blade');
+  assert.equal(g.itemColour(blade), reg.item.r_blade.colour);
+});
+
+test('relics: Hungering Blade grows with kills, up to +5', () => {
+  const g = arena('blade');
+  const p = g.player;
+  const b = wear(g, 'r_blade');
+  const dmg0 = g.stats().dmgBonus;
+  for (let i = 0; i < 8; i++) { const m = g.spawn('rat', p.x + 2, p.y, {}); g.damage(m, 99, 'melee', p); }
+  assert.equal(b.ench, 1);
+  assert.equal(g.stats().dmgBonus, dmg0 + 1);
+  for (let i = 0; i < 60; i++) { const m = g.spawn('rat', p.x + 2, p.y, {}); g.damage(m, 99, 'melee', p); }
+  assert.equal(b.ench, 5, 'capped');
+  assert.equal(g.itemName(b), 'Hungering Blade +5');
+});
+
+test('relics: Drowned Bell scatters everything near, then hums', () => {
+  const g = arena('bell');
+  const p = g.player;
+  const bell = wear(g, 'r_bell');
+  const near = g.spawn('ogre', p.x + 2, p.y, { hunting: true });
+  const far = g.spawn('rat', p.x + 11, p.y, { asleep: true });
+  const close = g.spawn('rat', p.x - 1, p.y + 5, { asleep: true });
+  const boss = g.spawn('warden', p.x - 3, p.y, {});
+  assert.ok(g.useItem(bell.id));
+  assert.ok(near.status.afraid > 0 && !boss.status.afraid, 'near things flee, the Warden does not');
+  assert.ok(close.status.afraid && !close.asleep, 'sleepers nearby wake up scared');
+  assert.ok(far.asleep && !far.status.afraid, 'things further off are left alone');
+  assert.ok(p.inv.includes(bell), 'the bell is kept');
+  assert.equal(g.itemName(bell), 'Drowned Bell (humming)');
+  assert.equal(g.useItem(bell.id), false, 'no second ring while it hums');
+  g.s.turn += 200;
+  assert.equal(g.itemName(bell), 'Drowned Bell');
+});
+
+test('relics: wick, mirrorplate, wreath, lens, cloak and ember heart do their things', () => {
+  // Queen's Wick: brighter, and oil lasts longer.
+  let g = arena('wick2');
+  const l0 = g.stats().light;
+  wear(g, 'r_wick');
+  assert.equal(g.stats().light, l0 + 1);
+  let oil = g.player.oil;
+  for (let i = 0; i < 100; i++) g.wait();
+  assert.ok(oil - g.player.oil < 61 && oil - g.player.oil > 59, `burnt ${oil - g.player.oil}`);
+
+  // Mirrorplate: throws ranged attacks back.
+  g = arena('mplate');
+  let p = g.player;
+  wear(g, 'r_mirror');
+  const sl = g.spawn('slinger', p.x + 4, p.y, { hunting: true });
+  let back = 0;
+  for (let i = 0; i < 60; i++) { sl.hp = sl.maxHp; p.hp = p.maxHp; g.shoot(sl, p, g.mdef(sl).ranged); if (sl.hp < sl.maxHp) back++; }
+  assert.ok(back > 8 && back < 40, `deflected ${back}/60`);
+
+  // Wreath of Heartmoss: no poison, fast healing on moss-lit ground.
+  g = arena('wreath');
+  p = g.player;
+  wear(g, 'r_wreath');
+  assert.equal(g.addStatus(p, 'poison', 5), false);
+  assert.ok(!p.status.poison);
+  const onMoss = g.stats().regen;
+  g.level.lit[idx(g.level, p.x, p.y)] = 0;
+  assert.ok(Math.abs(onMoss - 3 * g.stats().regen) < 1e-9, 'triple regen on lit tiles');
+
+  // Ninefold Lens: see through closed doors within the lantern's light.
+  g = arena('lens');
+  p = g.player;
+  const lv = g.level;
+  lv.lit.fill(0);
+  for (let y = 1; y < lv.h - 1; y++) lv.tiles[idx(lv, p.x + 2, y)] = T.WALL;
+  lv.tiles[idx(lv, p.x + 2, p.y)] = T.DOOR;
+  g.afterMove();
+  assert.ok(!g.vis[idx(lv, p.x + 3, p.y)], 'a door blocks sight');
+  wear(g, 'r_lens');
+  assert.ok(g.vis[idx(lv, p.x + 3, p.y)], 'the lens sees past it');
+  g.toggleLantern();
+  assert.ok(!g.vis[idx(lv, p.x + 3, p.y)], 'only while the lantern is lit');
+
+  // Gloamcloak: unseen while shuttered, unless adjacent.
+  g = arena('cloak');
+  p = g.player;
+  g.level.lit.fill(0);
+  wear(g, 'r_cloak');
+  const ogre = g.spawn('ogre', p.x + 3, p.y, {});
+  g.toggleLantern();
+  assert.ok(g.stats().unseen);
+  g.monsterTurn(ogre);
+  assert.ok(!ogre.hunting, 'it does not notice you');
+  g.toggleLantern();
+  g.monsterTurn(ogre);
+  assert.ok(ogre.hunting, 'open the lantern and it does');
+
+  // Ember Heart: burnt oil heals you while hurt.
+  g = arena('ember');
+  p = g.player;
+  wear(g, 'r_ember');
+  p.hp = 5; p.bonus.regen = -10; // no ordinary healing
+  g.wait(); g.wait(); g.wait(); g.wait();
+  assert.equal(p.hp, 6, '1 health per 4 oil');
+  const w = g.spawn('wisp', p.x + 1, p.y, {});
+  const hp = p.hp, oil0 = p.oil;
+  for (let i = 0; i < 80 && p.oil === oil0; i++) { p.hp = hp; g.attack(w, p); }
+  assert.ok(p.oil < oil0 && p.hp > hp, 'a wisp\'s drink heals a little');
+});
+
+test('warden: three phases, darkness then chains, then dawn on victory', () => {
+  const g = new Game(reg).newRun('warden-phases');
+  g.enterLevel(MAX_DEPTH);
+  const lv = g.level, p = g.player;
+  const w = g.s.monsters.find((m) => m.type === 'warden');
+  assert.ok(lv.lit.some((v) => v), 'the hall starts lit');
+  g.damage(w, Math.ceil(w.maxHp * 0.35), 'melee', p);
+  assert.equal(w.phase, 1);
+  assert.ok(!lv.lit.some((v) => v), 'phase 2: the moss light goes out');
+  assert.ok(g.fx.some((e) => e.t === 'phase' && e.kind === 'darken'));
+  const shades = g.s.monsters.filter((m) => m.type === 'shade').length;
+  g.damage(w, Math.ceil(w.maxHp * 0.34), 'melee', p);
+  assert.equal(w.phase, 2);
+  assert.ok(w.lashing && g.s.monsters.filter((m) => m.type === 'shade').length > shades, 'phase 3: chains and shades');
+  assert.ok(g.fx.some((e) => e.t === 'phase' && e.kind === 'chains'));
+  // Phases never repeat.
+  g.damage(w, 1, 'melee', p);
+  assert.equal(w.phase, 2);
+  // Chain lashes from range bind you.
+  g.s.monsters = [w];
+  w.x = p.x + 4; w.y = p.y; lv.tiles[idx(lv, p.x + 1, p.y)] = T.FLOOR; lv.tiles[idx(lv, p.x + 2, p.y)] = T.FLOOR; lv.tiles[idx(lv, p.x + 3, p.y)] = T.FLOOR; lv.tiles[idx(lv, w.x, w.y)] = T.FLOOR;
+  g.afterMove();
+  let lashed = false;
+  for (let i = 0; i < 40 && !lashed; i++) { p.hp = p.maxHp; w.x = p.x + 4; w.y = p.y; g.monsterTurn(w); lashed = g.s.log.slice(-3).some((l) => /burning chain/.test(l.text)); }
+  assert.ok(lashed, 'chain lash');
+  // Kill it, lift the Dawnstone: light floods back.
+  g.fx.length = 0;
+  g.damage(w, w.hp, 'melee', p);
+  const stone = g.s.items.find((it) => it.type === 'dawnstone');
+  p.x = stone.x; p.y = stone.y;
+  g.autoPickup();
+  assert.ok(g.s.won && g.s.over);
+  assert.ok(g.fx.some((e) => e.t === 'dawn') && g.fx.some((e) => e.t === 'win'));
+  assert.ok(lv.lit[idx(lv, p.x, p.y)], 'the hall is lit again');
+});
+
+test('legends: save/load keeps uniques, phases and relic state, and continues identically', () => {
+  for (let s = 0; s < 4; s++) {
+    const g = new Game(reg).newRun(`legend-save-${s}`);
+    g.enterLevel([5, 7, 9, 12][s]);
+    for (const id of ['r_blade', 'r_bell', 'r_ember']) wear(g, id);
+    g.player.inv.find((it) => it.type === 'r_blade').fed = 4;
+    const at = g.freeNear(g.player.x, g.player.y, 6);
+    const w = g.spawn('warden', at.x, at.y, { asleep: true });
+    g.damage(w, Math.ceil(w.maxHp * 0.4), 'melee', g.player);
+    const r1 = new Rng(hashSeed(`legend-act-${s}`));
+    for (let i = 0; i < 200 && !g.s.over; i++) randomAction(g, r1);
+    const snap = JSON.stringify(g.toJSON());
+    const g2 = new Game(reg, JSON.parse(snap));
+    assert.equal(JSON.stringify(g2.toJSON()), snap);
+    assert.deepEqual(g2.legend(), g.legend());
+    const rA = new Rng(hashSeed(`legend-cont-${s}`)), rB = new Rng(hashSeed(`legend-cont-${s}`));
+    for (let i = 0; i < 400; i++) assert.deepEqual(randomAction(g, rA), randomAction(g2, rB), `step ${i}`);
+    assert.equal(JSON.stringify(g2.toJSON()), JSON.stringify(g.toJSON()), 'states diverged after load');
+  }
+  // An old save without legend state still loads and plays.
+  const g = new Game(reg).newRun('old-save');
+  const old = JSON.parse(JSON.stringify(g.toJSON()));
+  delete old.legend;
+  const g3 = new Game(reg, old);
+  const r = new Rng(1);
+  for (let i = 0; i < 100; i++) randomAction(g3, r);
+  assert.ok(g3.legend().made);
+});
+
+test('legends: a mod can add its own unique and relic', () => {
+  const mod = {
+    name: 'mod unique',
+    setup(api) {
+      api.addItem({ id: 'r_tooth', kind: 'charm', relic: true, name: 'Ratking Tooth', glyph: '=', colour: '#fff', dmgBonus: 3, depth: [1, 15], freq: 0, desc: 'Bitey.' });
+      api.addMonster({ id: 'ratking', name: 'the Rat King', glyph: 'R', colour: '#c4a484', hp: 20, atk: '1d6', acc: 60, dodge: 10, armour: 1, speed: 100, xp: 20,
+        depth: [2, 2], freq: 5, unique: true, arrive: 'The Rat King squeaks a challenge.', omen: 'Squeaking, everywhere.', carries: 'r_tooth',
+        escort: [{ id: 'rat', n: [2, 2] }] });
+    },
+  };
+  const r2 = buildRegistry(base, [mod]);
+  assert.equal(r2.monster.ratking.freq, 0, 'uniques never spawn by frequency');
+  const g = new Game(r2).newRun('ratking');
+  g.enterLevel(2);
+  const k = g.s.monsters.find((m) => m.type === 'ratking');
+  assert.ok(k, 'the mod unique is placed in its band');
+  assert.ok(g.s.log.some((l) => l.text === 'Squeaking, everywhere.'), 'omen on arrival');
+  assert.ok(g.s.monsters.filter((m) => m.type === 'rat' && cheb2(m, k) <= 3).length >= 2, 'with its escort');
+  g.damage(k, k.hp, 'melee', g.player);
+  const tooth = g.s.items.find((it) => it.type === 'r_tooth');
+  assert.ok(tooth);
+  g.player.x = tooth.x; g.player.y = tooth.y;
+  g.autoPickup();
+  assert.ok(g.legend().relics.r_tooth != null && g.s.log.some((l) => /^A relic: Ratking Tooth/.test(l.text)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

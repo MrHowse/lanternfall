@@ -28,6 +28,16 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
   good grenades.
 - **Phosphor moss** lights some rooms and caves; gloom shades are visible only
   in its light or right next to you.
+- **Uniques.** Five named monsters, one per depth band from 4 to 14, each with a
+  trick of its own: a goblin chieftain who rallies his warband, a drowned
+  bell-ringer whose toll wakes the whole level, a wisp queen who steals your oil
+  and runs, a mirror knight who sends wand bolts back, a fungal matron who sheds
+  bursting spores. Each appears at most once a run and carries a relic.
+- **Relics.** One-of-a-kind items that change how you play: a sword that grows
+  with every kill, a cloak that hides you while the lantern is shuttered, a lens
+  that shines through doors, and more. Some lie in treasure vaults.
+- **The Hollow Warden** fights in phases: it drinks the hall's moss light, then
+  tears its chains loose. Lift the Dawnstone and the light comes back.
 - **Sleeping monsters** take double damage from a first strike.
 - **Perks** on level-up: choose one of three.
 - **Starting kits** unlock from milestones across runs (depth reached, kills,

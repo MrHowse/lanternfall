@@ -144,6 +144,7 @@ export class Renderer {
         case 'spot': this.flashes.push({ x: e.x, y: e.y, r: 0.6, colour: '#ffb860', t0: now, dur: 600 }); break;
         case 'trap': this.flashes.push({ x: e.x, y: e.y, r: 1.5, colour: TRAP_FX[e.kind] || '#ff8a5a', t0: now, dur: 700 }); this.burst(e.x, e.y, TRAP_FX[e.kind] || '#ff8a5a', 18, now, 1.3); break;
         case 'boon': this.flashes.push({ x: e.x, y: e.y, r: 4, colour: '#ffe9a8', t0: now, dur: 1200 }); this.burst(e.x, e.y, '#ffb860', 24, now, 1.2); break;
+        default: this.legendFx(e, now);
       }
     }
     fx.length = 0;
@@ -260,6 +261,7 @@ export class Renderer {
       const col = hexRgb(g.itemColour(it));
       const px = X(it.x) + cs / 2, py = Y(it.y) + cs / 2;
       if (g.vis[i] && g.idef(it).kind === 'quest') this.glow(px, py, cs * 3, 'rgba(255,241,168,', 0.35 + 0.1 * Math.sin(now / 250));
+      else if (g.vis[i] && g.idef(it).relic) this.glow(px, py, cs * 1.8, `rgba(${hexRgb(g.itemColour(it))},`, 0.28 + 0.08 * Math.sin(now / 300));
       ctx.fillStyle = rgb(shade(col, L.map((v) => Math.max(v, g.vis[i] ? 0.55 : 0))));
       ctx.fillText(g.idef(it).glyph, px, py + 1);
     }
@@ -277,7 +279,7 @@ export class Renderer {
         ctx.lineWidth = 2;
         ctx.strokeRect(X(q.x) + 1.5, Y(q.y) + 1.5, cs - 3, cs - 3);
       }
-      if (d.boss) this.glow(px, py, cs * 2.4, 'rgba(255,90,122,', 0.3);
+      if (d.boss || d.unique) this.auraGlow(px, py, cs, d, now);
       ctx.fillStyle = 'rgba(0,0,0,.45)';
       ctx.fillText(glyph, px + 1.5, py + 2.5);
       ctx.fillStyle = m.status.afraid ? '#e0e0ff' : colour;
@@ -406,6 +408,8 @@ export class Renderer {
     }
     ctx.globalAlpha = 1;
 
+    this.drawLegendFx(X, Y, now);
+
     // Vignette (and a pulsing red edge when badly hurt). Full-screen gradients
     // are slow to fill on some machines, so each is drawn once per canvas size.
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -512,6 +516,97 @@ export class Renderer {
     }
     this.layer = { lv, vis, key, canvas, dyn };
     return this.layer;
+  }
+
+  // ---------- uniques, relics, boss phases, victory ----------
+  // Pulsing aura around the boss and the uniques (d.aura, else their colour).
+  auraGlow(px, py, cs, d, now) {
+    const c = hexRgb(d.aura || d.colour);
+    const pulse = this.reduced ? 0 : 0.06 * Math.sin(now / 320 + (d.boss ? 0 : 1.7));
+    this.glow(px, py, cs * (d.boss ? 2.4 : 1.9), `rgba(${c},`, (d.boss ? 0.3 : 0.26) + pulse);
+  }
+
+  // Events from src/legends.js and the unique monsters.
+  legendFx(e, now) {
+    this.screens ||= [];
+    this.rings ||= [];
+    const ring = (x, y, colour, maxR, dur, t0 = now, width = 3) => this.rings.push({ x, y, colour, maxR, dur, t0, width });
+    switch (e.t) {
+      case 'unique':
+        // First sight of a unique: a flare in its colour and its name over its head.
+        this.flashes.push({ x: e.x, y: e.y, r: 2.5, colour: e.colour, t0: now, dur: 1300 });
+        ring(e.x, e.y, e.colour, 4, 900);
+        this.floats.push({ x: e.x, y: e.y - 0.6, text: e.name, colour: e.colour, size: 0.75, t0: now + 150, dur: 2200 });
+        this.shake = Math.max(this.shake, 3);
+        break;
+      case 'phase':
+        if (e.kind === 'darken') {
+          // The moss light is drunk away: the screen drops to black and slowly lets the lantern back in.
+          this.screens.push({ colour: '0,0,0', peak: 0.92, t0: now, dur: 1800, mode: 'fade' });
+          ring(e.x, e.y, '#ff5a7a', 18, 900, now, 5);
+          this.shake = Math.max(this.shake, 7);
+        } else if (e.kind === 'chains') {
+          this.screens.push({ colour: '255,60,90', peak: 0.38, t0: now, dur: 1200, mode: 'fade' });
+          for (let k = 0; k < 3; k++) ring(e.x, e.y, '#ff5a7a', 6 + k * 3, 700, now + k * 120, 4);
+          this.burst(e.x, e.y, '#ff5a7a', 30, now, 2.2);
+          this.shake = Math.max(this.shake, 9);
+        } else {
+          this.flashes.push({ x: e.x, y: e.y, r: 3, colour: e.colour || '#ffffff', t0: now, dur: 900 });
+          this.shake = Math.max(this.shake, 4);
+        }
+        break;
+      case 'toll':
+        // A bell: slow rings rolling out across the level.
+        for (let k = 0; k < 3; k++) ring(e.x, e.y, e.colour || '#7fc8d8', 16, 1500, now + k * 260, 3);
+        this.shake = Math.max(this.shake, 4);
+        break;
+      case 'rally':
+        this.flashes.push({ x: e.x, y: e.y, r: 3, colour: e.colour || '#ffb347', t0: now, dur: 700 });
+        ring(e.x, e.y, e.colour || '#ffb347', 9, 700);
+        break;
+      case 'relic':
+        this.flashes.push({ x: e.x, y: e.y, r: 2.2, colour: e.colour || '#ffe9a8', t0: now, dur: 1200 });
+        this.burst(e.x, e.y, e.colour || '#ffe9a8', 24, now, 1.3);
+        ring(e.x, e.y, e.colour || '#ffe9a8', 3, 800);
+        break;
+      case 'mirror':
+        this.flashes.push({ x: e.x, y: e.y, r: 1, colour: '#e8f4ff', t0: now + 100, dur: 450 });
+        this.burst(e.x, e.y, '#e8f4ff', 12, now + 100, 1.1);
+        break;
+      case 'dawn':
+        // Victory: light floods the hall from the Dawnstone outwards.
+        this.screens.push({ colour: '255,241,168', peak: 0.6, t0: now, dur: 3200, mode: 'swell' });
+        for (let k = 0; k < 4; k++) ring(e.x, e.y, '#fff1a8', 34, 2400, now + k * 280, 6);
+        this.flashes.push({ x: e.x, y: e.y, r: 20, colour: '#fff1a8', t0: now, dur: 3000 });
+        this.burst(e.x, e.y, '#fff1a8', 60, now, 3);
+        this.burst(e.x, e.y, '#ffb860', 40, now + 300, 2.4);
+        break;
+    }
+  }
+
+  drawLegendFx(X, Y, now) {
+    const ctx = this.ctx, cs = this.zoom;
+    if (this.rings?.length) {
+      this.rings = this.rings.filter((r) => now - r.t0 < r.dur);
+      for (const r of this.rings) {
+        const t = (now - r.t0) / r.dur; if (t < 0) continue;
+        const c = hexRgb(r.colour);
+        ctx.strokeStyle = `rgba(${c},${0.7 * (1 - t)})`;
+        ctx.lineWidth = r.width * (1 - t * 0.6);
+        ctx.beginPath();
+        ctx.arc(X(r.x) + cs / 2, Y(r.y) + cs / 2, Math.max(1, cs * r.maxR * (this.reduced ? 1 : Math.sqrt(t))), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    if (this.screens?.length) {
+      this.screens = this.screens.filter((f) => now - f.t0 < f.dur);
+      for (const f of this.screens) {
+        const t = (now - f.t0) / f.dur; if (t < 0) continue;
+        const a = f.mode === 'swell' ? f.peak * Math.sin(Math.PI * Math.min(1, t * 1.4)) * (1 - t * 0.3) : f.peak * (1 - t) ** 1.5;
+        ctx.fillStyle = `rgba(${f.colour},${Math.max(0, a)})`;
+        ctx.fillRect(0, 0, this.W, this.H);
+      }
+    }
   }
 
   glow(x, y, r, rgbaPrefix, a) {

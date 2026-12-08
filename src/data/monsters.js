@@ -22,6 +22,31 @@
 //   summon: { id, chance, max }      calls allies
 //   boss, carries               special: the final guardian and what it drops
 //   desc                        flavour for the info panel
+//
+// Uniques and scripted behaviour (see MODDING.md, "Uniques"):
+//   unique: true                one of a kind: appears at most once a run, on one
+//                               depth of its `depth` band (freq is ignored)
+//   uniqueChance                chance it turns up at all in a run (default 1)
+//   arrive, omen                message on first sight / on entering its level
+//   aura                        colour of the glow drawn around it
+//   escort: [{ id, n: [min, max] }]  followers placed around it
+//   dies                        "<name> <dies>." replaces "dies" in the kill message
+//   traits: [text]              extra words for the info panel
+//   reflect                     wand bolts and fireballs bounce back at the zapper
+//   noLoot                      never drops a random item
+//   act(game, m, { dd, seesPlayer, inLos })   runs each turn it is awake; return
+//                               true if it used the turn (otherwise it acts normally)
+//   onHitPlayer(game, m, dmg)   after it hits you in melee
+//   onDeath(game, m, source)    when it dies
+//   phases: [{ at, msg, fx, colour, apply(game, m) }]   fire once each as its HP
+//                               falls to `at` (fraction of max HP), highest first
+import { T } from '../tiles.js';
+
+const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+const GOBLIN_KIN = ['goblin', 'slinger', 'hexer'];
+// The Hollow Warden's last-phase attack: burning chains that bind you.
+const CHAIN_LASH = { dmg: '2d6', range: 7, chance: 1, verb: 'whips a burning chain around', glyph: '§', colour: '#ff5a7a', status: 'slow', turns: 2 };
+
 export const MONSTERS = [
   { id: 'rat', name: 'cave rat', glyph: 'r', colour: '#c4a484', hp: 4, atk: '1d3', acc: 55, dodge: 15, armour: 0, speed: 110, xp: 1, depth: [1, 4], freq: 10,
     desc: 'A fat rat grown bold on whatever the city left behind.' },
@@ -68,9 +93,159 @@ export const MONSTERS = [
   { id: 'drake', name: 'gloom drake', glyph: 'D', colour: '#7fd3ff', hp: 60, atk: '2d9', acc: 70, dodge: 15, armour: 3, speed: 110, xp: 50, depth: [12, 15], freq: 2,
     ranged: { dmg: '3d5', range: 6, chance: 0.35, verb: 'breathes cold fire at', glyph: '≈', colour: '#7fd3ff' },
     desc: 'A young dragon of the deep dark. Its breath burns cold.' },
-  { id: 'warden', name: 'the Hollow Warden', glyph: '&', colour: '#ff5a7a', hp: 180, atk: '3d7', acc: 75, dodge: 15, armour: 4, speed: 100, xp: 200, depth: [99, 99], freq: 0, boss: true, sleep: 0,
+  { id: 'warden', name: 'the Hollow Warden', glyph: '&', colour: '#ff5a7a', aura: '#ff5a7a', hp: 180, atk: '3d7', acc: 75, dodge: 15, armour: 4, speed: 100, xp: 200, depth: [99, 99], freq: 0, boss: true, sleep: 0,
     summon: { id: 'shade', chance: 0.12, max: 3 },
     ranged: { dmg: '3d6', range: 7, chance: 0.3, verb: 'lashes a chain of light at', glyph: '✦', colour: '#ff5a7a' },
     carries: 'dawnstone',
+    phases: [
+      { at: 0.66, fx: 'darken', msg: 'The Hollow Warden drinks the moss-light out of the walls. The hall goes black. Only your lantern burns now.',
+        apply(g) { g.darkenLevel(); } },
+      { at: 0.33, fx: 'chains', msg: 'The Warden tears its chains from the floor and whips them burning through the dark! Shades pour out of the walls.',
+        apply(g, m) {
+          m.lashing = true;
+          for (let i = 0; i < 2 && g.reg.monster.shade; i++) {
+            const spot = g.freeNear(m.x, m.y, 3);
+            if (spot) { g.spawn('shade', spot.x, spot.y, { hunting: true }); g.fx.push({ t: 'summon', x: spot.x, y: spot.y }); }
+          }
+        } },
+    ],
+    // Last phase: lashes you with chains from range, binding (slowing) you.
+    act(g, m, c) {
+      if (!m.lashing || !c.seesPlayer || c.dd < 2 || c.dd > CHAIN_LASH.range || !g.rng.chance(0.45) || !g.clearShot(m, g.player)) return false;
+      g.shoot(m, g.player, CHAIN_LASH);
+      return true;
+    },
     desc: 'Keeper of the Dawnstone, the light that once hung over the city. It does not want to give it back.' },
+
+  // ---- uniques: one of each per run, in their depth band ----
+  { id: 'grisk', name: 'Grisk Lampjaw', glyph: 'g', colour: '#ff9a3a', aura: '#ffb347', hp: 38, atk: '1d10', acc: 70, dodge: 15, armour: 2, speed: 100, xp: 40, depth: [4, 6], freq: 0, unique: true, sleep: 0.5,
+    escort: [{ id: 'goblin', n: [3, 4] }, { id: 'slinger', n: [1, 2] }],
+    carries: 'r_blade', traits: ['rallies goblins'],
+    omen: 'Goblin drums thud somewhere on this level, slow and proud.',
+    arrive: 'Grisk Lampjaw, chieftain of the tunnel goblins, grins at you with teeth filed to points. A stolen lantern swings from his jaw-chain.',
+    dies: 'falls, and his warband loses its nerve',
+    desc: 'The biggest, meanest tunnel goblin, wearing a dead lamplighter’s lantern as a trophy. While he lives, his goblins do not run.',
+    // Rally: fleeing, frightened or sleeping goblins nearby turn back and fight.
+    act(g, m) {
+      if (!m.hunting || (m.rallyAt || 0) > g.s.turn) return false;
+      const kin = g.s.monsters.filter((o) => o !== m && o.hp > 0 && GOBLIN_KIN.includes(o.type) && cheb(o, m) <= 9 && !o.status.rallied
+        && (o.asleep || o.status.afraid || o.hp < o.maxHp * (g.mdef(o).flee || 0)));
+      if (!kin.length) return false;
+      for (const o of kin) {
+        delete o.status.afraid;
+        o.status.rallied = 20;
+        o.asleep = false; o.hunting = true; o.lost = 0; o.target = { x: g.player.x, y: g.player.y };
+        o.hp = Math.min(o.maxHp, o.hp + 3);
+      }
+      m.rallyAt = g.s.turn + 6;
+      if (g.canSee(m) || cheb(m, g.player) <= 12) g.msg('Grisk Lampjaw bellows a war-cry! His goblins turn back to the fight.', 'warn');
+      g.fx.push({ t: 'rally', x: m.x, y: m.y, colour: '#ffb347' });
+      return true;
+    },
+    onDeath(g, m) {
+      for (const o of g.s.monsters) {
+        if (o.hp <= 0 || !GOBLIN_KIN.includes(o.type) || cheb(o, m) > 10) continue;
+        delete o.status.rallied;
+        o.status.afraid = 15;
+      }
+    } },
+
+  { id: 'tollan', name: 'Old Tollan', glyph: 'Z', colour: '#7fc8d8', aura: '#5fb0d8', hp: 60, atk: '2d6', acc: 65, dodge: 5, armour: 2, speed: 75, xp: 55, depth: [6, 8], freq: 0, unique: true, sleep: 0,
+    carries: 'r_bell', traits: ['his bell wakes the neighbourhood'],
+    omen: 'Far off, under the water, a bell tolls once.',
+    arrive: 'Old Tollan, the drowned bell-ringer, wades out of the dark with a green bronze bell on his shoulder. He has rung it for a hundred years, and everything for streets around knows what it means.',
+    dies: 'sinks to his knees, and his bell rolls free with one last dull note',
+    desc: 'The city’s bell-ringer, drowned when the streets went under. When he sees you he rings, and everything nearby comes to see why.',
+    // Toll: wakes every monster on the level and sends them to you. Close by, it rattles your skull.
+    act(g, m, c) {
+      if (!c.seesPlayer || (m.tolls || 0) >= 2 || (m.tollAt || 0) > g.s.turn) return false;
+      m.tolls = (m.tolls || 0) + 1;
+      m.tollAt = g.s.turn + 30;
+      const woke = g.rouse(m.x, m.y, 16);
+      g.msg(`Old Tollan heaves his drowned bell. DOOONG.${woke ? ' Everything nearby stirs, and comes.' : ''}`, 'bad');
+      if (cheb(m, g.player) <= 2) { g.addStatus(g.player, 'confused', 3); g.msg('The toll rattles your skull.', 'bad'); }
+      g.fx.push({ t: 'toll', x: m.x, y: m.y, colour: '#7fc8d8' });
+      return true;
+    } },
+
+  { id: 'motherwick', name: 'Mother Wick', glyph: 'W', colour: '#ffe08a', aura: '#ffd27a', hp: 32, atk: '1d5', acc: 85, dodge: 40, armour: 0, speed: 140, xp: 50, depth: [8, 10], freq: 0, unique: true, sleep: 0.2, erratic: 0.1,
+    escort: [{ id: 'wisp', n: [2, 3] }],
+    carries: 'r_wick', traits: ['steals lantern oil'],
+    omen: 'Your flame leans sideways, as if something on this level is breathing it in.',
+    arrive: 'Mother Wick, queen of the lantern wisps, drifts towards you: a swollen ball of stolen flame wearing a crown of guttering candles. She is looking at your lantern.',
+    dies: 'bursts, and all the oil she stole splashes to the floor',
+    desc: 'She steals oil straight out of your lantern, then flees to hoard it. Kill her and you get it back, and more.',
+    onHitPlayer(g, m) {
+      const p = g.player;
+      const n = Math.min(Math.floor(p.oil), 150 + g.s.depth * 10);
+      if (n <= 0) return;
+      p.oil -= n;
+      m.stolen = (m.stolen || 0) + n;
+      m.sated = g.s.turn + 30;
+      g.msg(`Mother Wick snatches ${n} oil out of your lantern and flits away, cackling!`, 'bad');
+      g.fx.push({ t: 'drain', x: p.x, y: p.y });
+      g.interrupt = 'oil';
+    },
+    // With a belly full of your oil she runs, until she gets hungry again.
+    act(g, m, c) {
+      if (!m.stolen || (m.sated || 0) <= g.s.turn) return false;
+      if (c.dd <= 8 && g.stepAway(m)) return true;
+      if (c.dd > 8) { if (g.rng.chance(0.3)) g.randomStep(m); return true; }
+      return false; // cornered: she fights
+    },
+    onDeath(g, m) {
+      const qty = Math.ceil((m.stolen || 0) / 350) + 1;
+      g.s.items.push(g.makeItem('oil', { x: m.x, y: m.y, qty }));
+    } },
+
+  { id: 'hollowglass', name: 'Sir Hollowglass', glyph: 'K', colour: '#d8ecff', aura: '#bfe6ff', hp: 75, atk: '2d8', acc: 80, dodge: 10, armour: 6, speed: 100, xp: 80, depth: [10, 12], freq: 0, unique: true, sleep: 0.6, reflect: true,
+    carries: 'r_mirror',
+    omen: 'Your own light winks back at you from somewhere far down the halls.',
+    arrive: 'Sir Hollowglass, the mirror knight, turns to face you. Your lantern burns in every plate of his armour. Bolts and fireballs will only come back at you.',
+    dies: 'shatters into a thousand tiny lanterns, and goes dark',
+    desc: 'A knight in armour of polished mirror, still on patrol. Wand bolts and fireballs bounce off him and back at whoever sent them. Lightning, fire and steel still work.' },
+
+  { id: 'velvetcap', name: 'Velvetcap', glyph: 'F', colour: '#b6e36a', aura: '#9ae05a', hp: 90, atk: '2d6', acc: 70, dodge: 0, armour: 3, speed: 60, xp: 110, depth: [12, 14], freq: 0, unique: true, sleep: 0, regen: 1,
+    carries: 'r_wreath', traits: ['breeds spores'],
+    omen: 'A sweet, rotten warmth drifts up the stairs. Something on this level is growing.',
+    arrive: 'Velvetcap, the rot matron, heaves her bulk towards you. Glowcaps sprout wherever she has dragged herself, and her skirts are full of spores.',
+    dies: 'collapses into a heap of soft grey mould',
+    desc: 'A mushroom the size of a cart, and the mother of every glowcap in the deep. She sheds drifting spores that burst into poison when they touch you.',
+    // Sheds a spore every few turns, and glowcaps (with their light) sprout around her.
+    act(g, m, c) {
+      if (!m.hunting || !c.inLos || c.dd > 9 || (m.sporeAt || 0) > g.s.turn) return false;
+      const alive = g.s.monsters.filter((o) => o.type === 'sporeling' && o.hp > 0).length;
+      if (alive >= 4 || (m.spores || 0) >= 14) return false;
+      const spot = g.freeNear(m.x, m.y, 1);
+      if (!spot) return false;
+      g.spawn('sporeling', spot.x, spot.y, { hunting: true });
+      m.spores = (m.spores || 0) + 1;
+      m.sporeAt = g.s.turn + 3;
+      const lv = g.level;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const x = m.x + dx, y = m.y + dy;
+        if (x <= 0 || y <= 0 || x >= lv.w - 1 || y >= lv.h - 1) continue;
+        const i = y * lv.w + x;
+        if (lv.tiles[i] === T.FLOOR) lv.tiles[i] = T.FUNGUS;
+        lv.lit[i] = 1;
+      }
+      if (g.canSee(m)) g.msg('Velvetcap shudders, and a puffball drifts loose.', 'warn');
+      g.fx.push({ t: 'summon', x: spot.x, y: spot.y });
+      return true;
+    } },
+  { id: 'sporeling', name: 'drifting spore', glyph: 'o', colour: '#d4ee8a', hp: 4, atk: '1d2', acc: 60, dodge: 10, armour: 0, speed: 80, xp: 1, depth: [99, 99], freq: 0, sleep: 0, noLoot: true,
+    traits: ['bursts into poison'],
+    desc: 'A puffball the size of your head, drifting on the draught. It bursts when it touches something warm. Better to pop it from a distance.',
+    act(g, m, c) {
+      if (c.dd > 1) return false;
+      g.damage(m, m.hp, 'burst', null);
+      return true;
+    },
+    onDeath(g, m) {
+      g.splash(m.x, m.y, 1, (t) => {
+        if (t !== g.player) return;
+        g.damage(t, g.rng.int(1, 3), 'spores', null);
+        if (t.hp > 0 && g.addStatus(t, 'poison', 5)) g.msg('You choke on a cloud of spores!', 'bad');
+      }, '#c8e070');
+    } },
 ];

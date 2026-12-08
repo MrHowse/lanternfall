@@ -80,6 +80,7 @@ export class UI {
     this.actions = 0;
     this.bind();
     this.soundLabel();
+    this.installLegendUi();
     const loop = () => { this.r.frame(); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
@@ -484,6 +485,7 @@ export class UI {
   // ---------- after every action ----------
   after() {
     const g = this.game; if (!g) return;
+    this.legendHook();
     for (const e of g.fx) {
       if (e.t === 'dmg') this.sfx.play(e.player ? 'hurt' : e.crit ? 'crit' : 'hit');
       else if (e.t === 'miss') this.sfx.play('miss');
@@ -506,8 +508,8 @@ export class UI {
       this.recordRun();
       store.del(SAVE_KEY);
       if (this.auto) this.stopAuto();
-      // (Unless a new descent has been started in the meantime.)
-      setTimeout(() => { if (this.game === g) this.showGameOver(); }, 1300);
+      // (Unless a new descent has been started in the meantime.) A win gets time for the dawn.
+      setTimeout(() => { if (this.game === g) this.showGameOver(); }, g.s.won ? 2800 : 1300);
     } else if (!g.s.over) this.overShown = false;
     if (g.s.pendingPerks && !this.modalKey && !this.auto) this.showPerks();
     else if (g.s.pendingChoice && !g.s.over && !this.modalKey && !this.auto) this.showChoice();
@@ -909,5 +911,96 @@ export class UI {
     $('o-new').onclick = () => this.newRun();
     $('o-same').onclick = () => this.newRun(s.seed);
     $('o-title').onclick = () => this.showTitle();
+  }
+
+  // ---------- uniques and relics ----------
+  // Kept apart from the rest of the UI: a style sheet, an observer that marks
+  // unique monsters and relics wherever the panels list them, sounds for the
+  // legend effects, and a lifetime "Legends" table on the game-over screen.
+  installLegendUi() {
+    const style = document.createElement('style');
+    style.textContent = `
+      .row.relic .nm{color:#ffd98a}
+      .row.relic .nm::before{content:"\\2726 ";color:#ffb860}
+      .row.unique .nm{color:#ff9db0;font-weight:700}
+      .row.unique .nm::before{content:"\\2605 ";color:#ff9db0}
+      .inv .detail h3.relic{color:#ffd98a}
+      .inv .detail h3.relic::after{content:"relic";font:700 12px var(--glyph);color:#ffb860;border:1px solid #ffb86088;border-radius:4px;padding:0 5px;margin-left:8px;vertical-align:middle}
+      #tip.relic h4,#tip.relic h4 .g{color:#ffd98a;text-shadow:0 0 8px #ffb86066}
+      #tip.relic h4::after{content:" \\00b7 relic";color:#ffb860;font-size:13px}
+      #tip.unique h4{color:#ff9db0;text-shadow:0 0 8px #ff5a7a55}
+      #tip.unique h4::after{content:" \\00b7 unique";color:#ff9db0;font-size:13px}
+      .legends table td.n{white-space:nowrap}
+      .legends .no{color:var(--dim)}`;
+    document.head.appendChild(style);
+    const mo = new MutationObserver(() => this.markLegends());
+    for (const id of ['side', 'sheet', 'tip']) { const el = $(id); if (el) mo.observe(el, { childList: true, subtree: true }); }
+  }
+
+  markLegends() {
+    const g = this.game; if (!g || !g.s || !g.level) return;
+    const inv = g.player.inv;
+    const relic = (it) => !!it && g.isRelic(it);
+    for (const el of document.querySelectorAll('#side [data-item]')) el.classList.toggle('relic', relic(inv.find((it) => it.id === Number(el.dataset.item))));
+    for (const el of document.querySelectorAll('#sheet .inv .row[data-i]')) el.classList.toggle('relic', relic(inv[Number(el.dataset.i)]));
+    const sel = document.querySelector('#sheet .inv .row.sel'), h3 = document.querySelector('#sheet .inv .detail h3');
+    if (h3) h3.classList.toggle('relic', !!sel && relic(inv[Number(sel.dataset.i)]));
+    for (const el of document.querySelectorAll('#side [data-mon]')) {
+      const m = g.s.monsters.find((x) => x.id === Number(el.dataset.mon));
+      el.classList.toggle('unique', !!m && g.isUnique(m));
+    }
+    const tip = $('tip'), c = this.r.hover;
+    let kind = '';
+    if (!tip.hidden && c && inside(g.level, c.x, c.y) && !(c.x === g.player.x && c.y === g.player.y)) {
+      const m = g.monsterAt(c.x, c.y), vis = g.vis?.[idx(g.level, c.x, c.y)];
+      if (m && !m.disguised && g.canSee(m)) kind = g.isUnique(m) ? 'unique' : '';
+      else if (g.itemsAt(c.x, c.y).some((it) => (vis || it.seen) && g.isRelic(it))) kind = 'relic';
+    }
+    tip.classList.toggle('unique', kind === 'unique');
+    tip.classList.toggle('relic', kind === 'relic');
+    if (g.s.over && $('o-new') && !$('sheet').querySelector('.legends')) this.addLegendsTable();
+  }
+
+  // Called at the start of every after(): sounds for legend effects, and the
+  // lifetime record once a run ends.
+  legendHook() {
+    const g = this.game, sfx = this.sfx;
+    if (sfx.on && g.fx.some((e) => ['unique', 'phase', 'toll', 'relic', 'dawn'].includes(e.t))) {
+      sfx.ensure();
+      if (sfx.ctx) {
+        for (const e of g.fx) {
+          if (e.t === 'unique') { sfx.tone(196, 98, 0.7, 'sawtooth', 0.05); sfx.tone(147, 73, 0.9, 'triangle', 0.05, 0.15); }
+          else if (e.t === 'phase') sfx.tone(110, 40, 1.4, 'sawtooth', 0.09);
+          else if (e.t === 'toll') [0, 0.5].forEach((d) => { sfx.tone(262, 255, 1.6, 'sine', 0.08, d); sfx.tone(523, 510, 1.2, 'sine', 0.03, d); });
+          else if (e.t === 'relic') [784, 988, 1175, 1568].forEach((f, i) => sfx.tone(f, f, 0.3, 'sine', 0.04, i * 0.07));
+          else if (e.t === 'dawn') [262, 330, 392, 523].forEach((f, i) => sfx.tone(f, f * 1.01, 2.2, 'sine', 0.04, i * 0.25));
+        }
+      }
+    }
+    if (g.s.over && this.legendRecorded !== g) {
+      this.legendRecorded = g;
+      const L = g.legend(), rec = (this.meta.legends ||= { met: {}, slain: {}, relics: {} });
+      for (const [k, ids] of [['met', L.seen], ['slain', L.slain], ['relics', L.relics]]) for (const id of Object.keys(ids)) rec[k][id] = (rec[k][id] || 0) + 1;
+      store.set(META_KEY, this.meta);
+    }
+  }
+
+  // The game-over screen: which uniques and relics this run met, and over all runs.
+  addLegendsTable() {
+    const g = this.game, L = g.legend(), rec = this.meta.legends || { met: {}, slain: {}, relics: {} };
+    const uniques = this.reg.monsters.filter((d) => d.unique), relics = this.reg.items.filter((d) => d.relic);
+    if (!uniques.length && !relics.length) return;
+    const no = '<span class="no">-</span>';
+    const urows = uniques.map((d) => `<tr><td><span style="color:${d.colour}">${esc(d.glyph)}</span> ${L.seen[d.id] || rec.met[d.id] ? esc(d.name) : '<span class="no">???</span>'}</td>
+      <td class="n">${L.slain[d.id] != null ? 'slain' : L.seen[d.id] ? 'met' : no}</td><td class="n">${rec.slain[d.id] || 0} / ${rec.met[d.id] || 0}</td></tr>`).join('');
+    const rrows = relics.map((d) => `<tr><td><span style="color:${d.colour}">${esc(d.glyph)}</span> ${rec.relics[d.id] ? esc(d.name) : '<span class="no">???</span>'}</td>
+      <td class="n">${L.relics[d.id] != null ? 'found' : no}</td><td class="n">${rec.relics[d.id] || 0}</td></tr>`).join('');
+    const el = document.createElement('div');
+    el.className = 'legends';
+    el.innerHTML = `<div class="cols">
+      <table><thead><tr><th>Uniques</th><th>This run</th><th>Slain / met, ever</th></tr></thead><tbody>${urows}</tbody></table>
+      <table><thead><tr><th>Relics</th><th>This run</th><th>Found, ever</th></tr></thead><tbody>${rrows}</tbody></table></div>`;
+    const btns = $('sheet').querySelector('.btns');
+    if (btns) btns.before(el); else $('sheet').appendChild(el);
   }
 }

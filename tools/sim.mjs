@@ -34,8 +34,9 @@ const avgDice = (d) => {
 };
 
 const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'nimble', 'crit', 'lamp', 'blood', 'alch', 'fury', 'quiet'];
-const CHARM_PRIORITY = ['ring_might', 'ring_regen', 'ring_ward', 'ring_shadow', 'lucky_coin', 'ring_light'];
-const DANGEROUS = new Set(['ogre', 'knight', 'golem', 'drake', 'warden', 'shambler', 'mimic', 'adder', 'priest', 'shade']);
+// Relic charms first: the bot plays with its lantern open, so the oil ones pay every turn.
+const CHARM_PRIORITY = ['r_wreath', 'r_ember', 'r_wick', 'ring_might', 'ring_regen', 'ring_ward', 'r_lens', 'ring_shadow', 'lucky_coin', 'ring_light'];
+const DANGEROUS = new Set(['ogre', 'knight', 'golem', 'drake', 'warden', 'shambler', 'mimic', 'adder', 'priest', 'shade', 'grisk', 'tollan', 'hollowglass', 'velvetcap']);
 
 // ---------------------------------------------------------------------------
 export class Bot {
@@ -154,6 +155,7 @@ export class Bot {
         const worst = adjacent.slice().sort((a, b) => this.danger(b.m) - this.danger(a.m))[0].m;
         if (!g.mdef(worst).boss && this.zapWith('w_tele', worst)) { this.notes.banished++; return true; }
       }
+      if (adjacent.length && adjacent.some(({ m }) => !g.mdef(m).boss) && this.ringBell()) return true;
       const tele = this.knownInv('s_teleport');
       if (tele && adjacent.length) { this.log('teleport'); this.notes.fled++; return g.useItem(tele.id); }
       const fear = this.knownInv('s_fear');
@@ -167,7 +169,8 @@ export class Bot {
       if (unks && adjacent.length) { this.notes.readUnknown++; return g.useItem(unks.id); }
     }
 
-    // Big fights: buffs and area attacks.
+    // Big fights: buffs and area attacks. The bell scatters a crowd.
+    if ((totalDanger > 350 || adjacent.length >= 3) && hpFrac < 0.7 && this.ringBell()) return true;
     if (totalDanger > 250 || threats.length >= 3) {
       const storm = this.knownInv('s_lightning');
       if (storm && threats.length >= 2) return g.useItem(storm.id);
@@ -200,6 +203,15 @@ export class Bot {
       if (path && g.stepAlong(path)) return true;
     }
     return this.explore(true);
+  }
+
+  // The Drowned Bell (a relic): everything near flees. Returns true if rung.
+  ringBell() {
+    const g = this.g, bell = this.inv('r_bell');
+    if (!bell || (bell.ready || 0) > g.s.turn) return false;
+    this.notes.bells = (this.notes.bells || 0) + 1;
+    this.log('ring bell');
+    return g.useItem(bell.id);
   }
 
   throwAt(m, totalDanger) {
@@ -244,6 +256,7 @@ export class Bot {
     const it = this.g.player.inv.find((x) => x.type === type && g.isKnown(x) && x.charges > 0);
     if (!it) return false;
     const d = g.idef(it);
+    if (g.mdef(m).reflect && ['bolt', 'ball'].includes(d.shape || 'bolt')) return false;
     if (!this.zapReaches(d.shape || 'bolt', m, d.radius ?? 1)) return false;
     this.notes.zapped++;
     this.log('zap', type, 'at', m.type);
@@ -268,7 +281,7 @@ export class Bot {
       if (big && m.hp > 15 && !m.status.confused && !md.boss && d >= 2 && this.zapWith('w_confuse', m)) return true;
       if (m.hp >= 6 && (big || dz > 40) && this.zapWith('w_sparks', m)) return true;
       // Unknown wand: try it on something worth hitting, from a safe distance.
-      if (big && d >= 2) {
+      if (big && d >= 2 && !md.reflect) {
         const unk = wands.find((it) => !g.isKnown(it));
         if (unk && this.zapReaches('bolt', m)) { this.notes.zapped++; this.log('zap unknown at', m.type); return g.zapWand(unk.id, m.x, m.y); }
       }
@@ -281,8 +294,9 @@ export class Bot {
     const g = this.g, p = g.player;
     const inv = p.inv;
     // Equipment upgrades.
-    const wScore = (it) => { const d = g.idef(it); return (0.8 + ((d.acc || 0) + 3 * (it.ench || 0)) / 100) * (avgDice(d.dmg) + (it.ench || 0) + p.bonus.dmg); };
-    const aScore = (it) => { const d = g.idef(it); return d.ac + (it.ench || 0) + (d.dodge || 0) / 8; };
+    // A growing relic blade is worth keeping while it still has room to grow.
+    const wScore = (it) => { const d = g.idef(it); return (0.8 + ((d.acc || 0) + 3 * (it.ench || 0)) / 100) * (avgDice(d.dmg) + (it.ench || 0) + p.bonus.dmg) + (d.onKill && (it.grown || 0) < 5 ? 1.5 : 0); };
+    const aScore = (it) => { const d = g.idef(it); return d.ac + (it.ench || 0) + (d.dodge || 0) / 8 + (d.deflect || 0) * 4 + (d.shroud ? 0.6 : 0); };
     for (const [kind, score] of [['weapon', wScore], ['armour', aScore]]) {
       const cur = g.equipped(kind);
       let best = cur, bs = cur ? score(cur) : -1;
@@ -345,6 +359,8 @@ export class Bot {
     const stairsKnown = lv.stairs && lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)];
     if (!(lowOil && stairsKnown)) {
       let r = inFight ? 'fight' : g.exploreStep();
+      // The only way on is over a known trap: the engine warned us; step on it.
+      if (r === 'blocked' && g.s.trapWarn != null) r = g.exploreStep();
       if (r === null) { this.lastReason = 'explore'; return true; }
       if (r === 'blocked' || r === 'fight' || r === 'Not with enemies in sight.') {
         // Explore by hand, treating visible monsters as passable (we will fight what we bump into).
@@ -498,6 +514,7 @@ export function playRun(reg, seed, opts = {}) {
     seed, won: g.s.won, over: g.s.over, depth: g.s.depth, level: g.player.level, turn: g.s.turn,
     deathBy: g.s.deathBy, stuck: stuck && { ...stuck, depth: g.s.depth, x: g.player.x, y: g.player.y }, error,
     oilOut: oilOutEver, oilOutTurns: bot.notes.oilOutTurns, notes: bot.notes, depthTurns, score: sum.score, kills: sum.kills,
+    legend: g.s.legend ? JSON.parse(JSON.stringify(g.s.legend)) : null,
     hp: g.player.hp, maxHp: g.player.maxHp,
   };
 }
@@ -534,6 +551,18 @@ export function report(results) {
   const tpd = {};
   for (const r of results) for (const [d, t] of Object.entries(r.depthTurns)) (tpd[d] ||= []).push(t);
   out.push('Median turns per depth: ' + Object.entries(tpd).sort((a, b) => a[0] - b[0]).map(([d, a]) => `${d}:${median(a)}`).join(' '));
+  // Uniques and relics: how often each turns up, is met, is killed; relics found.
+  const uq = {}, rel = {};
+  for (const r of results) {
+    const L = r.legend || { spawned: {}, seen: {}, slain: {}, relics: {}, made: {} };
+    for (const id of Object.keys(L.spawned)) (uq[id] ||= { placed: 0, met: 0, slain: 0, killedYou: 0 }).placed++;
+    for (const id of Object.keys(L.seen)) uq[id].met++;
+    for (const id of Object.keys(L.slain)) uq[id].slain++;
+    for (const id of Object.keys(L.made)) (rel[id] ||= { made: 0, found: 0 }).made++;
+    for (const id of Object.keys(L.relics)) (rel[id] ||= { made: 0, found: 0 }).found++;
+  }
+  out.push('Uniques (placed/met/slain): ' + Object.entries(uq).map(([k, v]) => `${k} ${v.placed}/${v.met}/${v.slain}`).join(', '));
+  out.push('Relics (made/found): ' + Object.entries(rel).map(([k, v]) => `${k} ${v.made}/${v.found}`).join(', '));
   const sumNotes = {};
   for (const r of results) for (const [k, v] of Object.entries(r.notes)) sumNotes[k] = (sumNotes[k] || 0) + v;
   out.push('Bot totals: ' + Object.entries(sumNotes).map(([k, v]) => `${k}=${v}`).join(' '));
