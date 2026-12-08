@@ -10,6 +10,7 @@
 import { T, TILE } from './tiles.js';
 import { idx, inside, tileAt, distanceMap } from './mapgen.js';
 import { NOISE } from './lantern.js';
+import { line } from './fov.js';
 import { seatApseStairs } from './gen/nave.js';
 
 export const WATER = {
@@ -17,7 +18,7 @@ export const WATER = {
   spoil: 0.1, // chance a flask of oil slips away, each canal step
   float: 3, // turns a dropped or thrown oil flask bobs before it sinks
   splash: NOISE.water, // how far your splash carries when you go in
-  lurkers: [1, 2], // swimmers already in the water on a new canal level
+  lurkers: [0, 1], // swimmers already in the water on a new canal level
   lurkFar: 12, // and at least this far (walking) from where you arrive
 };
 
@@ -235,6 +236,21 @@ export const waterwaysMethods = {
     if (!best) return false;
     this.moveMonster(m, best[0], best[1]);
     return true;
+  },
+  // 'monsterAct': glass stops a shot as surely as a wall. Something with a ranged
+  // attack that only has you through glass comes round to find a clear line instead.
+  glassHold(done, m, info) {
+    if (done || !info.seesPlayer || info.dd <= 1) return done;
+    const d = this.mdef(m), p = this.player;
+    if (!d.ranged || info.dd > d.ranged.range || !this.behindGlass(m.x, m.y, p.x, p.y)) return false;
+    if (m.hunting) this.stepToward(m);
+    return true;
+  },
+  // Does the straight line from (ax, ay) to (bx, by) pass through glass?
+  behindGlass(ax, ay, bx, by) {
+    const lv = this.level;
+    for (const [x, y] of line(ax, ay, bx, by)) if (lv.tiles[idx(lv, x, y)] === T.GLASS) return true;
+    return false;
   },
   // Distances to you over dry land (bridges, quays, floors), for non-swimmers. Cached for the turn.
   dryMap() {

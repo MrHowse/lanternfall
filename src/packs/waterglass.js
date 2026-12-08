@@ -18,6 +18,8 @@ export default {
     api.filter('oilBurn', (g, n) => g.waterOilBurn(n));
     // Land-bound hunters go round by the bridges.
     api.filter('monsterAct', (g, done, m, info) => g.waterHunt(done, m, info));
+    // Glass stops shots: archers and casters come round instead.
+    api.filter('monsterAct', (g, done, m, info) => g.glassHold(done, m, info));
     api.on('moved', (g, who, fx, fy) => g.waterMoved(who, fx, fy));
     api.on('turn', (g) => g.waterTurn());
     api.on('levelStart', (g, info) => g.waterLevelStart(info));

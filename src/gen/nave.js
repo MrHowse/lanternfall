@@ -21,6 +21,7 @@ export const NAVE = {
   chapels: [2, 3], // per half (so 4-6 in all)
   chapelW: [4, 7], chapelH: [3, 5],
   transept: 0.6, // chance of a crossing through the middle
+  screen: 0.75, // chance of a choir screen across the nave (one each side)
   altar: 0.5, // chance one chapel still has its altar
   shaftEvery: 8, shaftR: 2, // dawn shafts down the nave
   tries: 20,
@@ -65,6 +66,13 @@ function attempt(rng, depth, ctx) {
   // Pillars down both sides of the nave, one in from the glass.
   const every = rng.int(N.pillarEvery[0], N.pillarEvery[1]);
   for (let x = x0 + 2; x < half - 1; x += every) { put(x, n0 + 1, T.PILLAR); put(x, n1 - 1, T.PILLAR); }
+  // A choir screen across the nave: stone, with a door in the middle and a
+  // squeeze past each end. It breaks the long view down the nave.
+  if (rng.chance(N.screen)) {
+    const sx = rng.int(x0 + 12, half - 8);
+    for (let y = n0 + 1; y <= n1 - 1; y++) put(sx, y, T.WALL);
+    put(sx, C, T.DOOR);
+  }
   // The transept: a crossing straight through the middle, into two arms.
   const transept = rng.chance(N.transept);
   const tw = rng.int(2, 3); // half-width, so the crossing is 4-6 wide across both halves
