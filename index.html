@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lanternfall</title>
-<meta name="claude:search" content="Lanternfall is a browser roguelike dungeon crawler: descend fifteen depths beneath a buried city with only a lantern, fighting monsters drawn as coloured letters on a dark, softly lit grid. Turn-based, with click-to-move, auto-explore, hover info, unidentified potions and scrolls, and permadeath. Similar to classic roguelikes like Moria or Angband, with a modern interface.">
+<meta name="claude:search" content="Lanternfall is a browser roguelike dungeon crawler: descend fifteen depths beneath a buried city with only a lantern, fighting monsters drawn as coloured letters on a dark, softly lit grid. A lamplit town at the top with shops and a stash. Turn-based, with click-to-move, auto-explore, hover info, unidentified potions and scrolls, and permadeath. Similar to classic roguelikes like Moria or Angband, with a modern interface.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=IM+Fell+English+SC&family=JetBrains+Mono:wght@500;800&display=swap" rel="stylesheet">
@@ -31,7 +31,8 @@
     <div id="actions">
       <button data-act="explore"><kbd>x</kbd> Explore</button>
       <button data-act="rest"><kbd>r</kbd> Rest</button>
-      <button data-act="stairs"><kbd>&gt;</kbd> Stairs</button>
+      <button data-act="stairs" title="Go down the stairs, or walk to them (>)"><kbd>&gt;</kbd> Down</button>
+      <button data-act="upstairs" title="Go up the stairs, or walk to them (<)"><kbd>&lt;</kbd> Up</button>
       <button data-act="lantern"><kbd>f</kbd> <span id="lantern-label">Shutter lantern</span></button>
       <button data-act="throw"><kbd>t</kbd> Throw</button>
       <button data-act="zap"><kbd>z</kbd> Zap</button>

@@ -1,7 +1,8 @@
 # Modding Lanternfall
 
 Everything in the game (monsters, uniques, items, relics, perks, ancestries, callings, special
-rooms, level themes and shrine gifts) is plain data in `src/data/`.
+rooms, level themes, shrine gifts and the shops of Emberwell) is plain data in `src/data/`.
+
 You can change the game in two ways:
 
 1. **Edit the data files directly.** Quickest for tuning numbers.
@@ -42,6 +43,8 @@ If a mod throws an error, the game skips it and logs the error to the browser co
 | `api.addRoom(def)` | Add a special room (or replace one with the same `id`). See Special rooms. |
 | `api.addTheme(def)` | Add a level theme. See Level themes. |
 | `api.addBoon(def)` | Add a gift that shrine altars can offer. See Shrine gifts. |
+| `api.addShop(def)` | Add a shop to Emberwell (or replace one with the same `id`). See Town and shops. |
+| `api.addStock(shopId, itemId, qty)` | Keep an item always on a shop's shelves. |
 | `api.on(event, fn)` | Run `fn(game, ...)` when something happens (see Events). |
 | `api.T`, `api.TILE` | Terrain codes and info, for mods that change the map. |
 
@@ -120,6 +123,7 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 | `onHit: { status, turns, chance }` | Statuses: `poison`, `burning`, `confused`, `haste`, `slow`. |
 | `ranged.status`, `ranged.turns` | A status the ranged attack puts on you when it hits (the goblin hexer's slowing hex). |
 | `drops: { items: [ids], chance }` | May drop one of these items when it dies (wands get random charges). |
+| `townsfolk` | Lives in Emberwell: wanders the town, never fights, swaps places with you. (Give it `depth: [0, 0], freq: 0`.) |
 | `drainOil`, `splits`, `regen`, `shadow`, `mimic`, `summon` | Special powers. |
 | `reflect` | Wand bolts and fireballs bounce off it and back at the zapper (see Uniques). |
 | `noLoot` | Never drops a random item when it dies. |
@@ -130,6 +134,10 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 Kinds: `weapon` (`dmg`, `acc`), `armour` (`ac`, `dodge`), `charm` (`dmgBonus`, `ac`, `dodge`,
 `light`, `regen`, `stealth`), `potion`, `scroll`, `wand` (see Wands below), `oil`, `gold`,
 `tool` (a kept, usable thing such as the Drowned Bell; see Relics).
+
+Every item has a `value` in gold. Shops charge about that and pay 30-35% of it (see Town and
+shops); a plus raises it, a minus halves it, a wand is worth more with charges left. Items
+without one get a default from their kind, stats and depth.
 
 Any item that can be worn (weapon, armour or charm) may also carry `light`, `stealth`,
 `dmgBonus`, `regen` (a multiplier) and `oilSave` (fraction of lantern oil saved, total
@@ -214,7 +222,10 @@ which the UI uses for its targeting preview. `game.zapWand(itemId, x, y)` zaps f
 | Event | Arguments after `game` |
 |---|---|
 | `newRun` | |
-| `levelStart` | (the new level is `game.level`, depth is `game.s.depth`) |
+| `levelStart` | `{ revisit, from, arrive }`: the level is `game.level`, depth is `game.s.depth` (0 is the town). `revisit` is true when you come back to a kept level; `arrive` is `'down'`, `'up'`, `'fell'` or `'recall'`. |
+| `enterTown` | `{ from }` (the depth you came from, or null at the start of a run) |
+| `buy`, `sell` | `item, price, shopId` |
+| `service` | `service, cost, shopId` |
 | `turn` | (once per player turn) |
 | `kill` | `monster, source` |
 | `pickup` | `item` |
@@ -222,6 +233,47 @@ which the UI uses for its targeting preview. `game.zapWand(itemId, x, y)` zaps f
 | `boon` | `boon` (the shrine gift just chosen) |
 | `relic` | `item` (a relic picked up for the first time) |
 | `death`, `win` | |
+
+## Town and shops
+
+A run starts in **Emberwell**, the town at depth 0. It is lit everywhere, nothing hostile
+lives there, and its shops are in `SHOPS` in `src/data/shops.js`. Every depth below has stairs
+up (`<`, at `game.level.start`) as well as down; levels you leave are kept as they were
+(`game.s.levels[depth]`, packed small) and a few new wanderers move in while you are away.
+A scroll of recall (`game.startRecall()`) takes you home after 15-25 turns, or from town back
+down to your deepest depth.
+
+```js
+api.addShop({
+  id: 'tinker', name: 'The Tinker', keeper: 'Bram Coil', glyph: '&', colour: '#9cf',
+  greet: 'Bram looks up from a tray of springs.',
+  sells: (d) => d.kind === 'wand',     // what it stocks, and buys back
+  stock: 3,                            // random items on its shelves (restocked after each trip down)
+  always: [{ id: 'oil', qty: 4 }],     // always in stock
+  buyRate: 0.5,                        // pays you half an item's value (default 0.4)
+  markup: 1.2,                         // charges 20% over value (default 1)
+  services: [{
+    id: 'charge', name: 'Recharge your wands', desc: 'Bram fiddles with them.',
+    cost: (g) => (g.player.inv.some((it) => g.idef(it).kind === 'wand') ? 90 : null), // null: not on offer now
+    apply: (g) => { g.rechargeWands(); return 'Your wands hum.'; },                   // returns a message
+  }],
+});
+api.editItem('w_sparks', { shop: 'tinker', shopQty: 1 }); // an item can ask to be stocked, too
+```
+
+| Field | Meaning |
+|---|---|
+| `plot` | Which of the town's eight building plots it takes (0-7). The six base shops use 0-5; a new shop takes the first free plot. Shops beyond eight don't appear. |
+| `pool(def)` | Narrows the random stock further than `sells`. |
+| `buysAll` | Buys anything (the Salvage Exchange). |
+| `stash: true` | Your lodging: a chest instead of a counter. |
+
+The shop the player stands in is `game.s.shop`; the UI opens it. Handy methods:
+`game.itemValue(it)`, `game.buyPrice(it, shopId)`, `game.sellPrice(it, shopId)`,
+`game.shopStock(shopId)` (the item list, which you may change), `game.buy(shopId, stockId)`,
+`game.sell(shopId, invId)`, `game.service(shopId, serviceId)`, `game.stash()`,
+`game.restockShop(def)`. Spendable gold is `game.player.gold`; `game.s.stats.gold` counts all
+gold found (the score).
 
 ## Uniques
 
@@ -429,7 +481,8 @@ creature within `r` that the blast can reach: walls and closed doors shield whoe
 `game.spawnIn(room, type, opts)`, `game.placeIn(room, type, extra)`, `game.rollLoot(depth, filter)`
 (see Special rooms), `game.trapAt(x, y)`, `game.rouse(x, y, r)`, `game.rollRelic(depth, filter)`,
 `game.darkenLevel()`, `game.dawn()` (see Uniques, Boss phases and Relics),
-`game.player`, `game.level`, `game.rng` (always use this for randomness so seeds replay).
+`game.player`, `game.level`, `game.rng` (always use this for randomness so seeds replay),
+`game.enterLevel(depth, { arrive })`, `game.ascend()`, `game.descend()`.
 
 ## Testing your mod
 

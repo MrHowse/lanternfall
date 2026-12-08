@@ -1,6 +1,7 @@
 // Browser UI: input, panels, modals, saving, sound. Talks to the Game through
 // its public commands and redraws after every one.
-import { Game, MAX_DEPTH, INV_MAX, xpNeed, ATTRS, ATTR_NAMES, ATTR_BASE, ATTR_MAX, attrCost, buildCost, attrPool, recommendedAttr, validateBuild, attrEffects, applyAncestry, NAMES } from './game.js';
+import { Game, MAX_DEPTH, INV_MAX, SAVE_VERSION, xpNeed, ATTRS, ATTR_NAMES, ATTR_BASE, ATTR_MAX, attrCost, buildCost, attrPool, recommendedAttr, validateBuild, attrEffects, applyAncestry, NAMES } from './game.js';
+import { TOWN_NAME, STASH_MAX } from './data/shops.js';
 import { Renderer } from './render.js';
 import { TILE, T, walkable } from './tiles.js';
 import { idx, inside, tileAt } from './mapgen.js';
@@ -98,7 +99,11 @@ export class UI {
         g.endRest(); // a save made mid-rest has the lantern shuttered for the rest
         this.setGame(g); g.msg('Welcome back. Your descent continues.', 'story'); this.after(); return;
       }
-      catch (e) { console.warn('Could not load save', e); store.del(SAVE_KEY); }
+      catch (e) {
+        // A save from an older version (before the town) can't be continued.
+        console.warn('Could not load save', e); store.del(SAVE_KEY);
+        this.oldSave = (s.v ?? 1) !== SAVE_VERSION;
+      }
     }
     this.showTitle();
   }
@@ -204,7 +209,7 @@ export class UI {
     }
     if (e.repeat && !['.', ' ', '5', 'Clear', '+', '=', '-'].includes(e.key)) return;
     const k = e.key;
-    const map = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', f: 'lantern', c: 'char', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
+    const map = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', '<': 'upstairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', f: 'lantern', c: 'char', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
     const act = map[e.code === 'Numpad5' ? 'Numpad5' : k];
     if (act) { e.preventDefault(); this.command(act); }
   }
@@ -225,6 +230,7 @@ export class UI {
         break;
       }
       case 'stairs': this.goStairs(); break;
+      case 'upstairs': this.goUpstairs(); break;
       case 'pickup': this.do(() => g.pickup()); break;
       case 'inv': this.showInventory('use'); break;
       case 'throw': this.showInventory('throw'); break;
@@ -270,6 +276,16 @@ export class UI {
     this.runAuto(() => { const r = g.travelStep(x, y); if (r === 'arrived') { g.descend(); return 'done'; } return r; }, 'Heading for the stairs');
   }
 
+  // '<': climb, or walk to the stairs up (every depth has them where you arrived).
+  goUpstairs() {
+    const g = this.game, p = g.player, lv = g.level;
+    if (tileAt(lv, p.x, p.y) === T.UPSTAIRS) { g.ascend(); this.after(); return; }
+    if (g.s.depth === 0) { g.msg(`This is as high as anyone goes. Above ${TOWN_NAME} there is only rock.`, 'dim'); this.after(); return; }
+    const up = lv.start;
+    if (!up || tileAt(lv, up.x, up.y) !== T.UPSTAIRS) { g.msg('There is no way up from here.', 'dim'); this.after(); return; }
+    this.runAuto(() => { const r = g.travelStep(up.x, up.y); if (r === 'arrived') { g.ascend(); return 'done'; } return r; }, 'Heading for the stairs up');
+  }
+
   run(dir) {
     const g = this.game;
     const open = () => { const p = g.player; let n = 0; for (const [dx, dy] of Object.values(DIRS).slice(0, 8)) if (walkable(tileAt(g.level, p.x + dx, p.y + dy))) n++; return n; };
@@ -283,7 +299,7 @@ export class UI {
       if (++steps > 60) return 'stop';
       const now = open();
       if (!first && now !== shape) return 'stop';
-      if (g.itemsAt(p.x, p.y).length || tileAt(g.level, p.x, p.y) === T.STAIRS) return 'stop';
+      if (g.itemsAt(p.x, p.y).length || [T.STAIRS, T.UPSTAIRS, T.SHOP].includes(tileAt(g.level, p.x, p.y))) return 'stop';
       first = false; shape = now;
       return null;
     }, null);
@@ -356,6 +372,8 @@ export class UI {
     if (c.x === p.x && c.y === p.y) {
       if (g.itemsAt(p.x, p.y).length) this.do(() => g.pickup());
       else if (tileAt(lv, p.x, p.y) === T.STAIRS) this.command('stairs');
+      else if (tileAt(lv, p.x, p.y) === T.UPSTAIRS) this.command('upstairs');
+      else if (tileAt(lv, p.x, p.y) === T.SHOP) { g.interact(); this.after(); }
       else if (tileAt(lv, p.x, p.y) === T.ALTAR) this.do(() => g.pickup());
       else this.do(() => g.wait());
       return;
@@ -420,9 +438,14 @@ export class UI {
         return `<h4><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span> ${esc(g.itemName(it))}</h4><p>${esc(g.isKnown(it) ? d.desc : 'You don’t know what this does yet.')}</p>`;
       }).join('');
     }
-    if (!html) {
+    const shop = !html && lv.tiles[i] === T.SHOP && g.shopDef((lv.shops || []).find((q) => q.x === c.x && q.y === c.y)?.id);
+    if (shop) {
+      html = `<h4><span class="g" style="color:${shop.colour}">${esc(shop.glyph)}</span> ${esc(shop.name)}</h4>
+        ${shop.keeper ? `<p class="k">Kept by ${esc(shop.keeper)}</p>` : ''}<p>${esc(shop.stash ? 'Your room, and the chest where you can leave things between trips. Step in to open it.' : 'Step into the doorway to trade.')}</p>`;
+    } else if (!html) {
       const t = TILE[lv.tiles[i]];
-      html = `<h4>${esc(t.name[0].toUpperCase() + t.name.slice(1))}</h4><p>${esc(t.desc)}</p>${lv.lit[i] && lv.tiles[i] !== T.WALL ? '<p class="k">Lit by glowing moss.</p>' : ''}${vis ? '' : '<p class="k">Remembered, not currently seen.</p>'}`;
+      const lit = lv.lit[i] && lv.tiles[i] !== T.WALL ? (lv.warm ? '<p class="k">Lit by the town’s lamps.</p>' : '<p class="k">Lit by glowing moss.</p>') : '';
+      html = `<h4>${esc(t.name[0].toUpperCase() + t.name.slice(1))}</h4><p>${esc(t.desc)}</p>${lit}${vis ? '' : '<p class="k">Remembered, not currently seen.</p>'}`;
     }
     tip.innerHTML = html;
     tip.hidden = false;
@@ -535,6 +558,7 @@ export class UI {
     } else if (!g.s.over) this.overShown = false;
     if (g.s.pendingPerks && !this.modalKey && !this.auto) this.showPerks();
     else if (g.s.pendingChoice && !g.s.over && !this.modalKey && !this.auto) this.showChoice();
+    else if (g.s.shop && !g.s.over && !this.modalKey && !this.auto) this.showShop();
   }
 
   save(force) {
@@ -561,11 +585,12 @@ export class UI {
     const [lo, hi] = diceRange(st.dice);
     const pct = (a, b) => Math.max(0, Math.min(100, (a / b) * 100)).toFixed(1);
     const prevNeed = p.level > 1 ? xpNeed(p.level - 1) : 0, need = xpNeed(p.level);
-    $('where').textContent = `${p.name ? p.name + ' · ' : ''}Depth ${g.s.depth} of ${MAX_DEPTH} · turn ${g.s.turn} · ${g.s.stats.gold} gold`;
+    const place = g.s.depth === 0 ? TOWN_NAME : `Depth ${g.s.depth} of ${MAX_DEPTH}`;
+    $('where').textContent = `${p.name ? p.name + ' · ' : ''}${place} · turn ${g.s.turn} · ${p.gold || 0} gold`;
     const kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit });
     const at = p.attr || {};
     $('vitals').innerHTML = `
-      <div class="who"><h3>${esc(p.name || 'You')}</h3><span>Level ${p.level} · depth ${g.s.depth}</span></div>
+      <div class="who"><h3>${esc(p.name || 'You')}</h3><span>Level ${p.level} · ${g.s.depth === 0 ? TOWN_NAME : `depth ${g.s.depth}`} · <b class="gold">${p.gold || 0} gold</b></span></div>
       ${kin ? `<div class="kin">${esc(kin)}</div>` : ''}
       <div class="bar hp"><i style="width:${pct(p.hp, p.maxHp)}%"></i><b><span>Health</span><span>${Math.max(0, p.hp)} / ${p.maxHp}</span></b></div>
       <div class="bar oil"><i style="width:${pct(p.oil, p.maxOil)}%"></i><b><span>Oil${p.lanternOn ? '' : ' (shuttered)'}</span><span>${Math.ceil(p.oil)} · light ${Math.floor(st.light)}</span></b></div>
@@ -582,6 +607,7 @@ export class UI {
     const lab = { haste: ['Hasted', 'good'], mind: ['Sensing life', 'good'], confused: ['Confused', 'bad'], poison: ['Poisoned', 'bad'], burning: ['Burning', 'bad'], asleep: ['Asleep', 'bad'], slow: ['Slowed', 'bad'] };
     for (const k of Object.keys(S)) if (lab[k]) chips.push(`<span class="chip ${lab[k][1]}">${lab[k][0]} ${S[k]}</span>`);
     if (st.fury) chips.push('<span class="chip good">Last stand</span>');
+    if (g.s.recall) chips.push(`<span class="chip magic">Recall in ${g.s.recall}</span>`);
     if (!p.lanternOn && p.oil > 0) chips.push('<span class="chip">Lantern shuttered</span>');
     if (p.oil <= 0) chips.push('<span class="chip bad">No light</span>');
     else if (p.oil < 200) chips.push('<span class="chip bad">Oil low</span>');
@@ -636,6 +662,7 @@ export class UI {
   openModal(html, onKey, closable = true) {
     const sheet = $('sheet');
     sheet.className = '';
+    this.onModalClose = null;
     sheet.innerHTML = html;
     $('modal').hidden = false;
     // The page behind can't be clicked or tabbed to while a dialog is open.
@@ -666,6 +693,10 @@ export class UI {
     }
   }
   closeModal() {
+    const onClose = this.onModalClose;
+    this.onModalClose = null;
+    if (onClose) onClose();
+    $('sheet').classList.remove('wide');
     $('modal').hidden = true;
     $('app').inert = false;
     this.modalKey = null;
@@ -674,7 +705,7 @@ export class UI {
 
   showTitle() {
     const save = store.get(SAVE_KEY, null);
-    const hasSave = this.game && !this.game.s.over ? true : !!(save && !save.over);
+    const hasSave = this.game && !this.game.s.over ? true : !!(save && !save.over && save.v === SAVE_VERSION);
     const runs = this.meta.runs || [];
     const best = runs.reduce((b, r) => (r.score > (b?.score ?? -1) ? r : b), null);
     const wins = runs.filter((r) => r.won).length;
@@ -700,7 +731,8 @@ export class UI {
     this.openModal(`
       <h2>Lanternfall</h2>
       <div class="title-art">${art}</div>
-      <p>The city above sank into the earth long ago, and took its light with it. Fifteen depths down, the Hollow Warden guards the Dawnstone. Your lantern has oil for now.</p>
+      <p>The city above sank into the earth long ago, and took its light with it. Only ${TOWN_NAME}, at the top of the Undercroft, still keeps its lamps burning. Fifteen depths down, the Hollow Warden guards the Dawnstone. Your lantern has oil for now.</p>
+      ${this.oldSave ? '<p class="unlock">Your last descent was saved by an older version of Lanternfall and can’t be continued. Start a new one: there is a town at the top now.</p>' : ''}
       <div class="btns">
         ${hasSave ? '<button class="btn main" id="t-cont">Continue descent</button>' : ''}
         <button class="btn ${hasSave ? '' : 'main'}" id="t-new">New descent</button>
@@ -738,7 +770,7 @@ export class UI {
     const back = () => this.showTitle();
     this.openModal(`
       <h2>Abandon this descent?</h2>
-      <p>Your current descent is on depth ${Number(depth) || 1}${level ? ` at level ${Number(level)}` : ''}. Starting again throws it away for good.</p>
+      <p>Your current descent is ${Number(depth) ? `on depth ${Number(depth)}` : `in ${TOWN_NAME}`}${level ? ` at level ${Number(level)}` : ''}. Starting again throws it away for good.</p>
       <div class="btns">
         <button class="btn main" id="a-back"><kbd>Esc</kbd> Go back</button>
         <button class="btn" id="a-yes">Abandon it and start again</button>
@@ -925,7 +957,7 @@ export class UI {
           <dt><kbd>shift</kbd>+move</dt><dd>Run until something changes. Any key stops a run, explore or rest.</dd>
           <dt>Click</dt><dd>Walk there, attack a monster, or act on your own tile.</dd>
           <dt><kbd>x</kbd></dt><dd>Explore automatically. Stops when something appears.</dd>
-          <dt><kbd>&gt;</kbd></dt><dd>Go down the stairs, or walk to them if you have found them.</dd>
+          <dt><kbd>&gt;</kbd> <kbd>&lt;</kbd></dt><dd>Go down (or up) the stairs, or walk to them if you know where they are.</dd>
           <dt><kbd>r</kbd></dt><dd>Rest until healed (shutters the lantern while you rest).</dd>
           <dt><kbd>z</kbd></dt><dd>Zap a wand. Tab picks targets; the line shows where it goes.</dd>
           <dt><kbd>.</kbd> <kbd>space</kbd></dt><dd>Wait a turn.</dd>
@@ -938,6 +970,7 @@ export class UI {
           <dt><kbd>m</kbd> <kbd>?</kbd> <kbd>esc</kbd></dt><dd>Sound, this help, menu.</dd>
         </dl>
         <div>
+          <p><b>${TOWN_NAME}</b> is the last lit street, at the top. Walk into a shop’s doorway to buy, sell and pay for services; your lodging has a chest for things you want to keep. Levels stay as you leave them, so you can climb back up (<kbd>&lt;</kbd>). A <b>scroll of recall</b> takes you home from any depth, and back down to the deepest one.</p>
           <p><b>Your lantern</b> burns oil every turn. More light means you see further, but monsters also spot you from further away. Shutter it to sneak past sleepers or to save oil. Refill it with flasks of oil, or throw a flask to set monsters alight.</p>
           <p><b>Potions, scrolls and wands</b> are unidentified until you use one. A potion that would hurt you can be a great weapon when thrown.</p>
           <p><b>Wands</b> <span style="color:#d8c8ff">¦</span> hold a few charges of magic: bolts, beams, fireballs, digging and more. Zapping one identifies it and shows its charges. A scroll of recharging fills them up again.</p>
@@ -1008,10 +1041,7 @@ export class UI {
       const it = list[sel], d = it && g.idef(it);
       const known = it && g.isKnown(it);
       const refocus = $('sheet').contains(document.activeElement);
-      let facts = '';
-      if (d?.kind === 'weapon') facts = `Damage ${diceRange(d.dmg).map((v) => v + (it.ench || 0)).join('-')} · accuracy ${d.acc >= 0 ? '+' : ''}${d.acc + (it.ench || 0) * 3}`;
-      if (d?.kind === 'armour') facts = `Armour ${d.ac + (it.ench || 0)} · dodge ${d.dodge}`;
-      if (d?.kind === 'wand' && known) facts = `${it.charges} charge${it.charges === 1 ? '' : 's'} · ${{ bolt: 'bolt', beam: 'beam, passes through', ball: `bursts, radius ${d.radius ?? 1}`, dig: 'digs through rock' }[d.shape || 'bolt'] || d.shape} · range ${d.range ?? 8}`;
+      const facts = it ? this.itemFacts(it, known) : '';
       $('sheet').innerHTML = `
         <h2>${{ throw: 'Throw what?', zap: 'Zap which wand?' }[mode] || 'Your pack'}</h2>
         <div class="inv">
@@ -1063,6 +1093,115 @@ export class UI {
     draw();
   }
 
+  // One line of numbers about an item, for the pack and shop panels.
+  itemFacts(it, known) {
+    const d = this.game.idef(it);
+    if (d.kind === 'weapon') return `Damage ${diceRange(d.dmg).map((v) => v + (it.ench || 0)).join('-')} · accuracy ${d.acc >= 0 ? '+' : ''}${d.acc + (it.ench || 0) * 3}`;
+    if (d.kind === 'armour') return `Armour ${d.ac + (it.ench || 0)} · dodge ${d.dodge}`;
+    if (d.kind === 'wand' && known) return `${it.charges} charge${it.charges === 1 ? '' : 's'} · ${{ bolt: 'bolt', beam: 'beam, passes through', ball: `bursts, radius ${d.radius ?? 1}`, dig: 'digs through rock' }[d.shape || 'bolt'] || d.shape} · range ${d.range ?? 8}`;
+    return '';
+  }
+
+  // ---------- shops and your stash (game.s.shop) ----------
+  // Two lists side by side: the shop's shelves (or your chest at home) and your
+  // pack. Arrows move, Left/Right (or Tab) switch lists, Enter buys or sells
+  // (puts in or takes out), number keys pay for a service, Esc walks out.
+  showShop() {
+    const g = this.game, id = g.s.shop, shop = g.shopDef(id);
+    if (!shop) { g.leaveShop(); return; }
+    const home = !!shop.stash, p = g.player;
+    const lists = { left: () => (home ? g.stash() : g.shopStock(id)), right: () => p.inv };
+    let side = home || !lists.left().length ? 'right' : 'left';
+    const sel = { left: 0, right: 0 };
+    let note = '';
+    const svcs = shop.services || [];
+    const labelled = (it) => !home || g.isKnown(it);
+    const nameOf = (it, s) => esc(g.itemName(it, true, s === 'left' && !home ? true : g.isKnown(it)));
+    const colourOf = (it, s) => (s === 'left' && !home && !g.isKnown(it) ? '#d8d0c0' : g.itemColour(it));
+    const price = (it, s) => {
+      if (home) return '';
+      if (s === 'left') { const c = g.buyPrice(it, id); return `<span class="${c > (p.gold || 0) ? 'dear' : ''}">${c}</span>`; }
+      const c = g.sellPrice(it, id);
+      return c ? `+${c}` : '<span class="no">—</span>';
+    };
+    const rows = (s) => {
+      const list = lists[s]();
+      if (!list.length) return `<div class="empty">${s === 'left' ? (home ? 'The chest is empty.' : 'Sold out until your next trip down.') : 'Your pack is empty.'}</div>`;
+      return list.map((it, i) => `<button class="row${s === side && i === sel[s] ? ' sel' : ''}${s === 'right' && g.isEquipped(it) ? ' eq' : ''}" data-side="${s}" data-i="${i}"${s === side && i === sel[s] ? ' aria-current="true"' : ''}><span class="g" style="color:${colourOf(it, s)}">${esc(g.idef(it).glyph)}</span><span class="nm">${nameOf(it, s)}</span><span class="r">${price(it, s)}</span></button>`).join('');
+    };
+    const act = () => {
+      const list = lists[side](), it = list[sel[side]];
+      if (!it) return;
+      const n = g.s.log.length;
+      if (home) (side === 'left' ? g.stashTake(it.id) : g.stashPut(it.id));
+      else if (side === 'left') g.buy(id, it.id);
+      else if (!g.sell(id, it.id)) g.msg(`${shop.keeper || 'The keeper'} won’t buy that.`, 'dim');
+      note = g.s.log.length > n || g.s.log[g.s.log.length - 1]?.n > 1 ? g.s.log[g.s.log.length - 1].text : '';
+      sel[side] = Math.max(0, Math.min(sel[side], lists[side]().length - 1));
+      this.after(); draw();
+    };
+    const pay = (k) => {
+      const svc = svcs[k]; if (!svc) return;
+      const n = g.s.log.length;
+      if (!g.service(id, svc.id) && svc.cost(g) == null) g.msg(`${shop.keeper} shakes their head: you don’t need that now.`, 'dim');
+      note = g.s.log.length > n ? g.s.log[g.s.log.length - 1].text : '';
+      this.after(); draw();
+    };
+    const draw = () => {
+      const refocus = $('sheet').contains(document.activeElement);
+      const list = lists[side](), it = list[sel[side]];
+      const d = it && g.idef(it), known = it && (side === 'left' ? labelled(it) : g.isKnown(it));
+      const facts = it ? this.itemFacts(it, known) : '';
+      let verb = '', cost = 0, can = true;
+      if (it && home) verb = side === 'left' ? 'Take' : 'Put in the chest';
+      else if (it && side === 'left') { cost = g.buyPrice(it, id); verb = `Buy for ${cost} gold`; can = cost <= (p.gold || 0); }
+      else if (it) { cost = g.sellPrice(it, id); verb = cost ? `Sell for ${cost} gold` : 'Not wanted here'; can = cost > 0; }
+      const stashFull = home && side === 'right' && g.stash().length >= STASH_MAX;
+      $('sheet').innerHTML = `
+        <div class="shop-head"><h2 style="color:${shop.colour}">${esc(shop.name)}</h2><span class="purse">${p.gold || 0} gold</span></div>
+        <p class="greet">${esc(shop.greet || '')}</p>
+        <div class="trade">
+          <div><h3>${home ? `Your chest <small>${g.stash().length} / ${STASH_MAX}</small>` : `For sale${shop.keeper ? ` <small>from ${esc(shop.keeper)}</small>` : ''}`}</h3><div class="list">${rows('left')}</div></div>
+          <div><h3>Your pack <small>${p.inv.length} / ${INV_MAX}${home ? '' : ' · what they pay'}</small></h3><div class="list">${rows('right')}</div></div>
+        </div>
+        <div class="detail">${it ? `
+          <h3><span class="g" style="color:${colourOf(it, side)}">${esc(d.glyph)}</span>${nameOf(it, side)}</h3>
+          ${facts ? `<p class="k">${facts}</p>` : ''}
+          <p>${esc(known ? d.desc : 'You don’t know what this does yet.')}</p>` : '<p class="k">Nothing chosen.</p>'}
+          <div class="btns">
+            ${it ? `<button class="btn main" id="s-act"${can && !stashFull ? '' : ' disabled'}><kbd>Enter</kbd> ${esc(stashFull ? 'The chest is full' : verb)}</button>` : ''}
+            ${svcs.map((v, k) => { const c = v.cost(g); return `<button class="btn svc" data-k="${k}" title="${esc(v.desc || '')}"${c == null || c > (p.gold || 0) ? ' disabled' : ''}><kbd>${k + 1}</kbd> ${esc(v.name)}${c == null ? ' <small>(not needed)</small>' : ` <small>${c} gold</small>`}</button>`; }).join('')}
+            <button class="btn" id="s-leave"><kbd>Esc</kbd> Leave</button>
+          </div>
+          ${note ? `<p class="note">${esc(note)}</p>` : ''}
+        </div>
+        <p class="hint">Arrows choose, <kbd>←</kbd> <kbd>→</kbd> switch between ${home ? 'chest' : 'shop'} and pack.${home ? '' : ' Prices in gold.'}</p>`;
+      for (const b of document.querySelectorAll('.trade .row')) b.onclick = () => { side = b.dataset.side; sel[side] = Number(b.dataset.i); note = ''; draw(); };
+      for (const b of document.querySelectorAll('.btn.svc')) b.onclick = () => pay(Number(b.dataset.k));
+      if ($('s-act')) $('s-act').onclick = act;
+      $('s-leave').onclick = () => this.closeModal();
+      this.labelSheet();
+      const cur = document.querySelector('.trade .row.sel');
+      cur?.scrollIntoView?.({ block: 'nearest' });
+      // Keep focus on the dialog itself, so Enter always means buy or sell (not a focused button).
+      if (refocus || first) { $('sheet').tabIndex = -1; $('sheet').focus({ preventScroll: true }); }
+      first = false;
+    };
+    let first = true;
+    this.openModal('', (e) => {
+      const list = lists[side]();
+      if (e.key === 'Escape') { e.preventDefault(); this.closeModal(); return; }
+      if (e.key === 'Enter') { e.preventDefault(); act(); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel[side] = Math.max(0, Math.min(list.length - 1, sel[side] + (e.key === 'ArrowDown' ? 1 : -1))); note = ''; draw(); return; }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); side = e.key === 'ArrowLeft' ? 'left' : 'right'; note = ''; draw(); return; }
+      const n = Number(e.key);
+      if (n >= 1 && n <= svcs.length) pay(n - 1);
+    });
+    $('sheet').classList.add('wide');
+    this.onModalClose = () => g.leaveShop();
+    draw();
+  }
+
   showGameOver() {
     const g = this.game, s = g.summary();
     const kills = Object.entries(g.s.stats.kills).sort((a, b) => b[1] - a[1]).slice(0, 6)
@@ -1083,7 +1222,7 @@ export class UI {
           <tr><td>Deepest depth</td><td class="n">${s.deepest} of ${MAX_DEPTH}</td></tr>
           <tr><td>Character level</td><td class="n">${s.level}</td></tr>
           <tr><td>Monsters slain</td><td class="n">${s.kills}</td></tr>
-          <tr><td>Gold</td><td class="n">${s.gold}</td></tr>
+          <tr><td>Gold found</td><td class="n">${s.gold}</td></tr>
           <tr><td>Damage dealt / taken</td><td class="n">${g.s.stats.dmgDealt} / ${g.s.stats.dmgTaken}</td></tr>
           <tr><td><b>Score</b></td><td class="n"><b>${s.score}</b></td></tr>
         </tbody></table>

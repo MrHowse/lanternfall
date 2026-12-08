@@ -248,4 +248,14 @@ export const MONSTERS = [
         if (t.hp > 0 && g.addStatus(t, 'poison', 5)) g.msg('You choke on a cloud of spores!', 'bad');
       }, '#c8e070');
     } },
+
+  // ---- townsfolk of Emberwell (depth 0): harmless, never spawn below ----
+  // `townsfolk: true` monsters wander the town, never fight, and you swap places
+  // with them instead of attacking.
+  { id: 'lamplighter', name: 'lamplighter', glyph: 'l', colour: '#ffcf7a', hp: 8, atk: '1d1', acc: 0, dodge: 10, armour: 0, speed: 80, xp: 0, depth: [0, 0], freq: 0, townsfolk: true, noLoot: true,
+    desc: 'Carries a long pole with a hooked wick and a can of the town’s oil. Every lamp in Emberwell is someone’s job.' },
+  { id: 'urchin', name: 'street urchin', glyph: 'u', colour: '#e8c8a0', hp: 5, atk: '1d1', acc: 0, dodge: 30, armour: 0, speed: 120, xp: 0, depth: [0, 0], freq: 0, townsfolk: true, noLoot: true,
+    desc: 'Barefoot, sooty and very interested in your pockets. Born up here; has never seen the dark below.' },
+  { id: 'cistern_cat', name: 'cistern cat', glyph: 'c', colour: '#b8b0a4', hp: 4, atk: '1d1', acc: 0, dodge: 40, armour: 0, speed: 100, xp: 0, depth: [0, 0], freq: 0, townsfolk: true, noLoot: true,
+    desc: 'Lean, grey and smug. Keeps the town’s rats to a respectable number.' },
 ];
