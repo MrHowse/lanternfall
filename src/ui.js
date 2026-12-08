@@ -6,6 +6,7 @@ import { Renderer } from './render.js';
 import { TILE, T, walkable } from './tiles.js';
 import { idx, inside, tileAt } from './mapgen.js';
 import { diceRange } from './rng.js';
+import { installLanternUi } from './ui-lantern.js';
 
 const SAVE_KEY = 'lanternfall.save.v1';
 const META_KEY = 'lanternfall.meta.v1';
@@ -73,8 +74,11 @@ class Sfx {
 }
 
 export class UI {
+  // Side-panel extras: { id, order, html(game) }, shown in order under the vitals (src/ui-lantern.js).
+  static sideBlocks = [];
   constructor(reg) {
     this.reg = reg;
+    this.sideBlocks = UI.sideBlocks;
     this.meta = store.get(META_KEY, { runs: [], sound: true, zoom: 26 });
     this.sfx = new Sfx(this.meta.sound !== false);
     this.r = new Renderer($('map'));
@@ -209,7 +213,7 @@ export class UI {
     }
     if (e.repeat && !['.', ' ', '5', 'Clear', '+', '=', '-'].includes(e.key)) return;
     const k = e.key;
-    const map = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', '<': 'upstairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', v: 'fire', f: 'lantern', c: 'char', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
+    const map = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', '<': 'upstairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', v: 'fire', f: 'lantern', '[': 'dialdown', ']': 'dialup', d: 'setdown', c: 'char', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
     const act = map[e.code === 'Numpad5' ? 'Numpad5' : k];
     if (act) { e.preventDefault(); this.command(act); }
   }
@@ -236,7 +240,10 @@ export class UI {
       case 'throw': this.showInventory('throw'); break;
       case 'zap': this.showInventory('zap'); break;
       case 'fire': this.startFire(); break;
-      case 'lantern': g.toggleLantern(); this.after(); break;
+      case 'lantern': g.toggleShutter(); this.after(); break;
+      case 'dialdown': g.dialDown(); this.after(); break;
+      case 'dialup': g.dialUp(); this.after(); break;
+      case 'setdown': this.do(() => g.lanternKey()); break;
       case 'char': this.showCharacter(); break;
       case 'help': this.showHelp(); break;
       case 'sound': this.toggleSound(); break;
@@ -289,13 +296,13 @@ export class UI {
 
   run(dir) {
     const g = this.game;
-    const open = () => { const p = g.player; let n = 0; for (const [dx, dy] of Object.values(DIRS).slice(0, 8)) if (walkable(tileAt(g.level, p.x + dx, p.y + dy))) n++; return n; };
+    const open = () => { const p = g.player; let n = 0; for (const [dx, dy] of Object.values(DIRS).slice(0, 8)) if (g.walkableAt(p.x + dx, p.y + dy)) n++; return n; };
     let first = true, shape = open(), steps = 0;
     this.runAuto(() => {
       const p = g.player, nx = p.x + dir[0], ny = p.y + dir[1];
       // Stop for an awake monster you can actually see (not ones a potion of clarity lets you sense).
       if (!first && g.threats().some((m) => g.vis[idx(g.level, m.x, m.y)])) return 'stop';
-      if (!walkable(tileAt(g.level, nx, ny)) || g.monsterAt(nx, ny) || tileAt(g.level, nx, ny) === T.DOOR) return first ? (g.move(dir[0], dir[1]), 'stop') : 'stop';
+      if (!g.walkableAt(nx, ny) || g.monsterAt(nx, ny) || tileAt(g.level, nx, ny) === T.DOOR) return first ? (g.move(dir[0], dir[1]), 'stop') : 'stop';
       g.move(dir[0], dir[1]);
       if (++steps > 60) return 'stop';
       const now = open();
@@ -356,7 +363,7 @@ export class UI {
     if (this.targeting) { this.setTarget(c.x, c.y); }
     else if (!same) {
       const lv = g.level;
-      const ok = inside(lv, c.x, c.y) && lv.seen[idx(lv, c.x, c.y)] && walkable(lv.tiles[idx(lv, c.x, c.y)]) && !(c.x === g.player.x && c.y === g.player.y);
+      const ok = inside(lv, c.x, c.y) && lv.seen[idx(lv, c.x, c.y)] && g.walkableAt(c.x, c.y) && !(c.x === g.player.x && c.y === g.player.y);
       const path = ok ? g.pathTo((x, y) => x === c.x && y === c.y) : null;
       this.r.hoverPath = path && path.length > 1 && path.length < 80 ? path.slice(0, -1) : null;
     }
@@ -606,7 +613,6 @@ export class UI {
       <div class="who"><h3>${esc(p.name || 'You')}</h3><span>Level ${p.level} · ${g.s.depth === 0 ? TOWN_NAME : `depth ${g.s.depth}`} · <b class="gold">${p.gold || 0} gold</b></span></div>
       ${kin ? `<div class="kin">${esc(kin)}</div>` : ''}
       <div class="bar hp"><i style="width:${pct(p.hp, p.maxHp)}%"></i><b><span>Health</span><span>${Math.max(0, p.hp)} / ${p.maxHp}</span></b></div>
-      <div class="bar oil"><i style="width:${pct(p.oil, p.maxOil)}%"></i><b><span>Oil${p.lanternOn ? '' : ' (shuttered)'}</span><span>${Math.ceil(p.oil)} · light ${Math.floor(st.light)}</span></b></div>
       <div class="bar xp"><i style="width:${pct(p.xp - prevNeed, need - prevNeed)}%"></i><b><span>Experience</span><span>${p.xp} / ${need}</span></b></div>
       <div class="nums">
         <div><b>${lo + st.dmgBonus}-${hi + st.dmgBonus}</b><small>damage</small></div>
@@ -621,11 +627,11 @@ export class UI {
     for (const k of Object.keys(S)) if (lab[k]) chips.push(`<span class="chip ${lab[k][1]}">${lab[k][0]} ${S[k]}</span>`);
     if (st.fury) chips.push('<span class="chip good">Last stand</span>');
     if (g.s.recall) chips.push(`<span class="chip magic">Recall in ${g.s.recall}</span>`);
-    if (!p.lanternOn && p.oil > 0) chips.push('<span class="chip">Lantern shuttered</span>');
     if (p.oil <= 0) chips.push('<span class="chip bad">No light</span>');
     else if (p.oil < 200) chips.push('<span class="chip bad">Oil low</span>');
     $('statuses').innerHTML = chips.join('');
-    $('lantern-label').textContent = p.lanternOn ? 'Shutter lantern' : 'Open lantern';
+    $('lantern-label').textContent = st.lantern !== 'carried' ? 'No lantern in hand' : st.dial > 0 ? 'Shutter lantern' : 'Open lantern';
+    this.renderSideBlocks(); // the lantern gauge and other side-panel extras
 
     const vm = g.visibleMonsters().sort((a, b) => cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
     $('sight').innerHTML = vm.length ? vm.slice(0, 8).map((m) => {
@@ -978,7 +984,9 @@ export class UI {
           <dt><kbd>i</kbd></dt><dd>Your pack: use, equip, throw or drop things. Letters pick items; <kbd>esc</kbd> closes.</dd>
           <dt><kbd>t</kbd></dt><dd>Throw something. Tab picks targets.</dd>
           <dt><kbd>v</kbd></dt><dd>Shoot the sling, bow or crossbow you wield. Using a stack of ammunition readies it.</dd>
-          <dt><kbd>f</kbd></dt><dd>Shutter or open your lantern.</dd>
+          <dt><kbd>f</kbd></dt><dd>Shutter or open your lantern (it reopens at the setting you last used).</dd>
+          <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Turn the lantern down or up: Shuttered, Wick, Open, Blaze. Costs no time.</dd>
+          <dt><kbd>d</kbd></dt><dd>Set the lantern down where you stand, or pick it up again.</dd>
           <dt><kbd>c</kbd></dt><dd>Your character: attributes, ancestry, calling and perks.</dd>
           <dt><kbd>g</kbd></dt><dd>Pick up (you pick up most things just by walking over them).</dd>
           <dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>Zoom the map.</dd>
@@ -986,7 +994,8 @@ export class UI {
         </dl>
         <div>
           <p><b>${TOWN_NAME}</b> is the last lit street, at the top. Walk into a shop’s doorway to buy, sell and pay for services; your lodging has a chest for things you want to keep. Levels stay as you leave them, so you can climb back up (<kbd>&lt;</kbd>). A <b>scroll of recall</b> takes you home from any depth, and back down to the deepest one.</p>
-          <p><b>Your lantern</b> burns oil every turn. More light means you see further, but monsters also spot you from further away. Shutter it to sneak past sleepers or to save oil. Refill it with flasks of oil, or throw a flask to set monsters alight.</p>
+          <p><b>Your lantern</b> has four settings. <b>Wick</b> barely sips oil and only gives you away close up; <b>Open</b> is the everyday light; <b>Blaze</b> shows you a great deal and shows you to everything. Monsters wear a mark over their heads: <span style="color:#bcd">z</span> asleep, <span style="color:#ffc24d">?</span> looking for something, <span style="color:#ff5a4a">!</span> hunting you. Hit an awake monster that hasn’t spotted you while you stand in the dark (Wick or shuttered) and you strike for double.</p>
+          <p><b>Set the lantern down</b> (<kbd>d</kbd>) and it keeps burning: you can watch its pool of light from the dark, and whatever notices it goes to look at the lantern, not at you. It still burns your oil, and it stays where you left it. Doors, rubble, water, fighting and breaking glass all make noise.</p>
           <p><b>Potions, scrolls and wands</b> are unidentified until you use one. A potion that would hurt you can be a great weapon when thrown.</p>
           <p><b>Wands</b> <span style="color:#d8c8ff">¦</span> hold a few charges of magic: bolts, beams, fireballs, digging and more. Zapping one identifies it and shows its charges. A scroll of recharging fills them up again.</p>
           <p><b>Slings, bows and crossbows</b> <span style="color:#c9b38a">}</span> take your weapon hand and shoot stones, arrows or bolts <span style="color:#d8c8a0">{</span>. Some shots can be picked up again.</p>
@@ -1394,3 +1403,6 @@ export class UI {
     if (btns) btns.before(el); else $('sheet').appendChild(el);
   }
 }
+
+// The lantern gauge, side-panel blocks and the set-down lantern's tooltip (src/ui-lantern.js).
+installLanternUi(UI);
