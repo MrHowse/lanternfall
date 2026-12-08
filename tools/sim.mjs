@@ -17,12 +17,13 @@ import { Game, buildRegistry, MAX_DEPTH, INV_MAX } from '../src/game.js';
 import { MONSTERS } from '../src/data/monsters.js';
 import { ITEMS, OIL_FLASK } from '../src/data/items.js';
 import { PERKS } from '../src/data/perks.js';
+import { KITS } from '../src/data/kits.js';
 import { T } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import mods from '../mods/index.js';
 
 export function makeRegistry(useMods = true) {
-  return buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS }, useMods ? mods : []);
+  return buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, kits: KITS }, useMods ? mods : []);
 }
 
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));

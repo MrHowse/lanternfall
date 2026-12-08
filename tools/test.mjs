@@ -9,9 +9,10 @@ import { T, walkable } from '../src/tiles.js';
 import { MONSTERS } from '../src/data/monsters.js';
 import { ITEMS } from '../src/data/items.js';
 import { PERKS } from '../src/data/perks.js';
+import { KITS } from '../src/data/kits.js';
 import mods from '../mods/index.js';
 
-const base = { monsters: MONSTERS, items: ITEMS, perks: PERKS };
+const base = { monsters: MONSTERS, items: ITEMS, perks: PERKS, kits: KITS };
 const reg = buildRegistry(base, mods);
 const quiet = (fn) => { const e = console.error; console.error = () => {}; try { return fn(); } finally { console.error = e; } };
 let failed = 0, passed = 0;
@@ -244,6 +245,21 @@ test('dangers(): far-off wandering monsters do not stop auto-explore', () => {
     m.hunting = true;
     assert.equal(g.dangers().length, 1, 'hunting monster is a danger');
   }
+});
+
+test('every starting kit starts a playable run', () => {
+  for (const kit of KITS) {
+    const g = new Game(reg).newRun('kit-' + kit.id, kit.id);
+    assert.equal(g.s.kit, kit.id);
+    assert.ok(g.player.inv.length > 0, kit.id + ' has items');
+    for (const slot of ['weapon', 'armour']) assert.ok(g.equipped(slot), `${kit.id} has ${slot}`);
+    while (g.s.pendingPerks) g.choosePerk(0);
+    for (let i = 0; i < 200 && !g.s.over; i++) { if (g.s.pendingPerks) g.choosePerk(0); else if (g.exploreStep()) g.wait(); }
+    const back = new Game(reg, JSON.parse(JSON.stringify(g.toJSON())));
+    assert.equal(back.s.kit, kit.id);
+  }
+  const vet = new Game(reg).newRun('vet', 'veteran');
+  assert.ok(vet.player.level >= 3, 'veteran starts at level 3');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

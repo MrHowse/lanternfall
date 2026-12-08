@@ -43,7 +43,7 @@ export class Game {
   }
 
   // ---------- setup ----------
-  newRun(seed) {
+  newRun(seed, kitId = 'wanderer') {
     seed = String(seed ?? Math.floor(Math.random() * 1e9));
     this.rng = new Rng(hashSeed(seed));
     const potions = this.reg.items.filter((d) => d.kind === 'potion' && !d.known);
@@ -67,11 +67,12 @@ export class Game {
       },
     };
     const give = (type, extra = {}) => { const it = this.makeItem(type, extra); this.player.inv.push(it); return it; };
-    this.player.equip.weapon = give('dagger').id;
-    this.player.equip.armour = give('leather').id;
-    give('p_heal', { qty: 2 });
-    give('oil', { qty: 1 });
     this.s.known.p_heal = true;
+    const kits = this.reg.kits || [];
+    const kit = kits.find((k) => k.id === kitId) || kits[0];
+    this.s.kit = kit ? kit.id : null;
+    if (kit) kit.setup(this, give);
+    else { this.player.equip.weapon = give('dagger').id; this.player.equip.armour = give('leather').id; give('p_heal', { qty: 2 }); give('oil'); }
     this.emit('newRun');
     this.enterLevel(1);
     this.msg('You light your lantern and step into the Undercroft. Somewhere below lies the Dawnstone.', 'story');
@@ -565,6 +566,18 @@ export class Game {
     this.s.pendingPerks = this.rng.shuffle(ok.slice()).slice(0, 3).map((k) => k.id);
     if (!this.s.pendingPerks.length) { this.s.pendingPerks = null; this.s.perkQueue = 0; }
   }
+
+  // Apply a perk directly (starting kits, shrines, mods).
+  grantPerk(id) {
+    const perk = this.reg.perks.find((k) => k.id === id);
+    if (!perk) return false;
+    perk.apply(this.player, this);
+    this.s.perksTaken[id] = (this.s.perksTaken[id] || 0) + 1;
+    return true;
+  }
+
+  // Total experience needed to reach a character level.
+  xpForLevel(level) { return level <= 1 ? 0 : xpNeed(level - 1); }
 
   choosePerk(i) {
     const ids = this.s.pendingPerks;
@@ -1091,7 +1104,7 @@ export class Game {
     const s = this.s, p = this.player;
     const kills = Object.values(s.stats.kills).reduce((a, b) => a + b, 0);
     const score = s.stats.gold + s.stats.deepest * 100 + p.xp * 2 + (s.won ? 3000 : 0);
-    return { seed: s.seed, won: s.won, depth: s.depth, deepest: s.stats.deepest, level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now() };
+    return { seed: s.seed, kit: s.kit || 'wanderer', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now() };
   }
 }
 
@@ -1101,6 +1114,7 @@ export function buildRegistry(base, mods = []) {
     monsters: base.monsters.map((d) => ({ ...d })),
     items: base.items.map((d) => ({ ...d })),
     perks: base.perks.map((d) => ({ ...d })),
+    kits: (base.kits || []).map((d) => ({ ...d })),
     hooks: {},
     modNames: [],
   };
@@ -1112,6 +1126,7 @@ export function buildRegistry(base, mods = []) {
     addMonster: (def) => upsert(reg.monsters, def),
     addItem: (def) => upsert(reg.items, def),
     addPerk: (def) => upsert(reg.perks, def),
+    addKit: (def) => upsert(reg.kits, def),
     editMonster: (id, changes) => upsert(reg.monsters, { id, ...changes }),
     editItem: (id, changes) => upsert(reg.items, { id, ...changes }),
     removeMonster: (id) => { reg.monsters = reg.monsters.filter((x) => x.id !== id); },

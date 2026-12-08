@@ -94,6 +94,16 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .detail h3{font-size:24px;display:flex;gap:10px;align-items:center}
 .detail h3 .g{font:800 26px var(--glyph)}
 .detail .k{color:var(--dim);font-size:14px}
+.kits{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:8px}
+.kit{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:3px;min-height:44px}
+.kit b{font:400 19px "IM Fell English SC",serif;color:var(--amber)}
+.kit span{font-size:14px;color:#cfc8ba;line-height:1.3}
+.kit small{font-size:13px;color:var(--dim)}
+.kit:hover:not([disabled]),.kit:focus-visible{border-color:var(--amber);outline:none}
+.kit.sel{border-color:var(--amber);background:#2a2216}
+.kit[disabled]{cursor:default;opacity:.55}
+.kit[disabled] b{color:var(--dim)}
+.unlock{background:#2a2216;border:1px solid var(--amber);border-radius:8px;padding:8px 12px;color:#ffe0b0}
 .keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:15px;align-items:center}
 .keys dt{white-space:nowrap}
 .keys dd{margin:0;color:#cfc8ba}

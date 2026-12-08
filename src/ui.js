@@ -95,9 +95,24 @@ export class UI {
     this.after();
   }
 
+  // Lifetime totals that unlock starting kits.
+  totals() {
+    if (!this.meta.totals) {
+      const t = { runs: 0, kills: 0, potions: 0, scrolls: 0, deepest: 0, wins: 0, gold: 0 };
+      for (const r of this.meta.runs || []) { t.runs++; t.kills += r.kills || 0; t.deepest = Math.max(t.deepest, r.deepest || 0); t.wins += r.won ? 1 : 0; t.gold += r.gold || 0; }
+      this.meta.totals = t;
+    }
+    return this.meta.totals;
+  }
+  kitUnlocked(k) { return !k.unlock || (this.totals()[k.unlock.stat] || 0) >= k.unlock.n; }
+  chosenKit() {
+    const k = (this.reg.kits || []).find((x) => x.id === this.meta.kit);
+    return k && this.kitUnlocked(k) ? k.id : 'wanderer';
+  }
+
   newRun(seed) {
     this.closeModal();
-    this.setGame(new Game(this.reg).newRun(seed));
+    this.setGame(new Game(this.reg).newRun(seed, this.chosenKit()));
     this.save(true);
   }
 
@@ -427,6 +442,11 @@ export class UI {
 
   recordRun() {
     const sum = this.game.summary();
+    const t = this.totals();
+    const before = (this.reg.kits || []).filter((k) => this.kitUnlocked(k)).map((k) => k.id);
+    t.runs++; t.kills += sum.kills; t.potions += sum.potions || 0; t.scrolls += sum.scrolls || 0;
+    t.deepest = Math.max(t.deepest, sum.deepest); t.wins += sum.won ? 1 : 0; t.gold += sum.gold;
+    this.newlyUnlocked = (this.reg.kits || []).filter((k) => this.kitUnlocked(k) && !before.includes(k.id));
     this.meta.runs = [sum, ...(this.meta.runs || [])].slice(0, 30);
     store.set(META_KEY, this.meta);
   }
@@ -537,6 +557,7 @@ export class UI {
         <button class="btn" id="t-daily">Today’s descent</button>
         <button class="btn" id="t-help">How to play</button>
       </div>
+      ${this.kitPicker()}
       <div class="field"><label for="t-seed">Seed</label><input id="t-seed" maxlength="40" placeholder="random" autocomplete="off"><button class="btn" id="t-seedgo">Start with this seed</button></div>
       ${runs.length ? `<h3 style="margin-top:18px;color:var(--dim)">Past descents</h3>
       <p class="k" style="color:var(--dim)">${runs.length} played · ${wins} won${best ? ` · best score ${best.score} (depth ${best.deepest})` : ''}</p>
@@ -550,9 +571,25 @@ export class UI {
     }, !!(this.game && !this.game.s.over));
     if ($('t-cont')) $('t-cont').onclick = cont;
     $('t-new').onclick = () => this.newRun();
+    for (const b of document.querySelectorAll('.kit:not([disabled])')) b.onclick = () => {
+      this.meta.kit = b.dataset.kit; store.set(META_KEY, this.meta);
+      for (const o of document.querySelectorAll('.kit')) o.classList.toggle('sel', o === b);
+    };
     $('t-daily').onclick = () => this.newRun(daily);
     $('t-help').onclick = () => this.showHelp(() => this.showTitle());
     $('t-seedgo').onclick = () => this.newRun($('t-seed').value.trim() || undefined);
+  }
+
+  kitPicker() {
+    const kits = this.reg.kits || [];
+    if (kits.length < 2) return '';
+    const t = this.totals(), cur = this.chosenKit();
+    return `<h3 style="margin-top:16px;color:var(--dim)">Starting kit</h3><div class="kits">${kits.map((k) => {
+      const open = this.kitUnlocked(k);
+      const prog = k.unlock ? `${Math.min(t[k.unlock.stat] || 0, k.unlock.n)} / ${k.unlock.n}` : '';
+      return `<button class="kit${k.id === cur ? ' sel' : ''}" data-kit="${esc(k.id)}" ${open ? '' : 'disabled'}>
+        <b>${esc(k.name)}</b><span>${esc(open ? k.desc : 'Locked. ' + k.unlock.text + '.')}</span>${!open ? `<small>${prog}</small>` : ''}</button>`;
+    }).join('')}</div>`;
   }
 
   showHelp(back) {
@@ -679,6 +716,7 @@ export class UI {
         </tbody></table>
         <table><thead><tr><th>Slain</th><th></th></tr></thead><tbody>${kills || '<tr><td>Nothing.</td><td></td></tr>'}</tbody></table>
       </div>
+      ${this.newlyUnlocked?.length ? `<p class="unlock">New starting kit unlocked: <b>${this.newlyUnlocked.map((k) => esc(k.name)).join(', ')}</b>. Choose it on the title screen.</p>` : ''}
       <p style="color:var(--dim);font-size:14px">Seed: ${esc(s.seed)}</p>
       <div class="btns">
         <button class="btn main" id="o-new"><kbd>Enter</kbd> New descent</button>

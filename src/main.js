@@ -3,11 +3,12 @@ import { buildRegistry } from './game.js';
 import { MONSTERS } from './data/monsters.js';
 import { ITEMS } from './data/items.js';
 import { PERKS } from './data/perks.js';
+import { KITS } from './data/kits.js';
 import mods from '../mods/index.js';
 import { UI } from './ui.js';
 
 {
-  const reg = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS }, mods);
+  const reg = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, kits: KITS }, mods);
   const ui = new UI(reg);
   window.lanternfall = ui; // handy from the browser console when modding
   const hot = window.claude?.hot;
