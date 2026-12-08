@@ -631,6 +631,11 @@ export class Bot {
     // No dark way out: the drop, if there is one.
     const depth = g.s.depth;
     if (this.umbralEscape(true)) return true;
+    // --- w5-polish: no drop right beside us either: walk to the nearest edge and jump next time ---
+    // (sim-166: teleported onto a ledge whose bridge ran off into the unmapped dark, it waited for ever.)
+    const edge = g.findPath((x, y) => lv.tiles[idx(lv, x, y)] !== T.CHASM && [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].some(([dx, dy]) => x + dx >= 0 && y + dy >= 0 && x + dx < lv.w && y + dy < lv.h && lv.tiles[idx(lv, x + dx, y + dy)] === T.CHASM), false, (t) => t === T.CHASM);
+    if (edge && edge.length && g.stepAlong(edge)) { this.notes.toEdge = (this.notes.toEdge || 0) + 1; return true; }
+    // --- end w5-polish ---
     return g.s.depth !== depth;
   }
   // --- end w2-umbral ---
