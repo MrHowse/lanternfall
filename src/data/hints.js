@@ -1,0 +1,188 @@
+// Contextual hints and the guided first run: plain data, read by src/hints.js
+// (the pure part, tested in Node) and src/ui-guide.js (the toast, the guide card
+// and the lamplighter).
+//
+// A hint: { id, when(game, event) -> bool, text, key? }
+//   id     unique; shown at most once per lifetime (chron.hints[id])
+//   when   called after each action with every effect of that action (game.fx
+//          entries such as { t: 'tell' }, { t: 'spot' }, { t: 'callout', text })
+//          and then with { t: 'tick' }. Return true to show the hint. It must not
+//          change the game, and it must not throw on a half-built game.
+//   text   one or two short sentences, second person, British spelling
+//   key    (optional) the key the hint teaches, shown beside it
+// Hints are tried in list order, so put the urgent ones first. At most one shows
+// every HINT_GAP turns. Mods add their own through the 'hints' filter (MODDING.md, "Hints").
+import { T, TILE } from '../tiles.js';
+import { INV_MAX } from '../game.js';
+
+export const HINT_GAP = 40; // turns between two hints, at least
+export const HINT_TOAST_MS = 7000; // how long a hint stays on screen
+export const LOW_OIL = 300; // "oil runs low" below this, below ground
+
+// ---------- facts the hints share, worked out once per turn ----------
+const cache = new WeakMap();
+// What you can see this turn: tile types in view, monsters in view, items in view.
+export function facts(g) {
+  const lv = g?.level, s = g?.s;
+  if (!lv || !s || !g.player) return { tiles: new Set(), mons: [], items: [], umbral: false, at: () => false };
+  const key = `${s.turn}:${s.depth}:${g.player.x},${g.player.y}:${s.monsters?.length}:${g.player.dial}`;
+  const old = cache.get(g);
+  if (old && old.key === key && old.lv === lv) return old.f;
+  const vis = g.vis, tiles = new Set();
+  let umbral = false;
+  if (vis && lv.tiles) {
+    for (let i = 0; i < lv.tiles.length; i++) {
+      if (!vis[i]) continue;
+      const t = lv.tiles[i];
+      tiles.add(t);
+      // Umbral ground counts once you have found it (it looks like rock or a chasm before that).
+      if (TILE[t]?.umbral && (g.hollowKnown ? g.hollowKnown(i) : true)) umbral = true;
+    }
+  }
+  const at = (x, y) => !!vis && x >= 0 && y >= 0 && x < lv.w && y < lv.h && !!vis[y * lv.w + x];
+  let mons = [];
+  try { mons = g.visibleMonsters ? g.visibleMonsters() : []; } catch { mons = []; }
+  const items = (s.items || []).filter((it) => at(it.x, it.y));
+  const f = { tiles, mons, items, umbral, at };
+  cache.set(g, { key, lv, f });
+  return f;
+}
+const below = (g) => (g?.s?.depth || 0) > 0;
+const def = (g, m) => g.reg?.monster?.[m.type] || {};
+const idef = (g, it) => g.reg?.item?.[it.type] || {};
+const seesMon = (g, fn) => facts(g).mons.some((m) => !def(g, m).townsfolk && fn(m, def(g, m)));
+const seesTile = (g, id) => id != null && facts(g).tiles.has(id);
+const tick = (e) => e?.t === 'tick';
+const has = (g, fn) => (g.player?.inv || []).some((it) => fn(idef(g, it), it));
+
+export const HINTS = [
+  // ---- urgent: things happening to you right now ----
+  { id: 'tell', when: (g, e) => e?.t === 'tell',
+    text: 'That hatching is where the blow will land. Step out of it.' },
+  { id: 'hp-half', when: (g, e) => tick(e) && below(g) && g.player.hp > 0 && g.player.hp < g.player.maxHp / 2,
+    text: 'Potions of healing are red until you know them otherwise. Rest (r) when nothing is near.', key: 'r' },
+  { id: 'oil-out', when: (g, e) => tick(e) && below(g) && g.player.oil <= 0,
+    text: 'Your lantern is dry. You can still see a step or two. Find oil, or turn back for Emberwell.' },
+  { id: 'oil-low', when: (g, e) => tick(e) && below(g) && g.player.oil > 0 && g.player.oil < LOW_OIL,
+    text: 'Oil runs low. Flasks fill the lantern; use them from the pack.', key: 'i' },
+  { id: 'burning', when: (g, e) => tick(e) && !!g.player.status?.burning,
+    text: 'You are on fire. Water puts it out. So does waiting, painfully.' },
+  { id: 'poison', when: (g, e) => tick(e) && !!g.player.status?.poison,
+    text: 'Poison takes a point of health a turn until it wears off. Grit makes it shorter.' },
+  { id: 'stagger', when: (g, e) => e?.t === 'callout' && /STAGGER/.test(e.text || ''),
+    text: 'Hit something hard while it winds up and it staggers: the blow is lost, and so is its next turn.' },
+  { id: 'hunted', when: (g, e) => tick(e) && below(g) && seesMon(g, (m) => m.hunting),
+    text: 'A red ! means it has seen you. A yellow ? means it heard something and has come to look.' },
+
+  // ---- the lantern ----
+  { id: 'sleeper', when: (g, e) => tick(e) && below(g) && seesMon(g, (m) => m.asleep || m.status?.asleep),
+    text: 'It’s asleep. Shutter your lantern and you may slip past, or open with an ambush from the dark.', key: 'f' },
+  { id: 'blaze', when: (g, e) => tick(e) && below(g) && g.player.dial === 3,
+    text: 'Blaze shows you a great deal, and shows you to everything. It drinks oil three times as fast as Open.' },
+  { id: 'shuttered', when: (g, e) => tick(e) && below(g) && g.player.dial === 0 && !g.player.lantern,
+    text: 'Shuttered, you see almost nothing, and almost nothing sees you. Strike from the dark and you hit twice as hard.' },
+  { id: 'set-down', when: (g, e) => tick(e) && !!g.player.lantern,
+    text: 'Your lantern burns on where you left it. Whatever comes to look finds the lantern, not you. Stand on it and press d to take it back.', key: 'd' },
+
+  // ---- the ground ----
+  { id: 'umbral', when: (g, e) => tick(e) && facts(g).umbral,
+    text: 'A dotted outline: something that exists only in the dark. Shutter your lantern to cross.', key: 'f' },
+  { id: 'chasm', when: (g, e) => tick(e) && seesTile(g, T.CHASM),
+    text: 'A chasm. Walk into it twice and you drop to the next depth: the quick way down, not the gentle one.' },
+  { id: 'dead-lamp', when: (g, e) => tick(e) && T.LAMP_DEAD != null && seesTile(g, T.LAMP_DEAD),
+    text: 'A city lamp. Feed it oil and it lights this street for good.' },
+  { id: 'landmark', when: (g, e) => tick(e) && (g.level?.landmarks || []).some((l) => l && facts(g).at(l.x, l.y)),
+    text: 'A landmark. Every district has a few. Hover over it to learn what it was.' },
+  { id: 'canal', when: (g, e) => tick(e) && seesTile(g, T.CANAL),
+    text: 'A canal. You can swim it, slowly, with the lantern held up and shuttered. Most hunters will not follow.' },
+  { id: 'glass', when: (g, e) => tick(e) && seesTile(g, T.GLASS),
+    text: 'Glass walls let sight and light through, but not you, and not arrows.' },
+  { id: 'trap', when: (g, e) => e?.t === 'spot',
+    text: 'A trap. Light shows them up. Walk into a known one and you are warned first.' },
+  { id: 'altar', when: (g, e) => tick(e) && below(g) && seesTile(g, T.ALTAR),
+    text: 'A shrine altar. Step on it and it offers one gift, once.' },
+  { id: 'gutter', when: (g, e) => tick(e) && (g.gutters?.() || []).some((q) => q.state !== 'dark' && facts(g).at(q.x, q.y)),
+    text: 'A gutterlight: the lantern of someone who died here. Step on it to take its oil or their heirloom, or to tend it.' },
+
+  // ---- what lives down here ----
+  { id: 'unique', when: (g, e) => tick(e) && seesMon(g, (m, d) => d.unique),
+    text: 'That one has a name. Uniques hit harder and carry relics. Nobody says you must fight it now.' },
+  { id: 'moth', when: (g, e) => tick(e) && seesMon(g, (m, d) => d.photic === 'moth'),
+    text: 'Moths love a bright lantern and circle it rather than bite. Turn the dial down and they lose interest.', key: '[' },
+  { id: 'shy', when: (g, e) => tick(e) && seesMon(g, (m, d) => d.photic === 'shy'),
+    text: 'A shy thing. It waits at the edge of your light and comes in when the light goes down.' },
+  { id: 'eater', when: (g, e) => tick(e) && seesMon(g, (m, d) => d.photic === 'eater'),
+    text: 'That one drinks light. Keep it off your lantern, and never leave the lantern set down near it.' },
+  { id: 'blind', when: (g, e) => tick(e) && seesMon(g, (m, d) => d.photic === 'blind'),
+    text: 'A blind hunter. Your light means nothing to it; every noise you make does.' },
+  { id: 'kindled', when: (g, e) => tick(e) && seesMon(g, (m, d) => d.photic === 'kindled'),
+    text: 'It carries its own light. Kill it and the glow lingers where it fell.' },
+
+  // ---- your things ----
+  { id: 'relic', when: (g, e) => (tick(e) && facts(g).items.some((it) => idef(g, it).relic)) || (e?.t === 'relic'),
+    text: 'A relic: one of a kind, and it changes how you play. Look at it in your pack.', key: 'i' },
+  { id: 'unknown-potion', when: (g, e) => tick(e) && below(g) && has(g, (d, it) => d.kind === 'potion' && !g.isKnown(it)),
+    text: 'An unknown potion is a gamble. Drink it when you are safe, or throw it at something you dislike.', key: 'i' },
+  { id: 'wand', when: (g, e) => tick(e) && has(g, (d) => d.kind === 'wand'),
+    text: 'A wand. Zap it at something to learn what it does.', key: 'z' },
+  { id: 'launcher', when: (g, e) => tick(e) && has(g, (d, it) => d.kind === 'weapon' && d.launcher && !g.isEquipped(it)),
+    text: 'You have something that shoots. Wield it from your pack, then press v to fire.', key: 'v' },
+  { id: 'pack-full', when: (g, e) => tick(e) && (g.player.inv || []).length >= INV_MAX - 1,
+    text: 'Your pack is nearly full. Drop what you won’t use, or sell it in town.' },
+  { id: 'perk', when: (g, e) => tick(e) && !!g.s.pendingPerks,
+    text: 'Each level you choose a perk. None of them is wrong, though some are wrong for you.' },
+
+  // ---- town and the way down ----
+  { id: 'board', when: (g, e) => tick(e) && !!g.s.shop && !!g.shopDef?.(g.s.shop)?.board,
+    text: 'The Wick Ledger posts jobs. Hold two at once, and come back up to be paid.' },
+  { id: 'shop', when: (g, e) => tick(e) && !!g.s.shop && !g.shopDef?.(g.s.shop)?.board && !g.shopDef?.(g.s.shop)?.stash,
+    text: 'Shops buy as well as sell. Anything you won’t use is worth a little gold here.' },
+  { id: 'levels-kept', when: (g, e) => tick(e) && g.s.depth >= 2,
+    text: 'Levels stay as you leave them. The stairs up (<) take you back the way you came.', key: '<' },
+  { id: 'memories', when: (g, e) => tick(e) && below(g) && (g.s.memories || []).length > 0,
+    text: 'Your flame carries memories of whoever fell before you. Press ; to read them.', key: ';' },
+];
+
+// ---------- the guided first run ----------
+// The lamplighter in Emberwell: three lines, a few turns apart.
+export const GUIDE_LINES = [
+  'First time down? Keep your lantern open. Shutter it (f) when you want to be missed.',
+  'The stairs down are at the bottom of the square. The Wick Ledger pays for jobs; Wenna sells oil. Buy oil.',
+  'And if you see a bridge that isn’t there, don’t light it.',
+];
+export const GUIDE_SPEAKER = 'The lamplighter';
+export const GUIDE_WALK_TURNS = 14; // at most this many turns walking over before the first line
+export const GUIDE_LINE_GAP = 8; // turns between lines
+export const GUIDE_NEAR = 2; // how close the lamplighter comes before speaking
+export const GUIDE_FAR = 16; // a lamplighter further off than this stays put, and another steps out of a shop
+export const GUIDE_MAX_DEPTH = 2; // the objectives run through the first two depths
+// The objectives card: ticked in any order; `key` is shown beside the line.
+export const OBJECTIVES = [
+  { id: 'descend', text: 'Go down the stairs', key: '>' },
+  { id: 'explore', text: 'Explore with', key: 'x' },
+  { id: 'fight', text: 'Fight something: walk into it' },
+  { id: 'pickup', text: 'Pick something up', key: 'g' },
+  { id: 'dial', text: 'Try the lantern dial', key: '[ ]' },
+  { id: 'stairs', text: 'Find the stairs down' },
+];
+export const GUIDE_DONE = 'That’s the lot. The rest you learn the way everyone does.';
+
+// The recommended first character.
+export const FIRST_BUILD = { ancestry: 'wickfolk', calling: 'wanderer' };
+
+// Why you might pick each ancestry and calling: the last line of its tooltip on
+// the creation screen. Ones a mod adds without an entry here use their `lean`.
+export const CHOOSE_WHY = {
+  wickfolk: 'Pick it if you are new: no weaknesses, and a spare point to spend.',
+  mirefolk: 'Pick it to stand and trade blows. Poison barely bothers you.',
+  gloamling: 'Pick it to play in the dark: you hit first and see a little with the shutter down.',
+  cinderkin: 'Pick it if you like fire, or keep standing in it.',
+  mothkin: 'Pick it to keep a lantern burning for ever, and leave a fight to someone else.',
+  wanderer: 'The steady choice. Nothing special, nothing missing.',
+  lamplighter: 'Pick it if running out of oil is what kills you.',
+  sellsword: 'Pick it to win fights by having the better sword.',
+  alchemist: 'Pick it to drink first and ask questions never.',
+  shade: 'Pick it to be missed. Fights you choose, not fights that find you.',
+  veteran: 'Pick it to skip the easy part. The hard part is still there.',
+  sapper: 'Pick it if fire and a long pole sound like a plan.',
+};
