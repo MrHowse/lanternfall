@@ -20,7 +20,7 @@ export const ANCESTRIES = [
   {
     id: 'gloamling', name: 'Gloamling', unlock: null,
     desc: 'Small, pale and quick. Their grandparents were born after the light went out.',
-    mods: { agility: 2, wits: 1, might: -1, grit: -2 },
+    mods: { agility: 2, wits: 0, might: -1, grit: -1 },
     trait: { name: 'Gloam-eyed', desc: 'With the lantern shuttered or empty you still see 2 tiles around you, not 1.', darkSight: 2.5 },
   },
   {

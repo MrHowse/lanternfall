@@ -3,7 +3,7 @@
 //
 //   node tools/sim.mjs [runs] [--seed-prefix x] [--verbose] [--no-mods] [--max-turns N]
 //                     [--seed exact-seed] [--trace] [--strict]
-//                     [--calling id] [--ancestry id|random] [--baseline]
+//                     [--calling id|all] [--ancestry id|random] [--baseline]
 //
 // The bot makes a character for each run: the calling's recommended attribute
 // spread (Wanderer unless --calling says otherwise) and, unless --ancestry names
@@ -35,8 +35,9 @@ export function makeRegistry(useMods = true) {
 
 // The character the bot plays for a seed (see the header).
 export function botBuild(reg, seed, opts = {}) {
-  if (opts.baseline) return opts.calling || 'wanderer';
-  const calling = opts.calling || 'wanderer';
+  if (opts.baseline) return opts.calling && opts.calling !== 'all' ? opts.calling : 'wanderer';
+  // --calling all: spread the runs over every calling (picked from the seed).
+  const calling = opts.calling === 'all' ? reg.callings[hashSeed('calling-' + seed) % reg.callings.length].id : (opts.calling || 'wanderer');
   let ancestry = opts.ancestry && opts.ancestry !== 'random' ? opts.ancestry : null;
   if (!ancestry) {
     const open = reg.ancestries.filter((a) => !a.unlock);
@@ -59,8 +60,8 @@ const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'a_might', '
 const MAX_HEAL = 5, RESERVE = 80, HOME_GOLD = 300, SELL_CARRY = 3;
 // SIM_NOSHOP=1: the bot ignores the town (walks straight back down, never recalls) - for comparison.
 const NOSHOP = process.env.SIM_NOSHOP === '1';
-const CHARM_PRIORITY = ['r_wreath', 'r_ember', 'r_wick', 'ring_might', 'ring_regen', 'ring_ward', 'r_lens', 'ring_shadow', 'lucky_coin', 'ring_light'];
-const DANGEROUS = new Set(['ogre', 'knight', 'golem', 'drake', 'warden', 'shambler', 'mimic', 'adder', 'priest', 'shade', 'grisk', 'tollan', 'hollowglass', 'velvetcap']);
+const CHARM_PRIORITY = ['r_wreath', 'r_ember', 'r_wick', 'ring_might', 'ring_regen', 'brooch_hare', 'ring_ward', 'locket_cinder', 'r_lens', 'ring_shadow', 'lucky_coin', 'ring_light'];
+const DANGEROUS = new Set(['ogre', 'knight', 'golem', 'drake', 'warden', 'shambler', 'mimic', 'adder', 'priest', 'shade', 'grisk', 'tollan', 'hollowglass', 'velvetcap', 'crab', 'veil', 'hush']);
 
 // ---------------------------------------------------------------------------
 export class Bot {
@@ -340,6 +341,8 @@ export class Bot {
       const d = g.idef(it);
       if ((d.kind === 'weapon' || d.kind === 'armour' || d.kind === 'charm') && !g.isEquipped(it) && !keep.has(it.id)) return g.drop(it.id);
       if (d.id === 's_summon' && g.isKnown(it)) return g.drop(it.id);
+      // The bot fights hand to hand: ammunition is dead weight.
+      if (d.kind === 'ammo') return g.drop(it.id);
       // The bot has no use for digging, and an empty wand is dead weight without recharging.
       if (d.kind === 'wand' && g.isKnown(it) && (d.id === 'w_dig' || (it.charges <= 0 && !this.knownInv('s_recharge')))) return g.drop(it.id);
     }
@@ -353,7 +356,8 @@ export class Bot {
     if (map && this.mapped !== g.s.depth && g.s.depth < MAX_DEPTH) { this.mapped = g.s.depth; this.notes.mapsRead++; return g.useItem(map.id); }
 
     // Heal up. Poison: drink healing if it would kill us.
-    if (p.status.poison && p.hp <= p.status.poison + 2) { const h = this.knownInv('p_heal'); if (h) return g.useItem(h.id); }
+    if (p.status.poison && p.hp <= p.status.poison + 2) { const h = this.knownInv('p_cleanse') || this.knownInv('p_heal'); if (h) return g.useItem(h.id); }
+    if ((p.status.poison > 4 || p.status.slow || p.status.confused) && this.knownInv('p_cleanse')) return g.useItem(this.knownInv('p_cleanse').id);
     if (p.hp < p.maxHp * 0.7 || p.status.poison) {
       this.resting = true; this.notes.rests++;
       const r = g.restStep();
@@ -367,6 +371,8 @@ export class Bot {
     // Refuel.
     const oil = this.inv('oil');
     if (oil && p.oil <= p.maxOil - OIL_FLASK) { this.log('refuel'); return g.useItem(oil.id); }
+    const lamp = this.knownInv('p_lampblood');
+    if (lamp && p.oil <= 300) { this.log('lampblood'); return g.useItem(lamp.id); }
     if (!p.lanternOn && p.oil > 0) g.toggleLantern();
 
     // Identify unknowns while safe and healthy. Keep one unknown potion as an emergency gamble
@@ -663,6 +669,7 @@ export function report(results) {
   const killers = {};
   for (const r of deaths) killers[r.deathBy] = (killers[r.deathBy] || 0) + 1;
   out.push('Top killers: ' + Object.entries(killers).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k} ${v}`).join(', '));
+  out.push('Killers by monster (all): ' + Object.entries(killers).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v} (${pct(v, deaths.length)})`).join(', '));
   const lv = {};
   for (const r of results) lv[r.level] = (lv[r.level] || 0) + 1;
   out.push('Character level at end: ' + Object.entries(lv).sort((a, b) => a[0] - b[0]).map(([k, v]) => `L${k}:${v}`).join(' '));

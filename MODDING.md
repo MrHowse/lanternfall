@@ -117,6 +117,7 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 | `xp` | Experience for killing it. |
 | `depth: [min, max]`, `freq` | Where it appears and how common it is. `freq: 0` = never spawns by itself. |
 | `pack: [min, max]` | Appears in groups. |
+| `packDeep: { from, pack }` | Bigger (or smaller) groups from depth `from` on (hollow hounds come 2-3 at first, 3-5 from depth 8). |
 | `sleep` | Chance it starts asleep (0 to 1). |
 | `erratic`, `flee`, `keepAway` | Movement habits. |
 | `ranged: { dmg, range, chance, verb, glyph, colour, element }` | A ranged attack. |
@@ -127,6 +128,7 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 | `drainOil`, `splits`, `regen`, `shadow`, `mimic`, `summon` | Special powers. |
 | `reflect` | Wand bolts and fireballs bounce off it and back at the zapper (see Uniques). |
 | `noLoot` | Never drops a random item when it dies. |
+| `steal`, `leech`, `burst`, `blink`, `snuff`, `deathLight`, `ranged.drainOil` | Abilities; see Monster abilities below. |
 | `unique`, `act`, `onHitPlayer`, `onDeath`, `phases`, ... | See Uniques and Boss phases below. |
 
 ## Item fields
@@ -232,7 +234,51 @@ which the UI uses for its targeting preview. `game.zapWand(itemId, x, y)` zaps f
 | `trap` | `trap` (`{ x, y, kind }`, just sprung by the player) |
 | `boon` | `boon` (the shrine gift just chosen) |
 | `relic` | `item` (a relic picked up for the first time) |
+| `bountyTaken`, `bountyPaid` | `contract` (see Bounties) |
 | `death`, `win` | |
+
+## Monster abilities
+
+Plain fields on a monster definition, brought to life by `src/bestiary.js`:
+
+| Field | Meaning |
+|---|---|
+| `steal: { gold: n }` | A hit snatches up to n gold (plus 4 per depth) and it runs. Killing it drops the gold. |
+| `leech: f` | Heals itself by f times the damage its bite does. |
+| `burst: { r, dmg, kind, status, turns, colour, msg }` | Bursts when it dies, hurting everything within `r` tiles and adding `status`. |
+| `blink: chance` | When you get next to it, it may vanish to a spot 4-7 tiles from you. |
+| `snuff: n` | Its touch shutters your lantern and spills `n` oil. |
+| `deathLight: r` | Lights the ground within `r` tiles for good when it dies. |
+| `ranged.drainOil: n` | A ranged hit spills `n` oil from your lantern. |
+
+## Launchers and ammunition
+
+A launcher is a `weapon` with a `launcher` field. You wield it (it takes the weapon slot and
+is clumsy in melee) and shoot with `v` (`game.fireAt(x, y)`). Ammunition is its own kind,
+`ammo`, and stacks. See `src/archery.js`.
+
+| Field | On | Meaning |
+|---|---|---|
+| `launcher` | launcher | The ammunition it shoots: `'stone'`, `'arrow'`, `'bolt'` (or your own word). |
+| `range`, `shotBonus` | launcher | How far it shoots; damage added to every shot. |
+| `reload` | launcher | Extra time each shot takes (100 is a whole turn). |
+| `oilShot` | launcher | Lantern oil each shot burns; the shot sets its target alight. |
+| `ammo`, `dmg` | ammo | What it is (matches a launcher's `launcher`) and the damage of one shot. |
+| `recover` | ammo | Chance the shot can be picked up again (less after a hit). |
+| `fire` | ammo | Sets what it hits alight. |
+| `bundle: [min, max]` | ammo | How many are found together. Shops sell ammunition in bundles of up to 10. |
+
+Give an ammo item `use(g, it) { return g.setQuiver(it); }` so using it readies it.
+
+## Bounties
+
+**The Wick Ledger** is a shop with `board: true` (`src/data/shops.js`): the UI shows contracts
+instead of shelves. Each trip home it posts three offers from its own seeded RNG; you may hold
+two (`game.acceptBounty(i)`, `game.dropBounty(id)`), and collect at the board
+(`game.claimBounties()`). Contracts are `{ id, kind, target, n, gold, item }` with kind
+`'slay'` (kill `n` of monster `target`), `'unique'` (kill the unique `target`) or `'depth'`
+(reach depth `n`). State is in `game.s.bounty`; saves from before the board get it on their
+next visit to town.
 
 ## Town and shops
 

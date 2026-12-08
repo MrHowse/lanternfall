@@ -6,6 +6,9 @@
 //   depth: [min, max]           which depths it appears on
 //   freq                        how common it is (relative weight)
 //   pack: [min, max]            appears in groups
+//   packDeep: { from, pack }    a different pack size from depth `from` on
+//   steal, leech, burst, blink, snuff, deathLight, ranged.drainOil
+//                               abilities: see src/bestiary.js
 //   sleep                       chance it starts asleep (default 0.6)
 //   erratic                     chance each turn it moves at random
 //   flee                        runs away below this fraction of HP
@@ -56,6 +59,7 @@ export const MONSTERS = [
     desc: 'Scavengers who hunt in packs and scatter when hurt.' },
   { id: 'slinger', name: 'goblin slinger', glyph: 'g', colour: '#d8c25a', hp: 6, atk: '1d3', acc: 55, dodge: 15, armour: 0, speed: 100, xp: 4, depth: [3, 8], freq: 5, keepAway: 2,
     ranged: { dmg: '1d5', range: 6, chance: 0.6, verb: 'slings a stone at', glyph: '•', colour: '#cfc6b0' },
+    drops: { items: ['sling', 'stones', 'stones'], chance: 0.3 },
     desc: 'Keeps its distance and pelts you with stones.' },
   { id: 'hexer', name: 'goblin hexer', glyph: 'g', colour: '#c58bff', hp: 9, atk: '1d3', acc: 60, dodge: 20, armour: 0, speed: 100, xp: 7, depth: [4, 10], freq: 3, keepAway: 3, flee: 0.3,
     ranged: { dmg: '1d4', range: 7, chance: 0.45, verb: 'zaps a hex at', glyph: '~', colour: '#c58bff', status: 'slow', turns: 4 },
@@ -68,12 +72,13 @@ export const MONSTERS = [
     desc: 'A spider built from scavenged bones. Its bite is poisoned.' },
   { id: 'wisp', name: 'lantern wisp', glyph: 'w', colour: '#ffd27a', hp: 5, atk: '1d2', acc: 70, dodge: 40, armour: 0, speed: 150, xp: 6, depth: [3, 12], freq: 4, erratic: 0.3, drainOil: 90, sleep: 0.2,
     desc: 'It feeds on flame. Each touch drinks oil from your lantern.' },
-  { id: 'shambler', name: 'drowned shambler', glyph: 'z', colour: '#6f9aa8', hp: 28, atk: '1d10', acc: 60, dodge: 0, armour: 1, speed: 60, xp: 8, depth: [4, 10], freq: 6, sleep: 0.8,
+  { id: 'shambler', name: 'drowned shambler', glyph: 'z', colour: '#6f9aa8', hp: 28, atk: '1d10', acc: 60, dodge: 0, armour: 1, speed: 70, xp: 8, depth: [4, 10], freq: 6, sleep: 0.8,
+    onHit: { status: 'slow', turns: 3, chance: 0.3 }, traits: ['grabs and slows'],
     desc: 'A waterlogged corpse that never stopped walking. Slow, but hits hard.' },
-  { id: 'mimic', name: 'coffer mimic', glyph: 'm', colour: '#d99a4e', hp: 26, atk: '2d5', acc: 70, dodge: 5, armour: 2, speed: 100, xp: 12, depth: [5, 14], freq: 3, sleep: 1,
+  { id: 'mimic', name: 'coffer mimic', glyph: 'm', colour: '#d99a4e', hp: 26, atk: '2d6', acc: 70, dodge: 5, armour: 2, speed: 100, xp: 12, depth: [5, 14], freq: 4, sleep: 1,
     mimic: { glyph: '!', colour: '#e0b04a', name: 'a strange potion' },
     desc: 'It looked like treasure. It was not treasure.' },
-  { id: 'hound', name: 'hollow hound', glyph: 'h', colour: '#c46a4a', hp: 15, atk: '1d8', acc: 70, dodge: 20, armour: 1, speed: 130, xp: 8, depth: [6, 12], freq: 6, pack: [3, 5], sleep: 0.4,
+  { id: 'hound', name: 'hollow hound', glyph: 'h', colour: '#c46a4a', hp: 15, atk: '1d8', acc: 70, dodge: 20, armour: 1, speed: 130, xp: 8, depth: [6, 12], freq: 6, pack: [2, 3], packDeep: { from: 8, pack: [3, 5] }, sleep: 0.4,
     desc: 'Lean, eyeless dogs that hunt by the smell of lamp oil.' },
   { id: 'adder', name: 'cinder adder', glyph: 'S', colour: '#ff7b3a', hp: 18, atk: '1d6', acc: 65, dodge: 20, armour: 2, speed: 110, xp: 14, depth: [7, 14], freq: 5, keepAway: 2,
     ranged: { dmg: '2d4', range: 5, chance: 0.5, verb: 'spits fire at', glyph: '*', colour: '#ff8a3d', element: 'fire' },
@@ -84,8 +89,8 @@ export const MONSTERS = [
     desc: 'A shape cut out of darkness. You only see it in the light, or when it is upon you.' },
   { id: 'knight', name: 'rust knight', glyph: 'K', colour: '#c27c52', hp: 40, atk: '2d7', acc: 75, dodge: 10, armour: 5, speed: 90, xp: 26, depth: [9, 15], freq: 4, sleep: 0.7,
     desc: 'An empty suit of armour still guarding a city that is gone.' },
-  { id: 'priest', name: 'bone priest', glyph: 'p', colour: '#d9d2ff', hp: 26, atk: '1d6', acc: 60, dodge: 15, armour: 1, speed: 100, xp: 28, depth: [10, 15], freq: 3, keepAway: 3,
-    summon: { id: 'skitter', chance: 0.18, max: 4 },
+  { id: 'priest', name: 'bone priest', glyph: 'p', colour: '#d9d2ff', hp: 26, atk: '1d6', acc: 60, dodge: 15, armour: 1, speed: 100, xp: 28, depth: [9, 15], freq: 3, keepAway: 3,
+    summon: { id: 'skitter', chance: 0.25, max: 4 },
     ranged: { dmg: '2d5', range: 6, chance: 0.4, verb: 'hurls a bone curse at', glyph: '✦', colour: '#b9a8ff' },
     desc: 'Chants the old bones back together and sends them at you.' },
   { id: 'golem', name: 'stone golem', glyph: 'G', colour: '#a7a7a0', hp: 65, atk: '3d6', acc: 60, dodge: 0, armour: 6, speed: 70, xp: 34, depth: [11, 15], freq: 3, sleep: 0.9,
@@ -93,6 +98,34 @@ export const MONSTERS = [
   { id: 'drake', name: 'gloom drake', glyph: 'D', colour: '#7fd3ff', hp: 60, atk: '2d9', acc: 70, dodge: 15, armour: 3, speed: 110, xp: 50, depth: [12, 15], freq: 2,
     ranged: { dmg: '3d5', range: 6, chance: 0.35, verb: 'breathes cold fire at', glyph: '≈', colour: '#7fd3ff' },
     desc: 'A young dragon of the deep dark. Its breath burns cold.' },
+  // ---- the content pack: new ordinary monsters (abilities in src/bestiary.js) ----
+  { id: 'leech', name: 'gutter leech', glyph: 'e', colour: '#8a6a7a', hp: 7, atk: '1d3', acc: 60, dodge: 5, armour: 0, speed: 90, xp: 2, depth: [1, 4], freq: 5, sleep: 0.8, leech: 1,
+    traits: ['feeds on blood'],
+    desc: 'A grey leech as long as your forearm, fattened in the city’s drains. Every bite it takes, it heals.' },
+  { id: 'magpie', name: 'soot magpie', glyph: 'v', colour: '#b8b8c8', hp: 6, atk: '1d3', acc: 70, dodge: 30, armour: 0, speed: 140, xp: 4, depth: [1, 6], freq: 4, sleep: 0.4, steal: { gold: 8 },
+    traits: ['steals gold'],
+    desc: 'A black-and-white bird with an eye for anything that clinks. It grabs coins from your purse and flies off. Catch it and you get them back.' },
+  { id: 'lampback', name: 'lampback beetle', glyph: 'a', colour: '#d8f07a', aura: '#d8f07a', hp: 10, atk: '1d4', acc: 55, dodge: 5, armour: 3, speed: 80, xp: 3, depth: [2, 6], freq: 4, sleep: 0.7, deathLight: 3,
+    traits: ['its glow outlives it'],
+    desc: 'A slow, armoured beetle with a belly full of cold green light. Crack it open and the light soaks into the floor and stays.' },
+  { id: 'snuffer', name: 'soot spitter', glyph: 'q', colour: '#9a8f86', hp: 10, atk: '1d3', acc: 60, dodge: 20, armour: 0, speed: 100, xp: 7, depth: [3, 8], freq: 4, keepAway: 3, flee: 0.3,
+    ranged: { dmg: '1d4', range: 6, chance: 0.5, verb: 'spits a gob of hot soot at', glyph: '•', colour: '#6a625a', drainOil: 70 },
+    traits: ['spits soot at your lantern'],
+    desc: 'A hunched little chimney-dweller that hates light. It keeps its distance and spits soot that chokes your lantern.' },
+  { id: 'crab', name: 'lockjaw crab', glyph: 'C', colour: '#c8784a', hp: 22, atk: '1d8', acc: 65, dodge: 5, armour: 5, speed: 90, xp: 11, depth: [5, 10], freq: 3, sleep: 0.7,
+    onHit: { status: 'slow', turns: 2, chance: 0.25 }, traits: ['grips and slows'],
+    desc: 'A cistern crab the size of a cartwheel. Blades skate off its shell, and once its claw closes on you, you are not going anywhere fast.' },
+  { id: 'bloat', name: 'marsh bloat', glyph: 'B', colour: '#9ac86a', hp: 14, atk: '1d4', acc: 55, dodge: 0, armour: 0, speed: 60, xp: 8, depth: [5, 11], freq: 4, sleep: 0.5, noLoot: true,
+    burst: { r: 1, dmg: '1d6', kind: 'poison', status: 'poison', turns: 6, colour: '#9ac86a', msg: 'The marsh bloat bursts in a cloud of choking gas!' },
+    traits: ['bursts into poison gas'],
+    desc: 'A drifting sac of swamp gas with a mouth. Burst it from a distance: whatever is next to it when it pops will choke.' },
+  { id: 'veil', name: 'mourning veil', glyph: 'V', colour: '#c8b8e8', hp: 24, atk: '1d6', acc: 70, dodge: 30, armour: 0, speed: 100, xp: 30, depth: [9, 14], freq: 2, keepAway: 3, blink: 0.35, sleep: 0.5,
+    ranged: { dmg: '1d6', range: 6, chance: 0.3, verb: 'sings a grieving note at', glyph: '♪', colour: '#c8b8e8', status: 'confused', turns: 2 },
+    traits: ['blinks away', 'its song confuses'],
+    desc: 'A drifting shroud that still sings for the drowned. Its song scrambles your wits, and when you close in, it simply is not there any more.' },
+  { id: 'hush', name: 'hushwraith', glyph: 'H', colour: '#6a7aa8', hp: 30, atk: '2d5', acc: 75, dodge: 20, armour: 1, speed: 110, xp: 32, depth: [11, 15], freq: 2, shadow: true, snuff: 120, sleep: 0.3,
+    traits: ['snuffs your lantern'],
+    desc: 'Something the dark made to put lights out. It cannot be seen outside the light, and its touch smothers your lantern flame.' },
   { id: 'warden', name: 'the Hollow Warden', glyph: '&', colour: '#ff5a7a', aura: '#ff5a7a', hp: 180, atk: '3d7', acc: 75, dodge: 15, armour: 4, speed: 100, xp: 200, depth: [99, 99], freq: 0, boss: true, sleep: 0,
     summon: { id: 'shade', chance: 0.12, max: 3 },
     ranged: { dmg: '3d6', range: 7, chance: 0.3, verb: 'lashes a chain of light at', glyph: '✦', colour: '#ff5a7a' },
@@ -118,8 +151,8 @@ export const MONSTERS = [
     desc: 'Keeper of the Dawnstone, the light that once hung over the city. It does not want to give it back.' },
 
   // ---- uniques: one of each per run, in their depth band ----
-  { id: 'grisk', name: 'Grisk Lampjaw', glyph: 'g', colour: '#ff9a3a', aura: '#ffb347', hp: 38, atk: '1d10', acc: 70, dodge: 15, armour: 2, speed: 100, xp: 40, depth: [4, 6], freq: 0, unique: true, sleep: 0.5,
-    escort: [{ id: 'goblin', n: [3, 4] }, { id: 'slinger', n: [1, 2] }],
+  { id: 'grisk', name: 'Grisk Lampjaw', glyph: 'g', colour: '#ff9a3a', aura: '#ffb347', hp: 40, atk: '1d10', acc: 70, dodge: 15, armour: 2, speed: 100, xp: 40, depth: [4, 6], freq: 0, unique: true, sleep: 0.5,
+    escort: [{ id: 'goblin', n: [3, 5] }, { id: 'slinger', n: [1, 2] }],
     carries: 'r_blade', traits: ['rallies goblins'],
     omen: 'Goblin drums thud somewhere on this level, slow and proud.',
     arrive: 'Grisk Lampjaw, chieftain of the tunnel goblins, grins at you with teeth filed to points. A stolen lantern swings from his jaw-chain.',
@@ -168,7 +201,7 @@ export const MONSTERS = [
       return true;
     } },
 
-  { id: 'motherwick', name: 'Mother Wick', glyph: 'W', colour: '#ffe08a', aura: '#ffd27a', hp: 32, atk: '1d5', acc: 85, dodge: 40, armour: 0, speed: 140, xp: 50, depth: [8, 10], freq: 0, unique: true, sleep: 0.2, erratic: 0.1,
+  { id: 'motherwick', name: 'Mother Wick', glyph: 'W', colour: '#ffe08a', aura: '#ffd27a', hp: 32, atk: '1d8', acc: 85, dodge: 40, armour: 0, speed: 140, xp: 50, depth: [8, 10], freq: 0, unique: true, sleep: 0.2, erratic: 0.1,
     escort: [{ id: 'wisp', n: [2, 3] }],
     carries: 'r_wick', traits: ['steals lantern oil'],
     omen: 'Your flame leans sideways, as if something on this level is breathing it in.',
@@ -177,7 +210,7 @@ export const MONSTERS = [
     desc: 'She steals oil straight out of your lantern, then flees to hoard it. Kill her and you get it back, and more.',
     onHitPlayer(g, m) {
       const p = g.player;
-      const n = Math.min(Math.floor(p.oil), 150 + g.s.depth * 10);
+      const n = Math.min(Math.floor(p.oil), 250 + g.s.depth * 15);
       if (n <= 0) return;
       p.oil -= n;
       m.stolen = (m.stolen || 0) + n;
@@ -198,14 +231,14 @@ export const MONSTERS = [
       g.s.items.push(g.makeItem('oil', { x: m.x, y: m.y, qty }));
     } },
 
-  { id: 'hollowglass', name: 'Sir Hollowglass', glyph: 'K', colour: '#d8ecff', aura: '#bfe6ff', hp: 75, atk: '2d8', acc: 80, dodge: 10, armour: 6, speed: 100, xp: 80, depth: [10, 12], freq: 0, unique: true, sleep: 0.6, reflect: true,
+  { id: 'hollowglass', name: 'Sir Hollowglass', glyph: 'K', colour: '#d8ecff', aura: '#bfe6ff', hp: 75, atk: '2d9', acc: 80, dodge: 10, armour: 6, speed: 100, xp: 80, depth: [10, 12], freq: 0, unique: true, sleep: 0.6, reflect: true,
     carries: 'r_mirror',
     omen: 'Your own light winks back at you from somewhere far down the halls.',
     arrive: 'Sir Hollowglass, the mirror knight, turns to face you. Your lantern burns in every plate of his armour. Bolts and fireballs will only come back at you.',
     dies: 'shatters into a thousand tiny lanterns, and goes dark',
     desc: 'A knight in armour of polished mirror, still on patrol. Wand bolts and fireballs bounce off him and back at whoever sent them. Lightning, fire and steel still work.' },
 
-  { id: 'velvetcap', name: 'Velvetcap', glyph: 'F', colour: '#b6e36a', aura: '#9ae05a', hp: 90, atk: '2d6', acc: 70, dodge: 0, armour: 3, speed: 60, xp: 110, depth: [12, 14], freq: 0, unique: true, sleep: 0, regen: 1,
+  { id: 'velvetcap', name: 'Velvetcap', glyph: 'F', colour: '#b6e36a', aura: '#9ae05a', hp: 90, atk: '2d7', acc: 70, dodge: 0, armour: 3, speed: 75, xp: 110, depth: [12, 14], freq: 0, unique: true, sleep: 0, regen: 1,
     carries: 'r_wreath', traits: ['breeds spores'],
     omen: 'A sweet, rotten warmth drifts up the stairs. Something on this level is growing.',
     arrive: 'Velvetcap, the rot matron, heaves her bulk towards you. Glowcaps sprout wherever she has dragged herself, and her skirts are full of spores.',

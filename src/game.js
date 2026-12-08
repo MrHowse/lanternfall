@@ -10,6 +10,9 @@ import { ROOMS, THEMES, BOONS } from './data/rooms.js';
 import { legendMethods } from './legends.js';
 import { ANCESTRIES } from './data/ancestries.js';
 import { townMethods } from './town.js';
+import { bestiaryMethods } from './bestiary.js';
+import { archeryMethods } from './archery.js';
+import { bountyMethods } from './bounties.js';
 import { SHOPS, START_GOLD, TOWN_NAME } from './data/shops.js';
 
 export const MAX_DEPTH = 15;
@@ -187,7 +190,7 @@ export class Game {
     // Starting items stack like picked-up ones (two random potions of the same kind share a slot).
     const give = (type, extra = {}) => {
       const it = this.makeItem(type, extra), inv = this.player.inv;
-      const same = ['potion', 'scroll', 'oil'].includes(this.idef(it).kind) && inv.find((x) => x.type === type);
+      const same = ['potion', 'scroll', 'oil', 'ammo'].includes(this.idef(it).kind) && inv.find((x) => x.type === type);
       if (same) { same.qty += it.qty; return same; }
       inv.push(it);
       return it;
@@ -311,6 +314,7 @@ export class Game {
     this.seenMonsters = new Set();
     this.afterMove();
     if (depth === 0 && from != null && from > 0) this.restockTown();
+    if (depth === 0) this.bounties(); else this.checkBounties();
     this.emit('levelStart', { revisit: !!kept, from, arrive });
     if (depth === 0) this.emit('enterTown', { from });
     const theme = lv.theme && this.reg.theme[lv.theme];
@@ -350,8 +354,10 @@ export class Game {
       if (!d || !at) continue;
       const asleep = rng.chance(d.sleep ?? 0.6);
       const lead = this.spawn(d.id, at.x, at.y, { asleep });
-      if (d.pack) {
-        const n = rng.int(d.pack[0], d.pack[1]) - 1;
+      // packDeep: { from, pack } gives bigger packs from depth `from` on.
+      const pack = d.packDeep && dep >= d.packDeep.from ? d.packDeep.pack : d.pack;
+      if (pack) {
+        const n = rng.int(pack[0], pack[1]) - 1;
         for (let k = 0; k < n; k++) {
           const spot = this.freeNear(lead.x, lead.y, 3);
           if (spot) this.spawn(d.id, spot.x, spot.y, { asleep });
@@ -424,6 +430,7 @@ export class Game {
     const rng = this.rng;
     if (d.kind === 'gold') return { qty: rng.int(5, 15) + depth * rng.int(3, 8) };
     if (d.kind === 'wand') { const [lo, hi] = d.charges || [3, 8]; return { charges: rng.int(lo, hi) }; }
+    if (d.kind === 'ammo') { const [lo, hi] = d.bundle || [5, 10]; return { qty: rng.int(lo, hi) }; }
     if (d.kind === 'weapon' || d.kind === 'armour') {
       const r = rng.float();
       if (r < 0.1) return { ench: -1 };
@@ -730,7 +737,7 @@ export class Game {
       if (--st[k] <= 0) {
         delete st[k];
         if (a === this.player) {
-          const end = { haste: 'You slow back down.', confused: 'Your head clears.', asleep: 'You wake up.', mind: 'Your sense of the other creatures fades.', poison: 'The poison wears off.', slow: 'You speed back up.' }[k];
+          const end = { haste: 'You slow back down.', confused: 'Your head clears.', asleep: 'You wake up.', mind: 'Your sense of the other creatures fades.', poison: 'The poison wears off.', slow: 'You speed back up.', invisible: 'You can be seen again.' }[k];
           if (end) this.msg(end, 'info');
         }
       }
@@ -789,6 +796,7 @@ export class Game {
         this.fx.push({ t: 'drain', x: def.x, y: def.y });
         this.oilToHealth(before - def.oil, 8);
       }
+      this.abilityHit(att, dmg);
       if (md.onHitPlayer) md.onHitPlayer(this, att, dmg);
     }
   }
@@ -846,6 +854,7 @@ export class Game {
     const byPlayer = source === this.player || kind === 'fire' || kind === 'lightning' || kind === 'burning';
     this.msg(`${this.name(a, true)} ${d.dies || (d.boss ? 'falls, and the hall shudders' : 'dies')}.`, d.boss || d.unique ? 'story' : 'kill');
     if (d.unique) this.legend().slain[a.type] = this.s.depth;
+    this.abilityDeath(a, source);
     if (d.onDeath) d.onDeath(this, a, source);
     if (d.carries) this.s.items.push(this.makeItem(d.carries, { x: a.x, y: a.y }));
     else if (d.drops && this.rng.chance(d.drops.chance ?? 1)) {
@@ -862,6 +871,7 @@ export class Game {
       if (this.player.bonus.onKill) this.heal(this.player, this.player.bonus.onKill);
       this.gearHook('onKill', a);
     }
+    this.checkBounties();
     this.emit('kill', a, source);
   }
 
@@ -956,6 +966,7 @@ export class Game {
 
     if (m.status.confused || (d.erratic && rng.chance(d.erratic))) { this.randomStep(m); return; }
     // Special behaviour (uniques, the Warden): act(game, m, info) returns true when it used the turn.
+    if (this.abilityAct(m, { dd, seesPlayer, inLos })) return;
     if (d.act && d.act(this, m, { dd, seesPlayer, inLos }) === true) return;
 
     if (d.summon && m.hunting && seesPlayer && m.summoned < d.summon.max && rng.chance(d.summon.chance)) {
@@ -1006,6 +1017,7 @@ export class Game {
     if (r.element !== 'fire') dmg = Math.max(0, dmg - this.rng.int(0, Math.floor(this.combatOf(target).ac / 2)));
     this.msg(`${who} ${r.verb} you.`, 'hurt');
     if (dmg > 0) this.damage(target, dmg, r.element || 'ranged', m);
+    if (dmg > 0) this.shotHit(m, target, r);
     if (r.element === 'fire' && target.hp > 0 && this.rng.chance(0.3)) this.addStatus(target, 'burning', 3);
     if (r.status && target.hp > 0) {
       this.addStatus(target, r.status, r.turns || 5);
@@ -1166,7 +1178,7 @@ export class Game {
 
   addToInventory(it) {
     const inv = this.player.inv, d = this.idef(it);
-    const stacks = ['potion', 'scroll', 'oil'].includes(d.kind);
+    const stacks = ['potion', 'scroll', 'oil', 'ammo'].includes(d.kind);
     if (stacks) {
       const same = inv.find((x) => x.type === it.type);
       if (same) { same.qty += it.qty; return true; }
@@ -1830,3 +1842,5 @@ export function buildRegistry(base, mods = []) {
 Object.assign(Game.prototype, legendMethods);
 // The town, shops, recall and kept levels (src/town.js).
 Object.assign(Game.prototype, townMethods);
+// Monster abilities (src/bestiary.js), shooting (src/archery.js) and the bounty board (src/bounties.js).
+Object.assign(Game.prototype, bestiaryMethods, archeryMethods, bountyMethods);

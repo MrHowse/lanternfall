@@ -1,6 +1,6 @@
 // Item definitions. `value` is the item's worth in gold: shops charge about that
 // and pay 30-35% of it (see itemValue in src/town.js for the default when it is missing).
-// Kinds: weapon, armour, charm, potion, scroll, wand, oil, gold, quest, tool.
+// Kinds: weapon, armour, charm, potion, scroll, wand, ammo, oil, gold, quest, tool.
 // Potions, scrolls and wands start unidentified each run (random colours /
 // words / woods); using one identifies every item of that type.
 // `use(game)` runs when you drink or read it; return false to cancel (no turn spent).
@@ -36,6 +36,24 @@ export const ITEMS = [
   { id: 'hammer', kind: 'weapon', value: 180, name: 'great hammer', glyph: ')', colour: '#a9a9b8', dmg: '2d6', acc: -10, depth: [6, 15], freq: 3, desc: 'Slow to swing, crushing when it lands.' },
   { id: 'greatsword', kind: 'weapon', value: 240, name: 'greatsword', glyph: ')', colour: '#e8f0ff', dmg: '2d7', acc: -5, depth: [9, 15], freq: 2, desc: 'A blade taller than a goblin.' },
 
+  { id: 'lamphook', kind: 'weapon', value: 95, name: 'lamphook', glyph: '/', colour: '#e0b870', dmg: '2d3', acc: 6, depth: [2, 9], freq: 2, desc: 'A lamplighter’s long pole with a hooked iron head. It was made for reaching wicks; it reaches throats just as well.' },
+  { id: 'needle', kind: 'weapon', value: 150, name: 'needle blade', glyph: ')', colour: '#e8f4ff', dmg: '1d5', acc: 22, depth: [3, 12], freq: 2, desc: 'A thin, whippy duelling blade. It rarely misses, and rarely does much when it lands.' },
+  { id: 'cleaver', kind: 'weapon', value: 200, name: 'sump cleaver', glyph: ')', colour: '#b8a890', dmg: '1d12', acc: -8, depth: [5, 13], freq: 2, desc: 'A butcher’s blade from the drowned market, heavy as a shovel. Wild, but it can split a shell.' },
+
+  // ---- launchers: wield one and shoot (v) its ammunition. Clumsy in melee. ----
+  //   launcher   the ammunition it shoots ('stone', 'arrow', 'bolt')
+  //   range      how far it shoots;  shotBonus  added to every shot's damage
+  //   reload     extra time a shot takes (100 = a whole turn)
+  //   oilShot    lantern oil each shot burns; the shot sets its target alight
+  { id: 'sling', kind: 'weapon', value: 40, name: 'sling', glyph: '}', colour: '#c9b38a', dmg: '1d2', acc: 0, launcher: 'stone', range: 7, shotBonus: 0, depth: [1, 8], freq: 2,
+    desc: 'A leather cup on two cords. Shoots sling stones (v). Light, cheap and better than nothing.' },
+  { id: 'shortbow', kind: 'weapon', value: 120, name: 'hunting bow', glyph: '}', colour: '#b98a5a', dmg: '1d2', acc: 5, launcher: 'arrow', range: 9, shotBonus: 1, depth: [2, 12], freq: 1,
+    desc: 'A short bow of laminated horn. Shoots arrows (v) a long way.' },
+  { id: 'crossbow', kind: 'weapon', value: 230, name: 'latch crossbow', glyph: '}', colour: '#a9b0b8', dmg: '1d3', acc: 10, launcher: 'bolt', range: 8, shotBonus: 3, reload: 50, depth: [5, 15], freq: 1,
+    desc: 'A heavy crossbow with a ratchet latch. Shoots bolts (v) that hit very hard, but each shot takes half a turn longer to wind.' },
+  { id: 'wickbow', kind: 'weapon', value: 340, name: 'wickbow', glyph: '}', colour: '#ffb347', dmg: '1d3', acc: 5, launcher: 'arrow', range: 9, shotBonus: 2, oilShot: 6, depth: [7, 15], freq: 1,
+    desc: 'A lamplighter’s bow with a burning wick in the grip. Every arrow it shoots (v) is lit on the way past, setting what it hits alight, and burns 6 oil from your lantern.' },
+
   // ---- armour: ac, dodge penalty ----
   { id: 'leather', kind: 'armour', value: 40, name: 'leather armour', glyph: '[', colour: '#a8784a', ac: 2, dodge: 0, depth: [1, 6], freq: 5, desc: 'Light and quiet.' },
   { id: 'studded', kind: 'armour', value: 85, name: 'studded leather', glyph: '[', colour: '#b98a5a', ac: 3, dodge: -2, depth: [2, 9], freq: 4, desc: 'Leather with iron rivets.' },
@@ -43,12 +61,18 @@ export const ITEMS = [
   { id: 'scale', kind: 'armour', value: 250, name: 'scale armour', glyph: '[', colour: '#9fb8a8', ac: 5, dodge: -8, depth: [7, 15], freq: 3, desc: 'Overlapping plates of horn.' },
   { id: 'plate', kind: 'armour', value: 380, name: 'plate armour', glyph: '[', colour: '#e0e6ee', ac: 7, dodge: -15, depth: [10, 15], freq: 2, desc: 'Nearly impervious, very hard to dodge in.' },
 
+  { id: 'oilskin', kind: 'armour', value: 75, name: 'oilskin coat', glyph: '[', colour: '#8a9a6a', ac: 2, dodge: 3, depth: [1, 8], freq: 2, desc: 'A waxed coat that sheds water and the worst of a blade. Light enough to dodge in.' },
+  { id: 'brigandine', kind: 'armour', value: 300, name: 'riveted brigandine', glyph: '[', colour: '#a8786a', ac: 5, dodge: -4, depth: [6, 14], freq: 2, desc: 'Steel plates riveted inside canvas. Nearly as tough as scale, and far easier to move in.' },
+
   // ---- charms (one worn at a time) ----
   { id: 'ring_regen', kind: 'charm', value: 280, name: 'ring of mending', glyph: '=', colour: '#ff8fa3', regen: 2, depth: [3, 15], freq: 2, desc: 'You heal twice as fast.' },
   { id: 'ring_light', kind: 'charm', value: 190, name: 'ring of daylight', glyph: '=', colour: '#ffe27a', light: 2, depth: [2, 15], freq: 2, desc: 'Your lantern shines 2 tiles further.' },
   { id: 'ring_might', kind: 'charm', value: 320, name: 'ring of might', glyph: '=', colour: '#ff9a5a', dmgBonus: 2, depth: [4, 15], freq: 2, desc: '+2 damage on every hit.' },
   { id: 'ring_ward', kind: 'charm', value: 230, name: 'ring of warding', glyph: '=', colour: '#8fd0ff', ac: 2, depth: [3, 15], freq: 2, desc: '+2 armour.' },
   { id: 'ring_shadow', kind: 'charm', value: 300, name: 'ring of shadows', glyph: '=', colour: '#b0a0ff', dodge: 12, stealth: 1, depth: [5, 15], freq: 2, desc: '+12 dodge, and sleeping monsters wake less often.' },
+
+  { id: 'locket_cinder', kind: 'charm', value: 220, name: 'cinder locket', glyph: '"', colour: '#ff9a5a', oilSave: 0.25, light: 1, depth: [2, 15], freq: 2, desc: 'A locket holding a coal that never goes out. Your lantern shines 1 tile further and burns a quarter less oil.' },
+  { id: 'brooch_hare', kind: 'charm', value: 240, name: 'harebone brooch', glyph: '"', colour: '#e8e0d0', dodge: 8, dmgBonus: 1, depth: [4, 15], freq: 2, desc: 'A brooch of tiny bones, worn by the city’s runners. +8 dodge and +1 damage.' },
 
   // ---- potions ----
   { id: 'p_heal', kind: 'potion', value: 80, name: 'potion of healing', glyph: '!', freq: 6, depth: [1, 15],
@@ -77,6 +101,18 @@ export const ITEMS = [
     desc: 'Puts the drinker to sleep. Thrown, it does the same to monsters.',
     use(g) { g.addStatus(g.player, 'asleep', 6); g.msg('You collapse into a deep sleep...', 'bad'); },
     thrown(g, x, y) { g.splash(x, y, 1, (m) => { if (m === g.player) g.addStatus(m, 'asleep', 6); else m.asleep = true; }, '#8fb8ff'); } },
+
+  { id: 'p_lampblood', kind: 'potion', value: 60, name: 'potion of lampblood', glyph: '!', freq: 2, depth: [1, 15],
+    desc: 'Thick, glowing and faintly sweet. Drunk, it pours 600 oil back into your lantern and warms you a little. Thrown, it bursts into a pool of light that never fades.',
+    use(g) { const p = g.player; p.oil = Math.min(p.maxOil, p.oil + 600); p.lanternOn = true; g.heal(p, 5); g.msg('Light runs down your arm into the lantern. It flares up bright.', 'good'); },
+    thrown(g, x, y) { g.lightArea(x, y, 3); } },
+  { id: 'p_cleanse', kind: 'potion', value: 45, name: 'potion of cleansing', glyph: '!', freq: 2, depth: [1, 15],
+    desc: 'Clear as rainwater. Washes away poison, flames, confusion and sluggishness, and heals a little.',
+    use(g) { const p = g.player; for (const k of ['poison', 'burning', 'confused', 'slow']) delete p.status[k]; g.heal(p, 8); g.msg('You feel clean right through.', 'good'); },
+    thrown(g, x, y) { g.splash(x, y, 1, (m) => { for (const k of ['poison', 'burning', 'confused', 'slow']) delete m.status[k]; }, '#bfe6ff'); } },
+  { id: 'p_unseen', kind: 'potion', value: 110, name: 'potion of the unseen', glyph: '!', freq: 1, depth: [3, 15],
+    desc: 'For 20 turns nothing that is not already next to you can see you. Monsters lose track of you.',
+    use(g) { g.addStatus(g.player, 'invisible', 20); g.msg('Your hands fade until you can see the floor through them.', 'good'); } },
 
   // ---- scrolls ----
   { id: 's_teleport', kind: 'scroll', value: 55, name: 'scroll of teleportation', glyph: '?', freq: 5, depth: [1, 15],
@@ -110,6 +146,20 @@ export const ITEMS = [
   { id: 's_recharge', kind: 'scroll', value: 120, name: 'scroll of recharging', glyph: '?', freq: 1, depth: [3, 15],
     desc: 'Puts 2 to 4 charges back into every wand you carry.',
     use(g) { const n = g.rechargeWands(); g.msg(n ? `Power crackles into your wand${n > 1 ? 's' : ''}.` : 'The page hums, looking for a wand to fill. You have none.', 'magic'); } },
+
+  { id: 's_binding', kind: 'scroll', value: 70, name: 'scroll of binding', glyph: '?', freq: 2, depth: [2, 15],
+    desc: 'Grey threads lash every monster in sight, slowing it for 12 turns.',
+    use(g) { const ms = g.visibleMonsters().filter((m) => !g.mdef(m).townsfolk); for (const m of ms) if (!g.mdef(m).boss) g.addStatus(m, 'slow', 12); g.msg(ms.length ? 'Grey threads leap from the page and wind around your foes.' : 'Grey threads leap from the page, find nothing, and fall.', 'magic'); } },
+  { id: 's_kindling', kind: 'scroll', value: 80, name: 'scroll of kindling', glyph: '?', freq: 2, depth: [3, 15],
+    desc: 'A ring of fire bursts out around you, burning every creature within 2 tiles (but not you).',
+    use(g) {
+      const p = g.player;
+      g.msg('The page catches, and a ring of fire rolls out from you!', 'magic');
+      g.splash(p.x, p.y, 2, (m) => { if (m === p) return; g.damage(m, g.rng.roll('2d5'), 'fire', p); if (m.hp > 0) g.addStatus(m, 'burning', 3); }, '#ff8a3d');
+    } },
+  { id: 's_naming', kind: 'scroll', value: 90, name: 'scroll of naming', glyph: '?', freq: 2, depth: [1, 15],
+    desc: 'Tells you what every unknown potion, scroll and wand in your pack is.',
+    use(g) { const kinds = g.unknownKinds().filter((id) => id !== 's_naming'); for (const id of kinds) g.identify(id); g.msg(kinds.length ? `The page whispers names: ${kinds.map((id) => g.reg.item[id].name).join('; ')}.` : 'The page whispers, but you already know everything you carry.', 'magic'); } },
 
   // ---- wands: zapped at a target, a turn per charge ----
   { id: 'w_sparks', kind: 'wand', value: 120, name: 'wand of sparks', glyph: '¦', shape: 'bolt', bolt: '*', colour: '#ffe27a', charges: [4, 8], freq: 1, depth: [1, 15],
@@ -184,6 +234,16 @@ export const ITEMS = [
         g.damage(m, g.rng.roll('3d6'), 'light', g.player);
       }
     } },
+  { id: 'w_drowse', kind: 'wand', value: 150, name: 'wand of drowsing', glyph: '¦', shape: 'bolt', bolt: 'z', colour: '#8fb8ff', charges: [3, 6], freq: 1, depth: [2, 15],
+    desc: 'Puts the first creature it hits to sleep. Sleepers take double damage from the next blow.',
+    zap(g, z) {
+      const m = z.target; if (!m) return false;
+      if (g.mdef(m).boss) { g.provoke(m); g.msg(`${g.name(m, true)} shrugs off the drowse.`, 'warn'); return; }
+      if (m.disguised) g.revealMimic(m);
+      m.asleep = true; m.hunting = false; m.target = null;
+      g.msg(`${g.name(m, true)} sags and falls asleep.`, 'magic');
+    },
+    reflected(g) { g.addStatus(g.player, 'asleep', 4); g.msg('Your own spell sends you to sleep!', 'bad'); } },
 
   // ---- relics: one of a kind, each made at most once a run ----
   // Five are carried by the uniques (see monsters.js); the rest (`vault` weight)
@@ -240,6 +300,19 @@ export const ITEMS = [
     found: 'A coal that never cools, in a cage of brass.',
     desc: 'While you are hurt, a quarter of the oil your lantern burns (or that wisps drink from it) comes back to you as health.' },
 
+  // ---- ammunition for launchers (stacks; `bundle` is how many are found together) ----
+  //   ammo       what it is ('stone', 'arrow', 'bolt'): launchers with the same `launcher` shoot it
+  //   dmg        damage dice of one shot;  recover  chance it can be picked up again
+  //   fire       sets what it hits alight
+  { id: 'stones', kind: 'ammo', value: 1, name: 'sling stone', glyph: '{', colour: '#cfc6b0', ammo: 'stone', dmg: '1d4', recover: 0.7, bundle: [8, 14], depth: [1, 15], freq: 1, known: true, shop: 'smith', shopQty: 30,
+    desc: 'Smooth river stones. Shoot them from a sling (v).', use(g, it) { return g.setQuiver(it); } },
+  { id: 'arrows', kind: 'ammo', value: 3, name: 'arrow', glyph: '{', colour: '#d8c8a0', ammo: 'arrow', dmg: '1d6', recover: 0.5, bundle: [6, 12], depth: [2, 15], freq: 1, known: true, shop: 'smith', shopQty: 20,
+    desc: 'Goose-fletched arrows. Shoot them from a bow (v).', use(g, it) { return g.setQuiver(it); } },
+  { id: 'bolts', kind: 'ammo', value: 4, name: 'crossbow bolt', glyph: '{', colour: '#a9b0b8', ammo: 'bolt', dmg: '1d8', recover: 0.5, bundle: [5, 10], depth: [4, 15], freq: 1, known: true,
+    desc: 'Short, heavy quarrels. Shoot them from a crossbow (v).', use(g, it) { return g.setQuiver(it); } },
+  { id: 'tallow_arrows', kind: 'ammo', value: 9, name: 'tallow-tipped arrow', glyph: '{', colour: '#ffcf7a', ammo: 'arrow', dmg: '1d6', fire: true, recover: 0.2, bundle: [4, 8], depth: [5, 15], freq: 1, known: true,
+    desc: 'Arrows with heads of packed tallow and lamp-cotton, lit as they leave the string. They set what they hit alight.', use(g, it) { return g.setQuiver(it); } },
+
   // ---- other ----
   { id: 'oil', kind: 'oil', value: 12, name: 'flask of oil', glyph: '¡', colour: '#ffb347', freq: 5, depth: [1, 15], stack: true, known: true,
     desc: 'Refills your lantern. Or throw it to set things on fire.',
@@ -253,6 +326,7 @@ export const ITEMS = [
 export const POTION_LOOKS = [
   ['amber', '#e0a040'], ['crimson', '#e0445a'], ['murky', '#7a8a5a'], ['violet', '#a070e0'], ['cerulean', '#4aa0f0'],
   ['bubbling', '#9ae05a'], ['milky', '#e8e4d8'], ['smoky', '#8a8a96'], ['glittering', '#f0e070'], ['inky', '#5a6aa0'],
+  ['rust-red', '#c0603a'], ['pearly', '#f0e8f0'], ['silty', '#a89878'],
 ];
 // Used to disguise unidentified wands: [material, colour]. Shuffled per run.
 export const WAND_WOODS = [
@@ -260,4 +334,4 @@ export const WAND_WOODS = [
   ['silver', '#d0dce8'], ['ebony', '#7a6a8a'], ['copper', '#e08a5a'], ['ivory', '#fff4dc'], ['thorn', '#8fbf5a'],
   ['driftwood', '#a8a090'], ['crystal', '#d8c8ff'],
 ];
-export const SCROLL_WORDS = ['ZUN FEL', 'OKRA VEX', 'MAL THOR', 'IXI DUNE', 'PEL ROAK', 'SOTH AMA', 'VORN EK', 'TALU KIIR', 'ORM BAEL', 'NEX YURA', 'QUA LORN'];
+export const SCROLL_WORDS = ['ZUN FEL', 'OKRA VEX', 'MAL THOR', 'IXI DUNE', 'PEL ROAK', 'SOTH AMA', 'VORN EK', 'TALU KIIR', 'ORM BAEL', 'NEX YURA', 'QUA LORN', 'HESK ODUR', 'BRIM TAVEL', 'ELLO VASK', 'GRUN MEPH'];

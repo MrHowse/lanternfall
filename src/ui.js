@@ -209,7 +209,7 @@ export class UI {
     }
     if (e.repeat && !['.', ' ', '5', 'Clear', '+', '=', '-'].includes(e.key)) return;
     const k = e.key;
-    const map = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', '<': 'upstairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', f: 'lantern', c: 'char', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
+    const map = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', '<': 'upstairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', v: 'fire', f: 'lantern', c: 'char', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
     const act = map[e.code === 'Numpad5' ? 'Numpad5' : k];
     if (act) { e.preventDefault(); this.command(act); }
   }
@@ -235,6 +235,7 @@ export class UI {
       case 'inv': this.showInventory('use'); break;
       case 'throw': this.showInventory('throw'); break;
       case 'zap': this.showInventory('zap'); break;
+      case 'fire': this.startFire(); break;
       case 'lantern': g.toggleLantern(); this.after(); break;
       case 'char': this.showCharacter(); break;
       case 'help': this.showHelp(); break;
@@ -441,7 +442,7 @@ export class UI {
     const shop = !html && lv.tiles[i] === T.SHOP && g.shopDef((lv.shops || []).find((q) => q.x === c.x && q.y === c.y)?.id);
     if (shop) {
       html = `<h4><span class="g" style="color:${shop.colour}">${esc(shop.glyph)}</span> ${esc(shop.name)}</h4>
-        ${shop.keeper ? `<p class="k">Kept by ${esc(shop.keeper)}</p>` : ''}<p>${esc(shop.stash ? 'Your room, and the chest where you can leave things between trips. Step in to open it.' : 'Step into the doorway to trade.')}</p>`;
+        ${shop.keeper ? `<p class="k">Kept by ${esc(shop.keeper)}</p>` : ''}<p>${esc(shop.stash ? 'Your room, and the chest where you can leave things between trips. Step in to open it.' : shop.board ? 'The bounty board. Step into the doorway to read the contracts posted this trip.' : 'Step into the doorway to trade.')}</p>`;
     } else if (!html) {
       const t = TILE[lv.tiles[i]];
       const lit = lv.lit[i] && lv.tiles[i] !== T.WALL ? (lv.warm ? '<p class="k">Lit by the town’s lamps.</p>' : '<p class="k">Lit by glowing moss.</p>') : '';
@@ -460,6 +461,15 @@ export class UI {
 
   // ---------- throwing and zapping: one targeting mode ----------
   startThrow(itemId) { this.startTarget(itemId, 'throw'); }
+  // Shoot the wielded launcher (v): aims with the ammunition it will use.
+  startFire() {
+    const g = this.game;
+    const w = g.launcher();
+    if (!w) { g.msg('You need to wield a sling, bow or crossbow to shoot (v). Arrows and stones are no use by hand.', 'dim'); this.after(); return; }
+    const ammo = g.ammoFor(w)[0];
+    if (!ammo) { g.msg(`You have nothing your ${g.idef(w).name} can shoot.`, 'dim'); this.after(); return; }
+    this.startTarget(ammo.id, 'fire');
+  }
   startZap(itemId) { this.startTarget(itemId, 'zap'); }
 
   startTarget(itemId, mode) {
@@ -467,13 +477,13 @@ export class UI {
     const it = p.inv.find((x) => x.id === itemId); if (!it) return;
     const d = g.idef(it), kind = d.kind;
     if (mode === 'zap' && g.isKnown(it) && !(it.charges > 0)) { g.msg(`Your ${g.itemName(it, false)} is out of charges.`, 'dim'); this.after(); return; }
-    const reach = mode === 'zap' ? d.range ?? 8 : g.throwRange();
+    const reach = mode === 'zap' ? d.range ?? 8 : mode === 'fire' ? g.shotRange() : g.throwRange();
     const list = g.visibleMonsters().filter((m) => cheb(m.x, m.y, p.x, p.y) <= reach)
       .sort((a, b) => (a.asleep - b.asleep) || cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
     const shape = mode === 'zap' ? g.zapShape(it) : null;
     this.targeting = { mode, itemId, shape, list, i: 0, radius: mode === 'throw' && (kind === 'potion' || kind === 'oil') ? 1 : 0 };
-    const verb = mode === 'zap' ? 'Zap' : 'Throw';
-    this.targeting.label = `${verb} ${g.itemName({ ...it, qty: 1 })}: aim with mouse or arrows, Tab cycles targets, Enter ${verb.toLowerCase()}s, Esc cancels`;
+    const verb = mode === 'zap' ? 'Zap' : mode === 'fire' ? 'Shoot' : 'Throw';
+    this.targeting.label = `${verb} ${mode === 'fire' ? `your ${g.itemName(it)}` : g.itemName({ ...it, qty: 1 })}: aim with mouse or arrows, Tab cycles targets, Enter ${verb.toLowerCase()}s, Esc cancels`;
     const first = list[0];
     this.setTarget(first ? first.x : p.x + 1, first ? first.y : p.y);
   }
@@ -494,6 +504,9 @@ export class UI {
       const danger = hurtsYou(z.end, z.radius);
       this.r.target = { path: z.path, radius: z.radius, id, danger };
       this.banner(danger ? 'Careful: the blast will reach you! Enter to zap anyway, Esc cancels' : t.label);
+    } else if (t.mode === 'fire') {
+      this.r.target = { path: g.shotPath(x, y), radius: 0, id, danger: false };
+      this.banner(t.label);
     } else {
       const path = g.throwPath(x, y);
       const danger = hurtsYou(path[path.length - 1], t.radius);
@@ -507,7 +520,7 @@ export class UI {
     if (e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     if (e.key === 'Escape') { this.endTarget(); return; }
-    if (e.key === 'Enter' || e.key === 'f' || e.key === (t.mode === 'zap' ? 'z' : 't')) { this.fire(); return; }
+    if (e.key === 'Enter' || e.key === 'f' || e.key === ({ zap: 'z', fire: 'v' }[t.mode] || 't')) { this.fire(); return; }
     if (e.key === 'Tab' || e.key === ' ') {
       if (!t.list.length) return;
       t.i = (t.i + (e.shiftKey ? -1 : 1) + t.list.length) % t.list.length;
@@ -520,7 +533,7 @@ export class UI {
 
   fire() {
     const g = this.game, t = this.targeting; if (!t) return;
-    const ok = t.mode === 'zap' ? g.zapWand(t.itemId, t.x, t.y) : g.throwItem(t.itemId, t.x, t.y);
+    const ok = t.mode === 'zap' ? g.zapWand(t.itemId, t.x, t.y) : t.mode === 'fire' ? g.fireAt(t.x, t.y) : g.throwItem(t.itemId, t.x, t.y);
     if (ok) this.endTarget();
     this.after();
   }
@@ -604,7 +617,7 @@ export class UI {
       <button class="attrs-mini" id="v-attrs" title="Character sheet (c)" aria-label="Attributes: ${ATTRS.map((k) => `${ATTR_NAMES[k]} ${at[k] ?? 10}`).join(', ')}. Open the character sheet.">${ATTRS.map((k) => `<span><b>${at[k] ?? 10}</b><small>${ATTR_NAMES[k]}</small></span>`).join('')}</button>`;
     const chips = [];
     const S = p.status;
-    const lab = { haste: ['Hasted', 'good'], mind: ['Sensing life', 'good'], confused: ['Confused', 'bad'], poison: ['Poisoned', 'bad'], burning: ['Burning', 'bad'], asleep: ['Asleep', 'bad'], slow: ['Slowed', 'bad'] };
+    const lab = { haste: ['Hasted', 'good'], mind: ['Sensing life', 'good'], confused: ['Confused', 'bad'], poison: ['Poisoned', 'bad'], burning: ['Burning', 'bad'], asleep: ['Asleep', 'bad'], slow: ['Slowed', 'bad'], invisible: ['Unseen', 'good'] };
     for (const k of Object.keys(S)) if (lab[k]) chips.push(`<span class="chip ${lab[k][1]}">${lab[k][0]} ${S[k]}</span>`);
     if (st.fury) chips.push('<span class="chip good">Last stand</span>');
     if (g.s.recall) chips.push(`<span class="chip magic">Recall in ${g.s.recall}</span>`);
@@ -665,6 +678,7 @@ export class UI {
     this.onModalClose = null;
     sheet.innerHTML = html;
     $('modal').hidden = false;
+    sheet.scrollTop = 0; // #sheet is reused; don't inherit the last dialog's scroll
     // The page behind can't be clicked or tabbed to while a dialog is open.
     $('app').inert = true;
     this.modalKey = onKey;
@@ -963,6 +977,7 @@ export class UI {
           <dt><kbd>.</kbd> <kbd>space</kbd></dt><dd>Wait a turn.</dd>
           <dt><kbd>i</kbd></dt><dd>Your pack: use, equip, throw or drop things. Letters pick items; <kbd>esc</kbd> closes.</dd>
           <dt><kbd>t</kbd></dt><dd>Throw something. Tab picks targets.</dd>
+          <dt><kbd>v</kbd></dt><dd>Shoot the sling, bow or crossbow you wield. Using a stack of ammunition readies it.</dd>
           <dt><kbd>f</kbd></dt><dd>Shutter or open your lantern.</dd>
           <dt><kbd>c</kbd></dt><dd>Your character: attributes, ancestry, calling and perks.</dd>
           <dt><kbd>g</kbd></dt><dd>Pick up (you pick up most things just by walking over them).</dd>
@@ -974,6 +989,8 @@ export class UI {
           <p><b>Your lantern</b> burns oil every turn. More light means you see further, but monsters also spot you from further away. Shutter it to sneak past sleepers or to save oil. Refill it with flasks of oil, or throw a flask to set monsters alight.</p>
           <p><b>Potions, scrolls and wands</b> are unidentified until you use one. A potion that would hurt you can be a great weapon when thrown.</p>
           <p><b>Wands</b> <span style="color:#d8c8ff">¦</span> hold a few charges of magic: bolts, beams, fireballs, digging and more. Zapping one identifies it and shows its charges. A scroll of recharging fills them up again.</p>
+          <p><b>Slings, bows and crossbows</b> <span style="color:#c9b38a">}</span> take your weapon hand and shoot stones, arrows or bolts <span style="color:#d8c8a0">{</span>. Some shots can be picked up again.</p>
+          <p><b>The Wick Ledger</b> <span style="color:#e8d8a8">¶</span> in town posts bounties each time you come home. Hold two at a time, and come back to be paid.</p>
           <p><b>Sleeping monsters</b> take double damage from a first strike. Hover over anything to learn about it.</p>
           <p><b>Glowing moss</b> lights some rooms and caves. Shadows can only be seen in its light.</p>
           <p><b>Shrines</b> hold an altar that offers one gift. Step on it, or press <kbd>g</kbd> on it, to kneel.</p>
@@ -1035,7 +1052,7 @@ export class UI {
     const verb = (it) => {
       const d = g.idef(it);
       if (['weapon', 'armour', 'charm'].includes(d.kind)) return g.isEquipped(it) ? 'Remove' : d.kind === 'weapon' ? 'Wield' : 'Wear';
-      return { potion: 'Drink', scroll: 'Read', oil: 'Refill lantern', wand: 'Zap' }[d.kind] || 'Use';
+      return { potion: 'Drink', scroll: 'Read', oil: 'Refill lantern', wand: 'Zap', ammo: 'Ready' }[d.kind] || 'Use';
     };
     const draw = () => {
       const it = list[sel], d = it && g.idef(it);
@@ -1096,6 +1113,8 @@ export class UI {
   // One line of numbers about an item, for the pack and shop panels.
   itemFacts(it, known) {
     const d = this.game.idef(it);
+    if (d.kind === 'weapon' && d.launcher) return `Shoots ${{ stone: 'sling stones', arrow: 'arrows', bolt: 'crossbow bolts' }[d.launcher] || d.launcher} · range ${d.range ?? 8} · shot damage +${(d.shotBonus || 0) + (it.ench || 0)}${d.reload ? ' · slow to reload' : ''} · melee ${diceRange(d.dmg).join('-')}`;
+    if (d.kind === 'ammo') return `Shot damage ${diceRange(d.dmg).join('-')}${d.fire ? ' · sets things alight' : ''} · about ${Math.round((d.recover ?? 0.5) * 100)}% can be picked up after a miss`;
     if (d.kind === 'weapon') return `Damage ${diceRange(d.dmg).map((v) => v + (it.ench || 0)).join('-')} · accuracy ${d.acc >= 0 ? '+' : ''}${d.acc + (it.ench || 0) * 3}`;
     if (d.kind === 'armour') return `Armour ${d.ac + (it.ench || 0)} · dodge ${d.dodge}`;
     if (d.kind === 'wand' && known) return `${it.charges} charge${it.charges === 1 ? '' : 's'} · ${{ bolt: 'bolt', beam: 'beam, passes through', ball: `bursts, radius ${d.radius ?? 1}`, dig: 'digs through rock' }[d.shape || 'bolt'] || d.shape} · range ${d.range ?? 8}`;
@@ -1109,6 +1128,7 @@ export class UI {
   showShop() {
     const g = this.game, id = g.s.shop, shop = g.shopDef(id);
     if (!shop) { g.leaveShop(); return; }
+    if (shop.board) { this.showBoard(); return; }
     const home = !!shop.stash, p = g.player;
     const lists = { left: () => (home ? g.stash() : g.shopStock(id)), right: () => p.inv };
     let side = home || !lists.left().length ? 'right' : 'left';
@@ -1120,7 +1140,7 @@ export class UI {
     const colourOf = (it, s) => (s === 'left' && !home && !g.isKnown(it) ? '#d8d0c0' : g.itemColour(it));
     const price = (it, s) => {
       if (home) return '';
-      if (s === 'left') { const c = g.buyPrice(it, id); return `<span class="${c > (p.gold || 0) ? 'dear' : ''}">${c}</span>`; }
+      if (s === 'left') { const c = g.buyPrice(it, id) * g.buyLot(it); return `<span class="${c > (p.gold || 0) ? 'dear' : ''}">${c}</span>`; }
       const c = g.sellPrice(it, id);
       return c ? `+${c}` : '<span class="no">—</span>';
     };
@@ -1154,7 +1174,7 @@ export class UI {
       const facts = it ? this.itemFacts(it, known) : '';
       let verb = '', cost = 0, can = true;
       if (it && home) verb = side === 'left' ? 'Take' : 'Put in the chest';
-      else if (it && side === 'left') { cost = g.buyPrice(it, id); verb = `Buy for ${cost} gold`; can = cost <= (p.gold || 0); }
+      else if (it && side === 'left') { const lot = g.buyLot(it); cost = g.buyPrice(it, id) * lot; verb = `Buy ${lot > 1 ? lot + ' ' : ''}for ${cost} gold`; can = cost <= (p.gold || 0); }
       else if (it) { cost = g.sellPrice(it, id); verb = cost ? `Sell for ${cost} gold` : 'Not wanted here'; can = cost > 0; }
       const stashFull = home && side === 'right' && g.stash().length >= STASH_MAX;
       $('sheet').innerHTML = `
@@ -1200,6 +1220,48 @@ export class UI {
     $('sheet').classList.add('wide');
     this.onModalClose = () => g.leaveShop();
     draw();
+  }
+
+  // ---------- the bounty board (src/bounties.js) ----------
+  // Number keys take an offer, Enter collects rewards, Esc walks away.
+  showBoard() {
+    const g = this.game, shop = g.shopDef(g.s.shop);
+    let note = '';
+    const did = (fn) => { const n = g.s.log.length; fn(); note = g.s.log.length > n ? g.s.log[g.s.log.length - 1].text : ''; this.after(); draw(); };
+    const draw = () => {
+      const B = g.bounties(), p = g.player;
+      const full = B.active.length >= 2;
+      const ready = B.active.filter((c) => g.bountyProgress(c).done).length;
+      const offer = (c, i) => `<button class="perk" data-i="${i}"${full ? ' disabled' : ''}><kbd>${i + 1}</kbd><b>${esc(g.bountyTitle(c))}</b><span>${esc(c.note || '')}</span><span class="k">Reward: ${esc(g.bountyReward(c))}</span></button>`;
+      const held = (c) => { const pr = g.bountyProgress(c); return `<li><b>${esc(g.bountyTitle(c))}</b> <span class="${pr.done ? 'good' : 'k'}">${pr.done ? 'done: collect your reward' : `${pr.have} / ${pr.need}`}</span> <small>(${esc(g.bountyReward(c))})</small> <button class="btn mini" data-drop="${esc(c.id)}">Give up</button></li>`; };
+      $('sheet').innerHTML = `
+        <div class="shop-head"><h2 style="color:${shop.colour}">${esc(shop.name)}</h2><span class="purse">${p.gold || 0} gold</span></div>
+        <p class="greet">${esc(shop.greet || '')}</p>
+        <h3>Posted ${full ? '<small>(you already hold two contracts)</small>' : ''}</h3>
+        ${B.offers.length ? `<div class="perks">${B.offers.map(offer).join('')}</div>` : '<p class="k">Nothing new posted. Come back after your next trip down.</p>'}
+        <h3>Your contracts</h3>
+        ${B.active.length ? `<ul class="effects">${B.active.map(held).join('')}</ul>` : '<p class="k">None. Take up to two.</p>'}
+        <div class="btns">
+          <button class="btn main" id="b-claim"${ready ? '' : ' disabled'}><kbd>Enter</kbd> Collect rewards${ready ? ` (${ready})` : ''}</button>
+          <button class="btn" id="b-leave"><kbd>Esc</kbd> Leave</button>
+        </div>
+        ${note ? `<p class="note">${esc(note)}</p>` : ''}`;
+      for (const b of document.querySelectorAll('.perk')) b.onclick = () => did(() => g.acceptBounty(Number(b.dataset.i)));
+      for (const b of document.querySelectorAll('[data-drop]')) b.onclick = () => did(() => g.dropBounty(b.dataset.drop));
+      $('b-claim').onclick = () => did(() => g.claimBounties());
+      $('b-leave').onclick = () => this.closeModal();
+      this.labelSheet();
+    };
+    this.openModal('', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); this.closeModal(); return; }
+      if (e.key === 'Enter') { e.preventDefault(); did(() => g.claimBounties()); return; }
+      const n = Number(e.key);
+      if (n >= 1 && n <= g.bounties().offers.length) did(() => g.acceptBounty(n - 1));
+    });
+    $('sheet').classList.add('wide');
+    this.onModalClose = () => g.leaveShop();
+    draw();
+    this.focusSheet();
   }
 
   showGameOver() {

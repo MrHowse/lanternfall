@@ -53,6 +53,12 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
   that shines through doors, and more. Some lie in treasure vaults.
 - **The Hollow Warden** fights in phases: it drinks the hall's moss light, then
   tears its chains loose. Lift the Dawnstone and the light comes back.
+- **Slings, bows and crossbows.** Wield one and shoot (`v`) stones, arrows or bolts;
+  some can be picked up again. The wickbow lights every arrow from your lantern.
+- **The Wick Ledger**, a bounty board in Emberwell: three contracts each trip home (slay a
+  kind of monster, bring down a unique, reach a depth), paid in gold when you come back.
+- **Monsters with tricks**: soot magpies steal your gold, marsh bloats burst into poison,
+  mourning veils sing you dizzy and blink away, hushwraiths snuff your lantern.
 - **Sleeping monsters** take double damage from a first strike.
 - **Characters.** Name your delver, pick an ancestry (Wickfolk, Mirefolk,
   Gloamling, and two more to unlock), each with attribute changes and one trait,
@@ -74,12 +80,14 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `index.html`, `css/style.css` | The page. |
 | `src/game.js` | The engine. No DOM, so it also runs in Node. |
 | `src/town.js`, `src/legends.js` | Engine parts: the town, shops, recall and kept levels; uniques, relics and boss phases. |
+| `src/bestiary.js`, `src/archery.js`, `src/bounties.js` | Monster abilities; slings, bows and crossbows; the bounty board. |
 | `src/mapgen.js`, `src/fov.js`, `src/tiles.js`, `src/rng.js` | Levels, sight, terrain, seeded randomness. |
 | `src/render.js` | Canvas renderer: lighting, animation, effects. |
 | `src/ui.js`, `src/main.js` | Input, panels, dialogs, saving, sound. |
 | `src/data/` | Monsters, items, perks, ancestries, callings, rooms, shops. All plain data. |
 | `mods/` | Mods. See [MODDING.md](MODDING.md). |
 | `tools/test.mjs` | Quick checks (maps connect, saves round-trip, no crashes). |
+| `tools/test-content.mjs` | Checks for the new monsters, launchers, items and bounties. |
 | `tools/test-all.mjs` | Runs `tools/test.mjs` plus every `tools/test-*.mjs`. |
 | `tools/sim.mjs` | A bot plays many games and reports balance numbers. |
 
@@ -89,7 +97,7 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 node tools/test.mjs
 ```
 
-To run the main checks and every feature's own `tools/test-*.mjs` file in one go:
+To run the main checks plus any `tools/test-*.mjs` files (put a feature's own tests in a file named this way) in one go:
 
 ```bash
 node tools/test-all.mjs

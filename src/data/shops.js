@@ -14,6 +14,7 @@
 //   buyRate                      fraction of an item's value it pays you (default 0.4)
 //   markup                       multiplier on the price it charges you (default 1)
 //   stash                        it is your home: no trading, a chest instead
+//   board                        it is the bounty board (src/bounties.js): contracts instead of shelves
 //   services: [{ id, name, desc, cost(game), apply(game) }]
 //       cost returns the price in gold, or null when the service is no use right now.
 //       apply does it and returns a message.
@@ -101,6 +102,12 @@ export const SHOPS = [
     sells: () => true, buysAll: true, buyRate: 0.3, markup: 1.1,
     pool: (d) => d.kind !== 'gold' && !d.relic, stock: 4,
     services: [],
+  },
+  {
+    // The bounty board (src/bounties.js): `board: true` makes the UI show contracts instead of shelves.
+    id: 'board', name: 'The Wick Ledger', keeper: 'Clerk Odalys Penn', plot: 6, glyph: '¶', colour: '#e8d8a8', board: true,
+    greet: 'A long board of curling notices under a hooded lamp. Odalys Penn licks her pencil. "Work, if you want it. Paid on proof, paid in coin."',
+    sells: () => false, stock: 0, services: [],
   },
   {
     id: 'home', name: 'Your Lodging', keeper: null, plot: 5, glyph: '⌂', colour: '#6fe0c0', stash: true,

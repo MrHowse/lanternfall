@@ -15,7 +15,7 @@ import { generateTown, randomFloor, tileAt, packLevel, unpackLevel } from './map
 import { dist } from './fov.js';
 import { TOWN_NAME, STASH_MAX } from './data/shops.js';
 
-const STACKS = ['potion', 'scroll', 'oil'];
+const STACKS = ['potion', 'scroll', 'oil', 'ammo'];
 // What a shop pays for something you haven't identified: one price per kind, so
 // prices can't be used to tell potions apart.
 const UNKNOWN_SELL = { potion: 6, scroll: 8, wand: 25 };
@@ -93,7 +93,7 @@ export const townMethods = {
       if (!this.reg.item[a.id]) continue;
       const have = stock.find((it) => it.type === a.id);
       if (have) have.qty = Math.max(have.qty, a.qty);
-      else stock.push(this.makeItem(a.id, { qty: a.qty, ...this.shopExtras(this.reg.item[a.id]) }));
+      else stock.push(this.makeItem(a.id, { ...this.shopExtras(this.reg.item[a.id]), qty: a.qty }));
     }
     const depth = this.stockDepth();
     const pool = this.reg.items.filter((d) => d.freq > 0 && !d.relic && d.kind !== 'gold' && d.kind !== 'quest' && shop.sells(d) && (!shop.pool || shop.pool(d)) && d.depth[0] <= depth);
@@ -158,19 +158,22 @@ export const townMethods = {
     return !!at && at.id === shopId;
   },
 
-  // Buy one of the stock item `stockId`. Returns true if bought.
+  // How many of `it` one purchase buys: ammunition comes in bundles of up to 10.
+  buyLot(it) { return this.idef(it)?.kind === 'ammo' ? Math.max(1, Math.min(it.qty, 10)) : 1; },
+  // Buy one of the stock item `stockId` (a bundle, for ammunition). Returns true if bought.
   buy(shopId, stockId) {
     if (!this.inShop(shopId)) return false;
     const stock = this.shopStock(shopId), it = stock.find((x) => x.id === stockId);
     if (!it) return false;
-    const p = this.player, price = this.buyPrice(it, shopId);
+    const n = this.buyLot(it);
+    const p = this.player, price = this.buyPrice(it, shopId) * n;
     if ((p.gold || 0) < price) { this.msg(`You can't afford that (${price} gold).`, 'warn'); return false; }
-    const one = it.qty > 1 ? this.makeItem(it.type, { ench: it.ench, ...(it.charges != null ? { charges: it.charges } : {}) }) : it;
+    const one = it.qty > n ? this.makeItem(it.type, { qty: n, ench: it.ench, ...(it.charges != null ? { charges: it.charges } : {}) }) : it;
     if (!this.addToInventory(one)) { this.msg('Your pack is full.', 'warn'); if (one !== it) this.s.nextId--; return false; }
-    if (one === it) stock.splice(stock.indexOf(it), 1); else it.qty--;
+    if (one === it) stock.splice(stock.indexOf(it), 1); else it.qty -= n;
     p.gold -= price;
     this.identify(one.type);
-    this.msg(`You buy ${this.aName({ ...one, qty: 1 })} for ${price} gold.`, 'loot');
+    this.msg(`You buy ${this.aName({ ...one, qty: n })} for ${price} gold.`, 'loot');
     this.emit('buy', one, price, shopId);
     return true;
   },

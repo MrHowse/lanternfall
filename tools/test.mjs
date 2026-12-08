@@ -1317,7 +1317,7 @@ test('characters: build validation rejects impossible spends and unknown ids', (
   assert.equal(bad.name, defaultName('seed-x'), 'name from the seed');
   // The engine applies the fallback too.
   const g = new Game(reg).newRun('cheat', { ancestry: 'gloamling', attr: { might: 15, agility: 15, wits: 15, grit: 15 } });
-  assert.deepEqual(g.player.attr, { might: 9, agility: 12, wits: 11, grit: 8 }, 'tens plus gloamling mods');
+  assert.deepEqual(g.player.attr, { might: 9, agility: 12, wits: 10, grit: 9 }, 'tens plus gloamling mods');
   // Every calling's suggested spread is legal for every ancestry, and recommendedAttr spends the whole pool.
   for (const c of reg.callings) for (const a of reg.ancestries) {
     const attr = recommendedAttr(reg, c.id, a.id);
@@ -1363,18 +1363,18 @@ test('characters: attributes and ancestry mods change the numbers', () => {
   assert.equal(strong.stats().acc, 75 - 6, 'agility 7: -6 accuracy');
   assert.equal(strong.player.maxHp, 30 - 2, 'grit 9: -2 health');
   const quick = new Game(reg).newRun('q', { ancestry: 'gloamling', attr: { ...TENS } });
-  assert.deepEqual(quick.player.attr, { might: 9, agility: 12, wits: 11, grit: 8 });
+  assert.deepEqual(quick.player.attr, { might: 9, agility: 12, wits: 10, grit: 9 });
   assert.equal(quick.stats().acc, 79);
   assert.equal(quick.stats().dodge, 14);
   assert.equal(quick.stats().dmgBonus, 0, 'might 9 costs no damage');
-  assert.equal(quick.player.maxHp, 26);
-  assert.ok(Math.abs(quick.stats().oilSave - 0.03) < 1e-9);
+  assert.equal(quick.player.maxHp, 28);
+  assert.ok(Math.abs(quick.stats().oilSave) < 1e-9);
   // Wits: kill experience.
   const wise = new Game(reg).newRun('w', { ancestry: 'gloamling', attr: { might: 8, agility: 8, wits: 15, grit: 8 } });
   const rat = wise.spawn('rat', wise.player.x + 1, wise.player.y);
   const xp0 = wise.player.xp;
   wise.damage(rat, 999, 'melee', wise.player);
-  assert.equal(wise.player.xp - xp0, Math.round(reg.monster.rat.xp * 1.18));
+  assert.equal(wise.player.xp - xp0, Math.round(reg.monster.rat.xp * 1.15));
   // Attribute perks raise an attribute, and Grit's health follows.
   const g = new Game(reg).newRun('perk');
   g.grantPerk('a_grit');
@@ -1735,7 +1735,9 @@ test('recall: home from the depths, then back down to the deepest kept level', (
     assert.ok(g.useItem(scroll().id));
     for (let i = 0; i < 30 && g.s.depth === 0; i++) g.wait();
     assert.equal(g.s.depth, 3, 'down to the deepest depth');
-    assert.equal(JSON.stringify(g.level.tiles), JSON.stringify(lv3.tiles));
+    // (Landing somewhere new can light up, and so reveal, a hidden trap: ignore trap squares.)
+    const unTrapped = (lv) => { const t = Array.from(lv.tiles); for (const tr of lv.traps || []) t[tr.y * lv.w + tr.x] = 0; return JSON.stringify(t); };
+    assert.equal(unTrapped(g.level), unTrapped(lv3));
     assert.ok(g.s.items.some((it) => it.id === marker.id), 'kept level');
     checkInvariants(g);
   }
