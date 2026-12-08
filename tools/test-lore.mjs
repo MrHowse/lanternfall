@@ -10,6 +10,7 @@ import { CALLINGS } from '../src/data/callings.js';
 import { ANCESTRIES } from '../src/data/ancestries.js';
 import { LORE, LORE_SAPPER, LORE_TITLE } from '../src/data/lore.js';
 import { withLoreTotal } from '../src/lore.js';
+import { mergeLog } from '../src/ui-lore.js';
 import { emptyChronicle, advanceChronicle } from '../src/chronicle.js';
 import { makeRegistry } from './sim.mjs';
 
@@ -103,6 +104,13 @@ test('a Sapper starts with a lamphook, three flasks of oil and Kindler', () => {
   assert.deepEqual(p.attr, { might: 11, agility: 10, wits: 10, grit: 9 });
   // Kindler is never offered on levelling up.
   for (let i = 0; i < 30; i++) { g.offerPerks(); assert.ok(!(g.s.pendingPerks || []).includes('kindler')); }
+});
+
+test('identical log lines in a row merge with a count', () => {
+  const out = mergeLog([{ text: 'The goblin burns.', cls: 'info', n: 1, turn: 1 }, { text: 'The goblin burns.', cls: 'info', n: 2, turn: 9 }, { text: 'x', n: 1, turn: 9 }]);
+  assert.equal(out.length, 2);
+  assert.equal(out[0].n, 3);
+  assert.equal(out[0].turn, 9);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

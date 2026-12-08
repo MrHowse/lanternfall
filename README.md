@@ -90,6 +90,12 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 - **Monsters with tricks**: soot magpies steal your gold, marsh bloats burst into poison,
   mourning veils sing you dizzy and blink away, hushwraiths snuff your lantern.
 - **Sleeping monsters** take double damage from a first strike.
+- **Tells.** Heavy blows are wound up in plain sight: the ogre raises its club,
+  the drake draws breath, and the tiles about to be hit are hatched on the floor.
+  Step out and it lands on stone, or on whatever else was standing there. Hit a
+  monster hard while it winds up and it staggers. Things you find out this way
+  go into the **Lore of Ruin** (`c`, then `→`), kept from night to night; learn
+  eight and the Sapper calling remembers you.
 - **The Chronicle and the Line of the Flame.** Every descent is a night, and the
   game remembers them. Your flame was lit from the last delver who died, and it
   remembers how: dread of what killed them, the way down they found, the hush that

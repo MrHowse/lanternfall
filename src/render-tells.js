@@ -97,7 +97,7 @@ export function installTellsRender(Renderer) {
     for (const { m, tell } of tells) {
       const q = this.pos(m, 0);
       const s = this.reduced ? 1 : 1 + 0.15 * Math.sin(now / 90);
-      const bx = X(q.x) + cs / 2, by = Y(q.y) - cs * 0.12;
+      const bx = X(q.x) + cs / 2, by = Y(q.y) - cs * 0.2;
       ctx.fillStyle = 'rgba(8,10,12,.85)';
       ctx.beginPath(); ctx.arc(bx, by, cs * 0.24 * s, 0, 7); ctx.fill();
       ctx.strokeStyle = tell.colour || '#ff6a3a'; ctx.lineWidth = 1.5; ctx.stroke();

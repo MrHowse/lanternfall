@@ -25,8 +25,8 @@ const CSS = `
 #sheet .lore li b{color:var(--amber);font-weight:700}
 #sheet .lore li .night{float:right;color:var(--dim);font-size:13px}
 #sheet .lore li p{margin:3px 0 0;color:#d8d0c0;font-size:15px;line-height:1.35}
-#sheet .lore li.unknown{opacity:.55}
-#sheet .lore li.unknown b{color:var(--dim);letter-spacing:.2em}
+#sheet .lore .unknowns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#sheet .lore .unknowns span{font:700 13px var(--glyph);letter-spacing:.18em;color:var(--dim);background:var(--panel2);border:1px dashed var(--line);border-radius:6px;padding:3px 8px;opacity:.7}
 #sheet .lore li.fresh{border-color:var(--amber);box-shadow:0 0 12px #ffb86022}
 #sheet .lore .miles{color:var(--dim);font-size:14px;margin:12px 0 0}
 #lore-toast{position:absolute;left:50%;top:14px;transform:translate(-50%,-8px);z-index:6;pointer-events:none;max-width:min(440px,80%);
@@ -109,27 +109,26 @@ export function installLoreUi(UI) {
     let latest = null;
     for (const [id, f] of Object.entries(found)) {
       const rank = f.now ? 1e9 + (f.turn || 0) : f.night;
-      if (!latest || rank > latest.rank) latest = { id, rank };
+      if (!latest || rank >= latest.rank) latest = { id, rank };
     }
     return { list, found, latest: latest && list.find((e) => e.id === latest.id), count: Object.keys(found).length };
   };
 
   P.loreHtml = function () {
     const { list, found, latest, count } = this.loreState();
-    const night = this.chronicle?.().night ?? 0;
-    const items = list.map((e) => {
+    const items = list.filter((e) => found[e.id]).map((e) => {
       const f = found[e.id];
-      if (!f) return `<li class="unknown"><b>???</b></li>`;
       const when = f.now ? 'tonight' : `night ${f.night}`;
       return `<li class="${f.now ? 'fresh' : ''}"><span class="night">${esc(when)}</span><b>${esc(e.name)}</b><p>${esc(e.text)}</p></li>`;
     }).join('');
     const unknown = list.filter((e) => !found[e.id]).length;
+    const chips = unknown ? `<div class="unknowns" aria-label="${unknown} still to learn">${'<span>???</span>'.repeat(unknown)}</div>` : '';
     const hint = latest && unknown ? `<p class="hint">${esc(latest.hint)}</p>` : '';
     const miles = count < LORE_SAPPER ? `At ${LORE_SAPPER}, the Sapper will remember you. At ${LORE_TITLE}, a title.`
       : count < LORE_TITLE ? `The Sapper is yours to choose. At ${LORE_TITLE}, a title.` : `You are a ${LORE_TITLE_TEXT}.`;
     return `<div class="lore">
-      <p class="lead">${count ? `${count} of ${list.length} found, over ${Math.max(1, night)} night${night === 1 ? '' : 's'}. What the city taught you, one way or another.` : 'Nothing yet. The city teaches by example, mostly painful ones.'}</p>
-      ${hint}<ol>${items}</ol><p class="miles">${esc(miles)}</p></div>`;
+      <p class="lead">${count ? `${count} of ${list.length} found. What the city has taught you, one way or another.` : 'Nothing yet. The city teaches by example, mostly painful ones.'}</p>
+      ${hint}${items ? `<ol>${items}</ol>` : ''}${chips}<p class="miles">${esc(miles)}</p></div>`;
   };
 
   // Called by showCharacter once the sheet is open: adds the tabs and the title line.
@@ -151,9 +150,12 @@ export function installLoreUi(UI) {
     pane.className = 'lore-pane'; pane.setAttribute('role', 'tabpanel');
     pane.innerHTML = this.loreHtml();
     cols.after(pane);
+    const kinLine = bar.nextElementSibling !== cols ? bar.nextElementSibling : null;
     const show = (t) => {
       this.sheetTab = t;
-      cols.hidden = t !== 'char'; pane.hidden = t !== 'lore';
+      cols.style.display = t === 'char' ? '' : 'none';
+      if (kinLine) kinLine.style.display = t === 'char' ? '' : 'none';
+      pane.style.display = t === 'lore' ? '' : 'none';
       for (const b of bar.querySelectorAll('button')) b.setAttribute('aria-selected', String(b.dataset.tab === t));
     };
     for (const b of bar.querySelectorAll('button')) b.onclick = () => show(b.dataset.tab);
@@ -172,6 +174,7 @@ export function installLoreUi(UI) {
   P.tellTip = function (c) {
     const g = this.game;
     if (!g?.activeTells || !inside(g.level, c.x, c.y)) return '';
+    addCss();
     const m = g.monsterAt(c.x, c.y);
     const out = [];
     if (m && g.canSee(m) && m.tell) { const t = g.tellPreview(m); if (t) out.push(t); }

@@ -989,3 +989,109 @@ picks one of those; a district's `tint` (a colour like `'#2f8f96'`) colours the 
 edge of your light. Both are read by `src/audio.js` and `src/atmos.js` and never by the
 engine, so nothing you change here can alter a seed or a sim run.
 
+
+## Tells
+
+Heavy blows are **telegraphed**: a monster winds up in plain sight, the tiles
+it will hit are hatched on the floor in its colour, a red `!` hangs over it, and
+the tooltip says what is coming (`Next turn: Overhead smash (3-tile cone, about
+14).`). On its next turn (or later, for a longer windup) the blow lands on those
+tiles, whoever is standing there now: you, or another monster, who then holds a
+grudge against the one that hit it (`monster.foe`). Step out and it lands on
+stone. Hit a winding-up monster for 20% of its health in one blow (30% for a
+boss) and it is **staggered**: the blow is lost, and so is its next turn.
+
+The rules are in `src/tells.js`; the shipped tells in `src/data/tells.js`. A
+monster's def lists its tells, as ids from `TELLS` or as whole objects:
+
+| Field | Meaning |
+|---|---|
+| `id`, `name` | short id, and the name the tooltip shows |
+| `chance` | each turn it could (you are hunted, seen and in reach), the chance it starts this instead of attacking |
+| `windup` | turns between warning and blow (default 1) |
+| `shape` | `'cone'` (a wedge at you), `'line'` (straight at you), `'ring'` (all tiles within `range`; 0 is the monster itself), `'leap'` (a line it jumps along) |
+| `range`, `minRange`, `maxRange` | how far it reaches; it only starts when you are inside |
+| `at` | `'target'` centres a ring on you instead of the monster |
+| `dmg`, `kind` | dice for everyone in the cells, and the damage kind (colours the numbers: `fire`, `cold`, `poison`, `shove`, `light`) |
+| `status`, `turns` | a status everyone hit also gets |
+| `start`, `verb`, `hit`, `miss` | the log lines: "The deep ogre *raises its club overhead*." ... "The deep ogre *brings its club down*. *It catches you.*" |
+| `colour` | the hatch colour |
+| `effect` | a built-in extra: `'rubble'`, `'freeze'` (emits `'freeze'(cells, turns)`), `'leap'`, `'guard'`, `'cage'` |
+| `minPhase` | a boss only uses it from this phase on (`monster.phase`) |
+| `cooldown` | turns before this monster starts another tell (default 3) |
+| `resolve(game, m, cells, tell)` | your own extra when it lands, after the damage |
+
+Monster fields: `noStagger: true` makes it immune to stagger. At run time a
+monster winding up has `m.tell = { id, cells, due }`; `game.activeTells()` lists
+the ones you can see, `game.tellCellSet()` gives their cells as a Set of indexes
+(the sim bot steps out of them), and `game.tellPreview(m)` is the tooltip line.
+It hooks in through the `'monsterAct'` filter (src/packs/tells.js), and the
+stagger check is one line in `damage()`.
+
+**Worked example: a tusked boar that charges.**
+
+```js
+api.addMonster({ id: 'boar', name: 'tusked boar', glyph: 'q', colour: '#b07a50', hp: 24, atk: '1d8', acc: 60, dodge: 10,
+  armour: 1, speed: 110, xp: 9, depth: [4, 9], freq: 3, desc: 'It lowers its head before it comes. Take the hint.',
+  tells: [{ id: 'gore', name: 'Charge', chance: 0.35, shape: 'leap', range: 3, minRange: 2, dmg: '2d6', kind: 'melee',
+    effect: 'leap', start: 'lowers its head and paws the ground', verb: 'charges', colour: '#d08a50' }] });
+// Or give an existing monster a tell of its own:
+api.editMonster('crab', { tells: [{ id: 'pinch', name: 'Big pinch', chance: 0.3, shape: 'ring', range: 1, dmg: '2d6',
+  status: 'slow', turns: 2, start: 'opens both claws wide', verb: 'snaps both claws shut', colour: '#c8784a' }] });
+```
+
+## Callouts
+
+Callouts are short words that pop over the map when something worth noticing
+happens: `STAGGERED`, `DODGED`, `NEW: IGNITION`. They are render-only: call
+`game.callout(x, y, text, colour, tier)` and it pushes an fx
+`{ t: 'callout', x, y, text, colour, tier }`. The renderer draws the text in
+capitals, popping in (scale 1.3 to 1) and drifting up over 900 ms.
+
+| Tier | Looks like |
+|---|---|
+| 1 | small |
+| 2 | bigger, and every animation freezes for 60 ms (a "hitstop": the engine is not involved) |
+| 3 | as 2, plus a full-screen pulse in the colour at 12% |
+
+Use tier 1 for news, 2 for a hit that should feel heavy, 3 sparingly (a boss
+blow landing on you). A callout reading `AMBUSH` also teaches the Ambush lore
+entry. Damage numbers are coloured by damage kind (`DMG_COLOURS` in
+`src/data/tells.js`), and identical log lines in a row merge into one with a
+count (`The goblin burns. ×3`).
+
+```js
+api.on('kill', (game, m) => { if (game.mdef(m).boss) game.callout(m.x, m.y, 'Felled', '#fff1a8', 3); });
+```
+
+## The Lore of Ruin
+
+The Lore of Ruin is a journal of things you have found out about how the city
+works, kept between descents in the Chronicle (`chron.lore = { id: night }`).
+Press `c` and open the **Lore of Ruin** tab (or press `→`): found entries show
+their text and the night you learnt them; the rest are `???`, with a nudge from
+your latest find. Eight entries unlock the **Sapper** calling; sixteen earn the
+title *Student of Ruin*. The count is the `lore` total for unlocks:
+`unlock: { stat: 'lore', n: 8, text: '...' }`.
+
+An entry is `{ id, name, text, hint }`: `text` is one sentence, `hint` points at
+another entry. The base list is `LORE` in `src/data/lore.js`. Any code finds one
+with `game.discover(id)`: the first time ever, it records a `{ t: 'lore', id,
+name }` Chronicle event, pops `NEW: <name>` over you, logs `You have learnt
+something: <name>.`, shows a toast, and emits `'discover'(id)`. It returns true
+only that first time, so call it as often as you like. Systems that may not be
+loaded call it defensively: `game.discover?.('ignition')`.
+
+**Worked example: a lesson about mushrooms.**
+
+```js
+api.addLore({ id: 'spore-pop', name: 'Spore season', text: 'Glowcaps burst when you tread on them, and the dust makes you sneeze.',
+  hint: 'Things that glow are not always being friendly.' });
+api.on('moved', (game, who) => {
+  if (who !== game.player) return;
+  if (game.level.tiles[who.y * game.level.w + who.x] === api.T.FUNGUS) game.discover('spore-pop');
+});
+```
+
+Other useful methods: `game.loreList()` (every entry, mods included, through the
+`'lore'` filter), `game.loreKnown(id)`, `game.loreCount()`.
