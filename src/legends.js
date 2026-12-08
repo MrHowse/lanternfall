@@ -44,7 +44,7 @@ export const legendMethods = {
       if (!rng.chance(1 / (hi - depth + 1))) continue;
       L.spawned[d.id] = depth;
       if (d.uniqueChance != null && !rng.chance(d.uniqueChance)) continue;
-      const far = (min) => (x, y) => fromStart[idx(lv, x, y)] >= min && !this.monsterAt(x, y) && !this.trapAt(x, y);
+      const far = (min) => (x, y) => fromStart[idx(lv, x, y)] >= min && this.walkableAt(x, y, { type: d.id }) && !this.monsterAt(x, y) && !this.trapAt(x, y);
       const at = randomFloor(lv, rng, far(16)) || randomFloor(lv, rng, far(8));
       if (!at) continue;
       const asleep = rng.chance(d.sleep ?? 0.6);
@@ -53,7 +53,7 @@ export const legendMethods = {
         if (!this.reg.monster[e.id]) continue;
         const n = rng.int(e.n?.[0] ?? 1, e.n?.[1] ?? e.n?.[0] ?? 1);
         for (let k = 0; k < n; k++) {
-          const spot = this.freeNear(m.x, m.y, 3);
+          const spot = this.freeNear(m.x, m.y, 3, { type: e.id });
           if (spot) this.spawn(e.id, spot.x, spot.y, { asleep });
         }
       }

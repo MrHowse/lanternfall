@@ -310,6 +310,14 @@ export class Renderer {
         ctx.lineWidth = 2;
         ctx.strokeRect(X(q.x) + 1.5, Y(q.y) + 1.5, cs - 3, cs - 3);
       }
+      // Clear the ground glyph (rubble, moss...) from under the creature so the
+      // two don't overprint. (The tile it is heading for, so tweening doesn't smear.)
+      const ti = idx(lv, m.x, m.y), look = LOOK[lv.tiles[ti]];
+      if (look && lv.tiles[ti] !== T.WALL && look.g.some((c) => c !== ' ')) {
+        const l = lightAt(m.x, m.y) || MEMORY;
+        ctx.fillStyle = rgb3(look.bgc[0] * l[0], look.bgc[1] * l[1], look.bgc[2] * l[2]);
+        ctx.fillRect(X(m.x), Y(m.y), cs + 0.5, cs + 0.5);
+      }
       if (d.boss || d.unique) this.auraGlow(px, py, cs, d, now);
       ctx.fillStyle = 'rgba(0,0,0,.45)';
       ctx.fillText(glyph, px + 1.5, py + 2.5);

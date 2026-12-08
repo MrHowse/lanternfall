@@ -121,7 +121,7 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 | `sleep` | Chance it starts asleep (0 to 1). |
 | `erratic`, `flee`, `keepAway` | Movement habits. |
 | `ranged: { dmg, range, chance, verb, glyph, colour, element }` | A ranged attack. |
-| `onHit: { status, turns, chance }` | Statuses: `poison`, `burning`, `confused`, `haste`, `slow`. |
+| `onHit: { status, turns, chance, msg }` | Statuses: `poison`, `burning`, `confused`, `haste`, `slow`. `msg` (optional) is what the player reads when it takes hold. |
 | `ranged.status`, `ranged.turns` | A status the ranged attack puts on you when it hits (the goblin hexer's slowing hex). |
 | `drops: { items: [ids], chance }` | May drop one of these items when it dies (wands get random charges). |
 | `townsfolk` | Lives in Emberwell: wanders the town, never fights, swaps places with you. (Give it `depth: [0, 0], freq: 0`.) |
@@ -309,7 +309,8 @@ api.editItem('w_sparks', { shop: 'tinker', shopQty: 1 }); // an item can ask to 
 
 | Field | Meaning |
 |---|---|
-| `plot` | Which of the town's eight building plots it takes (0-7). The six base shops use 0-5; a new shop takes the first free plot. Shops beyond eight don't appear. |
+| `plot` | Which of the town's eight building plots it takes (0-7). The base shops use 0-6; a new shop takes the first free plot. Shops beyond eight don't appear. A town kept in a save from before the shop existed gets a door for it on load. |
+| `enter` | The log line when you walk in (default `You step into <name>.`). |
 | `pool(def)` | Narrows the random stock further than `sells`. |
 | `buysAll` | Buys anything (the Salvage Exchange). |
 | `stash: true` | Your lodging: a chest instead of a counter. |
@@ -411,7 +412,7 @@ Relic flags read by `game.stats()` (on anything worn):
 | Field | Effect |
 |---|---|
 | `doorLight: true` | Your lantern's light, and your sight, pass through closed doors within its radius. Monsters behind them can see you too. |
-| `shroud: true` | While your lantern is shuttered or empty, monsters cannot see you unless adjacent, and sleepers wake half as often. |
+| `shroud: true` | While your lantern is shuttered, empty or set down, monsters cannot see you unless adjacent, and sleepers wake half as often. At Wick nothing further than 4 tiles notices you. |
 | `deflect: 0.35` | Chance that a ranged attack at you flies back at the shooter. |
 | `oilHeal: 0.25` | While hurt, this much health per point of oil your lantern burns (or a wisp drinks). |
 | `mossRegen: 3` | Regeneration multiplier while you stand on a moss-lit tile. |
@@ -561,9 +562,9 @@ next one, and so on, in the order they were registered (the game's own packs in
 
 | Filter | Value, then the extra arguments | Asked when |
 |---|---|---|
-| `walkable` | `ok` (true/false), `x, y, who` (`who` is the player or a monster) | anything checks whether a tile can be walked on: moving, pathing, auto-explore, spawning. `game.walkableAt(x, y, who)` is the easy way to ask. |
+| `walkable` | `ok` (true/false), `x, y, who` (`who` is the player or a monster; when a monster is about to be placed, a stub `{ type }` with its id) | anything checks whether a tile can be walked on: moving, pathing, auto-explore, spawning. `game.walkableAt(x, y, who)` is the easy way to ask. |
 | `lightSources` | the array of `{ x, y, r, kind }` | the light map is worked out. Push your own lights and return the array. |
-| `notice` | `range`, `monster` (null for the side panel) | a monster checks whether your light gives you away |
+| `notice` | `range`, `monster` (always a real monster; the side panel shows the range before this filter) | a monster checks whether your light gives you away |
 | `oilBurn` | oil burned per turn | the lantern burns |
 | `wanderEvery` | turns between wandering monsters (on average) | each turn |
 | `monsterAct` | `false`, `monster, { dd, seesPlayer, inLos }` | a monster's turn, after its own `act`. Return `true` if you used its turn. |
@@ -633,6 +634,10 @@ nothing) lights you, does double damage: an **ambush**.
 A **set-down lantern** (`game.player.lantern = { x, y, depth, dial }`) keeps
 burning your oil. Monsters that can see it go and look at it
 (`monster.investigate`), and you can watch its pool of light from the dark.
+While it is down, `player.lanternOn` is false (nothing in your hand is lit), so
+old snuff and drain code leaves it alone, and `player.dial` is the lantern's
+own setting. If the oil runs out it gets `lantern.out = true` and stays dark,
+even after a refill, until you pick it up.
 
 Useful methods: `game.setDial(n)`, `game.toggleShutter()`, `game.setLantern()`,
 `game.takeLantern()`, `game.stats().dial / .notice / .lit / .lantern`,

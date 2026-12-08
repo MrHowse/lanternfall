@@ -97,6 +97,9 @@ export const lanternMethods = {
     if (p.dial == null) p.dial = p.lanternOn === false ? 0 : DIAL_DEFAULT;
     if (p.dialLit == null) p.dialLit = p.dial > 0 ? p.dial : DIAL_DEFAULT;
     if (p.lantern === undefined) p.lantern = null;
+    // While the lantern is set down, lanternOn is false (nothing in your hand is
+    // lit) and the dial is the lantern's own: the two are allowed to disagree.
+    if (p.lantern) { p.lanternOn = false; return; }
     if (!!p.lanternOn !== p.dial > 0) {
       if (p.lanternOn) p.dial = p.dialLit || DIAL_DEFAULT;
       else { if (p.dial > 0) p.dialLit = p.dial; p.dial = 0; }
@@ -161,13 +164,18 @@ export const lanternMethods = {
     let notice = lit ? DIAL[dial].notice : UNLIT_NOTICE;
     const onLit = !!lv && inside(lv, p.x, p.y) && !!lv.lit[idx(lv, p.x, p.y)];
     if (onLit && (!lit || dial <= 1)) notice = Math.max(notice, MOSS_NOTICE);
+    // noticeBase is the range before any per-monster 'notice' filter: the
+    // filter is only asked with a real monster (in noticePlayer).
     const noticeBase = notice;
-    notice = this.ask('notice', notice, null);
-    const unseen = !!hasShroud && (!lit || dial === 1);
+    // The shroud: with no light of your own, only something right beside you can
+    // tell you are there. At Wick it keeps you hidden past SHROUD_WICK tiles.
+    const unseen = !!hasShroud && !lit;
+    const noticeCap = hasShroud && lit && dial === 1 ? SHROUD_WICK : Infinity;
+    notice = Math.min(notice, noticeCap);
     return {
-      light, lit, dial, notice, noticeBase,
+      light, lit, dial, notice, noticeBase, noticeCap,
       lantern: p.noLantern ? 'none' : p.lantern ? 'set' : 'carried',
-      unseen, unseenWithin: unseen ? (lit ? SHROUD_WICK : Infinity) : 0,
+      unseen, unseenWithin: unseen ? Infinity : 0,
     };
   },
 
@@ -176,6 +184,8 @@ export const lanternMethods = {
     const p = this.player, s = this.s;
     this.syncDial();
     const set = p.lantern;
+    if (set && p.oil <= 0) set.out = true;
+    if (set && set.out) return; // gone dark where you left it, until you pick it up
     const dial = set ? set.dial : p.dial;
     // Emberwell's street lamps do the work in town, so a lantern in your hand burns nothing there.
     if (!(dial > 0) || p.oil <= 0 || p.noLantern || (!set && s.depth === 0)) return;
@@ -186,6 +196,7 @@ export const lanternMethods = {
     if (before > 200 && p.oil <= 200) { this.msg('Your lantern is running low on oil.', 'warn'); this.interrupt = 'oil'; }
     if (before > 60 && p.oil <= 60) { this.msg('Your lantern flickers. It is nearly empty!', 'bad'); this.interrupt = 'oil'; }
     if (p.oil <= 0) {
+      if (set) set.out = true;
       this.msg(set ? (away ? 'Somewhere far behind you, your lantern gutters out.' : 'Your lantern gutters out where you left it.') : 'Your lantern gutters out. Darkness closes in.', 'bad');
       this.interrupt = 'oil';
       this.lightDirty();
@@ -218,6 +229,7 @@ export const lanternMethods = {
     if (p.dial <= 0) { this.msg('Open the shutter first (f). A dark lantern on the floor is just a tin box.', 'dim'); return false; }
     return this.act(() => {
       p.lantern = { x: p.x, y: p.y, depth: this.s.depth, dial: p.dial };
+      p.lanternOn = false; // nothing in your hand is lit (snuffers and drains leave it be)
       this.msg('You set the lantern down. Its light stays; you step out of it.', 'info');
       this.fx.push({ t: 'kindle', x: p.x, y: p.y });
       this.lightDirty();
@@ -242,8 +254,10 @@ export const lanternMethods = {
   // The set-down lantern, if it is on this level: { x, y, dial, r, burning }.
   setLanternHere() {
     const p = this.player, l = p.lantern;
-    if (!l || l.depth !== this.s.depth) return null;
-    const burning = l.dial > 0 && p.oil > 0;
+    if (!l) return null;
+    if (p.oil <= 0) l.out = true; // a dry lantern stays dark, even if you find oil later
+    if (l.depth !== this.s.depth) return null;
+    const burning = l.dial > 0 && p.oil > 0 && !l.out;
     const bonus = (p.bonus?.light || 0) + this.gearLight();
     return { x: l.x, y: l.y, dial: l.dial, burning, r: burning ? this.dialRadius(l.dial, bonus) : 0 };
   },
@@ -264,7 +278,7 @@ export const lanternMethods = {
   // 'leaveLevel': going off and leaving the lantern burning behind you.
   lanternLeft(depth) {
     const l = this.player.lantern;
-    if (l && l.depth === depth && l.dial > 0 && this.player.oil > 0) this.msg('You leave your lantern burning behind you. It will not follow.', 'warn');
+    if (l && l.depth === depth && l.dial > 0 && this.player.oil > 0 && !l.out) this.msg('You leave your lantern burning behind you. It will not follow.', 'warn');
   },
   // 'interact' filter: g while standing on your lantern picks it up.
   lanternInteract(done, x, y) {
@@ -357,9 +371,11 @@ export const lanternMethods = {
   noticePlayer(m, st, dd, inLos) {
     const p = this.player;
     const fs = this.reg.filters?.notice;
-    const range = fs && fs.length ? this.ask('notice', st.noticeBase, m) : st.notice;
-    const shrouded = st.unseen && dd > 1 && dd <= st.unseenWithin;
-    const sees = inLos && dd <= range && !p.status.invisible && !shrouded;
+    const range = fs && fs.length ? Math.min(this.ask('notice', st.noticeBase, m), st.noticeCap ?? Infinity) : st.notice;
+    // A shroud relic (with no light of your own) or a potion of the unseen hides
+    // you outright: only something right next to you can tell.
+    const hidden = (p.status.invisible || st.unseen) && dd > 1;
+    const sees = inLos && dd <= range && !hidden;
     if (!sees && !m.hunting) {
       const set = this.setLanternHere();
       if (set && set.burning) {
@@ -376,7 +392,10 @@ export const lanternMethods = {
   // How often a wanderer turns up, in turns.
   wanderEvery(base) {
     const st = this.stats();
-    return this.ask('wanderEvery', base / DIAL[st.lit ? st.dial : 0].wander);
+    // A lantern burning on the floor draws them as surely as one in your hand.
+    const set = this.setLanternHere();
+    const n = Math.max(st.lit ? st.dial : 0, set?.burning ? set.dial : 0);
+    return this.ask('wanderEvery', base / DIAL[n].wander);
   },
   // Striking from the dark: an awake monster that isn't hunting you, while
   // nothing but (at most) your own wick lights you.
@@ -425,7 +444,10 @@ export const lanternMethods = {
   // One step along the shortest walk to (tx, ty). False if there is no step.
   stepTo(m, tx, ty) {
     const lv = this.level;
+    // Kept for one turn only: doors, digging and collapses change the map
+    // without bumping lv.version, and a reload must path the same way.
     const key = `${tx},${ty},${lv.version ?? 0}`;
+    if (this._stepMapsTurn !== this.s.turn) { this._stepMaps?.clear(); this._stepMapsTurn = this.s.turn; }
     this._stepMaps ||= new Map();
     if (this._stepMapsLv !== lv) { this._stepMaps.clear(); this._stepMapsLv = lv; }
     let map = this._stepMaps.get(key);

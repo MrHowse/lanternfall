@@ -16,7 +16,7 @@
 //   ranged: { dmg, range, chance, verb, glyph, colour, element, status, turns }
 //                               (status/turns: applied to you when the shot hits)
 //   drops: { items: [ids], chance }  may drop one of these items on death
-//   onHit: { status, turns, chance }  status applied to you when it hits
+//   onHit: { status, turns, chance, msg }  status applied to you when it hits (msg: what you read then)
 //   drainOil                    oil drained from your lantern when it hits
 //   splits                      splits in two when damaged (if HP allows)
 //   regen                       HP regained per turn
@@ -73,7 +73,7 @@ export const MONSTERS = [
   { id: 'wisp', name: 'lantern wisp', glyph: 'w', colour: '#ffd27a', hp: 5, atk: '1d2', acc: 70, dodge: 40, armour: 0, speed: 150, xp: 6, depth: [3, 12], freq: 4, erratic: 0.3, drainOil: 90, sleep: 0.2,
     desc: 'It feeds on flame. Each touch drinks oil from your lantern.' },
   { id: 'shambler', name: 'drowned shambler', glyph: 'z', colour: '#6f9aa8', hp: 28, atk: '1d10', acc: 60, dodge: 0, armour: 1, speed: 70, xp: 8, depth: [4, 10], freq: 6, sleep: 0.8,
-    onHit: { status: 'slow', turns: 3, chance: 0.3 }, traits: ['grabs and slows'],
+    onHit: { status: 'slow', turns: 3, chance: 0.3, msg: 'Cold, wet hands close on your arm and hang on. You feel sluggish.' }, traits: ['grabs and slows'],
     desc: 'A waterlogged corpse that never stopped walking. Slow, but hits hard.' },
   { id: 'mimic', name: 'coffer mimic', glyph: 'm', colour: '#d99a4e', hp: 26, atk: '2d6', acc: 70, dodge: 5, armour: 2, speed: 100, xp: 12, depth: [5, 14], freq: 4, sleep: 1,
     mimic: { glyph: '!', colour: '#e0b04a', name: 'a strange potion' },
@@ -99,7 +99,7 @@ export const MONSTERS = [
     ranged: { dmg: '3d5', range: 6, chance: 0.35, verb: 'breathes cold fire at', glyph: '≈', colour: '#7fd3ff' },
     desc: 'A young dragon of the deep dark. Its breath burns cold.' },
   // ---- the content pack: new ordinary monsters (abilities in src/bestiary.js) ----
-  { id: 'leech', name: 'gutter leech', glyph: 'e', colour: '#8a6a7a', hp: 7, atk: '1d3', acc: 60, dodge: 5, armour: 0, speed: 90, xp: 2, depth: [1, 4], freq: 5, sleep: 0.8, leech: 1,
+  { id: 'leech', name: 'gutter leech', glyph: 'e', colour: '#b08898', hp: 7, atk: '1d3', acc: 60, dodge: 5, armour: 0, speed: 90, xp: 2, depth: [1, 4], freq: 5, sleep: 0.8, leech: 1,
     traits: ['feeds on blood'],
     desc: 'A grey leech as long as your forearm, fattened in the city’s drains. Every bite it takes, it heals.' },
   { id: 'magpie', name: 'soot magpie', glyph: 'v', colour: '#b8b8c8', hp: 6, atk: '1d3', acc: 70, dodge: 30, armour: 0, speed: 140, xp: 4, depth: [1, 6], freq: 4, sleep: 0.4, steal: { gold: 8 },
@@ -109,11 +109,11 @@ export const MONSTERS = [
     traits: ['its glow outlives it'],
     desc: 'A slow, armoured beetle with a belly full of cold green light. Crack it open and the light soaks into the floor and stays.' },
   { id: 'snuffer', name: 'soot spitter', glyph: 'q', colour: '#9a8f86', hp: 10, atk: '1d3', acc: 60, dodge: 20, armour: 0, speed: 100, xp: 7, depth: [3, 8], freq: 4, keepAway: 3, flee: 0.3,
-    ranged: { dmg: '1d4', range: 6, chance: 0.5, verb: 'spits a gob of hot soot at', glyph: '•', colour: '#6a625a', drainOil: 70 },
+    ranged: { dmg: '1d4', range: 6, chance: 0.5, verb: 'spits a gob of hot soot at', glyph: '•', colour: '#a89a8a', drainOil: 70 },
     traits: ['spits soot at your lantern'],
     desc: 'A hunched little chimney-dweller that hates light. It keeps its distance and spits soot that chokes your lantern.' },
   { id: 'crab', name: 'lockjaw crab', glyph: 'C', colour: '#c8784a', hp: 22, atk: '1d8', acc: 65, dodge: 5, armour: 5, speed: 90, xp: 11, depth: [5, 10], freq: 3, sleep: 0.7,
-    onHit: { status: 'slow', turns: 2, chance: 0.25 }, traits: ['grips and slows'],
+    onHit: { status: 'slow', turns: 2, chance: 0.25, msg: 'The lockjaw crab’s claw clamps shut on you. You can barely move.' }, traits: ['grips and slows'],
     desc: 'A cistern crab the size of a cartwheel. Blades skate off its shell, and once its claw closes on you, you are not going anywhere fast.' },
   { id: 'bloat', name: 'marsh bloat', glyph: 'B', colour: '#9ac86a', hp: 14, atk: '1d4', acc: 55, dodge: 0, armour: 0, speed: 60, xp: 8, depth: [5, 11], freq: 4, sleep: 0.5, noLoot: true,
     burst: { r: 1, dmg: '1d6', kind: 'poison', status: 'poison', turns: 6, colour: '#9ac86a', msg: 'The marsh bloat bursts in a cloud of choking gas!' },

@@ -5,6 +5,7 @@
 //   id, name, keeper, colour     who and what it is; colour tints its door and sign
 //   glyph                        the door's glyph on the map
 //   greet                        shown when you walk in
+//   enter                        optional: the log line when you walk in (default 'You step into <name>.')
 //   plot                         which of the town's eight building plots it takes (0-7)
 //   sells(def)                   which item definitions it stocks (and buys back)
 //   stock                        how many random items it keeps on its shelves
@@ -30,6 +31,7 @@ const gear = (d) => ['weapon', 'armour', 'charm'].includes(d.kind) && !d.relic;
 export const SHOPS = [
   {
     id: 'general', name: 'Tallow & Twine', keeper: 'Wenna Tallow', plot: 0, glyph: '¡', colour: '#ffb347',
+    enter: 'You duck into Tallow & Twine.',
     greet: 'Wenna looks up from a row of brass flasks. "Oil, string, salve, a scroll to bring you home. Everything a body needs to come back up."',
     sells: (d) => ['oil', 'p_heal', 's_recall', 'dagger'].includes(d.id),
     stock: 0,
@@ -46,6 +48,7 @@ export const SHOPS = [
   },
   {
     id: 'smith', name: 'The Banked Forge', keeper: 'Ossery Vane', plot: 1, glyph: '¥', colour: '#ff8a5a',
+    enter: 'You step into the Banked Forge.',
     greet: 'The forge breathes on your face. Ossery Vane sets down a half-beaten blade. "Steel for the dark. Or bring me yours and I\'ll put an edge on it."',
     sells: gear, stock: 8, buyRate: 0.35,
     services: [
@@ -65,6 +68,7 @@ export const SHOPS = [
   },
   {
     id: 'alchemist', name: 'Glimmerglass Apothecary', keeper: 'Pellam Rook', plot: 2, glyph: '!', colour: '#b9a8ff',
+    enter: 'You step into the Glimmerglass Apothecary.',
     greet: 'Jars glow on every shelf. Pellam Rook peers at you through three pairs of spectacles. "Labelled, all of it. Mostly correctly."',
     sells: (d) => ['potion', 'scroll', 'wand'].includes(d.kind) && d.id !== 's_summon',
     stock: 8, buyRate: 0.35,
@@ -79,6 +83,7 @@ export const SHOPS = [
   },
   {
     id: 'chapel', name: 'Chapel of the Last Candle', keeper: 'Sister Ama', plot: 3, glyph: '†', colour: '#fff1a8',
+    enter: 'You step into the Chapel of the Last Candle.',
     greet: 'A single candle burns on the altar. It has never gone out. Sister Ama rises to meet you. "Sit. Let me look at you."',
     sells: () => false, stock: 0,
     services: [
@@ -98,6 +103,7 @@ export const SHOPS = [
   },
   {
     id: 'salvage', name: 'The Salvage Exchange', keeper: 'Mags Ferrow', plot: 4, glyph: '%', colour: '#c9a27a',
+    enter: 'You step into the Salvage Exchange.',
     greet: 'Mags Ferrow clears a space on a counter heaped with other people\'s luck. "Whatever you dragged up, I\'ll take it. Whatever I\'ve got, you can have."',
     sells: () => true, buysAll: true, buyRate: 0.3, markup: 1.1,
     pool: (d) => d.kind !== 'gold' && !d.relic, stock: 4,
@@ -106,6 +112,7 @@ export const SHOPS = [
   {
     // The bounty board (src/bounties.js): `board: true` makes the UI show contracts instead of shelves.
     id: 'board', name: 'The Wick Ledger', keeper: 'Clerk Odalys Penn', plot: 6, glyph: '¶', colour: '#e8d8a8', board: true,
+    enter: 'You stop at the Wick Ledger and run an eye down the notices.',
     greet: 'A long board of curling notices under a hooded lamp. Odalys Penn licks her pencil. "Work, if you want it. Paid on proof, paid in coin."',
     sells: () => false, stock: 0, services: [],
   },

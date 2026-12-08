@@ -437,5 +437,154 @@ test('events: hit, miss and moved fire with their arguments', () => {
   assert.ok(got.some((e) => e[0] === 'hit') && got.some((e) => e[0] === 'miss'));
 });
 
+// ---------- review fixes ----------
+test('a set-down lantern that ran dry stays dark when you find oil again, until you pick it up', () => {
+  const g = arena('dry-refill'), p = g.player;
+  g.setLantern();
+  const L = { ...p.lantern };
+  p.x = L.x - 5; g.afterMove();
+  p.oil = 1; g.wait(); g.wait();
+  assert.equal(p.oil, 0);
+  p.oil = 500; // a flask, a lampblood, a shrine, a town refill
+  g.lightDirty();
+  assert.ok(!g.lightSources().some((q) => q.kind === 'setLantern'), 'still dark');
+  assert.equal(g.setLanternHere().burning, false);
+  g.wait(); g.wait();
+  assert.equal(p.oil, 500, 'a dark lantern burns nothing');
+  // ...even from another depth.
+  g.enterLevel(2);
+  g.wait();
+  assert.equal(p.oil, 500);
+  g.enterLevel(1, { arrive: 'up' });
+  p.x = L.x; p.y = L.y; g.afterMove();
+  assert.ok(g.takeLantern());
+  assert.equal(g.stats().lit, true, 'picked up, with oil, it lights again');
+  assert.equal(p.lantern, null);
+});
+
+test('snuffers and drains leave a set-down lantern alone: lanternOn is false while it is down', () => {
+  const g = arena('snuff-set'), p = g.player;
+  g.setDial(2, true);
+  g.setLantern();
+  assert.equal(p.lanternOn, false);
+  assert.equal(p.lantern.dial, 2);
+  assert.equal(g.stats().dial, 2, 'the dial reads the lantern on the floor');
+  p.x -= 6; g.afterMove();
+  const w = quietMonster(g, 'hush', p.x + 1, p.y);
+  const oil = p.oil;
+  g.abilityHit(w, 3);
+  assert.equal(p.oil, oil, 'no oil is spilled from a lantern you are not holding');
+  assert.ok(!g.s.log.some((l) => /cold hand over your lantern/.test(l.text)));
+  g.syncDial();
+  assert.equal(p.lanternOn, false);
+  assert.equal(p.lantern.dial, 2, 'syncDial leaves the set lantern be');
+  p.x += 6; g.afterMove();
+  assert.ok(g.takeLantern());
+  assert.equal(p.lanternOn, true);
+  assert.equal(p.dial, 2);
+});
+
+test('the Gloamcloak: shuttered, only adjacent monsters see you; at Wick it caps the notice range at 4', () => {
+  const g = arena('cloak'), p = g.player;
+  g.setDial(1, true);
+  let L = g.lanternStats(0, true);
+  assert.equal(L.notice, 4);
+  assert.equal(L.unseen, false);
+  g.setDial(0, true);
+  L = g.lanternStats(0, true);
+  assert.equal(L.unseen, true);
+  // In play: at Wick with the cloak, seen at 1-4, never at 5-8.
+  g.setDial(1, true);
+  const st = { ...g.stats(), ...g.lanternStats(0, true) };
+  const rat = quietMonster(g, 'rat', p.x + 1, p.y);
+  const seen = [];
+  for (let d = 1; d <= 8; d++) seen.push(g.noticePlayer(rat, st, d, true));
+  assert.deepEqual(seen, [true, true, true, true, false, false, false, false]);
+  // Shuttered with the cloak: only right beside you.
+  g.setDial(0, true);
+  const st0 = { ...g.stats(), ...g.lanternStats(0, true) };
+  const seen0 = [];
+  for (let d = 1; d <= 8; d++) seen0.push(g.noticePlayer(rat, st0, d, true));
+  assert.deepEqual(seen0, [true, false, false, false, false, false, false, false]);
+});
+
+test('the notice filter is never asked with a null monster', () => {
+  let nulls = 0;
+  const strict = { name: 'strict', setup(api) { api.filter('notice', (g, r, m) => { if (!m) nulls++; return g.mdef(m).id === 'bat' ? r * 2 : r; }); } };
+  const r2 = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES }, [strict]);
+  const g = arena('strict', r2);
+  const err = console.error; let errs = 0; console.error = () => errs++;
+  try {
+    g.stats(); g.lightMap(); g.wanderEvery(100);
+    const m = quietMonster(g, 'bat', g.player.x + 20, g.player.y);
+    g.monsterTurn(m);
+    for (let k = 0; k < 5; k++) g.wait();
+  } finally { console.error = err; }
+  assert.equal(nulls, 0);
+  assert.equal(errs, 0);
+});
+
+test('invisibility hides you except from something right beside you (main’s rule, kept)', () => {
+  const g = arena('invis'), p = g.player;
+  g.setDial(3, true);
+  p.status.invisible = 20;
+  const st = g.stats();
+  const rat = quietMonster(g, 'rat', p.x + 1, p.y);
+  assert.equal(g.noticePlayer(rat, st, 1, true), true);
+  assert.equal(g.noticePlayer(rat, st, 2, true), false);
+});
+
+test('a lantern burning on the floor at Blaze draws wanderers like one in your hand', () => {
+  const g = arena('wander-set'), p = g.player;
+  g.setDial(3, true);
+  const carried = g.wanderEvery(300);
+  g.setLantern();
+  p.x -= 6; g.afterMove();
+  assert.equal(g.wanderEvery(300), carried);
+  g.enterLevel(2);
+  assert.equal(g.wanderEvery(300), 300 / DIAL[0].wander, 'on another level it draws nothing here');
+});
+
+test('walkableAt is asked with the monster being placed (summons, blink, wanderers, packs)', () => {
+  const whos = [];
+  const spy = { name: 'spy', setup(api) { api.filter('walkable', (g, ok, x, y, who) => { if (who && who !== g.player) whos.push(who.type); return ok; }); } };
+  const r2 = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES }, [spy]);
+  const g = arena('who', r2);
+  whos.length = 0;
+  const spot = g.freeNear(g.player.x + 3, g.player.y, 2, { type: 'rat' });
+  assert.ok(spot);
+  assert.ok(whos.includes('rat'));
+  whos.length = 0;
+  g.s.wanderers = 0; g.s.turn = 1000;
+  const n0 = g.s.monsters.length;
+  for (let k = 0; k < 400 && g.s.monsters.length === n0; k++) g.maybeWander();
+  if (g.s.monsters.length > n0) assert.ok(whos.length > 0, 'the wanderer spot picker asks with the monster');
+});
+
+test('a filter that blocks a floor tile keeps summoned and wandering monsters off it', () => {
+  const block = { name: 'block', setup(api) { api.filter('walkable', (g, ok, x, y, who) => (who && who !== g.player && x >= 23 ? false : ok)); } };
+  const r2 = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES }, [block]);
+  const g = arena('block', r2);
+  for (let k = 0; k < 30; k++) { const s = g.freeNear(25, 19, 3, { type: 'rat' }); if (s) assert.ok(s.x < 23); }
+});
+
+test('investigating monsters path on a fresh map each turn (a door opened mid-walk is used)', () => {
+  const g = arena('stepcache'), lv = g.level;
+  const m = quietMonster(g, 'rat', 40, 19);
+  // A wall right across the hall at x 30, with one closed door at (30, 14).
+  for (let y = 14; y <= 24; y++) lv.tiles[idx(lv, 30, y)] = T.WALL;
+  lv.tiles[idx(lv, 30, 24)] = T.FLOOR;
+  g.lightDirty();
+  assert.ok(g.stepTo(m, 26, 19));
+  const before = { x: m.x, y: m.y };
+  // Open a gap next to the monster's path without bumping lv.version.
+  lv.tiles[idx(lv, 30, 19)] = T.FLOOR;
+  g.s.turn++;
+  m.x = 32; m.y = 19;
+  assert.ok(g.stepTo(m, 26, 19));
+  assert.equal(m.x, 31, 'it walks straight through the new gap');
+  void before;
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

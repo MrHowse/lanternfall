@@ -112,7 +112,13 @@ export const ITEMS = [
     thrown(g, x, y) { g.splash(x, y, 1, (m) => { for (const k of ['poison', 'burning', 'confused', 'slow']) delete m.status[k]; }, '#bfe6ff'); } },
   { id: 'p_unseen', kind: 'potion', value: 110, name: 'potion of the unseen', glyph: '!', freq: 1, depth: [3, 15],
     desc: 'For 20 turns nothing that is not already next to you can see you. Monsters lose track of you.',
-    use(g) { g.addStatus(g.player, 'invisible', 20); g.msg('Your hands fade until you can see the floor through them.', 'good'); } },
+    use(g) {
+      g.addStatus(g.player, 'invisible', 20);
+      const p = g.player;
+      // Anything further off than arm's reach loses you at once.
+      for (const m of g.s.monsters) if (Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y)) > 1) { m.hunting = false; m.target = null; m.lost = 0; }
+      g.msg('Your hands fade until you can see the floor through them.', 'good');
+    } },
 
   // ---- scrolls ----
   { id: 's_teleport', kind: 'scroll', value: 55, name: 'scroll of teleportation', glyph: '?', freq: 5, depth: [1, 15],

@@ -11,9 +11,10 @@
 //   s.shop                 id of the shop whose door you stand in (the UI shows it), or null
 //   s.recall               turns until a scroll of recall pulls you away, or null
 import { T } from './tiles.js';
-import { generateTown, randomFloor, tileAt, packLevel, unpackLevel } from './mapgen.js';
+import { generateTown, randomFloor, tileAt, packLevel, unpackLevel, TOWN_PLOTS } from './mapgen.js';
 import { dist } from './fov.js';
 import { TOWN_NAME, STASH_MAX } from './data/shops.js';
+import { WANDER_MAX } from './game.js';
 
 const STACKS = ['potion', 'scroll', 'oil', 'ammo'];
 // What a shop pays for something you haven't identified: one price per kind, so
@@ -48,13 +49,23 @@ export const townMethods = {
   // What a shop charges you for one of `it`.
   buyPrice(it, shopId) {
     const shop = this.shopDef(shopId);
+    // Something you sold them unidentified: they price it by kind, as they paid for it.
+    if (!this.shelfKnown(it)) return (UNKNOWN_SELL[this.idef(it)?.kind] ?? 5) * 3;
     return Math.max(1, Math.round(this.itemValue(it) * (shop?.markup ?? 1)));
   },
+  // Is a shop's shelf item shown by its true name? The shop's own goods are
+  // labelled; something you sold them unidentified stays a mystery until you
+  // learn what it is (otherwise selling one would name it for free).
+  shelfKnown(it) { return !it.fromYou || this.isKnown(it); },
   // Will this shop take `it` off your hands?
   shopBuys(shopId, it) {
     const shop = this.shopDef(shopId), d = this.idef(it);
     if (!shop || shop.stash || !d || d.kind === 'gold' || d.kind === 'quest') return false;
-    return !!(shop.buysAll || shop.sells(d));
+    if (shop.buysAll) return true;
+    // Something unidentified is judged by its kind alone, so which unknowns a
+    // shop will take can't give away what they are.
+    if (!this.isKnown(it)) return this.reg.items.some((x) => x.kind === d.kind && !x.relic && shop.sells(x));
+    return !!shop.sells(d);
   },
   // What a shop pays you for one of `it` (0 if it won't buy it).
   sellPrice(it, shopId) {
@@ -118,6 +129,29 @@ export const townMethods = {
     t.trips = (t.trips || 0) + 1;
     for (const shop of this.reg.shops || []) this.restockShop(shop);
   },
+  // A town kept from before a shop existed (an older save, or a mod added since)
+  // has no door for it. Give it one on its plot, or failing that on any plot with
+  // no shop yet, by turning the middle of the building's front into a doorway.
+  // Uses no randomness, so loading a save never shifts the dungeon.
+  fitShops(lv) {
+    if (!lv || !lv.shops) return 0;
+    let added = 0;
+    const used = (pl) => lv.shops.some((sh) => sh.rect && sh.rect.x === pl.x && sh.rect.y === pl.y);
+    for (const shop of this.reg.shops || []) {
+      if (lv.shops.some((sh) => sh.id === shop.id)) continue;
+      if (this.s.town) (this.s.town.stock ||= {})[shop.id] ||= []; // filled at the next restock
+      const plots = [TOWN_PLOTS[shop.plot], ...TOWN_PLOTS].filter((pl) => pl && !used(pl));
+      for (const pl of plots) {
+        const door = { x: pl.x + 4, y: pl.top ? pl.y + 5 : pl.y };
+        if (tileAt(lv, door.x, door.y) !== T.HOUSE) continue;
+        lv.tiles[door.y * lv.w + door.x] = T.SHOP;
+        lv.shops.push({ id: shop.id, x: door.x, y: door.y, rect: { x: pl.x, y: pl.y, w: 9, h: 6 } });
+        added++;
+        break;
+      }
+    }
+    return added;
+  },
   shopStock(shopId) { return this.s.town?.stock?.[shopId] || []; },
   stash() { return this.s.town?.stash || []; },
   // A few harmless townsfolk wander the square.
@@ -146,7 +180,7 @@ export const townMethods = {
     const at = this.shopAt(x, y), shop = at && this.shopDef(at.id);
     if (!shop) return false;
     this.s.shop = shop.id;
-    this.msg(shop.stash ? 'You let yourself in.' : `You step into ${shop.name}.`, 'info');
+    this.msg(shop.stash ? 'You let yourself in.' : shop.enter || `You step into ${shop.name}.`, 'info');
     this.interrupt = 'shop';
     return true;
   },
@@ -172,6 +206,7 @@ export const townMethods = {
     if (!this.addToInventory(one)) { this.msg('Your pack is full.', 'warn'); if (one !== it) this.s.nextId--; return false; }
     if (one === it) stock.splice(stock.indexOf(it), 1); else it.qty -= n;
     p.gold -= price;
+    delete one.fromYou;
     this.identify(one.type);
     this.msg(`You buy ${this.aName({ ...one, qty: n })} for ${price} gold.`, 'loot');
     this.emit('buy', one, price, shopId);
@@ -191,7 +226,8 @@ export const townMethods = {
       p.inv.splice(p.inv.indexOf(it), 1);
     }
     const stock = this.shopStock(shopId);
-    const same = STACKS.includes(this.idef(one).kind) && stock.find((x) => x.type === one.type);
+    if (!this.isKnown(one)) one.fromYou = true;
+    const same = STACKS.includes(this.idef(one).kind) && stock.find((x) => x.type === one.type && !!x.fromYou === !!one.fromYou);
     if (same) same.qty++; else stock.push(one);
     p.gold = (p.gold || 0) + price;
     this.msg(`You sell ${this.aName({ ...one, qty: 1 })} for ${price} gold.`, 'loot');
@@ -262,6 +298,8 @@ export const townMethods = {
     const s = this.s;
     (s.levels ||= {})[s.depth] = {
       level: packLevel(s.level), monsters: s.monsters.filter((m) => m.hp > 0), items: s.items, wanderers: s.wanderers || 0, left: s.turn,
+      // How many creatures it held the first time you left it: newcomers are capped from this.
+      pop: s.levelPop ?? this.hostileCount(),
     };
   },
   // Bring back a kept level. Monsters have forgotten you; a few new wanderers
@@ -269,19 +307,25 @@ export const townMethods = {
   restoreLevel(kept) {
     const s = this.s;
     s.level = unpackLevel(kept.level);
+    if (s.depth === 0) this.fitShops(s.level);
     s.monsters = kept.monsters; s.items = kept.items; s.wanderers = kept.wanderers || 0;
+    // (Older saves have no pop: count what is there now.)
+    s.levelPop = kept.pop ?? this.hostileCount();
     for (const m of s.monsters) { m.hunting = false; m.target = null; m.lost = 0; }
   },
+  hostileCount() { return this.s.monsters.filter((m) => m.hp > 0 && !this.mdef(m)?.townsfolk).length; },
   // After the player has been placed on a revisited level.
   moveIn(away) {
     const s = this.s, depth = s.depth, lv = this.level, p = this.player;
     if (depth <= 0 || depth >= 15 || away <= 0) return 0;
-    const n = Math.min(3, Math.floor(away / 220 + this.rng.float()));
+    // No more than WANDER_MAX over what the level held when you first left it.
+    const room = Math.max(0, (s.levelPop ?? this.hostileCount()) + WANDER_MAX - this.hostileCount());
+    const n = Math.min(3, room, Math.floor(away / 220 + this.rng.float()));
     const pool = this.reg.monsters.filter((x) => x.freq > 0 && !x.mimic && !x.unique);
     let made = 0;
     for (let k = 0; k < n; k++) {
       const d = this.rng.weighted(pool, (x) => (depth >= x.depth[0] && depth <= x.depth[1] ? x.freq : 0));
-      const at = d && randomFloor(lv, this.rng, (x, y) => dist(x, y, p.x, p.y) >= 10 && !this.monsterAt(x, y) && !this.trapAt(x, y));
+      const at = d && randomFloor(lv, this.rng, (x, y) => this.walkableAt(x, y, { type: d.id }) && dist(x, y, p.x, p.y) >= 10 && !this.monsterAt(x, y) && !this.trapAt(x, y));
       if (at) { this.spawn(d.id, at.x, at.y, {}); made++; }
     }
     return made;

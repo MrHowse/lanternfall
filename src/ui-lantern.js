@@ -31,7 +31,7 @@ function gaugeHtml(g) {
   const p = g.player, st = g.stats();
   const set = p.lantern, here = g.setLanternHere();
   const dial = set ? set.dial : st.dial;
-  const dry = p.oil <= 0, town = g.s.depth === 0 && !set;
+  const dry = p.oil <= 0 || !!set?.out, town = g.s.depth === 0 && !set;
   const est = (n) => {
     const b = g.burnAt(n, st.oilSave);
     return b > 0 ? p.oil / b : Infinity;
@@ -64,8 +64,20 @@ function gaugeHtml(g) {
       <div class="lg-name"><b>${esc(name)}</b><small>${esc(FEEL[dial] && !set && !p.noLantern ? FEEL[dial] : '')}</small></div></div>
     <div class="bar oil"><i style="width:${pct}%"></i><b><span>Oil</span><span>${Math.ceil(p.oil)} / ${p.maxOil}</span></b></div>
     <div class="lg-line">${line}</div>
-    <div class="lg-facts">${facts}<span class="lg-keys"><kbd>[</kbd><kbd>]</kbd> <kbd>f</kbd> <kbd>d</kbd></span></div>
+    <div class="lg-facts">${facts}<span class="lg-keys"><kbd>[</kbd><kbd>]</kbd> <kbd>f</kbd> ${setButton(g, here, town, dry)}</span></div>
   </div>`;
+}
+
+// A button for d, so touch players can set the lantern down and pick it up.
+function setButton(g, here, town, dry) {
+  const p = g.player;
+  if (p.noLantern) return '';
+  if (p.lantern) {
+    const atFeet = here && here.x === p.x && here.y === p.y;
+    return atFeet ? '<button class="lg-set" data-lact="setdown" title="Pick the lantern up (d or g). Takes a turn.">Pick up</button>' : '<kbd>d</kbd>';
+  }
+  if (town || dry || !(p.dial > 0)) return '<kbd>d</kbd>';
+  return '<button class="lg-set" data-lact="setdown" title="Set the lantern down here (d). Takes a turn.">Set down</button>';
 }
 
 const STYLE = `
@@ -93,6 +105,8 @@ const STYLE = `
   .lantern-gauge .lg-facts{display:flex;gap:10px;font-size:12.5px;color:var(--dim);margin-top:2px;align-items:center}
   .lantern-gauge .lg-keys{margin-left:auto;display:flex;gap:2px}
   .lantern-gauge .lg-keys kbd{font-size:10.5px;padding:0 3px}
+  .lantern-gauge .lg-set{font-size:11.5px;padding:1px 6px;margin-left:4px;border:1px solid #ffd27a66;border-radius:5px;background:#2a2216;color:${LANTERN_COLOUR}}
+  .lantern-gauge .lg-set:hover,.lantern-gauge .lg-set:focus-visible{border-color:var(--amber);outline:none}
   @media (prefers-reduced-motion: reduce){.lantern-gauge .lg-n.lit .fl{filter:none}}
 `;
 
@@ -116,8 +130,10 @@ export function installLanternUi(UI) {
       $('vitals').after(box);
       // Clicks: a notch turns the dial (no turn spent).
       box.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-dial]');
         const gg = this.game;
+        const a = e.target.closest('[data-lact]');
+        if (a && gg && !gg.s.over) { if (this.auto) this.stopAuto(); this.command(a.dataset.lact); return; }
+        const b = e.target.closest('[data-dial]');
         if (!b || !gg || gg.s.over) return;
         if (this.auto) this.stopAuto();
         gg.setDial(Number(b.dataset.dial));
@@ -141,7 +157,7 @@ export function installLanternUi(UI) {
     if (c.x === g.player.x && c.y === g.player.y) return;
     const m = g.monsterAt(c.x, c.y);
     if (m && g.canSee(m) && !m.disguised) return;
-    const dry = g.player.oil <= 0 || !(l.dial > 0);
+    const dry = g.player.oil <= 0 || !(l.dial > 0) || l.out;
     const text = dry ? 'Your lantern, dark and dry. Pick it up with g.' : `Your lantern, burning at ${DIAL[l.dial].name}. Pick it up with g.`;
     const items = !tip.hidden && g.itemsAt(c.x, c.y).length ? tip.innerHTML : ''; // keep what lies beside it
     tip.innerHTML = `<h4><span class="g" style="color:${LANTERN_COLOUR}">${LANTERN_GLYPH}</span> Your lantern</h4><p>${esc(text)}</p>${items}`;

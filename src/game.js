@@ -11,7 +11,7 @@ import { legendMethods } from './legends.js';
 import { ANCESTRIES } from './data/ancestries.js';
 import { townMethods } from './town.js';
 import { bestiaryMethods } from './bestiary.js';
-import { archeryMethods } from './archery.js';
+import { archeryMethods, AMMO_NAMES } from './archery.js';
 import { bountyMethods } from './bounties.js';
 import { lanternMethods, NOISE, AMBUSH_MULT } from './lantern.js';
 import { SHOPS, START_GOLD, TOWN_NAME } from './data/shops.js';
@@ -155,8 +155,37 @@ export class Game {
       if (save.level?.packed) save.level = unpackLevel(save.level);
       this.s = save;
       this.rng = new Rng(save.rngS);
+      this.dropUnknown();
+      // Older saves kept a thief's gold in m.stolen (now only Mother Wick's oil).
+      for (const list of [save.monsters, ...Object.values(save.levels || {}).map((k) => k.monsters)]) {
+        for (const m of list || []) if (m.stolen && !m.stolenGold && this.mdef(m).steal?.gold) { m.stolenGold = m.stolen; delete m.stolen; }
+      }
+      if (save.depth === 0 && save.level) this.fitShops(save.level);
       this.afterMove();
     }
+  }
+
+  // A save can name an item or monster the registry no longer has (a mod was
+  // removed, or an id renamed). Drop those, with one line in the log, so the run
+  // can go on instead of failing somewhere in the middle of the UI.
+  dropUnknown() {
+    const s = this.s, reg = this.reg, p = s.player;
+    let lost = 0;
+    const items = (list) => { if (!Array.isArray(list)) return list; const out = list.filter((it) => it && reg.item[it.type]); lost += list.length - out.length; return out; };
+    const mons = (list) => { if (!Array.isArray(list)) return list; const out = list.filter((m) => m && reg.monster[m.type]); lost += list.length - out.length; return out; };
+    if (p) {
+      p.inv = items(p.inv || []);
+      for (const k of Object.keys(p.equip || {})) if (p.equip[k] != null && !p.inv.some((it) => it.id === p.equip[k])) p.equip[k] = null;
+    }
+    s.items = items(s.items || []);
+    s.monsters = mons(s.monsters || []);
+    for (const kept of Object.values(s.levels || {})) { kept.items = items(kept.items || []); kept.monsters = mons(kept.monsters || []); }
+    if (s.town) {
+      s.town.stash = items(s.town.stash || []);
+      for (const id of Object.keys(s.town.stock || {})) s.town.stock[id] = items(s.town.stock[id]);
+    }
+    if (lost) this.msg(`${lost === 1 ? 'Something you remember' : 'A few things you remember'} from your last descent ${lost === 1 ? 'has' : 'have'} gone missing. You shrug and press on.`, 'dim');
+    return lost;
   }
 
   // ---------- setup ----------
@@ -299,6 +328,7 @@ export class Game {
       s.monsters = [];
       s.items = [];
       s.wanderers = 0;
+      s.levelPop = null;
       p.x = s.level.start.x; p.y = s.level.start.y;
       if (depth === 0) this.populateTown(); else this.populate();
     }
@@ -311,7 +341,7 @@ export class Game {
     }
     // Something standing on the stairs steps aside.
     const blocker = this.monsterAt(p.x, p.y);
-    if (blocker) { const spot = this.freeNear(p.x, p.y, 3); if (spot) { blocker.x = spot.x; blocker.y = spot.y; } else blocker.hp = 0; }
+    if (blocker) { const spot = this.freeNear(p.x, p.y, 3, blocker); if (spot) { blocker.x = spot.x; blocker.y = spot.y; } else blocker.hp = 0; }
     const movedIn = kept ? this.moveIn(s.turn - (kept.left ?? s.turn)) : 0;
     this.seenMonsters = new Set();
     this.afterMove();
@@ -361,7 +391,7 @@ export class Game {
       if (pack) {
         const n = rng.int(pack[0], pack[1]) - 1;
         for (let k = 0; k < n; k++) {
-          const spot = this.freeNear(lead.x, lead.y, 3);
+          const spot = this.freeNear(lead.x, lead.y, 3, lead);
           if (spot) this.spawn(d.id, spot.x, spot.y, { asleep });
         }
       }
@@ -369,7 +399,7 @@ export class Game {
     this.spawnUniques();
     if (lv.boss) {
       for (const id of ['knight', 'shade', 'knight']) {
-        const spot = this.freeNear(lv.boss.x - 4, lv.boss.y, 5);
+        const spot = this.freeNear(lv.boss.x - 4, lv.boss.y, 5, { type: id });
         if (spot) this.spawn(id, spot.x, spot.y, { asleep: true });
       }
     }
@@ -457,13 +487,13 @@ export class Game {
   // ---------- queries ----------
   monsterAt(x, y) { return this.s.monsters.find((m) => m.x === x && m.y === y && m.hp > 0) || null; }
   itemsAt(x, y) { return this.s.items.filter((it) => it.x === x && it.y === y); }
-  isFree(x, y) {
-    return inside(this.level, x, y) && this.walkableAt(x, y) && !this.monsterAt(x, y) && !(this.player.x === x && this.player.y === y);
+  isFree(x, y, who = this.player) {
+    return inside(this.level, x, y) && this.walkableAt(x, y, who) && !this.monsterAt(x, y) && !(this.player.x === x && this.player.y === y);
   }
-  freeNear(x, y, r) {
+  freeNear(x, y, r, who) { // who: the monster (or a { type } stub) to be placed there
     for (let k = 0; k < 40; k++) {
       const nx = x + this.rng.int(-r, r), ny = y + this.rng.int(-r, r);
-      const t = this.isFree(nx, ny) && tileAt(this.level, nx, ny);
+      const t = this.isFree(nx, ny, who) && tileAt(this.level, nx, ny);
       if (t && t !== T.STAIRS && t !== T.UPSTAIRS && t !== T.SHOP) return { x: nx, y: ny };
     }
     return null;
@@ -495,7 +525,7 @@ export class Game {
       dodge: 10 + (ad?.dodge || 0) + b.dodge + (cd?.dodge || 0) + A.dodge,
       ac: (ad?.ac || 0) + (a ? a.ench : 0) + b.ac + (cd?.ac || 0),
       light: L.light,
-      lit, dial: L.dial, notice: L.notice, noticeBase: L.noticeBase, lantern: L.lantern, unseenWithin: L.unseenWithin,
+      lit, dial: L.dial, notice: L.notice, noticeBase: L.noticeBase, noticeCap: L.noticeCap, lantern: L.lantern, unseenWithin: L.unseenWithin,
       crit: 0.05 + b.crit,
       stealth: b.stealth + sum('stealth'),
       regen: (1 + b.regen * 0.6) * defs.reduce((n, d) => n * (d.regen || 1), 1) * (onMoss ? moss.mossRegen : 1) * A.regen,
@@ -715,7 +745,7 @@ export class Game {
     if (!this.rng.chance(1 / every)) return;
     const lv = this.level, depth = s.depth;
     const d = this.rng.weighted(this.reg.monsters.filter((x) => x.freq > 0 && !x.mimic), (x) => (depth >= x.depth[0] && depth <= x.depth[1] ? x.freq : 0));
-    const at = d && randomFloor(lv, this.rng, (x, y) => !this.los[idx(lv, x, y)] && dist(x, y, p.x, p.y) >= 12 && !this.monsterAt(x, y));
+    const at = d && randomFloor(lv, this.rng, (x, y) => this.walkableAt(x, y, { type: d.id }) && !this.los[idx(lv, x, y)] && dist(x, y, p.x, p.y) >= 12 && !this.monsterAt(x, y));
     if (!at) return;
     s.wanderers = (s.wanderers || 0) + 1;
     const m = this.spawn(d.id, at.x, at.y, { hunting: true });
@@ -791,7 +821,7 @@ export class Game {
     if (dmg > 0 && def === this.player && def.hp > 0 && att !== this.player) {
       const md = this.mdef(att);
       if (md.onHit && rng.chance(md.onHit.chance ?? 1)) {
-        if (this.addStatus(def, md.onHit.status, md.onHit.turns) && md.onHit.status === 'poison') this.msg('You are poisoned!', 'bad');
+        if (this.addStatus(def, md.onHit.status, md.onHit.turns)) this.msg(md.onHit.msg || this.statusMsg(md.onHit.status), 'bad');
       }
       if (md.drainOil && def.oil > 0) {
         const before = def.oil;
@@ -829,7 +859,7 @@ export class Game {
       if (target.disguised) this.revealMimic(target);
       const d = this.mdef(target);
       if (d.splits && target.hp >= 4 && this.s.monsters.filter((m) => m.type === target.type).length < 12) {
-        const spot = this.freeNear(target.x, target.y, 1);
+        const spot = this.freeNear(target.x, target.y, 1, target);
         if (spot) {
           const half = Math.floor(target.hp / 2);
           target.hp -= half;
@@ -916,7 +946,7 @@ export class Game {
 
   choosePerk(i) {
     const ids = this.s.pendingPerks;
-    if (!ids || !ids[i]) return false;
+    if (this.s.over || !ids || !ids[i]) return false;
     const perk = this.reg.perks.find((k) => k.id === ids[i]);
     perk.apply(this.player, this);
     this.s.perksTaken[perk.id] = (this.s.perksTaken[perk.id] || 0) + 1;
@@ -976,7 +1006,7 @@ export class Game {
     if (this.ask('monsterAct', false, m, { dd, seesPlayer, inLos })) return;
 
     if (d.summon && m.hunting && seesPlayer && m.summoned < d.summon.max && rng.chance(d.summon.chance)) {
-      const spot = this.freeNear(m.x, m.y, 2);
+      const spot = this.freeNear(m.x, m.y, 2, { type: d.summon.id });
       if (spot) {
         this.spawn(d.summon.id, spot.x, spot.y, { hunting: true });
         m.summoned++;
@@ -1015,21 +1045,28 @@ export class Game {
 
   shoot(m, target, r) {
     this.fx.push({ t: 'proj', from: [m.x, m.y], to: [target.x, target.y], glyph: r.glyph, colour: r.colour });
+    // Being shot at stops resting and exploring, even when it misses or does no harm.
+    if (target === this.player) { this.interrupt = 'hurt'; this.s.hurtTurn = this.s.turn; }
     if (target === this.player && this.rng.chance(this.stats().deflect)) { this.deflectShot(m, r); return; }
     const visible = this.canSee(m);
     const who = visible ? this.name(m, true) : 'Something';
     const chance = Math.max(0.15, Math.min(0.9, 0.3 + (this.mdef(m).acc - this.combatOf(target).dodge) / 100));
-    if (!this.rng.chance(chance)) { this.msg(`${who} ${r.verb} you, but misses.`, 'dim'); return; }
+    if (!this.rng.chance(chance)) { this.msg(`${who} ${r.verb} you${visible ? '' : ' out of the dark'}, but misses.`, 'dim'); return; }
     let dmg = this.rng.roll(r.dmg);
     if (r.element !== 'fire') dmg = Math.max(0, dmg - this.rng.int(0, Math.floor(this.combatOf(target).ac / 2)));
-    this.msg(`${who} ${r.verb} you.`, 'hurt');
+    this.msg(`${who} ${r.verb} you${visible ? '' : ' out of the dark'}.`, 'hurt');
     if (dmg > 0) this.damage(target, dmg, r.element || 'ranged', m);
     if (dmg > 0) this.shotHit(m, target, r);
     if (r.element === 'fire' && target.hp > 0 && this.rng.chance(0.3)) this.addStatus(target, 'burning', 3);
     if (r.status && target.hp > 0) {
       this.addStatus(target, r.status, r.turns || 5);
-      if (target === this.player) this.msg({ slow: 'You feel sluggish.', confused: 'Your head spins.', poison: 'You are poisoned!' }[r.status] || `You are ${r.status}.`, 'bad');
+      if (target === this.player) this.msg(this.statusMsg(r.status), 'bad');
     }
+  }
+
+  // What you read when a status takes hold of you.
+  statusMsg(status) {
+    return { poison: 'You are poisoned!', burning: 'You catch fire!', confused: 'Your head spins.', slow: 'You feel sluggish.' }[status] || `You are ${status}.`;
   }
 
   canStep(m, x, y) {
@@ -1094,7 +1131,7 @@ export class Game {
     let made = 0;
     for (let i = 0; i < n; i++) {
       const d = this.rng.weighted(pool, (q) => q.freq);
-      const spot = d && this.freeNear(x, y, 2);
+      const spot = d && this.freeNear(x, y, 2, { type: d.id });
       if (spot) { this.spawn(d.id, spot.x, spot.y, { hunting: true }); made++; this.fx.push({ t: 'summon', x: spot.x, y: spot.y }); }
     }
     return made;
@@ -1154,7 +1191,8 @@ export class Game {
     for (const it of this.itemsAt(p.x, p.y)) {
       const d = this.idef(it);
       if (d.kind === 'gold') {
-        this.s.stats.gold += it.qty;
+        // Gold a thief dropped was yours already: it is not new gold found.
+        if (!it.recovered) this.s.stats.gold += it.qty;
         p.gold = (p.gold || 0) + it.qty;
         this.msg(`You pick up ${it.qty} gold.`, 'loot');
         this.fx.push({ t: 'pickup', x: p.x, y: p.y, colour: d.colour });
@@ -1247,8 +1285,14 @@ export class Game {
     const slot = this.idef(it).kind;
     if (!(slot in this.player.equip)) { this.msg(`You can't wear or wield ${this.aName(it)}.`, 'dim'); return false; }
     return this.act(() => {
-      if (this.player.equip[slot] === id) { this.player.equip[slot] = null; this.msg(`You take off your ${this.itemName(it)}.`); }
-      else { this.player.equip[slot] = id; this.msg(`You ${slot === 'weapon' ? 'wield' : 'put on'} your ${this.itemName(it)}.`, 'info'); }
+      if (this.player.equip[slot] === id) { this.player.equip[slot] = null; this.msg(`You ${slot === 'weapon' ? 'put away' : 'take off'} your ${this.itemName(it)}.`); }
+      else {
+        this.player.equip[slot] = id;
+        const d = this.idef(it);
+        let hint = '';
+        if (d.launcher) hint = this.ammoFor(it).length ? ' Press v to shoot.' : ` It shoots ${AMMO_NAMES[d.launcher] || 'ammunition'}, and you have none.`;
+        this.msg(`You ${slot === 'weapon' ? 'wield' : 'put on'} your ${this.itemName(it)}.${hint}`, 'info');
+      }
       return true;
     });
   }
@@ -1278,11 +1322,20 @@ export class Game {
     return pts;
   }
 
+  // Townsfolk are not fair game. Returns true (with a message, and no turn spent)
+  // if `m` is one of them and you can see it.
+  spareFolk(m, lower) {
+    if (!m || m.disguised || !this.mdef(m).townsfolk || !this.canSee(m)) return false;
+    this.msg(`${lower} ${this.name(m, true)} has done nothing to deserve that.`, 'dim');
+    return true;
+  }
+
   throwItem(id, tx, ty) {
     const p = this.player, it = p.inv.find((x) => x.id === id);
     if (!it || (tx === p.x && ty === p.y)) return false;
     const path = this.throwPath(tx, ty);
     if (!path.length) { this.msg('There is no room to throw that way.', 'dim'); return false; }
+    if (this.spareFolk(this.monsterAt(...path[path.length - 1]), 'You think better of it.')) return false;
     return this.act(() => {
       const d = this.idef(it);
       const [lx, ly] = path[path.length - 1];
@@ -1370,6 +1423,7 @@ export class Game {
     if (known && !(it.charges > 0)) { this.msg(`Your ${this.itemName(it, false)} is out of charges.`, 'dim'); return false; }
     const z = this.zapPath(tx, ty, d.shape || 'bolt', d.range ?? WAND_RANGE, d.radius ?? 1);
     if (!z.path.length) { this.msg('There is no room to zap that way.', 'dim'); return false; }
+    if (z.monsters.some((m) => this.spareFolk(m, 'You lower the wand.'))) return false;
     return this.act(() => {
       if (!(it.charges > 0)) { this.msg(`You wave the ${this.itemName(it, false)}. Nothing happens.`, 'dim'); return true; }
       // Keen Wits sometimes coax a zap out of a wand without spending the charge.
@@ -1724,7 +1778,9 @@ export class Game {
       const m = this.monsterAt(x, y);
       if (m && this.knowsMonster(m)) {
         this.blocker = m;
-        return `${this.name(m, true)}${m.asleep ? ' (asleep)' : ''} blocks the way.`;
+        return this.lastBlock = m.asleep
+          ? `${this.name(m, true)} is asleep across your path. Hit it while it sleeps (a sleeping monster takes double damage) or find another way round.`
+          : `${this.name(m, true)} is in your way. Deal with it, or wait for it to move.`;
       }
     }
     return null;
