@@ -32,8 +32,8 @@ export const SHOPS = [
     greet: 'Wenna looks up from a row of brass flasks. "Oil, string, salve, a scroll to bring you home. Everything a body needs to come back up."',
     sells: (d) => ['oil', 'p_heal', 's_recall', 'dagger'].includes(d.id),
     stock: 0,
-    always: [{ id: 'oil', qty: 8 }, { id: 'p_heal', qty: 3 }, { id: 's_recall', qty: 2 }, { id: 'dagger', qty: 2 }],
-    buyRate: 0.45,
+    always: [{ id: 'oil', qty: 8 }, { id: 'p_heal', qty: 2 }, { id: 's_recall', qty: 2 }, { id: 'dagger', qty: 2 }],
+    buyRate: 0.35,
     services: [
       {
         id: 'fill', name: 'Fill your lantern',
@@ -46,7 +46,7 @@ export const SHOPS = [
   {
     id: 'smith', name: 'The Banked Forge', keeper: 'Ossery Vane', plot: 1, glyph: '¥', colour: '#ff8a5a',
     greet: 'The forge breathes on your face. Ossery Vane sets down a half-beaten blade. "Steel for the dark. Or bring me yours and I\'ll put an edge on it."',
-    sells: gear, stock: 8, buyRate: 0.45,
+    sells: gear, stock: 8, buyRate: 0.35,
     services: [
       {
         id: 'hone', name: 'Hone your weapon (+1)',
@@ -66,7 +66,7 @@ export const SHOPS = [
     id: 'alchemist', name: 'Glimmerglass Apothecary', keeper: 'Pellam Rook', plot: 2, glyph: '!', colour: '#b9a8ff',
     greet: 'Jars glow on every shelf. Pellam Rook peers at you through three pairs of spectacles. "Labelled, all of it. Mostly correctly."',
     sells: (d) => ['potion', 'scroll', 'wand'].includes(d.kind) && d.id !== 's_summon',
-    stock: 8, buyRate: 0.45,
+    stock: 8, buyRate: 0.35,
     services: [
       {
         id: 'identify', name: 'Name your unknowns',
@@ -98,7 +98,7 @@ export const SHOPS = [
   {
     id: 'salvage', name: 'The Salvage Exchange', keeper: 'Mags Ferrow', plot: 4, glyph: '%', colour: '#c9a27a',
     greet: 'Mags Ferrow clears a space on a counter heaped with other people\'s luck. "Whatever you dragged up, I\'ll take it. Whatever I\'ve got, you can have."',
-    sells: () => true, buysAll: true, buyRate: 0.35, markup: 1.1,
+    sells: () => true, buysAll: true, buyRate: 0.3, markup: 1.1,
     pool: (d) => d.kind !== 'gold' && !d.relic, stock: 4,
     services: [],
   },

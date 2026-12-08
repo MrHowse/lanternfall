@@ -35,6 +35,11 @@ const avgDice = (d) => {
 
 const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'nimble', 'crit', 'lamp', 'blood', 'alch', 'fury', 'quiet'];
 // Relic charms first: the bot plays with its lantern open, so the oil ones pay every turn.
+// Shopping: how many potions of healing to carry, gold kept back for them when
+// buying gear, how much gold makes a trip home worth it, gear carried to sell.
+const MAX_HEAL = 5, RESERVE = 80, HOME_GOLD = 300, SELL_CARRY = 3;
+// SIM_NOSHOP=1: the bot ignores the town (walks straight back down, never recalls) - for comparison.
+const NOSHOP = process.env.SIM_NOSHOP === '1';
 const CHARM_PRIORITY = ['r_wreath', 'r_ember', 'r_wick', 'ring_might', 'ring_regen', 'ring_ward', 'r_lens', 'ring_shadow', 'lucky_coin', 'ring_light'];
 const DANGEROUS = new Set(['ogre', 'knight', 'golem', 'drake', 'warden', 'shambler', 'mimic', 'adder', 'priest', 'shade', 'grisk', 'tollan', 'hollowglass', 'velvetcap']);
 
@@ -47,7 +52,7 @@ export class Bot {
     // strict: only use the engine's own pathing (exploreStep/travelStep/pathTo), as a player would.
     this.strict = !!opts.strict;
     this.resting = false;
-    this.notes = { oilOut: 0, oilOutTurns: 0, mapsRead: 0, thrown: 0, quaffedUnknown: 0, readUnknown: 0, rests: 0, fled: 0, forcedExplore: 0, zapped: 0, banished: 0 };
+    this.notes = { trips: 0, recalls: 0, bought: 0, sold: 0, spent: 0, earned: 0, oilOut: 0, oilOutTurns: 0, mapsRead: 0, thrown: 0, quaffedUnknown: 0, readUnknown: 0, rests: 0, fled: 0, forcedExplore: 0, zapped: 0, banished: 0 };
     this.lastReason = '';
     this.chase = 0; this.calm = 0;
     this.mapped = -1;
@@ -66,6 +71,7 @@ export class Bot {
     if (g.s.pendingPerks) { this.pickPerk(); return true; }
     if (g.s.pendingChoice) { this.pickBoon(); return true; }
     g.interrupt = null;
+    if (g.s.depth === 0) return this.inTown();
     if (p.oil <= 0) this.notes.oilOutTurns++;
 
     // On the last level, the Dawnstone is the only thing that matters once it is on the floor.
@@ -308,9 +314,12 @@ export class Bot {
     for (const it of inv) if (g.idef(it).kind === 'charm' && (!charm || crank(it) < crank(charm))) return g.toggleEquip(it.id);
 
     // Drop junk: unequipped gear that is worse than what we wear, known bad scrolls.
+    // The most valuable few pieces are carried home to sell while there is room.
+    const keep = new Set(inv.filter((it) => ['weapon', 'armour', 'charm'].includes(g.idef(it).kind) && !g.isEquipped(it))
+      .sort((a, b) => g.itemValue(b) - g.itemValue(a)).slice(0, inv.length <= INV_MAX - 5 && !NOSHOP ? SELL_CARRY : 0).filter((it) => g.itemValue(it) >= 60).map((it) => it.id));
     for (const it of inv) {
       const d = g.idef(it);
-      if ((d.kind === 'weapon' || d.kind === 'armour' || d.kind === 'charm') && !g.isEquipped(it)) return g.drop(it.id);
+      if ((d.kind === 'weapon' || d.kind === 'armour' || d.kind === 'charm') && !g.isEquipped(it) && !keep.has(it.id)) return g.drop(it.id);
       if (d.id === 's_summon' && g.isKnown(it)) return g.drop(it.id);
       // The bot has no use for digging, and an empty wand is dead weight without recharging.
       if (d.kind === 'wand' && g.isKnown(it) && (d.id === 'w_dig' || (it.charges <= 0 && !this.knownInv('s_recharge')))) return g.drop(it.id);
@@ -331,6 +340,10 @@ export class Bot {
       const r = g.restStep();
       if (r !== null) { g.endRest(); this.resting = false; } else return true;
     }
+
+    // Supplies gone (or a fat purse): read a scroll of recall and go shopping.
+    const rec = this.knownInv('s_recall');
+    if (rec && !g.s.recall && g.s.depth >= 2 && g.s.depth < MAX_DEPTH && this.wantHome()) { this.notes.recalls++; this.log('recall home'); return g.useItem(rec.id); }
 
     // Refuel.
     const oil = this.inv('oil');
@@ -403,6 +416,90 @@ export class Bot {
     if (path && g.stepAlong(path)) return true;
     this.lastReason = 'no-stairs:' + this.lastReason;
     return g.wait();
+  }
+
+  // ---- Emberwell ----
+  wScore(it) { const g = this.g, d = g.idef(it); return (0.8 + ((d.acc || 0) + 3 * (it.ench || 0)) / 100) * (avgDice(d.dmg) + (it.ench || 0) + g.player.bonus.dmg) + (d.onKill && (it.grown || 0) < 5 ? 1.5 : 0); }
+  aScore(it) { const d = this.g.idef(it); return d.ac + (it.ench || 0) + (d.dodge || 0) / 8 + (d.deflect || 0) * 4 + (d.shroud ? 0.6 : 0); }
+  heals() { return this.knownInv('p_heal')?.qty || 0; }
+  wantHome() {
+    const g = this.g, p = g.player, heal = this.heals();
+    if (NOSHOP) return false;
+    if (heal === 0 && this.countOil() === 0 && p.oil < 500) return true;
+    if (heal === 0 && p.hp < p.maxHp * 0.5) return true;
+    return (p.gold || 0) >= HOME_GOLD && heal <= 1;
+  }
+
+  // In town: walk round the shops (sell, then buy), rest up, then head down,
+  // by scroll of recall when we have a spare one, else by the stairs.
+  inTown() {
+    const g = this.g, p = g.player, lv = g.level;
+    if (!this.plan || this.plan.trip !== g.s.town.trips) {
+      this.plan = { trip: g.s.town.trips, todo: ['salvage', 'smith', 'general', 'chapel'] };
+      this.notes.trips++;
+    }
+    const plan = this.plan;
+    if (NOSHOP) plan.todo = [];
+    if (g.s.shop) {
+      const id = g.s.shop;
+      this.trade(id);
+      plan.todo = plan.todo.filter((x) => x !== id);
+      g.leaveShop();
+      return true;
+    }
+    while (plan.todo.length) {
+      const door = lv.shops.find((x) => x.id === plan.todo[0]);
+      if (!door) { plan.todo.shift(); continue; }
+      if (p.x === door.x && p.y === door.y) { if (g.interact()) return true; plan.todo.shift(); continue; }
+      const r = g.travelStep(door.x, door.y);
+      if (r === null) return true;
+      plan.todo.shift();
+    }
+    if (this.housekeeping()) return true;
+    if (p.hp < p.maxHp || p.status.poison) { const r = g.restStep(); if (r === null) return true; g.endRest(); }
+    if (g.s.recall) return g.wait();
+    const rec = this.knownInv('s_recall');
+    if (rec && rec.qty >= 2 && g.s.stats.deepest >= 3) { this.log('recall down'); return g.useItem(rec.id); }
+    if (p.x === lv.stairs.x && p.y === lv.stairs.y) return g.descend();
+    const r = g.travelStep(lv.stairs.x, lv.stairs.y);
+    return r === null ? true : g.wait();
+  }
+
+  trade(id) {
+    const g = this.g, p = g.player;
+    const pay = (it) => { const c = g.buyPrice(it, id); if (c > (p.gold || 0)) return false; if (!g.buy(id, it.id)) return false; this.notes.bought++; this.notes.spent += c; return true; };
+    const stock = () => g.shopStock(id);
+    // Sell what we carried home (the smith pays better for gear).
+    for (const it of p.inv.slice()) {
+      const d = g.idef(it);
+      const junk = (['weapon', 'armour', 'charm'].includes(d.kind) && !g.isEquipped(it)) || (d.id === 's_summon' && g.isKnown(it)) || (d.id === 'w_dig' && g.isKnown(it));
+      if (!junk || !g.shopBuys(id, it)) continue;
+      if (id === 'salvage' && ['weapon', 'armour', 'charm'].includes(d.kind) && g.shopBuys('smith', it)) continue;
+      const c = g.sellPrice(it, id);
+      if (g.sell(id, it.id)) { this.notes.sold++; this.notes.earned += c; }
+    }
+    if (id === 'smith') {
+      // Better armour or weapon, if it leaves enough for healing potions.
+      for (const [kind, score] of [['armour', (x) => this.aScore(x)], ['weapon', (x) => this.wScore(x)]]) {
+        const cur = g.equipped(kind), base = cur ? score(cur) : -1;
+        const best = stock().filter((it) => g.idef(it).kind === kind && score(it) > base + 0.5 && g.buyPrice(it, id) <= (p.gold || 0) - RESERVE)
+          .sort((a, b) => score(b) - score(a))[0];
+        if (best && pay(best)) { const it = p.inv.find((x) => x.type === best.type && !g.isEquipped(x)); if (it) g.toggleEquip(it.id); }
+      }
+    }
+    if (id === 'general') {
+      const want = [['p_heal', 3], ['oil', 2], ['s_recall', g.s.stats.deepest >= 3 ? 2 : 0], ['p_heal', MAX_HEAL], ['oil', 3]];
+      for (const [type, n] of want) {
+        for (let k = 0; k < 10; k++) {
+          const have = p.inv.find((x) => x.type === type)?.qty || 0;
+          const it = stock().find((x) => x.type === type);
+          if (have >= n || !it || !pay(it)) break;
+        }
+      }
+      const fill = (g.shopDef(id).services || []).find((v) => v.id === 'fill');
+      if (fill && fill.cost(g) != null && fill.cost(g) <= (p.gold || 0)) g.service(id, 'fill');
+    }
+    if (id === 'chapel' && (p.hp < p.maxHp * 0.7 || p.status.poison)) g.service(id, 'tend');
   }
 
   // The engine said a known monster blocks the way: go and hit the nearest one.
@@ -501,7 +598,7 @@ export function playRun(reg, seed, opts = {}) {
       else noTurn = 0;
       lastTurn = s.turn;
       const seen = g.level.seen.reduce((a, b) => a + b, 0);
-      const key = `${s.depth}|${seen}|${p.xp}|${p.inv.length}|${p.inv.reduce((a, it) => a + it.qty, 0)}|${s.stats.gold}`;
+      const key = `${s.depth}|${seen}|${p.xp}|${p.inv.length}|${p.inv.reduce((a, it) => a + it.qty, 0)}|${s.stats.gold}|${p.gold}|${s.stats.deepest}`;
       if (key !== progressKey || bot.resting) { progressKey = key; progressTurn = s.turn; }
       else if (s.turn - progressTurn > stuckTurns) { stuck = { kind: 'no progress', reason: bot.lastReason }; break; }
       if (s.turn > maxTurns) { stuck = { kind: 'turn limit', reason: bot.lastReason }; break; }

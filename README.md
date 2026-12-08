@@ -8,6 +8,10 @@ Classic deep-dungeon play with a modern interface: coloured glyphs on a softly
 lit grid, smooth movement, click-to-move, auto-explore, hover info on everything,
 floating damage numbers, and permadeath with starting kits you unlock over time.
 
+Every descent starts in **Emberwell**, the last lit street at the top of the
+Undercroft: spend your gold, sell what you drag back up, and stash what you
+want to keep.
+
 ## Play
 
 **Play online:** https://mrhowse.github.io/lanternfall/ (saves stay in your own browser).
@@ -23,6 +27,14 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 
 ## What makes it tick
 
+- **Emberwell.** A lamplit town at the top with a general store, a smith (who
+  also hones and tempers), an apothecary (who names your unknowns), a chapel
+  that tends wounds, a salvage exchange that buys anything, and your lodging with
+  a 24-slot chest. Shops restock a little after every trip down.
+- **Up and down.** Every depth has stairs up (`<`) as well as down. Levels stay as
+  you left them, dead monsters and dropped items included, though new things
+  move in while you are away. A **scroll of recall** takes you home from any
+  depth, and back down to the deepest one.
 - **The lantern.** It burns oil every turn. A brighter light shows you more, but
   monsters notice you from further away. Shutter it (`f`) to sneak or save oil.
   Lantern wisps drink it; flasks refill it or become firebombs.
@@ -52,10 +64,11 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 |---|---|
 | `index.html`, `css/style.css` | The page. |
 | `src/game.js` | The engine. No DOM, so it also runs in Node. |
+| `src/town.js`, `src/legends.js` | Engine parts: the town, shops, recall and kept levels; uniques, relics and boss phases. |
 | `src/mapgen.js`, `src/fov.js`, `src/tiles.js`, `src/rng.js` | Levels, sight, terrain, seeded randomness. |
 | `src/render.js` | Canvas renderer: lighting, animation, effects. |
 | `src/ui.js`, `src/main.js` | Input, panels, dialogs, saving, sound. |
-| `src/data/` | Monsters, items, perks, starting kits. All plain data. |
+| `src/data/` | Monsters, items, perks, starting kits, rooms, shops. All plain data. |
 | `mods/` | Mods. See [MODDING.md](MODDING.md). |
 | `tools/test.mjs` | Quick checks (maps connect, saves round-trip, no crashes). |
 | `tools/sim.mjs` | A bot plays many games and reports balance numbers. |

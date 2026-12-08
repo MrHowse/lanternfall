@@ -1409,6 +1409,7 @@ test('shops: buying and selling move gold and items; no gold, no sale', () => {
   assert.equal(g.buy('general', g.shopStock('general')[0].id), false, 'must be in the shop');
   enterShop(g, 'general');
   const heal = g.shopStock('general').find((it) => it.type === 'p_heal');
+  p.gold = 200;
   const price = g.buyPrice(heal, 'general'), gold = p.gold, n = heal.qty;
   const had = p.inv.find((it) => it.type === 'p_heal')?.qty || 0;
   assert.ok(price > 0 && price <= gold);

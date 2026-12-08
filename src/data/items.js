@@ -1,5 +1,5 @@
 // Item definitions. `value` is the item's worth in gold: shops charge about that
-// and pay 35-45% of it (see itemValue in src/town.js for the default when it is missing).
+// and pay 30-35% of it (see itemValue in src/town.js for the default when it is missing).
 // Kinds: weapon, armour, charm, potion, scroll, wand, oil, gold, quest, tool.
 // Potions, scrolls and wands start unidentified each run (random colours /
 // words / woods); using one identifies every item of that type.
@@ -51,7 +51,7 @@ export const ITEMS = [
   { id: 'ring_shadow', kind: 'charm', value: 300, name: 'ring of shadows', glyph: '=', colour: '#b0a0ff', dodge: 12, stealth: 1, depth: [5, 15], freq: 2, desc: '+12 dodge, and sleeping monsters wake less often.' },
 
   // ---- potions ----
-  { id: 'p_heal', kind: 'potion', value: 40, name: 'potion of healing', glyph: '!', freq: 6, depth: [1, 15],
+  { id: 'p_heal', kind: 'potion', value: 80, name: 'potion of healing', glyph: '!', freq: 6, depth: [1, 15],
     desc: 'Heals most of your wounds and cures poison.',
     use(g) { const p = g.player; const n = Math.ceil(p.maxHp * 0.6 * (1 + (p.bonus.potion || 0))); g.heal(p, n); delete p.status.poison; g.msg('Warmth floods through you.', 'good'); },
     thrown(g, x, y) { g.splash(x, y, 1, (m) => g.heal(m, 10)); } },
@@ -104,7 +104,7 @@ export const ITEMS = [
     desc: 'Calls monsters to you. Never read it on purpose.',
     use(g) { const n = g.summonAround(g.player.x, g.player.y, g.rng.int(2, 3)); g.msg(n ? 'Something answers the call!' : 'Nothing answers.', 'bad'); } },
 
-  { id: 's_recall', kind: 'scroll', value: 60, name: 'scroll of recall', glyph: '?', freq: 1, depth: [1, 15],
+  { id: 's_recall', kind: 'scroll', value: 120, name: 'scroll of recall', glyph: '?', freq: 1, depth: [1, 15],
     desc: 'After 15 to 25 turns, carries you home to Emberwell, or from Emberwell back down to the deepest depth you have reached. Read another while it hums to cancel it.',
     use(g) { return g.startRecall(); } },
   { id: 's_recharge', kind: 'scroll', value: 120, name: 'scroll of recharging', glyph: '?', freq: 1, depth: [3, 15],
