@@ -4,6 +4,12 @@
 //   node tools/sim.mjs [runs] [--seed-prefix x] [--verbose] [--no-mods] [--max-turns N]
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
+//                     [--tune name=value ...] [--json] [--compare a.json b.json]
+//
+// --tune changes a balance number for this run only (repeat it for more), e.g.
+// --tune DIAL.2.burn=1.2 or --tune wanderEvery=300. The names are listed in
+// src/data/tuning.js. --json prints the results as JSON instead of the report
+// (save it with > a.json); --compare a.json b.json prints how two saved results differ.
 //
 // The bot makes a character for each run: the calling's recommended attribute
 // spread (Wanderer unless --calling says otherwise) and, unless --ancestry names
@@ -31,6 +37,9 @@ import mods from '../mods/index.js';
 // What blockedBy() says when a known monster stands in the way (asleep or awake).
 const BLOCKED = / is asleep across your path\.| is in your way\./;
 import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
+import { DISTRICTS } from '../src/data/districts.js';
+import { applyTune } from '../src/data/tuning.js';
+import { readFileSync } from 'node:fs';
 
 export function makeRegistry(useMods = true) {
   return buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, useMods ? mods : []);
@@ -754,11 +763,49 @@ export function playRun(reg, seed, opts = {}) {
     legend: g.s.legend ? JSON.parse(JSON.stringify(g.s.legend)) : null,
     hp: g.player.hp, maxHp: g.player.maxHp,
     summary: sum, chronOut: g.s.chronOut || [], memories: (g.s.memories || []).map((m) => m.id),
+    // w5-polish: where it ended, and whether the lantern was dry when it did.
+    district: g.level?.district || districtOf(g.s.depth)?.id || null, oilAtEnd: Math.round(g.player.oil),
+    lampsLit: g.s.stats.lampsLit ?? null,
   };
 }
 
 function pct(n, d) { return d ? `${((100 * n) / d).toFixed(1)}%` : '-'; }
 function median(a) { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; }
+
+// --- w5-polish: report helpers ---
+// The district a depth belongs to (the hall for 15).
+export function districtOf(depth) { return DISTRICTS.find((d) => depth >= d.depths[0] && depth <= d.depths[1]) || null; }
+const placeOf = (depth) => `${depth} (${districtOf(depth)?.name.replace(/^The /, '') || (depth ? '?' : 'Emberwell')})`;
+// Quartile by nearest rank.
+export function quantile(a, q) { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.ceil(q * s.length) - 1))]; }
+// Wilson score interval for k successes in n tries, 95%.
+export function wilson(k, n, z = 1.96) {
+  if (!n) return [0, 0];
+  const p = k / n, d = 1 + (z * z) / n, c = p + (z * z) / (2 * n), r = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n));
+  return [Math.max(0, (c - r) / d), Math.min(1, (c + r) / d)];
+}
+const tally = (list, key) => { const t = {}; for (const r of list) { const k = key(r); if (k != null) t[k] = (t[k] || 0) + 1; } return t; };
+// The headline numbers as plain data (what --json prints and --compare reads).
+export function headline(results) {
+  const n = results.length, wins = results.filter((r) => r.won).length;
+  const deaths = results.filter((r) => r.over && !r.won);
+  const deepest = results.map((r) => r.summary?.deepest ?? r.depth);
+  const [lo, hi] = wilson(wins, n);
+  const lamps = results.filter((r) => r.lampsLit != null);
+  return {
+    runs: n, wins, winRate: n ? wins / n : 0, winLow: lo, winHigh: hi,
+    deaths: deaths.length, stuck: results.filter((r) => r.stuck).length, errors: results.filter((r) => r.error).length,
+    deepestQ1: quantile(deepest, 0.25), deepestMedian: quantile(deepest, 0.5), deepestQ3: quantile(deepest, 0.75),
+    avgTurns: n ? Math.round(results.reduce((a, r) => a + r.turn, 0) / n) : 0,
+    oilStarved: deaths.filter((r) => r.oilAtEnd <= 0).length,
+    lampsPerRun: lamps.length ? lamps.reduce((a, r) => a + r.lampsLit, 0) / lamps.length : null,
+    deathsByCause: tally(deaths, (r) => r.deathBy || 'unknown'),
+    deathsByDistrict: tally(deaths, (r) => r.district || 'unknown'),
+    byCalling: Object.fromEntries(Object.entries(tally(results, (r) => r.calling || '-')).map(([k, c]) => [k, { runs: c, wins: results.filter((r) => (r.calling || '-') === k && r.won).length }])),
+  };
+}
+const sortDesc = (t) => Object.entries(t).sort((a, b) => b[1] - a[1]);
+// --- end w5-polish ---
 
 export function report(results) {
   const n = results.length;
@@ -767,7 +814,14 @@ export function report(results) {
   const stuck = results.filter((r) => r.stuck);
   const errs = results.filter((r) => r.error);
   const out = [];
-  out.push(`Runs: ${n}   wins: ${wins.length} (${pct(wins.length, n)})   deaths: ${deaths.length}   stuck: ${stuck.length}   errors: ${errs.length}`);
+  // --- w5-polish: headline block ---
+  const H = headline(results);
+  out.push(`Runs: ${n}   wins: ${wins.length} (${pct(wins.length, n)}, 95% interval ${(100 * H.winLow).toFixed(1)}-${(100 * H.winHigh).toFixed(1)}%)   deaths: ${deaths.length}   stuck: ${stuck.length}   errors: ${errs.length}`);
+  out.push(`Deepest reached: quartiles ${placeOf(H.deepestQ1)}, median ${placeOf(H.deepestMedian)}, ${placeOf(H.deepestQ3)}`);
+  out.push(`Average turns: ${H.avgTurns}   oil-starved deaths (lantern dry): ${H.oilStarved} (${pct(H.oilStarved, deaths.length)} of deaths)   lamps lit a run: ${H.lampsPerRun == null ? '-' : H.lampsPerRun.toFixed(2)}`);
+  out.push('Deaths by district: ' + DISTRICTS.filter((d) => H.deathsByDistrict[d.id]).map((d) => `${d.name.replace(/^The /, '')} ${H.deathsByDistrict[d.id]}`).join(', '));
+  out.push('Deaths by cause: ' + sortDesc(H.deathsByCause).slice(0, 12).map(([k, v]) => `${k} ${v}`).join(', '));
+  // --- end w5-polish ---
   out.push(`Median turns: ${median(results.map((r) => r.turn))}   median depth: ${median(results.map((r) => r.depth))}   median level: ${median(results.map((r) => r.level))}`);
   const builds = {};
   for (const r of results) { const k = `${r.ancestry || '-'}/${r.calling || '-'}`; (builds[k] ||= [0, 0])[0]++; if (r.won) builds[k][1]++; }
@@ -819,6 +873,34 @@ export function report(results) {
   return out.join('\n');
 }
 
+// --- w5-polish: --compare a.json b.json ---
+// Two saved --json results side by side: the headline numbers, then the causes
+// and districts of death that moved, then seeds that ended differently.
+export function compareResults(A, B, nameA = 'a', nameB = 'b') {
+  const a = A.headline, b = B.headline, out = [];
+  const f = (v, k) => (v == null ? '-' : /Rate|Low|High/.test(k) ? `${(100 * v).toFixed(1)}%` : typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(2) : String(v));
+  const delta = (x, y, k) => (typeof x === 'number' && typeof y === 'number' ? ((d) => (d > 0 ? '+' : '') + (/Rate|Low|High/.test(k) ? `${(100 * d).toFixed(1)} pts` : Number.isInteger(d) ? d : d.toFixed(2)))(y - x) : '');
+  out.push(`${''.padEnd(16)}${nameA.slice(-24).padStart(26)}${nameB.slice(-24).padStart(26)}   change`);
+  for (const k of ['runs', 'wins', 'winRate', 'winLow', 'winHigh', 'deaths', 'stuck', 'errors', 'deepestQ1', 'deepestMedian', 'deepestQ3', 'avgTurns', 'oilStarved', 'lampsPerRun']) {
+    out.push(`${k.padEnd(16)}${f(a[k], k).padStart(26)}${f(b[k], k).padStart(26)}   ${delta(a[k], b[k], k)}`);
+  }
+  // Win rates whose 95% intervals don't overlap are worth believing.
+  if (a.winHigh < b.winLow || b.winHigh < a.winLow) out.push('The win rates differ by more than chance (the 95% intervals do not overlap).');
+  else out.push('The win rates are within chance of each other (the 95% intervals overlap).');
+  for (const [label, key] of [['Deaths by district', 'deathsByDistrict'], ['Deaths by cause', 'deathsByCause']]) {
+    const keys = [...new Set([...Object.keys(a[key] || {}), ...Object.keys(b[key] || {})])];
+    const moved = keys.map((k) => [k, (a[key][k] || 0), (b[key][k] || 0)]).filter(([, x, y]) => x !== y).sort((p, q) => Math.abs(q[2] - q[1]) - Math.abs(p[2] - p[1]));
+    out.push(`${label}: ` + (moved.length ? moved.slice(0, 12).map(([k, x, y]) => `${k} ${x}->${y}`).join(', ') : 'no change'));
+  }
+  const bySeed = new Map((A.runs || []).map((r) => [r.seed, r]));
+  const diff = (B.runs || []).filter((r) => bySeed.has(r.seed) && (bySeed.get(r.seed).won !== r.won || bySeed.get(r.seed).deepest !== r.deepest));
+  const outcome = (r) => (r.won ? 'won' : r.stuck ? 'stuck' : `died at ${r.deepest ?? r.depth} to ${r.deathBy}`);
+  out.push(`Same seeds, different ending: ${diff.length} of ${(B.runs || []).filter((r) => bySeed.has(r.seed)).length}`);
+  for (const r of diff.slice(0, 10)) out.push(`  ${r.seed}: ${outcome(bySeed.get(r.seed))} -> ${outcome(r)}`);
+  return out.join('\n');
+}
+// --- end w5-polish ---
+
 // ---------------------------------------------------------------------------
 const isMain = import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('sim.mjs');
 if (isMain) {
@@ -828,7 +910,15 @@ if (isMain) {
   const runs = Number(args.find((a, i) => /^\d+$/.test(a) && !/^--/.test(args[i - 1] || '')) || 100);
   const prefix = opt('--seed-prefix', 'sim');
   const exact = opt('--seed', null);
+  // --- w5-polish: --compare, --tune and --json ---
+  if (flag('--compare')) { const i = args.indexOf('--compare'); console.log(compareResults(JSON.parse(readFileSync(args[i + 1], 'utf8')), JSON.parse(readFileSync(args[i + 2], 'utf8')), args[i + 1], args[i + 2])); process.exit(0); }
+  const tunes = args.flatMap((a, i) => (a === '--tune' ? [args[i + 1]] : []));
+  const tuned = [], later = [];
+  for (const t of tunes) { try { if (/^(wanderEvery|oilBurnMult)=/.test(t)) later.push(t); else tuned.push(applyTune(t)); } catch (e) { console.error(e.message); process.exit(2); } }
   const reg = makeRegistry(!flag('--no-mods'));
+  for (const t of later) tuned.push(applyTune(t, reg));
+  if (tuned.length && !flag('--json')) console.log('Tuned: ' + tuned.join('; '));
+  // --- end w5-polish ---
   const results = [];
   const t0 = Date.now();
   const seeds = exact ? [exact] : Array.from({ length: runs }, (_, i) => `${prefix}-${i}`);
@@ -854,7 +944,12 @@ if (isMain) {
     }
     console.log(`Chronicle after ${chron.night} nights: line ${chron.line.length}, gutters ${chron.gutters.length}, freed lines ${chron.flags.freedLines || 0}`);
   }
-  console.log(report(results));
-  console.log(`(${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+  if (flag('--json')) { // --- w5-polish ---
+    const runsOut = results.map((r) => ({ seed: r.seed, calling: r.calling, ancestry: r.ancestry, won: !!r.won, depth: r.depth, deepest: r.summary?.deepest, district: r.district, turn: r.turn, level: r.level, deathBy: r.deathBy || null, oilAtEnd: r.oilAtEnd, lampsLit: r.lampsLit, stuck: r.stuck ? `${r.stuck.kind}: ${r.stuck.reason}` : null, error: r.error ? String(r.error.message) : null }));
+    console.log(JSON.stringify({ args: args.filter((a) => a !== '--json'), tuned, seconds: (Date.now() - t0) / 1000, headline: headline(results), runs: runsOut }, null, 1));
+  } else {
+    console.log(report(results));
+    console.log(`(${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+  }
   if (results.some((r) => r.error)) process.exitCode = 1;
 }
