@@ -1436,3 +1436,110 @@ Auto-explore and travel take a dry way when there is one.
 Anything that would rather not swim can set `game.avoidWater = true`: the player
 then treats canals as walls unless already in the water (the sim bot does this
 while it carries spare oil).
+
+## City lamps and the lamp line
+
+Every depth from 2 to 14 has one **dead city lamp** (`T.LAMP_DEAD`, `Ψ`), placed
+when you first arrive (src/lamps.js, `placeLamp`): in the room farthest from the
+stairs up, on floor with at least five open tiles round it, and never where it
+would cut the level in two. Press `g` beside it (or walk into it) to kindle it
+with 40 lantern oil or a flask. Kindling takes six turns beside the lamp; the
+first one rouses everything within 12 tiles, so the lamp's square becomes a short
+fight. Step away and the wick goes out, but the oil stays in, so coming back only
+costs the coaxing.
+
+A lit lamp (`T.LAMP_LIT`) is permanent:
+
+- it is a light source of radius 6 (the `'lightSources'` filter, kind
+  `'cityLamp'`), and it marks every tile it can see within 6 in `lv.lit`, so
+  moss rules, gloom shades and umbral ground all treat it as light;
+- no wanderer turns up inside its ring (`game.lampSheltered(x, y)`; the inkdark
+  asks the same question);
+- `g` beside it rides the **lamp line** home to Emberwell, free; from any lamp
+  post in town you can ride back down to any lamp you have lit, for 10 gold a depth;
+- every one takes 6 from the Hollow Warden's health (180, never under 102); with
+  8 lit it can no longer drink the hall's light, and for every 4 a pool of light
+  stays round each of the hall's pillars when it does.
+
+Run state: `s.lamps = { depth: true }`, `s.kindle` while you coax, and
+`level.lamp = { x, y, lit, paid, roused }`. Every number is a named constant in
+`src/data/lamps.js`.
+
+Events and filters it uses: `levelStart` (placing, the hall, arriving by the
+line), `turn` and `moved` (coaxing, stepping away), `enterTown` (the square
+hears of it), `'interact'`, `'lightSources'`. It emits **`lampLit`** `(depth,
+lamp)` when a lamp catches, **`lampLine`** `(depth)` when you ride the line
+(0 is home), and a `{ t: 'lampLit', depth }` Chronicle event.
+
+A worked example: a mod that pays you for every lamp you light, and makes the
+lamps on the deepest two depths cost more oil to start.
+
+```js
+// mods/lamp-bounty.js
+export default {
+  name: 'Lamplighters pay',
+  setup(api) {
+    // Ten gold a depth, every time a lamp catches.
+    api.on('lampLit', (game, depth) => {
+      game.player.gold += 10 * depth;
+      game.msg(`The lamplighters' guild will pay you ${10 * depth} gold for that one.`, 'loot');
+    });
+    // Riding the line home puts you in a good mood.
+    api.on('lampLine', (game, depth) => { if (depth === 0) game.heal(game.player, 5); });
+  },
+};
+```
+
+The relight contract on the Wick Ledger (`kind: 'relight'`, "Relight the lamp
+on depth N", 30 gold a depth) is done the moment that depth's lamp catches.
+
+## The Warden remembers
+
+When you win, the engine records `{ t: 'win', calling }` for the Chronicle, and
+a reducer pushes the calling onto `chron.wardenMemory`: three at most, newest
+last, the oldest forgotten (winning again with the same calling moves it to the
+end). When the Warden wakes in its hall, it applies one **adaptation** for each
+calling it remembers, and says so: "The Warden turns its empty face towards your
+lantern. It remembers a lamplighter." Its tooltip lists them under "It remembers".
+
+The adaptations live in `src/data/warden-memory.js`, in `WARDEN_ADAPT`:
+
+| calling | it says | what it does |
+|---|---|---|
+| wanderer | It has learnt patience | +15 health |
+| lamplighter | It remembers a lamplighter | its moss drain also drinks 150 lantern oil |
+| sellsword | It remembers a sellsword | +2 armour, and it strikes first when you step next to it |
+| alchemist | It remembers an alchemist | ignores the first thrown potion of each phase |
+| shade (Night walker) | It has learnt to see without light | your shutter does not hide you from it |
+| veteran | It remembers a veteran | two extra shades, at half health, when its second phase begins |
+| sapper | It remembers a sapper | no fire hurts it in its first phase |
+| anything else | It remembers a tinker | +10% health |
+
+An adaptation is `{ line, who, apply(game, warden) }`. `apply` may change the
+Warden's health directly, or set flags on `warden.memory` that src/lamps.js
+acts on (`drainOil`, `armour`, `firstStrike`, `shrugPotion`, `seesDark`,
+`callShades`, `fireproof`). To give your own calling an adaptation, add an
+entry from your mod's setup:
+
+```js
+// mods/tinker.js: a calling, and what the Warden learns from it.
+import { WARDEN_ADAPT } from '../src/data/warden-memory.js';
+
+export default {
+  name: 'Tinker',
+  setup(api) {
+    api.addCalling({ id: 'tinker', name: 'Tinker', unlock: null, desc: 'Good with springs.',
+      setup(game, give) { game.player.equip.weapon = give('dagger').id; } });
+    WARDEN_ADAPT.tinker = {
+      line: 'It remembers a tinker',
+      who: 'a tinker',
+      // It has learnt to keep its distance: more armour, and a little less health.
+      apply(game, m) { m.memory.armour = 3; m.maxHp -= 10; m.hp -= 10; },
+    };
+  },
+};
+```
+
+Test it without winning by hand: make a chronicle with
+`wardenMemory: ['tinker']` and start a run with it (`newRun(seed, build, { chronicle })`),
+then `enterLevel(15)`.

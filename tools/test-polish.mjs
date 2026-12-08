@@ -207,6 +207,7 @@ test('a ranged attack that misses still stops resting', () => {
   const p = g.player;
   const m = g.spawn('snuffer', p.x + 6, p.y, { hunting: true });
   p.bonus.dodge = 1e6;
+  p.hp = p.maxHp - 5; // hurt already, so resting has something to do (w3-lamps: a real miss left you at full health)
   g.interrupt = null;
   g.shoot(m, p, g.mdef(m).ranged);
   assert.equal(g.interrupt, 'hurt');

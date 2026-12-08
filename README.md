@@ -112,6 +112,12 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
   that shines through doors, and more. Some lie in treasure vaults.
 - **The Hollow Warden** fights in phases: it drinks the hall's moss light, then
   tears its chains loose. Lift the Dawnstone and the light comes back.
+- **Relight the city.** Every depth from 2 to 14 has a dead city lamp. Kindle it
+  with oil and hold the square for six loud turns, and it burns for good: a ring
+  where no wanderer comes, a free ride home on the lamp line (and back down from
+  any lamp post in Emberwell, for a fare), and a thinner Warden. Light eight and
+  it cannot drink its hall dark. And the Warden remembers the callings that beat
+  it: the next delver meets something that has learnt.
 - **Slings, bows and crossbows.** Wield one and shoot (`v`) stones, arrows or bolts;
   some can be picked up again. The wickbow lights every arrow from your lantern.
 - **The Wick Ledger**, a bounty board in Emberwell: three contracts each trip home (slay a
