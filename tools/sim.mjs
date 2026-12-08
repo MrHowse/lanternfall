@@ -27,7 +27,7 @@
 // list of "stuck" runs (no progress for a long time) with seed and depth, which
 // are almost always engine or map bugs worth looking at.
 import { Game, buildRegistry, MAX_DEPTH, INV_MAX, recommendedAttr } from '../src/game.js';
-import { hashSeed } from '../src/rng.js';
+import { hashSeed, diceRange } from '../src/rng.js';
 import { MONSTERS } from '../src/data/monsters.js';
 import { ITEMS, OIL_FLASK } from '../src/data/items.js';
 import { PERKS } from '../src/data/perks.js';
@@ -211,8 +211,15 @@ export class Bot {
     const hpFrac = p.hp / p.maxHp;
     const totalDanger = threats.reduce((s, m) => s + this.danger(m), 0);
 
+    // --- w5-polish: drink before a blow that could kill, not after it ---
+    // The two hardest hitters next to us, at their dice's best: if that would
+    // finish us, this is the emergency (it used to wait for 35% health, and a
+    // Grisk or an ogre can take a third of you in one swing).
+    const lethal = adjacent.length && hpFrac < 0.6 && p.hp <= adjacent.map(({ m }) => diceRange(g.mdef(m).atk || 0)[1]).sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0);
+    if (lethal) this.notes.lethalHeal = (this.notes.lethalHeal || 0) + 1;
+    // --- end w5-polish ---
     // Emergency: low health.
-    if (hpFrac < 0.35 || (p.hp < 10 && adjacent.length)) {
+    if (hpFrac < 0.35 || (p.hp < 10 && adjacent.length) || lethal) {
       const heal = this.knownInv('p_heal');
       if (heal) { this.log('quaff heal'); return g.useItem(heal.id); }
       if (hpFrac < 0.2 && adjacent.length && this.umbralEscape()) return true; // w2-umbral
