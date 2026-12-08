@@ -16,6 +16,8 @@ const hexRgb = (h) => {
     : [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 const rgb = (c) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+// A lit colour: each channel times 1.15, capped at 255.
+const rgb3 = (r, g, b) => `rgb(${Math.min(255, r * 1.15) | 0},${Math.min(255, g * 1.15) | 0},${Math.min(255, b * 1.15) | 0})`;
 const hash = (x, y) => {
   let h = (x * 374761393 + y * 668265263) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -65,7 +67,15 @@ export class Renderer {
     this.target = null;
     this.highlight = null;
     this.last = performance.now();
-    this.reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Follow the system's reduced-motion setting, also when it changes mid-game.
+    const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+    this.reduced = !!mq?.matches;
+    mq?.addEventListener?.('change', (e) => { this.reduced = e.matches; });
+    // Web fonts may arrive after the first frames: redraw the cached terrain then.
+    this.fontsV = 0;
+    document.fonts?.addEventListener?.('loadingdone', () => { this.fontsV++; });
+    document.fonts?.ready?.then(() => { this.fontsV++; });
+    this.layer = null;
     this.resize();
   }
 
@@ -129,7 +139,8 @@ export class Renderer {
         }
         case 'dust': for (const [x, y] of e.cells) this.burst(x, y, '#a08a6a', 5, now + 60, 0.6); this.shake = Math.max(this.shake, 4); break;
         case 'win': this.flashes.push({ x: e.x, y: e.y, r: 12, colour: '#fff1a8', t0: now, dur: 2500 }); break;
-        case 'level': this.disp.clear(); this.cam = null; break;
+        // A new map: drop effects still queued for the old one (a fall's damage number, say).
+        case 'level': this.disp.clear(); this.cam = null; this.floats = []; this.parts = []; this.flashes = []; this.projs = []; this.beams = []; break;
         case 'spot': this.flashes.push({ x: e.x, y: e.y, r: 0.6, colour: '#ffb860', t0: now, dur: 600 }); break;
         case 'trap': this.flashes.push({ x: e.x, y: e.y, r: 1.5, colour: TRAP_FX[e.kind] || '#ff8a5a', t0: now, dur: 700 }); this.burst(e.x, e.y, TRAP_FX[e.kind] || '#ff8a5a', 18, now, 1.3); break;
         case 'boon': this.flashes.push({ x: e.x, y: e.y, r: 4, colour: '#ffe9a8', t0: now, dur: 1200 }); this.burst(e.x, e.y, '#ffb860', 24, now, 1.2); break;
@@ -181,8 +192,11 @@ export class Renderer {
     this.cam.y += (pp.y - this.cam.y) * ck;
     let sx = 0, sy = 0;
     if (this.shake > 0.1 && !this.reduced) { sx = (Math.random() - 0.5) * this.shake; sy = (Math.random() - 0.5) * this.shake; this.shake *= 0.86; } else this.shake = 0;
-    const ox = this.W / 2 - this.cam.x * cs - cs / 2 + sx;
-    const oy = this.H / 2 - this.cam.y * cs - cs / 2 + sy;
+    // Snap the map to whole device pixels, so the cached terrain layer below can be
+    // copied across without resampling (and glyphs stay crisp while the camera glides).
+    const dpr = this.dpr;
+    const ox = Math.round((this.W / 2 - this.cam.x * cs - cs / 2 + sx) * dpr) / dpr;
+    const oy = Math.round((this.H / 2 - this.cam.y * cs - cs / 2 + sy) * dpr) / dpr;
     const X = (x) => ox + x * cs, Y = (y) => oy + y * cs;
 
     const st = g.stats();
@@ -196,51 +210,44 @@ export class Renderer {
     const fontB = `800 ${Math.round(cs * 0.82)}px ${GLYPH_FONT}`;
     ctx.font = fontN;
 
-    // Light level per visible cell, reused for entities.
+    // Light level per visible cell, reused for entities. Beyond the lantern's
+    // reach (reach > 0 and d >= reach) only the moss term is left, which does
+    // not change from frame to frame.
+    const reach = light + 1.2;
     const lightAt = (x, y) => {
       const i = idx(lv, x, y);
       if (!g.vis[i]) return null;
       const d = Math.hypot(x - pp.x, y - pp.y);
-      const L = Math.max(0, 1 - (d / (light + 1.2)) ** 1.8) * flick;
+      const L = Math.max(0, 1 - (d / reach) ** 1.8) * flick;
       const M = lv.lit[i] ? 0.62 : 0;
       return [WARM[0] * L + COOL[0] * M + 0.1, WARM[1] * L + COOL[1] * M + 0.1, WARM[2] * L + COOL[2] * M + 0.12];
     };
     const shade = (c, l) => [Math.min(255, c[0] * l[0] * 1.15), Math.min(255, c[1] * l[1] * 1.15), Math.min(255, c[2] * l[2] * 1.15)];
 
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const i = idx(lv, x, y);
-        if (!lv.seen[i]) continue;
-        const t = lv.tiles[i];
-        const look = LOOK[t];
-        const L = lightAt(x, y);
-        const l = L || MEMORY;
-        const px = X(x), py = Y(y);
-        const n = hash(x, y);
-        if (t === T.WALL) {
-          const base = look.bgc.map((v) => v * (0.88 + n * 0.22));
-          ctx.fillStyle = rgb(shade(base, l));
-          ctx.fillRect(px, py, cs + 0.5, cs + 0.5);
-          // A lighter lip where the wall meets open floor below it.
-          if (y + 1 < lv.h && lv.tiles[idx(lv, x, y + 1)] !== T.WALL && lv.seen[idx(lv, x, y + 1)]) {
-            ctx.fillStyle = rgb(shade([150, 135, 115], l));
-            ctx.fillRect(px, py + cs * 0.78, cs + 0.5, cs * 0.22 + 0.5);
-          }
-          continue;
+    // Terrain. Most of the map looks the same from one frame to the next, so it
+    // is drawn once into an offscreen layer (rebuilt only when the map, sight or
+    // zoom change) and copied in; then only the cells that animate are redrawn
+    // on top: those in the lantern's flickering reach, rippling water, and
+    // glowing stairs and altars (with the cells drawn after them, so the glow
+    // is overlapped exactly as before). Very large zooms draw directly.
+    const layer = this.terrainLayer(g, lv, cs, fontN, fontB);
+    if (layer) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(layer.canvas, Math.round(ox * dpr), Math.round(oy * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const dyn = layer.dyn;
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const i = idx(lv, x, y);
+          if (!dyn[i] && !(g.vis[i] && Math.hypot(x - pp.x, y - pp.y) < reach)) continue;
+          this.drawCell(ctx, g, lv, x, y, X(x), Y(y), cs, lightAt(x, y), now, fontN, fontB, true);
         }
-        ctx.fillStyle = rgb(shade(look.bgc, l));
-        ctx.fillRect(px, py, cs + 0.5, cs + 0.5);
-        let glyph = look.g[Math.floor(n * look.g.length)];
-        if (t === T.WATER && L && !this.reduced) glyph = look.g[(Math.floor(now / 600 + n * 4)) % 2];
-        if (glyph !== ' ') {
-          ctx.fillStyle = rgb(shade(look.fgc, l));
-          const bold = look.bold || t === T.STAIRS || t === T.DOOR || t === T.PILLAR;
-          if (bold) ctx.font = fontB;
-          ctx.fillText(glyph, px + cs / 2, py + cs / 2 + 1);
-          if (bold) ctx.font = fontN;
+      }
+    } else {
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          if (lv.seen[idx(lv, x, y)]) this.drawCell(ctx, g, lv, x, y, X(x), Y(y), cs, lightAt(x, y), now, fontN, fontB, true);
         }
-        if (t === T.STAIRS && L) this.glow(px + cs / 2, py + cs / 2, cs * 1.4, 'rgba(255,224,138,', 0.22 + 0.08 * Math.sin(now / 300));
-        if (t === T.ALTAR && L) this.glow(px + cs / 2, py + cs / 2, cs * 1.8, 'rgba(255,184,96,', 0.2 + 0.08 * Math.sin(now / 420));
       }
     }
 
@@ -399,16 +406,112 @@ export class Renderer {
     }
     ctx.globalAlpha = 1;
 
-    // Vignette
-    const vg = ctx.createRadialGradient(this.W / 2, this.H / 2, Math.min(this.W, this.H) * 0.35, this.W / 2, this.H / 2, Math.max(this.W, this.H) * 0.75);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)');
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, this.W, this.H);
+    // Vignette (and a pulsing red edge when badly hurt). Full-screen gradients
+    // are slow to fill on some machines, so each is drawn once per canvas size.
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(this.edge('vignette', 0.35, 0.75, '0,0,0', 0.55), 0, 0);
     if (p.hp > 0 && p.hp < p.maxHp * 0.3) {
-      const a = 0.18 + 0.1 * Math.sin(now / 250);
-      const rg = ctx.createRadialGradient(this.W / 2, this.H / 2, Math.min(this.W, this.H) * 0.3, this.W / 2, this.H / 2, Math.max(this.W, this.H) * 0.7);
-      rg.addColorStop(0, 'rgba(160,0,0,0)'); rg.addColorStop(1, `rgba(160,0,0,${a})`);
-      ctx.fillStyle = rg; ctx.fillRect(0, 0, this.W, this.H);
+      ctx.globalAlpha = 0.18 + 0.1 * Math.sin(now / 250);
+      ctx.drawImage(this.edge('hurt', 0.3, 0.7, '160,0,0', 1), 0, 0);
+      ctx.globalAlpha = 1;
     }
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+  }
+
+  // A canvas-sized radial fade from clear in the middle to rgba(rgb, a) at the edges.
+  edge(name, inner, outer, rgbc, a) {
+    this.edges ||= {};
+    const w = this.c.width, h = this.c.height, key = `${w}x${h}@${this.dpr}`;
+    const e = this.edges[name];
+    if (e && e.key === key) return e.canvas;
+    const canvas = e?.canvas || document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const cx = canvas.getContext('2d');
+    cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const gr = cx.createRadialGradient(this.W / 2, this.H / 2, Math.min(this.W, this.H) * inner, this.W / 2, this.H / 2, Math.max(this.W, this.H) * outer);
+    gr.addColorStop(0, `rgba(${rgbc},0)`); gr.addColorStop(1, `rgba(${rgbc},${a})`);
+    cx.fillStyle = gr; cx.fillRect(0, 0, this.W, this.H);
+    this.edges[name] = { key, canvas };
+    return canvas;
+  }
+
+  // One terrain cell. L is the light on it ([r, g, b] factors) or null when it
+  // is remembered rather than seen. Leaves ctx.font as fontN.
+  drawCell(ctx, g, lv, x, y, px, py, cs, L, now, fontN, fontB, glows) {
+    const i = idx(lv, x, y);
+    const t = lv.tiles[i];
+    const look = LOOK[t];
+    const l = L || MEMORY;
+    const n = hash(x, y);
+    if (t === T.WALL) {
+      ctx.fillStyle = rgb3(look.bgc[0] * (0.88 + n * 0.22) * l[0], look.bgc[1] * (0.88 + n * 0.22) * l[1], look.bgc[2] * (0.88 + n * 0.22) * l[2]);
+      ctx.fillRect(px, py, cs + 0.5, cs + 0.5);
+      // A lighter lip where the wall meets open floor below it.
+      if (y + 1 < lv.h && lv.tiles[i + lv.w] !== T.WALL && lv.seen[i + lv.w]) {
+        ctx.fillStyle = rgb3(150 * l[0], 135 * l[1], 115 * l[2]);
+        ctx.fillRect(px, py + cs * 0.78, cs + 0.5, cs * 0.22 + 0.5);
+      }
+      return;
+    }
+    ctx.fillStyle = rgb3(look.bgc[0] * l[0], look.bgc[1] * l[1], look.bgc[2] * l[2]);
+    ctx.fillRect(px, py, cs + 0.5, cs + 0.5);
+    let glyph = look.g[Math.floor(n * look.g.length)];
+    if (t === T.WATER && L && !this.reduced) glyph = look.g[(Math.floor(now / 600 + n * 4)) % 2];
+    if (glyph !== ' ') {
+      ctx.fillStyle = rgb3(look.fgc[0] * l[0], look.fgc[1] * l[1], look.fgc[2] * l[2]);
+      const bold = look.bold || t === T.STAIRS || t === T.DOOR || t === T.PILLAR;
+      if (bold) ctx.font = fontB;
+      ctx.fillText(glyph, px + cs / 2, py + cs / 2 + 1);
+      if (bold) ctx.font = fontN;
+    }
+    if (!glows || !L) return;
+    if (t === T.STAIRS) this.glow(px + cs / 2, py + cs / 2, cs * 1.4, 'rgba(255,224,138,', 0.22 + 0.08 * Math.sin(now / 300));
+    if (t === T.ALTAR) this.glow(px + cs / 2, py + cs / 2, cs * 1.8, 'rgba(255,184,96,', 0.2 + 0.08 * Math.sin(now / 420));
+  }
+
+  // The cached terrain layer for the current map, sight and zoom, rebuilt when
+  // any of them change: { canvas, dyn } where dyn marks cells that must be
+  // redrawn every frame anyway. Null when the layer would be too big.
+  terrainLayer(g, lv, cs, fontN, fontB) {
+    const dpr = this.dpr, w = Math.round(lv.w * cs * dpr), h = Math.round(lv.h * cs * dpr);
+    if (w * h > 9e6 || typeof document === 'undefined') return null;
+    const n = lv.w * lv.h, tiles = lv.tiles, seen = lv.seen, lit = lv.lit;
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum = (Math.imul(sum, 31) + tiles[i] * 4 + (seen[i] ? 2 : 0) + (lit[i] ? 1 : 0)) | 0;
+    const key = [cs, dpr, this.reduced, this.fontsV, sum].join();
+    const c = this.layer;
+    if (c && c.lv === lv && c.vis === g.vis && c.key === key) return c;
+    const canvas = c && c.canvas.width === w && c.canvas.height === h ? c.canvas : document.createElement('canvas');
+    canvas.width = w; canvas.height = h; // also clears it
+    const cx = canvas.getContext('2d');
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx.textAlign = 'center';
+    cx.textBaseline = 'middle';
+    cx.font = fontN;
+    const vis = g.vis, dyn = new Uint8Array(n);
+    for (let y = 0; y < lv.h; y++) {
+      for (let x = 0; x < lv.w; x++) {
+        const i = y * lv.w + x;
+        if (!seen[i]) continue;
+        // Seen cells beyond the lantern: moss light only (or memory).
+        const M = lit[i] ? 0.62 : 0;
+        const L = vis[i] ? [COOL[0] * M + 0.1, COOL[1] * M + 0.1, COOL[2] * M + 0.12] : null;
+        this.drawCell(cx, g, lv, x, y, x * cs, y * cs, cs, L, 0, fontN, fontB, false);
+        if (!vis[i]) continue;
+        const t = tiles[i];
+        if (t === T.WATER && !this.reduced) dyn[i] = 1;
+        if (t === T.STAIRS || t === T.ALTAR) {
+          // The glow, and every cell drawn after it that it reaches.
+          for (let dy = 0; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+            if (dy === 0 && dx < 0) continue;
+            const xx = x + dx, yy = y + dy;
+            if (inside(lv, xx, yy) && seen[idx(lv, xx, yy)]) dyn[idx(lv, xx, yy)] = 1;
+          }
+        }
+      }
+    }
+    this.layer = { lv, vis, key, canvas, dyn };
+    return this.layer;
   }
 
   glow(x, y, r, rgbaPrefix, a) {
@@ -429,7 +532,7 @@ export class Renderer {
     for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) {
       const i = idx(lv, x, y); if (!lv.seen[i]) continue;
       const t = lv.tiles[i];
-      c.fillStyle = t === T.WALL || t === T.PILLAR ? '#4a4239' : t === T.SHELF ? '#5a4630' : t === T.ALTAR ? '#ffb860' : TRAP_FX[TRAP_KIND[t]] || t === T.WATER ? '#24546a' : t === T.STAIRS ? '#ffe08a' : t === T.DOOR || t === T.OPEN ? '#a06a3a' : g.vis[i] ? (lv.lit[i] ? '#3f7a6c' : '#6d5f4c') : lv.lit[i] ? '#24443d' : '#2e2924';
+      c.fillStyle = t === T.WALL || t === T.PILLAR ? '#4a4239' : t === T.SHELF ? '#5a4630' : t === T.ALTAR ? '#ffb860' : TRAP_FX[TRAP_KIND[t]] || (t === T.WATER ? '#24546a' : t === T.STAIRS ? '#ffe08a' : t === T.DOOR || t === T.OPEN ? '#a06a3a' : g.vis[i] ? (lv.lit[i] ? '#3f7a6c' : '#6d5f4c') : lv.lit[i] ? '#24443d' : '#2e2924');
       c.fillRect(x * s, y * s, s, s);
     }
     if (lv.stairs && lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)]) { c.fillStyle = '#ffe08a'; c.fillRect(lv.stairs.x * s - 1, lv.stairs.y * s - 1, s + 2, s + 2); }
