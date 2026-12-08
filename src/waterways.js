@@ -21,6 +21,7 @@ export const WATER = {
   lurkers: [0, 1], // swimmers already in the water on a new canal level
   lurkFar: 12, // and at least this far (walking) from where you arrive
   hush: 0.6, // in the Glass Nave, chance each waking thing is found at rest instead
+  sealed: 0.35, // and chance each ordinary monster never got in (the choir sealed the doors)
 };
 
 const MSG = {
@@ -175,6 +176,9 @@ export const waterwaysMethods = {
       seatApseStairs(lv, distanceMap);
       // The Nave keeps its hush: much of what lives there is still, as if at prayer.
       // (One long hall with glass for walls would otherwise wake all at once.)
+      // Fewer things got in at all: one long hall walled in glass would otherwise
+      // bring the whole level down on you at once.
+      this.s.monsters = this.s.monsters.filter((q) => this.mdef(q).unique || this.mdef(q).boss || !this.rng.chance(WATER.sealed));
       for (const q of this.s.monsters) {
         if (q.hp > 0 && !q.asleep && !q.hunting && !this.mdef(q).unique && this.rng.chance(WATER.hush)) q.asleep = true;
       }
