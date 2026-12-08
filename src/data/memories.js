@@ -54,7 +54,7 @@ export const MEMORIES = [
   {
     id: 'grudge-unique',
     match: (r) => !!r.killer && !!r.killerUnique && !r.avenged,
-    name: (r) => `${r.killerName} has their lantern`,
+    name: (r) => `${r.killerName} has ${first(r.name)}'s lantern`,
     desc: (r) => `${r.killerName} took ${first(r.name)}'s lantern and carries it still. You will see them coming by its light, and they are the tougher for it. Bring the lantern home.`,
     apply: { light: GRUDGE_LIGHT, hp: GRUDGE_HP },
   },

@@ -108,6 +108,14 @@ test('the game-over line about a unique that took your lantern says it once, in 
   mem.clear();
 });
 
+test('the Night card says a unique took the lantern once, naming whose it was', () => {
+  const rec = { name: 'Hesper Vale', depth: 4, place: 'Snuff Lane', killer: 'grisk', killerName: 'Grisk Lampjaw', killerUnique: true, oil: 50, night: 1, epitaph: [] };
+  const { changes } = advanceChronicle(emptyChronicle(), { name: 'Hesper Vale', deepest: 4, date: 1 }, [{ t: 'death', rec }]);
+  assert.equal(changes.filter((l) => /Grisk Lampjaw/.test(l)).length, 1, changes.join(' | '));
+  assert.ok(changes.some((l) => l === "Grisk Lampjaw carries Hesper Vale's lantern now."), changes.join(' | '));
+  assert.ok(!changes.some((l) => /their lantern/.test(l)));
+});
+
 test('g on a gutterlight you have already tended says one thing, not two', () => {
   const REC = { name: 'Sabine Moor', ancestry: 'mirefolk', calling: 'sellsword', depth: 1, place: 'Cellar Row', killer: 'ogre', killerName: 'deep ogre', cause: 'melee', turn: 400, gold: 10, oil: 80, level: 2, heirloom: null, night: 1, epitaph: [] };
   const c0 = advanceChronicle(emptyChronicle(), { name: 'Sabine Moor', deepest: 1, date: 1 }, [{ t: 'death', rec: REC }]).chron;

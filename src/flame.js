@@ -344,7 +344,8 @@ registerChronicleReducer('death', (c, e) => {
   c.line.unshift(rec);
   if (c.line.length > LINE_MAX) c.line.length = LINE_MAX;
   const mem = memoryFor(rec);
-  if (mem) out.push(mem.id === 'dread' ? `The flame remembers ${theName(rec.killerName)}.` : `The flame remembers: ${mem.name}.`);
+  // (A unique holding the lantern was said just above: don't say it twice.)
+  if (mem && !(mem.id === 'grudge-unique' && out.some((l) => l.includes(`carries ${rec.name}'s lantern`)))) out.push(mem.id === 'dread' ? `The flame remembers ${theName(rec.killerName)}.` : `The flame remembers: ${mem.name}.`);
   return out;
 });
 
