@@ -17,7 +17,7 @@ import { Game, buildRegistry, MAX_DEPTH, INV_MAX } from '../src/game.js';
 import { MONSTERS } from '../src/data/monsters.js';
 import { ITEMS, OIL_FLASK } from '../src/data/items.js';
 import { PERKS } from '../src/data/perks.js';
-import { T } from '../src/tiles.js';
+import { T, walkable, trapKind } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import mods from '../mods/index.js';
 
@@ -62,6 +62,7 @@ export class Bot {
     const g = this.g, p = g.player;
     if (g.s.over) return false;
     if (g.s.pendingPerks) { this.pickPerk(); return true; }
+    if (g.s.pendingChoice) { this.pickBoon(); return true; }
     g.interrupt = null;
     if (p.oil <= 0) this.notes.oilOutTurns++;
 
@@ -103,6 +104,31 @@ export class Bot {
     ids.forEach((id, i) => { const r = PERK_PRIORITY.indexOf(id); const rr = r < 0 ? 50 : r; if (rr < bestR) { bestR = rr; best = i; } });
     this.log('perk', ids[best]);
     g.choosePerk(best);
+  }
+
+  // Shrine altars: patch up if hurt, otherwise make the weapon better.
+  pickBoon() {
+    const g = this.g, p = g.player, opts = g.s.pendingChoice.options.map((o) => o.id);
+    const want = [];
+    if (p.hp < p.maxHp * 0.5) want.push('mend');
+    if (p.oil < 500 && this.countOil() === 0) want.push('oil');
+    want.push('bless', 'ward', ...(p.maxHp >= 45 ? ['blood'] : []), 'know', 'oil', 'mend');
+    const id = want.find((w) => opts.includes(w));
+    const i = id ? opts.indexOf(id) : 0;
+    this.notes.boons = (this.notes.boons || 0) + 1;
+    this.log('boon', opts[i]);
+    if (!g.choose(i)) g.declineChoice();
+  }
+
+  // An unused altar we have seen on this level, if any.
+  altarTarget() {
+    const g = this.g, lv = g.level;
+    if (this.altarDone === g.s.depth) return null;
+    for (const r of lv.specials || []) {
+      if (!r.altar || !lv.seen[idx(lv, r.altar.x, r.altar.y)] || lv.tiles[idx(lv, r.altar.x, r.altar.y)] !== T.ALTAR) continue;
+      return r.altar;
+    }
+    return null;
   }
 
   // ---- combat ----
@@ -268,6 +294,13 @@ export class Bot {
       this.lastReason = r;
     }
     if (lv.depth >= MAX_DEPTH) return this.bossLevel();
+    const altar = this.altarTarget();
+    if (altar) {
+      if (p.x === altar.x && p.y === altar.y) { if (!g.interact()) this.altarDone = g.s.depth; return true; }
+      const r = g.travelStep(altar.x, altar.y);
+      if (r === null) return true;
+      this.altarDone = g.s.depth;
+    }
     if (stairsKnown) {
       if (p.x === lv.stairs.x && p.y === lv.stairs.y) {
         if (p.hp < p.maxHp * 0.85 && !p.status.poison) { this.resting = true; const r = g.restStep(); if (r === null) return true; g.endRest(); this.resting = false; }
@@ -325,7 +358,12 @@ export class Bot {
   }
 
   // BFS over seen walkable tiles that ignores monsters (we attack whatever we bump).
+  // Steers around known traps and altars when there is another way.
   pathIgnoringMonsters(isGoal) {
+    return this.bfs(isGoal, true) || this.bfs(isGoal, false);
+  }
+
+  bfs(isGoal, avoidTraps) {
     const g = this.g, lv = g.level, p = g.player;
     const n = lv.w * lv.h, prev = new Int32Array(n).fill(-1);
     const start = idx(lv, p.x, p.y); prev[start] = start;
@@ -342,7 +380,8 @@ export class Bot {
         if (nx < 0 || ny < 0 || nx >= lv.w || ny >= lv.h) continue;
         const j = idx(lv, nx, ny);
         const t = lv.tiles[j];
-        if (prev[j] >= 0 || !lv.seen[j] || t === T.WALL || t === T.PILLAR) continue;
+        if (prev[j] >= 0 || !lv.seen[j] || !walkable(t)) continue;
+        if (avoidTraps && (trapKind(t) || t === T.ALTAR)) continue;
         prev[j] = i; q.push(j);
       }
     }

@@ -1,5 +1,6 @@
 // Level generation: room-and-corridor levels, natural caves, and the final hall.
 import { T, TILE, walkable } from './tiles.js';
+import { ROOMS, THEMES } from './data/rooms.js';
 
 const WALK = Object.fromEntries(Object.entries(TILE).map(([k, v]) => [k, v.walk]));
 
@@ -7,6 +8,8 @@ export const MAP_W = 72;
 export const MAP_H = 40;
 
 function blank(depth, kind) {
+  // traps: hidden until spotted, [{ x, y, kind, found }]. specials: special rooms
+  // ({ id, x, y, w, h, door, found, ... }). theme: id of the level theme or null.
   const n = MAP_W * MAP_H;
   return {
     w: MAP_W, h: MAP_H, depth, kind,
@@ -14,6 +17,7 @@ function blank(depth, kind) {
     seen: new Array(n).fill(0),
     lit: new Array(n).fill(0),
     start: null, stairs: null, rooms: [], boss: null,
+    theme: null, specials: [], traps: [],
   };
 }
 
@@ -58,8 +62,9 @@ function farthest(lv, from, filter = () => true) {
 }
 
 // ---------- rooms and corridors ----------
-function roomsLevel(rng, depth) {
+function roomsLevel(rng, depth, theme = null) {
   const lv = blank(depth, 'rooms');
+  lv.theme = theme ? theme.id : null;
   const rooms = [];
   for (let tries = 0; tries < 400 && rooms.length < 14; tries++) {
     const w = rng.int(5, 13), h = rng.int(4, 8);
@@ -96,17 +101,18 @@ function roomsLevel(rng, depth) {
   }
 
   // Some rooms glow with phosphor moss. Deeper levels are darker.
-  const litChance = Math.max(0.12, 0.7 - depth * 0.04);
+  const litChance = Math.max(0.12, 0.7 - depth * 0.04) + (theme?.lit || 0);
   for (const r of rooms) {
     if (!rng.chance(litChance)) continue;
     for (let yy = r.y - 1; yy <= r.y + r.h; yy++) for (let xx = r.x - 1; xx <= r.x + r.w; xx++) if (inside(lv, xx, yy)) lv.lit[idx(lv, xx, yy)] = 1;
   }
   // Decoration: rubble and the odd puddle.
   for (const r of rooms) {
-    if (rng.chance(0.35)) {
-      for (let k = rng.int(2, 6); k > 0; k--) set(lv, rng.int(r.x, r.x + r.w - 1), rng.int(r.y, r.y + r.h - 1), T.RUBBLE);
+    const rubble = theme?.rubble ?? 1;
+    if (rng.chance(Math.min(0.95, 0.35 * rubble))) {
+      for (let k = Math.round(rng.int(2, 6) * Math.max(1, rubble * 0.6)); k > 0; k--) set(lv, rng.int(r.x, r.x + r.w - 1), rng.int(r.y, r.y + r.h - 1), T.RUBBLE);
     }
-    if (rng.chance(0.15)) {
+    if (rng.chance(Math.min(0.9, 0.15 * (theme?.puddles ?? 1)))) {
       const px = rng.int(r.x, r.x + r.w - 1), py = rng.int(r.y, r.y + r.h - 1);
       for (const [dx, dy] of [[0, 0], ...N8]) if (rng.chance(0.7) && tileAt(lv, px + dx, py + dy) === T.FLOOR) set(lv, px + dx, py + dy, T.WATER);
     }
@@ -194,14 +200,145 @@ function hallLevel(rng, depth) {
   return lv;
 }
 
-export function generateLevel(rng, depth, maxDepth) {
-  let lv;
+// ---------- special rooms ----------
+const inRect = (r, x, y) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
+export const inSpecial = (lv, x, y) => (lv.specials || []).find((r) => inRect(r, x, y)) || null;
+
+// Helpers handed to room and theme functions (see src/data/rooms.js).
+function helpers(lv, rng, depth, room = null) {
+  return {
+    rng, depth, T,
+    get: (x, y) => tileAt(lv, x, y),
+    set: (x, y, t) => { if (x > 0 && y > 0 && x < lv.w - 1 && y < lv.h - 1) set(lv, x, y, t); },
+    lit: (x, y) => { if (inside(lv, x, y)) lv.lit[idx(lv, x, y)] = 1; },
+    cells: () => {
+      const out = [];
+      if (room) for (let y = room.y; y < room.y + room.h; y++) for (let x = room.x; x < room.x + room.w; x++) if (walkable(tileAt(lv, x, y))) out.push([x, y]);
+      return out;
+    },
+  };
+}
+
+// Is every walkable tile reachable from the start?
+function connected(lv) {
+  const d = distanceMap(lv, lv.start.x, lv.start.y);
+  for (let i = 0; i < lv.tiles.length; i++) if (WALK[lv.tiles[i]] && d[i] < 0) return false;
+  return true;
+}
+
+// Dig a w x h room out of solid rock, joined to existing floor by a short
+// straight corridor and a single door. Returns the room or null.
+function digAnnex(lv, rng, w, h) {
+  const solid = (x0, y0, ww, hh) => {
+    if (x0 < 1 || y0 < 1 || x0 + ww > lv.w - 1 || y0 + hh > lv.h - 1) return false;
+    for (let y = y0; y < y0 + hh; y++) for (let x = x0; x < x0 + ww; x++) if (lv.tiles[idx(lv, x, y)] !== T.WALL) return false;
+    return true;
+  };
+  for (let tries = 0; tries < 250; tries++) {
+    const x = rng.int(2, lv.w - w - 3), y = rng.int(2, lv.h - h - 3);
+    if (!solid(x - 1, y - 1, w + 2, h + 2)) continue;
+    for (const side of rng.shuffle([0, 1, 2, 3])) {
+      const [dx, dy, doorX, doorY] = [
+        [0, -1, x + (w >> 1), y - 1], [0, 1, x + (w >> 1), y + h],
+        [-1, 0, x - 1, y + (h >> 1)], [1, 0, x + w, y + (h >> 1)],
+      ][side];
+      const path = [];
+      let cx = doorX + dx, cy = doorY + dy, ok = false;
+      for (let k = 0; k < 9; k++) {
+        if (cx < 1 || cy < 1 || cx >= lv.w - 1 || cy >= lv.h - 1) break;
+        const t = tileAt(lv, cx, cy);
+        if (t === T.FLOOR && !inSpecial(lv, cx, cy)) { ok = true; break; }
+        if (t !== T.WALL) break;
+        path.push([cx, cy]);
+        cx += dx; cy += dy;
+      }
+      if (!ok) continue;
+      for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) set(lv, xx, yy, T.FLOOR);
+      for (const [px, py] of path) set(lv, px, py, T.FLOOR);
+      set(lv, doorX, doorY, T.DOOR);
+      return { x, y, w, h, door: { x: doorX, y: doorY } };
+    }
+  }
+  return null;
+}
+
+function addSpecials(lv, rng, depth, rooms, theme) {
+  const fits = (d) => depth >= d.depth[0] && depth <= d.depth[1];
+  let n = depth < 2 ? (rng.chance(0.3) ? 1 : 0) : rng.chance(0.75) ? (rng.chance(0.3) ? 2 : 1) : 0;
+  const used = new Set();
+  for (let k = 0; k < n; k++) {
+    const def = rng.weighted(rooms, (d) => (fits(d) && !used.has(d.id) ? (d.weight ?? 1) * (theme?.rooms?.[d.id] ?? 1) : 0));
+    if (!def) break;
+    used.add(def.id);
+    let room = null;
+    if (def.annex) {
+      const [[w0, w1], [h0, h1]] = def.size || [[4, 6], [4, 5]];
+      room = digAnnex(lv, rng, rng.int(w0, w1) | (def.odd ? 1 : 0), rng.int(h0, h1) | (def.odd ? 1 : 0));
+    } else {
+      const [mw, mh] = def.minSize || [4, 4];
+      const pool = lv.rooms.slice(1).filter((r) => r.w >= mw && r.h >= mh && !lv.specials.some((s) => s.x < r.x + r.w + 1 && s.x + s.w + 1 > r.x && s.y < r.y + r.h + 1 && s.y + s.h + 1 > r.y));
+      const r = pool.length ? rng.pick(pool) : null;
+      if (r) room = { x: r.x, y: r.y, w: r.w, h: r.h, door: null };
+    }
+    if (!room) continue;
+    Object.assign(room, { id: def.id, found: false });
+    const tiles = lv.tiles.slice(), lit = lv.lit.slice();
+    try {
+      if (def.carve) def.carve(lv, room, helpers(lv, rng, depth, room));
+    } catch (e) { console.error('Room failed:', def.id, e); lv.tiles = tiles; lv.lit = lit; continue; }
+    if (!connected(lv)) { lv.tiles = tiles; lv.lit = lit; continue; }
+    lv.specials.push(room);
+  }
+}
+
+// ---------- traps ----------
+// Hidden traps sit on open floor (all eight neighbours walkable, so you can
+// always step around one) and stay plain floor until spotted in the light.
+const TRAP_WEIGHT = { dart: 4, alarm: 3, gas: 2, collapse: 1 };
+function addTraps(lv, rng, depth, maxDepth, theme) {
+  if (depth < 2 || lv.kind === 'hall') return;
+  const n = rng.int(0, 2) + (depth >= 6 ? 1 : 0) + (theme?.extraTraps || 0);
+  const fromStart = distanceMap(lv, lv.start.x, lv.start.y);
+  const kinds = Object.keys(TRAP_WEIGHT);
+  const weight = (k) => (k === 'collapse' && depth > maxDepth - 2 ? 0 : TRAP_WEIGHT[k] * (theme?.traps?.[k] ?? 1));
+  const open = (x, y) => {
+    if (fromStart[idx(lv, x, y)] < 8 || inSpecial(lv, x, y)) return false;
+    for (const [dx, dy] of N8) {
+      const t = tileAt(lv, x + dx, y + dy);
+      if (!WALK[t] || t === T.DOOR || t === T.STAIRS) return false;
+      if (lv.traps.some((tr) => Math.abs(tr.x - x - dx) <= 1 && Math.abs(tr.y - y - dy) <= 1)) return false;
+    }
+    return true;
+  };
+  for (let k = 0; k < n; k++) {
+    const kind = rng.weighted(kinds, weight);
+    const at = kind && randomFloor(lv, rng, open);
+    if (at) lv.traps.push({ x: at.x, y: at.y, kind, found: false });
+  }
+}
+
+// content: { rooms, themes } from the registry (defaults to the base data).
+export function generateLevel(rng, depth, maxDepth, content = {}) {
+  const rooms = content.rooms || ROOMS, themes = content.themes || THEMES;
+  let lv, theme = null;
   if (depth >= maxDepth) lv = hallLevel(rng, depth);
   else if (depth > 2 && rng.chance(0.3)) lv = cavesLevel(rng, depth);
-  else lv = roomsLevel(rng, depth);
+  else {
+    if (depth >= 2 && rng.chance(0.35)) theme = rng.weighted(themes, (t) => (depth >= t.depth[0] && depth <= t.depth[1] ? t.weight ?? 1 : 0));
+    lv = roomsLevel(rng, depth, theme);
+  }
+  if (lv.kind === 'rooms') {
+    addSpecials(lv, rng, depth, rooms, theme);
+    if (theme?.decorate) {
+      const tiles = lv.tiles.slice(), lit = lv.lit.slice();
+      try { theme.decorate(lv, helpers(lv, rng, depth)); } catch (e) { console.error('Theme failed:', theme.id, e); }
+      if (!connected(lv)) { lv.tiles = tiles; lv.lit = lit; }
+    }
+  }
   if (depth < maxDepth) {
-    const s = farthest(lv, lv.start);
+    const s = farthest(lv, lv.start, (i) => !inSpecial(lv, i % lv.w, (i / lv.w) | 0));
     if (s) { lv.stairs = s; set(lv, s.x, s.y, T.STAIRS); }
+    addTraps(lv, rng, depth, maxDepth, theme);
   }
   return lv;
 }

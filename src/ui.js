@@ -417,6 +417,7 @@ export class UI {
       setTimeout(() => this.showGameOver(), 1300);
     } else if (!g.s.over) this.overShown = false;
     if (g.s.pendingPerks && !this.modalKey && !this.auto) this.showPerks();
+    else if (g.s.pendingChoice && !g.s.over && !this.modalKey && !this.auto) this.showChoice();
   }
 
   save(force) {
@@ -598,6 +599,26 @@ export class UI {
       <div class="perks">${perks.map((k, i) => `<button class="perk" data-i="${i}"><kbd>${i + 1}</kbd><b>${esc(k.name)}</b><span>${esc(k.desc)}</span>${g.s.perksTaken[k.id] ? `<span style="color:var(--dim);font-size:13px">Taken ${g.s.perksTaken[k.id]}×</span>` : ''}</button>`).join('')}</div>`,
     (e) => { const n = Number(e.key); if (n >= 1 && n <= perks.length) pick(n - 1); }, false);
     for (const b of document.querySelectorAll('.perk')) b.onclick = () => pick(Number(b.dataset.i));
+  }
+
+  // ---------- shrine altars and other one-off choices (game.s.pendingChoice) ----------
+  // Number keys pick an option; Esc (or the last button) walks away and leaves it for later.
+  showChoice() {
+    const g = this.game, c = g.s.pendingChoice;
+    if (!c) return;
+    const pick = (i) => { g.choose(i); if (!g.s.pendingChoice) this.closeModal(); };
+    const leave = () => { g.declineChoice(); this.closeModal(); };
+    this.openModal(`
+      <h2>${esc(c.title || 'Choose')}</h2>
+      <p>${esc(c.text || '')}</p>
+      <div class="perks">${c.options.map((o, i) => `<button class="perk" data-i="${i}"><kbd>${i + 1}</kbd><b>${esc(o.name)}</b><span>${esc(o.desc)}</span></button>`).join('')}</div>
+      <div class="btns"><button class="btn" id="c-leave"><kbd>Esc</kbd> Walk away</button></div>`,
+    (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); leave(); return; }
+      const n = Number(e.key); if (n >= 1 && n <= c.options.length) pick(n - 1);
+    }, false);
+    for (const b of document.querySelectorAll('.perk')) b.onclick = () => pick(Number(b.dataset.i));
+    $('c-leave').onclick = leave;
   }
 
   showInventory(mode = 'use', selectId = null) {

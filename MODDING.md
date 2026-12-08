@@ -1,6 +1,7 @@
 # Modding Lanternfall
 
-Everything in the game (monsters, items, perks) is plain data in `src/data/`.
+Everything in the game (monsters, items, perks, special rooms, level themes and
+shrine gifts) is plain data in `src/data/`.
 You can change the game in two ways:
 
 1. **Edit the data files directly.** Quickest for tuning numbers.
@@ -36,6 +37,9 @@ If a mod throws an error, the game skips it and logs the error to the browser co
 | `api.removeMonster(id)` | Stop a monster from appearing. |
 | `api.addItem(def)` / `api.editItem(id, changes)` | Same for items. |
 | `api.addPerk(def)` | Add a level-up perk. |
+| `api.addRoom(def)` | Add a special room (or replace one with the same `id`). See Special rooms. |
+| `api.addTheme(def)` | Add a level theme. See Level themes. |
+| `api.addBoon(def)` | Add a gift that shrine altars can offer. See Shrine gifts. |
 | `api.on(event, fn)` | Run `fn(game, ...)` when something happens (see Events). |
 | `api.T`, `api.TILE` | Terrain codes and info, for mods that change the map. |
 
@@ -92,7 +96,103 @@ Return `false` from `use` to cancel without spending a turn.
 | `turn` | (once per player turn) |
 | `kill` | `monster, source` |
 | `pickup` | `item` |
+| `trap` | `trap` (`{ x, y, kind }`, just sprung by the player) |
+| `boon` | `boon` (the shrine gift just chosen) |
 | `death`, `win` | |
+
+## Special rooms
+
+Some room-and-corridor levels get one or two special rooms: a guarded treasure
+vault, a shrine with an altar, a scriptorium full of scrolls, a flooded room, a
+glowing fungus grotto. They live in `ROOMS` in `src/data/rooms.js`. A mod adds one
+with `api.addRoom`:
+
+```js
+api.addRoom({
+  id: 'well', name: 'old well', depth: [2, 10], weight: 2,
+  annex: true, size: [[3, 3], [3, 3]], odd: true,   // dig a new 3x3 room behind a door
+  loot: 1,                                           // replaces one ordinary item on the level
+  found: 'An old well. Something glints at the bottom.',
+  carve(lv, room, h) {                               // change tiles
+    h.set(room.x + 1, room.y + 1, h.T.WATER);
+    for (const [x, y] of h.cells()) h.lit(x, y);
+  },
+  populate(game, room) {                             // stock it
+    const loot = game.rollLoot(game.s.depth + 2, (d) => d.kind === 'charm');
+    if (loot) game.placeIn(room, loot.type, loot.extra);
+  },
+});
+```
+
+| Field | Meaning |
+|---|---|
+| `annex` | `true`: dig a new dead-end room (`size: [[minW, maxW], [minH, maxH]]`) joined to the level by one door. `false`: re-dress an existing room at least `minSize: [w, h]`. |
+| `depth`, `weight` | Where it appears and how likely it is (themes can multiply the weight). |
+| `loot` | How many of the level's ordinary items its contents replace. |
+| `found` | Message shown the first time the player sees inside. |
+| `carve(lv, room, h)` | Change the map. `h` has `rng`, `depth`, `T`, `get(x, y)`, `set(x, y, tile)`, `lit(x, y)` and `cells()` (the room's walkable tiles). If your carving cuts the level in two, or throws, it is undone and the room is skipped, so you can't break a level. |
+| `populate(game, room)` | Place things. Use `game.spawnIn(room, type, opts)`, `game.placeIn(room, type, extra)` and `game.rollLoot(depth, filter)`. |
+
+`room` is `{ id, x, y, w, h, door, found }` and is saved with the level, so only
+store plain data on it (the shrine stores `altar: { x, y }`).
+
+## Level themes
+
+A room-and-corridor level from depth 2 to 14 sometimes gets a theme (`THEMES` in
+`src/data/rooms.js`): flooded depths, fungal depths, a ruined district. The theme's
+`msg` is shown on arrival.
+
+```js
+api.addTheme({
+  id: 'bonepit', name: 'bone pits', depth: [6, 14], weight: 2,
+  msg: 'Bones crunch underfoot. Something has been feeding here for a long time.',
+  rubble: 2,                       // x2 rubble
+  lit: -0.2,                       // fewer glowing rooms
+  rooms: { vault: 0, library: 2 }, // special room weight multipliers
+  traps: { alarm: 3 },             // trap kind weight multipliers
+  extraTraps: 1,
+  monsters: { skitter: 3, priest: 2 }, // monster weight multipliers
+  decorate(lv, h) { /* optional last pass, same helpers as carve */ },
+});
+```
+
+## Traps
+
+Levels from depth 2 hide a few traps on open floor: pressure plates (darts),
+tripwires (wake everything nearby), gas vents (confusion) and cracked floor (drops
+you to the next depth). A trap is invisible until it is in the light, either in your
+lantern's radius or on a lit tile, so a shuttered lantern means you only see the
+next step. Once spotted it becomes its own tile, auto-explore and travel walk around
+it, and walking into it asks you to walk into it again before you step on it.
+Traps never take your last hit point.
+
+Traps are stored on the level as `game.level.traps` (`[{ x, y, kind, found }]`).
+To add one from a mod, push an entry there (for example in a `levelStart` hook);
+`kind` is one of `dart`, `alarm`, `gas`, `collapse`. Use the `trap` event to add
+effects to existing kinds.
+
+## Shrine gifts
+
+Kneeling at a shrine altar (step onto it, or press `g` on it) offers three gifts
+from `BOONS` in `src/data/rooms.js`, and the player takes one. Each altar answers
+once.
+
+```js
+api.addBoon({
+  id: 'midas', name: 'Gilded hands', desc: 'Every gold pile on this level doubles.',
+  ok: (game) => game.s.items.some((it) => it.type === 'gold'),  // optional: only offer when useful
+  apply(game) { for (const it of game.s.items) if (it.type === 'gold') it.qty *= 2; },
+});
+```
+
+### Choices for the UI
+
+While a choice is open, `game.s.pendingChoice` is
+`{ kind: 'altar', x, y, title, text, options: [{ id, name, desc }] }` (plain JSON, so it
+survives a save). Call `game.choose(i)` to take option `i`, or `game.declineChoice()`
+to walk away; neither uses a turn. Any other action also closes it.
+`game.interact()` acts on the tile you stand on (it reopens an altar), and `g`
+(pickup) calls it when there is nothing to pick up.
 
 ## Useful game methods for mods
 
@@ -100,6 +200,8 @@ Return `false` from `use` to cancel without spending a turn.
 `game.spawn(typeId, x, y, { asleep, hunting })`, `game.damage(target, n, kind, source)`,
 `game.heal(target, n)`, `game.addStatus(target, name, turns)`, `game.splash(x, y, r, fn, colour)`,
 `game.makeItem(typeId, { x, y, qty })` (push it to `game.s.items` to place it),
+`game.spawnIn(room, type, opts)`, `game.placeIn(room, type, extra)`, `game.rollLoot(depth, filter)`
+(see Special rooms), `game.trapAt(x, y)`,
 `game.player`, `game.level`, `game.rng` (always use this for randomness so seeds replay).
 
 ## Testing your mod
