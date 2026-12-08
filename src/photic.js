@@ -616,6 +616,7 @@ export const photicMethods = {
     if (has(d.habits?.hoards, 'gold')) parts.push('Hoards gold.');
     if (has(d.habits?.hoards, 'lantern')) parts.push('Covets lanterns.');
     if (d.antiLight) parts.push('Your light shrinks near her.');
+    if ((d.flee ?? 0) >= 1) parts.push('Keeps away from you.');
     const out = {};
     if (parts.length) out.habits = parts.join(' ');
     const icon = d.photic && P.PHOTIC_ICON[d.photic];
