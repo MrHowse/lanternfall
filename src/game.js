@@ -13,7 +13,7 @@ import { townMethods } from './town.js';
 import { bestiaryMethods } from './bestiary.js';
 import { archeryMethods, AMMO_NAMES } from './archery.js';
 import { bountyMethods } from './bounties.js';
-import { lanternMethods, NOISE, AMBUSH_MULT } from './lantern.js';
+import { lanternMethods, NOISE, AMBUSH_MULT, compass } from './lantern.js';
 import { flameMethods } from './flame.js';
 import { SHOPS, START_GOLD, TOWN_NAME } from './data/shops.js';
 import PACKS from './packs/index.js';
@@ -589,8 +589,24 @@ export class Game {
       const d = this.mdef(m), dd = dist(m.x, m.y, p.x, p.y);
       // Monsters you only sense (potion of clarity) count once they are close.
       if (!this.vis[idx(this.level, m.x, m.y)] && dd > 3) return false;
+      // One running away from you is no danger until it is cornered next to you.
+      if (this.isFleeing(m) && dd > 2) return false;
       return m.hunting || dd <= 5 || (d.ranged && dd <= d.ranged.range);
     });
+  }
+  isFleeing(m) {
+    const d = this.mdef(m);
+    return !!(m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee)) && !m.status.rallied;
+  }
+  // Why auto-explore and resting won't go on, naming the nearest danger and where
+  // it is (it may be off the edge of the screen): 'Not with the tunnel goblin in
+  // sight (18 tiles south).' Returns null when nothing is in the way.
+  dangerReason() {
+    const p = this.player, list = this.dangers();
+    if (!list.length) return null;
+    const m = list.reduce((a, b) => (dist(b.x, b.y, p.x, p.y) < dist(a.x, a.y, p.x, p.y) ? b : a));
+    const dd = dist(m.x, m.y, p.x, p.y), more = list.length > 1 ? ` and ${list.length - 1} more` : '';
+    return `Not with ${this.name(m)}${more} in sight (${dd} tile${dd === 1 ? '' : 's'} ${compass(m.x - p.x, m.y - p.y)}).`;
   }
 
   // ---------- vision ----------
@@ -1028,8 +1044,7 @@ export class Game {
       }
     }
 
-    const fleeing = (m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee)) && !m.status.rallied;
-    if (fleeing && m.hunting) {
+    if (this.isFleeing(m) && m.hunting) {
       if (this.stepAway(m)) return;
       if (dd === 1) this.attack(m, p);
       return;
@@ -1759,7 +1774,8 @@ export class Game {
   // One step of auto-explore. Returns a reason string when it stops, or null if it moved.
   exploreStep() {
     if (this.s.over) return 'over';
-    if (this.dangers().length) return 'Not with enemies in sight.';
+    const danger = this.dangerReason();
+    if (danger) return danger;
     const lv = this.level;
     const wanted = new Set();
     const room = this.player.inv.length < INV_MAX;
@@ -1812,7 +1828,8 @@ export class Game {
 
   restStep() {
     const p = this.player;
-    if (this.dangers().length) return 'Not with enemies in sight.';
+    const danger = this.dangerReason();
+    if (danger) return danger;
     if (p.hp >= p.maxHp && !p.status.poison && !p.status.burning) return 'rested';
     if (this.s.hurtTurn >= this.s.turn - 1) return 'Something is attacking you!';
     this.syncDial();

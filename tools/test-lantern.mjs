@@ -319,7 +319,7 @@ test('leaving the level with the lantern down: it stays, you are lanternless, an
   g.enterLevel(2);
   assert.ok(g.s.log.some((l) => /leave your lantern burning behind you/.test(l.text)));
   assert.equal(g.stats().lit, false);
-  assert.equal(g.lanternWhere(), `on ${g.placeName?.(1) ?? 'depth 1'}`);
+  assert.equal(g.lanternWhere(), `in ${g.placeName?.(1) ?? 'depth 1'}`);
   assert.equal(g.setLanternHere(), null);
   g.enterLevel(1, { arrive: 'up' });
   assert.ok(g.setLanternHere());

@@ -16,7 +16,8 @@ function rollName(d, rng) {
   const joined = word.length <= JOIN_MAX_WORD && !/[’']/.test(word) && JOINING_PLACES.includes(place)
     && word.slice(-1).toLowerCase() !== place[0];
   const base = joined ? word + place : `${word} ${cap(place)}`;
-  return rng.chance(PREFIX_CHANCE) ? `${rng.pick(NAME_PREFIXES)} ${base}` : base;
+  const name = rng.chance(PREFIX_CHANCE) ? `${rng.pick(NAME_PREFIXES)} ${base}` : base;
+  return { name, word };
 }
 
 // The seeded name of a depth: stable for a seed, and never the same as another
@@ -25,16 +26,18 @@ export function depthName(seed, depth, list = DISTRICTS) {
   const d = districtAt(depth, list);
   if (!d) return depth === 0 ? TOWN_NAME : `Depth ${depth}`;
   if (!d.names) return d.fixedName || d.name;
-  const taken = [];
+  const taken = [], words = [];
   for (let k = d.depths[0]; k <= depth; k++) {
     const rng = new Rng(hashSeed(`${seed}:name:${k}`));
-    let name = rollName(d, rng);
-    // Up to a few rerolls from the same stream; the combinations run to the
-    // hundreds, so a clash twice in a row is rare, and a numbered fallback
-    // keeps the promise if it ever happens.
-    for (let tries = 0; taken.includes(name) && tries < 12; tries++) name = rollName(d, rng);
+    let r = rollName(d, rng);
+    // Up to a few rerolls from the same stream, so no two depths of a district
+    // share a base word ('Far Ferryway' and 'Ferryway' read as the same street).
+    // Each district has five words and at most three depths, so a clash twice in
+    // a row is rare, and a numbered fallback keeps the promise if it ever happens.
+    for (let tries = 0; (words.includes(r.word) || taken.includes(r.name)) && tries < 24; tries++) r = rollName(d, rng);
+    let name = r.name;
     if (taken.includes(name)) name = `${name} ${['II', 'III', 'IV', 'V'][taken.length - 1] || taken.length + 1}`;
-    taken.push(name);
+    taken.push(name); words.push(r.word);
   }
   return taken[taken.length - 1];
 }

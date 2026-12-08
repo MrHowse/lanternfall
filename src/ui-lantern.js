@@ -48,7 +48,7 @@ function gaugeHtml(g) {
   else if (set) {
     name = `Set down · ${DIAL[dial].name}`;
     const where = g.lanternWhere();
-    line = here && where === 'at your feet' ? 'At your feet. Press <kbd>d</kbd> or <kbd>g</kbd> to pick it up.' : `Set down ${esc(where)}.${dry ? ' It has gone out.' : ' It still burns your oil.'}`;
+    line = here && where === 'at your feet' ? 'At your feet. Press <kbd>d</kbd> or <kbd>g</kbd> to pick it up.' : `${where.startsWith('in ') ? 'Left' : 'Set down'} ${esc(where)}.${dry ? ' It has gone out.' : ' It still burns your oil.'}`;
   } else {
     name = DIAL[dial].name;
     if (town) line = 'The street lamps do the work: no oil burns in town.';

@@ -131,8 +131,9 @@ export const FX_SOUNDS = {
   gutter: 'gutter', shudder: 'shudder', ember: 'kindle',
 };
 
-// game event -> sound key. Only events with no fx of their own are listed, so
-// nothing plays twice.
+// game event -> sound key. Only events with no sounding fx of their own are
+// listed, so nothing plays twice (setting the lantern down pushes a kindle fx
+// marked lanternSet, which src/audio.js leaves silent).
 export const EVENT_SOUNDS = {
   lanternSet: 'lanternSet',
   lanternTaken: 'lanternSet',

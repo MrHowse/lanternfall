@@ -306,7 +306,7 @@ export class Audio {
     if (this.game !== game) { this.game = game; this.last = null; }
     this.listen(game.reg);
     const p = game.player, s = game.s;
-    const now = { depth: s.depth, oil: p.oil, dial: p.dial ?? (p.lanternOn ? 2 : 0), lit: !!(p.lanternOn && p.oil > 0), gold: p.gold || 0 };
+    const now = { depth: s.depth, oil: p.oil, dial: p.dial ?? (p.lanternOn ? 2 : 0), lit: !!(p.lanternOn && p.oil > 0), set: !!p.lantern, gold: p.gold || 0 };
     const was = this.last;
     this.last = now;
     // Ambience follows the depth (and the district), whatever else happens.
@@ -323,6 +323,7 @@ export class Audio {
     const goldUp = was && was.depth === now.depth && now.gold > was.gold;
     let goldRung = false;
     for (const e of game.fx) {
+      if (e.lanternSet) continue; // setting the lantern down has its own sound (EVENT_SOUNDS.lanternSet)
       const key = this.fxKey(e, game, goldUp && !goldRung);
       if (key === 'gold') goldRung = true;
       if (!key) continue;
@@ -333,7 +334,9 @@ export class Audio {
     if (goldUp && !goldRung && !game.fx.some((e) => e.t === 'level')) fire('gold'); // sold something
     if (was && was.depth === now.depth) {
       // The lantern: shutter, dial, oil.
-      if (was.lit !== now.lit && (now.oil > 0 || now.lit)) fire('shutter', { rate: now.lit ? 1.06 : 1 });
+      // (Setting the lantern down or picking it up changes lit too, but has its own sound.)
+      if (was.set !== now.set) { /* the lanternSet / lanternTaken event rings it */ }
+      else if (was.lit !== now.lit && (now.oil > 0 || now.lit)) fire('shutter', { rate: now.lit ? 1.06 : 1 });
       else if (now.lit && was.dial !== now.dial) fire('dial', { rate: 2 ** ((now.dial - 1) * 3 / 12) });
       if (was.oil > AUDIO.lowOil && now.oil <= AUDIO.lowOil) fire('lowOil');
       if ((was.oil > AUDIO.gutter && now.oil <= AUDIO.gutter) || (was.oil > 0 && now.oil <= 0)) fire('gutter');

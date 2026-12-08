@@ -29,4 +29,9 @@
 - **For modders:** content packs, filters (`api.filter`), new events, level generators
   (`api.addGenerator`), extra level layers, the Chronicle with reducers, flame memory rules
   and the sound tables. See MODDING.md.
-- Saves from before this version can't be continued (save version 4).
+- Saves from before this version can't be continued (save version 4). Your lifetime totals
+  and past descents carry over into the Chronicle the first time you load, so nothing you
+  had unlocked locks again.
+- Auto-explore and resting name the monster that stops them and where it is ("Not with the
+  tunnel goblin in sight (18 tiles south)"), ignore monsters fleeing from you, and the
+  camera leans towards a danger that would be off the edge of the view.

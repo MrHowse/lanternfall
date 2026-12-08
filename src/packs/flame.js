@@ -14,7 +14,9 @@ export default {
     filter('interact', (g, done, x, y) => {
       if (done) return done;
       const gl = g.gutterAt?.(x, y);
-      return gl ? g.offerGutter(gl) : done;
+      if (!gl) return done;
+      g.offerGutter(gl); // prints its own line even when there is nothing left to do here
+      return true;
     });
     // Miser's glow: shops pay more.
     filter('sellPrice', (g, mult) => mult * (g.memory?.('miser')?.apply.sell ?? 1));

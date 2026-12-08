@@ -231,7 +231,7 @@ export const lanternMethods = {
       p.lantern = { x: p.x, y: p.y, depth: this.s.depth, dial: p.dial };
       p.lanternOn = false; // nothing in your hand is lit (snuffers and drains leave it be)
       this.msg('You set the lantern down. Its light stays; you step out of it.', 'info');
-      this.fx.push({ t: 'kindle', x: p.x, y: p.y });
+      this.fx.push({ t: 'kindle', x: p.x, y: p.y, lanternSet: true }); // seen, not heard: the lanternSet event has the sound
       this.lightDirty();
       this.emit('lanternSet', p.x, p.y);
       return true;
@@ -270,7 +270,7 @@ export const lanternMethods = {
   lanternWhere() {
     const p = this.player, l = p.lantern;
     if (!l) return 'in your hand';
-    if (l.depth !== this.s.depth) return `on ${this.placeName?.(l.depth) ?? (l.depth === 0 ? 'the town' : `depth ${l.depth}`)}`;
+    if (l.depth !== this.s.depth) return `in ${this.placeName?.(l.depth) ?? (l.depth === 0 ? 'the town' : `depth ${l.depth}`)}`;
     const d = dist(p.x, p.y, l.x, l.y);
     if (!d) return 'at your feet';
     return `${d} tile${d === 1 ? '' : 's'} ${compass(l.x - p.x, l.y - p.y)}`;

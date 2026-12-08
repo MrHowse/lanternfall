@@ -44,6 +44,25 @@ export function normaliseChronicle(c) {
   return out;
 }
 
+// First load after wave 1: carry an older player's lifetime totals and run list
+// (kept in lanternfall.meta.v1 before the Chronicle existed) into a new chronicle,
+// so unlocked callings and ancestries stay unlocked. meta.totals wins; without it
+// the totals are added up from meta.runs, as the old ui.totals() did.
+export function chronicleFromMeta(meta) {
+  const c = emptyChronicle();
+  if (!meta || typeof meta !== 'object') return c;
+  const runs = Array.isArray(meta.runs) ? meta.runs.filter((r) => r && typeof r === 'object') : [];
+  let t = meta.totals && typeof meta.totals === 'object' ? meta.totals : null;
+  if (!t) {
+    t = { runs: 0, kills: 0, potions: 0, scrolls: 0, deepest: 0, wins: 0, gold: 0 };
+    for (const r of runs) { t.runs++; t.kills += r.kills || 0; t.deepest = Math.max(t.deepest, r.deepest || 0); t.wins += r.won ? 1 : 0; t.gold += r.gold || 0; }
+  }
+  for (const [k, v] of Object.entries(t)) if (typeof v === 'number' && Number.isFinite(v)) c.totals[k] = v;
+  c.night = Math.max(c.totals.runs || 0, runs.length);
+  c.records = runs.slice(0, RECORDS_MAX).map((r, i) => ({ ...structuredClone(r), night: r.night ?? Math.max(1, c.night - i) }));
+  return c;
+}
+
 // Reducers: fn(chron, event, summary) changes chron (a private copy) for one
 // event type, and may return a change line (or a list of them) for the Night card.
 const REDUCERS = {};

@@ -96,6 +96,25 @@ export class Renderer {
     this.resize();
   }
 
+  // Where the camera looks: at you, leaning towards the nearest danger in sight
+  // when it would otherwise be off the edge of the map view (so a monster that
+  // stops auto-explore is on screen), but never so far that you leave the view.
+  camAim(g, pp, cs) {
+    const aim = { x: pp.x, y: pp.y };
+    let list = [];
+    try { list = g.dangers?.() || []; } catch { list = []; }
+    if (!list.length) return aim;
+    const p = g.player;
+    const m = list.reduce((a, b) => (Math.max(Math.abs(b.x - p.x), Math.abs(b.y - p.y)) < Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)) ? b : a));
+    const half = [this.W / 2 / cs - 1.5, this.H / 2 / cs - 1.5];
+    for (const [k, h] of [['x', half[0]], ['y', half[1]]]) {
+      if (h <= 2) continue;
+      const d = m[k] - pp[k], over = Math.abs(d) - h;
+      if (over > 0) aim[k] += Math.sign(d) * Math.min(over, h - 0.5);
+    }
+    return aim;
+  }
+
   setGame(g) { this.g = g; this.disp.clear(); this.cam = null; this.floats = []; this.parts = []; this.projs = []; this.beams = []; }
 
   resize() {
@@ -206,10 +225,11 @@ export class Renderer {
     if (!g || !g.s || !g.level) return;
     const lv = g.level, p = g.player, cs = this.zoom;
     const pp = this.pos(p, dt);
-    if (!this.cam) this.cam = { x: pp.x, y: pp.y };
+    const aim = this.camAim(g, pp, cs);
+    if (!this.cam) this.cam = { ...aim };
     const ck = this.reduced ? 1 : Math.min(1, dt * 8);
-    this.cam.x += (pp.x - this.cam.x) * ck;
-    this.cam.y += (pp.y - this.cam.y) * ck;
+    this.cam.x += (aim.x - this.cam.x) * ck;
+    this.cam.y += (aim.y - this.cam.y) * ck;
     let sx = 0, sy = 0;
     if (this.shake > 0.1 && !this.reduced) { sx = (Math.random() - 0.5) * this.shake; sy = (Math.random() - 0.5) * this.shake; this.shake *= 0.86; } else this.shake = 0;
     // Snap the map to whole device pixels, so the cached terrain layer below can be

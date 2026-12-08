@@ -4,7 +4,7 @@
 // on the map. Installed onto the UI (and the Renderer) by installChronicleUi(UI)
 // at the bottom of ui.js. The engine side is src/chronicle.js and src/flame.js.
 import { Renderer } from './render.js';
-import { CHRONICLE_KEY, normaliseChronicle, advanceChronicle } from './chronicle.js';
+import { CHRONICLE_KEY, normaliseChronicle, advanceChronicle, chronicleFromMeta } from './chronicle.js';
 import { memoryFor, memoriesFor, aName } from './data/memories.js';
 import { GUTTER_NIGHTS } from './flame.js';
 import { MAX_DEPTH } from './game.js';
@@ -40,13 +40,13 @@ function bandOf(depth, game) {
 }
 
 // The name of a depth this run, if the player has been there.
-function placeThisRun(game, depth) {
+export function placeThisRun(game, depth) {
   const s = game?.s;
   if (!s) return null;
   if (depth === 0) return TOWN_NAME;
   if (s.depth === depth && s.level) return s.level.name || `Depth ${depth}`;
   const lv = s.levels?.[depth];
-  if (lv) return lv.name || `Depth ${depth}`;
+  if (lv) return lv.level?.name || lv.name || `Depth ${depth}`; // kept levels are { level, monsters, ... }
   return null;
 }
 
@@ -142,8 +142,13 @@ export function installChronicleUi(UI) {
   P.chronicle = function chronicle() {
     if (!this.chron) {
       let raw = null;
-      try { raw = JSON.parse(localStorage.getItem(CHRONICLE_KEY) || 'null'); } catch { raw = null; }
-      this.chron = normaliseChronicle(raw);
+      let stored = null;
+      try { stored = localStorage.getItem(CHRONICLE_KEY); raw = JSON.parse(stored || 'null'); } catch { raw = null; }
+      if (stored == null && (this.meta?.totals || this.meta?.runs?.length)) {
+        // First load since the Chronicle arrived: bring the old lifetime totals and runs across, once.
+        this.chron = chronicleFromMeta(this.meta);
+        this.storeChronicle();
+      } else this.chron = normaliseChronicle(raw);
     }
     return this.chron;
   };
@@ -171,8 +176,10 @@ export function installChronicleUi(UI) {
     if (!ev) return '';
     const rec = ev.rec, mem = memoryFor(rec);
     const parts = [];
-    if (mem) parts.push(`Your flame will remember: <b>${esc(mem.name)}</b>.`);
-    if (rec.depth > 0) parts.push(rec.killerUnique ? `${esc(rec.killerName)} takes your lantern.` : `Your lantern will burn on at depth ${rec.depth} for ${GUTTER_NIGHTS} nights.`);
+    const grudge = mem?.id === 'grudge-unique';
+    if (grudge) parts.push(`Your flame will remember: <b>${esc(rec.killerName)}</b> has your lantern now.`);
+    else if (mem) parts.push(`Your flame will remember: <b>${esc(mem.name)}</b>.`);
+    if (rec.depth > 0 && !(grudge && rec.killerUnique)) parts.push(rec.killerUnique ? `${esc(rec.killerName)} takes your lantern.` : `Your lantern will burn on at depth ${rec.depth} for ${GUTTER_NIGHTS} nights.`);
     if (g.s.daily) parts.push('<span style="color:var(--dim)">(Today’s descent has no memories and no fallen lanterns in it, so everyone plays the same one.)</span>');
     return parts.length ? `<p class="flameline">${parts.join(' ')}</p>` : '';
   };
@@ -195,6 +202,13 @@ export function installChronicleUi(UI) {
     this.nightChanges = null;
   };
 
+  // The night the player is in: the descent under way or about to start is night
+  // c.night + 1 (as the Night card says); a run that has ended and been folded in is c.night.
+  P.nightNow = function nightNow() {
+    const c = this.chronicle(), g = this.game;
+    return g?.s?.over && this.chronRecorded === g ? c.night : c.night + 1;
+  };
+
   // ---------- the Chronicle panel ----------
   P.showChronicle = function showChronicle(back, tab = this.chronTab || 'shaft') {
     const ui = this;
@@ -209,7 +223,7 @@ export function installChronicleUi(UI) {
       const y = sheet.querySelector('.scrollbox')?.scrollTop || 0;
       sheet.innerHTML = `
         <h2>The Chronicle</h2>
-        <p class="head">Night <b>${c.night}</b> · <b>${t.runs || 0}</b> descents · <b>${t.wins || 0}</b> won · deepest <b>${t.deepest || 0}</b> · <b>${t.kills || 0}</b> slain</p>
+        <p class="head">Night <b>${ui.nightNow()}</b> · <b>${t.runs || 0}</b> ${t.runs === 1 ? 'descent' : 'descents'} · <b>${t.wins || 0}</b> won · deepest <b>${t.deepest || 0}</b> · <b>${t.kills || 0}</b> slain</p>
         <div class="tabs" role="tablist">${tabs.map(([id, name], i) => `<button role="tab" data-tab="${id}" aria-selected="${tab === id}"><kbd>${i + 1}</kbd>${name}</button>`).join('')}</div>
         <div role="tabpanel">${body}</div>
         <div class="btns"><button class="btn main" id="ch-back"><kbd>Esc</kbd> Back</button></div>`;

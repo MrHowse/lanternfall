@@ -423,7 +423,7 @@ export class Bot {
       // The only way on is over a known trap: the engine warned us; step on it.
       if (r === 'blocked' && g.s.trapWarn != null) r = g.exploreStep();
       if (r === null) { this.lastReason = 'explore'; return true; }
-      if (r === 'blocked' || r === 'fight' || r === 'Not with enemies in sight.') {
+      if (r === 'blocked' || r === 'fight' || (typeof r === 'string' && r.startsWith('Not with '))) {
         // Explore by hand, treating visible monsters as passable (we will fight what we bump into).
         const path = this.frontierPath();
         if (path) { this.notes.forcedExplore++; if (g.stepAlong(path)) return true; }
