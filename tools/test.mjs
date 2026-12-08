@@ -448,6 +448,7 @@ test('auto-explore terminates with sleeping monsters about (no flip-flopping pat
     if (depth > 1) g.enterLevel(depth);
     g.player.bonus.stealth = 1e9;
     g.s.wanderers = 1e9;
+    g.noise = () => {}; // doors and rubble make noise (src/lantern.js); here nothing may wake
     for (const m of g.s.monsters) { m.asleep = true; m.disguised = false; }
     g.player.maxHp = g.player.hp = 1e6;
     g.afterMove();

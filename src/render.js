@@ -3,6 +3,7 @@
 // never changes it.
 import { T, TILE } from './tiles.js';
 import { idx, inside } from './mapgen.js';
+import { LANTERN_GLYPH, LANTERN_COLOUR } from './lantern.js';
 
 const GLYPH_FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
 const WARM = [1.0, 0.8, 0.55];
@@ -54,6 +55,8 @@ const LOOK = {
   [T.SHOP]: { bg: '#3a2a18', fg: '#ffb860', g: ['+'], bold: true },
   [T.LAMP]: { bg: '#3a3128', fg: '#ffe2a0', g: ['‡'], bold: true },
 };
+// The awareness badge over a monster: [glyph, colour].
+const BADGE = { asleep: ['z', 'rgba(190,210,255,.9)'], investigating: ['?', '#ffc24d'], hunting: ['!', '#ff5a4a'] };
 const TRAP_KIND = Object.fromEntries(Object.entries(TILE).filter(([, v]) => v.trap).map(([k, v]) => [k, v.trap]));
 const TRAP_FX = { dart: '#ff8a5a', alarm: '#e8d27a', gas: '#b48cff', collapse: '#c9a27a' };
 for (const k in LOOK) { LOOK[k].bgc = hexRgb(LOOK[k].bg); LOOK[k].fgc = hexRgb(LOOK[k].fg); }
@@ -153,6 +156,8 @@ export class Renderer {
         case 'level': this.disp.clear(); this.cam = null; this.floats = []; this.parts = []; this.flashes = []; this.projs = []; this.beams = []; break;
         case 'spot': this.flashes.push({ x: e.x, y: e.y, r: 0.6, colour: '#ffb860', t0: now, dur: 600 }); break;
         case 'trap': this.flashes.push({ x: e.x, y: e.y, r: 1.5, colour: TRAP_FX[e.kind] || '#ff8a5a', t0: now, dur: 700 }); this.burst(e.x, e.y, TRAP_FX[e.kind] || '#ff8a5a', 18, now, 1.3); break;
+        case 'noise': if (this.g?.vis?.[idx(this.g.level, e.x, e.y)] || Math.hypot(e.x - this.g.player.x, e.y - this.g.player.y) <= 8) (this.rings ||= []).push({ x: e.x, y: e.y, colour: '#d8cfb8', maxR: e.r, dur: 650 + e.r * 40, t0: now, width: 1.5 }); break;
+        case 'kindle': this.flashes.push({ x: e.x, y: e.y, r: 2, colour: '#ffd27a', t0: now, dur: 700 }); this.burst(e.x, e.y, '#ffd27a', 10, now, 0.6); break;
         case 'boon': this.flashes.push({ x: e.x, y: e.y, r: 4, colour: '#ffe9a8', t0: now, dur: 1200 }); this.burst(e.x, e.y, '#ffb860', 24, now, 1.2); break;
         default: this.legendFx(e, now);
       }
@@ -225,13 +230,17 @@ export class Renderer {
     // reach (reach > 0 and d >= reach) only the moss term is left, which does
     // not change from frame to frame.
     const reach = light + 1.2;
+    // Pools of light other than your own: a set-down lantern, or a mod's light sources.
+    const SL = g.setLanternHere?.(), xs = g.lightSources ? g.lightSources().filter((q) => q.kind !== 'lantern') : [], lmap = xs.length ? g.lightMap() : null;
+    const poolAt = (x, y) => { let v = 0; for (const q of xs) v = Math.max(v, 1 - (Math.hypot(x - q.x, y - q.y) / (q.r + 1.2)) ** 1.8); return v; };
     const MC = litColour(lv), MS = litStrength(lv);
     const lightAt = (x, y) => {
       const i = idx(lv, x, y);
       // The town is lit everywhere: tiles out of sight still show in lamplight.
       if (!g.vis[i]) return lv.warm && lv.seen[i] ? [MC[0] * MS + 0.1, MC[1] * MS + 0.1, MC[2] * MS + 0.12] : null;
       const d = Math.hypot(x - pp.x, y - pp.y);
-      const L = Math.max(0, 1 - (d / reach) ** 1.8) * flick;
+      let L = st.lit ? Math.max(0, 1 - (d / reach) ** 1.8) * flick : Math.max(0, 1 - (d / reach) ** 1.8) * 0.55;
+      if (lmap && lmap[i] === 2) L = Math.min(1.1, L + poolAt(x, y) * flick);
       const M = lv.lit[i] ? MS : 0;
       return [WARM[0] * L + MC[0] * M + 0.1, WARM[1] * L + MC[1] * M + 0.1, WARM[2] * L + MC[2] * M + 0.12];
     };
@@ -252,7 +261,7 @@ export class Renderer {
       for (let y = y0; y <= y1; y++) {
         for (let x = x0; x <= x1; x++) {
           const i = idx(lv, x, y);
-          if (!dyn[i] && !(g.vis[i] && Math.hypot(x - pp.x, y - pp.y) < reach)) continue;
+          if (!dyn[i] && !(g.vis[i] && (Math.hypot(x - pp.x, y - pp.y) < reach || (lmap && lmap[i] === 2)))) continue;
           this.drawCell(ctx, g, lv, x, y, X(x), Y(y), cs, lightAt(x, y), now, fontN, fontB, true);
         }
       }
@@ -278,6 +287,14 @@ export class Renderer {
       else if (g.vis[i] && g.idef(it).relic) this.glow(px, py, cs * 1.8, `rgba(${hexRgb(g.itemColour(it))},`, 0.28 + 0.08 * Math.sin(now / 300));
       ctx.fillStyle = rgb(shade(col, L.map((v) => Math.max(v, g.vis[i] ? 0.55 : 0))));
       ctx.fillText(g.idef(it).glyph, px, py + 1);
+    }
+
+    // Your lantern, if you have set it down here.
+    if (SL && lv.seen[idx(lv, SL.x, SL.y)]) {
+      const px = X(SL.x) + cs / 2, py = Y(SL.y) + cs / 2;
+      if (SL.burning) this.glow(px, py, cs * 1.6, 'rgba(255,210,122,', 0.35 * flick);
+      ctx.fillStyle = SL.burning ? LANTERN_COLOUR : '#7d6a4a';
+      ctx.fillText(LANTERN_GLYPH, px, py + 1);
     }
 
     // Monsters
@@ -313,19 +330,26 @@ export class Renderer {
         ctx.fillStyle = f > 0.5 ? '#7ddf6a' : f > 0.25 ? '#ffc24d' : '#ff5a4a';
         ctx.fillRect(px - w / 2, py + cs * 0.42, w * f, 3);
       }
-      if (m.asleep && !m.disguised) {
-        ctx.font = `700 ${Math.round(cs * 0.38)}px ${GLYPH_FONT}`;
-        ctx.fillStyle = 'rgba(190,210,255,.85)';
-        const bob = this.reduced ? 0 : Math.sin(now / 400 + m.id) * 2;
-        ctx.fillText('z', px + cs * 0.38, py - cs * 0.36 + bob);
-        ctx.font = fontB;
-      }
     }
+    // Awareness badges: z asleep, ? looking for something, ! hunting you.
+    ctx.font = `800 ${Math.round(cs * 0.45)}px ${GLYPH_FONT}`;
+    for (const m of g.s.monsters) {
+      if (m.hp <= 0 || m.disguised || !g.canSee(m) || g.mdef(m).townsfolk) continue;
+      const aw = g.awarenessOf ? g.awarenessOf(m) : m.asleep ? 'asleep' : 'idle';
+      const b = BADGE[aw];
+      if (!b) continue;
+      const q = this.pos(m, 0);
+      const bob = aw === 'asleep' && !this.reduced ? Math.sin(now / 400 + m.id) * 2 : 0;
+      const bx = X(q.x) + cs * 0.86, by = Y(q.y) + cs * 0.16 + bob;
+      ctx.fillStyle = 'rgba(8,10,12,.78)'; ctx.beginPath(); ctx.arc(bx, by, cs * 0.21, 0, 7); ctx.fill();
+      ctx.fillStyle = b[1]; ctx.fillText(b[0], bx, by + 1);
+    }
+    ctx.font = fontB;
 
     // Player
     {
       const px = X(pp.x) + cs / 2, py = Y(pp.y) + cs / 2;
-      if (p.lanternOn && p.oil > 0) this.glow(px, py, cs * (light + 1) * 0.9, 'rgba(255,190,110,', 0.13 * flick);
+      if (st.lit) this.glow(px, py, cs * (light + 1) * 0.9, 'rgba(255,190,110,', (st.dial === 3 ? 0.2 : st.dial === 1 ? 0.09 : 0.13) * flick);
       ctx.fillStyle = 'rgba(0,0,0,.5)';
       ctx.fillText('@', px + 1.5, py + 2.5);
       ctx.fillStyle = p.hp > 0 ? (p.status.haste ? '#bff6ff' : '#fff1d6') : '#7a2a2a';

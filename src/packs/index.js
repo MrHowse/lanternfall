@@ -1,0 +1,6 @@
+// Content packs: the game's own additions, set up through the same api mods
+// use (see MODDING.md). buildRegistry applies every pack here, in order, before
+// any user mods. Add a pack: import it and put it in the list.
+import lantern from './lantern.js';
+
+export default [lantern];

@@ -27,7 +27,7 @@ export const bestiaryMethods = {
       const p = this.player;
       const at = randomFloor(this.level, this.rng, (x, y) => {
         const r = dist(x, y, p.x, p.y);
-        return r >= 4 && r <= 7 && dist(x, y, m.x, m.y) <= 9 && this.isFree(x, y) && !this.trapAt(x, y);
+        return r >= 4 && r <= 7 && dist(x, y, m.x, m.y) <= 9 && this.isFree(x, y, m) && !this.trapAt(x, y);
       });
       if (!at) return false;
       if (this.canSee(m)) this.msg(`${this.name(m, true)} folds into the dark and is somewhere else.`, 'warn');

@@ -325,7 +325,7 @@ export const townMethods = {
     let made = 0;
     for (let k = 0; k < n; k++) {
       const d = this.rng.weighted(pool, (x) => (depth >= x.depth[0] && depth <= x.depth[1] ? x.freq : 0));
-      const at = d && randomFloor(lv, this.rng, (x, y) => dist(x, y, p.x, p.y) >= 10 && !this.monsterAt(x, y) && !this.trapAt(x, y));
+      const at = d && randomFloor(lv, this.rng, (x, y) => this.walkableAt(x, y, { type: d.id }) && dist(x, y, p.x, p.y) >= 10 && !this.monsterAt(x, y) && !this.trapAt(x, y));
       if (at) { this.spawn(d.id, at.x, at.y, {}); made++; }
     }
     return made;
