@@ -249,7 +249,8 @@ to walk away; neither uses a turn. Any other action also closes it.
 
 `game.msg(text, style)` (styles: `good`, `bad`, `warn`, `info`, `loot`, `magic`, `story`),
 `game.spawn(typeId, x, y, { asleep, hunting })`, `game.damage(target, n, kind, source)`,
-`game.heal(target, n)`, `game.addStatus(target, name, turns)`, `game.splash(x, y, r, fn, colour)`,
+`game.heal(target, n)`, `game.addStatus(target, name, turns)`, `game.splash(x, y, r, fn, colour)` (calls `fn` for every
+creature within `r` that the blast can reach: walls and closed doors shield whoever is behind them),
 `game.makeItem(typeId, { x, y, qty })` (push it to `game.s.items` to place it),
 `game.spawnIn(room, type, opts)`, `game.placeIn(room, type, extra)`, `game.rollLoot(depth, filter)`
 (see Special rooms), `game.trapAt(x, y)`,
