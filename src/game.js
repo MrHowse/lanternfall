@@ -1057,8 +1057,9 @@ export class Game {
 
     if (this.isFleeing(m) && m.hunting) {
       if (this.stepAway(m)) return;
-      if (dd === 1) this.attack(m, p);
-      return;
+      if (dd === 1) { this.attack(m, p); return; }
+      // Nowhere to run (its own pack behind it in a doorway, say): cornered, it
+      // comes on like the rest instead of plugging the way for ever.
     }
 
     if (d.ranged && seesPlayer && dd > 1 && dd <= d.ranged.range && rng.chance(d.ranged.chance) && this.clearShot(m, p)) {
