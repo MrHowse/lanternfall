@@ -92,6 +92,7 @@ export class Bot {
   step() {
     const g = this.g, p = g.player;
     if (g.s.over) return false;
+    this.tellCells = g.tellCellSet ? g.tellCellSet() : null; // w2-tells: fresh every step, before any early return
     if (g.s.pendingPerks) { this.pickPerk(); return true; }
     if (g.s.pendingChoice?.kind === 'gutter') { this.pickGutter(); return true; }
     if (g.s.pendingChoice) { this.pickBoon(); return true; }
@@ -115,6 +116,7 @@ export class Bot {
     const adj = threats.some((m) => cheb(m.x, m.y, p.x, p.y) <= 1);
     if (threats.length && !adj) { this.chase = (this.chase || 0) + 1; this.calm = 0; }
     else if (adj || ++this.calm > 20) this.chase = 0;
+    if (this.dodgeTell()) return true; // w2-tells: out of a telegraphed blow first, even when giving up a chase
     if (threats.length && this.chase > 30 && p.hp > p.maxHp * 0.5) {
       if (this.chase > 80) this.chase = 0;
       this.notes.gaveUpChase = (this.notes.gaveUpChase || 0) + 1;
@@ -251,6 +253,7 @@ export class Bot {
     if (st === 'hunting you' && near[0].d <= 2 && !g.mdef(tgt).ranged) return g.wait();
     for (const { m } of near) {
       const path = g.pathTo((x, y) => cheb(x, y, m.x, m.y) <= 1);
+      if (path && this.tellCells?.has(idx(g.level, path[0][0], path[0][1]))) return g.wait(); // w2-tells: don't walk into a blow
       if (path && g.stepAlong(path)) return true;
     }
     return this.explore(true);
@@ -611,6 +614,28 @@ export class Bot {
     return g.s.depth !== depth;
   }
   // --- end w2-umbral ---
+  // --- w2-tells: step out of telegraphed blows, and path around them ---
+  // Cells under any tell we can see are kept in this.tellCells for this turn
+  // (bfs and the approach in fight() avoid them). Standing in one, step to the
+  // free neighbour outside it with the fewest awake monsters next to it.
+  dodgeTell() {
+    const g = this.g, p = g.player, lv = g.level;
+    this.tellCells = g.tellCellSet ? g.tellCellSet() : null;
+    const cells = this.tellCells;
+    if (!cells || !cells.size || !cells.has(idx(lv, p.x, p.y))) return false;
+    let best = null, bestScore = -Infinity;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = p.x + dx, y = p.y + dy;
+      if ((!dx && !dy) || !g.isFree(x, y) || cells.has(idx(lv, x, y)) || trapKind(lv.tiles[idx(lv, x, y)])) continue;
+      const score = -g.s.monsters.filter((m) => m.hp > 0 && !m.asleep && cheb(m.x, m.y, x, y) <= 1).length;
+      if (score > bestScore) { bestScore = score; best = [dx, dy]; }
+    }
+    if (!best) return false;
+    this.notes.dodged = (this.notes.dodged || 0) + 1;
+    this.log('dodge tell');
+    return g.move(best[0], best[1]);
+  }
+  // --- end w2-tells ---
 
   // --- w1-lantern: the dial. Open, except Blaze beside the Warden with oil to spare. ---
   // (The bot never sets the lantern down. Pathing above uses game.walkableAt and
@@ -666,6 +691,7 @@ export class Bot {
         const t = lv.tiles[j];
         if (prev[j] >= 0 || !lv.seen[j] || !g.walkableAt(nx, ny)) continue;
         if (avoidTraps && (trapKind(t) || t === T.ALTAR)) continue;
+        if (this.tellCells?.has(j) && !isGoal(nx, ny, j)) continue; // w2-tells
         prev[j] = i; q.push(j);
       }
     }

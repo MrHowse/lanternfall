@@ -8,6 +8,8 @@ import { districtLook, districtMoss, districtTint } from './districts.js';
 import { Atmos } from './atmos.js';
 import { installUmbralRender, UMBRAL_LOOK } from './render-umbral.js';
 import { photicGlow, photicMark } from './render-photic.js';
+import { installTellsRender } from './render-tells.js';
+import { DMG_COLOURS } from './data/tells.js';
 
 const GLYPH_FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
 const WARM = [1.0, 0.8, 0.55];
@@ -148,7 +150,7 @@ export class Renderer {
       switch (e.t) {
         case 'bump': this.bumps.set(e.id, { dx: e.dx, dy: e.dy, t0: now }); break;
         case 'dmg':
-          this.floats.push({ x: e.x, y: e.y, text: String(e.n), colour: e.player ? '#ff5d5d' : e.crit ? '#ffe066' : '#fff4e0', size: e.crit ? 1.25 : 1, t0: now + delay, dur: 900 });
+          this.floats.push({ x: e.x, y: e.y, text: String(e.n), colour: DMG_COLOURS[e.kind] || (e.player ? '#ff5d5d' : e.crit ? '#ffe066' : '#fff4e0'), size: e.crit ? 1.25 : 1, t0: now + delay, dur: 900 });
           this.burst(e.x, e.y, e.player ? '#ff4d4d' : '#ffcf99', e.crit ? 14 : 7, now + delay);
           if (e.player) this.shake = Math.min(9, 2 + e.n * 0.8);
           break;
@@ -184,6 +186,7 @@ export class Renderer {
         case 'trap': this.flashes.push({ x: e.x, y: e.y, r: 1.5, colour: TRAP_FX[e.kind] || '#ff8a5a', t0: now, dur: 700 }); this.burst(e.x, e.y, TRAP_FX[e.kind] || '#ff8a5a', 18, now, 1.3); break;
         case 'noise': if (this.g?.vis?.[idx(this.g.level, e.x, e.y)] || Math.hypot(e.x - this.g.player.x, e.y - this.g.player.y) <= 8) (this.rings ||= []).push({ x: e.x, y: e.y, colour: '#d8cfb8', maxR: e.r, dur: 650 + e.r * 40, t0: now, width: 1.5 }); break;
         case 'kindle': this.flashes.push({ x: e.x, y: e.y, r: 2, colour: '#ffd27a', t0: now, dur: 700 }); this.burst(e.x, e.y, '#ffd27a', 10, now, 0.6); break;
+        case 'callout': case 'tell': case 'tellHit': this.tellFx(e, now); break; // src/render-tells.js
         case 'boon': this.flashes.push({ x: e.x, y: e.y, r: 4, colour: '#ffe9a8', t0: now, dur: 1200 }); this.burst(e.x, e.y, '#ffb860', 24, now, 1.2); break;
         case 'ripple': case 'unweave': this.umbralFx(e, now); break; // w2-umbral
         default: this.legendFx(e, now);
@@ -220,6 +223,7 @@ export class Renderer {
   frame() {
     const g = this.g;
     const now = performance.now();
+    this.hitstopTick(now); // a big callout freezes things for a moment (src/render-tells.js)
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const ctx = this.ctx;
@@ -303,6 +307,7 @@ export class Renderer {
 
     this.drawSigns(g, lv, X, Y, cs);
     this.drawUmbral(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // w2-umbral: umbral ground, chasms, gloamglass
+    this.drawTells(g, X, Y, cs, now); // telegraphed blows: hatched cells (src/render-tells.js)
 
     // Items
     ctx.font = fontB;
@@ -375,6 +380,7 @@ export class Renderer {
       ctx.fillStyle = 'rgba(8,10,12,.78)'; ctx.beginPath(); ctx.arc(bx, by, cs * 0.21, 0, 7); ctx.fill();
       ctx.fillStyle = b[1]; ctx.fillText(b[0], bx, by + 1);
     }
+    this.drawTellMarks(g, X, Y, cs, now); // a countdown disc over a monster winding up (src/render-tells.js)
     ctx.font = fontB;
 
     // Player
@@ -484,6 +490,7 @@ export class Renderer {
       ctx.fillStyle = f.colour; ctx.fillText(f.text, px, py);
     }
     ctx.globalAlpha = 1;
+    this.drawCallouts(X, Y, cs, now); // STAGGERED, NEW: ... (src/render-tells.js)
 
     (this.atmos ||= new Atmos()).draw(ctx, g, { X, Y, cs, pp, light, now, dt, x0, x1, y0, y1, W: this.W, H: this.H, reduced: this.reduced });
     this.drawLegendFx(X, Y, now);
@@ -765,3 +772,5 @@ export class Renderer {
 
 // Umbral ground, the knock's ripple and echo shapes (src/render-umbral.js).
 installUmbralRender(Renderer);
+// Tells and callouts (src/render-tells.js).
+installTellsRender(Renderer);

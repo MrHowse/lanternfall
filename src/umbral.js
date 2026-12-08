@@ -111,7 +111,7 @@ export const umbralMethods = {
           lv.umbralLit[k] = lit;
           changed = true;
           // Violet motes where light has just found one you could see.
-          if (lit && was != null && (this.los?.[i] || this.hollowKnown(i))) this.fx.push({ t: 'unweave', x: i % lv.w, y: (i / lv.w) | 0 });
+          if (lit && was != null && (this.los?.[i] || this.hollowKnown(i))) { this.fx.push({ t: 'unweave', x: i % lv.w, y: (i / lv.w) | 0 }); this.discover?.('unweave'); }
         }
         // Close by in the dark, you can make them out.
         if (!lit && this.vis?.[i]) this.knowHollow(i);
@@ -206,7 +206,7 @@ export const umbralMethods = {
     const crash = s.log.slice(mark).find((e) => /^You crash down into /.test(e.text));
     if (crash) crash.text = line; else this.msg(line, 'story');
     this.interrupt = 'fall';
-    this.discover?.('chasm');
+    this.discover?.(why === 'jump' ? 'fell' : 'unweave');
     this.chronEvent?.({ t: 'fell', depth: depth + 1 });
     this.emit('fell', p, depth);
     return true;
@@ -428,7 +428,7 @@ export const umbralMethods = {
     }
     this.msg('The shadow steps let you out somewhere the lit stairs don’t.', 'story');
     this.fx.push({ t: 'unweave', x: p.x, y: p.y });
-    this.discover?.('lightlessStair');
+    this.discover?.('shadow-stair');
     return true;
   },
 

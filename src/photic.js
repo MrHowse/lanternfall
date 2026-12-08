@@ -204,6 +204,7 @@ export const photicMethods = {
     this.msg(P.PHOTIC_MSG.steal, 'bad');
     this.interrupt = 'oil';
     this.callout?.(m.x, m.y, 'SNATCHED', '#ffd27a', 3);
+    this.discover?.('magpie-lantern');
     this.lightDirty();
   },
   // A magpie with your lantern runs from you, and gives up on it in the end.
@@ -288,6 +289,7 @@ export const photicMethods = {
       if (!m.mothT && this.canSee(m)) {
         this.msg(P.PHOTIC_MSG.mothCircle(this.name(m, true)), 'info');
         this.callout?.(m.x, m.y, 'DISTRACTED', '#f0e0b0', 1);
+        this.discover?.('distracted');
       }
       m.mothT = (m.mothT || 0) + 1;
       m.status.distracted = 2;
@@ -382,6 +384,7 @@ export const photicMethods = {
       }
       return false;
     }
+    if (m.shyWait === 3 && this.canSee(m)) this.discover?.('shy-wait');
     m.ph = 'waiting';
     // Spitters and singers still use their range from the dark.
     if (d.ranged && info.seesPlayer && info.dd <= d.ranged.range && this.rng.chance(d.ranged.chance) && this.clearShot(m, p)) {

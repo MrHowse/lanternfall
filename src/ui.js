@@ -17,6 +17,7 @@ Object.assign(KEYMAP, { q: 'knock' }); // w2-umbral
 import { installDistrictsUi } from './ui-districts.js';
 import { installChronicleUi } from './ui-chronicle.js';
 import { installUmbralUi } from './ui-umbral.js';
+import { installLoreUi, mergeLog } from './ui-lore.js';
 import { Audio as Sfx, installSoundUi } from './audio.js';
 
 const SAVE_KEY = 'lanternfall.save.v1';
@@ -433,6 +434,7 @@ export class UI {
       const lit = lv.lit[i] && lv.tiles[i] !== T.WALL ? (lv.warm ? '<p class="k">Lit by the town’s lamps.</p>' : '<p class="k">Lit by glowing moss.</p>') : '';
       html = `<h4>${esc(t.name[0].toUpperCase() + t.name.slice(1))}</h4><p>${esc(t.desc)}</p>${lit}${vis ? '' : '<p class="k">Remembered, not currently seen.</p>'}`;
     }
+    html += this.tellTip?.(c) || ''; // a telegraphed blow here (src/ui-lore.js)
     tip.innerHTML = html;
     tip.hidden = false;
     // Beside the pointer, flipped to the other side near the stage's right or bottom edge.
@@ -647,7 +649,7 @@ export class UI {
     const t = g.s.turn;
     // Stay at the newest message, unless you have scrolled up to read older ones.
     const stick = this.logStick || el.scrollHeight - el.scrollTop - el.clientHeight < 30;
-    el.innerHTML = lines.map((l) => `<p class="c-${l.cls || 'info'}${t - l.turn > 2 ? ' old' : ''}">${esc(l.text)}${l.n > 1 ? `<span class="n">×${l.n}</span>` : ''}</p>`).join('');
+    el.innerHTML = mergeLog(lines).map((l) => `<p class="c-${l.cls || 'info'}${t - l.turn > 2 ? ' old' : ''}">${esc(l.text)}${l.n > 1 ? `<span class="n">×${l.n}</span>` : ''}</p>`).join('');
     if (stick) el.scrollTop = el.scrollHeight;
     this.logStick = false;
     // Screen readers hear only what is new since last time.
@@ -951,6 +953,7 @@ export class UI {
     (e) => { if (['Escape', 'c', 'Enter'].includes(e.key)) { e.preventDefault(); this.closeModal(); } });
     $('sheet').classList.add('wide');
     $('ch-close').onclick = () => this.closeModal();
+    this.loreTabs?.(); // the Lore of Ruin tab (src/ui-lore.js)
   }
 
   showHelp(back) {
@@ -1425,3 +1428,5 @@ installChronicleUi(UI);
 installSoundUi(UI);
 // Umbral ground, chasms and the knock in the side panel (src/ui-umbral.js).
 installUmbralUi(UI);
+// The Lore of Ruin tab, its toast, the lore unlock count and tell tooltips (src/ui-lore.js).
+installLoreUi(UI);

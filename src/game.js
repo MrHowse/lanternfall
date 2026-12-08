@@ -19,6 +19,8 @@ import { SHOPS, START_GOLD, TOWN_NAME } from './data/shops.js';
 import PACKS from './packs/index.js';
 import { districtMethods } from './districts.js';
 import { photicMethods } from './photic.js';
+import { tellMethods } from './tells.js';
+import { loreMethods } from './lore.js';
 
 export const MAX_DEPTH = 15;
 // 2: characters (attributes, ancestry, calling). 3: the town, kept levels, spendable gold.
@@ -899,6 +901,7 @@ export class Game {
           this.msg(`${this.name(target, true)} splits in two!`, 'warn');
         }
       }
+      if (target.hp > 0) this.staggerCheck?.(target, n); // tells (src/tells.js)
       if (d.phases && target.hp > 0) this.checkPhases(target);
     }
     if (target.hp <= 0) this.die(target, source, kind);
@@ -1030,6 +1033,7 @@ export class Game {
     const seesPlayer = this.noticePlayer(m, st, dd, inLos);
     if (seesPlayer) { delete m.investigate; m.hunting = true; m.target = { x: p.x, y: p.y }; m.lost = 0; }
     else if (m.hunting && ++m.lost > 25) { m.hunting = false; m.target = null; }
+    if (this.tellHold?.(m, { dd, seesPlayer, inLos })) return; // staggered, or a blow being wound up (src/tells.js)
 
     if (m.status.confused && this.confusedBump?.(m)) return; // stumbling into another monster (src/photic.js)
     if (m.status.confused || (d.erratic && rng.chance(d.erratic))) { this.randomStep(m); return; }
@@ -1961,3 +1965,6 @@ import { echoMethods } from './echo.js';
 Object.assign(Game.prototype, umbralMethods, echoMethods);
 // Photic temperaments, habits and grudges (src/photic.js).
 Object.assign(Game.prototype, photicMethods);
+// Tells, stagger and callouts (src/tells.js); the Lore of Ruin (src/lore.js).
+Object.assign(Game.prototype, tellMethods);
+Object.assign(Game.prototype, loreMethods);

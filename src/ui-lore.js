@@ -1,0 +1,190 @@
+// The Lore of Ruin in the UI: a tab on the character sheet (c), a toast when
+// you learn something new, the lore count for unlocks (the Sapper), and the
+// tooltip lines for telegraphed blows. Installed into the UI class with one
+// line at the bottom of src/ui.js.
+import { LORE_SAPPER, LORE_TITLE, LORE_TITLE_TEXT } from './data/lore.js';
+import { withLoreTotal } from './lore.js';
+import { idx, inside } from './mapgen.js';
+
+export const TOAST_MS = 4600;
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const CSS = `
+#sheet .lore-tabs{display:flex;gap:6px;margin:6px 0 12px;border-bottom:1px solid var(--line)}
+#sheet .lore-tabs button{background:none;border:1px solid transparent;border-bottom:none;border-radius:7px 7px 0 0;padding:6px 14px;color:var(--dim);margin-bottom:-1px;min-height:36px}
+#sheet .lore-tabs button[aria-selected="true"]{color:var(--amber);border-color:var(--line);background:var(--panel)}
+#sheet .lore-tabs button:focus-visible{outline:1px solid var(--amber)}
+#sheet .lore-tabs .n{font-size:13px;color:var(--dim);margin-left:6px}
+#sheet .ruin-title{font:400 18px "IM Fell English SC",Georgia,serif;color:var(--teal);margin:-2px 0 4px}
+#sheet .lore{max-height:min(56vh,520px);overflow-y:auto;padding-right:6px}
+#sheet .lore .lead{color:var(--dim);margin:0 0 10px}
+#sheet .lore .hint{border-left:2px solid var(--amber);padding:4px 10px;margin:0 0 12px;color:#e8dcc4;font-style:italic;background:#ffb8600a}
+#sheet .lore ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+#sheet .lore li{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+#sheet .lore li b{color:var(--amber);font-weight:700}
+#sheet .lore li .night{float:right;color:var(--dim);font-size:13px}
+#sheet .lore li p{margin:3px 0 0;color:#d8d0c0;font-size:15px;line-height:1.35}
+#sheet .lore .unknowns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#sheet .lore .unknowns span{font:700 13px var(--glyph);letter-spacing:.18em;color:var(--dim);background:var(--panel2);border:1px dashed var(--line);border-radius:6px;padding:3px 8px;opacity:.7}
+#sheet .lore li.fresh{border-color:var(--amber);box-shadow:0 0 12px #ffb86022}
+#sheet .lore .miles{color:var(--dim);font-size:14px;margin:12px 0 0}
+#lore-toast{position:absolute;left:50%;top:14px;transform:translate(-50%,-8px);z-index:6;pointer-events:none;max-width:min(440px,80%);
+  background:#0d1012f2;border:1px solid var(--amber);border-radius:10px;padding:8px 14px 9px;box-shadow:0 6px 24px #000a,0 0 18px #ffb86026;
+  opacity:0;transition:opacity .35s ease-out,transform .35s ease-out;text-align:center}
+#lore-toast.on{opacity:1;transform:translate(-50%,0)}
+#lore-toast .k{font:700 12px var(--glyph);letter-spacing:.18em;color:var(--amber)}
+#lore-toast b{display:block;font:400 22px "IM Fell English SC",Georgia,serif;color:#f3ead8;margin:1px 0}
+#lore-toast p{margin:0;color:#d8cfbf;font-style:italic;font-size:15px}
+#tip .tellnote{color:#ff9a6a;font-weight:700}
+@media (prefers-reduced-motion: reduce){#lore-toast{transition:none;transform:translate(-50%,0)}}`;
+
+// Identical lines in a row merge into one with a count ('The goblin burns. ×3'),
+// however far apart their turns. Returns new line objects; the log is unchanged.
+export function mergeLog(lines) {
+  const out = [];
+  for (const l of lines) {
+    const last = out[out.length - 1];
+    if (last && last.text === l.text && last.cls === l.cls) { last.n += l.n || 1; last.turn = l.turn; }
+    else out.push({ ...l, n: l.n || 1 });
+  }
+  return out;
+}
+
+function addCss() {
+  if (typeof document === 'undefined' || document.getElementById('lore-css')) return;
+  const st = document.createElement('style');
+  st.id = 'lore-css'; st.textContent = CSS;
+  document.head.appendChild(st);
+}
+
+export function installLoreUi(UI) {
+  const P = UI.prototype;
+
+  // Lifetime totals with the lore count, for unlock checks ({ stat: 'lore', n: 8 }).
+  const totals = P.totals;
+  P.totals = function () { return withLoreTotal(totals.call(this), this.chronicle?.()); };
+
+  // A toast for each new find, looked for among the action's effects before the renderer eats them.
+  const after = P.after;
+  P.after = function (...args) {
+    const finds = (this.game?.fx || []).filter((e) => e.t === 'lore');
+    after.apply(this, args);
+    for (const e of finds) this.loreToast(e);
+  };
+
+  P.loreToast = function (e) {
+    if (typeof document === 'undefined') return;
+    addCss();
+    const stage = document.getElementById('stage');
+    if (!stage) return;
+    (this.loreQueue ||= []).push(e);
+    if (this.loreToastBusy) return;
+    const next = () => {
+      const item = this.loreQueue.shift();
+      document.getElementById('lore-toast')?.remove();
+      if (!item) { this.loreToastBusy = false; return; }
+      this.loreToastBusy = true;
+      const el = document.createElement('div');
+      el.id = 'lore-toast';
+      el.setAttribute('role', 'status');
+      el.innerHTML = `<div class="k">NEW IN THE LORE OF RUIN</div><b>${esc(item.name)}</b><p>${esc(item.text)}</p>`;
+      stage.appendChild(el);
+      requestAnimationFrame(() => el.classList.add('on'));
+      setTimeout(() => { el.classList.remove('on'); setTimeout(next, 380); }, TOAST_MS);
+    };
+    next();
+  };
+
+  // ---------- the sheet ----------
+  // What the Lore tab needs: every entry with the night it was found (or 'now').
+  P.loreState = function () {
+    const g = this.game?.s ? this.game : null;
+    const chron = g?.s.chron || this.chronicle?.() || { lore: {} };
+    const list = g ? g.loreList() : [];
+    const found = {};
+    for (const [id, night] of Object.entries(chron.lore || {})) found[id] = { night };
+    for (const [id, turn] of Object.entries(g?.s.loreFound || {})) if (!found[id]) found[id] = { now: true, turn };
+    // The latest find: this descent's last, else the one from the latest night.
+    let latest = null;
+    for (const [id, f] of Object.entries(found)) {
+      const rank = f.now ? 1e9 + (f.turn || 0) : f.night;
+      if (!latest || rank >= latest.rank) latest = { id, rank };
+    }
+    return { list, found, latest: latest && list.find((e) => e.id === latest.id), count: Object.keys(found).length };
+  };
+
+  P.loreHtml = function () {
+    const { list, found, latest, count } = this.loreState();
+    const items = list.filter((e) => found[e.id]).map((e) => {
+      const f = found[e.id];
+      const when = f.now ? 'tonight' : `night ${f.night}`;
+      return `<li class="${f.now ? 'fresh' : ''}"><span class="night">${esc(when)}</span><b>${esc(e.name)}</b><p>${esc(e.text)}</p></li>`;
+    }).join('');
+    const unknown = list.filter((e) => !found[e.id]).length;
+    const chips = unknown ? `<div class="unknowns" aria-label="${unknown} still to learn">${'<span>???</span>'.repeat(unknown)}</div>` : '';
+    const hint = latest && unknown ? `<p class="hint">${esc(latest.hint)}</p>` : '';
+    const miles = count < LORE_SAPPER ? `At ${LORE_SAPPER}, the Sapper will remember you. At ${LORE_TITLE}, a title.`
+      : count < LORE_TITLE ? `The Sapper is yours to choose. At ${LORE_TITLE}, a title.` : `You are a ${LORE_TITLE_TEXT}.`;
+    return `<div class="lore">
+      <p class="lead">${count ? `${count} of ${list.length} found. What the city has taught you, one way or another.` : 'Nothing yet. The city teaches by example, mostly painful ones.'}</p>
+      ${hint}${items ? `<ol>${items}</ol>` : ''}${chips}<p class="miles">${esc(miles)}</p></div>`;
+  };
+
+  // Called by showCharacter once the sheet is open: adds the tabs and the title line.
+  P.loreTabs = function (tab = 'char') {
+    if (typeof document === 'undefined' || !this.game?.s) return;
+    addCss();
+    const sheet = document.getElementById('sheet');
+    const h2 = sheet?.querySelector('h2'), cols = sheet?.querySelector('.cols');
+    if (!h2 || !cols) return;
+    const { list, count } = this.loreState();
+    const title = this.game.loreTitle?.();
+    const kin = h2.nextElementSibling;
+    if (title && kin) kin.insertAdjacentHTML('beforebegin', `<p class="ruin-title">${esc(title)}</p>`);
+    const bar = document.createElement('div');
+    bar.className = 'lore-tabs'; bar.setAttribute('role', 'tablist');
+    bar.innerHTML = `<button role="tab" data-tab="char">Character</button><button role="tab" data-tab="lore">Lore of Ruin<span class="n">${count}/${list.length}</span></button>`;
+    (sheet.querySelector('.ruin-title') || h2).after(bar);
+    const pane = document.createElement('div');
+    pane.className = 'lore-pane'; pane.setAttribute('role', 'tabpanel');
+    pane.innerHTML = this.loreHtml();
+    cols.after(pane);
+    const kinLine = bar.nextElementSibling !== cols ? bar.nextElementSibling : null;
+    const show = (t) => {
+      this.sheetTab = t;
+      cols.style.display = t === 'char' ? '' : 'none';
+      if (kinLine) kinLine.style.display = t === 'char' ? '' : 'none';
+      pane.style.display = t === 'lore' ? '' : 'none';
+      for (const b of bar.querySelectorAll('button')) b.setAttribute('aria-selected', String(b.dataset.tab === t));
+    };
+    for (const b of bar.querySelectorAll('button')) b.onclick = () => show(b.dataset.tab);
+    // Left and right arrows (or Tab-free: 'r' for the Lore of Ruin) switch tabs.
+    const prev = this.modalKey;
+    this.modalKey = (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); show(this.sheetTab === 'lore' ? 'char' : 'lore'); return; }
+      if (e.key === 'r') { e.preventDefault(); show('lore'); return; }
+      return prev?.(e);
+    };
+    show(tab || this.sheetTab || 'char');
+  };
+
+  // ---------- the tooltip ----------
+  // Extra lines for the cell under the pointer: a monster's wind-up, or a cell about to be hit.
+  P.tellTip = function (c) {
+    const g = this.game;
+    if (!g?.activeTells || !inside(g.level, c.x, c.y)) return '';
+    addCss();
+    const m = g.monsterAt(c.x, c.y);
+    const out = [];
+    if (m && g.canSee(m) && m.tell) { const t = g.tellPreview(m); if (t) out.push(t); }
+    const i = idx(g.level, c.x, c.y);
+    for (const t of g.activeTells()) {
+      if (t.m === m || !t.cells.some(([x, y]) => idx(g.level, x, y) === i)) continue;
+      const left = t.due - g.s.turn;
+      const when = left <= 1 ? 'next turn' : `in ${left} turns`, what = t.tell.name.toLowerCase();
+      out.push(g.canSee(t.m) ? `${g.name(t.m, true)}’s ${what} lands here ${when}.` : `The ${what} you saw coming lands here ${when}.`);
+    }
+    return out.map((s) => `<p class="tellnote">${esc(s)}</p>`).join('');
+  };
+}
