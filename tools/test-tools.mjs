@@ -131,6 +131,21 @@ test('the cached chase map matches a fresh one, and notices changed tiles', () =
     assert.deepEqual(Array.from(g.playerMap), Array.from(fresh()));
   }
 });
+test('with a walking filter in play (canals), the chase map still matches a fresh one', () => {
+  const reg = makeRegistry(true);
+  let checked = 0;
+  for (let k = 0; k < 6 && checked < 2; k++) {
+    const g = new Game(reg); g.newRun(`perf-canal-${k}`, botBuild(reg, `perf-canal-${k}`, {}));
+    g.enterLevel(7);
+    if (!g.level.canals) continue;
+    for (const avoid of [false, true]) {
+      g.avoidWater = avoid; g.afterMove();
+      assert.deepEqual(Array.from(g.playerMap), Array.from(distanceMap(g.level, g.player.x, g.player.y, g.passable())));
+    }
+    checked++;
+  }
+  assert.ok(checked > 0, 'found a canal level');
+});
 test('a splash spares townsfolk', () => {
   const reg = makeRegistry(true);
   const g = new Game(reg); g.newRun('folk-1', botBuild(reg, 'folk-1', {}));

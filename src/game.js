@@ -670,8 +670,13 @@ export class Game {
       for (let i = 0; i < n; i++) if (c.tiles[i] !== tiles[i]) { same = false; break; }
       if (same) return c.map;
     }
-    const map = distanceMap(lv, x, y, passable);
-    if (passable) { this._pmCache = null; return map; }
+    if (passable) {
+      // Each wall is asked once, not once per neighbour (filters are not cheap).
+      const memo = new Uint8Array(n), ask = passable;
+      this._pmCache = null;
+      return distanceMap(lv, x, y, (t, j) => (memo[j] ? memo[j] === 1 : (memo[j] = ask(t, j) ? 1 : 2) === 1));
+    }
+    const map = distanceMap(lv, x, y, null);
     const copy = c && c.tiles.length === n ? c.tiles : new Int32Array(n);
     for (let i = 0; i < n; i++) copy[i] = tiles[i];
     this._pmCache = { lv, x, y, tiles: copy, map };
