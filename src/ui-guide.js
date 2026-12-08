@@ -12,7 +12,7 @@
 import { pickHint, showHint } from './hints.js';
 import {
   HINT_TOAST_MS, GUIDE_LINES, GUIDE_SPEAKER, GUIDE_WALK_TURNS, GUIDE_LINE_GAP, GUIDE_NEAR, GUIDE_FAR,
-  GUIDE_MAX_DEPTH, OBJECTIVES, GUIDE_DONE, FIRST_BUILD, CHOOSE_WHY,
+  GUIDE_MAX_DEPTH, OBJECTIVES, GUIDE_DONE, FIRST_BUILD, CHOOSE_WHY, GUIDE_TOWN_ONLY, GUIDE_CALL_DOWN, GUIDE_FAR_ABOVE,
 } from './data/hints.js';
 import { attrEffects, ATTRS, ATTR_NAMES, MAX_DEPTH, xpNeed } from './game.js';
 import { T } from './tiles.js';
@@ -137,6 +137,9 @@ export function installGuideUi(UI) {
   };
   const boot = P.boot;
   P.boot = function (...a) { this.applyFontSize(); return boot.apply(this, a); };
+  // Sound and motion's Reduce motion toggle: keep the guide's class in step at once.
+  const applyMotion = P.applyMotion;
+  P.applyMotion = function (...a) { const r = applyMotion?.apply(this, a); this.applyFontSize(); return r; };
   P.saveMeta = function () { this.persist ? this.persist('lanternfall.meta.v1', this.meta) : null; };
   P.guideOff = function () { return !!this.chronicle?.().hints?.guideOff; };
   P.setGuideOff = function (off) {
@@ -144,6 +147,18 @@ export function installGuideUi(UI) {
     c.hints ||= {};
     if (off) c.hints.guideOff = true; else delete c.hints.guideOff;
     this.storeChronicle?.();
+  };
+
+  // 'Show every hint again': forget them in the Chronicle and in the run under way.
+  P.resetHints = function () {
+    const c = this.chronicle?.(); if (!c) return;
+    c.hints = c.hints?.guideOff ? { guideOff: true } : {};
+    this.storeChronicle?.();
+    const s = this.game?.s;
+    if (s?.chron) s.chron.hints = { ...c.hints };
+    if (s?.hints) s.hints = { seen: {}, last: null };
+    // Hints already noted for the Chronicle this run would come back as seen when it ends.
+    if (Array.isArray(s?.chronOut)) s.chronOut = s.chronOut.filter((e) => e?.t !== 'hint');
   };
 
   // Text and hints: text size, hints on or off, the guide, and a link to Sound and motion.
@@ -166,14 +181,7 @@ export function installGuideUi(UI) {
       for (const b of document.querySelectorAll('#sheet [data-fs]')) b.onclick = () => { this.meta.fontSize = b.dataset.fs; this.saveMeta(); this.applyFontSize(); draw(); $('sheet').querySelector(`[data-fs="${b.dataset.fs}"]`)?.focus(); };
       $('rd-hints').onclick = () => { this.meta.hintsOff = !this.meta.hintsOff; this.saveMeta(); draw(); $('rd-hints').focus(); };
       $('rd-guide').onclick = () => { this.setGuideOff(!this.guideOff()); draw(); $('rd-guide').focus(); };
-      $('rd-reset').onclick = () => {
-        const c = this.chronicle(), off = c.hints?.guideOff;
-        c.hints = off ? { guideOff: true } : {};
-        this.storeChronicle();
-        if (this.game?.s?.chron) this.game.s.chron.hints = { ...c.hints };
-        if (this.game?.s?.hints) this.game.s.hints = { seen: {}, last: null };
-        draw(); $('rd-done').focus();
-      };
+      $('rd-reset').onclick = () => { this.resetHints(); draw(); $('rd-done').focus(); };
       $('rd-done').onclick = done;
       if ($('rd-sound')) $('rd-sound').onclick = () => this.showSound(() => this.showReading(back));
     };
@@ -253,7 +261,8 @@ export function installGuideUi(UI) {
     if (g?.s && !g.s.over && g.level) {
       const fx = (g.fx || []).slice();
       if (g.s.guide) this.guideStep(fx);
-      if (!this.meta?.hintsOff) {
+      // Not in the same turn as the lamplighter speaks: one voice at a time.
+      if (!this.meta?.hintsOff && this.guideSpoke !== g.s.turn) {
         hint = pickHint(g, fx, { chron: this.chronicle?.() });
         if (hint) {
           showHint(g, hint);
@@ -265,7 +274,11 @@ export function installGuideUi(UI) {
     }
     const r = after.apply(this, a);
     if (g?.s) this.renderGuide();
-    if (hint) this.hintToast(hint);
+    // A modal open now (or just opened: the shop, the Wick Ledger, a perk) would
+    // hide the toast, so it waits until the modal closes.
+    if (hint) this.heldHint = hint;
+    if (this.heldHint && !this.modalKey && !(g?.s?.over)) { const h = this.heldHint; this.heldHint = null; this.hintToast(h); }
+    if (g?.s?.over) this.heldHint = null;
     return r;
   };
 
@@ -355,12 +368,18 @@ export function installGuideUi(UI) {
       g.msg(`${prefix || `${GUIDE_SPEAKER}:`} “${GUIDE_LINES[i]}”`, 'guide');
       L.said = i + 1; L.at = s.turn;
       this.guideSaid = GUIDE_LINES[i];
+      this.guideSpoke = s.turn;
     };
     const m = L.id != null ? s.monsters.find((q) => q.id === L.id && q.hp > 0) : null;
     if (s.depth !== 0) {
-      // You left before it was done: the rest is called after you.
-      const from = L.said;
-      for (let i = from; i < GUIDE_LINES.length; i++) say(i, i === from ? `${GUIDE_SPEAKER} calls down the stairs after you:` : `${GUIDE_SPEAKER}:`);
+      // You left before it was done. Town advice is dropped; what still matters
+      // below follows you one line at a time: one called down the stairs, the
+      // next a little later from far above.
+      let next = L.said;
+      while (next < GUIDE_LINES.length && GUIDE_TOWN_ONLY.includes(next)) next++;
+      if (next >= GUIDE_LINES.length) { L.said = GUIDE_LINES.length; return; }
+      if (L.away == null) { L.away = s.turn; say(next, GUIDE_CALL_DOWN); }
+      else if (s.turn - (L.at ?? L.away) >= GUIDE_LINE_GAP) say(next, GUIDE_FAR_ABOVE);
       return;
     }
     const lm = m || this.findLamplighter();

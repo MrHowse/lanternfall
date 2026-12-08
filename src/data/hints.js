@@ -62,7 +62,7 @@ export const HINTS = [
   { id: 'tell', when: (g, e) => e?.t === 'tell',
     text: 'That hatching is where the blow will land. Step out of it.' },
   { id: 'hp-half', when: (g, e) => tick(e) && below(g) && P(g).hp > 0 && P(g).hp < P(g).maxHp / 2,
-    text: 'Potions of healing are red until you know them otherwise. Rest (r) when nothing is near.', key: 'r' },
+    text: 'Below half. Drink a potion of healing from your pack, or rest (r) when nothing is near.', key: 'r' },
   { id: 'oil-out', when: (g, e) => tick(e) && below(g) && P(g).oil <= 0,
     text: 'Your lantern is dry. You can still see a step or two. Find oil, or turn back for Emberwell.' },
   { id: 'oil-low', when: (g, e) => tick(e) && below(g) && P(g).oil > 0 && P(g).oil < LOW_OIL,
@@ -153,6 +153,11 @@ export const GUIDE_LINES = [
   'And if you see a bridge that isn’t there, don’t light it.',
 ];
 export const GUIDE_SPEAKER = 'The lamplighter';
+// Lines that only make sense in town: not called down the stairs after you.
+export const GUIDE_TOWN_ONLY = [1];
+// If you leave before it is done, what the lamplighter calls after you, and how a later line reaches you.
+export const GUIDE_CALL_DOWN = 'The lamplighter calls down the stairs after you:';
+export const GUIDE_FAR_ABOVE = 'From somewhere far above, the lamplighter:';
 export const GUIDE_WALK_TURNS = 14; // at most this many turns walking over before the first line
 export const GUIDE_LINE_GAP = 8; // turns between lines
 export const GUIDE_NEAR = 2; // how close the lamplighter comes before speaking

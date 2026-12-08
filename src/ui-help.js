@@ -65,8 +65,12 @@ export function keyRows(keymap, extra = {}) {
   return rows;
 }
 
+// Landmarks are another chunk's feature: mention them only once they exist (their
+// prop tiles are in T, or the registry carries landmark data).
+export const hasLandmarks = (ctx = {}) => T.BARREL != null || Object.keys(ctx.reg?.landmarks || {}).length > 0;
+
 // ---------- the tabs ----------
-// ctx: { keymap, keyHelp } (the UI supplies them; tests pass their own).
+// ctx: { keymap, keyHelp, reg } (the UI supplies them; tests pass their own).
 export const HELP_TABS = [
   {
     id: 'basics', name: 'Basics',
@@ -101,11 +105,12 @@ export const HELP_TABS = [
   },
   {
     id: 'city', name: 'The City',
-    html: () => `
+    html: (ctx = {}) => `
       <p>The fifteen depths are one sunken city, in the same order every time. Only the street names change.</p>
       <dl class="help-districts">${DISTRICTS.map((d) => `<dt>${esc(d.name)} <small>${d.depths[0] === d.depths[1] ? `depth ${d.depths[0]}` : `depths ${d.depths[0]}-${d.depths[1]}`}</small></dt><dd>${esc(d.lore || '')}</dd>`).join('')}</dl>
       <p><b>Umbral ground</b> exists only in the dark: bridges over chasms, arches through rock, shadow stairs. Shutter the lantern and it holds you. Let light touch it and it forgets itself, with you on it.</p>
-      <p><b>Canals</b> can be swum, slowly. <b>Glass</b> lets light through, but not you.${T.LAMP_DEAD != null ? ' <b>Dead city lamps</b> can be fed oil, and then they light that street for good.' : ''}</p>`,
+      <p><b>Canals</b> can be swum, slowly. <b>Glass</b> lets light through, but not you.${T.LAMP_DEAD != null ? ' <b>Dead city lamps</b> can be fed oil, and then they light that street for good.' : ''}</p>
+      ${hasLandmarks(ctx) ? '<p><b>Landmarks.</b> Each district keeps a few set pieces of the old city, drawn as they stood. You find at most one on a level. Hover over one to learn what it was, and walk into its odd parts to see what they still do.</p>' : ''}`,
   },
   {
     id: 'fighting', name: 'Fighting',
@@ -116,7 +121,6 @@ export const HELP_TABS = [
         <li><b>Tells.</b> Heavy blows are wound up in plain sight. A countdown sits over the monster and the tiles it will hit are hatched in its colour. Step out of them.</li>
         <li><b>Stagger.</b> Hit a monster for a fifth of its health (${Math.round(STAGGER_FRAC * 100)}%) while it winds up and it loses the blow and its next turn.</li>
         <li><b>Fire</b> keeps burning for a few turns after it catches. Water puts flames out, yours included.</li>
-        <li><b>Lightning</b> loves standing water, and everyone standing in it.</li>
         <li><b>Throwing:</b> ${k('t')}. A potion that would hurt you is a fine thing to throw at someone else.</li>
         <li><b>Shooting:</b> wield a sling, bow or crossbow and press ${k('v')}. Some shots can be picked up again.</li>
         <li><b>Running away</b> is allowed. Hunters give up if they lose you for long enough.</li>
@@ -182,7 +186,7 @@ export function installHelpUi(UI, keymap) {
   // back: what Esc and the close button do (the title screen, when opened from there).
   P.showHelp = function showHelp(back, tab = this.helpTab || 'basics') {
     const done = () => (back ? back() : this.closeModal());
-    const ctx = { keymap, keyHelp: UI.keyHelp };
+    const ctx = { keymap, keyHelp: UI.keyHelp, reg: this.reg };
     let cur = HELP_TABS.findIndex((t) => t.id === tab);
     if (cur < 0) cur = 0;
     this.openModal(`

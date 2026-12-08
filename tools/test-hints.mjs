@@ -5,13 +5,27 @@
 // Run with: node tools/test-hints.mjs
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
-import { HINTS, HINT_GAP, GUIDE_LINES, OBJECTIVES, CHOOSE_WHY, GUIDE_DONE, FIRST_BUILD } from '../src/data/hints.js';
+import { HINTS, HINT_GAP, GUIDE_LINES, OBJECTIVES, CHOOSE_WHY, GUIDE_DONE, FIRST_BUILD, GUIDE_TOWN_ONLY, GUIDE_CALL_DOWN, GUIDE_FAR_ABOVE, GUIDE_LINE_GAP } from '../src/data/hints.js';
 import { pickHint, showHint, hintSeen, hintList } from '../src/hints.js';
-import { HELP_TABS, KEY_TEXT, keyRows, tabText } from '../src/ui-help.js';
-import { personalBests, attrLine } from '../src/ui-guide.js';
-import { KEYMAP } from '../src/ui.js';
+import { HELP_TABS, KEY_TEXT, keyRows, tabText, hasLandmarks } from '../src/ui-help.js';
+import { personalBests, attrLine, installGuideUi } from '../src/ui-guide.js';
+import { readFileSync } from 'node:fs';
 import { emptyChronicle, advanceChronicle } from '../src/chronicle.js';
 import { makeRegistry } from './sim.mjs';
+
+// The keymap lives in src/ui.js. If some UI module ever stops loading in Node
+// (one that touches the DOM at load time), read the keymap from the source
+// instead, so this file still tests what it owns. The warning names the cause.
+async function loadKeymap() {
+  try { return (await import('../src/ui.js')).KEYMAP; }
+  catch (e) {
+    console.log(`warn src/ui.js does not load in Node (${e.message.split('\n')[0]}); reading KEYMAP from its source`);
+    const src = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+    const lines = src.split('\n').filter((l) => /^(const KEYMAP = \{|Object\.assign\(KEYMAP, \{)/.test(l));
+    return new Function(`${lines.join('\n')}\nreturn KEYMAP;`)();
+  }
+}
+const KEYMAP = await loadKeymap();
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -24,7 +38,7 @@ const run = (seed = 'hints', chronicle = emptyChronicle(), depth = 1) => { const
 const EVENTS = [{ t: 'tick' }, { t: 'tell', cells: [] }, { t: 'spot', x: 1, y: 1 }, { t: 'callout', text: 'STAGGERED' }, { t: 'relic' }, { t: 'bump', id: 0 }, {}, null];
 // Everything a player reads from this chunk.
 const playerTexts = () => [
-  ...HINTS.map((h) => h.text), ...GUIDE_LINES, ...OBJECTIVES.map((o) => o.text), GUIDE_DONE, ...Object.values(CHOOSE_WHY),
+  ...HINTS.map((h) => h.text), ...GUIDE_LINES, GUIDE_CALL_DOWN, GUIDE_FAR_ABOVE, ...OBJECTIVES.map((o) => o.text), GUIDE_DONE, ...Object.values(CHOOSE_WHY),
   ...Object.values(KEY_TEXT), ...HELP_TABS.map((t) => tabText(t, { keymap: KEYMAP })), ...HELP_TABS.map((t) => t.name),
 ];
 
@@ -197,6 +211,93 @@ test('attribute tooltips give the numbers', () => {
   assert.match(attrLine('agility', 13), /\+6 accuracy, \+6 dodge/);
   assert.match(attrLine('wits', 14), /12% less oil burnt/);
   assert.match(attrLine('grit', 8), /−4 health/);
+});
+
+// A bare UI with only the guide installed, round a real game (no DOM in Node).
+function guideUi(g, { modalOn } = {}) {
+  class FakeUI {}
+  FakeUI.prototype.after = function () { if (modalOn?.(this.game)) this.modalKey = () => {}; };
+  installGuideUi(FakeUI);
+  const ui = new FakeUI();
+  ui.game = g; ui.meta = {}; ui.toasts = [];
+  ui.chron = emptyChronicle();
+  ui.chronicle = () => ui.chron; ui.storeChronicle = () => {};
+  ui.hintToast = (h) => ui.toasts.push(h.id);
+  return ui;
+}
+
+test('a hint that comes with a modal waits for the modal to close', () => {
+  const g = run('modalhint', emptyChronicle(), 0);
+  const ui = guideUi(g, { modalOn: (gg) => !!gg.s.shop });
+  const shop = Object.keys(g.reg.shop || {}).find((id) => !g.shopDef?.(id)?.board && !g.shopDef?.(id)?.stash);
+  assert.ok(shop, 'a shop to stand in');
+  g.s.shop = shop;
+  ui.after();
+  assert.equal(g.s.hints.seen.shop != null, true, 'the shop hint was picked');
+  assert.deepEqual(ui.toasts, [], 'no toast under the open shop');
+  assert.equal(ui.heldHint?.id, 'shop');
+  g.s.shop = null; ui.modalKey = null; // the shop closes; closeModal calls after()
+  ui.after();
+  assert.deepEqual(ui.toasts, ['shop'], 'the toast shows once the shop is closed');
+  assert.equal(ui.heldHint, null);
+});
+
+test('the half-health hint does not promise a potion colour', () => {
+  const h = HINTS.find((x) => x.id === 'hp-half');
+  assert.ok(!/\b(red|crimson|amber|violet|colour)\b/i.test(h.text), h.text);
+  assert.match(h.text, /potion of healing/);
+});
+
+test('help says nothing about lightning, and landmarks only once they exist', () => {
+  const fight = tabText(HELP_TABS.find((t) => t.id === 'fighting'), {});
+  assert.ok(!/lightning|conduct/i.test(fight), 'no lightning-and-water line without that system');
+  const city = HELP_TABS.find((t) => t.id === 'city');
+  assert.equal(/Landmarks\./.test(tabText(city, {})), hasLandmarks({}), 'no landmarks line unless they exist');
+  assert.ok(/Landmarks\./.test(tabText(city, { reg: { landmarks: { belfry: {} } } })), 'a landmarks line once the registry has some');
+});
+
+test('"Show every hint again" mid-run is not undone when the run ends', () => {
+  const g = run('resethint');
+  const ui = guideUi(g);
+  showHint(g, HINTS.find((h) => h.id === 'unknown-potion'));
+  ui.chron.hints = { 'unknown-potion': true, guideOff: true };
+  ui.resetHints();
+  assert.deepEqual(ui.chron.hints, { guideOff: true }, 'the guide setting survives the reset');
+  assert.ok(!g.s.chronOut.some((e) => e.t === 'hint'), 'no hint notes left for the end of the run');
+  const { chron } = advanceChronicle(ui.chron, { deepest: 1, turn: g.s.turn }, g.s.chronOut);
+  assert.ok(!chron.hints['unknown-potion'], 'it does not come back as seen');
+});
+
+test('leaving town early: the lamplighter calls down one line, not the town advice', () => {
+  const g = run('leaveearly');
+  const ui = guideUi(g);
+  g.s.guide = { obj: {}, lamp: { id: null, said: 0, at: null, start: 0 }, hidden: false, done: null };
+  const guideLines = () => g.s.log.filter((l) => l.cls === 'guide').map((l) => l.text);
+  ui.lamplighter();
+  assert.equal(guideLines().length, 1, 'one line on arrival');
+  assert.ok(guideLines()[0].startsWith(GUIDE_CALL_DOWN) && guideLines()[0].includes(GUIDE_LINES[0]));
+  g.s.turn += 1; ui.lamplighter();
+  assert.equal(guideLines().length, 1, 'nothing more for a while');
+  g.s.turn += GUIDE_LINE_GAP; ui.lamplighter();
+  const all = guideLines();
+  assert.equal(all.length, 2);
+  for (const i of GUIDE_TOWN_ONLY) assert.ok(!all.some((t) => t.includes(GUIDE_LINES[i])), 'town-only advice is dropped');
+  assert.ok(all[1].startsWith(GUIDE_FAR_ABOVE) && all[1].includes(GUIDE_LINES[GUIDE_LINES.length - 1]));
+  g.s.turn += 50; ui.lamplighter();
+  assert.equal(guideLines().length, 2, 'and then it is done');
+  assert.equal(g.s.guide.lamp.said, GUIDE_LINES.length);
+});
+
+test('no hint in the turn the lamplighter speaks', () => {
+  const g = run('onevoice');
+  const ui = guideUi(g);
+  g.s.guide = { obj: {}, lamp: { id: null, said: 0, at: null, start: 0 }, hidden: false, done: null };
+  g.player.hp = 1; // the half-health hint would fire
+  ui.after();
+  assert.ok(g.s.log.some((l) => l.cls === 'guide'));
+  assert.ok(!g.s.log.some((l) => l.cls === 'hint'), 'the hint waits');
+  g.s.turn += 1; ui.after();
+  assert.ok(g.s.log.some((l) => l.cls === 'hint'), 'and comes a turn later');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
