@@ -480,6 +480,100 @@ api.addTheme({
 });
 ```
 
+## Districts
+
+The fifteen depths are one sunken city, split into districts in a fixed order:
+the Cellarways (1-2), the Chandlers' Ward (3-5), Bellwater (6-8), the Wickworks
+(9-10), the Glass Nave (11-12), Rootward (13-14) and the Warden's Hall (15). Every
+run walks the same city, but each depth gets a street name from the run's seed
+("Lower Brineway"), so a seed always has the same streets. The first time you set
+foot on a depth, a card shows the district, the street and the depth; on the top
+depth of each district the log adds a line of lore.
+
+All of it is plain data in `DISTRICTS` in `src/data/districts.js`:
+
+| Field | What it does |
+|---|---|
+| `id`, `name` | The district's id and the name on its card. |
+| `depths: [lo, hi]` | Which depths belong to it. Between them the districts must cover 1 to 15 with no gaps. |
+| `ambience` | The key of its background sound. |
+| `palette` | `{ floor, wall, tint, moss }`. Floor and wall colours are mixed half and half into the map's own, so a door still looks like a door. `tint` washes the whole screen (keep its alpha low, about 0.1). `moss` (optional) recolours moss light. |
+| `gen` | The id of a level generator (see below), or `null` for rooms and corridors. |
+| `cavesChance` | When there is no generator, the chance a level is natural caves. |
+| `ecology` | `{ monsterId: multiplier }`. Multiplies how often a monster turns up here. It only works inside the monster's own `depth` range. |
+| `conditions` | Theme ids. When a level rolls a theme (about a third of levels from depth 2), it is one of these. |
+| `lore` | The line on the card and in the log. |
+| `names` | `{ words, places }`: the street-name tables. Leave it out and set `fixedName` for a place with one name. |
+| `cardTitle` | Optional. The small-caps line on the arrival card, instead of the district's name in capitals. The Warden's Hall uses it so the card doesn't say its name twice. |
+
+### Street names
+
+A name is a word and a place from the district's tables, sometimes with Upper,
+Lower, Old, Far or Near in front. A short word and a place like `way` or `gate`
+run together ("Brineway"); others stay apart ("Tallow Yard"). Two depths in one
+district never share a name in a run. To give a district more streets, add words:
+
+```js
+// mods/more-streets.js
+import { DISTRICTS } from '../src/data/districts.js';
+const bell = DISTRICTS.find((d) => d.id === 'bellwater');
+bell.names.words.push('Weir', 'Sluice');
+bell.names.places.push('cut');
+export default { name: 'More streets', setup() {} };
+```
+
+In game code, `game.placeName(depth)` gives "Lower Brineway (depth 7)",
+`game.depthName(depth)` just the name, and `game.district()` the current district
+(or `null` in town). Use these for any text that names a depth.
+
+### Level generators
+
+A generator builds the map for a district. Register one with
+`api.addGenerator(id, fn)` and point a district's `gen` at that id. The game calls
+`fn(rng, depth, ctx)` and expects a level back (or `null` to say "not this time").
+
+`ctx` has:
+
+- `ctx.blank(depth, kind)`: an empty level, all rock. `kind` is any word you like,
+  except two the game reserves: `'caves'` gets no special rooms and no theme
+  decoration, and `'hall'` (the Warden's hall) gets no traps either. Use your own
+  word, such as `'longhall'`.
+- `ctx.connected(lv)`: true if every walkable tile can be reached from `lv.start`.
+- `ctx.distanceMap(lv, x, y)`: walking distances from a tile (-1 = unreachable).
+- `ctx.roomsLevel(rng, depth)`, `ctx.cavesLevel(rng, depth)`: the usual generators, to build on.
+- `ctx.helpers(lv)`: the same helpers special rooms get (`get`, `set`, `lit`, ...).
+- `ctx.district`, `ctx.theme`: the district, and the theme rolled for this level (or `null`).
+
+Your level must set `lv.start` (where you arrive; it becomes the stairs up) and
+`lv.rooms` (a list of `{ x, y, w, h, cx, cy }`, used for special rooms; the first
+one is the start room). The game adds the stairs down at the far end, special
+rooms and traps. If your generator throws, returns `null` or leaves part of the
+map cut off, the game quietly uses rooms and corridors instead, so you cannot
+break a level.
+
+A minimal generator: one long hall.
+
+```js
+// mods/long-hall.js
+export default {
+  name: 'Long hall',
+  setup(api) {
+    api.addGenerator('cellarways', (rng, depth, ctx) => {
+      const lv = ctx.blank(depth, 'longhall');
+      const r = { x: 4, y: 15, w: 64, h: 9 };
+      for (let y = r.y; y < r.y + r.h; y++)
+        for (let x = r.x; x < r.x + r.w; x++) lv.tiles[y * lv.w + x] = api.T.FLOOR;
+      lv.rooms = [{ ...r, cx: 36, cy: 19 }];
+      lv.start = { x: 6, y: 19 };
+      return lv;
+    });
+  },
+};
+```
+
+That replaces the Cellarways' own generator (`src/gen/cellarways.js`, a grid of
+vaulted cellars joined by low arches), which is a good longer example to read.
+
 ## Traps
 
 Levels from depth 2 hide a few traps on open floor: pressure plates (darts),

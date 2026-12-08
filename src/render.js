@@ -4,6 +4,7 @@
 import { T, TILE } from './tiles.js';
 import { idx, inside } from './mapgen.js';
 import { LANTERN_GLYPH, LANTERN_COLOUR } from './lantern.js';
+import { districtLook, districtMoss, districtTint } from './districts.js';
 
 const GLYPH_FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
 const WARM = [1.0, 0.8, 0.55];
@@ -11,7 +12,7 @@ const COOL = [0.45, 0.95, 0.85];
 const MEMORY = [0.32, 0.36, 0.5];
 // Lamplight in town: warm where the dungeon's moss is cool.
 const LAMPLIGHT = [1.0, 0.8, 0.56];
-const litColour = (lv) => (lv.warm ? LAMPLIGHT : COOL);
+const litColour = (lv) => (lv.warm ? LAMPLIGHT : districtMoss(lv) || COOL);
 const litStrength = (lv) => (lv.warm ? 0.98 : 0.62);
 
 const hexRgb = (h) => {
@@ -59,6 +60,8 @@ const LOOK = {
 const BADGE = { asleep: ['z', 'rgba(190,210,255,.9)'], investigating: ['?', '#ffc24d'], hunting: ['!', '#ff5a4a'] };
 const TRAP_KIND = Object.fromEntries(Object.entries(TILE).filter(([, v]) => v.trap).map(([k, v]) => [k, v.trap]));
 const TRAP_FX = { dart: '#ff8a5a', alarm: '#e8d27a', gas: '#b48cff', collapse: '#c9a27a' };
+// Tiles with no look here (added by packs and mods) use their TILE glyph and colour.
+for (const k in TILE) if (!LOOK[k] && TILE[k].glyph) LOOK[k] = { bg: TILE[k].bg || '#24201c', fg: TILE[k].colour || '#b0a898', g: [TILE[k].glyph], bold: !!TILE[k].bold };
 for (const k in LOOK) { LOOK[k].bgc = hexRgb(LOOK[k].bg); LOOK[k].fgc = hexRgb(LOOK[k].fg); }
 
 export class Renderer {
@@ -458,6 +461,8 @@ export class Renderer {
 
     // Vignette (and a pulsing red edge when badly hurt). Full-screen gradients
     // are slow to fill on some machines, so each is drawn once per canvas size.
+    // The district's wash over everything.
+    const tint = districtTint(lv); if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, this.W, this.H); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // (Softer in town: it is the last lit place.)
     if (lv.warm) ctx.globalAlpha = 0.45;
@@ -493,7 +498,7 @@ export class Renderer {
   drawCell(ctx, g, lv, x, y, px, py, cs, L, now, fontN, fontB, glows) {
     const i = idx(lv, x, y);
     const t = lv.tiles[i];
-    const look = LOOK[t];
+    const look = districtLook(lv, t, LOOK[t]);
     const l = L || MEMORY;
     const n = hash(x, y);
     if (t === T.WALL) {

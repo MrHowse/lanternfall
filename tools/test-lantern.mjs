@@ -234,6 +234,7 @@ test('resting shutters the lantern and puts the same setting back afterwards', (
 test('ambush: double damage on an awake, unsuspecting monster from the dark, not when lit', () => {
   const g = arena('ambush', treg), p = g.player;
   p.bonus.acc = 500; p.bonus.crit = -1;
+  g.hitChance = () => 1; // even acc 500 misses 5% of the time; keep the test off the dice
   g.fixedDmg = 5;
   const m = quietMonster(g, 'rat', p.x + 1, p.y);
   m.hp = m.maxHp = 200;
@@ -318,7 +319,7 @@ test('leaving the level with the lantern down: it stays, you are lanternless, an
   g.enterLevel(2);
   assert.ok(g.s.log.some((l) => /leave your lantern burning behind you/.test(l.text)));
   assert.equal(g.stats().lit, false);
-  assert.equal(g.lanternWhere(), 'on depth 1');
+  assert.equal(g.lanternWhere(), `on ${g.placeName?.(1) ?? 'depth 1'}`);
   assert.equal(g.setLanternHere(), null);
   g.enterLevel(1, { arrive: 'up' });
   assert.ok(g.setLanternHere());
@@ -432,8 +433,8 @@ test('events: hit, miss and moved fire with their arguments', () => {
   g.move(-1, 0);
   assert.ok(got.some((e) => e[0] === 'moved' && e[1] && e[2] === x0 && e[3] === y0));
   const m = quietMonster(g, 'rat', p.x + 1, p.y); m.hp = m.maxHp = 100;
-  p.bonus.acc = 500; g.attack(p, m);
-  p.bonus.acc = -500; m.asleep = false; g.attack(p, m);
+  g.hitChance = () => 1; g.attack(p, m);
+  g.hitChance = () => 0; m.asleep = false; g.attack(p, m);
   assert.ok(got.some((e) => e[0] === 'hit') && got.some((e) => e[0] === 'miss'));
 });
 

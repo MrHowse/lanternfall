@@ -16,6 +16,7 @@ import { bountyMethods } from './bounties.js';
 import { lanternMethods, NOISE, AMBUSH_MULT } from './lantern.js';
 import { SHOPS, START_GOLD, TOWN_NAME } from './data/shops.js';
 import PACKS from './packs/index.js';
+import { districtMethods } from './districts.js';
 
 export const MAX_DEPTH = 15;
 // 2: characters (attributes, ancestry, calling). 3: the town, kept levels, spendable gold.
@@ -324,7 +325,8 @@ export class Game {
     const p = this.player;
     if (kept) this.restoreLevel(kept);
     else {
-      s.level = depth === 0 ? this.makeTown() : generateLevel(this.rng, depth, MAX_DEPTH, this.reg);
+      s.level = depth === 0 ? this.makeTown() : generateLevel(this.rng, depth, MAX_DEPTH, this.reg, this.districtFor(depth));
+      this.nameLevel(s.level, depth);
       s.monsters = [];
       s.items = [];
       s.wanderers = 0;
@@ -353,19 +355,23 @@ export class Game {
     if (depth === 0) {
       if (from != null) this.msg(arrive === 'recall' ? `The world lurches, and you are standing in ${TOWN_NAME}’s square.` : `You climb out into ${TOWN_NAME}. Lamplight, voices, the smell of bread.`, 'story');
     } else if (kept) {
-      this.msg(arrive === 'up' ? `You climb back up to depth ${depth}.` : arrive === 'fell' ? `You crash down onto depth ${depth}.` : arrive === 'recall' ? `The scroll sets you down on depth ${depth}.` : `You return to depth ${depth}.`, 'story');
+      const here = this.depthName(depth, true);
+      this.msg(arrive === 'up' ? `You climb back up to ${here}.` : arrive === 'fell' ? `You crash down into ${here}.` : arrive === 'recall' ? `The scroll sets you down in ${here}.` : `You return to ${here}.`, 'story');
       if (movedIn) this.msg('Something new has moved in while you were away.', 'warn');
     } else {
+      const here = this.depthName(depth, true), lore = this.districtLoreMsg(depth);
       if (depth === MAX_DEPTH) this.msg('A vast hall. Something enormous waits in the light ahead.', 'story');
-      else if (opts.fell) this.msg(`You crash down onto depth ${depth}.`, 'story');
-      else if (arrive === 'recall') this.msg(`The scroll sets you down on depth ${depth}.`, 'story');
-      else if (depth === 1) this.msg(`You take the steps down into the Undercroft. The lamps of ${TOWN_NAME} fade behind you.`, 'story');
-      else this.msg(`You descend to depth ${depth}.`, 'story');
+      else if (opts.fell) this.msg(`You crash down into ${here}.`, 'story');
+      else if (arrive === 'recall') this.msg(`The scroll sets you down in ${here}.`, 'story');
+      else if (depth === 1) this.msg(`You take the steps down into the Undercroft. The lamps of ${TOWN_NAME} fade behind you. This is ${here}.`, 'story');
+      else this.msg(`You descend to ${here}.`, 'story');
+      if (lore) this.msg(lore, 'story');
       if (depth < MAX_DEPTH && theme?.msg) this.msg(theme.msg, 'story');
       else if (depth < MAX_DEPTH && lv.kind === 'caves') this.msg('The worked stone gives way to raw, natural caves.', 'story');
     }
     if (this.pendingOmen) { this.msg(this.pendingOmen, 'warn'); this.pendingOmen = null; }
     this.fx.push({ t: 'level' });
+    this.onArrive(lv);
   }
 
   populate() {
@@ -375,7 +381,8 @@ export class Game {
     const spawnable = this.reg.monsters.filter((d) => d.freq > 0 && !d.unique);
     const theme = (lv.theme && this.reg.theme[lv.theme]) || {};
     const bias = theme.monsters || {};
-    const pickMonster = (dep) => rng.weighted(spawnable, (d) => (dep >= d.depth[0] && dep <= d.depth[1] ? d.freq * (bias[d.id] ?? 1) : 0));
+    const eco = this.districtFor(depth)?.ecology || {};
+    const pickMonster = (dep) => rng.weighted(spawnable, (d) => (dep >= d.depth[0] && dep <= d.depth[1] ? d.freq * (bias[d.id] ?? 1) * (eco[d.id] ?? 1) : 0));
 
     if (lv.boss) this.spawn('warden', lv.boss.x, lv.boss.y, { asleep: false });
     const count = lv.boss ? 8 + rng.int(0, 2) : 6 + depth + rng.int(0, 3) + (theme.extraMonsters || 0);
@@ -879,7 +886,7 @@ export class Game {
       this.s.over = true;
       // source is the player when you catch yourself in your own blast.
       this.s.deathBy = source && source !== this.player ? this.mdef(source).name : { poison: 'poison', burning: 'flames', fire: 'flames' }[kind] || kind;
-      this.msg('You die...', 'bad');
+      this.msg(`You die in ${this.placeName(this.s.depth)}...`, 'bad');
       this.fx.push({ t: 'death', x: a.x, y: a.y, player: true });
       this.emit('death');
       return;
@@ -1202,7 +1209,7 @@ export class Game {
       if (d.kind === 'quest') {
         this.s.items.splice(this.s.items.indexOf(it), 1);
         this.s.won = true; this.s.over = true;
-        this.msg('You lift the Dawnstone. Warm light fills the Undercroft for the first time in an age.', 'story');
+        this.msg(`You lift the Dawnstone from ${this.placeName(this.s.depth)}. Warm light fills the Undercroft for the first time in an age.`, 'story');
         this.dawn();
         this.fx.push({ t: 'win', x: p.x, y: p.y });
         this.emit('win');
@@ -1843,7 +1850,7 @@ export class Game {
     const kills = Object.values(s.stats.kills).reduce((a, b) => a + b, 0);
     const score = s.stats.gold + s.stats.deepest * 100 + p.xp * 2 + (s.won ? 3000 : 0);
     const L = this.legend();
-    return { uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', calling: s.kit || 'wanderer', ancestry: s.ancestry || null, name: p.name || '', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now() };
+    return { uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', calling: s.kit || 'wanderer', ancestry: s.ancestry || null, name: p.name || '', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, deepestName: this.depthName(s.stats.deepest), place: this.placeName(s.depth), level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now() };
   }
 }
 
@@ -1915,3 +1922,5 @@ Object.assign(Game.prototype, legendMethods);
 Object.assign(Game.prototype, townMethods);
 // Monster abilities (src/bestiary.js), shooting (src/archery.js) and the bounty board (src/bounties.js).
 Object.assign(Game.prototype, bestiaryMethods, archeryMethods, bountyMethods);
+// Districts: which quarter of the city each depth is, street names, arrival cards (src/districts.js).
+Object.assign(Game.prototype, districtMethods);

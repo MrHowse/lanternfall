@@ -25,6 +25,9 @@ export const T = {
   HOUSE: 18,
   SHOP: 19,
   LAMP: 20,
+  // The Cellarways (src/gen/cellarways.js).
+  CELLAR_ARCH: 40,
+  CASK: 41,
 };
 
 export const TILE = {
@@ -49,6 +52,8 @@ export const TILE = {
   [T.HOUSE]: { name: 'house wall', walk: false, see: false, desc: 'Timber and patched stone, warm to the touch. Someone lives in there.' },
   [T.SHOP]: { name: 'shop door', walk: true, see: true, desc: 'A lit doorway. Step in to trade.' },
   [T.LAMP]: { name: 'lamp post', walk: false, see: true, desc: 'An iron post with a glass lamp, fed from the town’s last cistern of oil. Emberwell keeps every one of them burning.' },
+  [T.CELLAR_ARCH]: { name: 'cellar arch', walk: true, see: true, glyph: '∩', colour: '#8a7258', bg: '#2a221b', bold: true, desc: 'A low brick arch. Mind your head.' },
+  [T.CASK]: { name: 'great cask', walk: false, see: false, glyph: 'Θ', colour: '#9a6a3a', bg: '#2a1e14', bold: true, desc: 'A great cask, long since drunk or turned to vinegar. Either way, not for you.' },
 };
 
 export const walkable = (t) => TILE[t].walk;

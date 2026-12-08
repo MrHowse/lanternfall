@@ -2,5 +2,6 @@
 // use (see MODDING.md). buildRegistry applies every pack here, in order, before
 // any user mods. Add a pack: import it and put it in the list.
 import lantern from './lantern.js';
+import districts from './districts.js';
 
-export default [lantern];
+export default [lantern, districts];
