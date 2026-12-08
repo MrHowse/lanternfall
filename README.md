@@ -36,7 +36,14 @@ want to keep.
    What you learn like this goes into the Lore of Ruin (`c`, then `→`).
 7. **Swim.** Bellwater is cut up by canals. You can swim them, shuttered and slow,
    and most things hunting you cannot follow.
-8. **Die, probably.** Your flame passes on. The next delver's lantern is lit from
+8. **Relight a lamp.** From depth 2 every street has a dead city lamp. Press `g`
+   beside it and pay a flask (or 40 of your lantern's oil), then hold the square
+   for six loud turns. A lit lamp keeps wanderers off, carries you home free on the
+   lamp line, and leaves the Warden a little thinner.
+9. **Look for landmarks.** A well-shaft, a kiln, a drowned belfry: each district
+   hides two hand-drawn set pieces. Walk into the odd thing in one. Mind the oil
+   barrels.
+10. **Die, probably.** Your flame passes on. The next delver's lantern is lit from
    yours and remembers how you went, and your own lantern burns on where you fell
    for a few nights: a gutterlight the next delver can take oil or an heirloom
    from, or tend. Press `;` for the Chronicle.
@@ -176,7 +183,7 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `f` | Shutter or open the lantern (it reopens at the last setting) |
 | `[` `]` | Turn the lantern down or up: Shuttered, Wick, Open, Blaze |
 | `d` | Set the lantern down, or pick it up |
-| `g` `,` | Pick up, or use what is here (a gutterlight, your lantern) |
+| `g` `,` | Pick up, or use what is here or beside you (a gutterlight, your lantern, a city lamp, a lamp post, a landmark's lever, bell or kiln) |
 | `i` `t` `z` `v` | Pack, throw, zap a wand, shoot |
 | `c` | Character sheet; `→` (or `r`) opens the Lore of Ruin tab |
 | `;` | The Chronicle: the Shaft, the Wall of Names, the Line of the Flame |
@@ -199,19 +206,23 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `src/photic.js` | Photic temperaments (moths, shy things, eaters, blind hunters, kindled glow), habits and grudges. |
 | `src/tells.js`, `src/lore.js` | Telegraphed blows, stagger and callouts; the Lore of Ruin. |
 | `src/waterways.js` | Swimming, canal hunters, glass that stops shots. |
+| `src/lamps.js` | Dead city lamps, kindling, the lamp line, the starved Warden and the Warden who remembers. |
+| `src/landmarks.js` | Landmarks: stamping the hand-drawn set pieces, first sight, and the props (barrels, braziers, levers, chandeliers). |
 | `src/chronicle.js`, `src/flame.js` | The Chronicle (the lifetime store, pure) and the Line of the Flame: memories and gutterlights. |
 | `src/packs/` | The game's own content packs, set up through the mod api before any mods. |
 | `src/mapgen.js`, `src/fov.js`, `src/tiles.js`, `src/rng.js` | Levels, sight, terrain, seeded randomness. |
 | `src/render.js`, `src/atmos.js` | Canvas renderer: lighting, animation, effects; dust, flicker, shimmer and fog. |
-| `src/render-umbral.js`, `src/render-photic.js`, `src/render-tells.js` | Render add-ons: umbral outlines, ripples and echo shapes; photic marks and glows; tell hatching, callouts and hitstop. |
+| `src/render-umbral.js`, `src/render-photic.js`, `src/render-tells.js`, `src/render-landmarks.js` | Render add-ons: umbral outlines, ripples and echo shapes; photic marks and glows; tell hatching, callouts and hitstop; landmark props and stained glass. |
 | `src/ui.js`, `src/main.js` | Input, panels, dialogs, saving. |
 | `src/ui-lantern.js`, `src/ui-districts.js`, `src/ui-chronicle.js` | The lantern gauge and side blocks; arrival cards; the Chronicle panel and the Night card. |
 | `src/ui-umbral.js`, `src/ui-waterglass.js`, `src/ui-lore.js` | Side blocks for umbral ground and swimming; the Lore of Ruin tab, its toast and tell tooltips. |
+| `src/ui-lamps.js`, `src/ui-landmarks.js` | The lamp side block, kindling and riding the line, lamp marks in the Shaft; landmark choices, side line and Shaft marks. |
 | `src/audio.js` | Generated sound: effects, district ambience, the title tune, the Sound and motion sheet. |
-| `src/data/` | Monsters, items, perks, ancestries, callings, rooms, shops, districts, flame memories, sounds, umbral rooms, photic numbers, tells, lore. All plain data. |
+| `src/data/` | Monsters, items, perks, ancestries, callings, rooms, shops, districts, flame memories, sounds, umbral rooms, photic numbers, tells, lore, lamps, the Warden's memory, landmarks (their ASCII maps). All plain data. |
 | `mods/` | Mods. See [MODDING.md](MODDING.md). |
 | `tools/test.mjs` | Quick checks (maps connect, saves round-trip, no crashes). |
-| `tools/test-*.mjs` | One file per feature: content, polish, lantern, districts, chronicle, sounds, umbral, echo, photic, tells, lore, waterglass. |
+| `tools/test-*.mjs` | One file per feature: content, polish, lantern, districts, chronicle, sounds, umbral, echo, photic, tells, lore, waterglass, lamps, landmarks. |
+| `tools/landmark-kit.mjs` | Check your landmark defs, see placement rates, and test one in an open arena. |
 | `tools/test-all.mjs` | Runs `tools/test.mjs` plus every `tools/test-*.mjs`. |
 | `tools/sim.mjs` | A bot plays many games and reports balance numbers. |
 

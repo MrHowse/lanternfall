@@ -3,7 +3,7 @@
 // that src/audio.js and src/atmos.js load in Node without a browser.
 // Run with: node tools/test-sounds.mjs
 import assert from 'node:assert/strict';
-import { SOUNDS, FX_SOUNDS, EVENT_SOUNDS, VARIANT_SOUNDS, SOUND_TYPES, WAVES, NOISE_COLOURS, FILTERS, LIMITS } from '../src/data/sounds.js';
+import { SOUNDS, FX_SOUNDS, EVENT_SOUNDS, VARIANT_SOUNDS, NOISE_SOUNDS, SOUND_TYPES, WAVES, NOISE_COLOURS, FILTERS, LIMITS } from '../src/data/sounds.js';
 
 let failed = 0, passed = 0;
 async function test(name, fn) {
@@ -25,6 +25,7 @@ await test('every fx and event sound names a recipe', () => {
   for (const [fx, key] of Object.entries(FX_SOUNDS)) assert.ok(SOUNDS[key], `FX_SOUNDS.${fx} -> ${key} is not in SOUNDS`);
   for (const [ev, key] of Object.entries(EVENT_SOUNDS)) assert.ok(SOUNDS[key], `EVENT_SOUNDS.${ev} -> ${key} is not in SOUNDS`);
   for (const key of VARIANT_SOUNDS) assert.ok(SOUNDS[key], `variant ${key} is not in SOUNDS`);
+  for (const [kind, key] of Object.entries(NOISE_SOUNDS)) assert.ok(SOUNDS[key], `NOISE_SOUNDS.${kind} -> ${key} is not in SOUNDS`);
 });
 
 await test('the recipes the spec lists are all there', () => {
@@ -123,6 +124,8 @@ await test('the fx router picks the right variant', async () => {
   assert.equal(a.fxKey({ t: 'pickup', x: 0, y: 0 }, g, true), 'gold');
   assert.equal(a.fxKey({ t: 'pickup', x: 0, y: 0 }, g, false), 'pickup');
   assert.equal(a.fxKey({ t: 'wibble' }, g), null, 'unknown fx are quiet');
+  assert.equal(a.fxKey({ t: 'noise', kind: 'burst' }, g), 'boom', 'a barrel going up booms');
+  assert.equal(a.fxKey({ t: 'noise', kind: 'step' }, g), 'noise', 'other noises keep the silent default');
   assert.equal(a.place({ x: 40, y: 0 }, g), null, 'out of earshot');
   assert.ok(a.place({ x: 5, y: 0 }, g).pan > 0, 'to your right is on the right');
 });

@@ -679,6 +679,7 @@ next one, and so on, in the order they were registered (the game's own packs in
 | `stepCost` | `energy` (100 is one turn), `who, x, y` | the player steps onto a tile |
 | `interact` | `false`, `x, y` | `g` (or a click) on your own tile. Return `true` if you handled it. |
 | `lore` | the list of Lore of Ruin entries | the journal is read. `api.addLore(entry)` is the easy way in. |
+| `bump` | `false`, `x, y` | you walk into a tile that is not a monster or a door, before the walk check. Return `true` if you handled it (a barrel shoved, a lever pulled); the turn is used. |
 
 New events (the older ones are in the Events table above):
 
@@ -696,6 +697,8 @@ New events (the older ones are in the Events table above):
 | `fell` | `who, depth` (the player or a monster dropped through to `depth + 1`) |
 | `discover` | `id` (a Lore of Ruin entry was learnt for the first time ever) |
 | `freeze` | `cells, turns` (a cold blow landed on water or canal tiles; nothing uses it yet) |
+| `lampLit` | `depth, lamp` (a city lamp caught; see City lamps) |
+| `lampLine` | `depth` (you rode the lamp line; 0 is home) |
 
 A `walkable` filter runs for every tile of every path search, so give it a
 `tiles` list of the tile ids it cares about (`fn.tiles = [api.T.CANAL]`). While
@@ -977,6 +980,10 @@ To read it back in a later descent: `game.s.chron.mods.goblinTally?.kills`.
 
 Other things to know:
 - A summary can carry `tally: { key: n }`; each key is added to `totals`.
+- The game's own counters beyond the unlock ones: `totals.falls` (umbral falls),
+  `totals.lampsLit` (city lamps ever relit), `totals.landmarks` (landmarks found),
+  and `flags.landmarks` (`{ landmarkId: night first seen }`). An unlock can use any
+  of them as its `stat`.
 - The event `'chron'` fires whenever `chronEvent` is called.
 - Daily descents (seeds starting `daily-`) still count towards totals and
   records, but give no flame memories.
@@ -1074,10 +1081,13 @@ means a mod can add a new sound with a few numbers, and hook it to anything the 
 | `SOUNDS` | sound key → recipe | `door: { type: 'noise', filter: 'bandpass', freq: 180, ... }` |
 | `FX_SOUNDS` | effect type (`game.fx` entry's `t`) → sound key | `door: 'door'` |
 | `EVENT_SOUNDS` | game event (`game.emit`) → sound key | `lanternSet: 'lanternSet'` |
+| `NOISE_SOUNDS` | the `kind` of a `game.noise(x, y, r, kind)` → sound key | `bell: 'bell'` |
 
 Effects are the things the engine shows (a hit, a door opening, a bolt). Events are the
 things mods can listen to (see Events). Use `FX_SOUNDS` when your feature pushes an effect,
-and `EVENT_SOUNDS` when it emits an event. Map each thing in only one table, or it plays twice.
+and `EVENT_SOUNDS` when it emits an event. A noise (`game.noise`) is silent unless its
+`kind` is in `NOISE_SOUNDS`: that is how an exploding barrel booms and the Drowned Belfry
+rings without new effect types. Map each thing in only one table, or it plays twice.
 
 ### Recipe fields
 
@@ -1583,7 +1593,7 @@ in your legend:
 | `_` | quay | `▒` | glass (see through, can't cross) |
 | `:` | rubble | `I` | pillar |
 | `"` | glowcap fungus | `*` | floor lit by moss |
-| `0` | oil barrel | `ш` | brazier (light 3) |
+| `0` | oil barrel (drawn as `ö` in the game) | `ш` | brazier (light 3) |
 | `⌐` | lever | `¥` | floor under a chandelier |
 | `Θ` | great cask | `░` | chasm (a drop to the next depth) |
 | space | leave whatever was there | | |

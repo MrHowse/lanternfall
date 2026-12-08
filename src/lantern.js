@@ -450,7 +450,7 @@ export const lanternMethods = {
       }
       if (!m.hunting) m.investigate = { x, y, t: INVESTIGATE_TURNS };
     }
-    this.fx.push({ t: 'noise', x, y, r });
+    this.fx.push({ t: 'noise', x, y, r, kind });
     this.emit('noise', x, y, r, kind);
   },
   // A non-hunting monster with somewhere to look walks there, then looks round.

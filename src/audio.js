@@ -9,7 +9,7 @@
 // The engine never knows any of this exists, and nothing here touches the game's
 // random numbers (variation comes from Math.random). Importing this file in Node
 // is safe: nothing reaches for `window` until a sound is first needed.
-import { SOUNDS, FX_SOUNDS, EVENT_SOUNDS } from './data/sounds.js';
+import { SOUNDS, FX_SOUNDS, EVENT_SOUNDS, NOISE_SOUNDS } from './data/sounds.js';
 import { T } from './tiles.js';
 
 // ---------- tunable numbers ----------
@@ -356,6 +356,7 @@ export class Audio {
         return t === T.WATER || t === T.CANAL ? 'splash' : t === T.RUBBLE ? 'step' : null;
       }
       case 'ripple': return e.water ? 'splash' : 'knock'; // canal water (src/waterways.js) or the knock (src/echo.js)
+      case 'noise': return NOISE_SOUNDS[e.kind] || FX_SOUNDS.noise; // w3: a barrel, a bell, a sluice
       default: return FX_SOUNDS[e.t] || null;
     }
   }

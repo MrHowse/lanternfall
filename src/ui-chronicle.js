@@ -225,7 +225,7 @@ export function installChronicleUi(UI) {
       const y = sheet.querySelector('.scrollbox')?.scrollTop || 0;
       sheet.innerHTML = `
         <h2>The Chronicle</h2>
-        <p class="head">Night <b>${ui.nightNow()}</b> · <b>${t.runs || 0}</b> ${t.runs === 1 ? 'descent' : 'descents'} · <b>${t.wins || 0}</b> won · deepest <b>${t.deepest || 0}</b> · <b>${t.kills || 0}</b> slain</p>
+        <p class="head">Night <b>${ui.nightNow()}</b> · <b>${t.runs || 0}</b> ${t.runs === 1 ? 'descent' : 'descents'} · <b>${t.wins || 0}</b> won · deepest <b>${t.deepest || 0}</b> · <b>${t.kills || 0}</b> slain${t.lampsLit ? ` · <b>${t.lampsLit}</b> ${t.lampsLit === 1 ? 'lamp' : 'lamps'} relit` : ''}${t.landmarks ? ` · <b>${t.landmarks}</b> ${t.landmarks === 1 ? 'landmark' : 'landmarks'} found` : ''}</p>
         <div class="tabs" role="tablist">${tabs.map(([id, name], i) => `<button role="tab" data-tab="${id}" aria-selected="${tab === id}"><kbd>${i + 1}</kbd>${name}</button>`).join('')}</div>
         <div role="tabpanel">${body}</div>
         <div class="btns"><button class="btn main" id="ch-back"><kbd>Esc</kbd> Back</button></div>`;
@@ -279,7 +279,7 @@ export function installChronicleUi(UI) {
         <div class="side">${firstOf && d > 0 && d < MAX_DEPTH ? `<span class="dist">${esc(band.name)}</span>` : ''}</div>`);
     }
     return `<div class="shaft"><div class="sky">· · · the sky · · ·</div>${rows.join('')}</div>
-      <div class="legend"><span><b style="color:#fff1d6">@</b> you</span><span><b style="color:#ffb347">¤</b> a gutterlight (nights of oil left)</span><span><b>†</b> where your line went out</span>${c.flags.freedLines ? `<span>Lines freed: ${c.flags.freedLines}</span>` : ''}</div>`;
+      <div class="legend"><span><b style="color:#fff1d6">@</b> you</span><span><b style="color:#ffb347">¤</b> a gutterlight (nights of oil left)</span><span><b>†</b> where your line went out</span><span><b style="color:#ffd27a">Ψ</b> a city lamp (lit or dark)</span><span><b style="color:#ffe2a0">◆</b> a landmark you found</span>${c.flags.freedLines ? `<span>Lines freed: ${c.flags.freedLines}</span>` : ''}</div>`;
   };
 
   // (2) The Wall of Names: every descent, newest first.

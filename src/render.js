@@ -572,6 +572,7 @@ export class Renderer {
     if (t === T.ALTAR) this.glow(px + cs / 2, py + cs / 2, cs * 1.8, 'rgba(255,184,96,', 0.2 + 0.08 * Math.sin(now / 420));
     if (t === T.UPSTAIRS) this.glow(px + cs / 2, py + cs / 2, cs * 1.4, 'rgba(168,240,208,', 0.18 + 0.06 * Math.sin(now / 340));
     if (t === T.LAMP) this.glow(px + cs / 2, py + cs / 2, cs * 2.2, 'rgba(255,214,140,', 0.24 + (this.reduced ? 0 : 0.04 * Math.sin(now / 160 + n * 9)));
+    if (t === T.LAMP_LIT) this.glow(px + cs / 2, py + cs / 2, cs * 2.6, 'rgba(255,210,122,', 0.26 + (this.reduced ? 0 : 0.04 * Math.sin(now / 190 + n * 7))); // w3-lamps: a relit city lamp
     if (t === T.SHOP) this.glow(px + cs / 2, py + cs / 2, cs * 1.3, `rgba(${fgc},`, 0.2);
   }
 
@@ -637,7 +638,7 @@ export class Renderer {
         if (!vis[i] && !lv.warm) continue;
         const t = tiles[i];
         if (t === T.WATER && !this.reduced) dyn[i] = 1;
-        if (t === T.STAIRS || t === T.ALTAR || t === T.UPSTAIRS || t === T.LAMP || t === T.SHOP) {
+        if (t === T.STAIRS || t === T.ALTAR || t === T.UPSTAIRS || t === T.LAMP || t === T.LAMP_LIT || t === T.SHOP) {
           // The glow, and every cell drawn after it that it reaches.
           for (let dy = 0; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
             if (dy === 0 && dx < 0) continue;
@@ -760,7 +761,7 @@ export class Renderer {
     for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) {
       const i = idx(lv, x, y); if (!lv.seen[i]) continue;
       const t = lv.tiles[i];
-      const town = { [T.PAVE]: g.vis[i] ? '#7a6448' : '#4a3d2e', [T.HOUSE]: '#6a4a36', [T.SHOP]: this.shopHere(g, lv, x, y)?.colour || '#ffb860', [T.LAMP]: '#ffe2a0', [T.UPSTAIRS]: '#a8f0d0' }[t];
+      const town = { [T.PAVE]: g.vis[i] ? '#7a6448' : '#4a3d2e', [T.HOUSE]: '#6a4a36', [T.SHOP]: this.shopHere(g, lv, x, y)?.colour || '#ffb860', [T.LAMP]: '#ffe2a0', [T.LAMP_LIT]: '#ffd27a', [T.LAMP_DEAD]: '#5a6a7a', [T.UPSTAIRS]: '#a8f0d0' }[t];
       c.fillStyle = town || (t === T.WALL || t === T.PILLAR ? '#4a4239' : t === T.SHELF ? '#5a4630' : t === T.ALTAR ? '#ffb860' : TRAP_FX[TRAP_KIND[t]] || (t === T.WATER ? '#24546a' : t === T.STAIRS ? '#ffe08a' : t === T.DOOR || t === T.OPEN ? '#a06a3a' : g.vis[i] ? (lv.lit[i] ? '#3f7a6c' : '#6d5f4c') : lv.lit[i] ? '#24443d' : '#2e2924'));
       if (lv.warm && !town && t !== T.WALL && t !== T.WATER && t !== T.STAIRS && t !== T.PILLAR) c.fillStyle = '#5e4c38';
       c.fillRect(x * s, y * s, s, s);

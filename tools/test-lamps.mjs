@@ -523,5 +523,19 @@ test('a lamp survives leaving and coming back (packed level)', () => {
   assert.ok(g2.level.lamp.lit && g2.s.lamps[9]);
 });
 
+test('wave 3 together: the Chronicle counts lamps relit and landmarks found', () => {
+  // (src/landmarks.js registers its reducer when game.js loads it.)
+  const out = advanceChronicle(emptyChronicle(), { depth: 9 }, [
+    { t: 'lampLit', depth: 2 }, { t: 'lampLit', depth: 3 },
+    { t: 'landmark', id: 'great_kiln', depth: 9 }, { t: 'landmark', id: 'well_shaft', depth: 1 },
+  ]).chron;
+  assert.equal(out.totals.lampsLit, 2, 'two lamps');
+  assert.equal(out.totals.landmarks, 2);
+  assert.equal(out.flags.landmarks.great_kiln, out.night);
+  const again = advanceChronicle(out, {}, [{ t: 'landmark', id: 'great_kiln', depth: 9 }]).chron;
+  assert.equal(again.totals.landmarks, 3);
+  assert.equal(again.flags.landmarks.great_kiln, out.night, 'the first night is kept');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

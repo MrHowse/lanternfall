@@ -68,7 +68,7 @@ test('prop tiles are 31-34 with the right walk and sight', () => {
   assert.equal(T.BARREL, 31); assert.equal(T.BRAZIER, 32); assert.equal(T.LEVER, 33); assert.equal(T.CHANDELIER_FLOOR, 34);
   for (const t of [31, 32, 33]) { assert.equal(TILE[t].walk, false); assert.equal(TILE[t].see, true); }
   assert.equal(TILE[34].walk, true);
-  assert.equal(TILE[31].glyph, '0'); assert.equal(TILE[32].glyph, 'ш'); assert.equal(TILE[33].glyph, '⌐');
+  assert.equal(TILE[31].glyph, 'ö'); // drawn as ö so it is not taken for a great cask (Θ); maps still use '0' assert.equal(TILE[32].glyph, 'ш'); assert.equal(TILE[33].glyph, '⌐');
 });
 
 // ---------- stamping ----------

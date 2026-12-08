@@ -114,6 +114,20 @@ export const SOUNDS = {
     also: [{ type: 'pluck', freqs: [392, 587], step: 0.12, dur: 0.9, gain: 0.03, bright: 2500, rev: 0.4, delay: 0.25 }] },
   echo: { type: 'chord', wave: 'sine', freqs: [330, 415, 494], step: 0.2, dur: 1.6, attack: 0.3, gain: 0.025, rev: 0.8 },
   unweave: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 2400, to: 300, q: 2, dur: 0.9, attack: 0.6, gain: 0.06, rev: 0.4 },
+  // Wave 3: landmarks and lamps.
+  // An oil barrel going up (or the bellows): a deep thump under a rush of flame.
+  boom: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 900, to: 90, dur: 1.1, attack: 0.005, gain: 0.14,
+    also: [{ type: 'tone', wave: 'sine', freq: 70, to: 32, dur: 0.7, gain: 0.12 },
+      { type: 'noise', color: 'pink', filter: 'bandpass', freq: 700, to: 2200, q: 0.8, dur: 0.9, attack: 0.15, gain: 0.04, delay: 0.08 }] },
+  // The Drowned Belfry's bell: a bigger, lower cousin of the card bell.
+  bell: { type: 'chord', wave: 'sine', freqs: [147, 406, 794, 1190], gains: [1, 0.5, 0.25, 0.12], step: 0, dur: 3, gain: 0.09, rev: 0.7 },
+  // Water let out or in by a lever.
+  sluice: { type: 'noise', color: 'pink', filter: 'lowpass', freq: 1200, to: 400, dur: 2.2, attack: 0.4, gain: 0.07,
+    also: [{ type: 'tone', wave: 'square', freq: 110, to: 104, dur: 0.18, gain: 0.03, lp: 900 }] },
+  // Iron dragged on stone: a shoved barrel, a rope hauled up a shaft.
+  scrape: { type: 'noise', color: 'white', filter: 'bandpass', freq: 520, to: 380, q: 3, dur: 0.35, attack: 0.04, gain: 0.06, stutter: 6 },
+  // The lamp line taking you: a rising hum along the wire.
+  lineHum: { type: 'tone', wave: 'triangle', freq: 110, to: 440, dur: 1.4, attack: 0.4, gain: 0.05, lp: 1600, wobble: 6, depth: 0.03, rev: 0.4 },
 };
 
 // game.fx entry type -> sound key. A few types pick a variant in src/audio.js
@@ -139,6 +153,16 @@ export const FX_SOUNDS = {
 export const EVENT_SOUNDS = {
   lanternSet: 'lanternSet',
   lanternTaken: 'lanternSet',
+  lampLine: 'lineHum', // riding the lamp line, either way (src/lamps.js)
+};
+
+// A 'noise' fx is silent unless its kind (game.noise(x, y, r, kind)) is listed
+// here. Only kinds with no sounding fx of their own are listed.
+export const NOISE_SOUNDS = {
+  burst: 'boom', // an oil barrel going up, the Bellows Gallery (src/landmarks.js)
+  bell: 'bell', // the Drowned Belfry
+  sluice: 'sluice', // Lock-gate Three, the Old Cistern
+  shove: 'scrape', rope: 'scrape', // a shoved barrel, the Well-shaft's bucket
 };
 
 // Sound keys the code in src/audio.js picks as variants (kept here so the test

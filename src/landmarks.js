@@ -20,6 +20,7 @@ import { idx, inside, tileAt } from './mapgen.js';
 import { line, dist } from './fov.js';
 import { STASH_MAX } from './data/shops.js';
 import { Rng, hashSeed } from './rng.js';
+import { registerChronicleReducer } from './chronicle.js';
 import {
   STANDARD, PROPS, WORDS, LANDMARK_TRIES, TUNNEL_MAX, BARREL_BLAST, BRAZIER_LIGHT, BRAZIER_SPILL,
   CHANDELIER, BUCKET_LOADS, CASK_VINEGAR, BELL_TURNS, BELL_RADIUS, LOCK_DRAIN_TURNS, LOCK_BED_ITEMS,
@@ -938,3 +939,11 @@ export function installLandmarks(proto) {
   const fall = proto.fallTo;
   if (fall) proto.fallTo = function fallToLm(who, why = 'jump') { return this.ivoFall(who, why) ?? fall.call(this, who, why); };
 }
+
+// The Chronicle counts the landmarks you have found (chron.totals.landmarks) and
+// remembers which ones, with the night you first saw each (chron.flags.landmarks).
+registerChronicleReducer('landmark', (c, e) => {
+  c.totals.landmarks = (c.totals.landmarks || 0) + 1;
+  const seen = (c.flags.landmarks ||= {});
+  if (e.id && seen[e.id] == null) seen[e.id] = c.night;
+});

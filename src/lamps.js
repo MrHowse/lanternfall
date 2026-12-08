@@ -672,3 +672,6 @@ export function guardLamps(proto) {
     return d;
   };
 }
+
+// The Chronicle counts every lamp you have ever relit (chron.totals.lampsLit).
+registerChronicleReducer('lampLit', (c) => { c.totals.lampsLit = (c.totals.lampsLit || 0) + 1; });
