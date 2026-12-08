@@ -13,6 +13,25 @@ Every descent starts in **Emberwell**, the last lit street at the top of the
 Undercroft: spend your gold, sell what you drag back up, and stash what you
 want to keep.
 
+## A short tour
+
+1. **Make a delver** (ancestry, calling, four attributes) and wake in Emberwell.
+   Buy oil. You will want oil.
+2. **Go down into the Cellarways.** A card names the street you have reached.
+   Every depth has a name from your seed, and every district (six of them, then
+   the Warden's Hall) has its own colours, monsters, map shape and sound.
+3. **Turn the lantern.** `[` and `]` move it between Shuttered, Wick, Open and
+   Blaze. Brighter shows you more and shows *you* to more. The gauge in the side
+   panel says how long your oil lasts at each setting.
+4. **Use it as bait.** Press `d` to set the lantern down, step out of its light and
+   watch: whatever notices it goes to look at it, not at you. Hit something that
+   hasn't spotted you from the dark and you strike for double. The `z`, `?` and `!`
+   over each monster tell you whether it sleeps, searches or hunts.
+5. **Die, probably.** Your flame passes on. The next delver's lantern is lit from
+   yours and remembers how you went, and your own lantern burns on where you fell
+   for a few nights: a gutterlight the next delver can take oil or an heirloom
+   from, or tend. Press `;` for the Chronicle.
+
 ## Play
 
 **Play online:** https://mrhowse.github.io/lanternfall/ (saves stay in your own browser).
@@ -97,6 +116,26 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
   shimmers and the flame flickers when oil runs low. The title tune changes daily.
   Volumes and a Reduce motion switch live under *Sound and motion* on the title screen.
 
+## Keys
+
+| Key | Does |
+|---|---|
+| arrows, numpad, `h j k l y u b n` | Move or attack (click a tile to walk there) |
+| `x` / `o` | Explore automatically |
+| `>` `<` | Take the stairs down or up (or walk to them) |
+| `r` | Rest until healed |
+| `.` `space` `5` | Wait a turn |
+| `f` | Shutter or open the lantern (it reopens at the last setting) |
+| `[` `]` | Turn the lantern down or up: Shuttered, Wick, Open, Blaze |
+| `d` | Set the lantern down, or pick it up |
+| `g` `,` | Pick up, or use what is here (a gutterlight, your lantern) |
+| `i` `t` `z` `v` | Pack, throw, zap a wand, shoot |
+| `c` | Character sheet |
+| `;` | The Chronicle: the Shaft, the Wall of Names, the Line of the Flame |
+| `m` | Sound on or off (volumes: *Sound and motion* on the title screen) |
+| `+` `-` | Zoom |
+| `?` `esc` | Help, menu |
+
 ## Project layout
 
 | Path | What it is |
@@ -105,13 +144,19 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `src/game.js` | The engine. No DOM, so it also runs in Node. |
 | `src/town.js`, `src/legends.js` | Engine parts: the town, shops, recall and kept levels; uniques, relics and boss phases. |
 | `src/bestiary.js`, `src/archery.js`, `src/bounties.js` | Monster abilities; slings, bows and crossbows; the bounty board. |
+| `src/lantern.js` | The lantern dial, the set-down lantern, the light map, noise and awareness. |
+| `src/districts.js`, `src/gen/` | Districts and street names; district map generators (the Cellarways). |
+| `src/chronicle.js`, `src/flame.js` | The Chronicle (the lifetime store, pure) and the Line of the Flame: memories and gutterlights. |
+| `src/packs/` | The game's own content packs, set up through the mod api before any mods. |
 | `src/mapgen.js`, `src/fov.js`, `src/tiles.js`, `src/rng.js` | Levels, sight, terrain, seeded randomness. |
-| `src/render.js` | Canvas renderer: lighting, animation, effects. |
-| `src/ui.js`, `src/main.js` | Input, panels, dialogs, saving, sound. |
-| `src/data/` | Monsters, items, perks, ancestries, callings, rooms, shops. All plain data. |
+| `src/render.js`, `src/atmos.js` | Canvas renderer: lighting, animation, effects; dust, flicker, shimmer and fog. |
+| `src/ui.js`, `src/main.js` | Input, panels, dialogs, saving. |
+| `src/ui-lantern.js`, `src/ui-districts.js`, `src/ui-chronicle.js` | The lantern gauge and side blocks; arrival cards; the Chronicle panel and the Night card. |
+| `src/audio.js` | Generated sound: effects, district ambience, the title tune, the Sound and motion sheet. |
+| `src/data/` | Monsters, items, perks, ancestries, callings, rooms, shops, districts, flame memories, sounds. All plain data. |
 | `mods/` | Mods. See [MODDING.md](MODDING.md). |
 | `tools/test.mjs` | Quick checks (maps connect, saves round-trip, no crashes). |
-| `tools/test-content.mjs` | Checks for the new monsters, launchers, items and bounties. |
+| `tools/test-*.mjs` | One file per feature: content, polish, lantern, districts, chronicle, sounds. |
 | `tools/test-all.mjs` | Runs `tools/test.mjs` plus every `tools/test-*.mjs`. |
 | `tools/sim.mjs` | A bot plays many games and reports balance numbers. |
 
@@ -129,7 +174,10 @@ node tools/test-all.mjs
 
 ```bash
 node tools/sim.mjs 200
+node tools/sim.mjs 400 --calling all   # every calling in turn
+node tools/sim.mjs --campaign 50        # 50 runs in a row, carrying the Chronicle
 ```
 
 The sim reports win rate, how deep the bot gets, what kills it, and whether it
-ever gets stuck. Use it after changing numbers to see the effect.
+ever gets stuck. Use it after changing numbers to see the effect. See
+[CHANGELOG.md](CHANGELOG.md) for what changed and when.

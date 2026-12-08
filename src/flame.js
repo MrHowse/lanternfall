@@ -339,7 +339,7 @@ registerChronicleReducer('death', (c, e) => {
     rec.gutter = g.id;
     c.gutters.push(g);
     while (c.gutters.length > GUTTERS_MAX) out.push(burnOut(c, c.gutters.shift()));
-    out.push(g.holder ? `${rec.killerName} carries ${rec.name}'s lantern now.` : `${rec.name}'s lantern still burns in ${rec.place}.`);
+    out.push(g.holder ? `${rec.killerName} carries ${rec.name}'s lantern now.` : `${rec.name}'s lantern still burns in ${rec.place}${rec.depth ? `, depth ${rec.depth}` : ''}.`);
   }
   c.line.unshift(rec);
   if (c.line.length > LINE_MAX) c.line.length = LINE_MAX;

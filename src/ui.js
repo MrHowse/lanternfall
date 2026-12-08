@@ -723,7 +723,7 @@ export class UI {
     const at = live ? this.game.s : save;
     const start = (seed, build) => (hasSave && at ? this.confirmAbandon(() => this.newRun(seed, build), at.depth, at.player?.level) : this.newRun(seed, build));
     const who = (r) => { const kin = this.buildLabel({ ancestry: r.ancestry, calling: r.calling || r.kit }); return `${esc(r.name || '-')}${kin ? `<small>${esc(kin)}</small>` : ''}`; };
-    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}</td><td class="n">${r.deepest}</td><td class="n">${r.level}</td><td class="n">${r.score}</td><td>${esc(r.seed)}</td></tr>`).join('');
+    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}</td><td class="n"${r.deepestName ? ` title="${esc(r.deepestName)}"` : ''}>${r.deepest}</td><td class="n">${r.level}</td><td class="n">${r.score}</td><td>${esc(r.seed)}</td></tr>`).join('');
     const last = this.meta.build ? this.lastBuild() : null;
     const create = (seed, label) => this.showCreate({ seed, label, begin: (b) => start(seed, b) });
     this.openModal(`
@@ -969,6 +969,7 @@ export class UI {
           <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Turn the lantern down or up: Shuttered, Wick, Open, Blaze. Costs no time.</dd>
           <dt><kbd>d</kbd></dt><dd>Set the lantern down where you stand, or pick it up again.</dd>
           <dt><kbd>c</kbd></dt><dd>Your character: attributes, ancestry, calling and perks.</dd>
+          <dt><kbd>;</kbd></dt><dd>The Chronicle: the Shaft, the Wall of Names and the Line of the Flame.</dd>
           <dt><kbd>g</kbd></dt><dd>Pick up (you pick up most things just by walking over them).</dd>
           <dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>Zoom the map.</dd>
           <dt><kbd>m</kbd> <kbd>?</kbd> <kbd>esc</kbd></dt><dd>Sound, this help, menu.</dd>
@@ -977,6 +978,8 @@ export class UI {
           <p><b>${TOWN_NAME}</b> is the last lit street, at the top. Walk into a shop’s doorway to buy, sell and pay for services; your lodging has a chest for things you want to keep. Levels stay as you leave them, so you can climb back up (<kbd>&lt;</kbd>). A <b>scroll of recall</b> takes you home from any depth, and back down to the deepest one.</p>
           <p><b>Your lantern</b> has four settings. <b>Wick</b> barely sips oil and only gives you away close up; <b>Open</b> is the everyday light; <b>Blaze</b> shows you a great deal and shows you to everything. Monsters wear a mark over their heads: <span style="color:#bcd">z</span> asleep, <span style="color:#ffc24d">?</span> looking for something, <span style="color:#ff5a4a">!</span> hunting you. Hit an awake monster that hasn’t spotted you while you stand in the dark (Wick or shuttered) and you strike for double.</p>
           <p><b>Set the lantern down</b> (<kbd>d</kbd>) and it keeps burning: you can watch its pool of light from the dark, and whatever notices it goes to look at the lantern, not at you. It still burns your oil, and it stays where you left it. Doors, rubble, water, fighting and breaking glass all make noise.</p>
+          <p><b>The city</b> under ${TOWN_NAME} has six districts, from the Cellarways down to Rootward, and the Warden’s Hall at the bottom. Each depth has its own street name, map shape and residents.</p>
+          <p><b>The flame remembers.</b> Your lantern is lit from the last delver who died, and carries up to three of their memories. Where someone died, their lantern may still burn: a gutterlight <span class="hg" style="color:#ffb347">¤</span>. Step on it to take its oil or their heirloom, or to tend it. Press <kbd>;</kbd> to see it all.</p>
           <p><b>Potions, scrolls and wands</b> are unidentified until you use one. A potion that would hurt you can be a great weapon when thrown.</p>
           <p><b>Wands</b> <span class="hg" style="color:#d8c8ff">¦</span> hold a few charges of magic: bolts, beams, fireballs, digging and more. Zapping one identifies it and shows its charges. A scroll of recharging fills them up again.</p>
           <p><b>Slings, bows and crossbows</b> <span class="hg" style="color:#c9b38a">}</span> take your weapon hand and shoot stones, arrows or bolts <span class="hg" style="color:#d8c8a0">{</span>. Some shots can be picked up again.</p>

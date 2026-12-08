@@ -88,6 +88,9 @@ export const SOUNDS = {
       { type: 'noise', color: 'pink', filter: 'bandpass', freq: 1300, q: 0.8, dur: 0.7, attack: 0.28, gain: 0.035, delay: 0.05 }] },
   lowOil: { type: 'chord', wave: 'sine', freqs: [660, 523], step: 0.2, dur: 0.26, gain: 0.06 },
   gutter: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 700, q: 1.5, dur: 0.8, gain: 0.06, stutter: 7 },
+  // Your flame shudders when something it remembers is near: a low, trembling breath.
+  shudder: { type: 'tone', wave: 'triangle', freq: 98, to: 82, dur: 0.9, attack: 0.15, gain: 0.06, lp: 500, wobble: 11, depth: 0.08,
+    also: [{ type: 'noise', color: 'brown', filter: 'lowpass', freq: 380, dur: 0.6, attack: 0.1, gain: 0.04, stutter: 9 }] },
   // A noise the engine makes on purpose (contracts: 'noise' fx). Silent by default:
   // the shapes on screen are enough. Give it a gain to hear it.
   noise: { type: 'noise', color: 'white', filter: 'lowpass', freq: 800, dur: 0.01, gain: 0 },
@@ -124,6 +127,8 @@ export const FX_SOUNDS = {
   // Effects later features add (contracts, section 7).
   noise: 'noise', callout: 'callout', card: 'card', flash: 'flash', lance: 'lance', tell: 'tell',
   ripple: 'knock', ink: 'ink', kindle: 'kindle', echo: 'echo', unweave: 'unweave',
+  // The Chronicle (src/flame.js): a gutterlight choice, a dread shudder, the ember trail.
+  gutter: 'gutter', shudder: 'shudder', ember: 'kindle',
 };
 
 // game event -> sound key. Only events with no fx of their own are listed, so

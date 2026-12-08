@@ -1,7 +1,13 @@
 # Modding Lanternfall
 
 Everything in the game (monsters, uniques, items, relics, perks, ancestries, callings, special
-rooms, level themes, shrine gifts and the shops of Emberwell) is plain data in `src/data/`.
+rooms, level themes, shrine gifts, the shops of Emberwell, the districts of the city, flame
+memories and sounds) is plain data in `src/data/`.
+
+The game's own newer features are built the same way a mod is: each is a **content pack**
+in `src/packs/` (the lantern, the districts, the Line of the Flame), set up through the same
+`api` before any mods. So the packs are worked examples too: read `src/packs/flame.js` to see
+events and filters doing real work.
 
 You can change the game in two ways:
 
@@ -46,7 +52,13 @@ If a mod throws an error, the game skips it and logs the error to the browser co
 | `api.addShop(def)` | Add a shop to Emberwell (or replace one with the same `id`). See Town and shops. |
 | `api.addStock(shopId, itemId, qty)` | Keep an item always on a shop's shelves. |
 | `api.on(event, fn)` | Run `fn(game, ...)` when something happens (see Events). |
+| `api.filter(name, fn)` | Change a value the game is about to use, `fn(game, value, ...) -> value` (see Filters and events). |
+| `api.addGenerator(id, fn)` | Register a level generator for a district (see Districts). |
 | `api.T`, `api.TILE` | Terrain codes and info, for mods that change the map. |
+
+Lifetime data (across runs) lives in the Chronicle; a mod keeps its own under
+`chron.mods.<yourMod>` through a reducer (see The Chronicle). Sounds for a mod's
+effects and events go in the sound tables (see Sounds).
 
 ## Characters
 

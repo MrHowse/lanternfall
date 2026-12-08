@@ -172,7 +172,7 @@ export function installChronicleUi(UI) {
     const rec = ev.rec, mem = memoryFor(rec);
     const parts = [];
     if (mem) parts.push(`Your flame will remember: <b>${esc(mem.name)}</b>.`);
-    if (rec.depth > 0) parts.push(rec.killerUnique ? `${esc(rec.killerName)} takes your lantern.` : `Your lantern will burn on in ${esc(rec.place)} for ${GUTTER_NIGHTS} nights.`);
+    if (rec.depth > 0) parts.push(rec.killerUnique ? `${esc(rec.killerName)} takes your lantern.` : `Your lantern will burn on at depth ${rec.depth} for ${GUTTER_NIGHTS} nights.`);
     if (g.s.daily) parts.push('<span style="color:var(--dim)">(Today’s descent has no memories and no fallen lanterns in it, so everyone plays the same one.)</span>');
     return parts.length ? `<p class="flameline">${parts.join(' ')}</p>` : '';
   };
