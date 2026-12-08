@@ -692,6 +692,71 @@ export default {
         game.s.thriftyTold = true;
         game.msg('Your wick sips at the oil like a careful aunt.', 'info');
       }
+    });
+  },
+};
+```
+
+Two more helpers come with the filters: `game.noise(x, y, r, kind)` makes a
+sound (sleepers within `r` may wake, awake monsters come to look; the usual radii
+are in `NOISE` in `src/lantern.js`), and `api.addGenerator(id, fn)` registers a
+level generator (see the district docs). Content packs, the game's own mods, live
+in `src/packs/` and are listed in `src/packs/index.js`. Level layers: a module
+that keeps its own per-tile array on the level pushes its name onto `LAYERS`
+(from `src/mapgen.js`) so saves keep it. When you change what is walkable while
+the game runs, add one to `level.version` so pathing notices.
+
+## The lantern dial
+
+The lantern has four settings, in `DIAL` in `src/lantern.js`:
+
+| Setting | `p.dial` | Light radius | Oil a turn | Noticed from | Wanderers |
+|---|---|---|---|---|---|
+| Shuttered | 0 | your dark sight (1.5) | 0 | 4 | x0.67 |
+| Wick | 1 | 3 + half your light bonus | 0.4 | 8 | x0.8 |
+| Open | 2 | 5 + your light bonus | 1 | 13 | x1 |
+| Blaze | 3 | 8 + your light bonus | 3 | 22 | x2 |
+
+Keys: `f` shutters or reopens (at the last lit setting), `[` and `]` turn it down
+and up, `d` sets the lantern down or picks it up. Turning the dial takes no time.
+Blaze needs 100 oil and drops back to Open below that. Standing in moss light with
+Wick or less, you are noticed from at least 7.
+
+Striking an awake monster that is not hunting you, while only your own wick (or
+nothing) lights you, does double damage: an **ambush**.
+
+A **set-down lantern** (`game.player.lantern = { x, y, depth, dial }`) keeps
+burning your oil. Monsters that can see it go and look at it
+(`monster.investigate`), and you can watch its pool of light from the dark.
+While it is down, `player.lanternOn` is false (nothing in your hand is lit), so
+old snuff and drain code leaves it alone, and `player.dial` is the lantern's
+own setting. If the oil runs out it gets `lantern.out = true` and stays dark,
+even after a refill, until you pick it up.
+
+Useful methods: `game.setDial(n)`, `game.toggleShutter()`, `game.setLantern()`,
+`game.takeLantern()`, `game.stats().dial / .notice / .lit / .lantern`,
+`game.lightMap()` (0 dark, 1 moss or lamp light, 2 lit by a lantern or other
+source), `game.isLitAt(x, y)`, `game.unlitAt(x, y)`, `game.awarenessOf(monster)`
+(`'asleep'`, `'idle'`, `'investigating'` or `'hunting'`). Old code may still set
+`player.lanternOn`; the dial follows it.
+
+**Worked example: a lantern that likes the dark.** A charm that adds a light
+source of its own, a faint ring round you, whenever you are shuttered:
+
+```js
+api.addItem({ id: 'glowworm_jar', name: 'jar of glow-worms', kind: 'charm', glyph: '"', colour: '#bfffb0',
+  freq: 2, depth: [2, 10], desc: 'A jar of patient green light. It glows brighter when your lantern is shut.' });
+api.filter('lightSources', (game, list) => {
+  const p = game.player, charm = game.equipped('charm');
+  if (charm?.type === 'glowworm_jar' && p.dial === 0) list.push({ x: p.x, y: p.y, r: 2, kind: 'glowworm' });
+  return list;
+});
+```
+
+Side panel blocks: a UI installer (see `src/ui-lantern.js`) can push
+`{ id, order, html(game) }` onto `UI.sideBlocks`; they are drawn in order under
+the health bar. The lantern gauge is order 0.
+
 ## The Chronicle
 
 The Chronicle is everything Lanternfall remembers between descents. It is one
@@ -825,65 +890,6 @@ export default {
 };
 ```
 
-Two more helpers come with the filters: `game.noise(x, y, r, kind)` makes a
-sound (sleepers within `r` may wake, awake monsters come to look; the usual radii
-are in `NOISE` in `src/lantern.js`), and `api.addGenerator(id, fn)` registers a
-level generator (see the district docs). Content packs, the game's own mods, live
-in `src/packs/` and are listed in `src/packs/index.js`. Level layers: a module
-that keeps its own per-tile array on the level pushes its name onto `LAYERS`
-(from `src/mapgen.js`) so saves keep it. When you change what is walkable while
-the game runs, add one to `level.version` so pathing notices.
-
-## The lantern dial
-
-The lantern has four settings, in `DIAL` in `src/lantern.js`:
-
-| Setting | `p.dial` | Light radius | Oil a turn | Noticed from | Wanderers |
-|---|---|---|---|---|---|
-| Shuttered | 0 | your dark sight (1.5) | 0 | 4 | x0.67 |
-| Wick | 1 | 3 + half your light bonus | 0.4 | 8 | x0.8 |
-| Open | 2 | 5 + your light bonus | 1 | 13 | x1 |
-| Blaze | 3 | 8 + your light bonus | 3 | 22 | x2 |
-
-Keys: `f` shutters or reopens (at the last lit setting), `[` and `]` turn it down
-and up, `d` sets the lantern down or picks it up. Turning the dial takes no time.
-Blaze needs 100 oil and drops back to Open below that. Standing in moss light with
-Wick or less, you are noticed from at least 7.
-
-Striking an awake monster that is not hunting you, while only your own wick (or
-nothing) lights you, does double damage: an **ambush**.
-
-A **set-down lantern** (`game.player.lantern = { x, y, depth, dial }`) keeps
-burning your oil. Monsters that can see it go and look at it
-(`monster.investigate`), and you can watch its pool of light from the dark.
-While it is down, `player.lanternOn` is false (nothing in your hand is lit), so
-old snuff and drain code leaves it alone, and `player.dial` is the lantern's
-own setting. If the oil runs out it gets `lantern.out = true` and stays dark,
-even after a refill, until you pick it up.
-
-Useful methods: `game.setDial(n)`, `game.toggleShutter()`, `game.setLantern()`,
-`game.takeLantern()`, `game.stats().dial / .notice / .lit / .lantern`,
-`game.lightMap()` (0 dark, 1 moss or lamp light, 2 lit by a lantern or other
-source), `game.isLitAt(x, y)`, `game.unlitAt(x, y)`, `game.awarenessOf(monster)`
-(`'asleep'`, `'idle'`, `'investigating'` or `'hunting'`). Old code may still set
-`player.lanternOn`; the dial follows it.
-
-**Worked example: a lantern that likes the dark.** A charm that adds a light
-source of its own, a faint ring round you, whenever you are shuttered:
-
-```js
-api.addItem({ id: 'glowworm_jar', name: 'jar of glow-worms', kind: 'charm', glyph: '"', colour: '#bfffb0',
-  freq: 2, depth: [2, 10], desc: 'A jar of patient green light. It glows brighter when your lantern is shut.' });
-api.filter('lightSources', (game, list) => {
-  const p = game.player, charm = game.equipped('charm');
-  if (charm?.type === 'glowworm_jar' && p.dial === 0) list.push({ x: p.x, y: p.y, r: 2, kind: 'glowworm' });
-  return list;
-});
-```
-
-Side panel blocks: a UI installer (see `src/ui-lantern.js`) can push
-`{ id, order, html(game) }` onto `UI.sideBlocks`; they are drawn in order under
-the health bar. The lantern gauge is order 0.
 Useful methods: `game.memory(id)` (the first memory with that rule id),
 `game.memories(id)` (all of them), `game.s.memories` (the list, each
 `{ id, name, desc, from, night, apply, rec }`).
@@ -898,3 +904,76 @@ handed down twice), or tend it (50 of your oil buys it 4 more nights). Each
 gutter answers once per descent. The events are `{ t: 'gutter', id, act }`
 with `act` `'oil'`, `'heir'`, `'tend'` or `'avenged'` (a unique that carried a
 lantern was killed).
+
+## Sounds
+
+Lanternfall has no sound files. Every sound is built by `src/audio.js` from a small
+recipe at the moment it plays, and the recipes live in `src/data/sounds.js`. That
+means a mod can add a new sound with a few numbers, and hook it to anything the game does.
+
+### Three tables
+
+| Table | Maps | Example |
+|---|---|---|
+| `SOUNDS` | sound key → recipe | `door: { type: 'noise', filter: 'bandpass', freq: 180, ... }` |
+| `FX_SOUNDS` | effect type (`game.fx` entry's `t`) → sound key | `door: 'door'` |
+| `EVENT_SOUNDS` | game event (`game.emit`) → sound key | `lanternSet: 'lanternSet'` |
+
+Effects are the things the engine shows (a hit, a door opening, a bolt). Events are the
+things mods can listen to (see Events). Use `FX_SOUNDS` when your feature pushes an effect,
+and `EVENT_SOUNDS` when it emits an event. Map each thing in only one table, or it plays twice.
+
+### Recipe fields
+
+Every recipe has a `type`, a `dur` (seconds, at most 3) and a `gain` (peak loudness, at most
+0.2; the game's own sounds stay under 0.15, and most sit near 0.05).
+
+| Type | What it is | Its fields |
+|---|---|---|
+| `tone` | one oscillator, gliding | `wave` (`'sine'`, `'triangle'`, `'square'`, `'sawtooth'`), `freq` → `to` (Hz), `lp` (lowpass, Hz), `wobble` (vibrato speed, Hz) and `depth` (vibrato width, 0.05 is 5%) |
+| `noise` | a filtered burst of hiss | `color` (`'white'` bright, `'pink'` softer, `'brown'` rumbly), `filter` (`'lowpass'`, `'bandpass'`, `'highpass'`), `freq` → `to` (the filter sweeps), `q` (how narrow), `stutter` (chops it into a guttering on-off) |
+| `chord` | several notes | `freqs: [Hz, ...]`, `gains: [0..1, ...]` (one per note), `step` (seconds between notes; 0 plays them together), `wave` |
+| `pluck` | plucked string notes | `freq` or `freqs`, `step`, `bright` (how bright the attack is, Hz) |
+
+All types also take `attack` (fade-in seconds), `delay` (seconds), `rev` (0-1, how much
+goes into the shared echo) and `pan` (-1 left to 1 right). `also: [recipe, ...]` stacks
+more recipes on top: the game's door is a bandpassed noise knock *also* a short low sine.
+
+Sounds that happen somewhere on the map are panned left or right by where they happened and
+get quieter with distance. Things further than 14 tiles away are not heard at all.
+
+### Worked example: a bell when you take a bounty
+
+`bountyTaken` is an event (see Bounties). Add a recipe, then map the event to it:
+
+```js
+// mods/bounty-bell.js
+import { SOUNDS, EVENT_SOUNDS } from '../src/data/sounds.js';
+
+export default {
+  name: 'Bounty bell',
+  setup() {
+    // One bright bell: three inharmonic partials, a slow fade, a little echo.
+    SOUNDS.bountyBell = { type: 'chord', wave: 'sine', freqs: [660, 1822, 3564],
+      gains: [1, 0.4, 0.15], step: 0, dur: 1.8, gain: 0.06, rev: 0.4 };
+    EVENT_SOUNDS.bountyTaken = 'bountyBell';
+  },
+};
+```
+
+To give your own effect a sound, push it from your code with `game.fx.push({ t: 'myFx', x, y })`
+and add `FX_SOUNDS.myFx = 'mySound'`. Effects the renderer does not know are simply not drawn,
+so this works for sound-only effects too.
+
+To try a recipe without playing, open the browser console on the game page and run
+`lanternfall.sfx.play('bountyBell')`. `node tools/test-sounds.mjs` checks every recipe's
+fields and limits, including ones your mod adds if you import the mod there.
+
+### Ambience and atmosphere
+
+Each district has a quiet background bed, chosen by its ambience key (`drip`, `tallow`,
+`canal`, `forge`, `choir`, `roots`, `warden`, and `town`). A district that sets `ambience`
+picks one of those; a district's `tint` (a colour like `'#2f8f96'`) colours the dark at the
+edge of your light. Both are read by `src/audio.js` and `src/atmos.js` and never by the
+engine, so nothing you change here can alter a seed or a sim run.
+
