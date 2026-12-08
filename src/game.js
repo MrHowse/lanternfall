@@ -21,7 +21,8 @@ import { districtMethods } from './districts.js';
 
 export const MAX_DEPTH = 15;
 // 2: characters (attributes, ancestry, calling). 3: the town, kept levels, spendable gold.
-export const SAVE_VERSION = 3;
+// 4: the lantern dial, named districts, the Chronicle and gutterlights (wave 1).
+export const SAVE_VERSION = 4;
 export const INV_MAX = 18;
 // How far a wand reaches unless its definition says otherwise, and the most
 // charges a wand can hold after recharging.

@@ -81,7 +81,7 @@ export class UI {
         this.setGame(g); g.msg('Welcome back. Your descent continues.', 'story'); this.after(); return;
       }
       catch (e) {
-        // A save from an older version (before the town) can't be continued.
+        // A save from an older version can't be continued.
         console.warn('Could not load save', e); store.del(SAVE_KEY);
         // Don't leave a half-loaded game behind for 'Continue' to pick up.
         this.game = null; this.r.setGame(null); this.targeting = null;
@@ -730,7 +730,7 @@ export class UI {
       <h2>Lanternfall</h2>
       <div class="title-art">${art}</div>
       <p>The city above sank into the earth long ago, and took its light with it. Only ${TOWN_NAME}, at the top of the Undercroft, still keeps its lamps burning. Fifteen depths down, the Hollow Warden guards the Dawnstone. Your lantern has oil for now.</p>
-      ${this.oldSave ? '<p class="unlock">Your last descent was saved by an older version of Lanternfall and can’t be continued. Start a new one: there is a town at the top now.</p>' : ''}
+      ${this.oldSave ? '<p class="unlock">Your last descent was saved by an older version of Lanternfall and can’t be continued. Start a new one: the lantern has a dial now, and the city under Emberwell has names.</p>' : ''}
       ${this.loadFailed ? '<p class="unlock">Your last descent could not be loaded. Something in the save was broken beyond mending. Start a new one.</p>' : ''}
       <div class="btns">
         ${hasSave ? '<button class="btn main" id="t-cont">Continue descent</button>' : ''}

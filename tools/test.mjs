@@ -1770,6 +1770,10 @@ test('save/load with several kept levels round-trips and continues identically',
   const old = JSON.parse(JSON.stringify(new Game(reg).newRun('v1').toJSON()));
   old.v = 1;
   assert.throws(() => new Game(reg, old));
+  // ...and so are saves from before wave 1 (version 3).
+  assert.equal(SAVE_VERSION, 4);
+  old.v = 3;
+  assert.throws(() => new Game(reg, old));
 });
 
 test('save size: all fifteen depths visited and fully mapped stays small', () => {
