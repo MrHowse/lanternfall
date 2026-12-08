@@ -1,0 +1,286 @@
+// Emberwell and the trip up and down: the engine side of the town, its shops,
+// your stash, the scroll of recall and levels that stay as you left them.
+// These methods are mixed into Game.prototype (see the bottom of game.js), so
+// inside them `this` is the game. The shops themselves are data in
+// src/data/shops.js; see MODDING.md, "Town and shops".
+//
+// Run state (plain JSON, saved with the run):
+//   s.player.gold          gold you can spend (s.stats.gold still counts all gold found, for the score)
+//   s.levels[depth]        levels you are not on: { level (packed), monsters, items, wanderers, left }
+//   s.town                 { stock: { shopId: [item] }, stash: [item], trips }
+//   s.shop                 id of the shop whose door you stand in (the UI shows it), or null
+//   s.recall               turns until a scroll of recall pulls you away, or null
+import { T } from './tiles.js';
+import { generateTown, randomFloor, tileAt, packLevel, unpackLevel } from './mapgen.js';
+import { dist } from './fov.js';
+import { TOWN_NAME, STASH_MAX } from './data/shops.js';
+
+const STACKS = ['potion', 'scroll', 'oil'];
+// What a shop pays for something you haven't identified: one price per kind, so
+// prices can't be used to tell potions apart.
+const UNKNOWN_SELL = { potion: 6, scroll: 8, wand: 25 };
+// Average of a dice string ('2d6+1' -> 8).
+const avg = (d) => { const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(d || ''); return m ? (Number(m[1]) * (Number(m[2]) + 1)) / 2 + Number(m[3] || 0) : 0; };
+
+// Worth of an item definition with no `value` field (mod items, mostly).
+export function defaultValue(d) {
+  const deep = 1 + ((d.depth?.[0] ?? 1) - 1) / 8;
+  let v = { weapon: avg(d.dmg) * 18 + (d.acc || 0), armour: (d.ac || 0) * 42 + (d.dodge || 0), charm: 200, potion: 40, scroll: 50, wand: 150, oil: 12, tool: 250 }[d.kind] ?? 20;
+  if (d.relic) v = Math.max(v, 600);
+  return Math.max(1, Math.round(v * deep));
+}
+
+export const townMethods = {
+  // ---------- prices ----------
+  // The worth of one of `it` in gold: its definition's value, raised by a plus
+  // (and lowered by a minus), and for wands, by the charges left.
+  itemValue(it) {
+    const d = this.idef(it);
+    if (!d || d.kind === 'gold' || d.kind === 'quest') return 0;
+    let v = d.value ?? defaultValue(d);
+    const e = it.ench || 0;
+    if (e > 0) v = v * (1 + 0.3 * e) + 40 * e;
+    else if (e < 0) v *= 0.5;
+    if (d.kind === 'wand') v *= 0.4 + 0.6 * Math.min(1, (it.charges || 0) / (d.charges?.[1] || 6));
+    return Math.max(1, Math.round(v));
+  },
+  shopDef(id) { return this.reg.shop?.[id] || null; },
+  // What a shop charges you for one of `it`.
+  buyPrice(it, shopId) {
+    const shop = this.shopDef(shopId);
+    return Math.max(1, Math.round(this.itemValue(it) * (shop?.markup ?? 1)));
+  },
+  // Will this shop take `it` off your hands?
+  shopBuys(shopId, it) {
+    const shop = this.shopDef(shopId), d = this.idef(it);
+    if (!shop || shop.stash || !d || d.kind === 'gold' || d.kind === 'quest') return false;
+    return !!(shop.buysAll || shop.sells(d));
+  },
+  // What a shop pays you for one of `it` (0 if it won't buy it).
+  sellPrice(it, shopId) {
+    if (!this.shopBuys(shopId, it)) return 0;
+    const d = this.idef(it);
+    if (!this.isKnown(it)) return UNKNOWN_SELL[d.kind] ?? 5;
+    return Math.max(1, Math.floor(this.itemValue(it) * (this.shopDef(shopId).buyRate ?? 0.4)));
+  },
+  // Unidentified potion, scroll and wand kinds in your pack.
+  unknownKinds() {
+    const out = [];
+    for (const it of this.player.inv) if (!this.isKnown(it) && !out.includes(it.type)) out.push(it.type);
+    return out;
+  },
+
+  // ---------- the town ----------
+  makeTown() {
+    const shops = this.reg.shops || [];
+    const lv = generateTown(this.rng, shops);
+    if (!this.s.town) this.initTown();
+    return lv;
+  },
+  initTown() {
+    this.s.town = { stock: {}, stash: [], trips: 0 };
+    for (const shop of this.reg.shops || []) { this.s.town.stock[shop.id] = []; this.restockShop(shop, true); }
+  },
+  // The depth whose goods the shops carry: a little deeper than you have been.
+  stockDepth() { return Math.min(14, Math.max(2, this.s.stats.deepest + 1)); },
+  // Top up the shop's standing items, retire some of the rest, fill the shelves again.
+  restockShop(shop, fresh = false) {
+    const stock = (this.s.town.stock[shop.id] ||= []);
+    const always = [...(shop.always || []), ...this.reg.items.filter((d) => [].concat(d.shop || []).includes(shop.id)).map((d) => ({ id: d.id, qty: d.shopQty || 1 }))];
+    const standing = new Set(always.map((a) => a.id));
+    if (!fresh) for (let i = stock.length - 1; i >= 0; i--) if (!standing.has(stock[i].type) && this.rng.chance(0.35)) stock.splice(i, 1);
+    for (const a of always) {
+      if (!this.reg.item[a.id]) continue;
+      const have = stock.find((it) => it.type === a.id);
+      if (have) have.qty = Math.max(have.qty, a.qty);
+      else stock.push(this.makeItem(a.id, { qty: a.qty, ...this.shopExtras(this.reg.item[a.id]) }));
+    }
+    const depth = this.stockDepth();
+    const pool = this.reg.items.filter((d) => d.freq > 0 && !d.relic && d.kind !== 'gold' && d.kind !== 'quest' && shop.sells(d) && (!shop.pool || shop.pool(d)) && d.depth[0] <= depth);
+    const random = () => stock.filter((it) => !standing.has(it.type)).length;
+    for (let k = 0; k < 40 && random() < (shop.stock || 0); k++) {
+      const d = this.rng.weighted(pool, (x) => x.freq);
+      if (!d) break;
+      const same = stock.find((x) => x.type === d.id);
+      if (same && STACKS.includes(d.kind)) { same.qty++; continue; }
+      if (same && k < 30) continue; // a varied shelf: one of each, mostly
+      stock.push(this.makeItem(d.id, this.shopExtras(d, depth)));
+    }
+  },
+  // Random extras for shop goods: never tarnished.
+  shopExtras(d, depth = this.stockDepth()) {
+    const ex = this.rollItemExtras(d, depth);
+    if (ex.ench < 0) delete ex.ench;
+    return ex;
+  },
+  restockTown() {
+    const t = this.s.town;
+    t.trips = (t.trips || 0) + 1;
+    for (const shop of this.reg.shops || []) this.restockShop(shop);
+  },
+  shopStock(shopId) { return this.s.town?.stock?.[shopId] || []; },
+  stash() { return this.s.town?.stash || []; },
+  // A few harmless townsfolk wander the square.
+  populateTown() {
+    const folk = this.reg.monsters.filter((d) => d.townsfolk);
+    if (!folk.length) return;
+    for (let k = this.rng.int(3, 5); k > 0; k--) {
+      const d = this.rng.pick(folk);
+      const at = this.paveSpot();
+      if (at) this.spawn(d.id, at.x, at.y, {});
+    }
+  },
+  paveSpot() {
+    const lv = this.level, p = this.player;
+    for (let k = 0; k < 400; k++) {
+      const x = this.rng.int(1, lv.w - 2), y = this.rng.int(1, lv.h - 2);
+      if (tileAt(lv, x, y) === T.PAVE && !this.monsterAt(x, y) && !(p.x === x && p.y === y) && dist(x, y, lv.start.x, lv.start.y) > 2) return { x, y };
+    }
+    return null;
+  },
+
+  // ---------- shops ----------
+  shopAt(x, y) { return (this.level.shops || []).find((s) => s.x === x && s.y === y) || null; },
+  // Walk in: s.shop is set and the UI opens the shop. Uses no turn.
+  openShop(x, y) {
+    const at = this.shopAt(x, y), shop = at && this.shopDef(at.id);
+    if (!shop) return false;
+    this.s.shop = shop.id;
+    this.msg(shop.stash ? 'You let yourself in.' : `You step into ${shop.name}.`, 'info');
+    this.interrupt = 'shop';
+    return true;
+  },
+  leaveShop() { if (!this.s.shop) return false; this.s.shop = null; return true; },
+  // Are we standing in this shop's doorway?
+  inShop(shopId) {
+    if (this.s.shop !== shopId || this.s.over) return false;
+    const at = this.shopAt(this.player.x, this.player.y);
+    return !!at && at.id === shopId;
+  },
+
+  // Buy one of the stock item `stockId`. Returns true if bought.
+  buy(shopId, stockId) {
+    if (!this.inShop(shopId)) return false;
+    const stock = this.shopStock(shopId), it = stock.find((x) => x.id === stockId);
+    if (!it) return false;
+    const p = this.player, price = this.buyPrice(it, shopId);
+    if ((p.gold || 0) < price) { this.msg(`You can't afford that (${price} gold).`, 'warn'); return false; }
+    const one = it.qty > 1 ? this.makeItem(it.type, { ench: it.ench, ...(it.charges != null ? { charges: it.charges } : {}) }) : it;
+    if (!this.addToInventory(one)) { this.msg('Your pack is full.', 'warn'); if (one !== it) this.s.nextId--; return false; }
+    if (one === it) stock.splice(stock.indexOf(it), 1); else it.qty--;
+    p.gold -= price;
+    this.identify(one.type);
+    this.msg(`You buy ${this.aName({ ...one, qty: 1 })} for ${price} gold.`, 'loot');
+    this.emit('buy', one, price, shopId);
+    return true;
+  },
+
+  // Sell one of the pack item `invId`. It goes onto the shop's shelves.
+  sell(shopId, invId) {
+    if (!this.inShop(shopId)) return false;
+    const p = this.player, it = p.inv.find((x) => x.id === invId);
+    if (!it || !this.shopBuys(shopId, it)) return false;
+    const price = this.sellPrice(it, shopId);
+    let one = it;
+    if (it.qty > 1) { one = { ...it, id: this.s.nextId++, qty: 1 }; it.qty--; }
+    else {
+      for (const k of Object.keys(p.equip)) if (p.equip[k] === it.id) p.equip[k] = null;
+      p.inv.splice(p.inv.indexOf(it), 1);
+    }
+    const stock = this.shopStock(shopId);
+    const same = STACKS.includes(this.idef(one).kind) && stock.find((x) => x.type === one.type);
+    if (same) same.qty++; else stock.push(one);
+    p.gold = (p.gold || 0) + price;
+    this.msg(`You sell ${this.aName({ ...one, qty: 1 })} for ${price} gold.`, 'loot');
+    this.emit('sell', one, price, shopId);
+    return true;
+  },
+
+  // Pay for a shop's service. Returns true if done.
+  service(shopId, serviceId) {
+    if (!this.inShop(shopId)) return false;
+    const svc = (this.shopDef(shopId).services || []).find((x) => x.id === serviceId);
+    const cost = svc && svc.cost(this);
+    if (cost == null) return false;
+    const p = this.player;
+    if ((p.gold || 0) < cost) { this.msg(`You can't afford that (${cost} gold).`, 'warn'); return false; }
+    p.gold -= cost;
+    const text = svc.apply(this);
+    if (text) this.msg(text, 'good');
+    this.emit('service', svc, cost, shopId);
+    this.afterMove();
+    return true;
+  },
+
+  // ---------- your stash at home ----------
+  stashPut(invId) {
+    const home = (this.reg.shops || []).find((s) => s.stash);
+    if (!home || !this.inShop(home.id)) return false;
+    const p = this.player, it = p.inv.find((x) => x.id === invId), st = this.s.town.stash;
+    if (!it) return false;
+    const same = STACKS.includes(this.idef(it).kind) && st.find((x) => x.type === it.type);
+    if (!same && st.length >= STASH_MAX) { this.msg('Your chest is full.', 'warn'); return false; }
+    for (const k of Object.keys(p.equip)) if (p.equip[k] === it.id) p.equip[k] = null;
+    p.inv.splice(p.inv.indexOf(it), 1);
+    if (same) same.qty += it.qty; else st.push(it);
+    return true;
+  },
+  stashTake(stashId) {
+    const home = (this.reg.shops || []).find((s) => s.stash);
+    if (!home || !this.inShop(home.id)) return false;
+    const st = this.s.town.stash, it = st.find((x) => x.id === stashId);
+    if (!it) return false;
+    if (!this.addToInventory(it)) { this.msg('Your pack is full.', 'warn'); return false; }
+    st.splice(st.indexOf(it), 1);
+    return true;
+  },
+
+  // ---------- the scroll of recall ----------
+  // Returns undefined (the scroll is used up) after starting or cancelling.
+  startRecall() {
+    const s = this.s;
+    if (s.recall) { s.recall = null; this.msg('The humming stops. You stay where you are.', 'magic'); return; }
+    s.recall = this.rng.int(15, 25);
+    this.msg(s.depth === 0 ? 'The air hums. Soon the scroll will pull you down into the dark.' : 'The air around you begins to hum. Soon the scroll will pull you home.', 'magic');
+  },
+  tickRecall() {
+    const s = this.s;
+    if (!s.recall || s.over) return;
+    if (--s.recall > 0) return;
+    s.recall = null;
+    this.interrupt = 'recall';
+    if (s.depth > 0) this.enterLevel(0, { arrive: 'recall' });
+    else this.enterLevel(Math.max(1, Math.min(s.stats.deepest, 15)), { arrive: 'recall' });
+  },
+
+  // ---------- levels that stay as you left them ----------
+  // Put the current level away in s.levels (packed small).
+  keepLevel() {
+    const s = this.s;
+    (s.levels ||= {})[s.depth] = {
+      level: packLevel(s.level), monsters: s.monsters.filter((m) => m.hp > 0), items: s.items, wanderers: s.wanderers || 0, left: s.turn,
+    };
+  },
+  // Bring back a kept level. Monsters have forgotten you; a few new wanderers
+  // have moved in, more the longer you were away.
+  restoreLevel(kept) {
+    const s = this.s;
+    s.level = unpackLevel(kept.level);
+    s.monsters = kept.monsters; s.items = kept.items; s.wanderers = kept.wanderers || 0;
+    for (const m of s.monsters) { m.hunting = false; m.target = null; m.lost = 0; }
+  },
+  // After the player has been placed on a revisited level.
+  moveIn(away) {
+    const s = this.s, depth = s.depth, lv = this.level, p = this.player;
+    if (depth <= 0 || depth >= 15 || away <= 0) return 0;
+    const n = Math.min(3, Math.floor(away / 220 + this.rng.float()));
+    const pool = this.reg.monsters.filter((x) => x.freq > 0 && !x.mimic && !x.unique);
+    let made = 0;
+    for (let k = 0; k < n; k++) {
+      const d = this.rng.weighted(pool, (x) => (depth >= x.depth[0] && depth <= x.depth[1] ? x.freq : 0));
+      const at = d && randomFloor(lv, this.rng, (x, y) => dist(x, y, p.x, p.y) >= 10 && !this.monsterAt(x, y) && !this.trapAt(x, y));
+      if (at) { this.spawn(d.id, at.x, at.y, {}); made++; }
+    }
+    return made;
+  },
+};

@@ -19,6 +19,12 @@ export const T = {
   WIRE: 13,
   VENT: 14,
   CRACK: 15,
+  // Up-stairs, and the town at the top of the Undercroft (depth 0).
+  UPSTAIRS: 16,
+  PAVE: 17,
+  HOUSE: 18,
+  SHOP: 19,
+  LAMP: 20,
 };
 
 export const TILE = {
@@ -38,6 +44,11 @@ export const TILE = {
   [T.WIRE]: { name: 'tripwire', walk: true, see: true, trap: 'alarm', desc: 'A wire strung with old bells. Trip it and everything nearby comes looking. Walk into it twice to step on it anyway.' },
   [T.VENT]: { name: 'gas vent', walk: true, see: true, trap: 'gas', desc: 'A crack breathing sweet, dizzying fumes. Stepping on it confuses everything nearby. Walk into it twice to step on it anyway.' },
   [T.CRACK]: { name: 'cracked floor', walk: true, see: true, trap: 'collapse', desc: 'The flagstones sag over a hollow. Your weight would send you crashing down to the next depth. Walk into it twice to step on it anyway.' },
+  [T.UPSTAIRS]: { name: 'stairs up', walk: true, see: true, desc: 'Worn steps climbing back towards the light. Press < to go up.' },
+  [T.PAVE]: { name: 'paving', walk: true, see: true, desc: 'Swept flagstones, kept clean by people who still have somewhere to live.' },
+  [T.HOUSE]: { name: 'house wall', walk: false, see: false, desc: 'Timber and patched stone, warm to the touch. Someone lives in there.' },
+  [T.SHOP]: { name: 'shop door', walk: true, see: true, desc: 'A lit doorway. Step in to trade.' },
+  [T.LAMP]: { name: 'lamp post', walk: false, see: true, desc: 'An iron post with a glass lamp, fed from the town’s last cistern of oil. Emberwell keeps every one of them burning.' },
 };
 
 export const walkable = (t) => TILE[t].walk;

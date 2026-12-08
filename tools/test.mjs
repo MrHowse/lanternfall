@@ -22,6 +22,9 @@ function test(name, fn) {
   catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.stack.split('\n').slice(0, 4).join('\n     ')}`); }
 }
 
+// A run starts in the town (depth 0); most tests want to be on depth 1 straight away.
+const dive = (g) => { g.enterLevel(1); return g; };
+
 // A random but reproducible player: picks actions with its own RNG, looking only at game state.
 function randomAction(g, r) {
   const p = g.player;
@@ -31,7 +34,13 @@ function randomAction(g, r) {
   if (roll < 0.35) { const d = r.pick([[0, -1], [1, 0], [0, 1], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]]); return g.move(d[0], d[1]); }
   if (roll < 0.6) return g.exploreStep();
   if (roll < 0.65 && g.level.stairs) return g.travelStep(g.level.stairs.x, g.level.stairs.y);
-  if (roll < 0.68) return g.descend();
+  if (roll < 0.68) return r.chance(0.6) ? g.descend() : g.ascend();
+  // In a shop doorway: trade a little.
+  if (g.s.shop && roll < 0.7) {
+    const stock = g.shopStock(g.s.shop);
+    if (r.chance(0.5) && stock.length) return g.buy(g.s.shop, r.pick(stock).id);
+    if (p.inv.length) return g.sell(g.s.shop, r.pick(p.inv).id);
+  }
   if (roll < 0.72) return g.wait();
   if (roll < 0.75) { const res = g.restStep(); if (res !== null) g.endRest(); return res; }
   if (roll < 0.77) return g.toggleLantern();
@@ -72,7 +81,7 @@ function giveAllWands(g, charges = 5) {
 }
 // A big empty lit room with the player in the middle, nothing else about.
 function arena(seed = 'arena') {
-  const g = new Game(reg).newRun(seed);
+  const g = dive(new Game(reg).newRun(seed));
   const lv = g.level;
   for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) {
     const i = idx(lv, x, y);
@@ -148,7 +157,7 @@ test('maps: special rooms, themes and traps all turn up, deterministically', () 
 
 test('game levels: every depth of a real run is connected and populated sanely', () => {
   for (let s = 0; s < 20; s++) {
-    const g = new Game(reg).newRun(`lv-${s}`);
+    const g = dive(new Game(reg).newRun(`lv-${s}`));
     for (let depth = 1; depth <= MAX_DEPTH; depth++) {
       if (depth > 1) g.enterLevel(depth);
       const lv = g.level, d = distanceMap(lv, g.player.x, g.player.y);
@@ -162,7 +171,7 @@ test('game levels: every depth of a real run is connected and populated sanely',
 
 test('save/load round trip continues identically', () => {
   for (let s = 0; s < 8; s++) {
-    const g = new Game(reg).newRun(`save-${s}`);
+    const g = dive(new Game(reg).newRun(`save-${s}`));
     if (s % 2) giveAllWands(g);
     const r1 = new Rng(hashSeed(`act-${s}`));
     for (let i = 0; i < 400 && !g.s.over; i++) randomAction(g, r1);
@@ -180,7 +189,7 @@ test('save/load round trip continues identically', () => {
 
 test('no exceptions across many random-action games', () => {
   for (let s = 0; s < 60; s++) {
-    const g = new Game(reg).newRun(`rand-${s}`);
+    const g = dive(new Game(reg).newRun(`rand-${s}`));
     const r = new Rng(hashSeed(`rand-act-${s}`));
     if (s % 2) giveAllWands(g);
     for (let i = 0; i < 2500 && !g.s.over; i++) {
@@ -197,7 +206,7 @@ test('no exceptions across many random-action games', () => {
 
 // A quiet test level: monsters and traps cleared, the player in an open patch of floor.
 function sandbox(seed) {
-  const g = new Game(reg).newRun(seed);
+  const g = dive(new Game(reg).newRun(seed));
   g.s.monsters = []; g.s.items = []; g.s.wanderers = 1e9;
   g.level.traps = [];
   const lv = g.level;
@@ -308,7 +317,7 @@ test('shrine altar: offer, choose once, save/load safe', () => {
 test('special rooms are stocked; every tile has a name and description', () => {
   let vaults = 0, guarded = 0, libs = 0;
   for (let s = 0; s < 60 && (vaults < 5 || libs < 3); s++) {
-    const g = new Game(reg).newRun(`stock-${s}`);
+    const g = dive(new Game(reg).newRun(`stock-${s}`));
     for (let depth = 3; depth < MAX_DEPTH; depth++) {
       g.enterLevel(depth);
       for (const r of g.level.specials) {
@@ -347,7 +356,7 @@ test('mods can add rooms, themes and boons; a broken room is skipped', () => {
       const d = distanceMap(lv, lv.start.x, lv.start.y);
       for (let i = 0; i < lv.tiles.length; i++) if (walkable(lv.tiles[i])) assert.ok(d[i] >= 0, 'still connected');
     }
-    const g = new Game(r2).newRun('mod-game');
+    const g = dive(new Game(r2).newRun('mod-game'));
     for (let depth = 2; depth < 6; depth++) g.enterLevel(depth);
   });
   assert.ok(wells >= 3 && dusty >= 3, `mod rooms used (${wells}) and themes used (${dusty})`);
@@ -368,7 +377,7 @@ test('mods load and apply', () => {
 });
 
 test('item names and plurals', () => {
-  const g = new Game(reg).newRun('names');
+  const g = dive(new Game(reg).newRun('names'));
   g.s.flavour.p_fire = ['amber', '#e0a040'];
   g.s.flavour.s_map = ['ZUN FEL', '#fff'];
   const mk = (type, extra) => g.makeItem(type, extra);
@@ -396,7 +405,7 @@ test('item names and plurals', () => {
 
 test('xp curve and perks', () => {
   for (let l = 1; l < 30; l++) assert.ok(xpNeed(l + 1) > xpNeed(l));
-  const g = new Game(reg).newRun('perks');
+  const g = dive(new Game(reg).newRun('perks'));
   g.gainXp(xpNeed(1));
   assert.ok(g.s.pendingPerks && g.s.pendingPerks.length === 3);
   assert.equal(g.move(1, 0), false, 'cannot act with a perk pending');
@@ -406,7 +415,7 @@ test('xp curve and perks', () => {
 
 test('auto-explore and travel reach the stairs on fresh levels (monsters removed)', () => {
   for (let s = 0; s < 40; s++) {
-    const g = new Game(reg).newRun(`explore-${s}`);
+    const g = dive(new Game(reg).newRun(`explore-${s}`));
     const depth = 1 + (s % (MAX_DEPTH - 1));
     if (depth > 1) g.enterLevel(depth);
     g.s.monsters = [];
@@ -434,7 +443,7 @@ test('auto-explore terminates with sleeping monsters about (no flip-flopping pat
   // having explored everything or saying which sleeper blocks the way. Before the
   // pathTo fix, paths flipped between two routes as sleepers went in and out of view.
   for (let s = 0; s < 40; s++) {
-    const g = new Game(reg).newRun(`sleepers-${s}`);
+    const g = dive(new Game(reg).newRun(`sleepers-${s}`));
     const depth = 1 + (s % (MAX_DEPTH - 1));
     if (depth > 1) g.enterLevel(depth);
     g.player.bonus.stealth = 1e9;
@@ -451,7 +460,7 @@ test('auto-explore terminates with sleeping monsters about (no flip-flopping pat
 });
 
 test('dangers(): far-off wandering monsters do not stop auto-explore', () => {
-  const g = new Game(reg).newRun('dangers');
+  const g = dive(new Game(reg).newRun('dangers'));
   g.s.monsters = [];
   const p = g.player;
   g.level.lit.fill(1);
@@ -474,7 +483,7 @@ test('dangers(): far-off wandering monsters do not stop auto-explore', () => {
 
 test('every starting kit starts a playable run', () => {
   for (const kit of KITS) {
-    const g = new Game(reg).newRun('kit-' + kit.id, kit.id);
+    const g = dive(new Game(reg).newRun('kit-' + kit.id, kit.id));
     assert.equal(g.s.kit, kit.id);
     assert.ok(g.player.inv.length > 0, kit.id + ' has items');
     for (const slot of ['weapon', 'armour']) assert.ok(g.equipped(slot), `${kit.id} has ${slot}`);
@@ -483,7 +492,7 @@ test('every starting kit starts a playable run', () => {
     const back = new Game(reg, JSON.parse(JSON.stringify(g.toJSON())));
     assert.equal(back.s.kit, kit.id);
   }
-  const vet = new Game(reg).newRun('vet', 'veteran');
+  const vet = dive(new Game(reg).newRun('vet', 'veteran'));
   assert.ok(vet.player.level >= 3, 'veteran starts at level 3');
 });
 
@@ -638,7 +647,7 @@ test('wands: charges run out, empty known wands cost no turn, recharging refills
 test('wands: digging keeps every level connected and sealed', () => {
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [2, -1], [-3, -2], [1, 3]];
   for (let s = 0; s < 30; s++) {
-    const g = new Game(reg).newRun(`dig-${s}`);
+    const g = dive(new Game(reg).newRun(`dig-${s}`));
     const depth = 1 + (s % MAX_DEPTH);
     if (depth > 1) g.enterLevel(depth);
     const w = giveAllWands(g, WAND_MAX_CHARGES).w_dig;
@@ -693,7 +702,7 @@ test('wands: spawn deeper more often, and the hexer casts and drops them', () =>
   const count = (depth) => {
     let n = 0;
     for (let s = 0; s < 40; s++) {
-      const g = new Game(reg).newRun(`wspawn-${depth}-${s}`);
+      const g = dive(new Game(reg).newRun(`wspawn-${depth}-${s}`));
       if (depth > 1) g.enterLevel(depth);
       n += g.s.items.filter((it) => g.idef(it).kind === 'wand').length;
       for (const it of g.s.items) if (g.idef(it).kind === 'wand') assert.ok(it.charges >= 2 && it.charges <= 8);
@@ -733,7 +742,7 @@ test('wands: a mod can add a wand with its own zap', () => {
     },
   };
   const r2 = buildRegistry(base, [mod]);
-  const g = new Game(r2).newRun('frost');
+  const g = dive(new Game(r2).newRun('frost'));
   assert.ok(g.s.flavour.w_frost, 'mod wand gets a material');
   const lv = g.level, p = g.player;
   for (let y = 1; y < lv.h - 1; y++) for (let x = 1; x < lv.w - 1; x++) lv.tiles[idx(lv, x, y)] = T.FLOOR;
@@ -849,7 +858,7 @@ test('pack: full packs still stack; explore comes back for items once there is r
   assert.ok(p.inv.some((x) => x.type === 'w_sparks'), 'explore went back for the wand');
   // Starting kits stack their potions too.
   for (let s = 0; s < 30; s++) {
-    const k = new Game(reg).newRun('kit-stack-' + s, 'alchemist');
+    const k = dive(new Game(reg).newRun('kit-stack-' + s, 'alchemist'));
     const types = k.player.inv.map((x) => x.type);
     assert.equal(new Set(types).size, types.length, `no split stacks: ${types}`);
   }
@@ -917,7 +926,7 @@ test('uniques: 4-6 of them, each with a band, a relic drop, an arrival message a
 test('uniques: each appears at most once a run, inside its band, and never again once slain', () => {
   const seenAt = {};
   for (let s = 0; s < 30; s++) {
-    const g = new Game(reg).newRun(`uniq-${s}`);
+    const g = dive(new Game(reg).newRun(`uniq-${s}`));
     const count = {};
     for (let depth = 2; depth < MAX_DEPTH; depth++) {
       g.enterLevel(depth);
@@ -939,7 +948,7 @@ test('uniques: each appears at most once a run, inside its band, and never again
   // Spread over their bands, not always on the first depth.
   for (const d of UNIQUES) assert.ok(seenAt[d.id]?.size >= 2, `${d.id} turns up on more than one depth of its band`);
   // Deterministic: same seed, same uniques in the same places.
-  const place = (seed) => { const g = new Game(reg).newRun(seed); const out = []; for (let d = 2; d < MAX_DEPTH; d++) { g.enterLevel(d); for (const m of g.s.monsters) if (g.mdef(m).unique) out.push(`${d}:${m.type}@${m.x},${m.y}`); } return out.join(' '); };
+  const place = (seed) => { const g = dive(new Game(reg).newRun(seed)); const out = []; for (let d = 2; d < MAX_DEPTH; d++) { g.enterLevel(d); for (const m of g.s.monsters) if (g.mdef(m).unique) out.push(`${d}:${m.type}@${m.x},${m.y}`); } return out.join(' '); };
   assert.equal(place('uniq-det'), place('uniq-det'));
 });
 
@@ -1066,7 +1075,7 @@ test('uniques: Velvetcap breeds spores that burst into poison', () => {
 test('relics: one of each per run; vaults sometimes hold one', () => {
   let found = 0;
   for (let s = 0; s < 40; s++) {
-    const g = new Game(reg).newRun(`vault-relic-${s}`);
+    const g = dive(new Game(reg).newRun(`vault-relic-${s}`));
     const made = {};
     for (let depth = 2; depth < MAX_DEPTH; depth++) {
       g.enterLevel(depth);
@@ -1079,7 +1088,7 @@ test('relics: one of each per run; vaults sometimes hold one', () => {
     assert.equal(g.rollRelic(5, (d) => made[d.id]), null, 'made relics are not rolled again');
   }
   assert.ok(found >= 5, `vault relics found: ${found}`);
-  const g = new Game(reg).newRun('relic-names');
+  const g = dive(new Game(reg).newRun('relic-names'));
   const blade = g.makeItem('r_blade');
   assert.equal(g.aName(blade), 'the Hungering Blade');
   assert.equal(g.itemColour(blade), reg.item.r_blade.colour);
@@ -1188,7 +1197,7 @@ test('relics: wick, mirrorplate, wreath, lens, cloak and ember heart do their th
 });
 
 test('warden: three phases, darkness then chains, then dawn on victory', () => {
-  const g = new Game(reg).newRun('warden-phases');
+  const g = dive(new Game(reg).newRun('warden-phases'));
   g.enterLevel(MAX_DEPTH);
   const lv = g.level, p = g.player;
   const w = g.s.monsters.find((m) => m.type === 'warden');
@@ -1225,7 +1234,7 @@ test('warden: three phases, darkness then chains, then dawn on victory', () => {
 
 test('legends: save/load keeps uniques, phases and relic state, and continues identically', () => {
   for (let s = 0; s < 4; s++) {
-    const g = new Game(reg).newRun(`legend-save-${s}`);
+    const g = dive(new Game(reg).newRun(`legend-save-${s}`));
     g.enterLevel([5, 7, 9, 12][s]);
     for (const id of ['r_blade', 'r_bell', 'r_ember']) wear(g, id);
     g.player.inv.find((it) => it.type === 'r_blade').fed = 4;
@@ -1243,7 +1252,7 @@ test('legends: save/load keeps uniques, phases and relic state, and continues id
     assert.equal(JSON.stringify(g2.toJSON()), JSON.stringify(g.toJSON()), 'states diverged after load');
   }
   // An old save without legend state still loads and plays.
-  const g = new Game(reg).newRun('old-save');
+  const g = dive(new Game(reg).newRun('old-save'));
   const old = JSON.parse(JSON.stringify(g.toJSON()));
   delete old.legend;
   const g3 = new Game(reg, old);
@@ -1264,7 +1273,7 @@ test('legends: a mod can add its own unique and relic', () => {
   };
   const r2 = buildRegistry(base, [mod]);
   assert.equal(r2.monster.ratking.freq, 0, 'uniques never spawn by frequency');
-  const g = new Game(r2).newRun('ratking');
+  const g = dive(new Game(r2).newRun('ratking'));
   g.enterLevel(2);
   const k = g.s.monsters.find((m) => m.type === 'ratking');
   assert.ok(k, 'the mod unique is placed in its band');
@@ -1276,6 +1285,355 @@ test('legends: a mod can add its own unique and relic', () => {
   g.player.x = tooth.x; g.player.y = tooth.y;
   g.autoPickup();
   assert.ok(g.legend().relics.r_tooth != null && g.s.log.some((l) => /^A relic: Ratking Tooth/.test(l.text)));
+});
+
+// ---------------------------------------------------------------------------
+// The town, shops, recall and kept levels.
+const tileHere = (g) => g.level.tiles[idx(g.level, g.player.x, g.player.y)];
+const seenCount = (lv) => lv.seen.reduce((a, b) => a + b, 0);
+// Stand in a shop's doorway (as if you had walked there) and open it.
+function enterShop(g, id) {
+  const door = g.level.shops.find((s) => s.id === id);
+  g.player.x = door.x; g.player.y = door.y;
+  assert.ok(g.interact(), `opened ${id}`);
+  assert.equal(g.s.shop, id);
+}
+
+test('town: lit, known, every tile reachable, shops have doors, no hostiles', () => {
+  for (let s = 0; s < 30; s++) {
+    const g = new Game(reg).newRun(`town-${s}`);
+    const lv = g.level;
+    assert.equal(g.s.depth, 0);
+    assert.equal(lv.kind, 'town');
+    assert.equal(g.s.stats.deepest, 1, 'the town does not count as a depth');
+    assert.ok(g.player.gold > 0, 'starting gold');
+    const d = distanceMap(lv, g.player.x, g.player.y);
+    for (let i = 0; i < lv.tiles.length; i++) {
+      if (walkable(lv.tiles[i])) { assert.ok(d[i] >= 0, `town tile ${i} cut off (town-${s})`); assert.ok(lv.lit[i] && lv.seen[i], 'town is lit and known'); }
+    }
+    assert.equal(lv.tiles[idx(lv, lv.stairs.x, lv.stairs.y)], T.STAIRS);
+    for (const shop of reg.shops) {
+      const door = lv.shops.find((x) => x.id === shop.id);
+      assert.ok(door && lv.tiles[idx(lv, door.x, door.y)] === T.SHOP && d[idx(lv, door.x, door.y)] > 0, `${shop.id} has a reachable door`);
+    }
+    assert.ok(g.s.monsters.length >= 3 && g.s.monsters.every((m) => g.mdef(m).townsfolk), 'only townsfolk in town');
+    assert.equal(g.threats().length, 0);
+    assert.equal(g.s.level.traps.length, 0);
+    // A long wait in town: nothing wanders in, nobody gets hurt.
+    for (let i = 0; i < 600; i++) g.wait();
+    assert.ok(g.s.monsters.every((m) => g.mdef(m).townsfolk) && g.player.hp === g.player.maxHp, 'town stays safe');
+    checkInvariants(g);
+  }
+  // Walking into a townsperson swaps places.
+  const g = new Game(reg).newRun('town-swap');
+  const m = g.s.monsters[0], p = g.player;
+  p.x = m.x - 1; p.y = m.y;
+  if (walkable(tileHere(g)) && !g.monsterAt(p.x, p.y)) {
+    const hp = m.hp;
+    g.move(1, 0);
+    assert.equal(m.hp, hp, 'not attacked');
+    assert.ok(p.x === m.x + 1 || p.x === m.x || m.x === p.x - 1);
+  }
+});
+
+test('stairs: < and > keep levels as you left them; arrival positions', () => {
+  for (let s = 0; s < 10; s++) {
+    const g = new Game(reg).newRun(`stairs-${s}`);
+    const town = g.level;
+    // Town: arriving by '>' from the town puts you on depth 1's up-stairs.
+    g.player.x = town.stairs.x; g.player.y = town.stairs.y;
+    assert.ok(g.descend());
+    assert.equal(g.s.depth, 1);
+    assert.equal(tileHere(g), T.UPSTAIRS, 'arrive on the up-stairs');
+    const lv1 = g.level, p = g.player;
+    g.s.wanderers = 1e9;
+    // Explore a bit, kill something, drop something.
+    for (let i = 0; i < 60; i++) if (g.exploreStep()) break;
+    const at = g.freeNear(p.x, p.y, 2);
+    const rat = g.spawn('rat', at.x, at.y, {});
+    g.damage(rat, 99, 'melee', p);
+    const dagger = p.inv.find((it) => it.type === 'dagger');
+    assert.ok(g.drop(dagger.id));
+    const where = { x: p.x, y: p.y };
+    // Back to the up-stairs and up.
+    for (let i = 0; i < 400 && tileHere(g) !== T.UPSTAIRS; i++) if (g.travelStep(lv1.start.x, lv1.start.y)) break;
+    if (tileHere(g) !== T.UPSTAIRS) { g.player.x = lv1.start.x; g.player.y = lv1.start.y; } // a monster in the way
+    assert.equal(tileHere(g), T.UPSTAIRS);
+    g.afterMove();
+    const seen = seenCount(lv1), ids = g.s.monsters.filter((m) => m.hp > 0).map((m) => m.id).sort();
+    assert.ok(g.ascend());
+    assert.equal(g.s.depth, 0);
+    assert.equal(tileHere(g), T.STAIRS, 'arrive in town on the stairs down');
+    assert.ok(g.s.levels[1], 'depth 1 is kept');
+    assert.equal(g.ascend(), false, 'no way further up');
+    assert.ok(g.descend());
+    const back = g.level;
+    assert.equal(g.s.depth, 1);
+    assert.equal(tileHere(g), T.UPSTAIRS);
+    assert.equal(seenCount(back), seen, 'explored tiles remembered');
+    assert.equal(JSON.stringify(back.tiles), JSON.stringify(lv1.tiles), 'same map');
+    assert.ok(!g.s.monsters.some((m) => m.id === rat.id), 'the dead rat stays dead');
+    assert.ok(g.s.items.some((it) => it.id === dagger.id && it.x === where.x && it.y === where.y), 'the dropped dagger is still there');
+    assert.deepEqual(g.s.monsters.map((m) => m.id).sort(), ids, 'the same monsters (no time passed)');
+    // Down to depth 2 and back up: you arrive on depth 1's stairs down.
+    p.x = back.stairs.x; p.y = back.stairs.y;
+    assert.ok(g.descend());
+    assert.equal(g.s.depth, 2);
+    assert.equal(tileHere(g), T.UPSTAIRS);
+    assert.ok(g.ascend());
+    assert.equal(g.s.depth, 1);
+    assert.deepEqual([p.x, p.y], [back.stairs.x, back.stairs.y], 'arrive on the stairs down');
+    checkInvariants(g);
+  }
+});
+
+test('kept levels: a few wanderers move in while you are away', () => {
+  let more = 0;
+  for (let s = 0; s < 10; s++) {
+    const g = dive(new Game(reg).newRun(`movein-${s}`));
+    const n = g.s.monsters.length;
+    g.ascend();
+    for (let i = 0; i < 1500; i++) g.wait();
+    g.descend();
+    const added = g.s.monsters.length - n;
+    assert.ok(added >= 0 && added <= 3, `${added} moved in`);
+    more += added;
+    checkInvariants(g);
+  }
+  assert.ok(more >= 10, 'long absences bring new monsters');
+});
+
+test('shops: buying and selling move gold and items; no gold, no sale', () => {
+  const g = new Game(reg).newRun('shop');
+  const p = g.player;
+  assert.equal(g.buy('general', g.shopStock('general')[0].id), false, 'must be in the shop');
+  enterShop(g, 'general');
+  const heal = g.shopStock('general').find((it) => it.type === 'p_heal');
+  const price = g.buyPrice(heal, 'general'), gold = p.gold, n = heal.qty;
+  const had = p.inv.find((it) => it.type === 'p_heal')?.qty || 0;
+  assert.ok(price > 0 && price <= gold);
+  assert.ok(g.buy('general', heal.id));
+  assert.equal(p.gold, gold - price);
+  assert.equal(p.inv.find((it) => it.type === 'p_heal').qty, had + 1);
+  assert.equal(heal.qty, n - 1, 'stock goes down');
+  // Recall bought in a shop is identified.
+  const rec = g.shopStock('general').find((it) => it.type === 's_recall');
+  p.gold = 1000;
+  assert.ok(g.buy('general', rec.id));
+  assert.ok(g.isKnown(p.inv.find((it) => it.type === 's_recall')), 'bought scrolls are labelled');
+  // No gold: no sale, nothing changes.
+  p.gold = 0;
+  const before = JSON.stringify(p.inv);
+  assert.equal(g.buy('general', heal.id), false);
+  assert.equal(JSON.stringify(p.inv), before);
+  assert.equal(p.gold, 0);
+  // Sell the spare dagger to the smith: gold up, item onto the shelf.
+  enterShop(g, 'smith');
+  const dagger = p.inv.find((it) => it.type === 'dagger');
+  assert.ok(g.isEquipped(dagger));
+  const offer = g.sellPrice(dagger, 'smith');
+  assert.ok(offer > 0 && offer < g.itemValue(dagger), 'sells for less than it is worth');
+  assert.ok(g.sell('smith', dagger.id));
+  assert.equal(p.gold, offer);
+  assert.ok(!p.inv.includes(dagger) && !g.isEquipped(dagger), 'gone, and unequipped');
+  assert.ok(g.shopStock('smith').includes(dagger), 'on the smith\'s shelf');
+  assert.ok(g.buyPrice(dagger, 'smith') > offer, 'buying back costs more');
+  // The smith won't buy potions; the salvage exchange buys anything, for less.
+  const pot = p.inv.find((it) => it.type === 'p_heal');
+  assert.equal(g.sell('smith', pot.id), false);
+  enterShop(g, 'salvage');
+  assert.ok(g.sellPrice(pot, 'salvage') > 0);
+  // Unknown potions all sell for the same small price.
+  const unk = g.makeItem('p_haste'), unk2 = g.makeItem('p_sleep');
+  assert.equal(g.sellPrice(unk, 'salvage'), g.sellPrice(unk2, 'salvage'));
+  g.identify('p_haste');
+  assert.ok(g.sellPrice(unk, 'salvage') > g.sellPrice(unk2, 'salvage'), 'identified sells for more');
+  // Enchantment adds value.
+  assert.ok(g.itemValue(g.makeItem('mace', { ench: 2 })) > g.itemValue(g.makeItem('mace')));
+  assert.ok(g.itemValue(g.makeItem('mace', { ench: -1 })) < g.itemValue(g.makeItem('mace')));
+  // Every item has a value.
+  for (const d of reg.items) if (!['gold', 'quest'].includes(d.kind)) assert.ok(g.itemValue(g.makeItem(d.id)) > 0, `${d.id} has a value`);
+  // Leaving: any turn spent elsewhere closes the shop.
+  g.wait();
+  assert.equal(g.s.shop, null);
+});
+
+test('shops: services cost gold and do their job; stock restocks after a trip', () => {
+  const g = new Game(reg).newRun('services');
+  const p = g.player;
+  enterShop(g, 'chapel');
+  p.hp = 3; g.addStatus(p, 'poison', 9);
+  p.gold = 5;
+  assert.equal(g.service('chapel', 'tend'), false, 'too poor');
+  p.gold = 100;
+  assert.ok(g.service('chapel', 'tend'));
+  assert.ok(p.hp === p.maxHp && !p.status.poison && p.gold < 100);
+  assert.equal(g.service('chapel', 'tend'), false, 'nothing to tend');
+  enterShop(g, 'smith');
+  const w = g.equipped('weapon'), e = w.ench || 0;
+  p.gold = 1000;
+  assert.ok(g.service('smith', 'hone'));
+  assert.equal(w.ench, e + 1);
+  enterShop(g, 'alchemist');
+  p.inv.push(g.makeItem('p_haste'), g.makeItem('s_map'));
+  const n = g.unknownKinds().length;
+  const gold = p.gold;
+  assert.ok(g.service('alchemist', 'identify'));
+  assert.equal(p.gold, gold - 25 * n);
+  assert.equal(g.unknownKinds().length, 0);
+  enterShop(g, 'general');
+  p.oil = 100;
+  assert.ok(g.service('general', 'fill'));
+  assert.equal(p.oil, p.maxOil);
+  // Restock: buy the shelf bare, go down and come back.
+  enterShop(g, 'general');
+  p.gold = 1e6;
+  const oil = g.shopStock('general').find((it) => it.type === 'oil');
+  while (oil.qty > 0 && g.shopStock('general').includes(oil) && p.inv.length < INV_MAX) if (!g.buy('general', oil.id)) break;
+  const smithIds = g.shopStock('smith').map((it) => it.id).join();
+  g.player.x = g.level.stairs.x; g.player.y = g.level.stairs.y;
+  g.descend(); g.ascend();
+  assert.ok(g.shopStock('general').find((it) => it.type === 'oil').qty >= 8, 'oil restocked');
+  assert.equal(g.s.town.trips, 1);
+  for (let i = 0; i < 4; i++) { g.player.x = g.level.stairs.x; g.player.y = g.level.stairs.y; g.descend(); g.ascend(); }
+  assert.notEqual(g.shopStock('smith').map((it) => it.id).join(), smithIds, 'the smith\'s shelf changes over time');
+});
+
+test('stash: put items in the chest at home and take them out again', () => {
+  const g = new Game(reg).newRun('stash');
+  const p = g.player;
+  const it = p.inv.find((x) => x.type === 'p_heal');
+  assert.equal(g.stashPut(it.id), false, 'only at home');
+  enterShop(g, 'home');
+  const qty = it.qty;
+  assert.ok(g.stashPut(it.id));
+  assert.ok(!p.inv.includes(it) && g.stash().includes(it));
+  const extra = g.makeItem('p_heal', { qty: 2 });
+  p.inv.push(extra);
+  assert.ok(g.stashPut(extra.id));
+  assert.equal(g.stash().length, 1, 'potions stack in the chest');
+  assert.equal(g.stash()[0].qty, qty + 2);
+  assert.ok(g.stashTake(it.id));
+  assert.equal(p.inv.find((x) => x.type === 'p_heal').qty, qty + 2);
+  assert.equal(g.stash().length, 0);
+  // The chest holds 24 things.
+  for (let i = 0; i < 30; i++) { const d = g.makeItem('dagger'); p.inv.push(d); g.stashPut(d.id); p.inv = p.inv.filter((x) => x !== d); }
+  assert.equal(g.stash().length, 24);
+  // Survives a trip down and a save.
+  g.player.x = g.level.stairs.x; g.player.y = g.level.stairs.y;
+  g.descend();
+  const g2 = new Game(reg, JSON.parse(JSON.stringify(g.toJSON())));
+  assert.equal(g2.stash().length, 24);
+});
+
+test('recall: home from the depths, then back down to the deepest kept level', () => {
+  for (let s = 0; s < 4; s++) {
+    const g = dive(new Game(reg).newRun(`recall-${s}`));
+    g.enterLevel(2); g.enterLevel(3);
+    g.s.monsters = []; g.s.wanderers = 1e9;
+    const lv3 = g.level, p = g.player;
+    const marker = g.makeItem('w_light', { x: p.x, y: p.y });
+    g.s.items.push(marker);
+    g.identify('s_recall');
+    p.inv.push(g.makeItem('s_recall', { qty: 3 }));
+    const scroll = () => p.inv.find((it) => it.type === 's_recall');
+    assert.ok(g.useItem(scroll().id));
+    assert.ok(g.s.recall >= 14 && g.s.recall <= 25);
+    let n = 0;
+    while (g.s.depth !== 0 && n < 40) { g.wait(); n++; }
+    assert.equal(g.s.depth, 0, 'pulled home');
+    assert.ok(n >= 14 && n <= 26, `after ${n} turns`);
+    assert.ok(g.s.levels[3], 'depth 3 kept');
+    // Read one and cancel it with another.
+    assert.ok(g.useItem(scroll().id));
+    assert.ok(g.s.recall);
+    assert.ok(g.useItem(scroll().id));
+    assert.equal(g.s.recall, null, 'cancelled');
+    for (let i = 0; i < 30; i++) g.wait();
+    assert.equal(g.s.depth, 0, 'stayed home');
+    // Back down: the deepest level, as we left it.
+    p.inv.push(g.makeItem('s_recall'));
+    assert.ok(g.useItem(scroll().id));
+    for (let i = 0; i < 30 && g.s.depth === 0; i++) g.wait();
+    assert.equal(g.s.depth, 3, 'down to the deepest depth');
+    assert.equal(JSON.stringify(g.level.tiles), JSON.stringify(lv3.tiles));
+    assert.ok(g.s.items.some((it) => it.id === marker.id), 'kept level');
+    checkInvariants(g);
+  }
+  // It turns up in the dungeon now and then, and the general store sells it.
+  assert.ok(reg.item.s_recall.freq > 0 && reg.shop.general.always.some((a) => a.id === 's_recall'));
+});
+
+test('save/load with several kept levels round-trips and continues identically', () => {
+  for (let s = 0; s < 4; s++) {
+    const g = dive(new Game(reg).newRun(`kept-save-${s}`));
+    const r = new Rng(hashSeed(`kept-act-${s}`));
+    for (let d = 2; d <= 5; d++) { for (let i = 0; i < 80 && !g.s.over; i++) randomAction(g, r); if (!g.s.over) g.enterLevel(d); }
+    if (g.s.over) continue;
+    g.player.x = g.level.start.x; g.player.y = g.level.start.y;
+    g.ascend();
+    assert.ok(Object.keys(g.s.levels).length >= 4, 'several kept levels');
+    const snap = JSON.stringify(g.toJSON());
+    const g2 = new Game(reg, JSON.parse(snap));
+    assert.equal(JSON.stringify(g2.toJSON()), snap);
+    const rA = new Rng(hashSeed(`kept-cont-${s}`)), rB = new Rng(hashSeed(`kept-cont-${s}`));
+    for (let i = 0; i < 600; i++) assert.deepEqual(randomAction(g, rA), randomAction(g2, rB), `step ${i}`);
+    assert.equal(JSON.stringify(g2.toJSON()), JSON.stringify(g.toJSON()), 'states diverged after load');
+  }
+  // Saves from before the town are refused (the UI starts over).
+  const old = JSON.parse(JSON.stringify(new Game(reg).newRun('v1').toJSON()));
+  old.v = 1;
+  assert.throws(() => new Game(reg, old));
+});
+
+test('save size: all fifteen depths visited and fully mapped stays small', () => {
+  const g = new Game(reg).newRun('save-size');
+  const r = new Rng(hashSeed('save-size-act'));
+  for (let d = 1; d <= MAX_DEPTH; d++) {
+    g.enterLevel(d);
+    g.revealMap();
+    for (let i = 0; i < 40 && !g.s.over; i++) randomAction(g, r);
+    if (g.s.over) { g.s.over = false; g.player.hp = g.player.maxHp; }
+  }
+  const json = JSON.stringify(g.toJSON());
+  const kb = json.length / 1024;
+  console.log(`     save with ${Object.keys(g.s.levels).length + 1} levels (town + 15 depths): ${kb.toFixed(1)} KB`);
+  assert.ok(Object.keys(g.s.levels).length >= MAX_DEPTH, 'every level kept');
+  assert.ok(kb < 400, `save is ${kb.toFixed(0)} KB`);
+  const g2 = new Game(reg, JSON.parse(json));
+  assert.equal(JSON.stringify(g2.toJSON()), json);
+});
+
+test('mods: addShop and item `shop` stock a new shop in town; buy/sell/enterTown events fire', () => {
+  const events = [];
+  const mod = {
+    name: 'tinker',
+    setup(api) {
+      api.addItem({ id: 'lucky_pebble', kind: 'charm', name: 'lucky pebble', glyph: '=', colour: '#ccc', dodge: 2, depth: [1, 15], freq: 0, value: 77, shop: 'tinker', shopQty: 2, desc: 'Smooth.' });
+      api.addShop({ id: 'tinker', name: 'The Tinker', keeper: 'Bram', glyph: '&', colour: '#9cf', greet: 'Clink.', sells: (d) => d.kind === 'wand', stock: 2, buyRate: 0.5 });
+      api.addStock('tinker', 'oil', 3);
+      api.on('buy', (g, it, price) => events.push(['buy', it.type, price]));
+      api.on('sell', (g, it, price) => events.push(['sell', it.type, price]));
+      api.on('enterTown', () => events.push(['town']));
+      api.on('levelStart', (g, info) => events.push(['level', g.s.depth, info.revisit]));
+    },
+  };
+  const r2 = buildRegistry(base, [mod]);
+  const g = new Game(r2).newRun('tinker');
+  assert.ok(g.level.shops.some((s) => s.id === 'tinker'), 'the new shop gets a plot');
+  const stock = g.shopStock('tinker');
+  assert.ok(stock.some((it) => it.type === 'lucky_pebble' && it.qty === 2) && stock.some((it) => it.type === 'oil'));
+  assert.equal(stock.filter((it) => r2.item[it.type].kind === 'wand').length, 2);
+  enterShop(g, 'tinker');
+  g.player.gold = 500;
+  assert.ok(g.buy('tinker', stock.find((it) => it.type === 'lucky_pebble').id));
+  const wand = g.makeItem('w_sparks', { charges: 6 }); g.player.inv.push(wand);
+  assert.ok(g.sell('tinker', wand.id));
+  assert.deepEqual(events.filter((e) => e[0] === 'buy'), [['buy', 'lucky_pebble', 77]]);
+  assert.equal(events.filter((e) => e[0] === 'sell').length, 1);
+  g.player.x = g.level.stairs.x; g.player.y = g.level.stairs.y;
+  g.descend(); g.ascend();
+  assert.deepEqual(events.filter((e) => e[0] !== 'buy' && e[0] !== 'sell'), [['level', 0, false], ['town'], ['level', 1, false], ['level', 0, true], ['town']]);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

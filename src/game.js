@@ -3,14 +3,17 @@
 // be saved and resumed. `this.fx` is a queue of visual events for the renderer.
 import { Rng, hashSeed, diceRange } from './rng.js';
 import { T, TILE, walkable, transparent, trapKind, TRAP_TILE } from './tiles.js';
-import { generateLevel, distanceMap, randomFloor, idx, inside, tileAt, inSpecial } from './mapgen.js';
+import { generateLevel, distanceMap, randomFloor, idx, inside, tileAt, inSpecial, packLevel, unpackLevel } from './mapgen.js';
 import { computeFov, line, dist, edist } from './fov.js';
 import { POTION_LOOKS, SCROLL_WORDS, WAND_WOODS } from './data/items.js';
 import { ROOMS, THEMES, BOONS } from './data/rooms.js';
 import { legendMethods } from './legends.js';
+import { townMethods } from './town.js';
+import { SHOPS, START_GOLD, TOWN_NAME } from './data/shops.js';
 
 export const MAX_DEPTH = 15;
-export const SAVE_VERSION = 1;
+// 2: the town, kept levels, spendable gold.
+export const SAVE_VERSION = 2;
 export const INV_MAX = 18;
 // How far a wand reaches unless its definition says otherwise, and the most
 // charges a wand can hold after recharging.
@@ -42,6 +45,9 @@ export class Game {
     this.fx = [];
     this.interrupt = null;
     if (save) {
+      // Saves from before the town (version 1) can't be continued.
+      if ((save.v ?? 1) !== SAVE_VERSION) throw new Error(`Save version ${save.v ?? 1} is not ${SAVE_VERSION}`);
+      if (save.level?.packed) save.level = unpackLevel(save.level);
       this.s = save;
       this.rng = new Rng(save.rngS);
       this.afterMove();
@@ -83,6 +89,8 @@ export class Game {
       inv.push(it);
       return it;
     };
+    this.player.gold = START_GOLD;
+    this.s.levels = {}; this.s.town = null; this.s.shop = null; this.s.recall = null;
     this.s.known.p_heal = true;
     const kits = this.reg.kits || [];
     const kit = kits.find((k) => k.id === kitId) || kits[0];
@@ -90,8 +98,8 @@ export class Game {
     if (kit) kit.setup(this, give);
     else { this.player.equip.weapon = give('dagger').id; this.player.equip.armour = give('leather').id; give('p_heal', { qty: 2 }); give('oil'); }
     this.emit('newRun');
-    this.enterLevel(1);
-    this.msg('You light your lantern and step into the Undercroft. Somewhere below lies the Dawnstone.', 'story');
+    this.enterLevel(0);
+    this.msg(`You wake in ${TOWN_NAME}, the last lit street at the top of the Undercroft. Somewhere below lies the Dawnstone. Spend your ${this.player.gold} gold well, then take the steps down.`, 'story');
     return this;
   }
 
@@ -101,7 +109,8 @@ export class Game {
   idef(it) { return this.reg.item[it.type]; }
   emit(event, ...args) { for (const fn of this.reg.hooks[event] || []) fn(this, ...args); }
 
-  toJSON() { this.s.rngS = this.rng.s; return this.s; }
+  // The current level is packed small for saving; levels you are not on already are.
+  toJSON() { this.s.rngS = this.rng.s; return { ...this.s, level: packLevel(this.s.level) }; }
 
   makeItem(type, extra = {}) {
     const it = { id: this.s.nextId++, type, qty: 1, ench: 0, ...extra };
@@ -113,36 +122,68 @@ export class Game {
     return it;
   }
 
-  // opts.fell: the player dropped in through a collapsed floor and lands
-  // somewhere quiet instead of at the level's start.
+  // Go to a depth (0 is the town). Levels you have been on before come back as
+  // you left them (see src/town.js); new ones are generated.
+  //   opts.arrive: 'down' (default: you took the stairs down, and stand on the
+  //   new level's up-stairs), 'up' (you climbed up, and stand on its stairs down),
+  //   'recall' (a scroll of recall: anywhere quiet, or the square in town).
+  //   opts.fell: the player dropped in through a collapsed floor and lands
+  //   somewhere quiet instead of at the level's start.
   enterLevel(depth, opts = {}) {
     const s = this.s;
+    s.levels ||= {};
+    const from = s.level ? s.depth : null;
+    if (s.level && from !== depth) this.keepLevel();
     s.depth = depth;
-    s.stats.deepest = Math.max(s.stats.deepest, depth);
-    s.level = generateLevel(this.rng, depth, MAX_DEPTH, this.reg);
-    s.monsters = [];
-    s.items = [];
-    s.wanderers = 0;
+    if (depth > 0) s.stats.deepest = Math.max(s.stats.deepest, depth);
     s.pendingChoice = null;
     s.trapWarn = null;
-    const p = this.player;
-    p.x = s.level.start.x; p.y = s.level.start.y;
+    s.shop = null;
     this.pendingOmen = null;
-    this.populate();
-    if (opts.fell) {
-      const lv = s.level;
-      const at = randomFloor(lv, this.rng, (x, y) => !inSpecial(lv, x, y) && !this.trapAt(x, y) && !this.s.monsters.some((m) => dist(m.x, m.y, x, y) <= 5));
-      if (at) { p.x = at.x; p.y = at.y; }
+    const arrive = opts.fell ? 'fell' : opts.arrive || 'down';
+    const kept = from !== depth ? s.levels[depth] : null;
+    delete s.levels[depth];
+    const p = this.player;
+    if (kept) this.restoreLevel(kept);
+    else {
+      s.level = depth === 0 ? this.makeTown() : generateLevel(this.rng, depth, MAX_DEPTH, this.reg);
+      s.monsters = [];
+      s.items = [];
+      s.wanderers = 0;
+      p.x = s.level.start.x; p.y = s.level.start.y;
+      if (depth === 0) this.populateTown(); else this.populate();
     }
+    const lv = s.level;
+    const at = arrive === 'up' && lv.stairs ? lv.stairs : lv.start;
+    p.x = at.x; p.y = at.y;
+    if (arrive === 'fell' || (arrive === 'recall' && depth > 0)) {
+      const spot = randomFloor(lv, this.rng, (x, y) => !inSpecial(lv, x, y) && !this.trapAt(x, y) && !this.s.monsters.some((m) => m.hp > 0 && dist(m.x, m.y, x, y) <= 5));
+      if (spot) { p.x = spot.x; p.y = spot.y; }
+    }
+    // Something standing on the stairs steps aside.
+    const blocker = this.monsterAt(p.x, p.y);
+    if (blocker) { const spot = this.freeNear(p.x, p.y, 3); if (spot) { blocker.x = spot.x; blocker.y = spot.y; } else blocker.hp = 0; }
+    const movedIn = kept ? this.moveIn(s.turn - (kept.left ?? s.turn)) : 0;
     this.seenMonsters = new Set();
     this.afterMove();
-    this.emit('levelStart');
-    const theme = s.level.theme && this.reg.theme[s.level.theme];
-    if (depth === MAX_DEPTH) this.msg('A vast hall. Something enormous waits in the light ahead.', 'story');
-    else if (opts.fell) this.msg(`You crash down onto depth ${depth}.`, 'story');
-    else if (depth > 1) this.msg(`You descend to depth ${depth}.`, 'story');
-    if (depth < MAX_DEPTH && theme?.msg) this.msg(theme.msg, 'story');
-    else if (depth < MAX_DEPTH && s.level.kind === 'caves') this.msg('The worked stone gives way to raw, natural caves.', 'story');
+    if (depth === 0 && from != null && from > 0) this.restockTown();
+    this.emit('levelStart', { revisit: !!kept, from, arrive });
+    if (depth === 0) this.emit('enterTown', { from });
+    const theme = lv.theme && this.reg.theme[lv.theme];
+    if (depth === 0) {
+      if (from != null) this.msg(arrive === 'recall' ? `The world lurches, and you are standing in ${TOWN_NAME}’s square.` : `You climb out into ${TOWN_NAME}. Lamplight, voices, the smell of bread.`, 'story');
+    } else if (kept) {
+      this.msg(arrive === 'up' ? `You climb back up to depth ${depth}.` : arrive === 'fell' ? `You crash down onto depth ${depth}.` : arrive === 'recall' ? `The scroll sets you down on depth ${depth}.` : `You return to depth ${depth}.`, 'story');
+      if (movedIn) this.msg('Something new has moved in while you were away.', 'warn');
+    } else {
+      if (depth === MAX_DEPTH) this.msg('A vast hall. Something enormous waits in the light ahead.', 'story');
+      else if (opts.fell) this.msg(`You crash down onto depth ${depth}.`, 'story');
+      else if (arrive === 'recall') this.msg(`The scroll sets you down on depth ${depth}.`, 'story');
+      else if (depth === 1) this.msg(`You take the steps down into the Undercroft. The lamps of ${TOWN_NAME} fade behind you.`, 'story');
+      else this.msg(`You descend to depth ${depth}.`, 'story');
+      if (depth < MAX_DEPTH && theme?.msg) this.msg(theme.msg, 'story');
+      else if (depth < MAX_DEPTH && lv.kind === 'caves') this.msg('The worked stone gives way to raw, natural caves.', 'story');
+    }
     if (this.pendingOmen) { this.msg(this.pendingOmen, 'warn'); this.pendingOmen = null; }
     this.fx.push({ t: 'level' });
   }
@@ -212,7 +253,7 @@ export class Game {
     for (let k = 0; k < 60; k++) {
       const x = this.rng.int(room.x, room.x + room.w - 1), y = this.rng.int(room.y, room.y + room.h - 1);
       const t = tileAt(lv, x, y);
-      if (walkable(t) && t !== T.ALTAR && t !== T.STAIRS && t !== T.DOOR && !this.monsterAt(x, y) && !this.trapAt(x, y) && !(this.player.x === x && this.player.y === y) && ok(x, y)) return { x, y };
+      if (walkable(t) && t !== T.ALTAR && t !== T.STAIRS && t !== T.UPSTAIRS && t !== T.DOOR && !this.monsterAt(x, y) && !this.trapAt(x, y) && !(this.player.x === x && this.player.y === y) && ok(x, y)) return { x, y };
     }
     return null;
   }
@@ -235,8 +276,8 @@ export class Game {
     return d ? { type: d.id, kind: d.kind, extra: this.rollItemExtras(d) } : null;
   }
 
-  rollItemExtras(d) {
-    const rng = this.rng, depth = this.s.depth;
+  rollItemExtras(d, depth = this.s.depth) {
+    const rng = this.rng;
     if (d.kind === 'gold') return { qty: rng.int(5, 15) + depth * rng.int(3, 8) };
     if (d.kind === 'wand') { const [lo, hi] = d.charges || [3, 8]; return { charges: rng.int(lo, hi) }; }
     if (d.kind === 'weapon' || d.kind === 'armour') {
@@ -269,7 +310,8 @@ export class Game {
   freeNear(x, y, r) {
     for (let k = 0; k < 40; k++) {
       const nx = x + this.rng.int(-r, r), ny = y + this.rng.int(-r, r);
-      if (this.isFree(nx, ny) && tileAt(this.level, nx, ny) !== T.STAIRS) return { x: nx, y: ny };
+      const t = this.isFree(nx, ny) && tileAt(this.level, nx, ny);
+      if (t && t !== T.STAIRS && t !== T.UPSTAIRS && t !== T.SHOP) return { x: nx, y: ny };
     }
     return null;
   }
@@ -342,7 +384,7 @@ export class Game {
   visibleMonsters() {
     return this.s.monsters.filter((m) => m.hp > 0 && !m.disguised && this.canSee(m));
   }
-  threats() { return this.visibleMonsters().filter((m) => !m.asleep); }
+  threats() { return this.visibleMonsters().filter((m) => !m.asleep && !this.mdef(m).townsfolk); }
   // The awake monsters in view that should stop auto-explore and resting: ones
   // hunting you, ones close by, and ranged ones that could already shoot you.
   // A bat flitting about on the far side of a lit hall doesn't count.
@@ -382,7 +424,7 @@ export class Game {
     for (const m of this.s.monsters) {
       if (m.hp <= 0 || !this.canSee(m)) continue;
       now.add(m.id);
-      if (m.disguised) continue;
+      if (m.disguised || this.mdef(m).townsfolk) continue;
       if (!this.seenMonsters.has(m.id)) {
         const d = this.mdef(m);
         if (this.announceUnique(m)) { /* first sight of a unique: its arrival message */ } else if (this.s.turn - (m.lastSeen ?? -99) > 8) {
@@ -410,11 +452,11 @@ export class Game {
     return cap ? s[0].toUpperCase() + s.slice(1) : s;
   }
 
-  itemName(it, withQty = true) {
+  // `known` overrides whether the player knows what it is (shops label their goods).
+  itemName(it, withQty = true, known = this.isKnown(it)) {
     const d = this.idef(it);
     if (d.kind === 'gold') return `${it.qty} gold`;
     let base;
-    const known = this.isKnown(it);
     if (!known) {
       const f = this.s.flavour[d.id] || ['strange', '#ccc'];
       base = d.kind === 'potion' ? `${f[0]} potion` : d.kind === 'wand' ? `${f[0]} wand` : `scroll titled "${f[0]}"`;
@@ -447,12 +489,13 @@ export class Game {
   // Every player command goes through here. fn returns true if it used a turn.
   act(fn) {
     if (this.s.over || this.s.pendingPerks) return false;
-    const choice = this.s.pendingChoice;
+    const choice = this.s.pendingChoice, shop = this.s.shop;
     const used = fn();
     if (!used) return false;
     this.s.trapWarn = null;
-    // Doing anything else walks away from an open choice (unless it opened a new one).
+    // Doing anything else walks away from an open choice or shop (unless it opened a new one).
     if (choice && this.s.pendingChoice === choice) this.s.pendingChoice = null;
+    if (shop && this.s.shop === shop) this.s.shop = null;
     this.player.energy -= 100;
     this.advance();
     return true;
@@ -502,6 +545,8 @@ export class Game {
     if (this.s.over) return;
     this.gearHook('onTurn');
     this.maybeWander();
+    this.tickRecall();
+    if (this.s.over) return;
     // Regeneration
     if (!p.status.poison && p.hp < p.maxHp) {
       p.regenTick += st.regen;
@@ -515,7 +560,7 @@ export class Game {
   // what stops resting from being free. A lit lantern draws them a little faster.
   maybeWander() {
     const s = this.s, p = this.player;
-    if (s.depth >= MAX_DEPTH || (s.wanderers || 0) >= WANDER_MAX) return;
+    if (s.depth <= 0 || s.depth >= MAX_DEPTH || (s.wanderers || 0) >= WANDER_MAX) return;
     const every = p.lanternOn && p.oil > 0 ? WANDER_EVERY : WANDER_EVERY * 1.5;
     if (!this.rng.chance(1 / every)) return;
     const lv = this.level, depth = s.depth;
@@ -731,6 +776,8 @@ export class Game {
     if (m.hp <= 0 || this.s.over) return;
     if (d.regen && m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + d.regen);
     if (m.status.asleep) return;
+    // Townsfolk potter about and never fight.
+    if (d.townsfolk) { if (rng.chance(0.3)) this.randomStep(m); return; }
     const st = this.stats();
     const dd = dist(m.x, m.y, p.x, p.y);
     const inLos = !!this.los[idx(this.level, m.x, m.y)];
@@ -890,6 +937,16 @@ export class Game {
       if (p.status.confused && this.rng.chance(0.5)) { [dx, dy] = this.rng.pick(N8); stumbled = true; }
       const x = p.x + dx, y = p.y + dy;
       const m = this.monsterAt(x, y);
+      if (m && this.mdef(m).townsfolk && !stumbled) {
+        // Swap places with townsfolk instead of hitting them.
+        this.fx.push({ t: 'move', id: m.id, from: [m.x, m.y], to: [p.x, p.y] });
+        m.x = p.x; m.y = p.y;
+        this.fx.push({ t: 'move', id: 0, from: [p.x, p.y], to: [x, y] });
+        p.x = x; p.y = y;
+        this.msg(`You squeeze past ${this.name(m)}.`, 'dim');
+        if (tileAt(this.level, x, y) === T.SHOP) this.openShop(x, y);
+        return true;
+      }
       if (m) { this.attack(p, m); return true; }
       const t = tileAt(this.level, x, y);
       if (t === T.DOOR) { this.level.tiles[idx(this.level, x, y)] = T.OPEN; this.fx.push({ t: 'door', x, y }); return true; }
@@ -908,6 +965,8 @@ export class Game {
       if (trap) { this.springTrap(trap); if (this.s.depth !== depth || this.s.over) return true; }
       this.autoPickup();
       if (t === T.STAIRS) this.msg('Stairs lead down from here. Press > to descend.', 'info');
+      if (t === T.UPSTAIRS) this.msg(this.s.depth === 1 ? `Stairs lead up to ${TOWN_NAME}. Press < to climb.` : 'Stairs lead up from here. Press < to climb.', 'info');
+      if (t === T.SHOP) this.openShop(x, y);
       if (t === T.ALTAR) this.offerAltar(x, y);
       return true;
     });
@@ -921,6 +980,7 @@ export class Game {
       const d = this.idef(it);
       if (d.kind === 'gold') {
         this.s.stats.gold += it.qty;
+        p.gold = (p.gold || 0) + it.qty;
         this.msg(`You pick up ${it.qty} gold.`, 'loot');
         this.fx.push({ t: 'pickup', x: p.x, y: p.y, colour: d.colour });
         this.s.items.splice(this.s.items.indexOf(it), 1);
@@ -1223,7 +1283,15 @@ export class Game {
     const p = this.player;
     if (tileAt(this.level, p.x, p.y) !== T.STAIRS) { this.msg('There are no stairs here.', 'dim'); return false; }
     if (this.s.over || this.s.pendingPerks) return false;
-    this.enterLevel(this.s.depth + 1);
+    this.enterLevel(this.s.depth + 1, { arrive: 'down' });
+    return true;
+  }
+
+  ascend() {
+    const p = this.player;
+    if (tileAt(this.level, p.x, p.y) !== T.UPSTAIRS) { this.msg('There are no stairs up here.', 'dim'); return false; }
+    if (this.s.over || this.s.pendingPerks) return false;
+    this.enterLevel(this.s.depth - 1, { arrive: 'up' });
     return true;
   }
 
@@ -1315,6 +1383,7 @@ export class Game {
   interact() {
     const p = this.player, t = tileAt(this.level, p.x, p.y);
     if (t === T.ALTAR) return this.offerAltar(p.x, p.y);
+    if (t === T.SHOP) return this.openShop(p.x, p.y);
     if (t === T.ALTAR_USED) { this.msg('The altar is cold. It has nothing more to give.', 'dim'); return false; }
     return false;
   }
@@ -1459,6 +1528,7 @@ export class Game {
     if (!path) {
       const why = this.blockedBy(frontier);
       if (why) return why;
+      if (this.s.depth === 0) return `Nothing to explore in ${TOWN_NAME}. Press > for the steps down.`;
       return lv.stairs && lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)] ? 'Explored. Press > to head for the stairs.' : 'Nothing left to explore here.';
     }
     return this.stepAlong(path) ? null : 'blocked';
@@ -1525,7 +1595,8 @@ export class Game {
     if (d.reflect) traits.push('reflects bolts');
     if (d.traits) traits.push(...d.traits);
     if (d.unique) traits.unshift('unique');
-    let state = m.asleep ? 'asleep' : m.status.rallied ? 'rallied' : m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee) ? 'fleeing' : m.status.confused ? 'confused' : m.hunting ? 'hunting you' : 'wandering';
+    if (d.townsfolk) traits.unshift('harmless');
+    let state = d.townsfolk ? 'going about their day' : m.asleep ? 'asleep' : m.status.rallied ? 'rallied' : m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee) ? 'fleeing' : m.status.confused ? 'confused' : m.hunting ? 'hunting you' : 'wandering';
     if (m.status.slow) state += ', slowed';
     return { name: d.name, glyph: d.glyph, colour: d.colour, hp: m.hp, maxHp: m.maxHp, dmg: `${lo}-${hi}`, armour: d.armour, traits, state, desc: d.desc, hit: Math.round(this.hitChance(this.player, m) * 100), boss: !!d.boss, unique: !!d.unique };
   }
@@ -1549,6 +1620,7 @@ export function buildRegistry(base, mods = []) {
     rooms: (base.rooms || ROOMS).map((d) => ({ ...d })),
     themes: (base.themes || THEMES).map((d) => ({ ...d })),
     boons: (base.boons || BOONS).map((d) => ({ ...d })),
+    shops: (base.shops || SHOPS).map((d) => ({ ...d })),
     hooks: {},
     modNames: [],
   };
@@ -1564,6 +1636,8 @@ export function buildRegistry(base, mods = []) {
     addRoom: (def) => upsert(reg.rooms, def),
     addTheme: (def) => upsert(reg.themes, def),
     addBoon: (def) => upsert(reg.boons, def),
+    addShop: (def) => upsert(reg.shops, { sells: () => false, services: [], ...def }),
+    addStock: (shopId, itemId, qty = 1) => { const s = reg.shops.find((x) => x.id === shopId); if (s) s.always = [...(s.always || []), { id: itemId, qty }]; },
     editMonster: (id, changes) => upsert(reg.monsters, { id, ...changes }),
     editItem: (id, changes) => upsert(reg.items, { id, ...changes }),
     removeMonster: (id) => { reg.monsters = reg.monsters.filter((x) => x.id !== id); },
@@ -1579,8 +1653,11 @@ export function buildRegistry(base, mods = []) {
   reg.room = Object.fromEntries(reg.rooms.map((d) => [d.id, d]));
   reg.theme = Object.fromEntries(reg.themes.map((d) => [d.id, d]));
   reg.boon = Object.fromEntries(reg.boons.map((d) => [d.id, d]));
+  reg.shop = Object.fromEntries(reg.shops.map((d) => [d.id, d]));
   return reg;
 }
 
 // Uniques, relics and boss phases (src/legends.js).
 Object.assign(Game.prototype, legendMethods);
+// The town, shops, recall and kept levels (src/town.js).
+Object.assign(Game.prototype, townMethods);

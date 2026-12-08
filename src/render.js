@@ -8,6 +8,10 @@ const GLYPH_FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monos
 const WARM = [1.0, 0.8, 0.55];
 const COOL = [0.45, 0.95, 0.85];
 const MEMORY = [0.32, 0.36, 0.5];
+// Lamplight in town: warm where the dungeon's moss is cool.
+const LAMPLIGHT = [1.0, 0.8, 0.56];
+const litColour = (lv) => (lv.warm ? LAMPLIGHT : COOL);
+const litStrength = (lv) => (lv.warm ? 0.98 : 0.62);
 
 const hexRgb = (h) => {
   const n = parseInt(h.slice(1), 16);
@@ -43,6 +47,12 @@ const LOOK = {
   [T.WIRE]: { bg: '#26221a', fg: '#e8d27a', g: ['^'], bold: true },
   [T.VENT]: { bg: '#241f2a', fg: '#b48cff', g: ['^'], bold: true },
   [T.CRACK]: { bg: '#1e1a17', fg: '#c9a27a', g: ['^'], bold: true },
+  [T.UPSTAIRS]: { bg: '#1f2a26', fg: '#a8f0d0', g: ['<'], bold: true },
+  // The town.
+  [T.PAVE]: { bg: '#3a3128', fg: '#86725a', g: ['·', '·', '·', ' ', '∙', ' '] },
+  [T.HOUSE]: { bg: '#4b3528', fg: '#5e4332', g: ['▒'] },
+  [T.SHOP]: { bg: '#3a2a18', fg: '#ffb860', g: ['+'], bold: true },
+  [T.LAMP]: { bg: '#3a3128', fg: '#ffe2a0', g: ['‡'], bold: true },
 };
 const TRAP_KIND = Object.fromEntries(Object.entries(TILE).filter(([, v]) => v.trap).map(([k, v]) => [k, v.trap]));
 const TRAP_FX = { dart: '#ff8a5a', alarm: '#e8d27a', gas: '#b48cff', collapse: '#c9a27a' };
@@ -215,13 +225,15 @@ export class Renderer {
     // reach (reach > 0 and d >= reach) only the moss term is left, which does
     // not change from frame to frame.
     const reach = light + 1.2;
+    const MC = litColour(lv), MS = litStrength(lv);
     const lightAt = (x, y) => {
       const i = idx(lv, x, y);
-      if (!g.vis[i]) return null;
+      // The town is lit everywhere: tiles out of sight still show in lamplight.
+      if (!g.vis[i]) return lv.warm && lv.seen[i] ? [MC[0] * MS + 0.1, MC[1] * MS + 0.1, MC[2] * MS + 0.12] : null;
       const d = Math.hypot(x - pp.x, y - pp.y);
       const L = Math.max(0, 1 - (d / reach) ** 1.8) * flick;
-      const M = lv.lit[i] ? 0.62 : 0;
-      return [WARM[0] * L + COOL[0] * M + 0.1, WARM[1] * L + COOL[1] * M + 0.1, WARM[2] * L + COOL[2] * M + 0.12];
+      const M = lv.lit[i] ? MS : 0;
+      return [WARM[0] * L + MC[0] * M + 0.1, WARM[1] * L + MC[1] * M + 0.1, WARM[2] * L + MC[2] * M + 0.12];
     };
     const shade = (c, l) => [Math.min(255, c[0] * l[0] * 1.15), Math.min(255, c[1] * l[1] * 1.15), Math.min(255, c[2] * l[2] * 1.15)];
 
@@ -251,6 +263,8 @@ export class Renderer {
         }
       }
     }
+
+    this.drawSigns(g, lv, X, Y, cs);
 
     // Items
     ctx.font = fontB;
@@ -413,7 +427,10 @@ export class Renderer {
     // Vignette (and a pulsing red edge when badly hurt). Full-screen gradients
     // are slow to fill on some machines, so each is drawn once per canvas size.
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // (Softer in town: it is the last lit place.)
+    if (lv.warm) ctx.globalAlpha = 0.45;
     ctx.drawImage(this.edge('vignette', 0.35, 0.75, '0,0,0', 0.55), 0, 0);
+    ctx.globalAlpha = 1;
     if (p.hp > 0 && p.hp < p.maxHp * 0.3) {
       ctx.globalAlpha = 0.18 + 0.1 * Math.sin(now / 250);
       ctx.drawImage(this.edge('hurt', 0.3, 0.7, '160,0,0', 1), 0, 0);
@@ -461,8 +478,14 @@ export class Renderer {
     ctx.fillRect(px, py, cs + 0.5, cs + 0.5);
     let glyph = look.g[Math.floor(n * look.g.length)];
     if (t === T.WATER && L && !this.reduced) glyph = look.g[(Math.floor(now / 600 + n * 4)) % 2];
+    let fgc = look.fgc;
+    if (t === T.SHOP) {
+      // A shop door shows its shop's own glyph and colour.
+      const def = this.shopHere(g, lv, x, y);
+      if (def) { glyph = def.glyph || '+'; fgc = hexRgb(def.colour || '#ffb860'); }
+    }
     if (glyph !== ' ') {
-      ctx.fillStyle = rgb3(look.fgc[0] * l[0], look.fgc[1] * l[1], look.fgc[2] * l[2]);
+      ctx.fillStyle = rgb3(fgc[0] * l[0], fgc[1] * l[1], fgc[2] * l[2]);
       const bold = look.bold || t === T.STAIRS || t === T.DOOR || t === T.PILLAR;
       if (bold) ctx.font = fontB;
       ctx.fillText(glyph, px + cs / 2, py + cs / 2 + 1);
@@ -471,6 +494,39 @@ export class Renderer {
     if (!glows || !L) return;
     if (t === T.STAIRS) this.glow(px + cs / 2, py + cs / 2, cs * 1.4, 'rgba(255,224,138,', 0.22 + 0.08 * Math.sin(now / 300));
     if (t === T.ALTAR) this.glow(px + cs / 2, py + cs / 2, cs * 1.8, 'rgba(255,184,96,', 0.2 + 0.08 * Math.sin(now / 420));
+    if (t === T.UPSTAIRS) this.glow(px + cs / 2, py + cs / 2, cs * 1.4, 'rgba(168,240,208,', 0.18 + 0.06 * Math.sin(now / 340));
+    if (t === T.LAMP) this.glow(px + cs / 2, py + cs / 2, cs * 2.2, 'rgba(255,214,140,', 0.24 + (this.reduced ? 0 : 0.04 * Math.sin(now / 160 + n * 9)));
+    if (t === T.SHOP) this.glow(px + cs / 2, py + cs / 2, cs * 1.3, `rgba(${fgc},`, 0.2);
+  }
+
+  // The shop definition whose door is at (x, y), if any.
+  shopHere(g, lv, x, y) {
+    const at = (lv.shops || []).find((s) => s.x === x && s.y === y);
+    return at ? g.shopDef?.(at.id) : null;
+  }
+
+  // Shop names painted on the roofs in town.
+  drawSigns(g, lv, X, Y, cs) {
+    if (!lv.shops?.length) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.font = `${Math.max(10, Math.round(cs * 0.62))}px "IM Fell English SC", Georgia, serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const at of lv.shops) {
+      const def = g.shopDef?.(at.id), r = at.rect;
+      if (!def || !r || !lv.seen[idx(lv, at.x, at.y)]) continue;
+      const px = X(r.x) + (r.w * cs) / 2, py = Y(r.y) + (r.h * cs) / 2;
+      const words = def.name.split(' ');
+      // Two lines when the name is wider than the roof.
+      const lines = ctx.measureText(def.name).width > r.w * cs - 8 && words.length > 1
+        ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [def.name];
+      lines.forEach((text, k) => {
+        const ty = py + (k - (lines.length - 1) / 2) * cs * 0.72;
+        ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillText(text, px + 1, ty + 1.5);
+        ctx.fillStyle = def.colour || '#ffb860'; ctx.fillText(text, px, ty);
+      });
+    }
+    ctx.restore();
   }
 
   // The cached terrain layer for the current map, sight and zoom, rebuilt when
@@ -493,18 +549,19 @@ export class Renderer {
     cx.textBaseline = 'middle';
     cx.font = fontN;
     const vis = g.vis, dyn = new Uint8Array(n);
+    const MC = litColour(lv), MS = litStrength(lv);
     for (let y = 0; y < lv.h; y++) {
       for (let x = 0; x < lv.w; x++) {
         const i = y * lv.w + x;
         if (!seen[i]) continue;
         // Seen cells beyond the lantern: moss light only (or memory).
-        const M = lit[i] ? 0.62 : 0;
-        const L = vis[i] ? [COOL[0] * M + 0.1, COOL[1] * M + 0.1, COOL[2] * M + 0.12] : null;
+        const M = lit[i] ? MS : 0;
+        const L = vis[i] || lv.warm ? [MC[0] * M + 0.1, MC[1] * M + 0.1, MC[2] * M + 0.12] : null;
         this.drawCell(cx, g, lv, x, y, x * cs, y * cs, cs, L, 0, fontN, fontB, false);
-        if (!vis[i]) continue;
+        if (!vis[i] && !lv.warm) continue;
         const t = tiles[i];
         if (t === T.WATER && !this.reduced) dyn[i] = 1;
-        if (t === T.STAIRS || t === T.ALTAR) {
+        if (t === T.STAIRS || t === T.ALTAR || t === T.UPSTAIRS || t === T.LAMP || t === T.SHOP) {
           // The glow, and every cell drawn after it that it reaches.
           for (let dy = 0; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
             if (dy === 0 && dx < 0) continue;
@@ -627,10 +684,13 @@ export class Renderer {
     for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) {
       const i = idx(lv, x, y); if (!lv.seen[i]) continue;
       const t = lv.tiles[i];
-      c.fillStyle = t === T.WALL || t === T.PILLAR ? '#4a4239' : t === T.SHELF ? '#5a4630' : t === T.ALTAR ? '#ffb860' : TRAP_FX[TRAP_KIND[t]] || (t === T.WATER ? '#24546a' : t === T.STAIRS ? '#ffe08a' : t === T.DOOR || t === T.OPEN ? '#a06a3a' : g.vis[i] ? (lv.lit[i] ? '#3f7a6c' : '#6d5f4c') : lv.lit[i] ? '#24443d' : '#2e2924');
+      const town = { [T.PAVE]: g.vis[i] ? '#7a6448' : '#4a3d2e', [T.HOUSE]: '#6a4a36', [T.SHOP]: this.shopHere(g, lv, x, y)?.colour || '#ffb860', [T.LAMP]: '#ffe2a0', [T.UPSTAIRS]: '#a8f0d0' }[t];
+      c.fillStyle = town || (t === T.WALL || t === T.PILLAR ? '#4a4239' : t === T.SHELF ? '#5a4630' : t === T.ALTAR ? '#ffb860' : TRAP_FX[TRAP_KIND[t]] || (t === T.WATER ? '#24546a' : t === T.STAIRS ? '#ffe08a' : t === T.DOOR || t === T.OPEN ? '#a06a3a' : g.vis[i] ? (lv.lit[i] ? '#3f7a6c' : '#6d5f4c') : lv.lit[i] ? '#24443d' : '#2e2924'));
+      if (lv.warm && !town && t !== T.WALL && t !== T.WATER && t !== T.STAIRS && t !== T.PILLAR) c.fillStyle = '#5e4c38';
       c.fillRect(x * s, y * s, s, s);
     }
     if (lv.stairs && lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)]) { c.fillStyle = '#ffe08a'; c.fillRect(lv.stairs.x * s - 1, lv.stairs.y * s - 1, s + 2, s + 2); }
+    if (lv.depth > 0 && lv.start && lv.seen[idx(lv, lv.start.x, lv.start.y)]) { c.fillStyle = '#a8f0d0'; c.fillRect(lv.start.x * s - 1, lv.start.y * s - 1, s + 2, s + 2); }
     for (const m of g.s.monsters) if (m.hp > 0 && !m.disguised && g.canSee(m)) { c.fillStyle = g.mdef(m).colour; c.fillRect(m.x * s, m.y * s, s, s); }
     c.fillStyle = '#fff'; c.fillRect(g.player.x * s - 1, g.player.y * s - 1, s + 2, s + 2);
   }

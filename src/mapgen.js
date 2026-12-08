@@ -305,7 +305,7 @@ function addTraps(lv, rng, depth, maxDepth, theme) {
     if (fromStart[idx(lv, x, y)] < 8 || inSpecial(lv, x, y)) return false;
     for (const [dx, dy] of N8) {
       const t = tileAt(lv, x + dx, y + dy);
-      if (!WALK[t] || t === T.DOOR || t === T.STAIRS) return false;
+      if (!WALK[t] || t === T.DOOR || t === T.STAIRS || t === T.UPSTAIRS) return false;
       if (lv.traps.some((tr) => Math.abs(tr.x - x - dx) <= 1 && Math.abs(tr.y - y - dy) <= 1)) return false;
     }
     return true;
@@ -335,10 +335,112 @@ export function generateLevel(rng, depth, maxDepth, content = {}) {
       if (!connected(lv)) { lv.tiles = tiles; lv.lit = lit; }
     }
   }
+  // Every depth has a way back up, where you arrive from above.
+  set(lv, lv.start.x, lv.start.y, T.UPSTAIRS);
   if (depth < maxDepth) {
     const s = farthest(lv, lv.start, (i) => !inSpecial(lv, i % lv.w, (i / lv.w) | 0));
     if (s) { lv.stairs = s; set(lv, s.x, s.y, T.STAIRS); }
     addTraps(lv, rng, depth, maxDepth, theme);
   }
   return lv;
+}
+
+// ---------- the town: Emberwell, depth 0 ----------
+// A fixed layout with a little noise in the cavern walls: a paved street, a
+// fountain, glowcap gardens, eight building plots (four facing the street from
+// each side) and the gate down into the Undercroft. `shops` is a list of
+// { id, plot? } (the registry's shop definitions); each takes a plot, in order,
+// and gets a door (a SHOP tile) facing the street. Plots left over are ordinary
+// houses. Everything is lit (lv.warm: lamp light, not moss) and already known.
+export const TOWN_PLOTS = [
+  { x: 7, y: 5, top: true }, { x: 20, y: 5, top: true }, { x: 43, y: 5, top: true }, { x: 56, y: 5, top: true },
+  { x: 7, y: 29, top: false }, { x: 20, y: 29, top: false }, { x: 43, y: 29, top: false }, { x: 56, y: 29, top: false },
+];
+export function generateTown(rng, shops = []) {
+  const lv = blank(0, 'town');
+  lv.warm = true;
+  lv.shops = [];
+  const x0 = 3, x1 = MAP_W - 4, y0 = 2, y1 = MAP_H - 3;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    // Rock bites out of the cavern's edge.
+    const edge = Math.min(x - x0, x1 - x, y - y0, y1 - y);
+    const corner = Math.min(x - x0, x1 - x) + Math.min(y - y0, y1 - y);
+    if ((edge === 0 && rng.chance(0.45)) || (edge === 1 && rng.chance(0.12)) || corner < 3) continue;
+    set(lv, x, y, T.FLOOR);
+  }
+  // The street, and paving round every plot.
+  const pave = (ax, ay, bx, by) => { for (let y = ay; y <= by; y++) for (let x = ax; x <= bx; x++) set(lv, x, y, T.PAVE); };
+  pave(5, 12, MAP_W - 7, 26);
+  for (const pl of TOWN_PLOTS) pave(pl.x - 1, pl.y - 1, pl.x + 9, pl.y + 6);
+  // Glowcap gardens between the top rows, the gate below.
+  for (let y = 4; y <= 10; y++) for (let x = 31; x <= 40; x++) if (rng.chance(0.75)) set(lv, x, y, T.FUNGUS);
+  pave(34, 4, 37, 11);
+  // Fountain in the middle of the square.
+  for (let y = 18; y <= 20; y++) for (let x = 33; x <= 39; x++) set(lv, x, y, T.WATER);
+  // Buildings.
+  const free = shops.slice();
+  TOWN_PLOTS.forEach((pl, i) => {
+    for (let y = pl.y; y < pl.y + 6; y++) for (let x = pl.x; x < pl.x + 9; x++) set(lv, x, y, T.HOUSE);
+    const shop = free.find((s) => s.plot === i) || free.find((s) => s.plot == null);
+    if (!shop) return;
+    free.splice(free.indexOf(shop), 1);
+    const door = { x: pl.x + 4, y: pl.top ? pl.y + 5 : pl.y };
+    set(lv, door.x, door.y, T.SHOP);
+    lv.shops.push({ id: shop.id, x: door.x, y: door.y, rect: { x: pl.x, y: pl.y, w: 9, h: 6 } });
+  });
+  // The gate: a ring of pillars round the stairs down, open towards the square.
+  const sx = 36, sy = 31;
+  for (let y = sy - 2; y <= sy + 2; y++) for (let x = sx - 3; x <= sx + 3; x++) set(lv, x, y, T.PAVE);
+  for (const [dx, dy] of [[-2, -1], [2, -1], [-2, 0], [2, 0], [-2, 1], [2, 1], [-1, 1], [0, 1], [1, 1]]) set(lv, sx + dx, sy + dy, T.PILLAR);
+  pave(sx - 1, 26, sx + 1, sy - 2);
+  set(lv, sx, sy, T.STAIRS);
+  lv.stairs = { x: sx, y: sy };
+  // Lamp posts along the street and round the fountain and the gate.
+  const lamps = [[5, 13], [18, 13], [31, 13], [41, 13], [54, 13], [66, 13], [5, 25], [18, 25], [30, 25], [42, 25], [54, 25], [66, 25], [32, 17], [40, 17], [32, 21], [40, 21], [34, 29], [38, 29]];
+  for (const [x, y] of lamps) if (tileAt(lv, x, y) !== T.WALL) set(lv, x, y, T.LAMP);
+  lv.start = { x: 36, y: 23 };
+  // Anything the noise cut off goes back to rock.
+  const d = distanceMap(lv, lv.start.x, lv.start.y);
+  for (let i = 0; i < lv.tiles.length; i++) if (WALK[lv.tiles[i]] && d[i] < 0) lv.tiles[i] = T.WALL;
+  // All lit, all known.
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+    const i = idx(lv, x, y);
+    let near = lv.tiles[i] !== T.WALL;
+    for (const [dx, dy] of N8) if (!near && lv.tiles[idx(lv, Math.min(MAP_W - 1, Math.max(0, x + dx)), Math.min(MAP_H - 1, Math.max(0, y + dy)))] !== T.WALL) near = true;
+    if (near) { lv.lit[i] = 1; lv.seen[i] = 1; }
+  }
+  return lv;
+}
+
+// ---------- compact storage for levels you are not on ----------
+// A level's tiles, seen and lit arrays are run-length encoded into strings
+// ("4x12,1,0x3"): a whole 72x40 level packs into a few kilobytes of JSON.
+const rle = (a) => {
+  const out = [];
+  for (let i = 0; i < a.length;) {
+    let j = i + 1;
+    while (j < a.length && a[j] === a[i]) j++;
+    out.push(j - i > 1 ? `${a[i]}x${j - i}` : String(a[i]));
+    i = j;
+  }
+  return out.join(',');
+};
+const unrle = (s) => {
+  const out = [];
+  if (!s) return out;
+  for (const tok of s.split(',')) {
+    const [v, n] = tok.split('x');
+    for (let k = Number(n || 1), val = Number(v); k > 0; k--) out.push(val);
+  }
+  return out;
+};
+export function packLevel(lv) {
+  if (!lv || lv.packed) return lv;
+  return { ...lv, packed: 1, tiles: rle(lv.tiles), seen: rle(lv.seen), lit: rle(lv.lit) };
+}
+export function unpackLevel(lv) {
+  if (!lv || !lv.packed) return lv;
+  const out = { ...lv, tiles: unrle(lv.tiles), seen: unrle(lv.seen), lit: unrle(lv.lit) };
+  delete out.packed;
+  return out;
 }

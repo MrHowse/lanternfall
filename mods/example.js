@@ -25,10 +25,11 @@ export default {
     // 2. Change something that already exists: bats are now a little sturdier.
     api.editMonster('bat', { hp: 4 });
 
-    // 3. React to an event: the lucky coin doubles each gold pile on a new level.
-    api.on('levelStart', (game) => {
+    // 3. React to an event: the lucky coin doubles each gold pile on a new level
+    //    (not the town, and not again when you come back to a level).
+    api.on('levelStart', (game, info) => {
       const charm = game.equipped('charm');
-      if (!charm || charm.type !== 'lucky_coin') return;
+      if (!charm || charm.type !== 'lucky_coin' || info.revisit || game.s.depth === 0) return;
       for (const it of game.s.items) if (it.type === 'gold') it.qty *= 2;
       game.msg('Your lucky coin feels warm. There is more gold down here.', 'loot');
     });
