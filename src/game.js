@@ -13,6 +13,8 @@ import { townMethods } from './town.js';
 import { bestiaryMethods } from './bestiary.js';
 import { archeryMethods } from './archery.js';
 import { bountyMethods } from './bounties.js';
+import { flameMethods } from './flame.js';
+import PACKS from './packs/index.js';
 import { SHOPS, START_GOLD, TOWN_NAME } from './data/shops.js';
 
 export const MAX_DEPTH = 15;
@@ -195,6 +197,7 @@ export class Game {
       inv.push(it);
       return it;
     };
+    this.chronStart(opts); // the Chronicle, flame memories (src/flame.js)
     this.player.gold = START_GOLD;
     this.s.levels = {}; this.s.town = null; this.s.shop = null; this.s.recall = null;
     this.s.known.p_heal = true;
@@ -614,6 +617,7 @@ export class Game {
       const f = this.s.flavour[d.id] || ['strange', '#ccc'];
       base = d.kind === 'potion' ? `${f[0]} potion` : d.kind === 'wand' ? `${f[0]} wand` : `scroll titled "${f[0]}"`;
     } else base = d.name;
+    if (it.heirOf) base = `${String(it.heirOf).split(' ')[0]}’s ${base}`;
     const many = withQty && it.qty > 1;
     if (many) base = pluralName(base);
     if (it.ench) base += ` ${it.ench > 0 ? '+' : ''}${it.ench}`;
@@ -844,6 +848,7 @@ export class Game {
       this.s.over = true;
       // source is the player when you catch yourself in your own blast.
       this.s.deathBy = source && source !== this.player ? this.mdef(source).name : { poison: 'poison', burning: 'flames', fire: 'flames' }[kind] || kind;
+      this.flameDeath(source, kind); // the Line of the Flame (src/flame.js)
       this.msg('You die...', 'bad');
       this.fx.push({ t: 'death', x: a.x, y: a.y, player: true });
       this.emit('death');
@@ -1591,6 +1596,7 @@ export class Game {
   choose(i) {
     const c = this.s.pendingChoice, p = this.player;
     if (!c || this.s.over || !c.options[i]) return false;
+    if (c.kind === 'gutter') return this.chooseGutter(i);
     if (c.kind === 'altar') {
       if (p.x !== c.x || p.y !== c.y || tileAt(this.level, c.x, c.y) !== T.ALTAR) { this.s.pendingChoice = null; return false; }
       const boon = this.reg.boon[c.options[i].id];
@@ -1608,8 +1614,9 @@ export class Game {
 
   declineChoice() {
     if (!this.s.pendingChoice) return false;
+    const leave = this.s.pendingChoice.leave;
     this.s.pendingChoice = null;
-    this.msg('You rise. The altar will wait.', 'dim');
+    this.msg(leave || 'You rise. The altar will wait.', 'dim');
     return true;
   }
 
@@ -1798,6 +1805,8 @@ export function buildRegistry(base, mods = []) {
     boons: (base.boons || BOONS).map((d) => ({ ...d })),
     shops: (base.shops || SHOPS).map((d) => ({ ...d })),
     hooks: {},
+    filters: {},
+    generators: {},
     modNames: [],
   };
   const upsert = (list, def) => {
@@ -1820,8 +1829,11 @@ export function buildRegistry(base, mods = []) {
     editItem: (id, changes) => upsert(reg.items, { id, ...changes }),
     removeMonster: (id) => { reg.monsters = reg.monsters.filter((x) => x.id !== id); },
     on: (event, fn) => { (reg.hooks[event] ||= []).push(fn); },
+    filter: (name, fn) => { (reg.filters[name] ||= []).push(fn); },
+    addGenerator: (id, fn) => { reg.generators[id] = fn; },
     T, TILE,
   };
+  for (const p of PACKS) p.setup(api);
   for (const mod of mods) {
     try { mod.setup(api); reg.modNames.push(mod.name); } catch (e) { console.error('Mod failed:', mod.name, e); }
   }
@@ -1844,3 +1856,7 @@ Object.assign(Game.prototype, legendMethods);
 Object.assign(Game.prototype, townMethods);
 // Monster abilities (src/bestiary.js), shooting (src/archery.js) and the bounty board (src/bounties.js).
 Object.assign(Game.prototype, bestiaryMethods, archeryMethods, bountyMethods);
+// The Line of the Flame and gutterlights (src/flame.js).
+Object.assign(Game.prototype, flameMethods);
+// Fold a value through the registered filters (stand-in for W1-A's scaffold; keep theirs on merge).
+Game.prototype.ask ||= function ask(name, value, ...args) { for (const fn of this.reg.filters?.[name] || []) value = fn(this, value, ...args); return value; };
