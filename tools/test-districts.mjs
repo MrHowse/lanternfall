@@ -3,6 +3,7 @@
 // names, the Cellarways generator, generator dispatch and fallback, ecology
 // bias, unique bands and the arrival card. Run with: node tools/test-districts.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Game, MAX_DEPTH, buildRegistry } from '../src/game.js';
 import { generateLevel, distanceMap, idx } from '../src/mapgen.js';
 import { T, walkable } from '../src/tiles.js';
@@ -265,6 +266,76 @@ test('render palette: floors and walls blend with the district; other tiles keep
   assert.ok(f.fgc[2] > look.fgc[2], 'bluer in Bellwater');
   assert.equal(districtLook(lv, T.STAIRS, look), look);
   assert.equal(districtLook({ depth: 0, district: 'town' }, T.FLOOR, look), look);
+});
+
+// --- Regression tests for the review fixes. ---
+
+test('cellarways: the generator itself always makes a sound level (no silent fallback to rooms)', () => {
+  const real = reg.generators.cellarways;
+  const r2 = { ...reg, generators: { ...reg.generators } };
+  let calls = 0, bad = [];
+  r2.generators.cellarways = (rng, depth, ctx) => {
+    const lv = real(rng, depth, ctx);
+    calls++;
+    if (!lv) bad.push('null');
+    else { const why = sound(lv); if (why) bad.push(why); }
+    return lv;
+  };
+  const district = districtAt(1);
+  for (let s = 0; s < 600; s++) for (const depth of [1, 2]) generateLevel(new Rng(hashSeed(`raw-${s}-${depth}`)), depth, MAX_DEPTH, r2, district);
+  assert.ok(calls >= 800, `generator called only ${calls} times`);
+  assert.equal(bad.length, 0, `${bad.length} of ${calls} raw cellarways levels were unsound: ${bad.slice(0, 3)}`);
+});
+
+test('ecology: every multiplier can fire (the monster lives at some depth of its district)', () => {
+  const byId = Object.fromEntries(MONSTERS.map((m) => [m.id, m]));
+  for (const d of DISTRICTS) for (const id of Object.keys(d.ecology || {})) {
+    const m = byId[id];
+    assert.ok(m, `${d.id}: no monster '${id}'`);
+    assert.ok(m.depth[0] <= d.depths[1] && m.depth[1] >= d.depths[0], `${d.id}: ${id} lives at ${m.depth}, never in ${d.depths}`);
+  }
+});
+
+test('names: no clumsy joins, and no street is called an Undercroft', () => {
+  for (let s = 0; s < 1500; s++) for (let d = 1; d <= 14; d++) {
+    const n = depthName(`join-${s}`, d);
+    assert.ok(!/(.)\1\1/i.test(n), `triple letter in ${n}`);
+    assert.ok(!/[a-z](deep|steps)\b/.test(n), `joined ${n}`);
+    assert.ok(!/undercroft/i.test(n), n);
+    for (const w of n.split(' ')) if (/[a-z]/.test(w[0]) === false && w.length > 1) {
+      // A joined word's seam never doubles a letter ('Tolllane').
+      for (const pl of ['way', 'gate', 'hold', 'yard', 'works', 'run', 'reach', 'row']) {
+        if (w.endsWith(pl) && w.length > pl.length) assert.notEqual(w[w.length - pl.length - 1].toLowerCase(), pl[0], w);
+      }
+    }
+  }
+});
+
+test('the hall: the card does not repeat its name, and sentences say "the Warden’s Hall"', () => {
+  const g = new Game(reg).newRun('hall-name');
+  g.fx = [];
+  g.enterLevel(15);
+  const card = g.fx.find((e) => e.t === 'card');
+  assert.ok(card);
+  assert.notEqual(card.title.toLowerCase(), card.sub.toLowerCase());
+  assert.equal(card.sub, 'The Warden’s Hall');
+  assert.equal(g.depthName(15), 'The Warden’s Hall');
+  assert.equal(g.placeName(15), 'the Warden’s Hall (depth 15)');
+  assert.ok(!g.s.log.some((l) => / The Warden’s Hall/.test(l.text)), 'no capital The mid-sentence');
+});
+
+test('depthName reads a kept level’s own name', () => {
+  const g = new Game(reg).newRun('kept-name');
+  g.enterLevel(1); g.enterLevel(2);
+  assert.ok(g.s.levels[1]?.level, 'depth 1 kept');
+  g.s.levels[1].level.name = 'Lamplit Row';
+  assert.equal(g.depthName(1), 'Lamplit Row');
+  assert.equal(g.placeName(1), 'Lamplit Row (depth 1)');
+});
+
+test('MODDING: the example generator does not use a reserved level kind', () => {
+  const md = readFileSync(new URL('../MODDING.md', import.meta.url), 'utf8');
+  assert.ok(!/ctx\.blank\(depth, '(hall|caves)'\)/.test(md));
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -793,7 +793,11 @@ test('statuses: haste and slow cancel out; a slumber potion puts monsters to sle
   g.addStatus(m, 'haste', 10);
   assert.equal(g.speedOf(m), g.mdef(m).speed);
   const pot = g.makeItem('p_sleep'); p.inv.push(pot);
+  // The goblin's own turn after the throw may roll to wake it; pin that roll so
+  // the test checks the potion, not the dice (any change to level gen shifts them).
+  const chance = g.rng.chance; g.rng.chance = () => false;
   g.throwItem(pot.id, m.x, m.y);
+  g.rng.chance = chance;
   assert.ok(m.asleep, 'goblin asleep');
   assert.equal(g.hitChance(p, m), 1, 'sleepers are always hit');
   // Statuses tick down and end.

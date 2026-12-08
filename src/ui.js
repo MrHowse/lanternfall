@@ -1270,7 +1270,7 @@ export class UI {
     const kills = Object.entries(g.s.stats.kills).sort((a, b) => b[1] - a[1]).slice(0, 6)
       .map(([id, n]) => `<tr><td>${esc(this.reg.monster[id]?.name || id)}</td><td class="n">${n}</td></tr>`).join('');
     const who = s.name || 'You', kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit });
-    const title = s.won ? 'The Dawnstone is yours' : `${esc(who)} died in ${esc(g.depthName(s.depth))}`;
+    const title = s.won ? 'The Dawnstone is yours' : `${esc(who)} died in ${esc(g.depthName(s.depth, true))}`;
     const line = (kin ? `${esc(who)}, ${esc(withArticle(kin))}. ` : '') + (s.won
       ? `${s.name ? esc(s.name) + ' carried' : 'You carried'} the light out of the dark after ${s.turn} turns.`
       : `Killed by ${esc(s.deathBy && !['poison', 'flames'].includes(s.deathBy) ? withArticle(s.deathBy) : s.deathBy || 'the dark')} after ${s.turn} turns.`);

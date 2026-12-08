@@ -503,6 +503,7 @@ All of it is plain data in `DISTRICTS` in `src/data/districts.js`:
 | `conditions` | Theme ids. When a level rolls a theme (about a third of levels from depth 2), it is one of these. |
 | `lore` | The line on the card and in the log. |
 | `names` | `{ words, places }`: the street-name tables. Leave it out and set `fixedName` for a place with one name. |
+| `cardTitle` | Optional. The small-caps line on the arrival card, instead of the district's name in capitals. The Warden's Hall uses it so the card doesn't say its name twice. |
 
 ### Street names
 
@@ -532,7 +533,10 @@ A generator builds the map for a district. Register one with
 
 `ctx` has:
 
-- `ctx.blank(depth, kind)`: an empty level, all rock. `kind` is any word you like.
+- `ctx.blank(depth, kind)`: an empty level, all rock. `kind` is any word you like,
+  except two the game reserves: `'caves'` gets no special rooms and no theme
+  decoration, and `'hall'` (the Warden's hall) gets no traps either. Use your own
+  word, such as `'longhall'`.
 - `ctx.connected(lv)`: true if every walkable tile can be reached from `lv.start`.
 - `ctx.distanceMap(lv, x, y)`: walking distances from a tile (-1 = unreachable).
 - `ctx.roomsLevel(rng, depth)`, `ctx.cavesLevel(rng, depth)`: the usual generators, to build on.
@@ -554,7 +558,7 @@ export default {
   name: 'Long hall',
   setup(api) {
     api.addGenerator('cellarways', (rng, depth, ctx) => {
-      const lv = ctx.blank(depth, 'hall');
+      const lv = ctx.blank(depth, 'longhall');
       const r = { x: 4, y: 15, w: 64, h: 9 };
       for (let y = r.y; y < r.y + r.h; y++)
         for (let x = r.x; x < r.x + r.w; x++) lv.tiles[y * lv.w + x] = api.T.FLOOR;

@@ -324,11 +324,11 @@ export class Game {
     if (depth === 0) {
       if (from != null) this.msg(arrive === 'recall' ? `The world lurches, and you are standing in ${TOWN_NAME}’s square.` : `You climb out into ${TOWN_NAME}. Lamplight, voices, the smell of bread.`, 'story');
     } else if (kept) {
-      const here = this.depthName(depth);
+      const here = this.depthName(depth, true);
       this.msg(arrive === 'up' ? `You climb back up to ${here}.` : arrive === 'fell' ? `You crash down into ${here}.` : arrive === 'recall' ? `The scroll sets you down in ${here}.` : `You return to ${here}.`, 'story');
       if (movedIn) this.msg('Something new has moved in while you were away.', 'warn');
     } else {
-      const here = this.depthName(depth), lore = this.districtLoreMsg(depth);
+      const here = this.depthName(depth, true), lore = this.districtLoreMsg(depth);
       if (depth === MAX_DEPTH) this.msg('A vast hall. Something enormous waits in the light ahead.', 'story');
       else if (opts.fell) this.msg(`You crash down into ${here}.`, 'story');
       else if (arrive === 'recall') this.msg(`The scroll sets you down in ${here}.`, 'story');

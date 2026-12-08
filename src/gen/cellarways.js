@@ -100,20 +100,23 @@ export function cellarways(rng, depth, ctx) {
     const x = rng.int(2, lv.w - w - 2), y = rng.int(2, lv.h - h - 2);
     if (!clear(x, y, w, h)) continue;
     const cx = x + (w >> 1), cy = y + (h >> 1);
-    // Which side of the block it lies on, and the outer-wall arch it heads for.
-    const edge = cells.filter((k) => k.open && (
-      (x + w < x0 && k.c === 0) || (x > block.x1 && k.c === cols - 1) || (y + h < y0 && k.r === 0) || (y > block.y1 && k.r === rows - 1)));
+    // Which side of the block it lies on (decided once, in the same order the
+    // arch is placed below, so a cellar lying off a corner can't pick a cell on
+    // one side and an arch on the other), then an open cellar along that side.
+    const side = x + w < x0 ? 'left' : x > block.x1 ? 'right' : y + h < y0 ? 'top' : 'bottom';
+    const onSide = { left: (k) => k.c === 0, right: (k) => k.c === cols - 1, top: (k) => k.r === 0, bottom: (k) => k.r === rows - 1 }[side];
+    const edge = cells.filter((k) => k.open && onSide(k));
     if (!edge.length) continue;
     const k = rng.pick(edge);
     let ax, ay, ox, oy; // the arch, and the passage's last cell just outside it
-    if (x + w < x0) { ay = rng.int(k.y, k.y + k.h - 1); ax = x0; ox = x0 - 1; oy = ay; }
-    else if (x > block.x1) { ay = rng.int(k.y, k.y + k.h - 1); ax = block.x1; ox = ax + 1; oy = ay; }
-    else if (y + h < y0) { ax = rng.int(k.x, k.x + k.w - 1); ay = y0; oy = y0 - 1; ox = ax; }
+    if (side === 'left') { ay = rng.int(k.y, k.y + k.h - 1); ax = x0; ox = x0 - 1; oy = ay; }
+    else if (side === 'right') { ay = rng.int(k.y, k.y + k.h - 1); ax = block.x1; ox = ax + 1; oy = ay; }
+    else if (side === 'top') { ax = rng.int(k.x, k.x + k.w - 1); ay = y0; oy = y0 - 1; ox = ax; }
     else { ax = rng.int(k.x, k.x + k.w - 1); ay = block.y1; oy = ay + 1; ox = ax; }
     if (arches.some((q) => Math.abs(q.x - ax) <= 1 && Math.abs(q.y - ay) <= 1)) continue;
     for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) put(xx, yy, T.FLOOR);
     // Along the block's side first (outside it), then straight in.
-    const sideways = x + w < x0 || x > block.x1;
+    const sideways = side === 'left' || side === 'right';
     let px = cx, py = cy;
     const dig = () => { if (at(px, py) === T.WALL) put(px, py, T.FLOOR); };
     if (sideways) { while (py !== oy) { py += Math.sign(oy - py); dig(); } while (px !== ox) { px += Math.sign(ox - px); dig(); } }

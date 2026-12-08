@@ -13,17 +13,20 @@
 //                     usual rooms and corridors
 //   cavesChance       chance a level here is natural caves instead
 //   ecology           { monsterId: multiplier } on how often a monster turns up
+//                     (only inside the monster's own depth range; a test checks
+//                     every entry can actually fire)
 //   conditions        theme ids (src/data/rooms.js) this district favours
 //   lore              the line on the arrival card and in the log
 //   names             { words, places } for the seeded street names, or absent
-//                     for a single fixed name (`fixedName`)
+//                     for a single fixed name (`fixedName`, and optionally
+//                     `cardTitle` for the card's small caps)
 
 // Every street name may carry one of these in front, about half the time.
 export const NAME_PREFIXES = ['Upper', 'Lower', 'Old', 'Far', 'Near'];
 export const PREFIX_CHANCE = 0.45;
 // A short word and one of these places run together into one word
 // ('Brine' + 'way' = 'Brineway'); everything else stays two words ('Tallow Yard').
-export const JOINING_PLACES = ['way', 'gate', 'hold', 'yard', 'works', 'run', 'reach', 'deep', 'steps', 'row'];
+export const JOINING_PLACES = ['way', 'gate', 'hold', 'yard', 'works', 'run', 'reach', 'row'];
 export const JOIN_MAX_WORD = 5;
 
 export const DISTRICTS = [
@@ -34,7 +37,7 @@ export const DISTRICTS = [
     ecology: { rat: 2, leech: 2, magpie: 1.5, bat: 1.2 },
     conditions: ['flooded'],
     lore: 'Wine vaults and root cellars under Emberwell. The city’s pantry, once. Something has been at the pantry.',
-    names: { words: ['Cask', 'Barrel', 'Vintner’s', 'Brine', 'Root'], places: ['row', 'vault', 'undercroft', 'steps', 'hold'] },
+    names: { words: ['Cask', 'Barrel', 'Vintner’s', 'Brine', 'Root'], places: ['row', 'vault', 'cellar', 'steps', 'hold'] },
   },
   {
     id: 'chandlers', name: 'The Chandlers’ Ward', depths: [3, 5], ambience: 'tallow',
@@ -49,7 +52,7 @@ export const DISTRICTS = [
     id: 'bellwater', name: 'Bellwater', depths: [6, 8], ambience: 'canal',
     palette: { floor: '#3e5560', wall: '#26353d', tint: 'rgba(60,120,160,0.12)' },
     gen: 'bellwater', cavesChance: 0,
-    ecology: { shambler: 3, leech: 3, crab: 3, bloat: 2, goblin: 0.3 },
+    ecology: { shambler: 3, crab: 3, bloat: 2, jelly: 2, goblin: 0.3 },
     conditions: ['flooded'],
     lore: 'The canals still run. Nobody knows where to.',
     names: { words: ['Brine', 'Lock', 'Tide', 'Ferry', 'Toll'], places: ['way', 'steps', 'reach', 'gate', 'quay'] },
@@ -58,7 +61,7 @@ export const DISTRICTS = [
     id: 'wickworks', name: 'The Wickworks', depths: [9, 10], ambience: 'forge',
     palette: { floor: '#5e3f30', wall: '#3a2620', tint: 'rgba(255,110,40,0.10)' },
     gen: 'wickworks', cavesChance: 0.1,
-    ecology: { wisp: 2.5, adder: 2, knight: 1.5, golem: 1.3 },
+    ecology: { wisp: 2.5, adder: 2, knight: 1.5, ogre: 1.2 },
     conditions: ['ruined'],
     lore: 'The lamp foundry. The kilns were never banked. Some of them are still warm.',
     names: { words: ['Kiln', 'Bellows', 'Slag', 'Anneal', 'Crucible'], places: ['floor', 'gallery', 'works', 'shop', 'run'] },
@@ -76,7 +79,7 @@ export const DISTRICTS = [
     id: 'rootward', name: 'Rootward', depths: [13, 14], ambience: 'roots',
     palette: { floor: '#3e4a32', wall: '#28301f', tint: 'rgba(140,200,90,0.10)' },
     gen: 'rootward', cavesChance: 0.7,
-    ecology: { drake: 1.5, golem: 1.2, bloat: 1.5, jelly: 1.5 },
+    ecology: { drake: 1.5, golem: 1.2, adder: 1.5, mimic: 1.3 },
     conditions: ['fungal'],
     lore: 'Down here the city is mostly root. It holds the stones together, or it is eating them. Possibly both.',
     names: { words: ['Taproot', 'Mould', 'Cellarage', 'Knot', 'Grub'], places: ['hollow', 'tangle', 'deep', 'bed', 'reach'] },
@@ -89,6 +92,7 @@ export const DISTRICTS = [
     conditions: [],
     lore: 'The bottom of everything. Somewhere ahead, the light they buried.',
     fixedName: 'The Warden’s Hall',
+    cardTitle: 'THE BOTTOM OF THE CITY', // the card's small caps, so the name isn't said twice
   },
 ];
 

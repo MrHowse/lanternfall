@@ -11,7 +11,10 @@ const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
 function rollName(d, rng) {
   const { words, places } = d.names;
   const word = rng.pick(words), place = rng.pick(places);
-  const joined = word.length <= JOIN_MAX_WORD && !/[’']/.test(word) && JOINING_PLACES.includes(place);
+  // Run the two together only when it reads cleanly: a short word, no
+  // apostrophe, and no doubled letter at the seam ('Tollway', not 'Tolllane').
+  const joined = word.length <= JOIN_MAX_WORD && !/[’']/.test(word) && JOINING_PLACES.includes(place)
+    && word.slice(-1).toLowerCase() !== place[0];
   const base = joined ? word + place : `${word} ${cap(place)}`;
   return rng.chance(PREFIX_CHANCE) ? `${rng.pick(NAME_PREFIXES)} ${base}` : base;
 }
@@ -100,18 +103,18 @@ export const districtMethods = {
     if (lv?.district) return districtById(lv.district) || this.districtFor(this.s.depth);
     return this.districtFor(this.s?.depth ?? 0);
   },
-  // The seeded street name of a depth in this run ('Lower Brineway').
-  depthName(depth = this.s.depth) {
+  // The seeded street name of a depth in this run ('Lower Brineway'). With
+  // inText, a leading 'The' is lower-cased for use mid-sentence ('the Warden’s Hall').
+  depthName(depth = this.s.depth, inText = false) {
     const lv = this.s.level;
-    if (lv && lv.depth === depth && lv.name) return lv.name;
     const kept = this.s.levels?.[depth];
-    if (kept?.name) return kept.name;
-    return depthName(this.s.seed, depth);
+    const name = (lv && lv.depth === depth && lv.name) || kept?.level?.name || depthName(this.s.seed, depth);
+    return inText ? name.replace(/^The /, 'the ') : name;
   },
-  // 'Lower Brineway (depth 7)', or the town's name.
+  // 'Lower Brineway (depth 7)', or the town's name. Always for use in a sentence.
   placeName(depth = this.s.depth) {
     if (depth === 0) return TOWN_NAME;
-    return `${this.depthName(depth)} (depth ${depth})`;
+    return `${this.depthName(depth, true)} (depth ${depth})`;
   },
   // Stamp a freshly generated level with its district and name.
   nameLevel(lv, depth = this.s.depth) {
@@ -127,7 +130,7 @@ export const districtMethods = {
     lv.arrived = true;
     const d = districtById(lv.district) || this.districtFor(lv.depth);
     if (!d) return;
-    this.fx.push({ t: 'card', title: d.name.toUpperCase(), sub: lv.name || d.name, line: d.lore, depth: lv.depth, district: d.id });
+    this.fx.push({ t: 'card', title: d.cardTitle || d.name.toUpperCase(), sub: lv.name || d.name, line: d.lore, depth: lv.depth, district: d.id });
   },
   // The lore line, for the log, when you first reach a district's top depth.
   districtLoreMsg(depth) {
