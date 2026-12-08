@@ -56,13 +56,15 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 | `sleep` | Chance it starts asleep (0 to 1). |
 | `erratic`, `flee`, `keepAway` | Movement habits. |
 | `ranged: { dmg, range, chance, verb, glyph, colour, element }` | A ranged attack. |
-| `onHit: { status, turns, chance }` | Statuses: `poison`, `burning`, `confused`, `haste`. |
+| `onHit: { status, turns, chance }` | Statuses: `poison`, `burning`, `confused`, `haste`, `slow`. |
+| `ranged.status`, `ranged.turns` | A status the ranged attack puts on you when it hits (the goblin hexer's slowing hex). |
+| `drops: { items: [ids], chance }` | May drop one of these items when it dies (wands get random charges). |
 | `drainOil`, `splits`, `regen`, `shadow`, `mimic`, `summon` | Special powers. |
 
 ## Item fields
 
 Kinds: `weapon` (`dmg`, `acc`), `armour` (`ac`, `dodge`), `charm` (`dmgBonus`, `ac`, `dodge`,
-`light`, `regen`, `stealth`), `potion`, `scroll`, `oil`, `gold`.
+`light`, `regen`, `stealth`), `potion`, `scroll`, `wand` (see Wands below), `oil`, `gold`.
 
 Potions and scrolls get a random colour or word each run until identified.
 Give them behaviour with functions:
@@ -82,6 +84,54 @@ api.addItem({
 ```
 
 Return `false` from `use` to cancel without spending a turn.
+
+### Wands
+
+Wands (kind `wand`, glyph `¦`) hold charges and are zapped at a target with `z`.
+Like potions they start unidentified each run, disguised by a random material
+("oak wand", "bone wand"). Zapping one identifies it, and from then on its name
+shows the charges left: "wand of sparks (4)". A scroll of recharging adds 2-4
+charges to every wand you carry (up to 12).
+
+A wand is a shape plus a `zap` function. The game works out the path, draws it,
+spends the charge and handles identification; `zap` only applies the effect.
+
+```js
+api.addItem({
+  id: 'w_frost', kind: 'wand', name: 'wand of frost', glyph: '¦', colour: '#aee8ff',
+  shape: 'beam',          // 'bolt' | 'beam' | 'ball' | 'dig'  (see below)
+  range: 6,               // optional, default 8
+  charges: [3, 6],        // charges rolled when one is generated
+  freq: 1, depth: [4, 15],
+  desc: 'A ray of cold that slows everything in a line.',
+  zap(game, z) {
+    // z.path: [[x, y], ...] tiles the zap passed through (not your own tile)
+    // z.target: the first monster hit, or null
+    // z.monsters: every monster on the path
+    // z.end: [x, y], the last tile (where a 'ball' bursts)
+    for (const m of z.monsters) { game.provoke(m); game.addStatus(m, 'slow', 10); }
+    if (!z.monsters.length) return false; // nothing visible happened: stays unidentified
+    game.msg('Frost races along the floor.', 'magic');
+  },
+});
+```
+
+| Shape | Path |
+|---|---|
+| `bolt` | Stops at the first creature. Carries on past the target to full range if nothing is in the way. Drawn as a projectile with a trail. |
+| `beam` | Passes through every creature in line, to full range. Drawn as a ray (`jag: true` makes it a crackling lightning ray). |
+| `ball` | Flies to the target (or the first creature in the way) and stops there. `radius` (default 1) is the blast the UI previews; your `zap` does the damage, usually with `game.splash(x, y, r, fn, colour)`. The UI warns the player when the blast would reach them. |
+| `dig` | Passes through rock (never the map's outer wall). Use `game.dig(z.path)` to turn the rock to rubble. |
+
+Optional: `bolt` (the projectile glyph), `jag`, `radius`. Walls and closed doors
+stop everything except `dig`. Return `false` from `zap` when the player could not
+have seen what it did (a bolt that hit nobody); the charge is still spent.
+
+Handy game methods for wand effects: `game.provoke(m)` (wake it, make it hunt you),
+`game.teleportMonster(m)`, `game.dig(path)`, `game.lightPath(path)`,
+`game.damage(m, n, kind, game.player)`, `game.addStatus(m, 'slow' | 'confused' | 'afraid' | 'burning' | ..., turns)`.
+`game.zapPath(x, y, shape, range)` returns the same `z` object without doing anything,
+which the UI uses for its targeting preview. `game.zapWand(itemId, x, y)` zaps for real.
 
 ## Events
 

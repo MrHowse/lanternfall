@@ -145,7 +145,7 @@ export class UI {
       return;
     }
     const k = e.key;
-    const map = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'rest', '>': 'stairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', f: 'lantern', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
+    const map = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', f: 'lantern', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
     const act = map[e.code === 'Numpad5' ? 'Numpad5' : k];
     if (act) { e.preventDefault(); this.command(act); }
   }
@@ -167,6 +167,7 @@ export class UI {
       case 'pickup': this.do(() => g.pickup()); break;
       case 'inv': this.showInventory('use'); break;
       case 'throw': this.showInventory('throw'); break;
+      case 'zap': this.showInventory('zap'); break;
       case 'lantern': g.toggleLantern(); this.after(); break;
       case 'help': this.showHelp(); break;
       case 'sound': this.toggleSound(); break;
@@ -346,32 +347,49 @@ export class UI {
     tip.style.left = Math.max(4, x) + 'px'; tip.style.top = y + 'px';
   }
 
-  // ---------- throwing ----------
-  startThrow(itemId) {
+  // ---------- throwing and zapping: one targeting mode ----------
+  startThrow(itemId) { this.startTarget(itemId, 'throw'); }
+  startZap(itemId) { this.startTarget(itemId, 'zap'); }
+
+  startTarget(itemId, mode) {
     const g = this.game, p = g.player;
     const it = p.inv.find((x) => x.id === itemId); if (!it) return;
-    const kind = g.idef(it).kind;
-    const list = g.visibleMonsters().filter((m) => cheb(m.x, m.y, p.x, p.y) <= 8)
+    const d = g.idef(it), kind = d.kind;
+    if (mode === 'zap' && g.isKnown(it) && !(it.charges > 0)) { g.msg(`Your ${g.itemName(it, false)} is out of charges.`, 'dim'); this.after(); return; }
+    const reach = mode === 'zap' ? d.range ?? 8 : 8;
+    const list = g.visibleMonsters().filter((m) => cheb(m.x, m.y, p.x, p.y) <= reach)
       .sort((a, b) => (a.asleep - b.asleep) || cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
-    this.targeting = { itemId, list, i: 0, radius: kind === 'potion' || kind === 'oil' ? 1 : 0 };
+    const shape = mode === 'zap' ? g.zapShape(it) : null;
+    this.targeting = { mode, itemId, shape, list, i: 0, radius: mode === 'throw' && (kind === 'potion' || kind === 'oil') ? 1 : 0 };
+    const verb = mode === 'zap' ? 'Zap' : 'Throw';
+    this.targeting.label = `${verb} ${g.itemName({ ...it, qty: 1 })}: aim with mouse or arrows, Tab cycles targets, Enter ${verb.toLowerCase()}s, Esc cancels`;
     const first = list[0];
     this.setTarget(first ? first.x : p.x + 1, first ? first.y : p.y);
-    this.banner(`Throw ${g.itemName({ ...it, qty: 1 })}: aim with mouse or arrows, Tab cycles targets, Enter throws, Esc cancels`);
   }
 
   setTarget(x, y) {
     const g = this.game, t = this.targeting; if (!t) return;
     t.x = x; t.y = y;
-    const path = g.throwPath(x, y);
     const m = g.monsterAt(x, y);
-    this.r.target = { path, radius: t.radius, id: m && g.canSee(m) ? m.id : null };
+    const id = m && g.canSee(m) ? m.id : null;
+    if (t.mode === 'zap') {
+      const it = g.player.inv.find((q) => q.id === t.itemId), d = it && g.idef(it);
+      const z = g.zapPath(x, y, t.shape, d?.range ?? 8, d?.radius ?? 1);
+      // Warn when a blast would reach you.
+      const danger = !!(z.radius && z.end && cheb(z.end[0], z.end[1], g.player.x, g.player.y) <= z.radius);
+      this.r.target = { path: z.path, radius: z.radius, id, danger };
+      this.banner(danger ? 'Careful: the blast will reach you! Enter to zap anyway, Esc cancels' : t.label);
+    } else {
+      this.r.target = { path: g.throwPath(x, y), radius: t.radius, id };
+      this.banner(t.label);
+    }
   }
 
   targetKey(e) {
     const t = this.targeting;
     e.preventDefault();
     if (e.key === 'Escape') { this.endTarget(); return; }
-    if (e.key === 'Enter' || e.key === 't' || e.key === 'f') { this.fire(); return; }
+    if (e.key === 'Enter' || e.key === 'f' || e.key === (t.mode === 'zap' ? 'z' : 't')) { this.fire(); return; }
     if (e.key === 'Tab' || e.key === ' ') {
       if (!t.list.length) return;
       t.i = (t.i + (e.shiftKey ? -1 : 1) + t.list.length) % t.list.length;
@@ -383,7 +401,7 @@ export class UI {
 
   fire() {
     const g = this.game, t = this.targeting; if (!t) return;
-    const ok = g.throwItem(t.itemId, t.x, t.y);
+    const ok = t.mode === 'zap' ? g.zapWand(t.itemId, t.x, t.y) : g.throwItem(t.itemId, t.x, t.y);
     if (ok) this.endTarget();
     this.after();
   }
@@ -401,7 +419,7 @@ export class UI {
       else if (e.t === 'level') { this.sfx.play('stairs'); this.save(true); }
       else if (e.t === 'death') this.sfx.play(e.player ? 'death' : 'kill');
       else if (e.t === 'splash') this.sfx.play('shatter');
-      else if (e.t === 'bolt') this.sfx.play('zap');
+      else if (e.t === 'bolt' || e.t === 'beam') this.sfx.play('zap');
       else if (e.t === 'door') this.sfx.play('door');
       else if (e.t === 'win') this.sfx.play('win');
     }
@@ -451,7 +469,7 @@ export class UI {
       </div>`;
     const chips = [];
     const S = p.status;
-    const lab = { haste: ['Hasted', 'good'], mind: ['Sensing life', 'good'], confused: ['Confused', 'bad'], poison: ['Poisoned', 'bad'], burning: ['Burning', 'bad'], asleep: ['Asleep', 'bad'] };
+    const lab = { haste: ['Hasted', 'good'], mind: ['Sensing life', 'good'], confused: ['Confused', 'bad'], poison: ['Poisoned', 'bad'], burning: ['Burning', 'bad'], asleep: ['Asleep', 'bad'], slow: ['Slowed', 'bad'] };
     for (const k of Object.keys(S)) if (lab[k]) chips.push(`<span class="chip ${lab[k][1]}">${lab[k][0]} ${S[k]}</span>`);
     if (st.fury) chips.push('<span class="chip good">Last stand</span>');
     if (!p.lanternOn && p.oil > 0) chips.push('<span class="chip">Lantern shuttered</span>');
@@ -567,6 +585,7 @@ export class UI {
           <dt><kbd>x</kbd></dt><dd>Explore automatically. Stops when something appears.</dd>
           <dt><kbd>&gt;</kbd></dt><dd>Go down the stairs, or walk to them if you have found them.</dd>
           <dt><kbd>r</kbd></dt><dd>Rest until healed (shutters the lantern while you rest).</dd>
+          <dt><kbd>z</kbd></dt><dd>Zap a wand. Tab picks targets; the line shows where it goes.</dd>
           <dt><kbd>.</kbd> <kbd>space</kbd></dt><dd>Wait a turn.</dd>
           <dt><kbd>i</kbd></dt><dd>Your pack: use, equip, throw or drop things.</dd>
           <dt><kbd>t</kbd></dt><dd>Throw something. Tab picks targets.</dd>
@@ -577,7 +596,8 @@ export class UI {
         </dl>
         <div>
           <p><b>Your lantern</b> burns oil every turn. More light means you see further, but monsters also spot you from further away. Shutter it to sneak past sleepers or to save oil. Refill it with flasks of oil, or throw a flask to set monsters alight.</p>
-          <p><b>Potions and scrolls</b> are unidentified until you use one. A potion that would hurt you can be a great weapon when thrown.</p>
+          <p><b>Potions, scrolls and wands</b> are unidentified until you use one. A potion that would hurt you can be a great weapon when thrown.</p>
+          <p><b>Wands</b> <span style="color:#d8c8ff">¦</span> hold a few charges of magic: bolts, beams, fireballs, digging and more. Zapping one identifies it and shows its charges. A scroll of recharging fills them up again.</p>
           <p><b>Sleeping monsters</b> take double damage from a first strike. Hover over anything to learn about it.</p>
           <p><b>Glowing moss</b> lights some rooms and caves. Shadows can only be seen in its light.</p>
           <p><b>Death is permanent.</b> Your game saves as you play, and you can close the page and come back.</p>
@@ -604,11 +624,16 @@ export class UI {
     const g = this.game; if (!g || g.s.over) return;
     const inv = g.player.inv;
     if (!inv.length) { g.msg('Your pack is empty.', 'dim'); this.after(); return; }
-    let sel = Math.max(0, inv.findIndex((it) => it.id === selectId));
+    if (mode === 'zap') {
+      const wands = inv.filter((it) => g.idef(it).kind === 'wand');
+      if (!wands.length) { g.msg('You have no wands to zap.', 'dim'); this.after(); return; }
+      if (wands.length === 1) { this.startZap(wands[0].id); return; }
+    }
+    let sel = Math.max(0, inv.findIndex((it) => (mode === 'zap' ? g.idef(it).kind === 'wand' : it.id === selectId)));
     const verb = (it) => {
       const d = g.idef(it);
       if (['weapon', 'armour', 'charm'].includes(d.kind)) return g.isEquipped(it) ? 'Remove' : d.kind === 'weapon' ? 'Wield' : 'Wear';
-      return { potion: 'Drink', scroll: 'Read', oil: 'Refill lantern' }[d.kind] || 'Use';
+      return { potion: 'Drink', scroll: 'Read', oil: 'Refill lantern', wand: 'Zap' }[d.kind] || 'Use';
     };
     const draw = () => {
       const it = inv[sel], d = it && g.idef(it);
@@ -616,8 +641,9 @@ export class UI {
       let facts = '';
       if (d?.kind === 'weapon') facts = `Damage ${diceRange(d.dmg).map((v) => v + (it.ench || 0)).join('-')} · accuracy ${d.acc >= 0 ? '+' : ''}${d.acc + (it.ench || 0) * 3}`;
       if (d?.kind === 'armour') facts = `Armour ${d.ac + (it.ench || 0)} · dodge ${d.dodge}`;
+      if (d?.kind === 'wand' && known) facts = `${it.charges} charge${it.charges === 1 ? '' : 's'} · ${{ bolt: 'bolt', beam: 'beam, passes through', ball: `bursts, radius ${d.radius ?? 1}`, dig: 'digs through rock' }[d.shape || 'bolt'] || d.shape} · range ${d.range ?? 8}`;
       $('sheet').innerHTML = `
-        <h2>${mode === 'throw' ? 'Throw what?' : 'Your pack'}</h2>
+        <h2>${{ throw: 'Throw what?', zap: 'Zap which wand?' }[mode] || 'Your pack'}</h2>
         <div class="inv">
           <div class="list">${inv.map((x, i) => `<button class="row${i === sel ? ' sel' : ''}${g.isEquipped(x) ? ' eq' : ''}" data-i="${i}"><span class="g" style="color:${g.itemColour(x)}">${esc(g.idef(x).glyph)}</span><span class="nm">${esc(g.itemName(x))}</span><span class="r">${LETTERS[i]}</span></button>`).join('')}</div>
           <div class="detail">${it ? `
@@ -625,7 +651,7 @@ export class UI {
             ${facts ? `<p class="k">${facts}</p>` : ''}
             <p>${esc(known ? d.desc : 'You don’t know what this does yet. Use it to find out, or throw it at something.')}</p>
             <div class="btns">
-              ${mode === 'throw' ? '<button class="btn main" id="i-throw"><kbd>Enter</kbd> Throw</button>' : `<button class="btn main" id="i-use"><kbd>Enter</kbd> ${verb(it)}</button><button class="btn" id="i-throw"><kbd>T</kbd> Throw</button>`}
+              ${mode === 'throw' ? '<button class="btn main" id="i-throw"><kbd>Enter</kbd> Throw</button>' : mode === 'zap' && d.kind !== 'wand' ? '' : `<button class="btn main" id="i-use"><kbd>Enter</kbd> ${verb(it)}</button><button class="btn" id="i-throw"><kbd>T</kbd> Throw</button>`}
               <button class="btn" id="i-drop"><kbd>D</kbd> Drop</button>
               <button class="btn" id="i-close"><kbd>Esc</kbd> Close</button>
             </div>` : ''}</div>
@@ -638,11 +664,16 @@ export class UI {
       if (drop) drop.onclick = () => doDrop();
       $('i-close').onclick = () => this.closeModal();
     };
-    const doUse = () => { const it = inv[sel]; this.closeModal(); g.useItem(it.id); this.after(); };
+    const doUse = () => {
+      const it = inv[sel];
+      if (g.idef(it).kind === 'wand') { this.closeModal(); this.startZap(it.id); return; }
+      if (mode === 'zap') return;
+      this.closeModal(); g.useItem(it.id); this.after();
+    };
     const doThrow = () => { const it = inv[sel]; this.closeModal(); this.startThrow(it.id); };
     const doDrop = () => { const it = inv[sel]; this.closeModal(); g.drop(it.id); this.after(); };
     this.openModal('', (e) => {
-      if (e.key === 'Escape' || (e.key === 'i' && mode === 'use')) { e.preventDefault(); this.closeModal(); return; }
+      if (e.key === 'Escape' || (e.key === 'i' && mode === 'use') || (e.key === 'z' && mode === 'zap')) { e.preventDefault(); this.closeModal(); return; }
       if (e.key === 'Enter') { e.preventDefault(); mode === 'throw' ? doThrow() : doUse(); return; }
       if (e.key === 'T') { doThrow(); return; }
       if (e.key === 'D') { doDrop(); return; }
@@ -651,7 +682,7 @@ export class UI {
       const i = LETTERS.indexOf(e.key);
       if (i >= 0 && i < inv.length) {
         sel = i;
-        if (mode === 'throw') doThrow(); else draw();
+        if (mode === 'throw') doThrow(); else if (mode === 'zap' && g.idef(inv[i]).kind === 'wand') doUse(); else draw();
       }
     });
     draw();

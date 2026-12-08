@@ -45,6 +45,7 @@ export class Renderer {
     this.floats = [];
     this.parts = [];
     this.projs = [];
+    this.beams = [];
     this.flashes = [];
     this.shake = 0;
     this.cam = null;
@@ -57,7 +58,7 @@ export class Renderer {
     this.resize();
   }
 
-  setGame(g) { this.g = g; this.disp.clear(); this.cam = null; this.floats = []; this.parts = []; this.projs = []; }
+  setGame(g) { this.g = g; this.disp.clear(); this.cam = null; this.floats = []; this.parts = []; this.projs = []; this.beams = []; }
 
   resize() {
     const r = this.c.getBoundingClientRect();
@@ -102,7 +103,20 @@ export class Renderer {
         case 'drain': this.burst(e.x, e.y, '#ffd27a', 12, now); break;
         case 'summon': this.flashes.push({ x: e.x, y: e.y, r: 1, colour: '#b9a8ff', t0: now, dur: 500 }); break;
         case 'radiance': this.flashes.push({ x: e.x, y: e.y, r: e.r, colour: '#c9fff0', t0: now, dur: 900 }); break;
-        case 'blink': this.burst(e.from[0], e.from[1], '#b9a8ff', 16, now); this.disp.delete(0); break;
+        case 'blink':
+          this.burst(e.from[0], e.from[1], '#b9a8ff', 16, now + (e.id ? delay : 0));
+          if (e.id) { this.flashes.push({ x: e.to[0], y: e.to[1], r: 1, colour: '#b9a8ff', t0: now + delay, dur: 500 }); }
+          this.disp.delete(e.id || 0);
+          break;
+        case 'beam': {
+          // A ray from the caster along a path: a soft glow plus a bright core, fading out.
+          this.beams.push({ ...e, t0: now, dur: e.jag ? 420 : 520 });
+          const end = e.path[e.path.length - 1];
+          if (end) this.burst(end[0], end[1], e.colour, 8, now, 0.8);
+          if (e.jag) this.shake = Math.max(this.shake, 3);
+          break;
+        }
+        case 'dust': for (const [x, y] of e.cells) this.burst(x, y, '#a08a6a', 5, now + 60, 0.6); this.shake = Math.max(this.shake, 4); break;
         case 'win': this.flashes.push({ x: e.x, y: e.y, r: 12, colour: '#fff1a8', t0: now, dur: 2500 }); break;
         case 'level': this.disp.clear(); this.cam = null; break;
       }
@@ -281,7 +295,7 @@ export class Renderer {
       for (const [x, y] of this.target.path) ctx.fillRect(X(x) + cs * 0.4, Y(y) + cs * 0.4, cs * 0.2, cs * 0.2);
       const end = this.target.path[this.target.path.length - 1];
       if (end) {
-        ctx.strokeStyle = '#ff6a5a'; ctx.lineWidth = 2;
+        ctx.strokeStyle = this.target.danger ? '#ffd24d' : '#ff6a5a'; ctx.lineWidth = this.target.danger ? 3 : 2;
         const r = this.target.radius || 0;
         ctx.strokeRect(X(end[0] - r) + 1, Y(end[1] - r) + 1, cs * (2 * r + 1) - 2, cs * (2 * r + 1) - 2);
       }
@@ -309,11 +323,40 @@ export class Renderer {
         ctx.stroke();
       }
     }
+    this.beams = this.beams.filter((b) => now - b.t0 < b.dur);
+    for (const b of this.beams) {
+      const t = (now - b.t0) / b.dur;
+      const pts = [b.from, ...b.path].map(([x, y], i, a) => {
+        // Lightning jitters every frame; the ends stay pinned.
+        const j = b.jag && !this.reduced && i > 0 && i < a.length - 1 ? cs * 0.55 : 0;
+        return [X(x) + cs / 2 + (Math.random() - 0.5) * j, Y(y) + cs / 2 + (Math.random() - 0.5) * j];
+      });
+      const c = hexRgb(b.colour || '#ffffff');
+      const a = Math.max(0, 1 - t);
+      ctx.save();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const path = () => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const [x, y] of pts.slice(1)) ctx.lineTo(x, y); };
+      path(); ctx.strokeStyle = `rgba(${c},${0.28 * a})`; ctx.lineWidth = cs * (b.jag ? 0.45 : 0.7) * (1 + t * 0.5); ctx.stroke();
+      path(); ctx.strokeStyle = `rgba(${c},${0.8 * a})`; ctx.lineWidth = cs * 0.16; ctx.stroke();
+      path(); ctx.strokeStyle = `rgba(255,255,255,${0.9 * a})`; ctx.lineWidth = Math.max(1, cs * 0.05); ctx.stroke();
+      ctx.restore();
+    }
     this.projs = this.projs.filter((q) => now - q.t0 < q.dur);
     for (const q of this.projs) {
       const t = Math.max(0, (now - q.t0) / q.dur);
       const x = q.from[0] + (q.to[0] - q.from[0]) * t, y = q.from[1] + (q.to[1] - q.from[1]) * t;
       const px = X(x) + cs / 2, py = Y(y) + cs / 2;
+      if (q.trail) {
+        // A short fading tail behind magic bolts.
+        const t0 = Math.max(0, t - 0.35);
+        const tx = X(q.from[0] + (q.to[0] - q.from[0]) * t0) + cs / 2, ty = Y(q.from[1] + (q.to[1] - q.from[1]) * t0) + cs / 2;
+        const gr = ctx.createLinearGradient(tx, ty, px, py);
+        const c = hexRgb(q.colour || '#ffffff');
+        gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(1, `rgba(${c},0.85)`);
+        ctx.strokeStyle = gr; ctx.lineWidth = cs * 0.22; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(px, py); ctx.stroke();
+        this.glow(px, py, cs * 0.9, `rgba(${c},`, 0.5);
+      }
       ctx.save(); ctx.translate(px, py);
       if (q.spin) ctx.rotate(t * 9);
       ctx.fillStyle = q.colour || '#fff'; ctx.font = fontB; ctx.fillText(q.glyph || '*', 0, 0);

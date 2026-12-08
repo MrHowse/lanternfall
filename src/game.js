@@ -5,11 +5,15 @@ import { Rng, hashSeed, diceRange } from './rng.js';
 import { T, TILE, walkable, transparent } from './tiles.js';
 import { generateLevel, distanceMap, randomFloor, idx, inside, tileAt } from './mapgen.js';
 import { computeFov, line, dist, edist } from './fov.js';
-import { POTION_LOOKS, SCROLL_WORDS } from './data/items.js';
+import { POTION_LOOKS, SCROLL_WORDS, WAND_WOODS } from './data/items.js';
 
 export const MAX_DEPTH = 15;
 export const SAVE_VERSION = 1;
 export const INV_MAX = 18;
+// How far a wand reaches unless its definition says otherwise, and the most
+// charges a wand can hold after recharging.
+export const WAND_RANGE = 8;
+export const WAND_MAX_CHARGES = 12;
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
 
 // A wandering monster turns up about once every WANDER_EVERY turns, at most WANDER_MAX per level.
@@ -48,16 +52,19 @@ export class Game {
     this.rng = new Rng(hashSeed(seed));
     const potions = this.reg.items.filter((d) => d.kind === 'potion' && !d.known);
     const scrolls = this.reg.items.filter((d) => d.kind === 'scroll' && !d.known);
+    const wands = this.reg.items.filter((d) => d.kind === 'wand' && !d.known);
     const looks = this.rng.shuffle(POTION_LOOKS.slice());
     const words = this.rng.shuffle(SCROLL_WORDS.slice());
+    const woods = this.rng.shuffle(WAND_WOODS.slice());
     const flavour = {};
     potions.forEach((d, i) => { flavour[d.id] = looks[i % looks.length]; });
     scrolls.forEach((d, i) => { flavour[d.id] = [words[i % words.length], '#e8dcc0']; });
+    wands.forEach((d, i) => { flavour[d.id] = woods[i % woods.length]; });
     this.s = {
       v: SAVE_VERSION, seed, rngS: 0, depth: 0, turn: 0, nextId: 1,
       flavour, known: {}, ignore: {}, over: false, won: false, deathBy: null,
       perkQueue: 0, pendingPerks: null, perksTaken: {},
-      stats: { kills: {}, gold: 0, deepest: 1, potions: 0, scrolls: 0, dmgDealt: 0, dmgTaken: 0 },
+      stats: { kills: {}, gold: 0, deepest: 1, potions: 0, scrolls: 0, zaps: 0, dmgDealt: 0, dmgTaken: 0 },
       log: [], monsters: [], items: [], level: null,
       player: {
         id: 0, x: 0, y: 0, hp: 30, maxHp: 30, level: 1, xp: 0, energy: 100, speed: 100,
@@ -87,7 +94,12 @@ export class Game {
   toJSON() { this.s.rngS = this.rng.s; return this.s; }
 
   makeItem(type, extra = {}) {
-    return { id: this.s.nextId++, type, qty: 1, ench: 0, ...extra };
+    const it = { id: this.s.nextId++, type, qty: 1, ench: 0, ...extra };
+    // Wands always carry a charge count. rollItemExtras() rolls a random one;
+    // without it (mods, tests) a wand gets the low end of its range.
+    const d = this.reg.item[type];
+    if (d?.kind === 'wand' && it.charges == null) it.charges = d.charges?.[0] ?? 3;
+    return it;
   }
 
   enterLevel(depth) {
@@ -158,6 +170,7 @@ export class Game {
   rollItemExtras(d) {
     const rng = this.rng, depth = this.s.depth;
     if (d.kind === 'gold') return { qty: rng.int(5, 15) + depth * rng.int(3, 8) };
+    if (d.kind === 'wand') { const [lo, hi] = d.charges || [3, 8]; return { charges: rng.int(lo, hi) }; }
     if (d.kind === 'weapon' || d.kind === 'armour') {
       const r = rng.float();
       if (r < 0.1) return { ench: -1 };
@@ -314,13 +327,15 @@ export class Game {
     const d = this.idef(it);
     if (d.kind === 'gold') return `${it.qty} gold`;
     let base;
-    if ((d.kind === 'potion' || d.kind === 'scroll') && !this.s.known[d.id] && !d.known) {
+    const known = this.isKnown(it);
+    if (!known) {
       const f = this.s.flavour[d.id] || ['strange', '#ccc'];
-      base = d.kind === 'potion' ? `${f[0]} potion` : `scroll titled "${f[0]}"`;
+      base = d.kind === 'potion' ? `${f[0]} potion` : d.kind === 'wand' ? `${f[0]} wand` : `scroll titled "${f[0]}"`;
     } else base = d.name;
     const many = withQty && it.qty > 1;
     if (many) base = pluralName(base);
     if (it.ench) base += ` ${it.ench > 0 ? '+' : ''}${it.ench}`;
+    if (d.kind === 'wand' && known) base += ` (${it.charges ?? 0})`;
     return many ? `${it.qty} ${base}` : base;
   }
   // "a dagger", "an amber potion", "3 flasks of oil", "the Dawnstone".
@@ -331,11 +346,11 @@ export class Game {
   }
   itemColour(it) {
     const d = this.idef(it);
-    if (d.kind === 'potion' && !d.known) return (this.s.flavour[d.id] || [0, '#ccc'])[1];
+    if ((d.kind === 'potion' || d.kind === 'wand') && !d.known) return (this.s.flavour[d.id] || [0, '#ccc'])[1];
     if (d.kind === 'scroll') return '#efe3c2';
     return d.colour || '#ddd';
   }
-  isKnown(it) { const d = this.idef(it); return d.known || !!this.s.known[d.id] || (d.kind !== 'potion' && d.kind !== 'scroll'); }
+  isKnown(it) { const d = this.idef(it); return d.known || !!this.s.known[d.id] || (d.kind !== 'potion' && d.kind !== 'scroll' && d.kind !== 'wand'); }
   identify(type) { this.s.known[type] = true; }
   identifyAll() { for (const it of this.player.inv) this.identify(it.type); }
 
@@ -352,7 +367,7 @@ export class Game {
 
   speedOf(a) {
     const base = a === this.player ? a.speed : this.mdef(a).speed;
-    return a.status.haste ? base * 2 : base;
+    return base * (a.status.haste ? 2 : 1) * (a.status.slow ? 0.5 : 1);
   }
 
   advance() {
@@ -429,7 +444,7 @@ export class Game {
       if (--st[k] <= 0) {
         delete st[k];
         if (a === this.player) {
-          const end = { haste: 'You slow back down.', confused: 'Your head clears.', asleep: 'You wake up.', mind: 'Your sense of the other creatures fades.', poison: 'The poison wears off.' }[k];
+          const end = { haste: 'You slow back down.', confused: 'Your head clears.', asleep: 'You wake up.', mind: 'Your sense of the other creatures fades.', poison: 'The poison wears off.', slow: 'You speed back up.' }[k];
           if (end) this.msg(end, 'info');
         }
       }
@@ -521,7 +536,8 @@ export class Game {
     if (a === this.player) {
       a.hp = 0;
       this.s.over = true;
-      this.s.deathBy = source ? this.mdef(source).name : { poison: 'poison', burning: 'flames', fire: 'flames' }[kind] || kind;
+      // source is the player when you catch yourself in your own blast.
+      this.s.deathBy = source && source !== this.player ? this.mdef(source).name : { poison: 'poison', burning: 'flames', fire: 'flames' }[kind] || kind;
       this.msg('You die...', 'bad');
       this.fx.push({ t: 'death', x: a.x, y: a.y, player: true });
       this.emit('death');
@@ -532,7 +548,10 @@ export class Game {
     const byPlayer = source === this.player || kind === 'fire' || kind === 'lightning' || kind === 'burning';
     this.msg(`${this.name(a, true)} ${d.boss ? 'falls, and the hall shudders' : 'dies'}.`, d.boss ? 'story' : 'kill');
     if (d.carries) this.s.items.push(this.makeItem(d.carries, { x: a.x, y: a.y }));
-    else if (this.rng.chance(0.08)) {
+    else if (d.drops && this.rng.chance(d.drops.chance ?? 1)) {
+      const it = this.reg.item[this.rng.pick(d.drops.items)];
+      if (it) this.s.items.push(this.makeItem(it.id, { x: a.x, y: a.y, ...this.rollItemExtras(it) }));
+    } else if (this.rng.chance(0.08)) {
       const loot = this.reg.items.filter((x) => x.freq > 0 && x.kind !== 'gold');
       const it = this.rng.weighted(loot, (x) => x.freq);
       if (it) this.s.items.push(this.makeItem(it.id, { x: a.x, y: a.y, ...this.rollItemExtras(it) }));
@@ -667,6 +686,10 @@ export class Game {
     this.msg(`${who} ${r.verb} you.`, 'hurt');
     if (dmg > 0) this.damage(target, dmg, r.element || 'ranged', m);
     if (r.element === 'fire' && target.hp > 0 && this.rng.chance(0.3)) this.addStatus(target, 'burning', 3);
+    if (r.status && target.hp > 0) {
+      this.addStatus(target, r.status, r.turns || 5);
+      if (target === this.player) this.msg({ slow: 'You feel sluggish.', confused: 'Your head spins.', poison: 'You are poisoned!' }[r.status] || `You are ${r.status}.`, 'bad');
+    }
   }
 
   canStep(m, x, y) {
@@ -813,6 +836,7 @@ export class Game {
     if (!it) return false;
     const d = this.idef(it);
     if (['weapon', 'armour', 'charm'].includes(d.kind)) return this.toggleEquip(id);
+    if (d.kind === 'wand' && !d.use) { this.msg(`Zap ${this.itemName(it, false)} at something (z).`, 'dim'); return false; }
     if (!d.use) { this.msg(`You can't use ${this.itemName(it, false)}.`, 'dim'); return false; }
     return this.act(() => {
       const wasKnown = this.isKnown(it);
@@ -906,6 +930,132 @@ export class Game {
       this.s.items.push(one);
       return true;
     });
+  }
+
+  // ---------- wands ----------
+  // The line a zap would take towards (tx, ty), for a wand of shape `kind`:
+  //   'bolt'  stops at the first creature;  'beam' passes through creatures;
+  //   'ball'  stops at the target or the first creature, then bursts (radius);
+  //   'dig'   bores through rock;  anything else (e.g. 'unknown') previews like a beam.
+  // Bolts, beams and digs carry on past the target to their full range.
+  // Returns { path, end, target, monsters, radius, shape }. Changes nothing.
+  zapPath(tx, ty, kind = 'bolt', range = WAND_RANGE, radius = 1) {
+    const p = this.player, lv = this.level;
+    const res = { path: [], end: null, target: null, monsters: [], radius: kind === 'ball' ? radius : 0, shape: kind };
+    if (tx === p.x && ty === p.y) return res;
+    const seg = line(p.x, p.y, tx, ty), ddx = tx - p.x, ddy = ty - p.y;
+    // Repeat the exact segment so the line passes through the target and on beyond it.
+    const pts = [];
+    for (let k = 0; k <= range; k++) {
+      for (const [x, y] of seg) pts.push([x + ddx * k, y + ddy * k]);
+      const [lx, ly] = pts[pts.length - 1];
+      if (kind === 'ball' || dist(lx, ly, p.x, p.y) > range) break;
+    }
+    for (const [x, y] of pts) {
+      if (dist(x, y, p.x, p.y) > range) break;
+      if (kind === 'dig') {
+        // The ray stops short of the map's outer wall, so a level stays sealed.
+        if (x <= 0 || y <= 0 || x >= lv.w - 1 || y >= lv.h - 1) break;
+      } else if (!inside(lv, x, y) || !transparent(tileAt(lv, x, y))) break;
+      res.path.push([x, y]);
+      const m = this.monsterAt(x, y);
+      if (m) {
+        res.monsters.push(m);
+        res.target ||= m;
+        if (kind === 'bolt' || kind === 'ball') break;
+      }
+    }
+    res.end = res.path.length ? res.path[res.path.length - 1] : null;
+    return res;
+  }
+
+  // The shape the player believes a wand has: its real one once identified.
+  zapShape(it) {
+    const d = this.idef(it);
+    return this.isKnown(it) ? d.shape || 'bolt' : 'unknown';
+  }
+
+  // Zap wand `id` towards (tx, ty). Spends a turn and a charge. Zapping an
+  // unknown wand identifies it if its effect was visible.
+  zapWand(id, tx, ty) {
+    const p = this.player, it = p.inv.find((x) => x.id === id);
+    if (!it) return false;
+    const d = this.idef(it);
+    if (d.kind !== 'wand' || !d.zap) { this.msg(`You can't zap ${this.aName(it)}.`, 'dim'); return false; }
+    if (tx === p.x && ty === p.y) { this.msg('Point the wand away from yourself.', 'dim'); return false; }
+    const known = this.isKnown(it);
+    if (known && !(it.charges > 0)) { this.msg(`Your ${this.itemName(it, false)} is out of charges.`, 'dim'); return false; }
+    const z = this.zapPath(tx, ty, d.shape || 'bolt', d.range ?? WAND_RANGE, d.radius ?? 1);
+    if (!z.path.length) { this.msg('There is no room to zap that way.', 'dim'); return false; }
+    return this.act(() => {
+      if (!(it.charges > 0)) { this.msg(`You wave the ${this.itemName(it, false)}. Nothing happens.`, 'dim'); return true; }
+      it.charges--;
+      this.s.stats.zaps = (this.s.stats.zaps || 0) + 1;
+      this.msg(`You zap ${known ? 'your ' + d.name : 'the ' + this.itemName(it, false)}.`, 'info');
+      this.zapFx(d, z);
+      const seen = d.zap(this, z) !== false;
+      if (!known) {
+        if (seen) { this.identify(d.id); this.msg(`It is a ${d.name}! ${it.charges} charge${it.charges === 1 ? '' : 's'} left.`, 'info'); }
+        else this.msg('Nothing obvious happens.', 'dim');
+      } else if (it.charges === 0) this.msg(`Your ${d.name} is spent.`, 'warn');
+      return true;
+    });
+  }
+
+  zapFx(d, z) {
+    const p = this.player, colour = d.colour || '#fff';
+    const shape = d.shape || 'bolt';
+    if (shape === 'bolt' || shape === 'ball') this.fx.push({ t: 'proj', from: [p.x, p.y], to: z.end, glyph: d.bolt || '*', colour, trail: true });
+    else this.fx.push({ t: 'beam', from: [p.x, p.y], path: z.path, colour, jag: !!d.jag });
+  }
+
+  // A monster you've just zapped wakes up and comes for you.
+  provoke(m) {
+    if (m === this.player || m.hp <= 0) return;
+    if (m.disguised) this.revealMimic(m);
+    m.asleep = false; m.hunting = true; m.target = { x: this.player.x, y: this.player.y };
+  }
+
+  // Send a monster somewhere far from the player. It forgets where you are.
+  teleportMonster(m) {
+    const p = this.player;
+    const free = (min) => (x, y) => !this.monsterAt(x, y) && !(x === p.x && y === p.y) && dist(x, y, p.x, p.y) > min;
+    const at = randomFloor(this.level, this.rng, free(14)) || randomFloor(this.level, this.rng, free(6));
+    if (!at) return false;
+    this.fx.push({ t: 'blink', id: m.id, from: [m.x, m.y], to: [at.x, at.y] });
+    m.x = at.x; m.y = at.y;
+    m.asleep = false; m.hunting = false; m.target = null; m.lost = 0;
+    return true;
+  }
+
+  // Turn rock (and pillars) along a path into rubble. Never touches the outer
+  // wall. Every dug tile joins the path back to the player, so the level stays
+  // fully connected. Returns how many tiles were dug.
+  dig(path) {
+    const lv = this.level, dug = [];
+    for (const [x, y] of path) {
+      if (x <= 0 || y <= 0 || x >= lv.w - 1 || y >= lv.h - 1) break;
+      const i = idx(lv, x, y);
+      if (lv.tiles[i] === T.WALL || lv.tiles[i] === T.PILLAR) { lv.tiles[i] = T.RUBBLE; dug.push([x, y]); }
+    }
+    if (dug.length) this.fx.push({ t: 'dust', cells: dug });
+    return dug.length;
+  }
+
+  // Light a path, and the tiles either side of it, for good.
+  lightPath(path) {
+    const lv = this.level;
+    for (const [x, y] of path) {
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inside(lv, x + dx, y + dy)) lv.lit[idx(lv, x + dx, y + dy)] = 1;
+    }
+  }
+
+  // Scroll of recharging: 2-4 more charges in every wand carried. Returns how many wands.
+  rechargeWands() {
+    const ws = this.player.inv.filter((it) => this.idef(it).kind === 'wand');
+    for (const w of ws) w.charges = Math.min(WAND_MAX_CHARGES, (w.charges || 0) + this.rng.int(2, 4));
+    if (ws.length) this.fx.push({ t: 'radiance', x: this.player.x, y: this.player.y, r: 1 });
+    return ws.length;
   }
 
   splash(x, y, r, fn, colour = '#9ad') {
@@ -1081,9 +1231,11 @@ export class Game {
     if (d.splits) traits.push('splits');
     if (d.shadow) traits.push('hides in shadow');
     if (d.summon) traits.push('summons');
+    if (d.ranged?.status) traits.push(`${d.ranged.status === 'slow' ? 'slowing' : d.ranged.status} hexes`);
     if (d.regen) traits.push('regenerates');
     if (d.armour >= 4) traits.push('heavily armoured');
-    const state = m.asleep ? 'asleep' : m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee) ? 'fleeing' : m.status.confused ? 'confused' : m.hunting ? 'hunting you' : 'wandering';
+    let state = m.asleep ? 'asleep' : m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee) ? 'fleeing' : m.status.confused ? 'confused' : m.hunting ? 'hunting you' : 'wandering';
+    if (m.status.slow) state += ', slowed';
     return { name: d.name, glyph: d.glyph, colour: d.colour, hp: m.hp, maxHp: m.maxHp, dmg: `${lo}-${hi}`, armour: d.armour, traits, state, desc: d.desc, hit: Math.round(this.hitChance(this.player, m) * 100), boss: !!d.boss };
   }
 

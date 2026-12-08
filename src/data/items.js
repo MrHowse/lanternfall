@@ -1,8 +1,20 @@
-// Item definitions. Kinds: weapon, armour, charm, potion, scroll, oil, gold, quest.
-// Potions and scrolls start unidentified each run (random colours / words);
-// using one identifies every item of that type.
+// Item definitions. Kinds: weapon, armour, charm, potion, scroll, wand, oil, gold, quest.
+// Potions, scrolls and wands start unidentified each run (random colours /
+// words / woods); using one identifies every item of that type.
 // `use(game)` runs when you drink or read it; return false to cancel (no turn spent).
 // `thrown(game, x, y)` runs when a potion shatters at (x, y).
+// Wands (glyph '¦') carry charges and are zapped at a target:
+//   shape     'bolt' stops at the first creature, 'beam' passes through every
+//             creature in line, 'ball' flies to the target and bursts (radius),
+//             'dig' bores through walls. Bolts, beams and digs carry on past
+//             the target to their full range.
+//   range     how far it reaches (default WAND_RANGE in game.js, 8)
+//   radius    blast radius for 'ball' (default 1)
+//   charges   [min, max] rolled when the wand is generated
+//   zap(game, z)  the effect. z = { path: [[x, y], ...], target: first monster
+//             hit or null, monsters: every monster on the path, end: [x, y] }.
+//             Return false when nothing visible happened: the wand then stays
+//             unidentified (the charge is still spent).
 
 // Turns of light in one flask of lamp oil.
 export const OIL_FLASK = 350;
@@ -85,6 +97,76 @@ export const ITEMS = [
     desc: 'Calls monsters to you. Never read it on purpose.',
     use(g) { const n = g.summonAround(g.player.x, g.player.y, g.rng.int(2, 3)); g.msg(n ? 'Something answers the call!' : 'Nothing answers.', 'bad'); } },
 
+  { id: 's_recharge', kind: 'scroll', name: 'scroll of recharging', glyph: '?', freq: 1, depth: [3, 15],
+    desc: 'Puts 2 to 4 charges back into every wand you carry.',
+    use(g) { const n = g.rechargeWands(); g.msg(n ? `Power crackles into your wand${n > 1 ? 's' : ''}.` : 'The page hums, looking for a wand to fill. You have none.', 'magic'); } },
+
+  // ---- wands: zapped at a target, a turn per charge ----
+  { id: 'w_sparks', kind: 'wand', name: 'wand of sparks', glyph: '¦', shape: 'bolt', bolt: '*', colour: '#ffe27a', charges: [4, 8], freq: 1, depth: [1, 15],
+    desc: 'A crackling bolt that strikes the first creature in its path for 2-12 damage.',
+    zap(g, z) {
+      if (!z.target) { g.msg('Sparks crackle away into the dark.', 'magic'); return; }
+      g.msg(`Sparks burst over ${g.name(z.target)}!`, 'hit');
+      g.damage(z.target, g.rng.roll('2d6'), 'lightning', g.player);
+    } },
+  { id: 'w_lightning', kind: 'wand', name: 'wand of lightning', glyph: '¦', shape: 'beam', jag: true, colour: '#bfe6ff', charges: [3, 6], freq: 1, depth: [6, 15],
+    desc: 'A bolt of lightning that tears through every creature in a line for 3-18 damage each.',
+    zap(g, z) {
+      if (!z.monsters.length) { g.msg('Lightning splits the dark, then is gone.', 'magic'); return; }
+      g.msg('Lightning arcs from the wand!', 'hit');
+      for (const m of z.monsters) g.damage(m, g.rng.roll('3d6'), 'lightning', g.player);
+    } },
+  { id: 'w_fire', kind: 'wand', name: 'wand of fireballs', glyph: '¦', shape: 'ball', radius: 1, bolt: '●', colour: '#ff8a3d', charges: [3, 5], freq: 1, depth: [7, 15],
+    desc: 'Hurls a ball of fire that bursts where it lands, burning everything within 1 tile for 3-15. Don’t stand too close.',
+    zap(g, z) {
+      const [x, y] = z.end;
+      g.msg('A ball of fire roars out and bursts!', 'hit');
+      g.splash(x, y, 1, (m) => { g.damage(m, g.rng.roll('3d5'), 'fire', g.player); if (m.hp > 0) g.addStatus(m, 'burning', 3); }, '#ff8a3d');
+    } },
+  { id: 'w_slow', kind: 'wand', name: 'wand of slowness', glyph: '¦', shape: 'bolt', bolt: '~', colour: '#8fb8ff', charges: [3, 7], freq: 1, depth: [3, 15],
+    desc: 'Halves the speed of the first creature it hits for a long while.',
+    zap(g, z) {
+      const m = z.target; if (!m) return false;
+      g.provoke(m);
+      if (g.mdef(m).boss) { g.msg(`${g.name(m, true)} shakes off the spell.`, 'warn'); return; }
+      g.addStatus(m, 'slow', 25);
+      g.msg(`${g.name(m, true)} slows to a crawl.`, 'magic');
+    } },
+  { id: 'w_confuse', kind: 'wand', name: 'wand of bewilderment', glyph: '¦', shape: 'bolt', bolt: '?', colour: '#d48bff', charges: [3, 7], freq: 1, depth: [3, 15],
+    desc: 'Leaves the first creature it hits stumbling about in confusion.',
+    zap(g, z) {
+      const m = z.target; if (!m) return false;
+      g.provoke(m);
+      if (g.mdef(m).boss) { g.msg(`${g.name(m, true)} shakes off the spell.`, 'warn'); return; }
+      g.addStatus(m, 'confused', 12);
+      g.msg(`${g.name(m, true)} reels, bewildered.`, 'magic');
+    } },
+  { id: 'w_tele', kind: 'wand', name: 'wand of banishing', glyph: '¦', shape: 'bolt', bolt: '◌', colour: '#b9a8ff', charges: [3, 5], freq: 1, depth: [5, 15],
+    desc: 'Flings the first creature it hits to some far corner of the level. The best way out of a fight you cannot win.',
+    zap(g, z) {
+      const m = z.target; if (!m) return false;
+      if (g.mdef(m).boss) { g.provoke(m); g.msg(`${g.name(m, true)} flickers, but holds its ground.`, 'warn'); return; }
+      g.msg(`${g.name(m, true)} vanishes!`, 'magic');
+      g.teleportMonster(m);
+    } },
+  { id: 'w_dig', kind: 'wand', name: 'wand of digging', glyph: '¦', shape: 'dig', colour: '#c9a26b', charges: [4, 8], freq: 1, depth: [2, 15],
+    desc: 'A grinding ray that turns rock in a straight line to rubble you can walk through.',
+    zap(g, z) {
+      const n = g.dig(z.path);
+      g.msg(n ? 'The rock groans and crumbles away.' : 'The ray finds no rock to bite.', 'magic');
+    } },
+  { id: 'w_light', kind: 'wand', name: 'wand of dawn', glyph: '¦', shape: 'beam', colour: '#fff1a8', charges: [4, 8], freq: 1, depth: [1, 15],
+    desc: 'A ray of daylight that leaves its path lit for good, and sears creatures of shadow.',
+    zap(g, z) {
+      g.lightPath(z.path);
+      g.msg('A ray of daylight floods the passage.', 'magic');
+      for (const m of z.monsters) {
+        if (!g.mdef(m).shadow) continue;
+        g.msg(`${g.name(m, true)} shrieks in the light!`, 'hit');
+        g.damage(m, g.rng.roll('3d6'), 'light', g.player);
+      }
+    } },
+
   // ---- other ----
   { id: 'oil', kind: 'oil', name: 'flask of oil', glyph: '¡', colour: '#ffb347', freq: 5, depth: [1, 15], stack: true, known: true,
     desc: 'Refills your lantern. Or throw it to set things on fire.',
@@ -98,5 +180,11 @@ export const ITEMS = [
 export const POTION_LOOKS = [
   ['amber', '#e0a040'], ['crimson', '#e0445a'], ['murky', '#7a8a5a'], ['violet', '#a070e0'], ['cerulean', '#4aa0f0'],
   ['bubbling', '#9ae05a'], ['milky', '#e8e4d8'], ['smoky', '#8a8a96'], ['glittering', '#f0e070'], ['inky', '#5a6aa0'],
+];
+// Used to disguise unidentified wands: [material, colour]. Shuffled per run.
+export const WAND_WOODS = [
+  ['oak', '#b98a5a'], ['ash', '#d8cfc0'], ['bone', '#efe6d2'], ['yew', '#9a6a3a'], ['iron', '#a9b0b8'],
+  ['silver', '#d0dce8'], ['ebony', '#7a6a8a'], ['copper', '#e08a5a'], ['ivory', '#fff4dc'], ['thorn', '#8fbf5a'],
+  ['driftwood', '#a8a090'], ['crystal', '#d8c8ff'],
 ];
 export const SCROLL_WORDS = ['ZUN FEL', 'OKRA VEX', 'MAL THOR', 'IXI DUNE', 'PEL ROAK', 'SOTH AMA', 'VORN EK', 'TALU KIIR', 'ORM BAEL', 'NEX YURA', 'QUA LORN'];

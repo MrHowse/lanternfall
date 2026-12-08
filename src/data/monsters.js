@@ -10,7 +10,9 @@
 //   erratic                     chance each turn it moves at random
 //   flee                        runs away below this fraction of HP
 //   keepAway                    ranged monsters back off when you get this close
-//   ranged: { dmg, range, chance, verb, glyph, colour, element }
+//   ranged: { dmg, range, chance, verb, glyph, colour, element, status, turns }
+//                               (status/turns: applied to you when the shot hits)
+//   drops: { items: [ids], chance }  may drop one of these items on death
 //   onHit: { status, turns, chance }  status applied to you when it hits
 //   drainOil                    oil drained from your lantern when it hits
 //   splits                      splits in two when damaged (if HP allows)
@@ -30,6 +32,10 @@ export const MONSTERS = [
   { id: 'slinger', name: 'goblin slinger', glyph: 'g', colour: '#d8c25a', hp: 6, atk: '1d3', acc: 55, dodge: 15, armour: 0, speed: 100, xp: 4, depth: [3, 8], freq: 5, keepAway: 2,
     ranged: { dmg: '1d5', range: 6, chance: 0.6, verb: 'slings a stone at', glyph: '•', colour: '#cfc6b0' },
     desc: 'Keeps its distance and pelts you with stones.' },
+  { id: 'hexer', name: 'goblin hexer', glyph: 'g', colour: '#c58bff', hp: 9, atk: '1d3', acc: 60, dodge: 20, armour: 0, speed: 100, xp: 7, depth: [4, 10], freq: 3, keepAway: 3, flee: 0.3,
+    ranged: { dmg: '1d4', range: 7, chance: 0.45, verb: 'zaps a hex at', glyph: '~', colour: '#c58bff', status: 'slow', turns: 4 },
+    drops: { items: ['w_slow', 'w_sparks', 'w_confuse'], chance: 0.3 },
+    desc: 'A goblin with a stolen wand and the sense to stay out of reach. Its hexes slow you down.' },
   { id: 'jelly', name: 'glow jelly', glyph: 'j', colour: '#5ee6c8', hp: 16, atk: '1d4', acc: 50, dodge: 0, armour: 0, speed: 50, xp: 4, depth: [2, 7], freq: 5, splits: true, sleep: 0,
     desc: 'A slow, glowing mass. Cutting it only makes more of it.' },
   { id: 'skitter', name: 'bone skitter', glyph: 's', colour: '#e8e0d0', hp: 10, atk: '1d4', acc: 65, dodge: 20, armour: 1, speed: 130, xp: 5, depth: [3, 9], freq: 6,
