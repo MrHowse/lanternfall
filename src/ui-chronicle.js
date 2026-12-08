@@ -73,6 +73,8 @@ const CSS = `
 .shaft .st .here.dead{color:#ff8a7a;text-shadow:0 0 8px #ff5d5d;animation:none}
 .shaft .gut{font:13px "Alegreya Sans",sans-serif;color:#ffd9a0;background:#0006;border:1px solid #ffb86055;border-radius:20px;padding:0 8px 0 6px;white-space:nowrap}
 .shaft .gut b{font:800 14px var(--glyph);color:#ffb347;text-shadow:0 0 8px #ffb347}
+.shaft .gut.dark{border-color:#ffffff22;color:#9a9488}
+.shaft .gut.dark b{color:#6a5a48;text-shadow:none}
 .shaft .gut.held{border-color:#ff9db055;color:#ffc4cf}
 .shaft .gut.held b{color:#ff9db0;text-shadow:none}
 .shaft .dag{font:700 14px var(--glyph);color:#d8cbb8;opacity:.8}
@@ -243,7 +245,11 @@ export function installChronicleUi(UI) {
       for (const gu of c.gutters) {
         if (gu.depth !== d) continue;
         if (gu.holder) marks.push(`<span class="gut held" title="${esc(gu.killerName)} carries it. Kill them to bring it home."><b>¤</b> ${esc(first(gu.name))}, carried</span>`);
-        else marks.push(`<span class="gut" title="${esc(gu.name)}, night ${gu.night}. Taken by ${esc(gu.cause || 'the dark')}. ${gu.nights} night${gu.nights === 1 ? '' : 's'} of oil left."><b>¤</b> ${esc(first(gu.name))} · ${gu.nights} night${gu.nights === 1 ? '' : 's'}</span>`);
+        else if (g?.s.flame?.done?.[gu.id] === 'oil') marks.push(`<span class="gut dark" title="You took the last of its oil this descent."><b>¤</b> ${esc(first(gu.name))} · dark</span>`);
+        else {
+          const n = gu.nights + (g?.s.flame?.done?.[gu.id] === 'tend' ? 4 : 0);
+          marks.push(`<span class="gut" title="${esc(gu.name)}, night ${gu.night}. Taken by ${esc(gu.cause || 'the dark')}. ${n} night${n === 1 ? '' : 's'} of oil left."><b>¤</b> ${esc(first(gu.name))} · ${n} night${n === 1 ? '' : 's'}</span>`);
+        }
       }
       const deaths = c.line.filter((r) => r.depth === d);
       if (deaths.length) marks.push(`<span class="dag" title="${esc(deaths.map((r) => `${r.name}, night ${r.night}`).join('; '))}">${'†'.repeat(Math.min(deaths.length, 6))}</span>`);

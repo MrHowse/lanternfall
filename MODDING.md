@@ -542,3 +542,141 @@ node tools/sim.mjs 200
 
 The first runs quick checks. The second has a bot play 200 games and reports how
 far it gets and what kills it, so you can see whether your new monster is too strong.
+
+## The Chronicle
+
+The Chronicle is everything Lanternfall remembers between descents. It is one
+plain JSON object, kept in the browser under `lanternfall.chronicle.v1`. Each
+finished descent is a **night**.
+
+```js
+{
+  v: 1, night: 13,
+  totals: { runs, kills, deepest, wins, gold, potions, scrolls, turns },  // unlocks read these
+  records: [ /* run summaries, newest first, at most 100 */ ],
+  line: [ /* the Line of the Flame: death records, newest first, at most 12 */ ],
+  gutters: [ /* gutterlights still burning, at most 6 */ ],
+  lore: {}, codex: {}, wardenMemory: [], hints: {}, flags: {},
+  mods: {},  // yours: keep anything here, under your mod's name
+}
+```
+
+How it flows:
+
+1. At the start of a descent the UI passes the Chronicle to the game:
+   `game.newRun(seed, build, { chronicle })`. The game keeps a copy in
+   `game.s.chron`. **Treat it as read-only** during the run.
+2. While playing, the game writes events with `game.chronEvent({ t: 'myEvent', ... })`.
+   They pile up in `game.s.chronOut` (and are saved with the run).
+3. When the descent ends, `advanceChronicle(chron, summary, events)` (in
+   `src/chronicle.js`) makes a **new** Chronicle: it adds one to `night`, adds
+   the summary to `totals` and `records`, and then hands each event to the
+   **reducers** registered for its type.
+
+A reducer is a function `(chron, event, summary)` that changes `chron` (a copy
+made just for it) and may return a line of text (or a list of lines) for the
+Night card. Reducers must be pure: no `Date.now()`, no `Math.random()`, no
+storage. That way tests can run the same night twice and get the same answer.
+
+**Worked example: count goblin kills across every descent.**
+
+```js
+// mods/goblin-tally.js
+import { registerChronicleReducer } from '../src/chronicle.js';
+
+registerChronicleReducer('goblinTally', (chron, e) => {
+  const m = (chron.mods.goblinTally ||= { kills: 0 });
+  m.kills += e.n;
+  if (e.n) return `The goblins have lost ${m.kills} of their own to your line.`;
+});
+
+export default {
+  name: 'Goblin tally',
+  setup(api) {
+    let n = 0;
+    api.on('newRun', () => { n = 0; });
+    api.on('kill', (game, m) => { if (m.type === 'goblin') n++; });
+    // Write the event once, when the run ends (death or win).
+    api.on('death', (game) => game.chronEvent({ t: 'goblinTally', n }));
+    api.on('win', (game) => game.chronEvent({ t: 'goblinTally', n }));
+  },
+};
+```
+
+To read it back in a later descent: `game.s.chron.mods.goblinTally?.kills`.
+
+Other things to know:
+- A summary can carry `tally: { key: n }`; each key is added to `totals`.
+- The event `'chron'` fires whenever `chronEvent` is called.
+- Daily descents (seeds starting `daily-`) still count towards totals and
+  records, but give no flame memories.
+- Tests and `tools/sim.mjs` use `emptyChronicle()` and never touch storage.
+  `node tools/sim.mjs --campaign 50` plays 50 descents in a row with one
+  Chronicle carried between them, and prints how the line and the gutterlights went.
+
+## Flame memories
+
+When a delver dies, their ember lights the next lantern, and the flame
+remembers how they died. At the start of a descent the **three most recent
+deaths** in the Line of the Flame each pass on one memory: a warning or a small
+kindness, never a big stat boost. A win frees the flame and the line starts again.
+
+The rules live in `src/data/memories.js`, in order. For each death the first rule
+whose `match` says yes wins (if an earlier, more recent death already gave the
+same memory, the next matching rule is tried):
+
+| id | when | what it does |
+|---|---|---|
+| `grudge-unique` | a unique killed them | that unique carries their lantern: a light of radius 3, a quarter more health, and it drops the heirloom and a flask of oil when killed |
+| `hush` | a hushwraith or other snuffer | once per depth, a snuff fails |
+| `dread` | any other monster | `'Your flame shudders.'` when one is within 10 tiles, once per 20 turns |
+| `way-down` | died on depth 3 to 14 | on the depths above, an ember trail shows the first 6 steps to the stairs down |
+| `miser` | carrying 300 gold or more | shops pay 10% more (the `sellPrice` filter) |
+| `mire` | poison | bloats and gas vents within 8 tiles show on the minimap |
+| `fall` | a fall or collapse | falls do half damage (the `playerDamage` filter) |
+
+A rule is plain data plus three small functions. The death record `rec` has
+`name, ancestry, calling, depth, place, killer` (a monster id), `killerName,
+killerUnique, killerSnuffs, cause, gold, oil, heirloom, night`.
+
+**Worked example: a memory for deaths by drowning.**
+
+```js
+// mods/drowned.js
+import { MEMORIES } from '../src/data/memories.js';
+
+// Put it before 'dread' so it wins over the general rule.
+MEMORIES.splice(MEMORIES.findIndex((r) => r.id === 'dread'), 0, {
+  id: 'drowned',
+  match: (rec) => rec.cause === 'drowning',
+  name: () => 'Hates the water',
+  desc: () => 'You hear deep water before you see it.',
+  apply: { range: 6 },
+});
+
+export default {
+  name: 'Drowned memory',
+  setup(api) {
+    api.on('turn', (game) => {
+      const mem = game.memory('drowned');   // this descent's memory, or null
+      if (!mem) return;
+      // ... look for water within mem.apply.range and game.msg() about it
+    });
+  },
+};
+```
+
+Useful methods: `game.memory(id)` (the first memory with that rule id),
+`game.memories(id)` (all of them), `game.s.memories` (the list, each
+`{ id, name, desc, from, night, apply, rec }`).
+
+**Gutterlights.** A death below Emberwell also leaves the delver's lantern
+burning where they fell, for 4 nights. It is a level object
+(`game.level.gutters`, `[{ id, x, y, state }]`) with a radius-3 light (the
+`lightSources` filter). Step on it or press `g` for a choice: take its oil (the
+gutter goes dark), take the heirloom (their best weapon, armour or charm, one
+plus worse for the handing down; never a relic, and never something already
+handed down twice), or tend it (50 of your oil buys it 4 more nights). Each
+gutter answers once per descent. The events are `{ t: 'gutter', id, act }`
+with `act` `'oil'`, `'heir'`, `'tend'` or `'avenged'` (a unique that carried a
+lantern was killed).

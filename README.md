@@ -60,6 +60,12 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 - **Monsters with tricks**: soot magpies steal your gold, marsh bloats burst into poison,
   mourning veils sing you dizzy and blink away, hushwraiths snuff your lantern.
 - **Sleeping monsters** take double damage from a first strike.
+- **The Chronicle and the Line of the Flame.** Every descent is a night, and the
+  game remembers them. Your flame was lit from the last delver who died, and it
+  remembers how: dread of what killed them, the way down they found, the hush that
+  snuffed them. Their lantern burns on where they fell for a few nights, so you can
+  take its oil, take their heirloom, or tend it for the next one. Press `;` for the
+  Shaft, the Wall of Names and the Line.
 - **Characters.** Name your delver, pick an ancestry (Wickfolk, Mirefolk,
   Gloamling, and two more to unlock), each with attribute changes and one trait,
   and a calling (Wanderer, Lamplighter, Sellsword, Alchemist, Night walker,
