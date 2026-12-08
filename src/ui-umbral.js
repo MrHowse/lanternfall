@@ -13,7 +13,7 @@ const STYLE = `
 .umbral-block .uk{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12.5px}
 .umbral-block .uk button{font-size:12px;padding:1px 8px;border:1px solid #aa8cff66;border-radius:5px;background:#201a33;color:#d8ccff;cursor:pointer}
 .umbral-block .uk button:hover,.umbral-block .uk button:focus-visible{border-color:#aa8cff;outline:none}
-.umbral-block .nw{white-space:nowrap}
+.umbral-block .nw{white-space:nowrap;display:inline-block}
 .umbral-block.warn{border-color:#aa8cffaa;box-shadow:0 0 10px #aa8cff33 inset}
 `;
 

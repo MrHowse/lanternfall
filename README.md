@@ -27,7 +27,16 @@ want to keep.
    watch: whatever notices it goes to look at it, not at you. Hit something that
    hasn't spotted you from the dark and you strike for double. The `z`, `?` and `!`
    over each monster tell you whether it sleeps, searches or hunts.
-5. **Die, probably.** Your flame passes on. The next delver's lantern is lit from
+5. **Go dark on purpose.** From the Chandlers' Ward down, some bridges, arches and
+   stairs exist only in the dark. Shutter the lantern and knock on it (`q`): the
+   echo maps the walls and rings hollow on umbral ground. Then walk across, and do
+   not let any light touch it while you are on it.
+6. **Watch for the wind-up.** When an ogre raises its club, the tiles it will hit
+   are hatched on the floor. Step out. Hit it hard enough first and it staggers.
+   What you learn like this goes into the Lore of Ruin (`c`, then `→`).
+7. **Swim.** Bellwater is cut up by canals. You can swim them, shuttered and slow,
+   and most things hunting you cannot follow.
+8. **Die, probably.** Your flame passes on. The next delver's lantern is lit from
    yours and remembers how you went, and your own lantern burns on where you fell
    for a few nights: a gutterlight the next delver can take oil or an heirloom
    from, or tend. Press `;` for the Chronicle.
@@ -92,11 +101,12 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
   good grenades.
 - **Phosphor moss** lights some rooms and caves; gloom shades are visible only
   in its light or right next to you.
-- **Uniques.** Five named monsters, one for each district from the Chandlers' Ward down, each with a
+- **Uniques.** Six named monsters, from the Chandlers' Ward down, each with a
   trick of its own: a goblin chieftain who rallies his warband, a drowned
   bell-ringer whose toll wakes the whole level, a wisp queen who steals your oil
   and runs, a mirror knight who sends wand bolts back, a fungal matron who sheds
-  bursting spores. Each appears at most once a run and carries a relic.
+  bursting spores, and the Lampless Abbess, who shrinks your light around her.
+  Each appears at most once a run and carries a relic.
 - **Relics.** One-of-a-kind items that change how you play: a sword that grows
   with every kill, a cloak that hides you while the lantern is shuttered, a lens
   that shines through doors, and more. Some lie in treasure vaults.
@@ -124,7 +134,7 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 - **Characters.** Name your delver, pick an ancestry (Wickfolk, Mirefolk,
   Gloamling, and two more to unlock), each with attribute changes and one trait,
   and a calling (Wanderer, Lamplighter, Sellsword, Alchemist, Night walker,
-  Veteran) that sets your starting gear. Then spend points on four attributes:
+  Veteran, and the Sapper once you know enough of the Lore of Ruin) that sets your starting gear. Then spend points on four attributes:
   **Might** (melee damage, throws), **Agility** (accuracy, dodge), **Wits**
   (lantern oil, traps, wands, experience) and **Grit** (health, healing,
   poison). Ten in everything is the plain average delver. Press `c` in a run
@@ -155,8 +165,9 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `d` | Set the lantern down, or pick it up |
 | `g` `,` | Pick up, or use what is here (a gutterlight, your lantern) |
 | `i` `t` `z` `v` | Pack, throw, zap a wand, shoot |
-| `c` | Character sheet |
+| `c` | Character sheet; `→` (or `r`) opens the Lore of Ruin tab |
 | `;` | The Chronicle: the Shaft, the Wall of Names, the Line of the Flame |
+| `q` | Knock on the lantern: the echo maps the walls and rings hollow on umbral ground (loud, one turn) |
 | `m` | Sound on or off (volumes: *Sound and motion* on the title screen) |
 | `+` `-` | Zoom |
 | `?` `esc` | Help, menu |
@@ -170,18 +181,24 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `src/town.js`, `src/legends.js` | Engine parts: the town, shops, recall and kept levels; uniques, relics and boss phases. |
 | `src/bestiary.js`, `src/archery.js`, `src/bounties.js` | Monster abilities; slings, bows and crossbows; the bounty board. |
 | `src/lantern.js` | The lantern dial, the set-down lantern, the light map, noise and awareness. |
-| `src/districts.js`, `src/gen/` | Districts and street names; district map generators (the Cellarways). |
+| `src/districts.js`, `src/gen/` | Districts and street names; district map generators (the Cellarways, Bellwater's canals, the Glass Nave). |
+| `src/umbral.js`, `src/echo.js` | Umbral ground, chasms, falls and gloamglass; the knock. |
+| `src/photic.js` | Photic temperaments (moths, shy things, eaters, blind hunters, kindled glow), habits and grudges. |
+| `src/tells.js`, `src/lore.js` | Telegraphed blows, stagger and callouts; the Lore of Ruin. |
+| `src/waterways.js` | Swimming, canal hunters, glass that stops shots. |
 | `src/chronicle.js`, `src/flame.js` | The Chronicle (the lifetime store, pure) and the Line of the Flame: memories and gutterlights. |
 | `src/packs/` | The game's own content packs, set up through the mod api before any mods. |
 | `src/mapgen.js`, `src/fov.js`, `src/tiles.js`, `src/rng.js` | Levels, sight, terrain, seeded randomness. |
 | `src/render.js`, `src/atmos.js` | Canvas renderer: lighting, animation, effects; dust, flicker, shimmer and fog. |
+| `src/render-umbral.js`, `src/render-photic.js`, `src/render-tells.js` | Render add-ons: umbral outlines, ripples and echo shapes; photic marks and glows; tell hatching, callouts and hitstop. |
 | `src/ui.js`, `src/main.js` | Input, panels, dialogs, saving. |
 | `src/ui-lantern.js`, `src/ui-districts.js`, `src/ui-chronicle.js` | The lantern gauge and side blocks; arrival cards; the Chronicle panel and the Night card. |
+| `src/ui-umbral.js`, `src/ui-waterglass.js`, `src/ui-lore.js` | Side blocks for umbral ground and swimming; the Lore of Ruin tab, its toast and tell tooltips. |
 | `src/audio.js` | Generated sound: effects, district ambience, the title tune, the Sound and motion sheet. |
-| `src/data/` | Monsters, items, perks, ancestries, callings, rooms, shops, districts, flame memories, sounds. All plain data. |
+| `src/data/` | Monsters, items, perks, ancestries, callings, rooms, shops, districts, flame memories, sounds, umbral rooms, photic numbers, tells, lore. All plain data. |
 | `mods/` | Mods. See [MODDING.md](MODDING.md). |
 | `tools/test.mjs` | Quick checks (maps connect, saves round-trip, no crashes). |
-| `tools/test-*.mjs` | One file per feature: content, polish, lantern, districts, chronicle, sounds. |
+| `tools/test-*.mjs` | One file per feature: content, polish, lantern, districts, chronicle, sounds, umbral, echo, photic, tells, lore, waterglass. |
 | `tools/test-all.mjs` | Runs `tools/test.mjs` plus every `tools/test-*.mjs`. |
 | `tools/sim.mjs` | A bot plays many games and reports balance numbers. |
 

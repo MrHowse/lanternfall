@@ -678,6 +678,7 @@ next one, and so on, in the order they were registered (the game's own packs in
 | `meleeDamage` | `n`, `attacker, defender, crit` | a melee hit has rolled its damage, before armour |
 | `stepCost` | `energy` (100 is one turn), `who, x, y` | the player steps onto a tile |
 | `interact` | `false`, `x, y` | `g` (or a click) on your own tile. Return `true` if you handled it. |
+| `lore` | the list of Lore of Ruin entries | the journal is read. `api.addLore(entry)` is the easy way in. |
 
 New events (the older ones are in the Events table above):
 
@@ -690,6 +691,16 @@ New events (the older ones are in the Events table above):
 | `leaveLevel` | `depth` (you are about to leave it) |
 | `lanternSet` | `x, y` (the lantern was set down) |
 | `lanternTaken` | (picked up again) |
+| `dial` | `n` (the lantern dial was turned to `n`) |
+| `knock` | (you knocked on the lantern; see The knock) |
+| `fell` | `who, depth` (the player or a monster dropped through to `depth + 1`) |
+| `discover` | `id` (a Lore of Ruin entry was learnt for the first time ever) |
+| `freeze` | `cells, turns` (a cold blow landed on water or canal tiles; nothing uses it yet) |
+
+A `walkable` filter runs for every tile of every path search, so give it a
+`tiles` list of the tile ids it cares about (`fn.tiles = [api.T.CANAL]`). While
+every walkable filter has one, levels without those tiles keep the fast path
+(see Umbral architecture below).
 
 **Worked example: a cheaper wick.** This mod makes the Wick setting burn half
 as much oil, and tells you the first time you use it.

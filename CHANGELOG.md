@@ -1,5 +1,36 @@
 # Changelog
 
+## Wave 2: the dark has a shape (December 2026)
+
+- **Umbral ground.** From depth 3 some levels hide parts of the city that exist only in the
+  dark: bridges over chasms to loot ledges, arches through solid rock into sealed caches,
+  and shadow stairs that skip the lit ones. Shutter the lantern and they hold. Light one
+  while you stand on it and you fall a depth (2d4, never fatal). Gloamglass makes light
+  slide off you for a while.
+- **The knock** (`q`). Rap on the lantern: the echo maps walls, doors and stairs within 10
+  steps, rings hollow on umbral ground and shows the size of whatever is near. Loud.
+- **Monsters read the light.** Moths circle a bright lantern instead of biting (and take
+  more from your blows while they do), shy things wait at the edge of your light, eaters
+  drink a lantern you set down, blind hounds hunt by sound, lampback beetles glow, magpies
+  steal a lantern left out of sight. Monsters hurt by other monsters hold a grudge and
+  fight it out. New: the Lampless Abbess and her Veil, tallow moths, candlegrubs, gaunts,
+  glimmerkin and the lamp-deaf ogre.
+- **Tells.** Ogres, golems, drakes, hounds, knights, priests, the Grisk and the Warden wind
+  up their heavy blows in plain sight; the tiles about to be hit are hatched in the
+  monster's colour. Step out, or hit it hard enough to stagger it. Callouts (STAGGERED,
+  DODGED, AMBUSH) and a short hitstop make the big moments read.
+- **The Lore of Ruin.** A journal of how the city works, kept between descents (`c`, then
+  `→`). Twenty-nine entries; eight unlock the new **Sapper** calling, sixteen earn a title.
+- **Bellwater's canals and the Glass Nave.** Bellwater is cut into blocks by deep canals
+  with quays and bridges; you can swim, slowly and shuttered, and most hunters cannot
+  follow. The Glass Nave is a mirrored cathedral with walls of coloured glass you can see
+  through but not cross, and that stop arrows too.
+- **Working together.** Every new find teaches its Lore entry; canal ripples splash while
+  the knock rings; telegraphed blows stop at glass and freeze canal water; falls are
+  counted in the Chronicle; `api.addLore` works in any pack or mod.
+- **Saves.** SAVE_VERSION is 5. A descent saved before wave 2 cannot be continued; the
+  title screen says so and starts you fresh.
+
 ## Wave 1: the lantern, the city, the memory, the sound (December 2026)
 
 - **The lantern is a dial.** Four settings: Shuttered, Wick, Open and Blaze (`[` `]`, `f`
