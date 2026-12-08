@@ -128,11 +128,12 @@ export class Game {
     const fromStart = distanceMap(lv, lv.start.x, lv.start.y);
     const farOk = (x, y) => fromStart[idx(lv, x, y)] >= 8 && !this.monsterAt(x, y);
     const spawnable = this.reg.monsters.filter((d) => d.freq > 0);
-    const bias = (lv.theme && this.reg.theme[lv.theme]?.monsters) || {};
+    const theme = (lv.theme && this.reg.theme[lv.theme]) || {};
+    const bias = theme.monsters || {};
     const pickMonster = (dep) => rng.weighted(spawnable, (d) => (dep >= d.depth[0] && dep <= d.depth[1] ? d.freq * (bias[d.id] ?? 1) : 0));
 
     if (lv.boss) this.spawn('warden', lv.boss.x, lv.boss.y, { asleep: false });
-    const count = lv.boss ? 8 + rng.int(0, 2) : 6 + depth + rng.int(0, 3);
+    const count = lv.boss ? 8 + rng.int(0, 2) : 6 + depth + rng.int(0, 3) + (theme.extraMonsters || 0);
     for (let i = 0; i < count; i++) {
       const dep = rng.chance(0.12) ? Math.min(MAX_DEPTH - 1, depth + 2) : depth;
       const d = pickMonster(dep);

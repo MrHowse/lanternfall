@@ -39,11 +39,10 @@ export const ROOMS = [
         const d = g.rng.weighted(pool, (q) => (dep >= q.depth[0] && dep <= q.depth[1] ? q.freq : 0));
         if (d) g.spawnIn(r, d.id, { asleep: g.rng.chance(0.6) });
       }
-      // Two good finds: gear comes enchanted.
+      // Two finds from deeper down than this level.
       for (let i = 0; i < 2; i++) {
         const loot = g.rollLoot(depth + 3, (d) => ['weapon', 'armour', 'charm', 'potion', 'scroll'].includes(d.kind));
         if (!loot) continue;
-        if ((loot.kind === 'weapon' || loot.kind === 'armour') && !(loot.extra.ench > 0)) loot.extra.ench = 1;
         g.placeIn(r, loot.type, loot.extra);
       }
       for (let i = 0; i < 2; i++) g.placeIn(r, 'gold', { qty: 20 + depth * g.rng.int(6, 12) });
@@ -51,7 +50,7 @@ export const ROOMS = [
     },
   },
   {
-    id: 'shrine', name: 'shrine', annex: true, odd: true, size: [[3, 5], [3, 5]], depth: [2, 14], weight: 2,
+    id: 'shrine', name: 'shrine', annex: true, odd: true, size: [[3, 5], [3, 5]], depth: [3, 14], weight: 1.5,
     found: 'A tiny shrine to the old dawn. Its altar still glows. Kneel at it, once.',
     carve(lv, r, h) {
       // Odd sizes only, so the altar sits dead centre.
@@ -77,7 +76,7 @@ export const ROOMS = [
       if (h.rng.chance(0.5)) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) h.lit(x, y);
     },
     populate(g, r) {
-      const n = g.rng.int(2, 3);
+      const n = g.rng.int(1, 3);
       for (let i = 0; i < n; i++) {
         const loot = g.rollLoot(g.s.depth + 1, (d) => d.kind === 'scroll');
         if (loot) g.placeIn(r, loot.type, loot.extra);
@@ -121,23 +120,24 @@ export const ROOMS = [
 //   traps     { kind: weight multiplier } for traps (dart, alarm, gas, collapse)
 //   extraTraps  more traps than usual
 //   monsters  { monsterId: weight multiplier } for the level's monsters
+//   extraMonsters  more monsters than usual
 //   decorate(lv, h)  a last pass over the map, with the same helpers as carve
 // ---------------------------------------------------------------------------
 export const THEMES = [
   {
     id: 'flooded', name: 'flooded depths', depth: [3, 13], weight: 2,
     msg: 'Water has found its way down here. Every wall weeps, and the floors are drowned.',
-    puddles: 5, rubble: 0.5, rooms: { flooded: 6 }, traps: { gas: 0.3 }, monsters: { shambler: 3, jelly: 2 },
+    puddles: 5, rubble: 0.5, rooms: { flooded: 6 }, traps: { gas: 0.3 }, monsters: { shambler: 2.5, jelly: 1.5, drake: 1.5 }, extraMonsters: 2,
   },
   {
     id: 'fungal', name: 'fungal depths', depth: [2, 12], weight: 2,
     msg: 'A sweet, rotten smell. Glowcaps have taken these halls, and their light shows the way.',
-    lit: 0.25, rooms: { grotto: 6 }, traps: { gas: 3 }, monsters: { jelly: 3, skitter: 2 },
+    lit: 0.25, rooms: { grotto: 6 }, traps: { gas: 3 }, monsters: { skitter: 2, jelly: 1.5, shade: 1.5, adder: 1.5 }, extraMonsters: 2,
   },
   {
     id: 'ruined', name: 'ruined district', depth: [2, 14], weight: 2,
     msg: 'Streets of the old city, crushed flat under the rock. Rubble everywhere, and the floors are not to be trusted.',
-    rubble: 3, rooms: { vault: 2, library: 1.5 }, traps: { collapse: 4, dart: 1.5 }, extraTraps: 1, monsters: { goblin: 2, slinger: 2, golem: 1.5 },
+    rubble: 3, rooms: { vault: 2, library: 1.5 }, traps: { collapse: 4, dart: 1.5 }, extraTraps: 1, monsters: { slinger: 2, knight: 2, golem: 2, ogre: 1.5 }, extraMonsters: 2,
   },
 ];
 
@@ -146,12 +146,13 @@ export const THEMES = [
 // ok(game) is true), and you choose one. apply(game) does the work.
 // ---------------------------------------------------------------------------
 export const BOONS = [
-  { id: 'bless', name: 'Bless your weapon', desc: 'Your wielded weapon gains +1, for good.',
-    ok: (g) => !!g.equipped('weapon'),
-    apply(g) { const w = g.equipped('weapon'); w.ench = (w.ench || 0) + 1; g.msg(`Dawnlight runs along your ${g.itemName(w)}.`, 'magic'); } },
-  { id: 'ward', name: 'Bless your armour', desc: 'Your worn armour gains +1, for good.',
-    ok: (g) => !!g.equipped('armour'),
-    apply(g) { const a = g.equipped('armour'); a.ench = (a.ench || 0) + 1; g.msg(`Your ${g.itemName(a)} warms and hardens.`, 'magic'); } },
+  // The altar's blessings are paid for in light: they drink from your lantern.
+  { id: 'bless', name: 'Bless your weapon', desc: 'Your wielded weapon gains +1, for good. The altar drinks 400 oil from your lantern.',
+    ok: (g) => !!g.equipped('weapon') && g.player.oil > 450,
+    apply(g) { const w = g.equipped('weapon'); w.ench = (w.ench || 0) + 1; g.player.oil -= 400; g.msg(`Your lantern dims as dawnlight runs along your ${g.itemName(w)}.`, 'magic'); } },
+  { id: 'ward', name: 'Bless your armour', desc: 'Your worn armour gains +1, for good. The altar drinks 400 oil from your lantern.',
+    ok: (g) => !!g.equipped('armour') && g.player.oil > 450,
+    apply(g) { const a = g.equipped('armour'); a.ench = (a.ench || 0) + 1; g.player.oil -= 400; g.msg(`Your lantern dims as your ${g.itemName(a)} warms and hardens.`, 'magic'); } },
   { id: 'oil', name: 'Rekindle', desc: 'Your lantern fills to the brim, and holds 150 more oil from now on.',
     apply(g) { const p = g.player; p.maxOil += 150; p.oil = p.maxOil; p.lanternOn = true; g.msg('Clear flame wells up in your lantern.', 'good'); } },
   { id: 'know', name: 'Clarity', desc: 'Learn what every potion and scroll you carry does.',
@@ -166,5 +167,6 @@ export const BOONS = [
       g.msg('The altar drinks. Something old gives you strength in return.', 'level');
     } },
   { id: 'mend', name: 'Mercy', desc: 'Heal every wound and cure poison.',
+    ok: (g) => g.player.hp < g.player.maxHp * 0.8 || !!g.player.status.poison,
     apply(g) { const p = g.player; g.heal(p, p.maxHp); delete p.status.poison; g.msg('Warm light closes your wounds.', 'good'); } },
 ];

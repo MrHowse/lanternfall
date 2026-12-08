@@ -152,6 +152,7 @@ api.addTheme({
   traps: { alarm: 3 },             // trap kind weight multipliers
   extraTraps: 1,
   monsters: { skitter: 3, priest: 2 }, // monster weight multipliers
+  extraMonsters: 2,                // a busier level
   decorate(lv, h) { /* optional last pass, same helpers as carve */ },
 });
 ```

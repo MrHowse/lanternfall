@@ -264,7 +264,7 @@ function digAnnex(lv, rng, w, h) {
 
 function addSpecials(lv, rng, depth, rooms, theme) {
   const fits = (d) => depth >= d.depth[0] && depth <= d.depth[1];
-  let n = depth < 2 ? (rng.chance(0.3) ? 1 : 0) : rng.chance(0.75) ? (rng.chance(0.3) ? 2 : 1) : 0;
+  let n = depth < 2 ? (rng.chance(0.3) ? 1 : 0) : rng.chance(0.6) ? (rng.chance(0.3) ? 2 : 1) : 0;
   const used = new Set();
   for (let k = 0; k < n; k++) {
     const def = rng.weighted(rooms, (d) => (fits(d) && !used.has(d.id) ? (d.weight ?? 1) * (theme?.rooms?.[d.id] ?? 1) : 0));
