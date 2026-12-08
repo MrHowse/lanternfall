@@ -25,7 +25,7 @@ import { MONSTERS } from '../src/data/monsters.js';
 import { ITEMS, OIL_FLASK } from '../src/data/items.js';
 import { PERKS } from '../src/data/perks.js';
 import { CALLINGS } from '../src/data/callings.js';
-import { T, walkable, trapKind } from '../src/tiles.js';
+import { T, trapKind } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import mods from '../mods/index.js';
 
@@ -93,6 +93,7 @@ export class Bot {
     g.interrupt = null;
     if (g.s.depth === 0) return this.inTown();
     if (p.oil <= 0) this.notes.oilOutTurns++;
+    if (!this.resting) this.tendDial();
 
     // On the last level, the Dawnstone is the only thing that matters once it is on the floor.
     if (g.s.depth >= MAX_DEPTH && g.s.items.some((it) => it.type === 'dawnstone') && p.hp > p.maxHp * 0.3) {
@@ -101,7 +102,7 @@ export class Bot {
     // Hurt by something we can't see (often while resting in the dark): light up, heal if needed.
     if (g.s.hurtTurn >= g.s.turn - 1) {
       if (this.resting) { g.endRest(); this.resting = false; }
-      if (!p.lanternOn && p.oil > 0) g.toggleLantern();
+      this.tendDial();
       if (p.hp < p.maxHp * 0.35) { const h = this.knownInv('p_heal'); if (h) return g.useItem(h.id); }
     }
     const threats = g.dangers();
@@ -373,7 +374,7 @@ export class Bot {
     if (oil && p.oil <= p.maxOil - OIL_FLASK) { this.log('refuel'); return g.useItem(oil.id); }
     const lamp = this.knownInv('p_lampblood');
     if (lamp && p.oil <= 300) { this.log('lampblood'); return g.useItem(lamp.id); }
-    if (!p.lanternOn && p.oil > 0) g.toggleLantern();
+    this.tendDial();
 
     // Identify unknowns while safe and healthy. Keep one unknown potion as an emergency gamble
     // only if we have no healing at all.
@@ -539,6 +540,18 @@ export class Bot {
     return false;
   }
 
+  // --- w1-lantern: the dial. Open, except Blaze beside the Warden with oil to spare. ---
+  // (The bot never sets the lantern down. Pathing above uses game.walkableAt and
+  // searches afresh every step, so a change to lv.version needs no cache reset.)
+  tendDial() {
+    const g = this.g, p = g.player;
+    if (p.oil <= 0 || p.lantern || p.noLantern) return;
+    const warden = g.s.depth >= MAX_DEPTH && g.s.monsters.some((m) => m.hp > 0 && g.mdef(m).boss && cheb(m.x, m.y, p.x, p.y) <= 1);
+    const want = warden && p.oil > 400 ? 3 : 2;
+    if (p.dial !== want) g.setDial(want, true);
+  }
+  // --- end w1-lantern ---
+
   bossLevel() {
     const g = this.g, p = g.player;
     const stone = g.s.items.find((it) => it.type === 'dawnstone');
@@ -579,7 +592,7 @@ export class Bot {
         if (nx < 0 || ny < 0 || nx >= lv.w || ny >= lv.h) continue;
         const j = idx(lv, nx, ny);
         const t = lv.tiles[j];
-        if (prev[j] >= 0 || !lv.seen[j] || !walkable(t)) continue;
+        if (prev[j] >= 0 || !lv.seen[j] || !g.walkableAt(nx, ny)) continue;
         if (avoidTraps && (trapKind(t) || t === T.ALTAR)) continue;
         prev[j] = i; q.push(j);
       }

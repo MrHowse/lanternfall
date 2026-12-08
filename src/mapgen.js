@@ -17,7 +17,7 @@ function blank(depth, kind) {
     seen: new Array(n).fill(0),
     lit: new Array(n).fill(0),
     start: null, stairs: null, rooms: [], boss: null,
-    theme: null, specials: [], traps: [],
+    theme: null, specials: [], traps: [], version: 0,
   };
 }
 
@@ -434,13 +434,19 @@ const unrle = (s) => {
   }
   return out;
 };
+// The per-tile arrays a level carries. A module that adds one pushes its name
+// here at load time (LAYERS.push('surf')) and keeps it small integers.
+export const LAYERS = ['tiles', 'seen', 'lit'];
 export function packLevel(lv) {
   if (!lv || lv.packed) return lv;
-  return { ...lv, packed: 1, tiles: rle(lv.tiles), seen: rle(lv.seen), lit: rle(lv.lit) };
+  const out = { ...lv, packed: 1 };
+  for (const k of LAYERS) if (lv[k]) out[k] = rle(lv[k]);
+  return out;
 }
 export function unpackLevel(lv) {
   if (!lv || !lv.packed) return lv;
-  const out = { ...lv, tiles: unrle(lv.tiles), seen: unrle(lv.seen), lit: unrle(lv.lit) };
+  const out = { ...lv };
+  for (const k of LAYERS) if (typeof lv[k] === 'string') out[k] = unrle(lv[k]);
   delete out.packed;
   return out;
 }
