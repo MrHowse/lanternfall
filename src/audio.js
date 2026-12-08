@@ -10,6 +10,7 @@
 // random numbers (variation comes from Math.random). Importing this file in Node
 // is safe: nothing reaches for `window` until a sound is first needed.
 import { SOUNDS, FX_SOUNDS, EVENT_SOUNDS } from './data/sounds.js';
+import { T } from './tiles.js';
 
 // ---------- tunable numbers ----------
 export const AUDIO = {
@@ -349,7 +350,7 @@ export class Audio {
       case 'move': {
         if (e.id !== 0 || !e.to) return null;
         const lv = game.level, t = lv?.tiles?.[e.to[1] * lv.w + e.to[0]];
-        return t === 5 ? 'splash' : t === 6 ? 'step' : null; // WATER, RUBBLE
+        return t === T.WATER ? 'splash' : t === T.RUBBLE ? 'step' : null;
       }
       default: return FX_SOUNDS[e.t] || null;
     }
@@ -612,7 +613,8 @@ export class Audio {
 }
 
 // ---------- the Sound settings (installed into the UI) ----------
-const META_KEY = 'lanternfall.meta.v1';
+// Must match META_KEY in ui.js (tools/test-sounds.mjs checks they agree).
+export const META_KEY = 'lanternfall.meta.v1';
 // Adds the Sound and motion sheet to the UI, a button for it on the title
 // screen, title music, and an AudioContext made on the first click or key.
 export function installSoundUi(UI) {
@@ -657,7 +659,7 @@ export function installSoundUi(UI) {
     this.openModal(`
       <h2>Sound and motion</h2>
       <p>Everything you hear is made on the spot, as you play. Nothing is recorded, so nothing needs downloading.</p>
-      ${toggle('on', 'Sound', a.on, 'Press <kbd>m</kbd> at any time to switch it.')}
+      ${toggle('on', 'Sound', a.on, 'During play, <kbd>m</kbd> switches it on and off.')}
       ${slider('master', 'Master', a.vol.master, 'All of it.')}
       ${slider('sfx', 'Effects', a.vol.sfx, 'Blows, doors, coins, your lantern.')}
       ${slider('amb', 'Ambience and music', a.vol.amb, 'Each part of the city sounds different. The title tune changes daily.')}
@@ -686,6 +688,9 @@ export function installSoundUi(UI) {
   // The first click or key anywhere is allowed to start audio.
   P.installSound = function () {
     this.applyMotion();
+    // The renderer's own listener sets r.reduced from the system alone; this
+    // one is added after it, so your Reduce motion choice survives the change.
+    try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => this.applyMotion()); } catch { /* no matchMedia here */ }
     const start = () => this.sfx.ensure();
     addEventListener('pointerdown', start, { capture: true });
     addEventListener('keydown', start, { capture: true });

@@ -80,7 +80,7 @@ export const SOUNDS = {
   shutter: { type: 'tone', wave: 'sine', freq: 2400, to: 2385, dur: 0.28, gain: 0.05,
     also: [{ type: 'noise', color: 'white', filter: 'highpass', freq: 2800, dur: 0.018, gain: 0.06 },
       { type: 'noise', color: 'pink', filter: 'bandpass', freq: 900, q: 3, dur: 0.03, gain: 0.04, delay: 0.012 }] },
-  // Played a little higher for each brighter setting (see Audio.dialRate).
+  // Played a little higher for each brighter setting (the rate is worked out in Audio.forward).
   dial: { type: 'tone', wave: 'sine', freq: 1700, to: 1690, dur: 0.16, gain: 0.03,
     also: [{ type: 'noise', color: 'white', filter: 'highpass', freq: 3500, dur: 0.012, gain: 0.025 }] },
   lanternSet: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 320, dur: 0.09, gain: 0.13,

@@ -108,7 +108,8 @@ await test('the title tune is the same all day and changes between days', async 
 await test('the fx router picks the right variant', async () => {
   const { Audio } = await import('../src/audio.js');
   const a = new Audio(false);
-  const lv = { w: 3, h: 1, tiles: [1, 5, 6] }; // floor, water, rubble
+  const { T } = await import('../src/tiles.js');
+  const lv = { w: 3, h: 1, tiles: [T.FLOOR, T.WATER, T.RUBBLE] };
   const g = { player: { x: 0, y: 0 }, level: lv };
   assert.equal(a.fxKey({ t: 'dmg', player: true }, g), 'hurt');
   assert.equal(a.fxKey({ t: 'dmg', crit: true }, g), 'crit');
@@ -161,6 +162,33 @@ await test('the flame flickers within bounds, more when oil is low', async () =>
   assert.equal(tintFor({ s: { depth: 0 } }), null, 'no fog in town');
   assert.ok(/^#/.test(tintFor({ s: { depth: 9 } })));
   assert.equal(tintFor({ s: { depth: 9 }, district: () => ({ tint: '#123456' }) }), '#123456');
+});
+
+await test('Reduce motion survives a change to the system setting', async () => {
+  const { installSoundUi, META_KEY } = await import('../src/audio.js');
+  const fs = await import('node:fs');
+  const ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes(`const META_KEY = '${META_KEY}'`), 'audio.js and ui.js save meta under the same key');
+  const listeners = [];
+  let sys = false;
+  const saved = { matchMedia: globalThis.matchMedia, addEventListener: globalThis.addEventListener };
+  globalThis.matchMedia = () => ({ get matches() { return sys; }, addEventListener: (_, f) => listeners.push(f) });
+  globalThis.addEventListener = () => {};
+  try {
+    class UI { showTitle() {} }
+    installSoundUi(UI);
+    const u = new UI();
+    u.meta = { reduceMotion: true }; u.sfx = { ensure() {} };
+    u.r = { reduced: false };
+    // The renderer's own listener, registered first, knows only the system flag.
+    listeners.push((e) => { u.r.reduced = e.matches; });
+    u.installSound();
+    assert.equal(u.r.reduced, true);
+    for (sys of [true, false]) for (const f of listeners) f({ matches: sys });
+    assert.equal(u.r.reduced, true, 'your choice wins over the system going back to normal');
+    u.meta.reduceMotion = false; u.applyMotion();
+    assert.equal(u.r.reduced, false);
+  } finally { Object.assign(globalThis, saved); }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
