@@ -1,0 +1,392 @@
+#!/usr/bin/env node
+// Tests for landmarks: the twelve hand-drawn set pieces, their stamping, their
+// handlers, and the props (barrels, braziers, levers, chandeliers).
+// src/landmarks.js, src/data/landmarks.js, src/packs/landmarks.js.
+// Run with: node tools/test-landmarks.mjs
+import assert from 'node:assert/strict';
+import { Game } from '../src/game.js';
+import { T, TILE, walkable } from '../src/tiles.js';
+import { idx, generateLevel, distanceMap } from '../src/mapgen.js';
+import { Rng, hashSeed } from '../src/rng.js';
+import { DISTRICTS } from '../src/data/districts.js';
+import { LANDMARKS, STANDARD, BUCKET_LOADS, BELL_TURNS, LOCK_DRAIN_TURNS, THRONE_HOLD, CISTERN_TURNS, WINDOW_TURNS } from '../src/data/landmarks.js';
+import { checkLandmark, placeLandmark, stampLandmark, compileLandmark } from '../src/landmarks.js';
+import { makeRegistry } from './sim.mjs';
+import { landmarkArena } from './landmark-kit.mjs';
+
+const reg = makeRegistry();
+let failed = 0, passed = 0;
+function test(name, fn) {
+  const t0 = Date.now();
+  try { fn(); passed++; console.log(`ok   ${name} (${Date.now() - t0}ms)`); }
+  catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.stack.split('\n').slice(0, 6).join('\n     ')}`); }
+}
+const def = (id) => reg.landmarks.find((d) => d.id === id);
+// The cells of a landmark whose map char is `ch`.
+const cellsOf = (g, ch) => {
+  const lm = g.level.landmark, d = def(lm.id), out = [];
+  d.map.forEach((row, y) => Array.from(row).forEach((c, x) => { if (c === ch) out.push([lm.x + x, lm.y + y]); }));
+  return out;
+};
+const place = (g, x, y) => { g.player.x = x; g.player.y = y; g.lightDirty(); g.afterMove(); };
+const quiet = (g, type, x, y, opts = {}) => { const m = g.spawn(type, x, y, { asleep: false, ...opts }); m.energy = 0; return m; };
+const free = (g, x, y) => g.walkableAt(x, y) && !g.monsterAt(x, y);
+// A free walkable cell next to (x, y).
+const besideOf = (g, x, y) => {
+  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (free(g, x + dx, y + dy)) return [x + dx, y + dy];
+  return null;
+};
+
+// ---------- the data ----------
+test('twelve landmarks, two per district, every map rectangular with every char in its legend', () => {
+  assert.equal(LANDMARKS.length, 12);
+  for (const id of ['cellarways', 'chandlers', 'bellwater', 'wickworks', 'nave', 'rootward']) assert.equal(LANDMARKS.filter((d) => d.district === id).length, 2, id);
+  for (const d of LANDMARKS) {
+    assert.deepEqual(checkLandmark(d), [], d.id);
+    const c = compileLandmark(d);
+    assert.ok(c.w >= 7 && c.w <= 15 && c.h >= 5 && c.h <= 11, `${d.id} is ${c.w}x${c.h}`);
+    for (const row of d.map) for (const ch of row) assert.ok(ch in STANDARD || ch in (d.legend || {}), `${d.id}: '${ch}'`);
+    assert.ok(d.found && d.name && d.chance > 0 && d.chance <= 1, d.id);
+    for (const ch of Object.keys(d.interact || {})) assert.ok(d.map.some((r) => r.includes(ch)), `${d.id} interact ${ch}`);
+  }
+  assert.equal(reg.landmarks.length, 12, 'the pack registers all twelve through api.addLandmark');
+});
+
+test('checkLandmark catches a ragged map, an unknown char and a sealed room', () => {
+  assert.ok(checkLandmark({ id: 'x', name: 'X', district: 'nave', map: ['#####', '#..#', '#####'] }).some((p) => /wide/.test(p)));
+  assert.ok(checkLandmark({ id: 'x', name: 'X', district: 'nave', map: ['#####', '#.Q.#', '##+##'] }).some((p) => /'Q'/.test(p)));
+  assert.ok(checkLandmark({ id: 'x', name: 'X', district: 'nave', map: ['#####', '#...#', '#####'] }).some((p) => /no way in/.test(p)));
+  assert.deepEqual(checkLandmark({ id: 'x', name: 'X', district: 'nave', map: ['#####', '#.Q.#', '##+##'], legend: { Q: { tile: 'FLOOR', prop: 'bell' } } }), []);
+});
+
+test('prop tiles are 31-34 with the right walk and sight', () => {
+  assert.equal(T.BARREL, 31); assert.equal(T.BRAZIER, 32); assert.equal(T.LEVER, 33); assert.equal(T.CHANDELIER_FLOOR, 34);
+  for (const t of [31, 32, 33]) { assert.equal(TILE[t].walk, false); assert.equal(TILE[t].see, true); }
+  assert.equal(TILE[34].walk, true);
+  assert.equal(TILE[31].glyph, '0'); assert.equal(TILE[32].glyph, 'Ψ'); assert.equal(TILE[33].glyph, '⌐');
+});
+
+// ---------- stamping ----------
+test('200 seeds per district with forced placement: levels stay connected, stairs stay out', () => {
+  let placed = 0, tried = 0;
+  for (const dist of DISTRICTS.filter((d) => d.id !== 'hall' && d.id !== 'town')) {
+    const defs = LANDMARKS.filter((d) => d.district === dist.id);
+    if (!defs.length) continue;
+    for (let s = 0; s < 200; s++) {
+      const d = defs[s % defs.length], depth = dist.depths[0] + (s % (dist.depths[1] - dist.depths[0] + 1));
+      const content = { ...reg, landmarks: [{ ...d, chance: 1 }], landmarksUsed: [] };
+      const lv = generateLevel(new Rng(hashSeed(`lm-${dist.id}-${s}`)), depth, 15, content, dist);
+      tried++;
+      const dm = distanceMap(lv, lv.start.x, lv.start.y);
+      for (let i = 0; i < lv.tiles.length; i++) if (walkable(lv.tiles[i])) assert.ok(dm[i] >= 0, `stranded ${i % lv.w},${(i / lv.w) | 0} ${d.id} s${s}`);
+      const lm = lv.landmark;
+      if (!lm) { assert.equal(content.landmarksUsed.length, 0); continue; }
+      placed++;
+      assert.deepEqual(content.landmarksUsed, [d.id]);
+      const inside = (p) => p && p.x >= lm.x && p.y >= lm.y && p.x < lm.x + lm.w && p.y < lm.y + lm.h;
+      assert.ok(!inside(lv.stairs), `stairs inside ${d.id} s${s}`);
+      assert.ok(!inside(lv.start), `start inside ${d.id} s${s}`);
+      assert.equal(lv.specials.filter((r) => r.id === 'landmark').length, 1);
+    }
+  }
+  console.log(`     placed ${placed} of ${tried}`);
+  assert.ok(placed > tried * 0.5, 'most forced landmarks find a home');
+});
+
+test('a stamp that would break the level rolls back cleanly', () => {
+  const dist = DISTRICTS.find((d) => d.id === 'chandlers');
+  for (let s = 0; s < 20; s++) {
+    const lv = generateLevel(new Rng(hashSeed(`rb-${s}`)), 4, 15, { ...reg, landmarks: [] }, dist);
+    const tiles = lv.tiles.slice(), lit = lv.lit.slice(), specials = lv.specials.length;
+    const r = placeLandmark(lv, new Rng(s), def('tallow_exchange'), { connected: () => false });
+    assert.equal(r, null);
+    assert.deepEqual(lv.tiles, tiles); assert.deepEqual(lv.lit, lit);
+    assert.equal(lv.specials.length, specials); assert.ok(!lv.landmark);
+  }
+});
+
+test('at most one landmark a level, each at most once a run, fresh each run', () => {
+  const seenAll = new Set();
+  for (let s = 0; s < 12; s++) {
+    const g = new Game(reg).newRun(`once-${s}`);
+    const ids = [];
+    for (let d = 1; d <= 14; d++) {
+      g.enterLevel(d);
+      assert.ok(g.level.specials.filter((r) => r.id === 'landmark').length <= 1);
+      if (g.level.landmark) { ids.push(g.level.landmark.id); seenAll.add(g.level.landmark.id); assert.equal(def(g.level.landmark.id).district, g.district().id); }
+    }
+    assert.equal(new Set(ids).size, ids.length, `a landmark twice in run ${s}: ${ids}`);
+    assert.deepEqual(g.s.landmarksUsed.slice().sort(), ids.slice().sort());
+    // Stamping with this run's list refuses what it has had.
+    const lv = generateLevel(new Rng(1), 1, 15, { landmarks: ids.map((id) => ({ ...def(id), chance: 1 })), landmarksUsed: g.s.landmarksUsed.slice() }, DISTRICTS[1]);
+    assert.ok(!lv.landmark || !ids.includes(lv.landmark.id));
+  }
+  assert.ok(seenAll.size >= 8, `most landmarks turn up somewhere (${seenAll.size})`);
+  assert.equal(stampLandmark({ kind: 'hall' }, new Rng(1), 15, { id: 'hall' }, { landmarks: LANDMARKS }), null);
+});
+
+test('first sight logs the name and found text and lists it for the Shaft; it survives a save', () => {
+  const g = landmarkArena(reg, 'great_kiln');
+  const lm = g.level.landmark;
+  assert.ok(lm.found, 'seen from the arena');
+  assert.ok(g.s.log.some((e) => e.text.includes('The Great Kiln')));
+  assert.ok(g.s.log.some((e) => e.text === def('great_kiln').found));
+  assert.deepEqual(g.s.landmarks.map((q) => q.id), ['great_kiln']);
+  const back = new Game(reg, JSON.parse(JSON.stringify(g.toJSON())));
+  assert.equal(back.level.landmark.id, 'great_kiln');
+  assert.deepEqual(back.s.landmarks, g.s.landmarks);
+});
+
+// ---------- the handlers ----------
+test('the well bucket sends up to three things home, once', () => {
+  const g = landmarkArena(reg, 'well_shaft');
+  const [bx, by] = cellsOf(g, 'U')[0];
+  const at = besideOf(g, bx, by);
+  place(g, ...at);
+  const p = g.player;
+  for (const t of ['dagger', 'p_heal', 'oil', 'shortsword']) p.inv.push(g.makeItem(t));
+  const n0 = p.inv.length, stash0 = g.s.town.stash.length;
+  assert.ok(g.interact(), 'g beside the bucket');
+  assert.equal(g.s.pendingChoice?.kind, 'lm-bucket');
+  for (let k = 0; k < BUCKET_LOADS; k++) assert.ok(g.choose(0));
+  assert.equal(g.s.pendingChoice, null, 'the bucket goes up when full');
+  assert.equal(p.inv.length, n0 - BUCKET_LOADS);
+  assert.equal(g.s.town.stash.length, stash0 + BUCKET_LOADS);
+  assert.ok(g.s.log.some((e) => e.text.includes('arrive in your lodging')));
+  g.move(bx - p.x, by - p.y);
+  assert.equal(g.s.pendingChoice, null, 'one trip only');
+});
+
+test('the last cask gives a potion or vinegar', () => {
+  let potions = 0, vinegar = 0;
+  for (let s = 0; s < 16; s++) {
+    const g = landmarkArena(reg, 'last_cask', `cask-${s}`);
+    const [cx, cy] = cellsOf(g, 'c')[1];
+    place(g, cx, cy + 1);
+    const qty = () => g.player.inv.reduce((a, it) => a + it.qty, 0) + g.s.items.length;
+    const n = qty();
+    assert.ok(g.move(0, -1), 'walking into the cask draws a cup');
+    if (g.player.status.confused) vinegar++;
+    else { potions++; assert.equal(qty(), n + 1); }
+    g.player.status = {};
+    g.move(0, -1);
+    assert.ok(g.s.log.some((e) => e.text === 'The tap coughs. The cask is dry.'));
+  }
+  assert.ok(potions > 0 && vinegar > 0, `${potions} potions, ${vinegar} vinegar`);
+});
+
+test('the drowned bell brings the whole level to look', () => {
+  const g = landmarkArena(reg, 'drowned_belfry');
+  const [bx, by] = cellsOf(g, 'b')[0];
+  const ms = [quiet(g, 'rat', 3, 3, { asleep: true }), quiet(g, 'goblin', 60, 30, { asleep: true }), quiet(g, 'bat', 50, 4)];
+  place(g, bx, by + 1);
+  assert.ok(g.move(0, -1));
+  for (const m of ms) {
+    if (m.hp <= 0) continue;
+    assert.equal(m.asleep, false);
+    if (!m.hunting) { assert.equal(m.investigate.x, bx); assert.equal(m.investigate.y, by); assert.ok(m.investigate.t >= BELL_TURNS - 2); }
+  }
+  assert.ok(g.fx.some((f) => f.t === 'callout' && f.text === 'BONG'));
+});
+
+test('lock-gate three drains for 300 turns, shows the bed, then fills again', () => {
+  const g = landmarkArena(reg, 'lock_gate');
+  const lm = g.level.landmark, cells = lm.zones.lock;
+  const [lx, ly] = cellsOf(g, '⌐')[0];
+  place(g, lx, ly + 1);
+  const v = g.level.version;
+  assert.ok(g.move(0, -1));
+  assert.ok(cells.every(([x, y]) => g.level.tiles[idx(g.level, x, y)] === T.FLOOR));
+  assert.ok(g.level.version > v, 'walkability changed');
+  const bed = g.s.items.filter((it) => cells.some(([x, y]) => it.x === x && it.y === y));
+  assert.ok(bed.length >= 2 && bed.length <= 4, `${bed.length} things on the bed`);
+  g.move(0, -1);
+  assert.ok(g.s.log.some((e) => /still draining/.test(e.text)));
+  g.player.hp = g.player.maxHp = 9999; g.s.monsters = [];
+  g.s.turn += LOCK_DRAIN_TURNS; g.wait();
+  assert.ok(cells.every(([x, y]) => g.level.tiles[idx(g.level, x, y)] === T.CANAL), 'filled again');
+});
+
+test('the great kiln melts two weapons into one, better and +1', () => {
+  const g = landmarkArena(reg, 'great_kiln');
+  const p = g.player;
+  p.inv = []; p.equip.weapon = null;
+  const dagger = g.makeItem('dagger', { ench: 0 }), mace = g.makeItem('mace', { ench: 2, affix: 'keen' });
+  p.inv.push(dagger, mace); p.equip.weapon = dagger.id;
+  const [kx, ky] = cellsOf(g, 'K')[0];
+  place(g, kx, ky + 1);
+  g.move(0, -1);
+  assert.equal(g.s.pendingChoice?.kind, 'lm-kiln');
+  assert.equal(g.s.pendingChoice.options.length, 1);
+  assert.ok(g.choose(0));
+  assert.equal(p.inv.length, 1);
+  const w = p.inv[0];
+  assert.equal(w.type, 'mace'); assert.equal(w.ench, 3); assert.equal(w.affix, 'keen');
+  assert.equal(p.equip.weapon, w.id, 'still in your hand');
+  // Nothing to melt: no choice.
+  g.move(0, -1);
+  assert.equal(g.s.pendingChoice, null);
+});
+
+test('the bellows gallery lever burns what is in the gallery, once', () => {
+  const g = landmarkArena(reg, 'bellows_gallery');
+  const lm = g.level.landmark;
+  const [lx, ly] = cellsOf(g, '⌐')[0];
+  const [vx, vy] = lm.zones.blast[5];
+  const m = quiet(g, 'ogre', vx, vy); m.hp = m.maxHp = 200;
+  place(g, lx, ly - 1);
+  g.player.hp = g.player.maxHp = 500;
+  assert.ok(g.move(0, 1));
+  assert.ok(m.hp < 200, 'scorched');
+  assert.ok(lm.state.spent);
+  g.move(0, 1);
+  assert.ok(g.s.log.some((e) => /one breath/.test(e.text)));
+});
+
+test('the window of first dawn shows the whole level after three turns in its light', () => {
+  const g = landmarkArena(reg, 'first_dawn');
+  const lv = g.level, lm = lv.landmark;
+  g.s.monsters = [];
+  const [zx, zy] = lm.zones.dawn[4];
+  place(g, zx, zy);
+  for (let k = 0; k < WINDOW_TURNS + 1; k++) g.wait();
+  assert.ok(lm.state.dawn);
+  for (let i = 0; i < lv.tiles.length; i++) if (lv.tiles[i] !== T.WALL) assert.equal(lv.seen[i], 1);
+  assert.ok(g.s.log.some((e) => /lit as it was meant to be/.test(e.text)));
+});
+
+test('the root throne heals you fully and holds you ten turns', () => {
+  const g = landmarkArena(reg, 'root_throne');
+  const p = g.player;
+  g.s.monsters = [];
+  const [tx, ty] = cellsOf(g, 't')[0];
+  place(g, tx, ty);
+  p.hp = 3; p.status.poison = 5;
+  const t0 = g.s.turn;
+  assert.ok(g.interact());
+  assert.equal(p.hp, p.maxHp);
+  assert.ok(!p.status.poison);
+  assert.ok(g.s.turn - t0 >= THRONE_HOLD, `held ${g.s.turn - t0} turns`);
+  assert.ok(!p.status.asleep && !p.status.held, 'free again');
+  assert.ok(g.s.log.some((e) => /roots let you go/.test(e.text)));
+  g.interact();
+  assert.ok(g.s.log.some((e) => /nothing left for you/.test(e.text)));
+});
+
+test('the old cistern floods the next room, puts out fire, and drains back', () => {
+  const g = landmarkArena(reg, 'old_cistern');
+  const lv = g.level, lm = lv.landmark;
+  const [lx, ly] = cellsOf(g, '⌐')[0];
+  const [rx, ry] = lm.zones.room[3];
+  const m = quiet(g, 'goblin', rx, ry); m.hp = m.maxHp = 100; m.status.burning = 9;
+  place(g, lx, ly + 1);
+  assert.ok(g.move(0, -1));
+  assert.ok(lm.zones.room.every(([x, y]) => lv.tiles[idx(lv, x, y)] === T.WATER));
+  assert.ok(lm.zones.pool.every(([x, y]) => lv.tiles[idx(lv, x, y)] === T.FLOOR));
+  assert.ok(!m.status.burning, 'the fire is out');
+  g.s.monsters = []; g.player.hp = g.player.maxHp = 9999;
+  g.s.turn += CISTERN_TURNS; g.wait();
+  assert.ok(lm.zones.room.every(([x, y]) => lv.tiles[idx(lv, x, y)] === T.FLOOR), 'drained back');
+  assert.ok(lm.zones.pool.every(([x, y]) => lv.tiles[idx(lv, x, y)] === T.WATER));
+});
+
+test('saint ivo’s steps drop you two depths', () => {
+  const g = landmarkArena(reg, 'ivo_steps');
+  const lm = g.level.landmark, from = g.s.depth;
+  const [cx, cy] = lm.zones.drop[2];
+  place(g, cx, cy - 1);
+  g.player.hp = g.player.maxHp = 100;
+  g.move(0, 1); g.move(0, 1);
+  assert.equal(g.s.depth, from + 2);
+  assert.ok(g.player.hp < 100 && g.player.hp >= 94);
+  assert.ok(g.s.log.some((e) => /Saint Ivo’s Steps the quick way/.test(e.text)));
+});
+
+test('grisk lampjaw keeps court in the tallow exchange', () => {
+  const g = landmarkArena(reg, 'tallow_exchange', 'lair', { arrive: false });
+  const grisk = g.spawn('grisk', 5, 5, { asleep: true });
+  g.landmarkArrive({});
+  const [lx, ly] = g.level.landmark.lair;
+  assert.equal(grisk.x, lx); assert.equal(grisk.y, ly);
+  assert.ok(g.s.monsters.filter((m) => m.type === 'goblin').length >= 2, 'his goblins');
+});
+
+// ---------- props ----------
+test('a thrown dagger through a chandelier brings it down: 3x3 damage and rubble', () => {
+  const g = landmarkArena(reg, 'choir_loft');
+  const lv = g.level, p = g.player;
+  const knight = g.s.monsters.find((m) => m.type === 'knight');
+  assert.ok(knight && knight.asleep, 'a knight asleep under the chandelier');
+  const [kx, ky] = cellsOf(g, 'k')[0];
+  assert.equal(lv.tiles[idx(lv, kx, ky)], T.CHANDELIER_FLOOR);
+  knight.hp = knight.maxHp = 500;
+  // From the loft, over the rail's drop.
+  place(g, kx - 5, ky);
+  assert.equal(lv.tiles[idx(lv, kx - 4, ky)], T.CHASM, 'the drop between loft and nave');
+  const d = g.makeItem('dagger'); p.inv.push(d);
+  assert.ok(g.throwItem(d.id, kx, ky));
+  assert.ok(knight.hp < 500, 'crushed');
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) assert.notEqual(lv.tiles[idx(lv, kx + dx, ky + dy)], T.CHANDELIER_FLOOR);
+  assert.equal(lv.tiles[idx(lv, kx, ky)], T.RUBBLE);
+  assert.ok(g.fx.some((f) => f.t === 'callout' && f.text === 'CHANDELIER' && f.tier === 3));
+});
+
+test('a barrel explodes from fire, chains to its neighbour, and can be shoved', () => {
+  const g = landmarkArena(reg, 'last_cask');
+  const lv = g.level, p = g.player;
+  g.s.monsters = [];
+  p.hp = p.maxHp = 500;
+  // Shove one along first.
+  const barrels = cellsOf(g, '0');
+  const [bx, by] = barrels.find(([x, y]) => free(g, x, y + 1) && free(g, x, y + 2) && lv.tiles[idx(lv, x, y + 1)] === T.FLOOR);
+  place(g, bx, by - 1 >= 0 && free(g, bx, by - 1) ? by - 1 : by + 2);
+  if (p.y === by - 1) {
+    assert.ok(g.move(0, 1));
+    assert.equal(lv.tiles[idx(lv, bx, by)], T.FLOOR); assert.equal(lv.tiles[idx(lv, bx, by + 1)], T.BARREL);
+  }
+  // Fire next to a barrel: a fire potion thrown at a goblin beside it.
+  const [fx, fy] = barrels.find(([x, y]) => lv.tiles[idx(lv, x, y)] === T.BARREL);
+  const spot = besideOf(g, fx, fy);
+  const gob = quiet(g, 'goblin', spot[0], spot[1]); gob.hp = gob.maxHp = 300;
+  place(g, lv.landmark.x + 5, lv.landmark.y + lv.landmark.h + 3);
+  if (!g.walkableAt(p.x, p.y)) place(g, 20, 30);
+  const before = cellsOf(g, '0').filter(([x, y]) => lv.tiles[idx(lv, x, y)] === T.BARREL).length;
+  g.splash(gob.x, gob.y, 1, (m) => g.damage(m, 2, 'fire', p), '#ff8a3d');
+  g.wait();
+  assert.equal(lv.tiles[idx(lv, fx, fy)], T.RUBBLE, 'it went up');
+  assert.ok(gob.hp < 298, 'and hurt the goblin');
+  const after = cellsOf(g, '0').filter(([x, y]) => lv.tiles[idx(lv, x, y)] === T.BARREL).length;
+  assert.ok(before - after >= 2, `a chain (${before} -> ${after})`);
+  assert.ok(g.fx.some((f) => f.t === 'splash' && f.colour === '#ff7a2a' && f.r === 2), 'the blast');
+});
+
+test('a brazier gives light, rocks on the first push and tips on the second', () => {
+  const g = landmarkArena(reg, 'great_kiln');
+  const lv = g.level;
+  g.s.monsters = [];
+  const [bx, by] = cellsOf(g, 'Ψ')[0];
+  assert.ok(g.lightSources().some((q) => q.kind === 'brazier' && q.x === bx && q.y === by), 'a light source');
+  // Pushed east, along the wall it stands against.
+  place(g, bx - 1, by);
+  const m = quiet(g, 'rat', bx + 1, by); m.hp = m.maxHp = 50;
+  const t0 = g.s.turn;
+  assert.equal(g.move(1, 0), false, 'the first push only rocks it');
+  assert.equal(g.s.turn, t0);
+  assert.ok(g.move(1, 0));
+  assert.equal(lv.tiles[idx(lv, bx, by)], T.RUBBLE);
+  assert.ok(m.hp < 50, 'coals on the rat');
+  assert.ok(!g.lightSources().some((q) => q.kind === 'brazier' && q.x === bx && q.y === by), 'no light now');
+});
+
+test('the bot ignores props and landmark interacts', () => {
+  const g = landmarkArena(reg, 'great_kiln');
+  g.ignoreLandmarks = true;
+  const [kx, ky] = cellsOf(g, 'K')[0];
+  place(g, kx, ky + 1);
+  assert.equal(g.move(0, -1), false);
+  assert.equal(g.interact(), false);
+  assert.equal(g.s.pendingChoice, null);
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed) process.exitCode = 1;

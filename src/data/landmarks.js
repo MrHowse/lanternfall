@@ -317,3 +317,19 @@ export const WORDS = {
   lever: 'The lever moves. Somewhere, nothing happens.',
   hereName,
 };
+
+// Lore of Ruin entries for what landmarks teach you. The handlers call
+// game.discover?.(id) with these ids; the entries live with the rest of the
+// Lore (src/data/lore.js) once merged, so the Lore's own count stays put.
+export const LANDMARK_LORE = [
+  { id: 'chandelier', name: 'Chandeliers', text: 'A chandelier hangs by one tired chain. Anything thrown through it is the last straw for the chain, and for whatever stands below.',
+    hint: 'Oil barrels do not like fire. Nobody near them does either.' },
+  { id: 'barrel', name: 'Oil barrels', text: 'A barrel of lamp oil goes up at the first touch of fire, and takes its neighbours with it.',
+    hint: 'Some kilns in the Wickworks are older than the city, and still hungry.' },
+  { id: 'kiln', name: 'The Great Kiln', text: 'Feed the Great Kiln two blades and it pours back one, better than either.',
+    hint: 'A bell under water still carries.' },
+  { id: 'bell', name: 'The drowned bell', text: 'Ring the Drowned Belfry and everything on the level comes to see who did it. Be somewhere else.',
+    hint: 'There is a window in the Nave that remembers the first morning.' },
+  { id: 'first_dawn', name: 'First Dawn', text: 'Stand in the light of the Window of First Dawn and, for a heartbeat, you can see the whole of the level.',
+    hint: 'A chandelier hangs by one tired chain.' },
+];

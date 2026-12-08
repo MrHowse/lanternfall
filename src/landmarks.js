@@ -19,6 +19,7 @@ import { T, TILE } from './tiles.js';
 import { idx, inside, tileAt } from './mapgen.js';
 import { line, dist } from './fov.js';
 import { STASH_MAX } from './data/shops.js';
+import { Rng, hashSeed } from './rng.js';
 import {
   STANDARD, PROPS, WORDS, LANDMARK_TRIES, TUNNEL_MAX, BARREL_BLAST, BRAZIER_LIGHT, BRAZIER_SPILL,
   CHANDELIER, BUCKET_LOADS, CASK_VINEGAR, BELL_TURNS, BELL_RADIUS, LOCK_DRAIN_TURNS, LOCK_BED_ITEMS,
@@ -157,40 +158,67 @@ export function placeLandmark(lv, rng, def, tools = {}) {
   for (let t = 0; t < LANDMARK_TRIES && spots.length; t++) {
     const [x0, y0, rock] = spots.splice(rng.int(0, spots.length - 1), 1)[0];
     const tiles = lv.tiles.slice(), lit = lv.lit.slice();
-    const lm = { id: def.id, x: x0, y: y0, w, h, found: false, props: {}, zones: {}, marks: {}, spawns: [], items: [], lair: null, lights: [], state: {} };
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const ch = rows[y][x], e = entryOf(def, ch);
-      if (!e) continue;
-      const X = x0 + x, Y = y0 + y, i = idx(lv, X, Y);
-      lv.tiles[i] = e.tile;
-      if (e.lit) lv.lit[i] = 1;
-      if (e.prop) lm.props[key(X, Y)] = e.prop;
-      if (e.zone) (lm.zones[e.zone] ||= []).push([X, Y]);
-      if (e.monster) lm.spawns.push({ x: X, y: Y, monster: e.monster, asleep: e.asleep !== false });
-      if (e.item) lm.items.push({ x: X, y: Y, item: e.item });
-      if (e.lair) lm.lair = [X, Y];
-      if (e.light) lm.lights.push({ x: X, y: Y, r: e.light });
-      if (def.interact?.[ch]) lm.marks[key(X, Y)] = ch;
-    }
+    const lm = drawLandmark(lv, c, def, x0, y0);
     let ok = rock ? tunnelOut(lv, c, def, x0, y0, tools) : true;
     if (ok && tools.connected && !tools.connected(lv)) ok = false;
     if (!ok) { lv.tiles = tiles; lv.lit = lit; continue; }
-    lv.landmark = lm;
-    // As a special room it keeps the stairs, traps and other rooms out.
-    (lv.specials ||= []).push({ id: 'landmark', lm: def.id, x: x0, y: y0, w, h, door: null, found: true });
-    return lm;
+    return recordLandmark(lv, lm);
   }
   return null;
+}
+
+// Draw the map at (x0, y0), whatever is there, and return its record (not yet kept).
+function drawLandmark(lv, c, def, x0, y0) {
+  const { w, h, rows } = c;
+  const lm = { id: def.id, x: x0, y: y0, w, h, found: false, props: {}, zones: {}, marks: {}, spawns: [], items: [], lair: null, lights: [], state: {} };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ch = rows[y][x], e = entryOf(def, ch);
+    if (!e) continue;
+    const X = x0 + x, Y = y0 + y, i = idx(lv, X, Y);
+    lv.tiles[i] = e.tile;
+    if (e.lit) lv.lit[i] = 1;
+    if (e.prop) lm.props[key(X, Y)] = e.prop;
+    if (e.zone) (lm.zones[e.zone] ||= []).push([X, Y]);
+    if (e.monster) lm.spawns.push({ x: X, y: Y, monster: e.monster, asleep: e.asleep !== false });
+    if (e.item) lm.items.push({ x: X, y: Y, item: e.item });
+    if (e.lair) lm.lair = [X, Y];
+    if (e.light) lm.lights.push({ x: X, y: Y, r: e.light });
+    if (def.interact?.[ch]) lm.marks[key(X, Y)] = ch;
+  }
+  return lm;
+}
+function recordLandmark(lv, lm) {
+  lv.landmark = lm;
+  // As a special room it keeps the stairs, traps and other rooms out.
+  (lv.specials ||= []).push({ id: 'landmark', lm: lm.id, x: lm.x, y: lm.y, w: lm.w, h: lm.h, door: null, found: true });
+  return lm;
+}
+
+// Stamp a def at exactly (x0, y0), no questions asked: for tests and the
+// landmark kit (tools/landmark-kit.mjs). Returns the record, or null if the map is broken.
+export function stampLandmarkAt(lv, def, x0, y0) {
+  const c = compileLandmark(def);
+  if (!c || x0 < 0 || y0 < 0 || x0 + c.w > lv.w || y0 + c.h > lv.h) return null;
+  lv.landmark = null;
+  lv.specials = (lv.specials || []).filter((r) => r.id !== 'landmark');
+  return recordLandmark(lv, drawLandmark(lv, c, def, x0, y0));
 }
 
 // The mapgen hook: at most one landmark a level, each at most once a run.
 export function stampLandmark(lv, rng, depth, district, content = {}, tools = {}) {
   const list = content?.landmarks;
+  // Only while a run is generating a level (the game hands over its list of
+  // landmarks had), or when a caller passes one: never from a stale registry.
+  if (!Array.isArray(content?.landmarksUsed)) return null;
   if (!list?.length || !district || !lv || lv.landmark || lv.kind === 'hall' || lv.kind === 'town') return null;
   const used = content.landmarksUsed || [];
   const did = district.id || district;
   const cands = list.filter((d) => d.district === did && !used.includes(d.id) && (!d.depth || (depth >= d.depth[0] && depth <= d.depth[1])));
   if (!cands.length) return null;
+  // A stream of its own (contracts: derived from the run's seed), so the level
+  // generator's own dice roll exactly as they would without landmarks.
+  const own = new Rng(hashSeed(content.landmarkSeed != null ? `${content.landmarkSeed}:landmark:${depth}` : `${rng.s}:landmark:${depth}`));
+  rng = own;
   for (const def of rng.shuffle(cands.slice())) {
     if (!rng.chance(def.chance ?? 0.3)) continue;
     const lm = placeLandmark(lv, rng, def, tools);
@@ -222,16 +250,19 @@ export const landmarkMethods = {
   zoneHas(lm, zone, x, y) { return (lm.zones?.[zone] || []).some(([a, b]) => a === x && b === y); },
 
   // ---- run bookkeeping ----
-  // 'newRun' and 'leaveLevel': the generator reads which landmarks this run has had.
+  // 'newRun' and 'leaveLevel': the generator reads which landmarks this run has
+  // had (through the registry it is handed); 'levelStart' takes it back.
   landmarkSync() {
     const s = this.s;
     s.landmarksUsed ||= [];
     s.landmarks ||= [];
     this.reg.landmarksUsed = s.landmarksUsed;
+    this.reg.landmarkSeed = s.seed;
   },
   // 'levelStart': a new level's landmark brings its sleepers and its loot.
   landmarkArrive(info) {
-    this.landmarkSync();
+    this.reg.landmarksUsed = null;
+    this.reg.landmarkSeed = null;
     const h = this.landmarkHere();
     if (!h || h.lm.spawned) return;
     const { lm, def } = h;
