@@ -39,6 +39,11 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 - **The lantern.** It burns oil every turn below ground. A brighter light shows you more, but
   monsters notice you from further away. Shutter it (`f`) to sneak or save oil.
   Lantern wisps drink it; flasks refill it or become firebombs.
+- **Light is a dial.** Four settings (`[` `]`): Shuttered, a thrifty Wick, Open,
+  and a Blaze everything can see. Set the lantern down (`d`) as bait and watch from
+  the dark while monsters go to look at it; strike an unsuspecting one from the
+  shadows for double damage. Doors, rubble, water and fighting make noise, and a
+  mark over each monster says whether it sleeps, searches or hunts.
 - **Unidentified potions and scrolls.** Random looks each run. Bad potions are
   good grenades.
 - **Phosphor moss** lights some rooms and caves; gloom shades are visible only

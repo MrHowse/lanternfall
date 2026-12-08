@@ -335,16 +335,19 @@ export const lanternMethods = {
     }
     return true;
   },
-  // Called from afterMove: you can watch the pool of light round your set-down lantern.
+  // Called from afterMove: you can see into pools of light other than your own
+  // (round a set-down lantern, or any source a mod adds) if you have a line to them.
   lanternSight() {
-    const set = this.setLanternHere();
-    if (!set || !set.burning) return;
+    const srcs = this.lightSources().filter((q) => q.kind !== 'lantern');
+    if (!srcs.length) return;
     const lv = this.level, p = this.player, map = this.lightMap();
-    const R = Math.ceil(set.r);
-    for (let y = set.y - R; y <= set.y + R; y++) for (let x = set.x - R; x <= set.x + R; x++) {
-      if (!inside(lv, x, y)) continue;
-      const i = idx(lv, x, y);
-      if (map[i] === 2 && this.los[i] && dist(x, y, p.x, p.y) <= LANTERN_SIGHT) { this.vis[i] = 1; lv.seen[i] = 1; }
+    for (const q of srcs) {
+      const R = Math.ceil(q.r);
+      for (let y = q.y - R; y <= q.y + R; y++) for (let x = q.x - R; x <= q.x + R; x++) {
+        if (!inside(lv, x, y)) continue;
+        const i = idx(lv, x, y);
+        if (map[i] === 2 && this.los[i] && dist(x, y, p.x, p.y) <= LANTERN_SIGHT) { this.vis[i] = 1; lv.seen[i] = 1; }
+      }
     }
   },
 

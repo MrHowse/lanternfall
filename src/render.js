@@ -230,7 +230,9 @@ export class Renderer {
     // reach (reach > 0 and d >= reach) only the moss term is left, which does
     // not change from frame to frame.
     const reach = light + 1.2;
-    const SL = g.setLanternHere?.(), lmap = SL?.burning ? g.lightMap() : null, sreach = SL ? SL.r + 1.2 : 0; // a set-down lantern's pool of light
+    // Pools of light other than your own: a set-down lantern, or a mod's light sources.
+    const SL = g.setLanternHere?.(), xs = g.lightSources ? g.lightSources().filter((q) => q.kind !== 'lantern') : [], lmap = xs.length ? g.lightMap() : null;
+    const poolAt = (x, y) => { let v = 0; for (const q of xs) v = Math.max(v, 1 - (Math.hypot(x - q.x, y - q.y) / (q.r + 1.2)) ** 1.8); return v; };
     const MC = litColour(lv), MS = litStrength(lv);
     const lightAt = (x, y) => {
       const i = idx(lv, x, y);
@@ -238,7 +240,7 @@ export class Renderer {
       if (!g.vis[i]) return lv.warm && lv.seen[i] ? [MC[0] * MS + 0.1, MC[1] * MS + 0.1, MC[2] * MS + 0.12] : null;
       const d = Math.hypot(x - pp.x, y - pp.y);
       let L = st.lit ? Math.max(0, 1 - (d / reach) ** 1.8) * flick : Math.max(0, 1 - (d / reach) ** 1.8) * 0.55;
-      if (lmap && lmap[i] === 2) L = Math.min(1.1, L + Math.max(0, 1 - (Math.hypot(x - SL.x, y - SL.y) / sreach) ** 1.8) * flick);
+      if (lmap && lmap[i] === 2) L = Math.min(1.1, L + poolAt(x, y) * flick);
       const M = lv.lit[i] ? MS : 0;
       return [WARM[0] * L + MC[0] * M + 0.1, WARM[1] * L + MC[1] * M + 0.1, WARM[2] * L + MC[2] * M + 0.12];
     };

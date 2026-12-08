@@ -542,3 +542,118 @@ node tools/sim.mjs 200
 
 The first runs quick checks. The second has a bot play 200 games and reports how
 far it gets and what kills it, so you can see whether your new monster is too strong.
+
+## Filters and events
+
+An **event** tells your mod that something happened. A **filter** lets your mod
+change a number (or a yes/no) the game is about to use. Both are registered in
+`setup(api)`.
+
+```js
+api.on('noise', (game, x, y, r, kind) => { /* something made a noise */ });
+api.filter('oilBurn', (game, perTurn) => perTurn * 0.9); // return the new value
+```
+
+The game asks a filter with `game.ask(name, value, ...args)`. It hands `value`
+to the first function registered under that name, passes what comes back to the
+next one, and so on, in the order they were registered (the game's own packs in
+`src/packs/` first, then mods). Always return a value, even if you didn't change it.
+
+| Filter | Value, then the extra arguments | Asked when |
+|---|---|---|
+| `walkable` | `ok` (true/false), `x, y, who` (`who` is the player or a monster) | anything checks whether a tile can be walked on: moving, pathing, auto-explore, spawning. `game.walkableAt(x, y, who)` is the easy way to ask. |
+| `lightSources` | the array of `{ x, y, r, kind }` | the light map is worked out. Push your own lights and return the array. |
+| `notice` | `range`, `monster` (null for the side panel) | a monster checks whether your light gives you away |
+| `oilBurn` | oil burned per turn | the lantern burns |
+| `wanderEvery` | turns between wandering monsters (on average) | each turn |
+| `monsterAct` | `false`, `monster, { dd, seesPlayer, inLos }` | a monster's turn, after its own `act`. Return `true` if you used its turn. |
+| `playerDamage` | `n`, `target, kind, source` | the player is about to take damage |
+| `meleeDamage` | `n`, `attacker, defender, crit` | a melee hit has rolled its damage, before armour |
+| `stepCost` | `energy` (100 is one turn), `who, x, y` | the player steps onto a tile |
+| `interact` | `false`, `x, y` | `g` (or a click) on your own tile. Return `true` if you handled it. |
+
+New events (the older ones are in the Events table above):
+
+| Event | Arguments after `game` |
+|---|---|
+| `noise` | `x, y, r, kind` (see `game.noise`) |
+| `hit` | `attacker, defender, damage, crit` (a melee blow landed) |
+| `miss` | `attacker, defender` |
+| `moved` | `who, fromX, fromY` (the player or a monster took a step) |
+| `leaveLevel` | `depth` (you are about to leave it) |
+| `lanternSet` | `x, y` (the lantern was set down) |
+| `lanternTaken` | (picked up again) |
+
+**Worked example: a cheaper wick.** This mod makes the Wick setting burn half
+as much oil, and tells you the first time you use it.
+
+```js
+export default {
+  name: 'thrifty-wick',
+  setup(api) {
+    api.filter('oilBurn', (game, perTurn) => (game.player.dial === 1 ? perTurn / 2 : perTurn));
+    api.on('turn', (game) => {
+      if (game.player.dial === 1 && !game.s.thriftyTold) {
+        game.s.thriftyTold = true;
+        game.msg('Your wick sips at the oil like a careful aunt.', 'info');
+      }
+    });
+  },
+};
+```
+
+Two more helpers come with the filters: `game.noise(x, y, r, kind)` makes a
+sound (sleepers within `r` may wake, awake monsters come to look; the usual radii
+are in `NOISE` in `src/lantern.js`), and `api.addGenerator(id, fn)` registers a
+level generator (see the district docs). Content packs, the game's own mods, live
+in `src/packs/` and are listed in `src/packs/index.js`. Level layers: a module
+that keeps its own per-tile array on the level pushes its name onto `LAYERS`
+(from `src/mapgen.js`) so saves keep it. When you change what is walkable while
+the game runs, add one to `level.version` so pathing notices.
+
+## The lantern dial
+
+The lantern has four settings, in `DIAL` in `src/lantern.js`:
+
+| Setting | `p.dial` | Light radius | Oil a turn | Noticed from | Wanderers |
+|---|---|---|---|---|---|
+| Shuttered | 0 | your dark sight (1.5) | 0 | 4 | x0.67 |
+| Wick | 1 | 3 + half your light bonus | 0.4 | 8 | x0.8 |
+| Open | 2 | 5 + your light bonus | 1 | 13 | x1 |
+| Blaze | 3 | 8 + your light bonus | 3 | 22 | x2 |
+
+Keys: `f` shutters or reopens (at the last lit setting), `[` and `]` turn it down
+and up, `d` sets the lantern down or picks it up. Turning the dial takes no time.
+Blaze needs 100 oil and drops back to Open below that. Standing in moss light with
+Wick or less, you are noticed from at least 7.
+
+Striking an awake monster that is not hunting you, while only your own wick (or
+nothing) lights you, does double damage: an **ambush**.
+
+A **set-down lantern** (`game.player.lantern = { x, y, depth, dial }`) keeps
+burning your oil. Monsters that can see it go and look at it
+(`monster.investigate`), and you can watch its pool of light from the dark.
+
+Useful methods: `game.setDial(n)`, `game.toggleShutter()`, `game.setLantern()`,
+`game.takeLantern()`, `game.stats().dial / .notice / .lit / .lantern`,
+`game.lightMap()` (0 dark, 1 moss or lamp light, 2 lit by a lantern or other
+source), `game.isLitAt(x, y)`, `game.unlitAt(x, y)`, `game.awarenessOf(monster)`
+(`'asleep'`, `'idle'`, `'investigating'` or `'hunting'`). Old code may still set
+`player.lanternOn`; the dial follows it.
+
+**Worked example: a lantern that likes the dark.** A charm that adds a light
+source of its own, a faint ring round you, whenever you are shuttered:
+
+```js
+api.addItem({ id: 'glowworm_jar', name: 'jar of glow-worms', kind: 'charm', glyph: '"', colour: '#bfffb0',
+  freq: 2, depth: [2, 10], desc: 'A jar of patient green light. It glows brighter when your lantern is shut.' });
+api.filter('lightSources', (game, list) => {
+  const p = game.player, charm = game.equipped('charm');
+  if (charm?.type === 'glowworm_jar' && p.dial === 0) list.push({ x: p.x, y: p.y, r: 2, kind: 'glowworm' });
+  return list;
+});
+```
+
+Side panel blocks: a UI installer (see `src/ui-lantern.js`) can push
+`{ id, order, html(game) }` onto `UI.sideBlocks`; they are drawn in order under
+the health bar. The lantern gauge is order 0.

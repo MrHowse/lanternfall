@@ -306,7 +306,7 @@ export class Game {
     const at = arrive === 'up' && lv.stairs ? lv.stairs : lv.start;
     p.x = at.x; p.y = at.y;
     if (arrive === 'fell' || (arrive === 'recall' && depth > 0)) {
-      const spot = randomFloor(lv, this.rng, (x, y) => !inSpecial(lv, x, y) && !this.trapAt(x, y) && !this.s.monsters.some((m) => m.hp > 0 && dist(m.x, m.y, x, y) <= 5));
+      const spot = randomFloor(lv, this.rng, (x, y) => this.walkableAt(x, y) && !inSpecial(lv, x, y) && !this.trapAt(x, y) && !this.s.monsters.some((m) => m.hp > 0 && dist(m.x, m.y, x, y) <= 5));
       if (spot) { p.x = spot.x; p.y = spot.y; }
     }
     // Something standing on the stairs steps aside.
@@ -1406,7 +1406,7 @@ export class Game {
   // Send a monster somewhere far from the player. It forgets where you are.
   teleportMonster(m) {
     const p = this.player;
-    const free = (min) => (x, y) => !this.monsterAt(x, y) && !(x === p.x && y === p.y) && dist(x, y, p.x, p.y) > min;
+    const free = (min) => (x, y) => this.walkableAt(x, y, m) && !this.monsterAt(x, y) && !(x === p.x && y === p.y) && dist(x, y, p.x, p.y) > min;
     const at = randomFloor(this.level, this.rng, free(14)) || randomFloor(this.level, this.rng, free(6));
     if (!at) return false;
     this.fx.push({ t: 'blink', id: m.id, from: [m.x, m.y], to: [at.x, at.y] });
@@ -1480,7 +1480,7 @@ export class Game {
 
   teleportPlayer() {
     const p = this.player;
-    const at = randomFloor(this.level, this.rng, (x, y) => !this.monsterAt(x, y) && dist(x, y, p.x, p.y) > 10);
+    const at = randomFloor(this.level, this.rng, (x, y) => this.walkableAt(x, y) && !this.monsterAt(x, y) && dist(x, y, p.x, p.y) > 10);
     if (at) { this.fx.push({ t: 'blink', from: [p.x, p.y], to: [at.x, at.y] }); p.x = at.x; p.y = at.y; }
   }
 
@@ -1777,7 +1777,7 @@ export class Game {
     if (d.traits) traits.push(...d.traits);
     if (d.unique) traits.unshift('unique');
     if (d.townsfolk) traits.unshift('harmless');
-    let state = d.townsfolk ? 'going about their day' : m.asleep ? 'asleep' : m.status.rallied ? 'rallied' : m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee) ? 'fleeing' : m.status.confused ? 'confused' : m.hunting ? 'hunting you' : 'wandering';
+    let state = d.townsfolk ? 'going about their day' : m.asleep ? 'asleep' : m.status.rallied ? 'rallied' : m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee) ? 'fleeing' : m.status.confused ? 'confused' : m.hunting ? 'hunting you' : m.investigate ? 'looking about' : 'wandering';
     if (m.status.slow) state += ', slowed';
     return { name: d.name, glyph: d.glyph, colour: d.colour, hp: m.hp, maxHp: m.maxHp, dmg: `${lo}-${hi}`, armour: d.armour, traits, state, desc: d.desc, hit: Math.round(this.hitChance(this.player, m) * 100), boss: !!d.boss, unique: !!d.unique };
   }

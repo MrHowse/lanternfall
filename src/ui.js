@@ -630,7 +630,7 @@ export class UI {
     if (p.oil <= 0) chips.push('<span class="chip bad">No light</span>');
     else if (p.oil < 200) chips.push('<span class="chip bad">Oil low</span>');
     $('statuses').innerHTML = chips.join('');
-    $('lantern-label').textContent = st.lantern !== 'carried' ? 'No lantern in hand' : st.dial > 0 ? 'Shutter lantern' : 'Open lantern';
+    $('lantern-label').textContent = st.lantern === 'set' ? 'Lantern set down' : st.lantern === 'none' ? 'No lantern' : st.dial > 0 ? 'Shutter lantern' : 'Open lantern';
     this.renderSideBlocks(); // the lantern gauge and other side-panel extras
 
     const vm = g.visibleMonsters().sort((a, b) => cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
