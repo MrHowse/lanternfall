@@ -1097,6 +1097,11 @@ export default {
 };
 ```
 
+All the swimming numbers live in `WATER` in `src/waterways.js` (step cost, oil
+lost, how long oil floats, lurkers in the canals, and the Nave's `hush` and
+`sealed`: how much of its population starts at rest, and how much never got in).
+Auto-explore and travel take a dry way when there is one.
+
 Anything that would rather not swim can set `game.avoidWater = true`: the player
 then treats canals as walls unless already in the water (the sim bot does this
 while it carries spare oil).
