@@ -20,6 +20,7 @@ import { idx, generateLevel } from '../src/mapgen.js';
 import { Rng, hashSeed } from '../src/rng.js';
 import { DISTRICTS } from '../src/data/districts.js';
 import { checkLandmark, stampLandmarkAt, compileLandmark } from '../src/landmarks.js';
+import { PROPS } from '../src/data/landmarks.js';
 
 // A game on the landmark's district, its level replaced by one open hall
 // (x 2-69, y 2-37) with the landmark stamped at (20, 12).
@@ -61,12 +62,12 @@ export function landmarkArena(reg, id, seed = `arena-${id}`, opts = {}) {
 // The map of a level around its landmark, as text.
 export function landmarkAscii(lv, pad = 3) {
   const lm = lv.landmark, out = [];
-  const G = { [T.WALL]: '#', [T.FLOOR]: '.', [T.DOOR]: '+', [T.OPEN]: "'", [T.STAIRS]: '>', [T.UPSTAIRS]: '<', [T.WATER]: '~', [T.RUBBLE]: ':', [T.PILLAR]: 'I', [T.FUNGUS]: '"' };
+  const G = { [T.WALL]: '#', [T.FLOOR]: '.', [T.DOOR]: '+', [T.OPEN]: "'", [T.STAIRS]: '>', [T.UPSTAIRS]: '<', [T.WATER]: '~', [T.RUBBLE]: ':', [T.PILLAR]: 'I', [T.FUNGUS]: '"', [T.ALTAR]: 'Π', [T.ALTAR_USED]: 'Π', [T.SHELF]: '≡', [T.PLATE]: '^', [T.WIRE]: '^', [T.VENT]: '^', [T.CRACK]: '^' };
   for (let y = Math.max(0, lm.y - pad); y < Math.min(lv.h, lm.y + lm.h + pad); y++) {
     let row = '';
     for (let x = Math.max(0, lm.x - pad * 2); x < Math.min(lv.w, lm.x + lm.w + pad * 2); x++) {
-      const t = lv.tiles[idx(lv, x, y)];
-      row += G[t] ?? TILE[t]?.glyph ?? '?';
+      const t = lv.tiles[idx(lv, x, y)], prop = PROPS[lm.props?.[`${x},${y}`]];
+      row += prop ? prop.glyph : G[t] ?? TILE[t]?.glyph ?? '?';
     }
     out.push(row);
   }

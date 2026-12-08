@@ -385,36 +385,43 @@ export const landmarkMethods = {
     this.msg(WORDS.shove, 'dim');
     return true;
   },
-  // Set off the barrel at (x, y), and any barrel its blast reaches.
+  // Set off the barrel at (x, y). Barrels its blast reaches catch: they go up
+  // at the start of your next turn (lv.fuses), so a chain reads as a chain.
   explodeBarrel(x, y) {
-    const lv = this.level, p = this.player;
-    const queue = [[x, y]], done = new Set();
-    let first = true;
-    while (queue.length && !this.s.over) {
-      const [bx, by] = queue.shift();
-      const i = idx(lv, bx, by);
-      if (done.has(i) || lv.tiles[i] !== T.BARREL) continue;
-      done.add(i);
-      this.setTile(bx, by, T.RUBBLE);
-      this.lmChanged();
-      const seen = this.vis?.[i];
-      if (seen && first) this.msg(WORDS.barrel, 'bad');
-      if (seen) this.callout?.(bx, by, 'BOOM', '#ff9a4a', 3);
-      first = false;
-      const R = BARREL_BLAST.r, cells = [];
-      for (let yy = by - R; yy <= by + R; yy++) for (let xx = bx - R; xx <= bx + R; xx++) if (inside(lv, xx, yy)) cells.push([xx, yy]);
-      this.fx.push({ t: 'dust', cells });
-      this.splash(bx, by, R, (m) => {
-        if (m.hp <= 0) return;
-        this.damage(m, this.rng.roll(BARREL_BLAST.dice), 'fire', m === p ? null : p);
-        if (m.hp > 0) this.addStatus(m, 'burning', 3);
-      }, '#ff7a2a');
-      const S = BARREL_BLAST.slick;
-      if (this.addSurface) for (let yy = by - S; yy <= by + S; yy++) for (let xx = bx - S; xx <= bx + S; xx++) if (inside(lv, xx, yy) && WALK(lv.tiles[idx(lv, xx, yy)])) this.addSurface(xx, yy, 'oil');
-      this.noise(bx, by, 9, 'burst');
-      for (let yy = by - R; yy <= by + R; yy++) for (let xx = bx - R; xx <= bx + R; xx++) if (inside(lv, xx, yy) && lv.tiles[idx(lv, xx, yy)] === T.BARREL) queue.push([xx, yy]);
+    const lv = this.level, p = this.player, i = idx(lv, x, y);
+    if (lv.tiles[i] !== T.BARREL || this.s.over) return false;
+    this.setTile(x, y, T.RUBBLE);
+    this.lmChanged();
+    lv.fuses = (lv.fuses || []).filter(([fx, fy]) => fx !== x || fy !== y);
+    if (this.vis?.[i]) { this.msg(WORDS.barrel, 'bad'); this.callout?.(x, y, 'BOOM', '#ff9a4a', 3); }
+    const R = BARREL_BLAST.r, cells = [];
+    for (let yy = y - R; yy <= y + R; yy++) for (let xx = x - R; xx <= x + R; xx++) if (inside(lv, xx, yy)) cells.push([xx, yy]);
+    this.fx.push({ t: 'dust', cells });
+    this.splash(x, y, R, (m) => {
+      if (m.hp <= 0) return;
+      this.damage(m, this.rng.roll(BARREL_BLAST.dice), 'fire', m === p ? null : p);
+      if (m.hp > 0) this.addStatus(m, 'burning', 3);
+    }, '#ff7a2a');
+    const S = BARREL_BLAST.slick;
+    if (this.addSurface) for (let yy = y - S; yy <= y + S; yy++) for (let xx = x - S; xx <= x + S; xx++) if (inside(lv, xx, yy) && WALK(lv.tiles[idx(lv, xx, yy)])) this.addSurface(xx, yy, 'oil');
+    this.noise(x, y, 9, 'burst');
+    let caught = 0;
+    for (const [xx, yy] of cells) {
+      if (lv.tiles[idx(lv, xx, yy)] !== T.BARREL || (lv.fuses || []).some(([fx, fy]) => fx === xx && fy === yy)) continue;
+      (lv.fuses ||= []).push([xx, yy, this.s.turn + 1]);
+      caught++;
     }
+    if (caught && this.vis?.[i]) this.msg(caught === 1 ? 'The barrel next to it starts to hiss.' : 'The barrels round it start to hiss.', 'warn');
     this.discover?.('barrel');
+    return true;
+  },
+  // Lit fuses that are due.
+  burnFuses() {
+    const lv = this.level;
+    if (!lv.fuses?.length) return;
+    const due = lv.fuses.filter((f) => f[2] <= this.s.turn);
+    for (const [x, y] of due) { if (this.s.over) return; this.explodeBarrel(x, y); }
+    lv.fuses = lv.fuses.filter((f) => lv.tiles[idx(lv, f[0], f[1])] === T.BARREL);
   },
   // Fire at these cells (or right next to them) sets off barrels.
   igniteNear(cells) {
@@ -503,6 +510,8 @@ export const landmarkMethods = {
       else { delete p.status.asleep; s.lmHeld = false; this.msg(WORDS.throneFree, 'info'); }
     }
     if (!s.depth) return;
+    this.burnFuses();
+    if (s.over) return;
     this.landmarkFx();
     if (s.over) return;
     // Burning creatures and fire on the floor next to a barrel.
@@ -574,7 +583,7 @@ export const landmarkMethods = {
     const p = this.player, eq = new Set(Object.values(p.equip));
     const left = BUCKET_LOADS - (lm.state.loaded || 0);
     const items = p.inv.filter((it) => !eq.has(it.id) && this.idef(it).kind !== 'quest').slice(0, 8);
-    const opts = items.map((it) => ({ id: it.id, name: this.itemName(it), desc: `Send it up. (${left} more ${left === 1 ? 'load' : 'loads'} the bucket will take.)` }));
+    const opts = items.map((it) => ({ id: it.id, name: this.itemName(it), desc: `Into the bucket with it. Room for ${left} more.` }));
     if (lm.state.loaded) opts.push({ id: 'haul', name: 'Haul it up', desc: 'Send the bucket up with what is in it now.' });
     return opts;
   },

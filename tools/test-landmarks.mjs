@@ -12,6 +12,11 @@ import { DISTRICTS } from '../src/data/districts.js';
 import { LANDMARKS, STANDARD, BUCKET_LOADS, BELL_TURNS, LOCK_DRAIN_TURNS, THRONE_HOLD, CISTERN_TURNS, WINDOW_TURNS } from '../src/data/landmarks.js';
 import { checkLandmark, placeLandmark, stampLandmark, compileLandmark } from '../src/landmarks.js';
 import { makeRegistry } from './sim.mjs';
+import { buildRegistry } from '../src/game.js';
+import { MONSTERS } from '../src/data/monsters.js';
+import { ITEMS } from '../src/data/items.js';
+import { PERKS } from '../src/data/perks.js';
+import { CALLINGS } from '../src/data/callings.js';
 import { landmarkArena } from './landmark-kit.mjs';
 
 const reg = makeRegistry();
@@ -354,6 +359,8 @@ test('a barrel explodes from fire, chains to its neighbour, and can be shoved', 
   g.splash(gob.x, gob.y, 1, (m) => g.damage(m, 2, 'fire', p), '#ff8a3d');
   g.wait();
   assert.equal(lv.tiles[idx(lv, fx, fy)], T.RUBBLE, 'it went up');
+  assert.ok(lv.fuses.length >= 1, 'its neighbours are hissing');
+  g.wait();
   assert.ok(gob.hp < 298, 'and hurt the goblin');
   const after = cellsOf(g, '0').filter(([x, y]) => lv.tiles[idx(lv, x, y)] === T.BARREL).length;
   assert.ok(before - after >= 2, `a chain (${before} -> ${after})`);
@@ -376,6 +383,31 @@ test('a brazier gives light, rocks on the first push and tips on the second', ()
   assert.equal(lv.tiles[idx(lv, bx, by)], T.RUBBLE);
   assert.ok(m.hp < 50, 'coals on the rat');
   assert.ok(!g.lightSources().some((q) => q.kind === 'brazier' && q.x === bx && q.y === by), 'no light now');
+});
+
+test('the MODDING.md example mod works: checks clean, stamps, and its bell heals', () => {
+  const mod = { name: 'shrine-of-small-hours', setup(api) {
+    api.addLandmark({
+      id: 'small_hours', name: 'The Shrine of Small Hours', district: 'chandlers', chance: 0.5,
+      map: ['#########', '#Ψ.....Ψ#', '#...a...#', '+.......+', '#0.....0#', '####+####'],
+      legend: { a: { tile: 'PILLAR', prop: 'bell' } },
+      found: 'A tiny shrine, braziers lit, a hand bell on a plinth. Somebody still comes here.',
+      interact: { a(game, x, y, lm) {
+        if (lm.state.rung) { game.msg('The bell has said what it had to say.', 'dim'); return false; }
+        lm.state.rung = true; game.heal(game.player, 10); game.msg('You ring the little bell. Your aches go quiet.', 'good'); return true;
+      } },
+    });
+  } };
+  const r2 = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, [mod]);
+  const d = r2.landmarks.find((q) => q.id === 'small_hours');
+  assert.deepEqual(checkLandmark(d), []);
+  const g = landmarkArena(r2, 'small_hours');
+  const lm = g.level.landmark;
+  g.player.x = lm.x + 4; g.player.y = lm.y + 3; g.player.hp = 1; g.afterMove();
+  assert.ok(g.move(0, -1));
+  assert.ok(g.player.hp >= 11);
+  g.move(0, -1);
+  assert.ok(g.s.log.some((e) => e.text === 'The bell has said what it had to say.'));
 });
 
 test('the bot ignores props and landmark interacts', () => {

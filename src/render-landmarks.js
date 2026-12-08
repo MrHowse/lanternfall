@@ -29,6 +29,12 @@ export function installLandmarksRender(R) {
         this.glow(X(x) + cs / 2, Y(y) + cs / 2, cs * 2.2, 'rgba(255,150,70,', 0.32 * flick);
       }
     }
+    // Barrels with a lit fuse: a hot, fast flicker.
+    for (const [x, y] of lv.fuses || []) {
+      if (!g.vis?.[idx(lv, x, y)]) continue;
+      const k = this.reduced ? 0.6 : 0.5 + 0.5 * Math.abs(Math.sin(now / 60 + x));
+      this.glow(X(x) + cs / 2, Y(y) + cs / 2, cs * 1.4, 'rgba(255,90,40,', 0.55 * k);
+    }
     if (lm?.props) {
       ctx.font = `800 ${Math.round(cs * 0.8)}px ${FONT}`;
       for (const k in lm.props) {

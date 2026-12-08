@@ -73,6 +73,13 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
   caches only a swimmer reaches. The Glass Nave is a mirrored cathedral: pillars,
   walls of coloured glass you see through but cannot cross, side chapels, shafts of
   dawn light, and an apse at the far end where the way down is.
+- **Landmarks.** Each district has two hand-drawn set pieces that may turn up once
+  a run: a well-shaft whose bucket hauls your things home, a vault of oil barrels
+  round the Vintner's last cask, a drowned belfry whose bell brings the whole level
+  running, a lock you can drain, a kiln that melts two blades into one, a choir loft
+  over a sleeping knight and a tired chandelier, a throne of roots that mends you and
+  will not let go. Barrels shove and explode, braziers tip, levers pull. Modders can
+  draw their own in ASCII (MODDING.md, "Landmarks").
 - **Up and down.** Every depth has stairs up (`<`) as well as down. Levels stay as
   you left them, dead monsters and dropped items included, though new things
   move in while you are away. A **scroll of recall** takes you home from any
