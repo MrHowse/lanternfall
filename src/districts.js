@@ -1,0 +1,137 @@
+// The district spine: which quarter of the sunken city each depth belongs to,
+// the seeded street names, and the arrival card. Engine side only (no DOM):
+// mixed into Game.prototype at the bottom of src/game.js.
+import { Rng, hashSeed } from './rng.js';
+import { DISTRICTS, NAME_PREFIXES, PREFIX_CHANCE, JOINING_PLACES, JOIN_MAX_WORD, districtAt, districtById } from './data/districts.js';
+import { TOWN_NAME } from './data/shops.js';
+
+const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+
+// One street name from a district's tables, drawn from rng.
+function rollName(d, rng) {
+  const { words, places } = d.names;
+  const word = rng.pick(words), place = rng.pick(places);
+  const joined = word.length <= JOIN_MAX_WORD && !/[’']/.test(word) && JOINING_PLACES.includes(place);
+  const base = joined ? word + place : `${word} ${cap(place)}`;
+  return rng.chance(PREFIX_CHANCE) ? `${rng.pick(NAME_PREFIXES)} ${base}` : base;
+}
+
+// The seeded name of a depth: stable for a seed, and never the same as another
+// depth of the same district in that run. Draws nothing from the game's rng.
+export function depthName(seed, depth, list = DISTRICTS) {
+  const d = districtAt(depth, list);
+  if (!d) return depth === 0 ? TOWN_NAME : `Depth ${depth}`;
+  if (!d.names) return d.fixedName || d.name;
+  const taken = [];
+  for (let k = d.depths[0]; k <= depth; k++) {
+    const rng = new Rng(hashSeed(`${seed}:name:${k}`));
+    let name = rollName(d, rng);
+    // Up to a few rerolls from the same stream; the combinations run to the
+    // hundreds, so a clash twice in a row is rare, and a numbered fallback
+    // keeps the promise if it ever happens.
+    for (let tries = 0; taken.includes(name) && tries < 12; tries++) name = rollName(d, rng);
+    if (taken.includes(name)) name = `${name} ${['II', 'III', 'IV', 'V'][taken.length - 1] || taken.length + 1}`;
+    taken.push(name);
+  }
+  return taken[taken.length - 1];
+}
+
+// Colour helpers for the renderer (pure, so they live here, not in render.js).
+const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+// Scale colour c to the brightness of colour ref, keeping c's hue.
+const toLum = (c, ref) => { const k = lum(ref) / Math.max(1, lum(c)); return c.map((v) => Math.min(255, v * k)); };
+
+// Tiles that read as floor or as wall for the district palette. Anything else
+// (doors, water, stairs, traps, altars) keeps its colour, so meaning stays readable.
+const FLOORISH = new Set([1, 3, 6, 7, 40]); // floor, open door, rubble, pillar, cellar arch
+const WALLISH = new Set([0, 41]); // rock, cask
+const lookCache = new Map();
+
+// The look of tile t on level lv: the base look ({ bgc, fgc, ... }, RGB arrays)
+// blended half and half with the district palette. Cached per district and tile.
+export function districtLook(lv, t, look) {
+  if (!look || !lv || !(lv.depth > 0) || !lv.district || !(FLOORISH.has(t) || WALLISH.has(t))) return look;
+  const d = districtById(lv.district);
+  if (!d?.palette) return look;
+  const key = `${d.id}:${t}:${look.bg}`;
+  let out = lookCache.get(key);
+  if (!out) {
+    out = { ...look };
+    if (WALLISH.has(t) && d.palette.wall) {
+      const w = hex(d.palette.wall);
+      // Walls: the palette's hue at the wall's own brightness, so rock stays rock-bright.
+      out.bgc = mix(look.bgc, toLum(w, look.bgc), 0.5);
+      if (t === 0) out.fgc = out.bgc;
+      else out.fgc = mix(look.fgc, toLum(w, look.fgc), 0.35);
+    } else if (FLOORISH.has(t) && d.palette.floor) {
+      const f = hex(d.palette.floor);
+      out.fgc = mix(look.fgc, toLum(f, look.fgc), 0.5);
+      out.bgc = mix(look.bgc, toLum(f, look.bgc), 0.5);
+    }
+    lookCache.set(key, out);
+  }
+  return out;
+}
+
+// Moss light for a level as [r, g, b] factors (like render.js's COOL), or null.
+export function districtMoss(lv) {
+  const d = lv && lv.depth > 0 && lv.district ? districtById(lv.district) : null;
+  if (!d?.palette?.moss) return null;
+  const c = hex(d.palette.moss), m = Math.max(...c);
+  return c.map((v) => (v / m) * 0.95);
+}
+
+// The full-screen wash for a level (a CSS colour), or null.
+export function districtTint(lv) {
+  const d = lv && lv.depth > 0 && lv.district ? districtById(lv.district) : null;
+  return d?.palette?.tint || null;
+}
+
+export const districtMethods = {
+  // The district def for a depth (default: the current one), or null in town.
+  districtFor(depth) {
+    return depth > 0 ? districtAt(depth) : null;
+  },
+  // Contracts section 8: the current district def, or null (the town).
+  district() {
+    const lv = this.s?.level;
+    if (lv?.district) return districtById(lv.district) || this.districtFor(this.s.depth);
+    return this.districtFor(this.s?.depth ?? 0);
+  },
+  // The seeded street name of a depth in this run ('Lower Brineway').
+  depthName(depth = this.s.depth) {
+    const lv = this.s.level;
+    if (lv && lv.depth === depth && lv.name) return lv.name;
+    const kept = this.s.levels?.[depth];
+    if (kept?.name) return kept.name;
+    return depthName(this.s.seed, depth);
+  },
+  // 'Lower Brineway (depth 7)', or the town's name.
+  placeName(depth = this.s.depth) {
+    if (depth === 0) return TOWN_NAME;
+    return `${this.depthName(depth)} (depth ${depth})`;
+  },
+  // Stamp a freshly generated level with its district and name.
+  nameLevel(lv, depth = this.s.depth) {
+    const d = this.districtFor(depth);
+    lv.district = d ? d.id : depth === 0 ? 'town' : null;
+    lv.name = depth === 0 ? TOWN_NAME : depthName(this.s.seed, depth);
+    return lv;
+  },
+  // The first arrival on a level: the arrival card (an fx the UI shows) and,
+  // on the first depth of a district, the district's lore in the log.
+  onArrive(lv) {
+    if (!lv || lv.arrived || !(lv.depth > 0)) return;
+    lv.arrived = true;
+    const d = districtById(lv.district) || this.districtFor(lv.depth);
+    if (!d) return;
+    this.fx.push({ t: 'card', title: d.name.toUpperCase(), sub: lv.name || d.name, line: d.lore, depth: lv.depth, district: d.id });
+  },
+  // The lore line, for the log, when you first reach a district's top depth.
+  districtLoreMsg(depth) {
+    const d = this.districtFor(depth);
+    return d && depth === d.depths[0] ? d.lore : null;
+  },
+};

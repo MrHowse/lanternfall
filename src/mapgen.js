@@ -317,17 +317,43 @@ function addTraps(lv, rng, depth, maxDepth, theme) {
   }
 }
 
+// A level in a district: its own generator if it has one registered (falling
+// back to rooms and corridors if that fails), else caves or rooms. A theme, when
+// rolled, comes from the district's conditions.
+function districtLevel(rng, depth, content, district, themes) {
+  let theme = null;
+  if (depth >= 2 && rng.chance(0.35)) {
+    const conds = (district.conditions || []).map((id) => themes.find((t) => t.id === id)).filter(Boolean);
+    theme = conds.length ? rng.pick(conds) : rng.weighted(themes, (t) => (depth >= t.depth[0] && depth <= t.depth[1] ? t.weight ?? 1 : 0));
+  }
+  const gen = district.gen && content.generators?.[district.gen];
+  if (gen) {
+    const ctx = { district, theme, helpers: (lv, room = null) => helpers(lv, rng, depth, room), connected, blank, distanceMap, roomsLevel: (r, d, th = theme) => roomsLevel(r, d, th), cavesLevel };
+    let lv = null;
+    try { lv = gen(rng, depth, ctx); } catch (e) { console.error('Generator failed:', district.gen, e); lv = null; }
+    if (lv && lv.start && connected(lv)) return lv;
+    return roomsLevel(rng, depth, theme);
+  }
+  if (rng.chance(district.cavesChance ?? 0)) return cavesLevel(rng, depth);
+  return roomsLevel(rng, depth, theme);
+}
+
 // content: { rooms, themes } from the registry (defaults to the base data).
-export function generateLevel(rng, depth, maxDepth, content = {}) {
+// district (optional): the district def (src/data/districts.js). It picks the
+// level generator from content.generators, the chance of caves, and which
+// themes ("conditions") turn up. Without one, the old rules apply.
+export function generateLevel(rng, depth, maxDepth, content = {}, district = null) {
   const rooms = content.rooms || ROOMS, themes = content.themes || THEMES;
   let lv, theme = null;
   if (depth >= maxDepth) lv = hallLevel(rng, depth);
+  else if (district) lv = districtLevel(rng, depth, content, district, themes);
   else if (depth > 2 && rng.chance(0.3)) lv = cavesLevel(rng, depth);
   else {
     if (depth >= 2 && rng.chance(0.35)) theme = rng.weighted(themes, (t) => (depth >= t.depth[0] && depth <= t.depth[1] ? t.weight ?? 1 : 0));
     lv = roomsLevel(rng, depth, theme);
   }
-  if (lv.kind === 'rooms') {
+  if (district) theme = (lv.theme && themes.find((t) => t.id === lv.theme)) || null;
+  if (lv.kind !== 'caves' && lv.kind !== 'hall' && lv.rooms?.length) {
     addSpecials(lv, rng, depth, rooms, theme);
     if (theme?.decorate) {
       const tiles = lv.tiles.slice(), lit = lv.lit.slice();

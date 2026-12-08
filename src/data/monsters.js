@@ -151,7 +151,7 @@ export const MONSTERS = [
     desc: 'Keeper of the Dawnstone, the light that once hung over the city. It does not want to give it back.' },
 
   // ---- uniques: one of each per run, in their depth band ----
-  { id: 'grisk', name: 'Grisk Lampjaw', glyph: 'g', colour: '#ff9a3a', aura: '#ffb347', hp: 40, atk: '1d10', acc: 70, dodge: 15, armour: 2, speed: 100, xp: 40, depth: [4, 6], freq: 0, unique: true, sleep: 0.5,
+  { id: 'grisk', name: 'Grisk Lampjaw', glyph: 'g', colour: '#ff9a3a', aura: '#ffb347', hp: 40, atk: '1d10', acc: 70, dodge: 15, armour: 2, speed: 100, xp: 40, depth: [3, 5], freq: 0, unique: true, sleep: 0.5,
     escort: [{ id: 'goblin', n: [3, 5] }, { id: 'slinger', n: [1, 2] }],
     carries: 'r_blade', traits: ['rallies goblins'],
     omen: 'Goblin drums thud somewhere on this level, slow and proud.',
@@ -201,7 +201,7 @@ export const MONSTERS = [
       return true;
     } },
 
-  { id: 'motherwick', name: 'Mother Wick', glyph: 'W', colour: '#ffe08a', aura: '#ffd27a', hp: 32, atk: '1d8', acc: 85, dodge: 40, armour: 0, speed: 140, xp: 50, depth: [8, 10], freq: 0, unique: true, sleep: 0.2, erratic: 0.1,
+  { id: 'motherwick', name: 'Mother Wick', glyph: 'W', colour: '#ffe08a', aura: '#ffd27a', hp: 32, atk: '1d8', acc: 85, dodge: 40, armour: 0, speed: 140, xp: 50, depth: [9, 10], freq: 0, unique: true, sleep: 0.2, erratic: 0.1,
     escort: [{ id: 'wisp', n: [2, 3] }],
     carries: 'r_wick', traits: ['steals lantern oil'],
     omen: 'Your flame leans sideways, as if something on this level is breathing it in.',
@@ -231,14 +231,14 @@ export const MONSTERS = [
       g.s.items.push(g.makeItem('oil', { x: m.x, y: m.y, qty }));
     } },
 
-  { id: 'hollowglass', name: 'Sir Hollowglass', glyph: 'K', colour: '#d8ecff', aura: '#bfe6ff', hp: 75, atk: '2d9', acc: 80, dodge: 10, armour: 6, speed: 100, xp: 80, depth: [10, 12], freq: 0, unique: true, sleep: 0.6, reflect: true,
+  { id: 'hollowglass', name: 'Sir Hollowglass', glyph: 'K', colour: '#d8ecff', aura: '#bfe6ff', hp: 75, atk: '2d9', acc: 80, dodge: 10, armour: 6, speed: 100, xp: 80, depth: [11, 12], freq: 0, unique: true, sleep: 0.6, reflect: true,
     carries: 'r_mirror',
     omen: 'Your own light winks back at you from somewhere far down the halls.',
     arrive: 'Sir Hollowglass, the mirror knight, turns to face you. Your lantern burns in every plate of his armour. Bolts and fireballs will only come back at you.',
     dies: 'shatters into a thousand tiny lanterns, and goes dark',
     desc: 'A knight in armour of polished mirror, still on patrol. Wand bolts and fireballs bounce off him and back at whoever sent them. Lightning, fire and steel still work.' },
 
-  { id: 'velvetcap', name: 'Velvetcap', glyph: 'F', colour: '#b6e36a', aura: '#9ae05a', hp: 90, atk: '2d7', acc: 70, dodge: 0, armour: 3, speed: 75, xp: 110, depth: [12, 14], freq: 0, unique: true, sleep: 0, regen: 1,
+  { id: 'velvetcap', name: 'Velvetcap', glyph: 'F', colour: '#b6e36a', aura: '#9ae05a', hp: 90, atk: '2d7', acc: 70, dodge: 0, armour: 3, speed: 75, xp: 110, depth: [13, 14], freq: 0, unique: true, sleep: 0, regen: 1,
     carries: 'r_wreath', traits: ['breeds spores'],
     omen: 'A sweet, rotten warmth drifts up the stairs. Something on this level is growing.',
     arrive: 'Velvetcap, the rot matron, heaves her bulk towards you. Glowcaps sprout wherever she has dragged herself, and her skirts are full of spores.',
