@@ -63,6 +63,7 @@ const CSS = `
 #hint-toast.on{opacity:1;transform:translate(-50%,0)}
 #hint-toast .lamp{font:800 20px var(--glyph);color:var(--amber);text-shadow:0 0 10px #ffb860aa;line-height:1.1}
 #hint-toast p{margin:0;color:#efe6d4;font-size:15px;line-height:1.35}
+#hint-toast small kbd{text-transform:none;letter-spacing:0}
 #hint-toast small{display:block;color:var(--dim);font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:1px}
 #hint-toast button{background:none;border:none;color:var(--dim);font-size:18px;line-height:1;padding:0 2px;margin-left:4px;cursor:pointer}
 #hint-toast button:hover{color:var(--ink)}
@@ -92,8 +93,10 @@ html.reduce-motion #guide-card li.fresh{animation:none}
 html[data-fs="small"] #log{font-size:13px}
 html[data-fs="small"] #side{zoom:.9}
 html[data-fs="large"] #log{font-size:18px}
-html[data-fs="large"] #side{zoom:1.14}
+html[data-fs="large"] #side{zoom:1.12}
 html[data-fs="large"] #tip{font-size:16px}
+@media (min-width:901px){html[data-fs="large"] #play{grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr) auto 180px}
+  html[data-fs="small"] #play{grid-template-columns:minmax(0,1fr) 280px;grid-template-rows:minmax(0,1fr) auto 135px}}
 #sheet .firstrun{border:1px solid var(--amber);border-radius:12px;background:linear-gradient(135deg,#2a2216,#14181b 70%);padding:16px 18px;margin:8px 0 14px;display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:center}
 #sheet .firstrun .glyph{grid-row:span 3;font:800 54px var(--glyph);color:#fff1d6;text-shadow:0 0 22px #ffb860aa;padding:0 6px}
 #sheet .firstrun h3{margin:0;font:400 24px "IM Fell English SC",Georgia,serif;color:var(--amber)}
@@ -187,7 +190,9 @@ export function installGuideUi(UI) {
     const chron = $('t-chron');
     if (chron) { chron.textContent = 'Records and the Chronicle'; chron.title = 'Past descents and personal bests, the Wall of Names and the Line of the Flame (;)'; }
     const nb = $('t-new');
-    if (nb && !$('t-guided')) {
+    // (A first descent is guided anyway, so the button waits until there has been one.)
+    const firstEver = (this.chronicle?.().totals?.runs || 0) === 0 && !this.guideOff();
+    if (nb && !$('t-guided') && !firstEver) {
       const b = document.createElement('button');
       b.className = 'btn'; b.id = 't-guided'; b.textContent = 'Guided descent';
       b.title = 'A new descent with a lamplighter’s advice and a few things to try on the way down';
@@ -337,7 +342,7 @@ export function installGuideUi(UI) {
       }
       const lv = g.level;
       if (s.depth >= 1 && lv?.stairs && lv.seen?.[idx(lv, lv.stairs.x, lv.stairs.y)] && G.obj.descend != null && s.turn > (G.obj.descend ?? 0)) this.tickObjective('stairs');
-      if (s.depth > GUIDE_MAX_DEPTH) G.done = s.turn;
+      if (s.depth > GUIDE_MAX_DEPTH && G.done == null) { G.done = s.turn; G.quiet = true; } // past the first two depths: the card just goes
     }
     this.lamplighter();
   };
@@ -423,7 +428,7 @@ export function installGuideUi(UI) {
     if (typeof document === 'undefined') return;
     const g = this.game, G = g?.s?.guide, stage = $('stage');
     let el = $('guide-card');
-    const over = !G || g.s.over || G.hidden || (G.done != null && g.s.turn - G.done > GUIDE_DONE_TURNS) || (G.done == null && g.s.depth > GUIDE_MAX_DEPTH);
+    const over = !G || g.s.over || G.hidden || G.quiet || (G.done != null && g.s.turn - G.done > GUIDE_DONE_TURNS) || (G.done == null && g.s.depth > GUIDE_MAX_DEPTH);
     if (over) { el?.remove(); return; }
     if (!el) {
       el = document.createElement('div');
@@ -455,7 +460,7 @@ export function installGuideUi(UI) {
     return `${a.name}: ${mods}. ${a.trait ? `${a.trait.name}: ${a.trait.desc}` : ''} ${this.chooseWhy(a)}`.replace(/\s+/g, ' ').trim();
   };
   P.callingTip = function (c) {
-    return `${c.name}: ${c.desc || ''} ${c.lean ? `Leans on ${c.lean.replace(/^./, (x) => x.toLowerCase())}` : ''} ${this.chooseWhy(c)}`.replace(/\s+/g, ' ').trim();
+    return `${c.name}: ${c.desc || ''} ${c.lean || ''} ${this.chooseWhy(c)}`.replace(/\s+/g, ' ').trim();
   };
 
   // ---------- the HUD: tooltips with the numbers ----------
@@ -479,7 +484,7 @@ export function installGuideUi(UI) {
       `Damage ${lo + st.dmgBonus}-${hi + st.dmgBonus} a blow: your weapon (${st.dice}) plus ${signed(st.dmgBonus)} from Might, its plus and perks.`,
       `Accuracy ${st.acc}. Against a monster’s dodge, it sets your chance to hit (hover over a monster to see it). Agility and your weapon raise it.`,
       `Dodge ${st.dodge}. How hard you are to hit, by blows and shots alike. Agility and light armour raise it.`,
-      `Armour ${st.ac}. Taken off the damage of every blow that lands. Heavy armour has more, and costs dodge.`,
+      `Armour ${st.ac}. Every blow that lands on you loses between 0 and ${st.ac} damage. Heavy armour has more, and costs dodge.`,
     ];
     nums.forEach((el, i) => { if (tips[i]) el.title = tips[i]; });
     for (const [i, el] of [...vit.querySelectorAll('.attrs-mini > span')].entries()) {
@@ -507,8 +512,8 @@ export function installGuideUi(UI) {
       ['Damage', `${lo + st.dmgBonus}-${hi + st.dmgBonus}`, 'What a blow does before armour. Weapon dice, plus Might and perks.'],
       ['Accuracy', st.acc, 'Your chance to hit is 35% plus (accuracy − their dodge)%, from 10% to 95%.'],
       ['Dodge', st.dodge, 'Takes away from their accuracy the same way, for blows and shots.'],
-      ['Armour', st.ac, 'Subtracted from the damage of every blow that lands on you.'],
-      ['Critical', `${Math.round(st.crit * 100)}%`, 'Chance a blow lands as a critical, for extra damage.'],
+      ['Armour', st.ac, `Every blow that lands on you loses between 0 and ${st.ac} damage.`],
+      ['Critical', `${Math.round(st.crit * 100)}%`, 'Chance a blow lands as a critical, for double damage. A blow on a sleeper always is.'],
       ['Noticed from', st.notice, `How far off a waking monster can pick you out by your light. Shuttered: ${DIAL[0].notice}, Blaze: ${DIAL[3].notice}.`],
     ];
     const t = document.createElement('table');

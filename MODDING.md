@@ -1321,6 +1321,48 @@ Other useful methods: `game.loreList()` (every entry, mods included, through the
 `'lore'` filter), `game.loreKnown(id)`, `game.loreCount()`.
 
 
+## Hints
+
+Hints are the short notes that turn up the first time a player meets something
+new. Each one shows **once per lifetime** (the Chronicle keeps `chron.hints[id]`),
+and at most one shows every 40 turns (`HINT_GAP`), so they never pile up. They
+appear as a toast at the bottom of the map and as a line in the log with a small
+lamp in front. Players can switch them off under *Text and hints*.
+
+A hint is `{ id, when(game, event), text, key? }`:
+
+- `id`: unique. Prefix it with your mod's name (`'mymod-spores'`).
+- `when(game, event)`: return true to show the hint. After every action it is
+  called once for each effect the action made (`game.fx` entries: `{ t: 'tell' }`,
+  `{ t: 'spot' }` for a trap spotted, `{ t: 'callout', text }`, `{ t: 'pickup' }`
+  and so on), then once more with `{ t: 'tick' }`, which is the moment to look at
+  the game itself (the player, what is in view). Only read; never change the game
+  or draw random numbers here. Write it so a half-built game cannot make it throw
+  (`game.level?.`, `game.player?.`).
+- `text`: one or two short sentences, second person, British spelling.
+- `key`: optional; the key the hint teaches, shown beside it.
+
+The base list is `HINTS` in `src/data/hints.js`, tried in order (urgent ones
+first). Mods add theirs through the `'hints'` filter. `facts(game)` from the same
+file gives you what is in view this turn, worked out once and shared:
+`{ tiles: Set of tile ids, mons: [monsters], items: [items], at(x, y) }`.
+
+**Worked example: a hint for your own monster.**
+
+```js
+import { facts } from '../src/data/hints.js';
+
+api.filter('hints', (game, list) => [...list, {
+  id: 'mymod-glowworm',
+  when: (g, e) => e.t === 'tick' && facts(g).mons.some((m) => m.type === 'glowworm'),
+  text: 'A glowworm. It lights the way for anything following it.',
+}]);
+```
+
+Your own keys can describe themselves in the help's Keys tab, which is built
+from the keymap: `UI.keyHelp.myAction = 'What it does.'` Without that, the row
+shows the action's name.
+
 ## Writing a level generator
 
 The short version is under "Level generators" above. This is the long version: how

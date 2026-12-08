@@ -156,7 +156,7 @@ const CSS = `
 #sheet .help-tabs button[aria-selected="true"]{color:var(--amber);border-color:var(--line);background:var(--panel2)}
 #sheet .help-tabs button:focus-visible{outline:1px solid var(--amber)}
 #sheet .help-tabs kbd{margin-right:5px;font-size:11px;opacity:.75}
-#sheet .help-pane{min-height:min(52vh,440px);max-height:min(60vh,560px);overflow-y:auto;padding-right:6px;font-size:16px;line-height:1.45}
+#sheet .help-pane{height:min(56vh,470px);overflow-y:auto;padding-right:6px;font-size:16px;line-height:1.45}
 #sheet .help-pane p{margin:0 0 10px}
 #sheet .help-list{margin:0 0 10px;padding-left:18px}
 #sheet .help-list li{margin:0 0 6px}

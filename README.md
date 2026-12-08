@@ -41,6 +41,17 @@ want to keep.
    for a few nights: a gutterlight the next delver can take oil or an heirloom
    from, or tend. Press `;` for the Chronicle.
 
+## New to Lanternfall?
+
+Just press **New descent**. Your first one offers a ready-made delver (a Wickfolk
+Wanderer, steady at everything) in one click, a lamplighter in Emberwell has three
+things to tell you, and a small card at the top right of the map lists six things
+to try on the first two depths. After that, short hints turn up the first time you
+meet something new: a sleeping monster, a wind-up, a chasm, low oil. Each shows
+once, ever. Press `?` for help in six short tabs, and hover over any number on the
+screen to see where it comes from. *Text and hints* on the title screen sets the
+text size and turns hints or the guide off; *Guided descent* brings the guide back.
+
 ## Play
 
 **Play online:** https://mrhowse.github.io/lanternfall/ (saves stay in your own browser).
@@ -150,6 +161,11 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
   and louder when your lantern is shuttered. Dust drifts in your light, water
   shimmers and the flame flickers when oil runs low. The title tune changes daily.
   Volumes and a Reduce motion switch live under *Sound and motion* on the title screen.
+- **A friendly door in.** A guided first descent (a recommended delver in one
+  click, a lamplighter's advice, six small objectives), three dozen one-time hints
+  that teach by doing, help in six tabs whose key list is built from the game's own
+  keymap, tooltips with the real numbers on every stat, personal bests on the
+  game-over screen, and a text size setting.
 
 ## Keys
 
