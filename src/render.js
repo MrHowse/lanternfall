@@ -1,7 +1,7 @@
 // Canvas renderer: glyphs on a lit grid, with smooth movement, lantern
 // flicker, floating numbers, particles and projectiles. Reads the game state;
 // never changes it.
-import { T } from './tiles.js';
+import { T, TILE } from './tiles.js';
 import { idx, inside } from './mapgen.js';
 
 const GLYPH_FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
@@ -32,7 +32,18 @@ const LOOK = {
   [T.WATER]: { bg: '#15303d', fg: '#5fb0d8', g: ['~', '≈'] },
   [T.WALL]: { bg: '#4d453c', fg: '#4d453c', g: [' '] },
   [T.PILLAR]: { bg: '#24201c', fg: '#8a7f72', g: ['●'] },
+  [T.ALTAR]: { bg: '#2c2418', fg: '#ffb860', g: ['Π'], bold: true },
+  [T.ALTAR_USED]: { bg: '#24201c', fg: '#6a6258', g: ['Π'], bold: true },
+  [T.SHELF]: { bg: '#2e2419', fg: '#8f6c44', g: ['≡'] },
+  [T.FUNGUS]: { bg: '#1b2622', fg: '#6fe0c0', g: ['"', '♣', ',', '"', '‚'] },
+  // Spotted traps: all '^', told apart by colour (and the tooltip).
+  [T.PLATE]: { bg: '#2a221c', fg: '#ff8a5a', g: ['^'], bold: true },
+  [T.WIRE]: { bg: '#26221a', fg: '#e8d27a', g: ['^'], bold: true },
+  [T.VENT]: { bg: '#241f2a', fg: '#b48cff', g: ['^'], bold: true },
+  [T.CRACK]: { bg: '#1e1a17', fg: '#c9a27a', g: ['^'], bold: true },
 };
+const TRAP_KIND = Object.fromEntries(Object.entries(TILE).filter(([, v]) => v.trap).map(([k, v]) => [k, v.trap]));
+const TRAP_FX = { dart: '#ff8a5a', alarm: '#e8d27a', gas: '#b48cff', collapse: '#c9a27a' };
 for (const k in LOOK) { LOOK[k].bgc = hexRgb(LOOK[k].bg); LOOK[k].fgc = hexRgb(LOOK[k].fg); }
 
 export class Renderer {
@@ -119,6 +130,9 @@ export class Renderer {
         case 'dust': for (const [x, y] of e.cells) this.burst(x, y, '#a08a6a', 5, now + 60, 0.6); this.shake = Math.max(this.shake, 4); break;
         case 'win': this.flashes.push({ x: e.x, y: e.y, r: 12, colour: '#fff1a8', t0: now, dur: 2500 }); break;
         case 'level': this.disp.clear(); this.cam = null; break;
+        case 'spot': this.flashes.push({ x: e.x, y: e.y, r: 0.6, colour: '#ffb860', t0: now, dur: 600 }); break;
+        case 'trap': this.flashes.push({ x: e.x, y: e.y, r: 1.5, colour: TRAP_FX[e.kind] || '#ff8a5a', t0: now, dur: 700 }); this.burst(e.x, e.y, TRAP_FX[e.kind] || '#ff8a5a', 18, now, 1.3); break;
+        case 'boon': this.flashes.push({ x: e.x, y: e.y, r: 4, colour: '#ffe9a8', t0: now, dur: 1200 }); this.burst(e.x, e.y, '#ffb860', 24, now, 1.2); break;
       }
     }
     fx.length = 0;
@@ -220,11 +234,13 @@ export class Renderer {
         if (t === T.WATER && L && !this.reduced) glyph = look.g[(Math.floor(now / 600 + n * 4)) % 2];
         if (glyph !== ' ') {
           ctx.fillStyle = rgb(shade(look.fgc, l));
-          if (t === T.STAIRS || t === T.DOOR || t === T.PILLAR) ctx.font = fontB;
+          const bold = look.bold || t === T.STAIRS || t === T.DOOR || t === T.PILLAR;
+          if (bold) ctx.font = fontB;
           ctx.fillText(glyph, px + cs / 2, py + cs / 2 + 1);
-          if (t === T.STAIRS || t === T.DOOR || t === T.PILLAR) ctx.font = fontN;
+          if (bold) ctx.font = fontN;
         }
         if (t === T.STAIRS && L) this.glow(px + cs / 2, py + cs / 2, cs * 1.4, 'rgba(255,224,138,', 0.22 + 0.08 * Math.sin(now / 300));
+        if (t === T.ALTAR && L) this.glow(px + cs / 2, py + cs / 2, cs * 1.8, 'rgba(255,184,96,', 0.2 + 0.08 * Math.sin(now / 420));
       }
     }
 
@@ -413,7 +429,7 @@ export class Renderer {
     for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) {
       const i = idx(lv, x, y); if (!lv.seen[i]) continue;
       const t = lv.tiles[i];
-      c.fillStyle = t === T.WALL || t === T.PILLAR ? '#4a4239' : t === T.WATER ? '#24546a' : t === T.STAIRS ? '#ffe08a' : t === T.DOOR || t === T.OPEN ? '#a06a3a' : g.vis[i] ? (lv.lit[i] ? '#3f7a6c' : '#6d5f4c') : lv.lit[i] ? '#24443d' : '#2e2924';
+      c.fillStyle = t === T.WALL || t === T.PILLAR ? '#4a4239' : t === T.SHELF ? '#5a4630' : t === T.ALTAR ? '#ffb860' : TRAP_FX[TRAP_KIND[t]] || t === T.WATER ? '#24546a' : t === T.STAIRS ? '#ffe08a' : t === T.DOOR || t === T.OPEN ? '#a06a3a' : g.vis[i] ? (lv.lit[i] ? '#3f7a6c' : '#6d5f4c') : lv.lit[i] ? '#24443d' : '#2e2924';
       c.fillRect(x * s, y * s, s, s);
     }
     if (lv.stairs && lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)]) { c.fillStyle = '#ffe08a'; c.fillRect(lv.stairs.x * s - 1, lv.stairs.y * s - 1, s + 2, s + 2); }

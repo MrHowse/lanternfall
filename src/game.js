@@ -2,10 +2,11 @@
 // test bot in tools/sim.mjs). Everything in `this.s` is plain JSON so a run can
 // be saved and resumed. `this.fx` is a queue of visual events for the renderer.
 import { Rng, hashSeed, diceRange } from './rng.js';
-import { T, TILE, walkable, transparent } from './tiles.js';
-import { generateLevel, distanceMap, randomFloor, idx, inside, tileAt } from './mapgen.js';
+import { T, TILE, walkable, transparent, trapKind, TRAP_TILE } from './tiles.js';
+import { generateLevel, distanceMap, randomFloor, idx, inside, tileAt, inSpecial } from './mapgen.js';
 import { computeFov, line, dist, edist } from './fov.js';
 import { POTION_LOOKS, SCROLL_WORDS, WAND_WOODS } from './data/items.js';
+import { ROOMS, THEMES, BOONS } from './data/rooms.js';
 
 export const MAX_DEPTH = 15;
 export const SAVE_VERSION = 1;
@@ -63,7 +64,7 @@ export class Game {
     this.s = {
       v: SAVE_VERSION, seed, rngS: 0, depth: 0, turn: 0, nextId: 1,
       flavour, known: {}, ignore: {}, over: false, won: false, deathBy: null,
-      perkQueue: 0, pendingPerks: null, perksTaken: {},
+      perkQueue: 0, pendingPerks: null, perksTaken: {}, pendingChoice: null, trapWarn: null,
       stats: { kills: {}, gold: 0, deepest: 1, potions: 0, scrolls: 0, zaps: 0, dmgDealt: 0, dmgTaken: 0 },
       log: [], monsters: [], items: [], level: null,
       player: {
@@ -103,22 +104,35 @@ export class Game {
     return it;
   }
 
-  enterLevel(depth) {
+  // opts.fell: the player dropped in through a collapsed floor and lands
+  // somewhere quiet instead of at the level's start.
+  enterLevel(depth, opts = {}) {
     const s = this.s;
     s.depth = depth;
     s.stats.deepest = Math.max(s.stats.deepest, depth);
-    s.level = generateLevel(this.rng, depth, MAX_DEPTH);
+    s.level = generateLevel(this.rng, depth, MAX_DEPTH, this.reg);
     s.monsters = [];
     s.items = [];
     s.wanderers = 0;
+    s.pendingChoice = null;
+    s.trapWarn = null;
     const p = this.player;
     p.x = s.level.start.x; p.y = s.level.start.y;
     this.populate();
+    if (opts.fell) {
+      const lv = s.level;
+      const at = randomFloor(lv, this.rng, (x, y) => !inSpecial(lv, x, y) && !this.trapAt(x, y) && !this.s.monsters.some((m) => dist(m.x, m.y, x, y) <= 5));
+      if (at) { p.x = at.x; p.y = at.y; }
+    }
     this.seenMonsters = new Set();
     this.afterMove();
     this.emit('levelStart');
+    const theme = s.level.theme && this.reg.theme[s.level.theme];
     if (depth === MAX_DEPTH) this.msg('A vast hall. Something enormous waits in the light ahead.', 'story');
+    else if (opts.fell) this.msg(`You crash down onto depth ${depth}.`, 'story');
     else if (depth > 1) this.msg(`You descend to depth ${depth}.`, 'story');
+    if (depth < MAX_DEPTH && theme?.msg) this.msg(theme.msg, 'story');
+    else if (depth < MAX_DEPTH && s.level.kind === 'caves') this.msg('The worked stone gives way to raw, natural caves.', 'story');
     this.fx.push({ t: 'level' });
   }
 
@@ -127,10 +141,12 @@ export class Game {
     const fromStart = distanceMap(lv, lv.start.x, lv.start.y);
     const farOk = (x, y) => fromStart[idx(lv, x, y)] >= 8 && !this.monsterAt(x, y);
     const spawnable = this.reg.monsters.filter((d) => d.freq > 0);
-    const pickMonster = (dep) => rng.weighted(spawnable, (d) => (dep >= d.depth[0] && dep <= d.depth[1] ? d.freq : 0));
+    const theme = (lv.theme && this.reg.theme[lv.theme]) || {};
+    const bias = theme.monsters || {};
+    const pickMonster = (dep) => rng.weighted(spawnable, (d) => (dep >= d.depth[0] && dep <= d.depth[1] ? d.freq * (bias[d.id] ?? 1) : 0));
 
     if (lv.boss) this.spawn('warden', lv.boss.x, lv.boss.y, { asleep: false });
-    const count = lv.boss ? 8 + rng.int(0, 2) : 6 + depth + rng.int(0, 3);
+    const count = lv.boss ? 8 + rng.int(0, 2) : 6 + depth + rng.int(0, 3) + (theme.extraMonsters || 0);
     for (let i = 0; i < count; i++) {
       const dep = rng.chance(0.12) ? Math.min(MAX_DEPTH - 1, depth + 2) : depth;
       const d = pickMonster(dep);
@@ -154,9 +170,11 @@ export class Game {
     }
 
     const loot = this.reg.items.filter((d) => d.freq > 0);
-    const nItems = 6 + rng.int(0, 4) + (lv.kind === 'caves' ? 1 : 0);
+    // Special rooms hold some of the level's loot rather than adding to it.
+    const inRooms = (lv.specials || []).reduce((n, r) => n + (this.reg.room[r.id]?.loot || 0), 0);
+    const nItems = Math.max(3, 6 + rng.int(0, 4) + (lv.kind === 'caves' ? 1 : 0) - inRooms);
     const place = (type, extra) => {
-      const at = randomFloor(lv, rng, (x, y) => !this.itemsAt(x, y).length);
+      const at = randomFloor(lv, rng, (x, y) => !this.itemsAt(x, y).length && !this.trapAt(x, y));
       if (at) s_items.push(this.makeItem(type, { x: at.x, y: at.y, ...extra }));
     };
     const s_items = this.s.items;
@@ -166,6 +184,43 @@ export class Game {
     }
     place('oil', {});
     if (rng.chance(0.35)) place('oil', {});
+
+    // Special rooms stock themselves.
+    for (const room of lv.specials || []) {
+      const def = this.reg.room[room.id];
+      if (!def?.populate) continue;
+      try { def.populate(this, room); } catch (e) { console.error('Room populate failed:', room.id, e); }
+    }
+  }
+
+  // ---------- helpers for special rooms (also handy for mods) ----------
+  // A random free walkable tile inside a room ({ x, y, w, h }), or null.
+  spotIn(room, ok = () => true) {
+    const lv = this.level;
+    for (let k = 0; k < 60; k++) {
+      const x = this.rng.int(room.x, room.x + room.w - 1), y = this.rng.int(room.y, room.y + room.h - 1);
+      const t = tileAt(lv, x, y);
+      if (walkable(t) && t !== T.ALTAR && t !== T.STAIRS && t !== T.DOOR && !this.monsterAt(x, y) && !this.trapAt(x, y) && !(this.player.x === x && this.player.y === y) && ok(x, y)) return { x, y };
+    }
+    return null;
+  }
+  spawnIn(room, type, opts = {}) {
+    const at = this.reg.monster[type] && this.spotIn(room);
+    return at ? this.spawn(type, at.x, at.y, opts) : null;
+  }
+  placeIn(room, type, extra = {}) {
+    const at = this.reg.item[type] && this.spotIn(room, (x, y) => !this.itemsAt(x, y).length);
+    if (!at) return null;
+    const it = this.makeItem(type, { ...extra, x: at.x, y: at.y });
+    this.s.items.push(it);
+    return it;
+  }
+  // A random loot item for `depth`: { type, kind, extra } or null. filter(def) narrows the pool.
+  rollLoot(depth, filter = () => true) {
+    const pool = this.reg.items.filter((d) => d.freq > 0 && filter(d));
+    const dep = Math.min(MAX_DEPTH, depth);
+    const d = this.rng.weighted(pool, (x) => (dep >= x.depth[0] && dep <= x.depth[1] ? x.freq : 0));
+    return d ? { type: d.id, kind: d.kind, extra: this.rollItemExtras(d) } : null;
   }
 
   rollItemExtras(d) {
@@ -289,6 +344,8 @@ export class Game {
       if (edist(x, y, p.x, p.y) <= light + 0.5 || lv.lit[i]) { this.vis[i] = 1; lv.seen[i] = 1; }
     });
     for (const it of this.s.items) if (this.vis[idx(lv, it.x, it.y)]) it.seen = true;
+    this.spotTraps();
+    this.noticeRooms();
     this.playerMap = distanceMap(lv, p.x, p.y);
     // Notice monsters that have just come into view.
     if (!this.seenMonsters) this.seenMonsters = new Set();
@@ -359,8 +416,12 @@ export class Game {
   // Every player command goes through here. fn returns true if it used a turn.
   act(fn) {
     if (this.s.over || this.s.pendingPerks) return false;
+    const choice = this.s.pendingChoice;
     const used = fn();
     if (!used) return false;
+    this.s.trapWarn = null;
+    // Doing anything else walks away from an open choice (unless it opened a new one).
+    if (choice && this.s.pendingChoice === choice) this.s.pendingChoice = null;
     this.player.energy -= 100;
     this.advance();
     return true;
@@ -776,17 +837,29 @@ export class Game {
   move(dx, dy) {
     return this.act(() => {
       const p = this.player;
-      if (p.status.confused && this.rng.chance(0.5)) [dx, dy] = this.rng.pick(N8);
+      let stumbled = false;
+      if (p.status.confused && this.rng.chance(0.5)) { [dx, dy] = this.rng.pick(N8); stumbled = true; }
       const x = p.x + dx, y = p.y + dy;
       const m = this.monsterAt(x, y);
       if (m) { this.attack(p, m); return true; }
       const t = tileAt(this.level, x, y);
       if (t === T.DOOR) { this.level.tiles[idx(this.level, x, y)] = T.OPEN; this.fx.push({ t: 'door', x, y }); return true; }
       if (!walkable(t)) { if (!p.status.confused) return false; this.msg('You stumble into the wall.', 'dim'); return true; }
+      // A trap you can see: the first move into it only warns (no turn used).
+      const i = idx(this.level, x, y);
+      if (trapKind(t) && !stumbled && this.s.trapWarn !== i) {
+        this.s.trapWarn = i;
+        this.msg(`There is a ${TILE[t].name} there. Move into it again to step on it.`, 'warn');
+        this.interrupt = 'trap';
+        return false;
+      }
       this.fx.push({ t: 'move', id: 0, from: [p.x, p.y], to: [x, y] });
       p.x = x; p.y = y;
+      const trap = this.trapAt(x, y), depth = this.s.depth;
+      if (trap) { this.springTrap(trap); if (this.s.depth !== depth || this.s.over) return true; }
       this.autoPickup();
       if (t === T.STAIRS) this.msg('Stairs lead down from here. Press > to descend.', 'info');
+      if (t === T.ALTAR) this.offerAltar(x, y);
       return true;
     });
   }
@@ -839,6 +912,7 @@ export class Game {
 
   pickup() {
     const here = this.itemsAt(this.player.x, this.player.y);
+    if (!here.length && this.interact()) return true;
     if (!here.length) { this.msg('There is nothing here.', 'dim'); return false; }
     for (const it of here) delete this.s.ignore[it.id];
     return this.act(() => { this.autoPickup(); return true; });
@@ -1119,12 +1193,144 @@ export class Game {
     this.fx.push({ t: 'radiance', x: cx, y: cy, r });
   }
 
+  // ---------- traps ----------
+  // The hidden or spotted trap at (x, y), or null. Traps live in level.traps as
+  // { x, y, kind, found }; a spotted trap also shows as its trap tile.
+  trapAt(x, y) { return (this.level.traps || []).find((t) => t.x === x && t.y === y) || null; }
+
+  // Traps are spotted as soon as they are in the light: inside your lantern's
+  // radius or on a lit tile. Shutter the lantern and you only see the next step.
+  spotTraps() {
+    const lv = this.level;
+    for (const tr of lv.traps || []) {
+      if (tr.found) continue;
+      const i = idx(lv, tr.x, tr.y);
+      if (!this.vis[i]) continue;
+      tr.found = true;
+      lv.tiles[i] = TRAP_TILE[tr.kind] ?? T.PLATE;
+      this.msg(`You spot a ${TILE[lv.tiles[i]].name}.`, 'warn');
+      this.fx.push({ t: 'spot', x: tr.x, y: tr.y });
+    }
+  }
+
+  // Traps hurt, hinder or relocate you. None of them can kill you outright.
+  springTrap(tr) {
+    const lv = this.level, p = this.player, rng = this.rng, depth = this.s.depth;
+    lv.traps.splice(lv.traps.indexOf(tr), 1);
+    lv.tiles[idx(lv, tr.x, tr.y)] = T.FLOOR;
+    this.interrupt = 'trap';
+    this.fx.push({ t: 'trap', x: tr.x, y: tr.y, kind: tr.kind });
+    const hurt = (n, why) => { n = Math.min(n, p.hp - 1); if (n > 0) this.damage(p, n, why, null); };
+    if (tr.kind === 'dart') {
+      this.msg('Click. Darts hiss out of the walls!', 'bad');
+      hurt(rng.int(2, 4) + Math.floor(depth / 3), 'a dart trap');
+    } else if (tr.kind === 'alarm') {
+      this.msg('Bells clatter in the dark. Things nearby wake and come looking!', 'bad');
+      for (const m of this.s.monsters) {
+        if (m.hp <= 0 || m.disguised || dist(m.x, m.y, tr.x, tr.y) > 16) continue;
+        m.asleep = false; m.hunting = true; m.lost = 0; m.target = { x: tr.x, y: tr.y };
+      }
+    } else if (tr.kind === 'gas') {
+      this.msg('Sweet gas billows from the vent. The world tilts.', 'bad');
+      this.splash(tr.x, tr.y, 1, (a) => this.addStatus(a, 'confused', a === p ? 6 : 8), '#b48cff');
+    } else if (tr.kind === 'collapse') {
+      if (depth >= MAX_DEPTH - 1) { this.msg('The cracked floor groans, but holds.', 'warn'); return; }
+      this.msg('The floor gives way beneath you!', 'bad');
+      hurt(rng.int(1, 4) + Math.floor(depth / 4), 'a fall');
+      this.enterLevel(depth + 1, { fell: true });
+    }
+    this.emit('trap', tr);
+  }
+
+  // ---------- shrines and other choices ----------
+  // Act on the tile you stand on (kneel at an altar). Uses no turn.
+  // Returns true if there was something to do.
+  interact() {
+    const p = this.player, t = tileAt(this.level, p.x, p.y);
+    if (t === T.ALTAR) return this.offerAltar(p.x, p.y);
+    if (t === T.ALTAR_USED) { this.msg('The altar is cold. It has nothing more to give.', 'dim'); return false; }
+    return false;
+  }
+
+  // Sets s.pendingChoice: { kind: 'altar', x, y, title, text, options: [{ id, name, desc }] }.
+  // The UI shows it; choose(i) takes an option, declineChoice() walks away.
+  // The offer is rolled once per altar, so stepping off and on again changes nothing.
+  offerAltar(x, y) {
+    const lv = this.level;
+    const room = (lv.specials || []).find((r) => r.altar && r.altar.x === x && r.altar.y === y) || null;
+    let ids = room?.offer;
+    if (!ids) {
+      const ok = this.reg.boons.filter((b) => { try { return !b.ok || b.ok(this); } catch { return false; } });
+      ids = this.rng.shuffle(ok.slice()).slice(0, 3).map((b) => b.id);
+      if (room) room.offer = ids;
+    }
+    const options = ids.map((id) => this.reg.boon[id]).filter(Boolean).map((b) => ({ id: b.id, name: b.name, desc: b.desc }));
+    if (!options.length) return false;
+    this.s.pendingChoice = {
+      kind: 'altar', x, y, title: 'A shrine to the dawn',
+      text: 'You kneel. The altar warms under your hands and offers you one gift. Choose, or walk away and come back later.',
+      options,
+    };
+    this.msg('You kneel at the altar. It offers you a gift.', 'magic');
+    this.interrupt = 'choice';
+    return true;
+  }
+
+  // Take option i of the pending choice. Uses no turn. Returns true if taken.
+  choose(i) {
+    const c = this.s.pendingChoice, p = this.player;
+    if (!c || this.s.over || !c.options[i]) return false;
+    if (c.kind === 'altar') {
+      if (p.x !== c.x || p.y !== c.y || tileAt(this.level, c.x, c.y) !== T.ALTAR) { this.s.pendingChoice = null; return false; }
+      const boon = this.reg.boon[c.options[i].id];
+      if (!boon) return false;
+      this.s.pendingChoice = null;
+      this.level.tiles[idx(this.level, c.x, c.y)] = T.ALTAR_USED;
+      this.msg(`You choose ${boon.name.toLowerCase()}.`, 'magic');
+      boon.apply(this);
+      this.fx.push({ t: 'boon', x: c.x, y: c.y });
+      this.emit('boon', boon);
+    }
+    this.afterMove();
+    return true;
+  }
+
+  declineChoice() {
+    if (!this.s.pendingChoice) return false;
+    this.s.pendingChoice = null;
+    this.msg('You rise. The altar will wait.', 'dim');
+    return true;
+  }
+
+  // First sight of a special room: tell the player what they found.
+  noticeRooms() {
+    const lv = this.level, p = this.player;
+    for (const r of lv.specials || []) {
+      if (r.found) continue;
+      const cx = r.x + (r.w >> 1), cy = r.y + (r.h >> 1);
+      const inside = p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h;
+      if (!inside && !this.vis[idx(lv, cx, cy)]) continue;
+      r.found = true;
+      const def = this.reg.room[r.id];
+      if (def?.found) this.msg(def.found, 'story');
+    }
+  }
+
   // ---------- automation: explore, travel, rest ----------
   // Shortest path over tiles the player has seen. Returns [[x,y], ...] excluding the start.
   // Monsters you know about block the path: ones in view, and sleeping ones you
   // have seen (they stay put, so the path doesn't flip-flop as they drop in and
   // out of view). Pass ignoreMonsters to plan straight through them.
+  // Known traps and unused altars are walked around when possible.
   pathTo(isGoal, maxLen = 400, ignoreMonsters = false) {
+    const lv = this.level;
+    const avoid = (t) => t === T.ALTAR || !!trapKind(t);
+    const path = this.findPath(isGoal, ignoreMonsters, avoid);
+    if (path || !lv.tiles.some(avoid)) return path;
+    return this.findPath(isGoal, ignoreMonsters, null);
+  }
+
+  findPath(isGoal, ignoreMonsters, avoid) {
     const lv = this.level, p = this.player;
     const blocked = new Set();
     if (!ignoreMonsters) for (const m of this.s.monsters) if (this.knowsMonster(m)) blocked.add(idx(lv, m.x, m.y));
@@ -1146,6 +1352,7 @@ export class Game {
         const j = idx(lv, nx, ny);
         if (prev[j] >= 0 || !lv.seen[j] || !walkable(lv.tiles[j])) continue;
         if (!ignoreMonsters && blocked.has(j)) continue;
+        if (avoid && avoid(lv.tiles[j])) continue;
         prev[j] = i;
         q.push(j);
       }
@@ -1267,6 +1474,9 @@ export function buildRegistry(base, mods = []) {
     items: base.items.map((d) => ({ ...d })),
     perks: base.perks.map((d) => ({ ...d })),
     kits: (base.kits || []).map((d) => ({ ...d })),
+    rooms: (base.rooms || ROOMS).map((d) => ({ ...d })),
+    themes: (base.themes || THEMES).map((d) => ({ ...d })),
+    boons: (base.boons || BOONS).map((d) => ({ ...d })),
     hooks: {},
     modNames: [],
   };
@@ -1279,6 +1489,9 @@ export function buildRegistry(base, mods = []) {
     addItem: (def) => upsert(reg.items, def),
     addPerk: (def) => upsert(reg.perks, def),
     addKit: (def) => upsert(reg.kits, def),
+    addRoom: (def) => upsert(reg.rooms, def),
+    addTheme: (def) => upsert(reg.themes, def),
+    addBoon: (def) => upsert(reg.boons, def),
     editMonster: (id, changes) => upsert(reg.monsters, { id, ...changes }),
     editItem: (id, changes) => upsert(reg.items, { id, ...changes }),
     removeMonster: (id) => { reg.monsters = reg.monsters.filter((x) => x.id !== id); },
@@ -1290,5 +1503,8 @@ export function buildRegistry(base, mods = []) {
   }
   reg.monster = Object.fromEntries(reg.monsters.map((d) => [d.id, d]));
   reg.item = Object.fromEntries(reg.items.map((d) => [d.id, d]));
+  reg.room = Object.fromEntries(reg.rooms.map((d) => [d.id, d]));
+  reg.theme = Object.fromEntries(reg.themes.map((d) => [d.id, d]));
+  reg.boon = Object.fromEntries(reg.boons.map((d) => [d.id, d]));
   return reg;
 }
