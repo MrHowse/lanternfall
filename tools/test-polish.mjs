@@ -296,5 +296,18 @@ test('revisits cannot crowd a level beyond what it held plus the wanderer cap', 
   assert.ok(now > start, 'some still move in');
 });
 
+test('a magpie saved with gold in the old field still drops it', () => {
+  const g = arena('magpie-oldsave');
+  const p = g.player;
+  const m = g.spawn('magpie', p.x + 3, p.y, {});
+  m.stolen = 16; // how saves before the polish pass kept it
+  const g2 = roundTrip(g);
+  const m2 = g2.s.monsters.find((x) => x.type === 'magpie');
+  assert.equal(m2.stolenGold, 16);
+  assert.equal(m2.stolen, undefined);
+  g2.damage(m2, 999, 'melee', g2.player);
+  assert.equal(g2.itemsAt(m2.x, m2.y).find((it) => it.type === 'gold')?.qty, 16);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

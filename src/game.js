@@ -154,6 +154,10 @@ export class Game {
       this.s = save;
       this.rng = new Rng(save.rngS);
       this.dropUnknown();
+      // Older saves kept a thief's gold in m.stolen (now only Mother Wick's oil).
+      for (const list of [save.monsters, ...Object.values(save.levels || {}).map((k) => k.monsters)]) {
+        for (const m of list || []) if (m.stolen && !m.stolenGold && this.mdef(m).steal?.gold) { m.stolenGold = m.stolen; delete m.stolen; }
+      }
       if (save.depth === 0 && save.level) this.fitShops(save.level);
       this.afterMove();
     }
