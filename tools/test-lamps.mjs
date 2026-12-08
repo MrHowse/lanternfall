@@ -189,8 +189,8 @@ test('a lit lamp lights radius 6 for good and keeps wanderers out of its ring', 
   if (g.walkableAt(m.x, m.y)) { g.shelterFrom(before); assert.ok(!g.s.monsters.includes(m) || !g.lampSheltered(m.x, m.y)); }
 });
 
-test('the Warden is thinner by 6 health for each lamp (never under 102)', () => {
-  for (const [n, hp] of [[0, 180], [1, 174], [5, 150], [12, 108], [13, 102]]) {
+test('the Warden is thinner by 6 health for each lamp (never under 122)', () => {
+  for (const [n, hp] of [[0, 200], [1, 194], [5, 170], [12, 128], [13, 122]]) {
     const g = onDepth(15, 'hall-1', { lamps: Array.from({ length: n }, (_, i) => i + 2) });
     const w = g.warden();
     assert.equal(w.maxHp, hp, `${n} lamps`);
@@ -340,7 +340,7 @@ function hallWith(mem, seed = 'mem-1') {
 test('each adaptation applies', () => {
   // Wanderer: patience, more health.
   let { g, w } = hallWith(['wanderer']);
-  assert.equal(w.maxHp, 180 + WANDERER_HP);
+  assert.equal(w.maxHp, 200 + WANDERER_HP);
   assert.ok(logHas(g, /turns its empty face towards your lantern\. It has learnt patience\./));
   assert.ok(g.describeMonster(w).traits.some((t) => /It remembers: a wanderer/.test(t)));
   // Lamplighter: its moss drain drinks lantern oil too.

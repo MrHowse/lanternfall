@@ -1459,7 +1459,7 @@ A lit lamp (`T.LAMP_LIT`) is permanent:
   post for 3 turns (`RIDE_TURNS`; stepping away lets go), and it will not start
   while anything is hunting you. From any lamp post in town you can ride back
   down to any lamp you have lit, for 10 gold a depth;
-- every one takes 6 from the Hollow Warden's health (180, never under 102); with
+- every one takes 6 from the Hollow Warden's health (200, never under 122); with
   8 lit it can no longer drink the hall's light, and for every 4 a pool of light
   stays round each of the hall's pillars when it does.
 

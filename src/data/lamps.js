@@ -22,9 +22,9 @@ export const LINE_COST = 10;
 export const RIDE_TURNS = 3;
 
 // Starving the Warden: max health = base - per lamp x lamps lit, never under min.
-export const WARDEN_BASE_HP = 180;
+export const WARDEN_BASE_HP = 200;
 export const WARDEN_PER_LAMP = 6;
-export const WARDEN_MIN_HP = 102;
+export const WARDEN_MIN_HP = 122;
 // With this many lamps lit, it cannot drink the hall's light.
 export const STARVE_AT = 8;
 // The hall keeps pools of light round its pillars: +1 radius for each this many lamps.
