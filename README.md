@@ -32,6 +32,12 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
   also hones and tempers), an apothecary (who names your unknowns), a chapel
   that tends wounds, a salvage exchange that buys anything, and your lodging with
   a 24-slot chest. Shops restock a little after every trip down.
+- **A city, not a stack of levels.** The fifteen depths are six districts of the
+  sunken city, always in the same order: the Cellarways, the Chandlers' Ward,
+  Bellwater, the Wickworks, the Glass Nave and Rootward, then the Warden's Hall.
+  Each has its own colours, its own monsters and its own lore, and every depth a
+  street name from your seed ("Lower Brineway"). The Cellarways are a maze of
+  vaulted cellars joined by low arches. A card names the place when you arrive.
 - **Up and down.** Every depth has stairs up (`<`) as well as down. Levels stay as
   you left them, dead monsters and dropped items included, though new things
   move in while you are away. A **scroll of recall** takes you home from any
@@ -43,7 +49,7 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
   good grenades.
 - **Phosphor moss** lights some rooms and caves; gloom shades are visible only
   in its light or right next to you.
-- **Uniques.** Five named monsters, one per depth band from 4 to 14, each with a
+- **Uniques.** Five named monsters, one for each district from the Chandlers' Ward down, each with a
   trick of its own: a goblin chieftain who rallies his warband, a drowned
   bell-ringer whose toll wakes the whole level, a wisp queen who steals your oil
   and runs, a mirror knight who sends wand bolts back, a fungal matron who sheds

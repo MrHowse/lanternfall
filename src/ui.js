@@ -6,6 +6,7 @@ import { Renderer } from './render.js';
 import { TILE, T, walkable } from './tiles.js';
 import { idx, inside, tileAt } from './mapgen.js';
 import { diceRange } from './rng.js';
+import { installDistrictsUi } from './ui-districts.js';
 
 const SAVE_KEY = 'lanternfall.save.v1';
 const META_KEY = 'lanternfall.meta.v1';
@@ -598,12 +599,12 @@ export class UI {
     const [lo, hi] = diceRange(st.dice);
     const pct = (a, b) => Math.max(0, Math.min(100, (a / b) * 100)).toFixed(1);
     const prevNeed = p.level > 1 ? xpNeed(p.level - 1) : 0, need = xpNeed(p.level);
-    const place = g.s.depth === 0 ? TOWN_NAME : `Depth ${g.s.depth} of ${MAX_DEPTH}`;
+    const place = g.s.depth === 0 ? TOWN_NAME : `${g.depthName()} · ${g.s.depth}`;
     $('where').textContent = `${p.name ? p.name + ' · ' : ''}${place} · turn ${g.s.turn} · ${p.gold || 0} gold`;
     const kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit });
     const at = p.attr || {};
     $('vitals').innerHTML = `
-      <div class="who"><h3>${esc(p.name || 'You')}</h3><span>Level ${p.level} · ${g.s.depth === 0 ? TOWN_NAME : `depth ${g.s.depth}`} · <b class="gold">${p.gold || 0} gold</b></span></div>
+      <div class="who"><h3>${esc(p.name || 'You')}</h3><span>Level ${p.level} · ${g.s.depth === 0 ? TOWN_NAME : `${esc(g.depthName())} · ${g.s.depth}`} · <b class="gold">${p.gold || 0} gold</b></span></div>
       ${kin ? `<div class="kin">${esc(kin)}</div>` : ''}
       <div class="bar hp"><i style="width:${pct(p.hp, p.maxHp)}%"></i><b><span>Health</span><span>${Math.max(0, p.hp)} / ${p.maxHp}</span></b></div>
       <div class="bar oil"><i style="width:${pct(p.oil, p.maxOil)}%"></i><b><span>Oil${p.lanternOn ? '' : ' (shuttered)'}</span><span>${Math.ceil(p.oil)} · light ${Math.floor(st.light)}</span></b></div>
@@ -937,7 +938,7 @@ export class UI {
     const perks = Object.entries(g.s.perksTaken).map(([id, n]) => { const k = this.reg.perks.find((x) => x.id === id); return k ? `<li><b>${esc(k.name)}</b>${n > 1 ? ` ×${n}` : ''}: ${esc(k.desc)}</li>` : ''; }).join('');
     this.openModal(`
       <h2>${esc(p.name || 'You')}</h2>
-      <p>${kin ? esc(withArticle(kin)) + ', ' : ''}level ${p.level}, on depth ${g.s.depth}. ${p.hp} of ${p.maxHp} health.</p>
+      <p>${kin ? esc(withArticle(kin)) + ', ' : ''}level ${p.level}, in ${esc(g.placeName())}. ${p.hp} of ${p.maxHp} health.</p>
       <div class="cols">
         <div>
           <table class="attrtab"><tbody>${ATTRS.map((k) => `<tr><td><b>${ATTR_NAMES[k]}</b></td><td class="n big">${at[k] ?? 10}</td><td class="k">${what[k]}</td></tr>`).join('')}</tbody></table>
@@ -1269,7 +1270,7 @@ export class UI {
     const kills = Object.entries(g.s.stats.kills).sort((a, b) => b[1] - a[1]).slice(0, 6)
       .map(([id, n]) => `<tr><td>${esc(this.reg.monster[id]?.name || id)}</td><td class="n">${n}</td></tr>`).join('');
     const who = s.name || 'You', kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit });
-    const title = s.won ? 'The Dawnstone is yours' : `${esc(who)} died on depth ${s.depth}`;
+    const title = s.won ? 'The Dawnstone is yours' : `${esc(who)} died in ${esc(g.depthName(s.depth))}`;
     const line = (kin ? `${esc(who)}, ${esc(withArticle(kin))}. ` : '') + (s.won
       ? `${s.name ? esc(s.name) + ' carried' : 'You carried'} the light out of the dark after ${s.turn} turns.`
       : `Killed by ${esc(s.deathBy && !['poison', 'flames'].includes(s.deathBy) ? withArticle(s.deathBy) : s.deathBy || 'the dark')} after ${s.turn} turns.`);
@@ -1281,7 +1282,7 @@ export class UI {
       <p>${line}</p>
       <div class="cols">
         <table><tbody>
-          <tr><td>Deepest depth</td><td class="n">${s.deepest} of ${MAX_DEPTH}</td></tr>
+          <tr><td>Deepest depth</td><td class="n">${esc(s.deepestName || '')} · ${s.deepest} of ${MAX_DEPTH}</td></tr>
           <tr><td>Character level</td><td class="n">${s.level}</td></tr>
           <tr><td>Monsters slain</td><td class="n">${s.kills}</td></tr>
           <tr><td>Gold found</td><td class="n">${s.gold}</td></tr>
@@ -1394,3 +1395,6 @@ export class UI {
     if (btns) btns.before(el); else $('sheet').appendChild(el);
   }
 }
+
+// District arrival cards (src/ui-districts.js).
+installDistrictsUi(UI);

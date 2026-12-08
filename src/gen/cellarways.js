@@ -110,6 +110,7 @@ export function cellarways(rng, depth, ctx) {
     else if (x > block.x1) { ay = rng.int(k.y, k.y + k.h - 1); ax = block.x1; ox = ax + 1; oy = ay; }
     else if (y + h < y0) { ax = rng.int(k.x, k.x + k.w - 1); ay = y0; oy = y0 - 1; ox = ax; }
     else { ax = rng.int(k.x, k.x + k.w - 1); ay = block.y1; oy = ay + 1; ox = ax; }
+    if (arches.some((q) => Math.abs(q.x - ax) <= 1 && Math.abs(q.y - ay) <= 1)) continue;
     for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) put(xx, yy, T.FLOOR);
     // Along the block's side first (outside it), then straight in.
     const sideways = x + w < x0 || x > block.x1;
