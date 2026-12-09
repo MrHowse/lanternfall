@@ -4,12 +4,18 @@
 // you towards another entry (the sheet shows the hint of your latest find).
 // The engine side is src/lore.js; game.discover(id) finds one.
 //
-// Many of these are found through systems that arrive later; they call
-// discover?.(id) when the moment comes. A mod adds its own entries with
-// api.addLore({ id, name, text, hint }) (see MODDING.md, "The Lore of Ruin").
+// Some entries belong to systems that are not built yet. Those carry
+// `later: [words]` and the Lore tab shows them as "still to come": named, not
+// counted, and impossible to find (discover() refuses them). The words are what
+// player text must not mention until then (tools/test-hints.mjs, tools/test-lore.mjs).
+// When a system arrives, its pack registers the entry with api.addLore({ id })
+// (or a whole entry): that replaces the placeholder, drops `later`, and the
+// entry goes live. A mod adds its own entries with api.addLore({ id, name, text,
+// hint }) (see MODDING.md, "The Lore of Ruin").
 
 // Milestones: this many entries found unlocks the Sapper calling (see
-// src/data/callings.js, unlock.stat 'lore'), and this many earns a title.
+// src/data/callings.js, unlock.stat 'lore'), and this many earns a title. Both
+// must stay reachable with the live entries alone (tools/test-lore.mjs checks).
 export const LORE_SAPPER = 8;
 export const LORE_TITLE = 16;
 export const LORE_TITLE_TEXT = 'Student of Ruin';
@@ -25,7 +31,7 @@ export const LORE = [
     hint: 'In the dark, a tap on the lantern tells you more than your eyes do.' },
   { id: 'knock', name: 'The knock', text: 'Rap on the lantern and the echo draws the walls for you, tells you how big the things out there are, and rings hollow on umbral ground.',
     hint: 'Some bridges are only there while nobody is looking at them.' },
-  { id: 'echo', name: 'Echoes', text: 'The city replays its last night in pale light, and the dead still point at what they hid.',
+  { id: 'echo', later: ['echoes'], name: 'Echoes', text: 'The city replays its last night in pale light, and the dead still point at what they hid.',
     hint: 'Some bridges are only there while nobody is looking at them.' },
   { id: 'unweave', name: 'Unweaving', text: 'Your light unmakes what the dark built: shine on an umbral stair and it simply stops.',
     hint: 'A chasm is a way down too, if you are not fussy about the landing.' },
@@ -42,37 +48,40 @@ export const LORE = [
   { id: 'shy-wait', name: 'At the edge of the light', text: 'Shy stalkers will not cross into your light. They wait just beyond it, and they are patient.',
     hint: 'A soot magpie likes anything that shines, and your lantern shines.' },
   { id: 'magpie-lantern', name: 'The magpie’s prize', text: 'Leave a lantern lying about and a soot magpie will have it, and will not give it back politely.',
-    hint: 'Fire and spilt oil have a long history together.' },
-  { id: 'ignition', name: 'Ignition', text: 'Fire meets oil, and oil remembers what it was for.',
+    hint: 'The city’s lamps are dead, not gone. They still remember oil.' },
+  { id: 'ignition', later: ['ignition'], name: 'Ignition', text: 'Fire meets oil, and oil remembers what it was for.',
     hint: 'What happens when lightning finds standing water?' },
-  { id: 'conduction', name: 'Conduction', text: 'Lightning loves standing water, and everyone standing in it.',
+  { id: 'conduction', later: ['conduction', 'lightning'], name: 'Conduction', text: 'Lightning loves standing water, and everyone standing in it.',
     hint: 'A creature shoved hard into a wall learns about walls.' },
-  { id: 'slammed', name: 'Slammed', text: 'Shove something into a wall and the wall wins.',
+  { id: 'slammed', later: ['slammed'], name: 'Slammed', text: 'Shove something into a wall and the wall wins.',
     hint: 'Two monsters shoved into each other get to know each other.' },
-  { id: 'collided', name: 'Collided', text: 'Shove one monster into another and they both find out what the other weighs.',
+  { id: 'collided', later: ['collided'], name: 'Collided', text: 'Shove one monster into another and they both find out what the other weighs.',
     hint: 'A chasm takes whatever you push into it.' },
-  { id: 'dropped', name: 'Dropped', text: 'Push something into a chasm and it stops being your problem.',
+  { id: 'dropped', later: ['push it into a chasm', 'shove it into a chasm', 'pushed into a chasm'], name: 'Dropped', text: 'Push something into a chasm and it stops being your problem.',
     hint: 'A lamplighter’s pole has a hook on the end for a reason.' },
-  { id: 'hooked', name: 'Hooked', text: 'A lamphook reaches past the end of your arm, and what it catches comes with it.',
+  { id: 'hooked', later: ['hooked'], name: 'Hooked', text: 'A lamphook reaches past the end of your arm, and what it catches comes with it.',
     hint: 'Oil does not have to stay in the lantern.' },
-  { id: 'spill', name: 'Spilt oil', text: 'Oil on the floor is slippery and patient: it waits for a spark.',
+  { id: 'spill', later: ['spill', 'spilt'], name: 'Spilt oil', text: 'Oil on the floor is slippery and patient: it waits for a spark.',
     hint: 'Burning things make smoke, and smoke makes everyone a little blind.' },
-  { id: 'smoke', name: 'Smoke', text: 'Smoke hides you from the light and the light from you. It hides the monsters too.',
+  { id: 'smoke', later: ['smoke'], name: 'Smoke', text: 'Smoke hides you from the light and the light from you. It hides the monsters too.',
     hint: 'The city’s lamps are dead, not gone. They still remember oil.' },
   { id: 'lamp-lit', name: 'Lamplit', text: 'A dead city lamp burns again if you give it some of your oil, and the dark keeps back from it.',
     hint: 'Whatever waits at the bottom is fed by the dark. Light enough lamps and it goes hungry.' },
   { id: 'warden-starved', name: 'A hungry Warden', text: 'Every lamp you relit on the way down left the Warden a little weaker.',
-    hint: 'The inkdark creeps towards you, but it does not like being looked at hard.' },
-  { id: 'ink-burnt', name: 'Inkburn', text: 'Creeping inkdark burns away under a bright enough light.',
+    hint: 'A blow out of the dark lands harder than one in the light.' },
+  { id: 'ink-burnt', later: ['ink', 'inkdark', 'inkburn'], name: 'Inkburn', text: 'Creeping inkdark burns away under a bright enough light.',
     hint: 'Your lantern can give everything it has in one breath.' },
-  { id: 'flash', name: 'Flash', text: 'Throw the shutter wide all at once and everything looking at you is dazzled.',
+  { id: 'flash', later: ['flash'], name: 'Flash', text: 'Throw the shutter wide all at once and everything looking at you is dazzled.',
     hint: 'Narrow the flame enough and light goes in a straight line.' },
-  { id: 'lance', name: 'Lance', text: 'Pinch the flame down to one beam and it cuts.',
+  { id: 'lance', later: ['lance'], name: 'Lance', text: 'Pinch the flame down to one beam and it cuts.',
     hint: 'The canals of Bellwater rise and fall, and so does what they carry.' },
   { id: 'swimming', name: 'Swimming', text: 'You can swim the canals, slowly, lantern held up and shuttered. Most things hunting you cannot follow.',
-    hint: 'The canals of Bellwater rise and fall, and so does what they carry.' },
-  { id: 'tide', name: 'The tide', text: 'Bellwater’s canals keep a clock of their own. Learn it and the bridges are yours.',
+    hint: 'Something you hurt will remember it, and not only about you.' },
+  { id: 'tide', later: ['tide'], name: 'The tide', text: 'Bellwater’s canals keep a clock of their own. Learn it and the bridges are yours.',
     hint: 'Not everyone left down there wants you dead. Try the dark, and talk.' },
-  { id: 'parley', name: 'Parley', text: 'The people who never left will talk to you, but only with your shutter down.',
+  { id: 'parley', later: ['parley'], name: 'Parley', text: 'The people who never left will talk to you, but only with your shutter down.',
     hint: 'A blow from the dark lands harder than one in the light.' },
 ];
+
+// Is this entry one you can find today? (Not one still to come.)
+export const loreLive = (e) => !!e && !e.later;

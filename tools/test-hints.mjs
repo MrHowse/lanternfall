@@ -184,7 +184,12 @@ test('six help tabs, each short, in the game’s spelling', () => {
 
 test('no American spellings, and nothing from systems that do not exist yet', () => {
   const banned = /\b(color|colors|colored|armor|armored|gray|grey-?ish|center|centered|favorite|honor|theater)\b/i;
-  const later = /\b(flash|lance|spill|lightview|ink|inkdark|remnants?|echoes|codex)\b/i;
+  // Systems not built yet: a few with no Lore entry, plus the words of every Lore
+  // of Ruin entry still to come (src/data/lore.js, `later`). When a system arrives
+  // and registers its entry live, its words drop out of this list by themselves.
+  const comingWords = run('banned').loreLaterList().flatMap((e) => e.later);
+  assert.ok(comingWords.includes('flash') && comingWords.includes('spill'), 'the Lore still-to-come words are read');
+  const later = new RegExp(`\\b(${['lightview', 'remnants?', 'codex', ...comingWords].join('|')})\\b`, 'i');
   for (const text of playerTexts()) {
     assert.ok(!banned.test(text), `American spelling in: ${text.slice(0, 80)}`);
     assert.ok(!later.test(text), `mentions a later system: ${text.slice(0, 80)}`);

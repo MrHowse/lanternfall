@@ -5,7 +5,20 @@
 // writes a line in the log. The reducer below stores chron.lore[id] = night
 // when the run is folded into the Chronicle.
 import { registerChronicleReducer } from './chronicle.js';
-import { LORE, LORE_TITLE, LORE_TITLE_TEXT } from './data/lore.js';
+import { LORE, LORE_TITLE, LORE_TITLE_TEXT, loreLive } from './data/lore.js';
+
+// The 'lore' filter behind api.addLore(entry). An entry with an id already in the
+// list replaces it, on top of what was there: so a system that arrives registers
+// a "still to come" entry with just api.addLore({ id: 'spill' }) and it goes live
+// with its base name, text and hint (a `later` it does not repeat is dropped).
+export function addLoreFilter(entry) {
+  return (g, list) => {
+    const old = list.find((e) => e.id === entry.id);
+    const next = old ? { ...old, ...entry, later: entry.later } : entry;
+    if (!next.later) delete next.later;
+    return [...list.filter((e) => e.id !== entry.id), next];
+  };
+}
 
 export const loreMethods = {
   // Every entry: the base list plus whatever packs and mods add through the 'lore' filter.
@@ -17,6 +30,10 @@ export const loreMethods = {
     return this._loreList;
   },
   loreEntry(id) { return this.loreList().find((e) => e.id === id) || null; },
+  // The entries you can find today, and the ones still to come (their systems
+  // are not built yet: shown, never counted, never found).
+  loreLiveList() { return this.loreList().filter(loreLive); },
+  loreLaterList() { return this.loreList().filter((e) => !loreLive(e)); },
   // Has this entry been found, in an earlier descent or this one?
   loreKnown(id) { return this.s?.chron?.lore?.[id] != null || this.s?.loreFound?.[id] != null; },
   // How many entries you know (earlier descents plus this one).
@@ -31,7 +48,7 @@ export const loreMethods = {
     const s = this.s, p = this.player;
     if (!s || !p) return false;
     const e = this.loreEntry(id);
-    if (!e || this.loreKnown(id)) return false;
+    if (!e || !loreLive(e) || this.loreKnown(id)) return false; // still to come: nothing to find yet
     (s.loreFound ||= {})[id] = s.turn;
     this.chronEvent?.({ t: 'lore', id, name: e.name });
     this.callout?.(p.x, p.y, `NEW: ${e.name}`, '#ffe9a8', 1);

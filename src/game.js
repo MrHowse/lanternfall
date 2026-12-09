@@ -21,7 +21,7 @@ import PACKS from './packs/index.js';
 import { districtMethods } from './districts.js';
 import { photicMethods } from './photic.js';
 import { tellMethods } from './tells.js';
-import { loreMethods } from './lore.js';
+import { loreMethods, addLoreFilter } from './lore.js';
 
 export const MAX_DEPTH = 15;
 // 2: characters (attributes, ancestry, calling). 3: the town, kept levels, spendable gold.
@@ -1980,7 +1980,8 @@ export function buildRegistry(base, mods = []) {
     addGenerator: (id, fn) => { reg.generators[id] = fn; },
     addLandmark: (def) => upsert(reg.landmarks ||= [], def), // w3-landmarks: a hand-drawn set piece (src/data/landmarks.js)
     // A Lore of Ruin entry { id, name, text, hint } (src/lore.js), for any pack or mod.
-    addLore: (entry) => { (reg.filters.lore ||= []).push((g, list) => [...list.filter((e) => e.id !== entry.id), entry]); },
+    // Registering an id the base list has (one "still to come") makes it live: see addLoreFilter.
+    addLore: (entry) => { (reg.filters.lore ||= []).push(addLoreFilter(entry)); },
     T, TILE,
   };
   for (const pack of PACKS) {

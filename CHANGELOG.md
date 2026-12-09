@@ -19,6 +19,11 @@ What changed, newest first, written for players. Each entry ends with a short
   the last 20 nights and all time, and says so if the last 20 win more than 12%. The
   records table names the street of your deepest depth instead of hiding it in a
   tooltip.
+- **The Lore of Ruin owns up.** The fourteen entries for things the city has not
+  built yet no longer sit as `???` chips that never turn over. They are listed by
+  name under *Still to come*, and the count, the Sapper and *Student of Ruin* reckon
+  only with the 21 entries you can find today. Two hints that pointed at them now
+  point at entries you can find.
 
 ### For modders
 
@@ -29,6 +34,8 @@ What changed, newest first, written for players. Each entry ends with a short
   loads before every step and compares the whole game.
 - `descentRates(records, totals)` in `src/chronicle.js` gives the title screen's wins
   by calling (`DESCENTS_LAST`, `DESCENTS_WARN`).
+- A Lore of Ruin entry with `later: [words]` is still to come. A pack makes it live
+  with `api.addLore({ id })`, which now lays an entry over one with the same id.
 
 ## Wave 3: relight the city, draw it in ASCII (December 2026)
 

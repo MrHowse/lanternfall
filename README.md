@@ -122,7 +122,8 @@ Hurt one monster with another and they fight it out.
 the drake draws breath, and the tiles about to be hit are hatched on the floor.
 Step out. Hit a monster hard while it winds up and it staggers. What you learn
 like this goes into the **Lore of Ruin** (`c`, then `→`), kept from night to
-night; learn eight things and the Sapper calling remembers you.
+night; learn eight things and the Sapper calling remembers you. Entries for things
+the city has not built yet are listed as *still to come*: named, never counted.
 
 **Umbral ground.** From the Chandlers' Ward down, some bridges, arches and stairs
 exist only in the dark. Shutter the lantern and knock on it (`q`): the echo maps

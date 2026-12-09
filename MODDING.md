@@ -1366,6 +1366,24 @@ your latest find. Eight entries unlock the **Sapper** calling; sixteen earn the
 title *Student of Ruin*. The count is the `lore` total for unlocks:
 `unlock: { stat: 'lore', n: 8, text: '...' }`.
 
+**Still to come.** An entry with `later: [words]` belongs to a system that is not
+built yet (fourteen of the base list today: echoes, ignition, conduction,
+slammed, collided, dropped, hooked, spilt oil, smoke, inkburn, flash, lance, the
+tide and parley). The tab lists them by name under *Still to come*, they never
+count towards the total or a milestone, and `discover()` refuses them. `later`
+holds the words player text must not use until then: `tools/test-hints.mjs` and
+`tools/test-lore.mjs` build their banned-word lists from it. When the system
+arrives, its pack makes the entry live by registering its id:
+
+```js
+api.addLore({ id: 'spill' });  // live, with its base name, text and hint
+api.addLore({ id: 'flash', text: 'New words.' });  // live, with new text
+```
+
+`api.addLore` lays an entry over one with the same id and drops a `later` you do
+not repeat. `game.loreLiveList()` and `game.loreLaterList()` split the list;
+`loreLive(entry)` in `src/data/lore.js` tests one entry.
+
 An entry is `{ id, name, text, hint }`: `text` is one sentence, `hint` points at
 another entry. The base list is `LORE` in `src/data/lore.js`. Any code finds one
 with `game.discover(id)`: the first time ever, it records a `{ t: 'lore', id,
