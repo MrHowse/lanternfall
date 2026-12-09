@@ -60,6 +60,10 @@ one-page summary. Exploring too slow, or too quick? *Sound and motion* has an
 
 ## A tour of the systems
 
+<!-- This section replaces the old 'What makes it tick' list. A new feature
+     gets a short bold-titled paragraph here, placed where a player first meets
+     it, not a bullet at the end. -->
+
 In the order you meet them.
 
 **Making a delver.** Pick a name, an ancestry (Wickfolk, Mirefolk, Gloamling,

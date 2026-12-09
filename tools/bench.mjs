@@ -19,7 +19,7 @@
 //   stats    stats(), the player's numbers (called very often)
 //   path     the engine's path searches (findPath)
 //   bot      the bot thinking, outside the engine calls above
-// The browser has its own meter: Ctrl+Shift+P shows frame and turn times (src/ui-perf.js).
+// The browser has its own meter: Ctrl+Shift+P shows frame and turn times (src/ui-pace.js).
 import { performance } from 'node:perf_hooks';
 import { Game } from '../src/game.js';
 import { makeRegistry, botBuild, Bot } from './sim.mjs';

@@ -4,7 +4,7 @@
 //   - nothing throws
 //   - no NaN (or Infinity) in the player's numbers or stats()
 //   - no monster stands inside a wall, no item lies inside rock
-// and, at five points per run, that saving and loading changes nothing: the
+// and, at five points per run (one in each fifth of the run), that saving and loading changes nothing: the
 // game is saved, played on 50 bot steps, then the save is loaded and the same
 // 50 steps are played again; both must agree turn by turn (turn, place, health,
 // oil, the monsters and the random number generator).
@@ -18,7 +18,7 @@ import { makeRegistry, botBuild, Bot } from './sim.mjs';
 
 const RUNS = Number(process.argv[2] || 30);
 const FROM = Number(process.argv[3] || 0); // first run's number (to re-run one: node tools/test-smoke.mjs 1 32)
-const STEPS = 80; // bot steps per run, not counting the replays
+const STEPS = 260; // bot steps per run, not counting the replays
 const CHECKS = 5; // save/load checks per run
 const REPLAY = 50; // bot steps compared after each save/load
 const t0 = Date.now();
@@ -60,12 +60,25 @@ function placesOk(g, where) {
 function step(g, bot, where) {
   if (g.s.over) return false;
   bot.step();
+  // A level-one delver dropped deep dies in a few turns, and a dead run checks
+  // nothing. So the smoke test keeps them going: back to full health whenever
+  // they fall below a third (on both sides of a save, so the replays agree).
+  if (!g.s.over && g.player.hp > 0 && g.player.hp < g.player.maxHp / 3) g.player.hp = g.player.maxHp;
   numbersOk(g, where);
   placesOk(g, where);
   return !g.s.over;
 }
 
-let checks = 0, turns = 0;
+// Distinct save points: CHECKS slices of the first STEPS steps, one jittered
+// point in each (checked just below: always CHECKS of them, all distinct).
+function savePoints(seed, steps = STEPS, n = CHECKS) {
+  const pick = new Rng(hashSeed(`smoke-points:${seed}`));
+  const slice = Math.floor((steps - 10) / n);
+  return new Set(Array.from({ length: n }, (_, i) => 5 + i * slice + pick.int(0, slice - 1)));
+}
+for (const s of ['smoke-0', 'smoke-7', 'x']) assert.equal(savePoints(s).size, CHECKS, `save points for ${s} collide`);
+
+let checks = 0, turns = 0, short = 0;
 const failures = [];
 for (let r = FROM; r < FROM + RUNS; r++) {
   const seed = `smoke-${r}`;
@@ -77,9 +90,10 @@ for (let r = FROM; r < FROM + RUNS; r++) {
     g.newRun(seed, botBuild(reg, seed, { calling }));
     if (depth > 0) { g.enterLevel(depth); g.player.hp = g.player.maxHp = Math.max(g.player.maxHp, 25 + depth * 6); }
     let bot = new Bot(g);
-    // The five save points, from the seed (not from the game's own generator).
-    const pick = new Rng(hashSeed(`smoke-points:${seed}`));
-    const points = new Set(Array.from({ length: CHECKS }, () => pick.int(5, STEPS - 5)));
+    const before = checks;
+    // The five save points, from the seed (not from the game's own generator):
+    // one in each equal slice of the run, jittered, so they never collide.
+    const points = savePoints(seed);
     for (let k = 0; k < STEPS; k++) {
       if (points.has(k) && !g.s.over && !g.s.pendingPerks && !g.s.pendingChoice) {
         const save = JSON.stringify(g);
@@ -101,13 +115,18 @@ for (let r = FROM; r < FROM + RUNS; r++) {
       if (!step(g, bot, where(k))) break;
     }
     turns += g.s.turn;
+    if (checks - before < CHECKS) { short++; if (process.env.SMOKE_WHY) console.log(seed, checks - before, g.s.over ? `over: ${g.s.won ? "won" : g.s.deathBy}` : "pending", "turn", g.s.turn); }
   } catch (e) {
     failures.push(`${e.message.split('\n').slice(0, 3).join(' / ')}${e.code === 'ERR_ASSERTION' ? '' : ' | ' + e.stack.split('\n').slice(1, 3).join(' | ')}`);
   }
 }
 const secs = (Date.now() - t0) / 1000;
+// Coverage floor: if most runs stop reaching their save points, the test is
+// quietly checking less, and that should fail rather than pass.
+const FLOOR = Math.floor(0.85 * RUNS * CHECKS);
+if (!failures.length && RUNS >= 10 && checks < FLOOR) failures.push(`only ${checks} save/load checks ran (want at least ${FLOOR} of ${RUNS * CHECKS}); ${short} runs ended early`);
 if (failures.length) {
   console.log(`test-smoke: ${failures.length} of ${RUNS} runs failed`);
   for (const f of failures) console.log('  ' + f);
   process.exitCode = 1;
-} else console.log(`test-smoke: ${RUNS} runs over ${callings.length} callings, ${checks} save/load checks, ${turns} turns, all clean (${secs.toFixed(1)}s)`);
+} else console.log(`test-smoke: ${RUNS} runs over ${callings.length} callings, ${checks} save/load checks, ${turns} turns, all clean (${secs.toFixed(1)}s; ${short} runs ended before their last save point)`);

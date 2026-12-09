@@ -777,8 +777,10 @@ export function playRun(reg, seed, opts = {}) {
     hp: g.player.hp, maxHp: g.player.maxHp,
     summary: sum, chronOut: g.s.chronOut || [], memories: (g.s.memories || []).map((m) => m.id),
     // w5-polish: where it ended, and whether the lantern was dry when it did.
-    district: g.level?.district || districtOf(g.s.depth)?.id || null, oilAtEnd: Math.round(g.player.oil),
-    lampsLit: g.s.stats.lampsLit ?? null,
+    // oilAtEnd is the raw value: a lantern with 0.4 left was still burning.
+    // lampsLit asks w3-lamps' game.lampsLit() (cross-chunk call: null without it).
+    district: g.level?.district || districtOf(g.s.depth)?.id || null, oilAtEnd: g.player.oil,
+    lampsLit: g.lampsLit?.() ?? null,
   };
 }
 
@@ -979,7 +981,7 @@ if (isMain) {
     console.log(`Chronicle after ${chron.night} nights: line ${chron.line.length}, gutters ${chron.gutters.length}, freed lines ${chron.flags.freedLines || 0}`);
   }
   if (flag('--json')) { // --- w5-polish ---
-    const runsOut = results.map((r) => ({ seed: r.seed, calling: r.calling, ancestry: r.ancestry, won: !!r.won, depth: r.depth, deepest: r.summary?.deepest, district: r.district, turn: r.turn, level: r.level, deathBy: r.deathBy || null, oilAtEnd: r.oilAtEnd, lampsLit: r.lampsLit, stuck: r.stuck ? `${r.stuck.kind}: ${r.stuck.reason}` : null, error: r.error ? String(r.error.message) : null }));
+    const runsOut = results.map((r) => ({ seed: r.seed, calling: r.calling, ancestry: r.ancestry, won: !!r.won, depth: r.depth, deepest: r.summary?.deepest, district: r.district, turn: r.turn, level: r.level, deathBy: r.deathBy || null, oilAtEnd: Math.round(r.oilAtEnd * 10) / 10, lampsLit: r.lampsLit, stuck: r.stuck ? `${r.stuck.kind}: ${r.stuck.reason}` : null, error: r.error ? String(r.error.message) : null }));
     console.log(JSON.stringify({ args: args.filter((a) => a !== '--json'), tuned, seconds: (Date.now() - t0) / 1000, headline: headline(results), runs: runsOut }, null, 1));
   } else {
     console.log(report(results));

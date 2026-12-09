@@ -20,6 +20,13 @@ export const WHATS_NEW_SHOWN = 8;
 const has = (name) => typeof Game.prototype[name] === 'function';
 const hasLike = (re) => Object.getOwnPropertyNames(Game.prototype).some((k) => re.test(k));
 
+// The Dawn Road line shows once the engine has a method whose name matches
+// this. W5-A builds that road in parallel, so its method names aren't known
+// here; any Game method with 'dawn' in its name counts. INTEGRATOR: after
+// merging W5-A, narrow this to its real entry point (test-tools checks the
+// line appears when such a method exists).
+export const DAWN_METHOD = /dawn/i;
+
 export const WHATS_NEW = [
   { id: 'dial', title: 'Your lantern is a dial.', text: 'Shuttered, Wick, Open, Blaze (<kbd>[</kbd> <kbd>]</kbd>). Brighter shows you more, and shows you to more. Set it down (<kbd>d</kbd>) and it turns into bait.' },
   { id: 'umbral', title: 'Some of the city only exists in the dark.', text: 'Shutter the lantern, knock on it (<kbd>q</kbd>) to hear the shape of things, and cross bridges your own light would unmake.', needs: () => T.UMBRAL_BRIDGE != null },
@@ -28,7 +35,7 @@ export const WHATS_NEW = [
   { id: 'chronicle', title: 'The city remembers you.', text: 'Every descent is a night (<kbd>;</kbd>). Your flame is lit from the last delver to fall and remembers how they went, and their lantern burns on where they dropped it.' },
   { id: 'lamps', title: 'Dead lamps can be lit again.', text: 'Spend your oil on the city’s old lamps. A lit one is somewhere to rest, and every one you light leaves the Warden a little weaker.', needs: () => T.LAMP_DEAD != null },
   { id: 'fire', title: 'Oil burns.', text: 'Spill it, light it, and stand well back. So does most of the Chandlers’ Ward.', needs: () => T.BARREL != null || has('spillOil') },
-  { id: 'dawn', title: 'Carry it home.', text: 'Lift the Dawnstone and you can take the long way back, up the road you lit. Optional. Not short.', needs: () => hasLike(/dawnRoad|roadHome/i) },
+  { id: 'dawn', title: 'Carry it home.', text: 'Lift the Dawnstone and you can take the long way back, up the road you lit. Optional. Not short.', needs: () => hasLike(DAWN_METHOD) },
   // Taken when one of the above isn't in this build.
   { id: 'photic', title: 'Monsters have opinions about your light.', text: 'Moths circle it, shy things wait outside it, light-eaters drink it, and blind hounds could not care less.', needs: () => has('photicAct') },
   { id: 'water', title: 'Bellwater has flooded.', text: 'Swim the canals, slowly and shuttered; most things hunting you can’t follow. The Glass Nave lets you look, not pass.', needs: () => has('inCanal') },

@@ -8,9 +8,9 @@ import { TUNING, FIXED, applyTune } from '../src/data/tuning.js';
 import { DIAL, NOISE } from '../src/lantern.js';
 import { TELLS } from '../src/data/tells.js';
 import { WATER } from '../src/waterways.js';
-import { makeRegistry, botBuild, wilson, quantile, headline, compareResults, districtOf } from './sim.mjs';
+import { makeRegistry, botBuild, playRun, wilson, quantile, headline, compareResults, districtOf } from './sim.mjs';
 import { paceDelay, PACE } from '../src/ui-pace.js';
-import { whatsNewLines, shouldShowWhatsNew, WHATS_NEW, WHATS_NEW_ID, WHATS_NEW_SHOWN } from '../src/ui-whatsnew.js';
+import { whatsNewLines, shouldShowWhatsNew, WHATS_NEW, WHATS_NEW_ID, WHATS_NEW_SHOWN, DAWN_METHOD } from '../src/ui-whatsnew.js';
 
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error(`FAIL ${name}\n`, e); process.exitCode = 1; } };
@@ -107,6 +107,33 @@ test('What\'s new: eight lines, skipping systems this build lacks, once per id, 
   assert.equal(shouldShowWhatsNew({}, 3), true);
   assert.equal(shouldShowWhatsNew({ build: { calling: 'wanderer' } }, 0), true);
   assert.equal(shouldShowWhatsNew({ whatsNew: WHATS_NEW_ID }, 9), false);
+});
+test('What\'s new: the Dawn Road line shows once the engine has a dawn method, whatever W5-A calls it', () => {
+  const real = Object.getOwnPropertyNames(Game.prototype).filter((k) => DAWN_METHOD.test(k));
+  if (!real.length) assert.ok(!whatsNewLines().some((b) => b.id === 'dawn'), 'no dawn method, no dawn line');
+  for (const name of ['carryDawnHome', 'dawnstoneRun', 'startDawnRoad']) {
+    const had = Object.prototype.hasOwnProperty.call(Game.prototype, name);
+    if (!had) Game.prototype[name] = function () {};
+    try {
+      const lines = whatsNewLines();
+      assert.equal(lines.length, WHATS_NEW_SHOWN);
+      assert.ok(lines.some((b) => b.id === 'dawn'), `${name} should bring in the Dawn Road line`);
+    } finally { if (!had) delete Game.prototype[name]; }
+  }
+});
+test('sim: oil-starved means the lantern was really dry, and lamps come from game.lampsLit()', () => {
+  const H = headline([fake({ oilAtEnd: 0.4 }), fake({ seed: 't', oilAtEnd: 0 }), fake({ seed: 'u', lampsLit: 3 }), fake({ seed: 'v', lampsLit: 1 })]);
+  assert.equal(H.oilStarved, 1, '0.4 oil left is not dry');
+  assert.equal(H.lampsPerRun, 2);
+  const reg = makeRegistry(true);
+  const had = Object.prototype.hasOwnProperty.call(Game.prototype, 'lampsLit');
+  if (!had) Game.prototype.lampsLit = function () { return 7; };
+  try {
+    const r = playRun(reg, 'lamps-1', { maxTurns: 30 });
+    if (!had) assert.equal(r.lampsLit, 7);
+    else assert.equal(typeof r.lampsLit, 'number');
+    assert.equal(typeof r.oilAtEnd, 'number');
+  } finally { if (!had) delete Game.prototype.lampsLit; }
 });
 
 // ---------- the performance changes change nothing ----------

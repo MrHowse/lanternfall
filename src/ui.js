@@ -520,7 +520,7 @@ export class UI {
     // Shift moves the aim five tiles at a time.
     if (dir) { const k = e.shiftKey ? 5 : 1; this.setTarget(t.x + dir[0] * k, t.y + dir[1] * k); return; }
     // Any other command key: help, sound, zoom and the character sheet keep the
-    // aim; anything else puts it away and does that instead (see command()).
+    // aim; anything else only puts the aim away (no turn spent, press it again).
     if (e.altKey || e.repeat && !['+', '=', '-'].includes(e.key)) return;
     const act = KEYMAP[e.key];
     // Keys that would act (wait, explore, pick up...) only put the aim away; looking keys keep it.
