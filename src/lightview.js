@@ -87,7 +87,9 @@ export function sourceAt(g, x, y) {
 }
 
 // Everything the overlay draws, for the current level:
-//   cells   a copy of lightMap(): 0 dark, 1 ambient, 2 lit (the renderer shades only tiles in view)
+//   cells   a copy of lightMap(): 0 dark, 1 ambient, 2 lit, for the tiles in view (g.vis)
+//   memory  for tiles seen before but not in view: 1 where lasting light lies (lv.lit), else 0.
+//           Never the live map there, so Lightview shows no light you could not see.
 //   ring    { x, y, r, lines, hidden }: your notice ring and why it is that wide
 //   bait    { x, y, r } the ring round your set-down lantern, if it burns on this level:
 //           a monster that has not seen you comes to look at it from this far
@@ -97,6 +99,7 @@ export function lightview(g) {
   const lv = g?.level, p = g?.player;
   if (!lv || !p) return null;
   const cells = Uint8Array.from(g.lightMap());
+  const memory = Uint8Array.from(lv.lit, (v) => (v ? 1 : 0));
   const rule = noticeRule(g);
   const set = g.setLanternHere?.();
   const bait = set && set.burning ? { x: set.x, y: set.y, r: DIAL[set.dial].notice } : null;
@@ -109,7 +112,7 @@ export function lightview(g) {
     if (!TILE[lv.tiles[i]]?.umbral) continue;
     umbral.push({ x, y, holds: !g.umbralLitAt(x, y, p) });
   }
-  return { cells, ring: { x: p.x, y: p.y, ...rule }, bait, lamp, umbral };
+  return { cells, memory, ring: { x: p.x, y: p.y, ...rule }, bait, lamp, umbral };
 }
 
 // The legend's rules, for the panel beside the map: [{ title, text }].
@@ -128,11 +131,13 @@ export function explainTile(g, x, y) {
   const lv = g?.level, p = g?.player;
   if (!lv || !p || !inside(lv, x, y)) return [];
   const i = idx(lv, x, y);
-  if (!g.vis?.[i]) return ['Out of sight: Lightview shows only what you can see now.'];
   const lines = [];
   const level = g.lightMap()[i];
   const t = TILE[lv.tiles[i]];
-  if (level === LIGHT_LIT) {
+  if (!g.vis?.[i]) {
+    // Remembered, not in sight: only what you saw (lasting light), never a light you can't see now.
+    lines.push(lv.lit[i] ? 'Remembered (faint 1): lasting light lay here when you saw it.' : 'Remembered (faint 0): out of sight, and dark when you saw it.');
+  } else if (level === LIGHT_LIT) {
     const q = sourceAt(g, x, y);
     lines.push(`Lit (2): ${q ? `${sourceName(q.kind)} reaches it (radius ${q.r})` : 'a light reaches it'}.${lv.lit[i] ? ' Lasting light lies under it too.' : ''}`);
   } else if (level === LIGHT_AMBIENT) {
@@ -141,7 +146,7 @@ export function explainTile(g, x, y) {
     lines.push(g.inGloam?.(x, y) ? 'Dark (0): a shard’s dark drinks the light here.' : 'Dark (0): no light reaches it.');
   }
   if (x === p.x && y === p.y) return lines.concat(noticeRule(g).lines);
-  if (t?.umbral && (!g.hollowKnown || g.hollowKnown(i))) {
+  if (t?.umbral && g.vis?.[i] && (!g.hollowKnown || g.hollowKnown(i))) {
     lines.push(g.umbralLitAt(x, y, p) ? 'Umbral ground, and light touches it: it will not hold you.' : 'Umbral ground in the dark: it holds.');
   }
   if (g.lampSheltered?.(x, y)) lines.push(`Inside a relit lamp’s ring: no wanderer turns up within ${LAMP_RADIUS} of it.`);

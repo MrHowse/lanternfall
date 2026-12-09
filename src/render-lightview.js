@@ -1,6 +1,6 @@
 // Lightview on the map (key w, src/ui-lightview.js): each tile in view washed
 // by its light level, with the level's number in the corner when the tiles are
-// big enough to read it; found umbral ground outlined; a relit lamp's shelter;
+// big enough to read it (remembered tiles faintly, from what you saw); found umbral ground outlined; a relit lamp's shelter;
 // and your notice ring, a dashed square (noticing counts king moves) labelled
 // with its number. Render-only: reads lightview() from src/lightview.js, never
 // changes the game. Nothing moves, so it reads the same in a screenshot.
@@ -40,7 +40,12 @@ export function installLightviewRender(R) {
     for (let y = b.y0; y <= b.y1; y++) {
       for (let x = b.x0; x <= b.x1; x++) {
         const i = idx(lv, x, y);
-        if (!g.vis[i]) continue;
+        if (!g.vis[i]) {
+          // Remembered: a faint wash from what you saw (lasting light or not), no number.
+          if (!lv.seen[i]) continue;
+          ctx.globalAlpha = 0.45; ctx.fillStyle = LV_WASH[view.memory[i]]; ctx.fillRect(X(x), Y(y), cs, cs); ctx.globalAlpha = 1;
+          continue;
+        }
         const v = view.cells[i];
         ctx.fillStyle = LV_WASH[v];
         ctx.fillRect(X(x), Y(y), cs, cs);

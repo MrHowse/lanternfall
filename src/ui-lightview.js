@@ -21,7 +21,7 @@ export function lightviewPanelHtml(g) {
   const key = LIGHT_NAMES.map((n, v) => `<li><span class="lv-sw" style="background:${LV_WASH[v]};color:${LV_INK[v]}">${v}</span><b>${esc(n)}.</b> ${esc(LIGHT_TEXT[v])}</li>`).join('');
   const rules = lightviewRules(g, view).map((r) => `<li><b>${esc(r.title)}.</b> ${esc(r.text)}</li>`).join('');
   return `<h3>Lightview <kbd>w</kbd></h3><ul class="lv-key">${key}</ul><ul class="lv-rules">${rules}</ul>
-    <p class="lv-foot">The dashed square is how far off you can be noticed. Hover a tile to see why.</p>`;
+    <p class="lv-foot">Numbered tiles are in sight; faint ones are remembered. The dashed square is how far off you can be noticed. Hover a tile to see why.</p>`;
 }
 
 const CSS = `
