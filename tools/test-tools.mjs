@@ -1,6 +1,7 @@
 // Checks for the balance tools, the pace and What's new helpers, and the
 // performance changes (which must not change what the game does).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Game } from '../src/game.js';
 import { T } from '../src/tiles.js';
 import { distanceMap, idx } from '../src/mapgen.js';
@@ -189,6 +190,19 @@ test('a splash spares townsfolk', () => {
   const hp = folk.hp;
   g.splash(folk.x, folk.y, 1, (m) => g.damage(m, 5, 'fire', g.player));
   assert.equal(folk.hp, hp);
+});
+
+test('MODDING.md: every link in the contents and the lessons list goes to a heading, and the lessons list names the lessons', () => {
+  const md = readFileSync(new URL('../MODDING.md', import.meta.url), 'utf8');
+  const slug = (h) => h.trim().toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-');
+  const heads = new Set([...md.matchAll(/^##+ (.+)$/gm)].map((m) => slug(m[1])));
+  const top = md.slice(0, md.indexOf('## Writing a mod'));
+  const links = [...top.matchAll(/\]\(#([^)]+)\)/g)].map((m) => m[1]);
+  assert.ok(links.length > 40, `${links.length} links`);
+  for (const l of links) assert.ok(heads.has(l), `no heading for #${l}`);
+  const lessons = md.slice(md.indexOf('## Lessons'), md.indexOf('## Writing a mod'));
+  for (const id of ['hints', 'landmarks-draw-a-room-in-ascii', 'the-lore-of-ruin', 'sounds']) assert.ok(lessons.includes(`(#${id})`), id);
+  assert.ok(!/as they arrive/.test(lessons), 'no promise of lessons for features not built');
 });
 
 console.log(`test-tools: ${passed} passed`);

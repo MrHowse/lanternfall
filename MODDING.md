@@ -49,7 +49,11 @@ You can change the game in two ways:
 - [Tells](#tells)
 - [Callouts](#callouts)
 - [The Lore of Ruin](#the-lore-of-ruin)
+- [Hints](#hints)
 - [Writing a level generator](#writing-a-level-generator)
+- [City lamps and the lamp line](#city-lamps-and-the-lamp-line)
+- [The Warden remembers](#the-warden-remembers)
+- [Landmarks: draw a room in ASCII](#landmarks-draw-a-room-in-ascii)
 
 ## Lessons
 
@@ -60,14 +64,18 @@ sensible order. Each line says what you will learn.
 1. [Writing a mod](#writing-a-mod). Your first mod: what `setup(api)` is, and how to switch a mod on and off.
 2. [Filters and events](#filters-and-events). How one rule can change the game everywhere: fold a value through filters, react to events.
 3. [The lantern dial](#the-lantern-dial). Reading a table of numbers that drives a whole system, and changing it safely.
-4. [Tells](#tells). Describing a behaviour as data (a shape, a wind-up, a blow) instead of code.
-5. [Photic temperaments and habits](#photic-temperaments-and-habits). Giving monsters a relationship with light using a few data fields.
-6. [Writing a level generator](#writing-a-level-generator). Building a map from scratch: carve half, mirror it, connect it, test it.
-7. [Flame memories](#flame-memories). Rules that carry from one run to the next, and keeping them deterministic.
-8. [Sounds](#sounds). Making sound from numbers: oscillators, noise, envelopes, as plain recipes.
+4. [The Lore of Ruin](#the-lore-of-ruin). Adding a journal entry and deciding the moment a player earns it.
+5. [Hints](#hints). Teaching the player once: a condition, a line of text, and the facts a hint can look at.
+6. [Tells](#tells). Describing a behaviour as data (a shape, a wind-up, a blow) instead of code.
+7. [Photic temperaments and habits](#photic-temperaments-and-habits). Giving monsters a relationship with light using a few data fields.
+8. [City lamps and the lamp line](#city-lamps-and-the-lamp-line). Hooking into a system through its events and filters: pay for lamps, make them cost more.
+9. [Landmarks: draw a room in ASCII](#landmarks-draw-a-room-in-ascii). Drawing a set piece in plain text, giving it props, and testing it in an arena.
+10. [Writing a level generator](#writing-a-level-generator). Building a map from scratch: carve half, mirror it, connect it, test it.
+11. [The Chronicle](#the-chronicle). Keeping something across every descent with a pure reducer.
+12. [Flame memories](#flame-memories). Rules that carry from one run to the next, and keeping them deterministic.
+13. [Sounds](#sounds). Making sound from numbers: oscillators, noise, envelopes, as plain recipes.
 
-Lessons from later updates (landmarks drawn in ASCII, echoes, surfaces and reactions,
-hints) join this list as they arrive.
+When a new feature ships with a lesson, it is added here.
 
 ## Writing a mod
 
@@ -1265,7 +1273,7 @@ named constants, so you can tune them), and the wiring in `src/packs/photic.js`.
 **Habits** go in `habits`:
 
 - `eats: ['rat', 'leech']`. If it sees one of these closer than you, it goes for that instead, then spends 3 turns feeding after the kill. That is your window.
-- `fears: ['fire']`. It will not step onto or beside a burning tile (any tile where `game.surfaceAt(x, y)` says `'fire'`). With fire about it picks its own way round, or cowers.
+- `fears: ['fire']`. It will not step onto or beside a burning tile (any tile where `game.surfaceAt(x, y)` says `'fire'`). With fire about it picks its own way round, or cowers. The base game has no burning ground yet, so there is no `surfaceAt` and this only acts if a mod provides one; the tooltip still says *Fears fire*.
 - `hoards: ['gold', 'lantern']`. It picks up loose coins before it bothers with you, and drops the pile where it dies. With `'lantern'`, it steals your **set-down** lantern if it stands beside it while you cannot see it (40% a turn). The light then moves with it (`player.lantern.carriedBy` is its id) and it runs. Kill it and the lantern drops on its tile. After 200 turns, or if you leave the level, it drops the lantern somewhere far away.
 
 **Grudges.** Any monster hurt by another monster (a burst, a confused swing, a
@@ -1653,8 +1661,7 @@ A lit lamp (`T.LAMP_LIT`) is permanent:
 - it is a light source of radius 6 (the `'lightSources'` filter, kind
   `'cityLamp'`), and it marks every tile it can see within 6 in `lv.lit`, so
   moss rules, gloom shades and umbral ground all treat it as light;
-- no wanderer turns up inside its ring (`game.lampSheltered(x, y)`; the inkdark
-  asks the same question);
+- no wanderer turns up inside its ring (`game.lampSheltered(x, y)` answers for any tile);
 - `g` beside it rides the **lamp line** home to Emberwell, free: you hold the
   post for 3 turns (`RIDE_TURNS`; stepping away lets go), and it will not start
   while anything is hunting you. From any lamp post in town you can ride back
