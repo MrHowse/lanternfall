@@ -398,8 +398,11 @@ gold found (the score).
 
 ## Uniques
 
-Uniques are named monsters with a mechanic of their own: Grisk Lampjaw (depths 4-6),
-Old Tollan (6-8), Mother Wick (8-10), Sir Hollowglass (10-12) and Velvetcap (12-14).
+Uniques are named monsters with a mechanic of their own: Grisk Lampjaw (depths 3-5),
+Old Tollan (6-8), Mother Wick (9-10), Sir Hollowglass (11-12), the Lampless Abbess
+(11-13) and Velvetcap (13-14). Add as many as you like: the tests check each one
+(a band inside 2-14, `freq: 0`, `arrive`, `omen` and `aura`, and a relic of its own
+in `carries`), not how many there are.
 Each appears **at most once a run**, on one depth of its `depth` band (spread evenly
 over the band, and always somewhere in it unless `uniqueChance` says otherwise). Once
 placed or slain it never comes back, even if the player leaves its level.
@@ -472,9 +475,10 @@ api.editMonster('ogre', {
 
 Relics are one-of-a-kind items: `relic: true` on any item. Each is made at most once a
 run; the UI shows them in gold with a ✦, they glow on the floor, and picking one up for
-the first time announces it (and fires the `relic` event). Five are carried by the
+the first time announces it (and fires the `relic` event). Six are carried by the
 uniques; the ones with a `vault` weight can also turn up in treasure vaults (about one
-vault in five holds one).
+vault in five holds one). The tests ask every relic for `found` and `desc`, `freq: 0`,
+and a way to be found: a unique that carries it, or a `vault` weight.
 
 ```js
 api.addItem({

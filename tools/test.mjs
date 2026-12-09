@@ -918,16 +918,61 @@ function wear(g, type, extra = {}) {
   return it;
 }
 
-test('uniques: 4-6 of them, each with a band, a relic drop, an arrival message and an aura', () => {
-  assert.ok(UNIQUES.length >= 4 && UNIQUES.length <= 6, `${UNIQUES.length} uniques`);
-  for (const d of UNIQUES) {
+// Every unique and relic, checked one by one, so adding one never breaks the
+// suite by count. The only count is a loose sanity bound (none, or far too many,
+// means the registry is broken).
+function checkLegends(reg, where = 'base') {
+  const uniques = reg.monsters.filter((d) => d.unique), relics = reg.items.filter((d) => d.relic);
+  assert.ok(uniques.length >= 1 && uniques.length <= 40, `${where}: ${uniques.length} uniques`);
+  assert.ok(relics.length >= 1 && relics.length <= 60, `${where}: ${relics.length} relics`);
+  for (const d of uniques) {
     assert.equal(d.freq, 0, `${d.id} never spawns by frequency`);
-    assert.ok(d.depth[0] >= 2 && d.depth[1] <= 14, `${d.id} band ${d.depth}`);
-    assert.ok(d.arrive && d.omen && d.aura, `${d.id} has arrive/omen/aura`);
+    assert.ok(Array.isArray(d.depth) && d.depth[0] >= 2 && d.depth[0] <= d.depth[1] && d.depth[1] <= 14, `${d.id} band ${d.depth}`);
+    assert.ok(d.uniqueChance == null || (d.uniqueChance > 0 && d.uniqueChance <= 1), `${d.id} uniqueChance ${d.uniqueChance}`);
+    assert.ok(typeof d.arrive === 'string' && d.arrive && d.omen && d.aura, `${d.id} has arrive/omen/aura`);
     assert.ok(reg.item[d.carries]?.relic, `${d.id} carries a relic`);
   }
-  assert.ok(RELICS.length >= 5 && RELICS.length <= 10, `${RELICS.length} relics`);
-  assert.ok(RELICS.filter((d) => d.vault).length >= 2, 'some relics turn up in vaults');
+  const carried = uniques.map((d) => d.carries);
+  assert.equal(new Set(carried).size, carried.length, 'no two uniques carry the same relic');
+  for (const d of relics) {
+    assert.equal(d.freq ?? 0, 0, `${d.id} is never found by frequency`);
+    assert.ok(Array.isArray(d.depth) && d.depth[0] >= 1 && d.depth[0] <= d.depth[1] && d.depth[1] <= MAX_DEPTH, `${d.id} depth ${d.depth}`);
+    assert.ok(d.found && d.desc, `${d.id} has found and desc`);
+    assert.ok(carried.includes(d.id) || d.vault > 0, `${d.id} can be found: a unique carries it or a vault holds it`);
+  }
+  assert.ok(relics.some((d) => d.vault), 'some relics turn up in vaults');
+}
+
+test('uniques and relics: each has a band, a relic drop, an arrival message and an aura; no fixed count', () => {
+  checkLegends(reg);
+});
+
+test('uniques and relics: a seventh unique with its own relic passes the same checks, spawns in its band, and drops its relic', () => {
+  const extra = { name: 'fixture: a seventh unique', setup(api) {
+    api.addItem({ id: 'r_fixture_tooth', kind: 'charm', relic: true, name: 'Fixture Tooth', glyph: '=', colour: '#fff4dc', depth: [2, 14], freq: 0,
+      found: 'It is still sharp.', desc: 'A test relic.' });
+    api.addMonster({ id: 'fixture_ratking', name: 'the Fixture King', glyph: 'R', colour: '#c4a484', hp: 30, atk: '1d6', acc: 65, dodge: 10, armour: 1, speed: 100, xp: 25,
+      depth: [2, 4], unique: true, freq: 0, aura: '#ffcc88', omen: 'Squeaking, everywhere.', arrive: 'The Fixture King squeaks a challenge.',
+      dies: 'squeals its last', carries: 'r_fixture_tooth', desc: 'A test unique.' });
+  } };
+  const r7 = buildRegistry(base, [...mods, extra]);
+  assert.equal(r7.monsters.filter((d) => d.unique).length, UNIQUES.length + 1);
+  checkLegends(r7, 'with a seventh unique');
+  let met = 0;
+  for (let s = 0; s < 6; s++) {
+    const g = dive(new Game(r7).newRun(`seventh-${s}`));
+    for (let depth = 2; depth <= 5; depth++) {
+      g.enterLevel(depth);
+      const m = g.s.monsters.find((q) => q.type === 'fixture_ratking');
+      if (!m) continue;
+      assert.ok(depth <= 4, `in its band, at ${depth}`);
+      met++;
+      g.s.items = [];
+      g.damage(m, m.hp, 'melee', g.player);
+      assert.ok(g.s.items.some((it) => it.type === 'r_fixture_tooth'), 'drops its relic');
+    }
+  }
+  assert.equal(met, 6, 'turns up once in every run');
 });
 
 test('uniques: each appears at most once a run, inside its band, and never again once slain', () => {
