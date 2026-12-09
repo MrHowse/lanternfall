@@ -144,6 +144,10 @@ export const SOUNDS = {
   // Oil tipped out of the lantern (key p): a short glug onto stone.
   spill: { type: 'noise', color: 'brown', filter: 'bandpass', freq: 520, to: 260, q: 2.5, dur: 0.4, attack: 0.02, gain: 0.07, stutter: 4, vary: 0.1,
     also: [{ type: 'tone', wave: 'sine', freq: 320, to: 180, dur: 0.12, gain: 0.02, delay: 0.05 }] },
+  // A goblin's tallow torch dropping into grease or oil (src/surfaces.js): a wooden
+  // clatter on stone and a short gutter of flame (the 'ignite' whump follows).
+  torch: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 1400, to: 700, q: 3, dur: 0.18, attack: 0.005, gain: 0.06, stutter: 3, vary: 0.12,
+    also: [{ type: 'tone', wave: 'triangle', freq: 260, to: 170, dur: 0.1, gain: 0.03 }, { type: 'noise', color: 'brown', filter: 'lowpass', freq: 400, to: 1200, dur: 0.3, delay: 0.08, gain: 0.03 }] },
   // Lightning running out through water: a wet, buzzing crackle.
   conduct: { type: 'noise', color: 'white', filter: 'highpass', freq: 2200, to: 5200, dur: 0.5, attack: 0.01, gain: 0.06, stutter: 9, vary: 0.1,
     also: [{ type: 'tone', wave: 'sawtooth', freq: 120, to: 90, dur: 0.4, gain: 0.03, lp: 1800 }] },
@@ -213,6 +217,8 @@ export const FX_SOUNDS = {
   ignite: 'ignite', smoke: 'smoke',
   // Oil spilt from the lantern, and lightning running through water (src/surfaces.js).
   spill: 'spill', conduct: 'conduct',
+  // A goblin's tallow torch dropping into the Chandlers' Ward's grease (src/surfaces.js).
+  torch: 'torch',
   // A foe shoved back (into a wall, another monster, a chasm), and the lamphook pulling one in (src/arts.js).
   shove: 'shove', hook: 'hook',
   // Water freezing under a drake's breath, and the ice giving way again (src/ice.js).

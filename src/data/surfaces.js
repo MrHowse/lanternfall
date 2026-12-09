@@ -3,9 +3,10 @@
 // surface, by its code below; 0 is bare) and lv.surfT (turns it has left).
 // Both are saved with the level (src/mapgen.js LAYERS).
 //
-// A surface: { code, name, turns, glyph, colour, bg, desc }
+// A surface: { code, name, turns, lasting, glyph, colour, bg, desc }
 //   code    the number stored in lv.surf (small integer, never reused)
 //   turns   how long it lasts: a number or [min, max] (rolled when laid)
+//   lasting true: it never counts down (it stays until fire or something else clears it)
 //   glyph, colour, bg   how the map draws it over the tile (src/render-surfaces.js)
 //   desc    the line the tile tooltip adds
 // Numbers you might want to tune are named here, not buried in the code.
@@ -17,6 +18,10 @@ export const SURFACES = {
     desc: 'The floor is on fire. Anything that stands in it catches. Walk into it twice to cross anyway.' },
   smoke: { code: 3, name: 'smoke', turns: [4, 7], glyph: '░', colour: '#9a948a', bg: '#26241f',
     desc: 'Thick smoke. Nothing sees through it, and nothing more than a step away sees what is in it.' },
+  // The Chandlers' Ward's old tallow (roadmap group 5): laid when the level is
+  // first entered (GREASE below), never dries, and burns like oil.
+  grease: { code: 4, name: 'tallow grease', turns: 1, lasting: true, glyph: '≈', colour: '#d9c98a', bg: '#2c2818',
+    desc: 'Old tallow trodden into the stones. It never dries, and it burns like oil. The ward’s goblins carry tallow torches: one that dies on or beside it may drop its torch in.' },
 };
 
 // Codes back to names (0 is bare floor).
@@ -31,11 +36,17 @@ export const SURFACE_BY_CODE = Object.fromEntries(Object.entries(SURFACES).map((
 // `none` is a bare cell. It is read at the moment a surface is laid, so a mod
 // may change an entry in its setup (it changes it for every run on the page).
 export const REACTIONS = {
-  none: { oil: 'oil', fire: 'fire', smoke: 'smoke' },
-  oil: { oil: 'refresh', fire: 'ignite', smoke: 'keep' },
-  fire: { oil: 'ignite', fire: 'refresh', smoke: 'keep' },
-  smoke: { oil: 'oil', fire: 'fire', smoke: 'refresh' },
+  none: { oil: 'oil', fire: 'fire', smoke: 'smoke', grease: 'grease' },
+  oil: { oil: 'refresh', fire: 'ignite', smoke: 'keep', grease: 'grease' },
+  fire: { oil: 'ignite', fire: 'refresh', smoke: 'keep', grease: 'keep' },
+  smoke: { oil: 'oil', fire: 'fire', smoke: 'refresh', grease: 'grease' },
+  grease: { oil: 'keep', fire: 'ignite', smoke: 'keep', grease: 'keep' },
 };
+
+// Surfaces fire runs along: burning cells light them, a fire splash, a burning
+// creature or a tinderstick sets them alight ('ignite' above), and they burn for
+// FIRE.onOil turns.
+export const FLAMMABLE = ['oil', 'grease'];
 
 // Tiles that take no oil and no fire: water puts flames out and carries oil off.
 // (Smoke still drifts over them.) Names from T in src/tiles.js.
@@ -54,6 +65,17 @@ export const FIRE = {
   smoke: 0.6,         // chance a cell of fire leaves smoke when it burns out
   light: 1,           // radius of the light a burning cell gives
 };
+
+// ---- the Chandlers' Ward: tallow grease (roadmap group 5) ----
+
+// On the first arrival on a level of a district with `hazard: 'tallow'`
+// (src/data/districts.js), `patches` blobs of grease are laid on room floors:
+// each `r` cells around its centre (the centre always, the rest each with
+// chance `fill`), no cell within `clear` steps of where you arrive or the stairs.
+// A monster with `tallow: true` (the goblins, src/data/monsters.js) that dies
+// on such a level, standing on or beside oil or grease, drops its torch in with
+// chance `torch`: the cell under it (or the first flammable one beside it) catches.
+export const GREASE = { patches: [3, 6], r: [1, 2], fill: 0.7, clear: 6, torch: 0.5 };
 
 // ---- the player's side (roadmap group 4, item 2: spill, tinderstick, conduction) ----
 

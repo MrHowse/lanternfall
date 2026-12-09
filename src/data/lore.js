@@ -63,6 +63,8 @@ export const LORE = [
     hint: 'Oil does not have to stay in the lantern.' },
   { id: 'spill', later: ['spill', 'spilt'], name: 'Spilt oil', text: 'Oil on the floor is slippery and patient: it waits for a spark.',
     hint: 'Burning things make smoke, and smoke makes everyone a little blind.' },
+  { id: 'tallow', later: ['tallow torch'], name: 'Tallow torch', text: 'The ward’s goblins carry tallow torches, and the ward’s floors are greased with tallow. Sooner or later one of them falls.',
+    hint: 'Fight the ward’s goblins away from its grease, or make sure they fall into it when you are not standing there.' },
   { id: 'smoke', later: ['smoke'], name: 'Smoke', text: 'Smoke hides you from the light and the light from you. It hides the monsters too.',
     hint: 'The city’s lamps are dead, not gone. They still remember oil.' },
   { id: 'lamp-lit', name: 'Lamplit', text: 'A dead city lamp burns again if you give it some of your oil, and the dark keeps back from it.',

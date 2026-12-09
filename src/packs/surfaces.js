@@ -13,5 +13,10 @@ export default {
     api.addLore?.({ id: 'smoke' });
     api.addLore?.({ id: 'spill' });
     api.addLore?.({ id: 'conduction' });
+    // The Chandlers' Ward (roadmap group 5): grease laid on a tallow level's
+    // first arrival, and goblins' tallow torches dropping into it as they die.
+    api.on('levelStart', (g, info) => g.tallowArrive?.(info));
+    api.on('kill', (g, m) => g.tallowDeath?.(m));
+    api.addLore?.({ id: 'tallow' });
   },
 };

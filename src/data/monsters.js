@@ -25,6 +25,9 @@
 //   summon: { id, chance, max }      calls allies
 //   boss, carries               special: the final guardian and what it drops
 //   desc                        flavour for the info panel
+//   tallow                      carries a tallow torch: on a level whose district has
+//                               hazard 'tallow', dying on or beside oil or grease may
+//                               light it (GREASE.torch in src/data/surfaces.js)
 //
 // Uniques and scripted behaviour (see MODDING.md, "Uniques"):
 //   unique: true                one of a kind: appears at most once a run, on one
@@ -55,13 +58,13 @@ export const MONSTERS = [
     desc: 'A fat rat grown bold on whatever the city left behind.' },
   { id: 'bat', name: 'dusk bat', glyph: 'b', colour: '#9d8bb0', hp: 3, atk: '1d2', acc: 60, dodge: 35, armour: 0, speed: 160, xp: 1, depth: [1, 5], freq: 7, photic: 'moth', erratic: 0.5, sleep: 0.3,
     desc: 'Flits in and out of your light. Hard to pin down.' },
-  { id: 'goblin', name: 'tunnel goblin', glyph: 'g', colour: '#8fbf5a', hp: 8, atk: '1d6', acc: 60, dodge: 15, armour: 1, speed: 100, xp: 3, depth: [2, 7], freq: 8, pack: [2, 4], flee: 0.25,
+  { id: 'goblin', name: 'tunnel goblin', glyph: 'g', colour: '#8fbf5a', hp: 8, atk: '1d6', acc: 60, dodge: 15, armour: 1, speed: 100, xp: 3, depth: [2, 7], freq: 8, pack: [2, 4], flee: 0.25, tallow: true,
     desc: 'Scavengers who hunt in packs and scatter when hurt.' },
-  { id: 'slinger', name: 'goblin slinger', glyph: 'g', colour: '#d8c25a', hp: 6, atk: '1d3', acc: 55, dodge: 15, armour: 0, speed: 100, xp: 4, depth: [3, 8], freq: 5, keepAway: 2,
+  { id: 'slinger', name: 'goblin slinger', glyph: 'g', colour: '#d8c25a', hp: 6, atk: '1d3', acc: 55, dodge: 15, armour: 0, speed: 100, xp: 4, depth: [3, 8], freq: 5, keepAway: 2, tallow: true,
     ranged: { dmg: '1d5', range: 6, chance: 0.6, verb: 'slings a stone at', glyph: '•', colour: '#cfc6b0' },
     drops: { items: ['sling', 'stones', 'stones'], chance: 0.3 },
     desc: 'Keeps its distance and pelts you with stones.' },
-  { id: 'hexer', name: 'goblin hexer', glyph: 'g', colour: '#c58bff', hp: 9, atk: '1d3', acc: 60, dodge: 20, armour: 0, speed: 100, xp: 7, depth: [4, 10], freq: 3, keepAway: 3, flee: 0.3,
+  { id: 'hexer', name: 'goblin hexer', glyph: 'g', colour: '#c58bff', hp: 9, atk: '1d3', acc: 60, dodge: 20, armour: 0, speed: 100, xp: 7, depth: [4, 10], freq: 3, keepAway: 3, flee: 0.3, tallow: true,
     ranged: { dmg: '1d4', range: 7, chance: 0.45, verb: 'zaps a hex at', glyph: '~', colour: '#c58bff', status: 'slow', turns: 4 },
     drops: { items: ['w_slow', 'w_sparks', 'w_confuse'], chance: 0.3 },
     desc: 'A goblin with a stolen wand and the sense to stay out of reach. Its hexes slow you down.' },
@@ -151,7 +154,7 @@ export const MONSTERS = [
     desc: 'Keeper of the Dawnstone, the light that once hung over the city. It does not want to give it back.' },
 
   // ---- uniques: one of each per run, in their depth band ----
-  { id: 'grisk', name: 'Grisk Lampjaw', glyph: 'g', colour: '#ff9a3a', aura: '#ffb347', hp: 40, atk: '1d10', acc: 70, dodge: 15, armour: 2, speed: 100, xp: 40, depth: [3, 5], freq: 0, unique: true, sleep: 0.5,
+  { id: 'grisk', name: 'Grisk Lampjaw', glyph: 'g', colour: '#ff9a3a', aura: '#ffb347', hp: 40, atk: '1d10', acc: 70, dodge: 15, armour: 2, speed: 100, xp: 40, depth: [3, 5], freq: 0, unique: true, sleep: 0.5, tallow: true,
     escort: [{ id: 'goblin', n: [3, 5] }, { id: 'slinger', n: [1, 2] }],
     carries: 'r_blade', traits: ['rallies goblins'],
     omen: 'Goblin drums thud somewhere on this level, slow and proud.',

@@ -43,9 +43,9 @@ const quiet = (g, type, x, y) => { const m = g.spawn(type, x, y, { asleep: false
 const pass = (g, n = 1) => { for (let i = 0; i < n; i++) g.wait(); };
 
 // ---------- the data ----------
-test('three surfaces with distinct codes, and a reaction for every pair', () => {
+test('four surfaces with distinct codes, and a reaction for every pair', () => {
   const names = Object.keys(SURFACES);
-  assert.deepEqual(names.sort(), ['fire', 'oil', 'smoke']);
+  assert.deepEqual(names.sort(), ['fire', 'grease', 'oil', 'smoke']); // grease: the Chandlers' Ward (group 5)
   const codes = names.map((k) => SURFACES[k].code);
   assert.equal(new Set(codes).size, codes.length);
   assert.ok(codes.every((c) => Number.isInteger(c) && c > 0));

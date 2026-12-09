@@ -10,13 +10,13 @@ import { SURFACES } from './data/surfaces.js';
 import { ICE } from './data/ice.js';
 
 const FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
-const OIL = SURFACES.oil.code, FIRE = SURFACES.fire.code, SMOKE = SURFACES.smoke.code;
+const OIL = SURFACES.oil.code, FIRE = SURFACES.fire.code, SMOKE = SURFACES.smoke.code, GREASE = SURFACES.grease?.code;
 const hexRgb = (h) => { const n = parseInt(h.slice(1), 16); return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`; };
-const OIL_RGB = hexRgb(SURFACES.oil.colour), SMOKE_RGB = hexRgb(SURFACES.smoke.colour);
+const OIL_RGB = hexRgb(SURFACES.oil.colour), SMOKE_RGB = hexRgb(SURFACES.smoke.colour), GREASE_RGB = SURFACES.grease ? hexRgb(SURFACES.grease.colour) : OIL_RGB;
 
 export function installSurfacesRender(R) {
   const P = R.prototype;
-  // Oil and fire: a tinted cell and the surface's glyph over the tile.
+  // Oil, grease and fire: a tinted cell and the surface's glyph over the tile.
   P.drawSurfaces = function (g, lv, X, Y, cs, now, view) {
     const sf = lv.surf;
     if (!sf || !g.vis) return;
@@ -27,9 +27,15 @@ export function installSurfacesRender(R) {
     ctx.font = `800 ${Math.round(cs * 0.74)}px ${FONT}`;
     for (let y = view.y0; y <= view.y1; y++) for (let x = view.x0; x <= view.x1; x++) {
       const i = idx(lv, x, y), c = sf[i];
-      if ((c !== OIL && c !== FIRE) || !g.vis[i]) continue;
+      if ((c !== OIL && c !== FIRE && c !== GREASE) || !g.vis[i]) continue;
       const px = X(x), py = Y(y);
-      if (c === OIL) {
+      if (c === GREASE) {
+        // Tallow grease: a dull, still, waxy film (no sheen: it is not oil).
+        ctx.fillStyle = `rgba(${GREASE_RGB},0.14)`;
+        ctx.fillRect(px, py, cs + 0.5, cs + 0.5);
+        ctx.fillStyle = `rgba(${GREASE_RGB},0.6)`;
+        ctx.fillText(SURFACES.grease.glyph, px + cs / 2, py + cs / 2 + 1);
+      } else if (c === OIL) {
         // A sheen that drifts a little, so a slick never reads as water.
         const sh = this.reduced ? 0.5 : 0.5 + 0.5 * Math.sin(now / 900 + x * 0.7 + y * 1.3);
         ctx.fillStyle = `rgba(${OIL_RGB},${0.16 + 0.06 * sh})`;
@@ -92,7 +98,7 @@ export function installSurfacesRender(R) {
     }
     ctx.restore();
   };
-  // 'ignite' (oil catching), 'smoke' (fire burning out), 'spill' (oil tipped from
+  // 'ignite' (oil catching), 'torch' (a goblin's torch dropping into grease), 'smoke' (fire burning out), 'spill' (oil tipped from
   // the lantern) and 'conduct' (lightning running through water) effects.
   P.surfaceFx = function (e, now) {
     const cells = e.cells || [[e.x, e.y]];
@@ -101,6 +107,9 @@ export function installSurfacesRender(R) {
         this.flashes.push({ x, y, r: 0.8, colour: '#ff8a3a', t0: now, dur: 600 });
         this.burst(x, y, '#ffb347', 6, now, 0.9);
       }
+    } else if (e.t === 'torch') {
+      // A tallow torch tumbling into grease: a few sparks where it lands.
+      for (const [x, y] of cells) this.burst(x, y, '#ffd27a', 4, now, 0.4);
     } else if (e.t === 'spill') {
       for (const [x, y] of cells) this.burst(x, y, '#c8a050', 5, now, 0.5);
     } else if (e.t === 'conduct') {

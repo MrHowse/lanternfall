@@ -20,12 +20,16 @@
 // aim (clearShot). Bolts and blasts still pass through it. A creature in smoke
 // more than a step away is hidden, and so are you from them.
 import { T, TILE, walkable } from './tiles.js';
-import { idx, inside, LAYERS } from './mapgen.js';
+import { idx, inside, LAYERS, randomFloor, inSpecial } from './mapgen.js';
 import { dist } from './fov.js';
-import { SURFACES, SURFACE_BY_CODE, REACTIONS, WET_TILES, BARE_TILES, COLD_TILES, FIRE, SPILL, FLASK, TINDER, CONDUCT } from './data/surfaces.js';
+import { SURFACES, SURFACE_BY_CODE, REACTIONS, WET_TILES, BARE_TILES, COLD_TILES, FIRE, SPILL, FLASK, TINDER, CONDUCT, FLAMMABLE, GREASE } from './data/surfaces.js';
 import { FIRE_SPLASH } from './landmarks.js';
 
 export const OIL = SURFACES.oil.code, FIRE_CODE = SURFACES.fire.code, SMOKE = SURFACES.smoke.code;
+// Codes that fire runs along (FLAMMABLE) and that never count down (`lasting`).
+// Read from the data each time a level ticks, so a mod's change in setup counts.
+const flammableCodes = () => new Set(FLAMMABLE.map((k) => SURFACES[k]?.code).filter(Boolean));
+const lastingCodes = () => new Set(Object.values(SURFACES).filter((d) => d.lasting).map((d) => d.code));
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
 
 // The two layers travel with the level when it is saved or kept.
@@ -39,7 +43,9 @@ const tileSets = () => {
 };
 
 export const surfaceMethods = {
-  // The surface at (x, y) by name ('oil', 'fire', 'smoke'), or null.
+  // Does fire run along this surface (by name)? Oil and tallow grease (FLAMMABLE).
+  flammable(kind) { return !!kind && FLAMMABLE.includes(kind); },
+  // The surface at (x, y) by name ('oil', 'fire', 'smoke', 'grease'), or null.
   surfaceAt(x, y) {
     const lv = this.level, sf = lv?.surf;
     if (!sf || x < 0 || y < 0 || x >= lv.w || y >= lv.h) return null;
@@ -101,15 +107,16 @@ export const surfaceMethods = {
     // The fire cap: a level never holds more than FIRE.cap burning cells.
     if (code === FIRE_CODE && old !== 'fire' && (lv.fireN || 0) >= FIRE.cap) return old === 'none' ? null : old;
     this.surfSet(i, code, t);
-    if (r === 'ignite' && old === 'oil') this.surfIgnited(x, y);
+    if (r === 'ignite' && this.flammable(old)) this.surfIgnited(x, y, old);
     if (code === SMOKE && this.vis?.[i]) this.discover?.('smoke');
     return name;
   },
   // Oil that has just caught. Inside a batch (a turn's tick, one splash) the
   // cells are gathered into one 'ignite' effect when the batch ends; on its own,
   // it is announced at once (so nothing waits unsaved between turns).
-  surfIgnited(x, y) {
+  surfIgnited(x, y, kind = 'oil') {
     (this._ignited ||= []).push([x, y]);
+    if (kind !== 'grease') this._ignitedOil = true;
     if (this.vis?.[idx(this.level, x, y)]) this.discover?.('ignition');
     if (!this._surfBatch) this.surfFx();
   },
@@ -133,7 +140,7 @@ export const surfaceMethods = {
     let n = 0;
     this.surfBatch(() => {
       for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) {
-        if (!inside(lv, xx, yy) || lv.surf[idx(lv, xx, yy)] !== OIL) continue;
+        if (!inside(lv, xx, yy) || !this.flammable(SURFACE_BY_CODE[lv.surf[idx(lv, xx, yy)]])) continue;
         if (dist(xx, yy, x, y) > r || !this.blastReaches(x, y, xx, yy)) continue;
         if (this.addSurface(xx, yy, 'fire') === 'fire') n++;
       }
@@ -161,8 +168,9 @@ export const surfaceMethods = {
     // Away from the level for a while: it went on burning without you.
     const gap = lv.surfTurn != null ? s.turn - lv.surfTurn : 1;
     lv.surfTurn = s.turn;
+    const burns = flammableCodes(), lasts = lastingCodes();
     if (gap > 1) {
-      for (let i = 0; i < n; i++) if (sf[i] && (st[i] -= gap - 1) <= 0) this.surfSet(i, 0, 0);
+      for (let i = 0; i < n; i++) if (sf[i] && !lasts.has(sf[i]) && (st[i] -= gap - 1) <= 0) this.surfSet(i, 0, 0);
     }
     // Recount the fire (another module may have written the layer directly).
     let fires = 0;
@@ -178,19 +186,19 @@ export const surfaceMethods = {
           const xx = x + dx, yy = y + dy;
           if (xx < 0 || yy < 0 || xx >= w || yy >= lv.h) continue;
           const j = yy * w + xx;
-          if (sf[j] === OIL && (FIRE.spread >= 1 || this.rng.chance(FIRE.spread))) catches.push([xx, yy]);
+          if (burns.has(sf[j]) && (FIRE.spread >= 1 || this.rng.chance(FIRE.spread))) catches.push([xx, yy]);
         }
       }
       for (const [x, y] of catches) this.addSurface(x, y, 'fire');
     }
     // Anything on fire standing in oil sets it alight.
     for (const m of [this.player, ...s.monsters]) {
-      if (m.hp > 0 && m.status?.burning && sf[idx(lv, m.x, m.y)] === OIL) this.addSurface(m.x, m.y, 'fire');
+      if (m.hp > 0 && m.status?.burning && burns.has(sf[idx(lv, m.x, m.y)])) this.addSurface(m.x, m.y, 'fire');
     }
     // Count down. Fire that burns out may leave smoke.
     const smoked = [];
     for (let i = 0; i < n; i++) {
-      if (!sf[i] || --st[i] > 0) continue;
+      if (!sf[i] || lasts.has(sf[i]) || --st[i] > 0) continue;
       if (sf[i] === FIRE_CODE && this.rng.chance(FIRE.smoke)) { this.surfSet(i, SMOKE, this.surfRoll('smoke')); smoked.push([i % w, (i / w) | 0]); }
       else this.surfSet(i, 0, 0);
     }
@@ -209,13 +217,16 @@ export const surfaceMethods = {
   // This turn's effects: oil catching ('ignite') and fire turning to smoke ('smoke').
   surfFx(smoked = []) {
     if (this._surfBatch) return;
-    const ign = this._ignited || [];
-    this._ignited = null;
+    const ign = this._ignited || [], oil = this._ignitedOil;
+    this._ignited = null; this._ignitedOil = false;
     const lv = this.level;
     if (ign.length) {
       const [x, y] = ign[0];
       this.fx.push({ t: 'ignite', x, y, cells: ign });
-      if (ign.some(([cx, cy]) => this.vis?.[idx(lv, cx, cy)])) this.msg(ign.length > 2 ? 'The oil catches, and the fire runs across it.' : 'The oil catches.', 'warn');
+      if (ign.some(([cx, cy]) => this.vis?.[idx(lv, cx, cy)])) {
+        const what = oil ? 'oil' : 'grease';
+        this.msg(ign.length > 2 ? `The ${what} catches, and the fire runs across it.` : `The ${what} catches.`, 'warn');
+      }
     }
     if (smoked.length) this.fx.push({ t: 'smoke', x: smoked[0][0], y: smoked[0][1], cells: smoked });
   },
@@ -260,7 +271,7 @@ export const surfaceMethods = {
   // already hold oil or fire, or that cannot take oil, are skipped.
   spillCells() {
     const p = this.player, lv = this.level, out = [];
-    const ok = (x, y) => { const k = this.surfaceAt(x, y); return k !== 'oil' && k !== 'fire' && this.surfaceFits(x, y, 'oil'); };
+    const ok = (x, y) => { const k = this.surfaceAt(x, y); return !this.flammable(k) && k !== 'fire' && this.surfaceFits(x, y, 'oil'); };
     if (ok(p.x, p.y)) out.push([p.x, p.y]);
     const seen = (this.visibleMonsters?.() || []).filter((m) => !this.mdef(m).townsfolk);
     let foe = null, fd = Infinity;
@@ -307,7 +318,7 @@ export const surfaceMethods = {
       for (let yy = y - FLASK.r; yy <= y + FLASK.r; yy++) for (let xx = x - FLASK.r; xx <= x + FLASK.r; xx++) {
         if (!inside(lv, xx, yy) || !this.blastReaches(x, y, xx, yy)) continue;
         const was = this.surfaceAt(xx, yy);
-        const turns = was === 'oil' ? undefined : this.rng.int(FLASK.turns[0], FLASK.turns[1]);
+        const turns = this.flammable(was) ? undefined : this.rng.int(FLASK.turns[0], FLASK.turns[1]);
         if (this.addSurface(xx, yy, 'fire', turns) === 'fire') n++;
       }
     });
@@ -321,9 +332,9 @@ export const surfaceMethods = {
     if (!lv || !inside(lv, x, y)) return null;
     const was = this.surfaceAt(x, y), seen = !!this.vis?.[idx(lv, x, y)];
     if (was === 'fire') { if (seen) this.msg('The tinderstick drops into the flames.', 'dim'); this.fx.push({ t: 'ignite', x, y, cells: [[x, y]] }); return 'fire'; }
-    const got = this.addSurface(x, y, 'fire', was === 'oil' ? undefined : TINDER.bare);
+    const got = this.addSurface(x, y, 'fire', this.flammable(was) ? undefined : TINDER.bare);
     if (got === 'fire') {
-      if (was !== 'oil') { this.fx.push({ t: 'ignite', x, y, cells: [[x, y]] }); if (seen) this.msg('The floor under it catches and burns.', 'info'); }
+      if (!this.flammable(was)) { this.fx.push({ t: 'ignite', x, y, cells: [[x, y]] }); if (seen) this.msg('The floor under it catches and burns.', 'info'); }
       return 'fire';
     }
     // Water (or the fire cap): it goes out with a hiss.
@@ -401,6 +412,61 @@ export const surfaceMethods = {
     return hurt.length;
   },
 
+  // ---------- the Chandlers' Ward: tallow grease (roadmap group 5) ----------
+  // Does the level you are on have the tallow hazard (its district's `hazard`)?
+  tallowLevel() { return this.district?.()?.hazard === 'tallow'; },
+  // 'levelStart': the first time a tallow level is entered, lay its grease.
+  // lv.greased marks it done, so a kept level, a save or a revisit never re-lays it.
+  tallowArrive(info) {
+    const lv = this.level;
+    if (!lv || info?.revisit || lv.greased || !(this.s.depth > 0) || !this.tallowLevel()) return 0;
+    return this.layGrease();
+  },
+  // GREASE.patches blobs of grease on room floors, clear of the arrival point
+  // and the stairs. Returns the number of cells laid.
+  layGrease() {
+    const lv = this.level, rng = this.rng, p = this.player;
+    lv.greased = true;
+    const keepOff = [[p.x, p.y], lv.start && [lv.start.x, lv.start.y], lv.stairs && [lv.stairs.x, lv.stairs.y], lv.upStairs && [lv.upStairs.x, lv.upStairs.y]].filter(Boolean);
+    const clear = (x, y) => keepOff.every(([ax, ay]) => dist(x, y, ax, ay) > GREASE.clear);
+    const rooms = lv.rooms || [];
+    const inRoom = (x, y) => !rooms.length || rooms.some((r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h);
+    const fits = (x, y) => clear(x, y) && this.surfaceFits(x, y, 'grease') && !this.surfaceAt(x, y);
+    let laid = 0;
+    for (let k = rng.int(GREASE.patches[0], GREASE.patches[1]); k > 0; k--) {
+      const c = randomFloor(lv, rng, (x, y) => fits(x, y) && inRoom(x, y) && !inSpecial(lv, x, y));
+      if (!c) break;
+      const r = rng.int(GREASE.r[0], GREASE.r[1]);
+      for (let yy = c.y - r; yy <= c.y + r; yy++) for (let xx = c.x - r; xx <= c.x + r; xx++) {
+        const centre = xx === c.x && yy === c.y;
+        if (!inside(lv, xx, yy) || dist(xx, yy, c.x, c.y) > r || !fits(xx, yy)) continue;
+        if (!centre && !rng.chance(GREASE.fill)) continue;
+        if (this.addSurface(xx, yy, 'grease') === 'grease') laid++;
+      }
+    }
+    return laid;
+  },
+  // 'kill': a torch-carrying monster (`tallow: true`) dying on a tallow level,
+  // on or beside oil or grease, drops its torch in with chance GREASE.torch.
+  // Returns the cell that caught, or null.
+  tallowDeath(m) {
+    const lv = this.level;
+    if (!m || !lv?.surf || !this.mdef(m)?.tallow || !this.tallowLevel()) return null;
+    let at = null;
+    for (const [dx, dy] of [[0, 0], ...N8]) {
+      const x = m.x + dx, y = m.y + dy;
+      if (inside(lv, x, y) && this.flammable(this.surfaceAt(x, y))) { at = [x, y]; break; }
+    }
+    if (!at || !this.rng.chance(GREASE.torch)) return null;
+    const [x, y] = at, seen = !!this.vis?.[idx(lv, x, y)] || !!this.vis?.[idx(lv, m.x, m.y)];
+    const what = this.surfaceAt(x, y);
+    if (seen) this.msg(`${this.name(m, true)} drops its tallow torch into the ${what === 'grease' ? 'grease' : 'oil'}.`, 'warn');
+    this.fx.push({ t: 'torch', x, y, cells: [[x, y]] });
+    if (this.addSurface(x, y, 'fire') !== 'fire') return null;
+    if (seen) this.discover?.('tallow');
+    return at;
+  },
+
   // ---------- the tooltip ----------
   // { name, desc } for the surface at (x, y), or null.
   surfaceLook(x, y) {
@@ -408,7 +474,7 @@ export const surfaceMethods = {
     const d = k && SURFACES[k];
     if (!d) return null;
     const left = this.level.surfT?.[idx(this.level, x, y)] || 0;
-    return { kind: k, name: d.name, desc: d.desc, colour: d.colour, glyph: d.glyph, turns: left };
+    return { kind: k, name: d.name, desc: d.desc, colour: d.colour, glyph: d.glyph, turns: left, lasting: !!d.lasting };
   },
 };
 
