@@ -10,6 +10,7 @@ import { installUmbralRender, UMBRAL_LOOK } from './render-umbral.js';
 import { photicGlow, photicMark } from './render-photic.js';
 import { installTellsRender } from './render-tells.js';
 import { installLandmarksRender } from './render-landmarks.js';
+import { installLampsRender } from './render-lamps.js';
 import { DMG_COLOURS } from './data/tells.js';
 
 const GLYPH_FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
@@ -779,3 +780,5 @@ installUmbralRender(Renderer);
 installTellsRender(Renderer);
 // Landmark props and brazier glow (src/render-landmarks.js).
 installLandmarksRender(Renderer);
+// A lamp being kindled, and its first light (src/render-lamps.js).
+installLampsRender(Renderer);

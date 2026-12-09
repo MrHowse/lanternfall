@@ -5,7 +5,8 @@
 import { T } from './tiles.js';
 import { inside, tileAt } from './mapgen.js';
 import { SHAFT_MARKERS } from './ui-chronicle.js';
-import { KINDLE_TURNS, LAMP_OIL, LAMP_DEPTHS, STARVE_AT, RIDE_TURNS } from './data/lamps.js';
+import { KINDLE_HEAT, LAMP_OIL, LAMP_DEPTHS, STARVE_AT, RIDE_TURNS } from './data/lamps.js';
+import { DIAL } from './lantern.js';
 import { MAX_DEPTH } from './game.js';
 
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
@@ -22,6 +23,10 @@ const STYLE = `
 .lamps-block .wick i.on{background:#ffb860;box-shadow:0 0 6px #ffb86099}
 .lamps-block.kindling{border-color:#ffb860aa;box-shadow:0 0 12px #ffb86033 inset}
 .lamps-block .count{color:var(--dim);font-size:12.5px}
+.lamps-block .held{color:#c9b98a}
+.lamps-block .fl{color:#fff0a0}
+.lamps-block .dimx{color:var(--dim);font-size:12.5px}
+.lamps-block .lk button+button{margin-left:-2px}
 .lamps-block .count .g{font:800 14px var(--glyph);color:#ffd27a;margin-right:3px}
 .shaft .mk .lampmk{font:800 12px var(--glyph);margin-left:3px}
 .shaft .mk .lampmk.lit{color:#ffd27a;font-size:16px;line-height:1;text-shadow:0 0 6px #ffb860,0 0 12px #ffb860aa}
@@ -49,10 +54,22 @@ export function lampsHtml(g) {
     button = '<button data-lact="wait" title="Wait a turn holding the post (. or space)">Wait</button><span>Step away and you let go.</span>';
   } else if (k && k.depth === s.depth) {
     kindling = true;
-    const done = KINDLE_TURNS - k.left;
-    lines.push(`<b>Kindling the lamp.</b> Stay beside it while it catches: ${k.left} more turn${k.left === 1 ? '' : 's'}.`);
-    lines.push(`<div class="wick" aria-hidden="true">${Array.from({ length: KINDLE_TURNS }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}</div>`);
-    button = '<button data-lact="wait" title="Wait a turn beside the lamp (. or space)">Wait</button><span>Fighting beside it counts too. Step away and it goes out.</span>';
+    const heat = k.heat || 0, feed = g.kindleFeed(), left = KINDLE_HEAT - heat;
+    const own = !p.noLantern && !p.lantern && p.oil > 0;
+    lines.push(`<b>Kindling the lamp.</b> ${heat} of ${KINDLE_HEAT} heat. Stay beside it.`);
+    lines.push(`<div class="wick" aria-hidden="true">${Array.from({ length: KINDLE_HEAT }, (_, i) => `<i class="${i < heat ? 'on' : ''}"></i>`).join('')}</div>`);
+    if (!feed) lines.push('<span class="held">Shuttered: the wick holds its heat. Open up when you want it to catch.</span>');
+    else {
+      const n = Math.ceil(left / feed);
+      lines.push(`${own ? `Your lantern at ${DIAL[p.dial]?.name || 'Open'} feeds it ${feed} a turn` : `By hand, ${feed} a turn`}: it catches ${n === 1 ? 'next turn' : `in ${n} turns`}.`);
+    }
+    const l = lv.lamp;
+    const ring = l ? (g.firstLightTargets?.(l.x, l.y) || []).filter((m) => g.canSee?.(m)) : [];
+    if (ring.length) lines.push(`<b class="fl">${ring.length} in the ring.</b> When it catches, its first light takes ${ring.length === 1 ? 'it' : 'them'}.`);
+    else lines.push('<span class="dimx">When it catches, its first light takes whatever stands in the ring.</span>');
+    const hold = own && feed ? '<button data-dial="0" title="Shutter the lantern: the wick keeps its heat (f). No time passes.">Hold</button>'
+      : own && !feed ? `<button data-dial="${p.dialLit || 2}" title="Open the lantern again (f): the wick takes your flame. No time passes.">Let it catch</button>` : '';
+    button = `${hold}${feed ? '<button data-lact="wait" title="Wait a turn beside the lamp (. or space)">Wait</button>' : ''}<span>Step away and it goes out.</span>`;
   } else if (s.depth === 0) {
     if (besideTile(lv, p.x, p.y, T.LAMP) && n) {
       lines.push('<b>A lamp post.</b> The line runs from here to every lamp you have lit below.');
@@ -65,7 +82,7 @@ export function lampsHtml(g) {
       lines.push(`<b>A burning city lamp.</b> Hold its post for ${RIDE_TURNS} turns and it carries you home to Emberwell, free. Not with anything hunting you.`);
       button = '<button data-lact="pickup" title="Ride the line home (g)">Ride home</button><span><kbd>g</kbd></span>';
     } else if (near) {
-      lines.push(l.paid ? '<b>A dead city lamp, full of your oil.</b> It only wants coaxing.' : `<b>A dead city lamp.</b> ${LAMP_OIL} oil or a flask, and ${KINDLE_TURNS} turns beside it. The work is loud.`);
+      lines.push(l.paid ? '<b>A dead city lamp, full of your oil.</b> It only wants your flame.' : `<b>A dead city lamp.</b> ${LAMP_OIL} oil or a flask, then your lantern's flame: brighter is quicker, shuttered holds. The work is loud.`);
       button = `<button data-lact="pickup" title="Kindle the lamp (g)">${l.paid ? 'Coax it' : 'Kindle it'}</button><span><kbd>g</kbd></span>`;
     }
   }
@@ -83,7 +100,7 @@ export function lampMarker(g, d) {
   return `<span class="lampmk ${lit ? 'lit' : 'dark'}" title="${lit ? 'Its city lamp burns again' : 'Its city lamp is dark'}">Ψ</span>`;
 }
 
-const HELP = '<p><b>Dead city lamps</b> <span class="hg" style="color:#5a6a7a">Ψ</span> stand on every depth from 2 to 14. Press <kbd>g</kbd> beside one (or walk into it) to kindle it with oil, then stay beside it for a few turns: the work is loud, and things come. A relit lamp <span class="hg" style="color:#ffd27a">Ψ</span> keeps a ring of light where no wanderer turns up, carries you home free if you hold its post a few turns with nothing hunting you, and every one leaves the Warden thinner. From any lamp post in Emberwell you can ride the line back down to the lamps you have lit.</p>';
+const HELP = '<p><b>Dead city lamps</b> <span class="hg" style="color:#5a6a7a">Ψ</span> stand on every depth from 2 to 14. Press <kbd>g</kbd> beside one (or walk into it) to kindle it with oil, then stay beside it while your lantern feeds the wick: the brighter the dial, the sooner it catches, and shuttered it holds its heat. The work is loud, and things come. When it catches, its first light dazzles and sears whatever stands in its ring, so you may want to wait for them. A relit lamp <span class="hg" style="color:#ffd27a">Ψ</span> keeps a ring of light where no wanderer turns up, carries you home free if you hold its post a few turns with nothing hunting you, and every one leaves the Warden thinner. From any lamp post in Emberwell you can ride the line back down to the lamps you have lit.</p>';
 
 export function installLampsUi(UI) {
   UI.sideBlocks ||= [];
