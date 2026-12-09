@@ -5,6 +5,21 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Finish the city's maps (December 2026)
 
+- **The Chandlers' Ward has streets.** Depths 3 to 5 are no longer the old rooms
+  and corridors. Crooked lanes three wide cross the ward, a few of them fallen in
+  so the street ends at a T. Every block is packed with old tallow shops that
+  share their walls, behind doors you cannot see through (some stand open, some
+  walls have come down). Where two streets cross there is a square with a dry
+  fountain you can see across but not walk over, and somewhere a walled market
+  yard, where the Tallow Exchange stands when it turns up. Back into a doorway
+  and only one thing at a time can reach you: a hint says so the first time
+  something hunts you there, and so do the City help tab and the What's new
+  card (shown again once). Now and then the ward is still the old caves.
+  *For modders:* `src/gen/chandlers.js` (numbers in `WARD`), registered with
+  `api.addGenerator('chandlers', ...)`; tile `T.FOUNTAIN` (42); a room on
+  `lv.rooms` with `keep: true` is never taken for a special room; `lv.ward`
+  says where the square, fountain and yard are.
+
 - **Spilling oil takes a turn.** Pressing `p` now costs a turn like any other
   action, so whatever is coming gets its step while you pour, and you can no
   longer lay slick after slick in a single breath. A spill that is refused

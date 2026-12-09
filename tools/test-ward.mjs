@@ -12,6 +12,9 @@ import { districtAt, districtById } from '../src/data/districts.js';
 import { LANDMARKS } from '../src/data/landmarks.js';
 import { WARD } from '../src/gen/chandlers.js';
 import { makeRegistry, Bot, botBuild } from './sim.mjs';
+import { HINTS } from '../src/data/hints.js';
+import { HELP_TABS } from '../src/ui-help.js';
+import { WHATS_NEW, whatsNewLines } from '../src/ui-whatsnew.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -223,6 +226,29 @@ test('the bot gets through ward levels (no stuck runs on depths 3-5)', () => {
     levels++;
   }
   assert.equal(levels, 6);
+});
+
+test('teaching: the ward hint fires with a hunter in view on a ward level only; help and What’s new say it', () => {
+  const hint = HINTS.find((h) => h.id === 'ward');
+  assert.ok(hint && /doorway/.test(hint.text));
+  const g = new Game(reg);
+  let k = 0;
+  do { g.newRun(`ward-hint-${k++}`, 'wanderer'); g.enterLevel(3, { arrive: 'down' }); } while (g.level.kind !== 'ward' && k < 20);
+  const p = g.player;
+  g.s.monsters = [];
+  assert.equal(hint.when(g, { t: 'tick' }), false, 'nothing hunting');
+  const spot = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dy]) => [p.x + dx, p.y + dy]).find(([x, y]) => g.walkableAt(x, y));
+  const m = g.spawn('goblin', spot[0], spot[1], { asleep: false });
+  m.hunting = true;
+  g.lightDirty(); g.afterMove();
+  assert.equal(hint.when(g, { t: 'tick' }), true);
+  g.level.kind = 'rooms';
+  assert.equal(hint.when(g, { t: 'tick' }), false, 'not off the ward');
+  g.level.kind = 'ward';
+  const city = HELP_TABS.find((t) => t.id === 'city');
+  assert.ok(/Chandlers’ Ward, a <b>doorway<\/b>/.test(city.html({})));
+  const line = WHATS_NEW.find((b) => b.id === 'districts');
+  assert.ok(/Chandlers’ Ward/.test(line.text) && whatsNewLines().includes(line));
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -14,7 +14,7 @@ import { T } from './tiles.js';
 import { META_KEY } from './store.js';
 
 // Bump this when the card says something new: everyone sees it once more.
-export const WHATS_NEW_ID = 'living-floors-1';
+export const WHATS_NEW_ID = 'city-maps-1'; // group 5: the Chandlers' Ward map
 export const WHATS_NEW_SHOWN = 8;
 
 const has = (name) => typeof Game.prototype[name] === 'function';
@@ -32,7 +32,7 @@ export const hasDawnRoad = () => Object.getOwnPropertyNames(Game.prototype).some
 export const WHATS_NEW = [
   { id: 'dial', title: 'Your lantern is a dial.', text: 'Shuttered, Wick, Open, Blaze (<kbd>[</kbd> <kbd>]</kbd>). Brighter shows you more, and shows you to more. Set it down (<kbd>d</kbd>) and it turns into bait.' },
   { id: 'umbral', title: 'Some of the city only exists in the dark.', text: 'Shutter the lantern, knock on it (<kbd>q</kbd>) to hear the shape of things, and cross bridges your own light would unmake.', needs: () => T.UMBRAL_BRIDGE != null },
-  { id: 'districts', title: 'Six districts, always in the same order.', text: 'Cellars, chandleries, canals, forges, a glass cathedral, roots. Each has its own streets, monsters and noises, and every depth a name from your seed.' },
+  { id: 'districts', title: 'Six districts, always in the same order.', text: 'Cellars, chandleries, canals, forges, a glass cathedral, roots. Each has its own streets, monsters and noises, and every depth a name from your seed. New: the Chandlers’ Ward is crooked lanes three wide, shut doors and a dry fountain; back into a doorway and one thing at a time can reach you.' },
   { id: 'tells', title: 'Big blows are wound up in plain sight.', text: 'The floor about to be hit is hatched in the monster’s colour. Step out of it. Hit hard enough first and it staggers. A drake’s frost breath freezes the water it crosses, and you can walk on that for a while.', needs: () => has('tellHold') },
   { id: 'chronicle', title: 'The city remembers you.', text: 'Every descent is a night (<kbd>;</kbd>). Your flame is lit from the last delver to fall and remembers how they went, and their lantern burns on where they dropped it.' },
   { id: 'lamps', title: 'Dead lamps can be lit again.', text: 'Spend your oil and your flame on the city’s old lamps, and pick the moment one catches: whatever stands in its ring reels. Every one you light leaves the Warden weaker.', needs: () => T.LAMP_DEAD != null },

@@ -128,7 +128,8 @@ in the same order: the Cellarways, the Chandlers' Ward, Bellwater, the
 Wickworks, the Glass Nave and Rootward, then the Warden's Hall. Each has its
 own palette, monsters, map shape, lore and sound, and every depth a street name
 from your seed ("Lower Brineway"). A card names the place when you arrive.
-Every depth has stairs up as well as down, and levels stay as you left them.
+The Chandlers' Ward is crooked streets three wide, packed with shut shops round
+a dry fountain and a walled market yard. Every depth has stairs up as well as down, and levels stay as you left them.
 
 **Monsters that read the light.** Moths circle your lantern instead of biting
 you. Shy things wait at the edge of your light until you dim it. Light-eaters go
@@ -236,7 +237,7 @@ in Node too (the tests and the bot use it there).
 | `src/ice.js`, `src/data/ice.js` | Ice: water frozen by a drake's breath (the `'freeze'` event), saved per level; swimmers forced out, the thaw, fire melting it. |
 | `src/arts.js`, `src/data/arts.js` | Weapon arts on the `hit` event: the mace's and great hammer's shove (walls, other monsters, chasms, fire, oil) and the lamphook's reach and pull (`v`). |
 | `src/chronicle.js`, `src/flame.js` | The Chronicle (the lifetime store, pure) and the Line of the Flame: memories and gutterlights. |
-| `src/gen/` | District map generators: `cellarways.js`, `bellwater.js` (canals), `nave.js` (the Glass Nave). |
+| `src/gen/` | District map generators: `cellarways.js`, `chandlers.js` (the Chandlers' Ward), `bellwater.js` (canals), `nave.js` (the Glass Nave). |
 | `src/packs/` | The game's own content packs (`index.js` lists them), set up through the mod api before any mods: `lantern`, `districts`, `flame`, `umbral`, `photic`, `tells`, `waterglass`, `lamps`, `landmarks`, `surfaces`, `arts`, `ice`. |
 | `src/data/` | Plain data: monsters, items, perks, ancestries, callings, rooms, shops, districts, memories, sounds, umbral rooms, photic numbers, tells, lore, lamps, the Warden's memory, landmarks (their ASCII maps), and `tuning.js` (the main balance numbers, gathered in one place). |
 | `src/render.js`, `src/atmos.js` | Canvas renderer: lighting, animation, effects; dust, flicker, shimmer and fog. |

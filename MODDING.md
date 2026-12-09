@@ -604,7 +604,7 @@ All of it is plain data in `DISTRICTS` in `src/data/districts.js`:
 | `ambience` | The key of its background sound. |
 | `palette` | `{ floor, wall, tint, moss }`. Floor and wall colours are mixed half and half into the map's own, so a door still looks like a door. `tint` washes the whole screen (keep its alpha low, about 0.1). `moss` (optional) recolours moss light. |
 | `gen` | The id of a level generator (see below), or `null` for rooms and corridors. |
-| `cavesChance` | When there is no generator, the chance a level is natural caves. |
+| `cavesChance` | When there is no generator, the chance a level is natural caves. A generator may read it too: the Chandlers' Ward's does (`ctx.district.cavesChance`). |
 | `ecology` | `{ monsterId: multiplier }`. Multiplies how often a monster turns up here. It only works inside the monster's own `depth` range. |
 | `conditions` | Theme ids. When a level rolls a theme (about a third of levels from depth 2), it is one of these. |
 | `lore` | The line on the card and in the log. |
@@ -651,7 +651,9 @@ A generator builds the map for a district. Register one with
 
 Your level must set `lv.start` (where you arrive; it becomes the stairs up) and
 `lv.rooms` (a list of `{ x, y, w, h, cx, cy }`, used for special rooms; the first
-one is the start room). The game adds the stairs down at the far end, special
+one is the start room). A room with `keep: true` is never taken for a special
+room (no vault or library is carved over it), but it still counts as a room for
+landmarks (which can stand on open ground inside a room) and for the city lamp. The game adds the stairs down at the far end, special
 rooms and traps. If your generator throws, returns `null` or leaves part of the
 map cut off, the game quietly uses rooms and corridors instead, so you cannot
 break a level.
@@ -678,6 +680,45 @@ export default {
 
 That replaces the Cellarways' own generator (`src/gen/cellarways.js`, a grid of
 vaulted cellars joined by low arches), which is a good longer example to read.
+
+### The Chandlers' Ward
+
+`src/gen/chandlers.js` (registered as `chandlers` by `src/packs/districts.js`,
+depths 3-5, level kind `'ward'`) lays crooked streets three wide across the map:
+three or four running north-south and two east-west, each stepping a tile sideways
+now and then. One to three stretches have fallen in, so some streets end at a T
+and their blocks run together; a stretch only falls if the streets stay joined
+and no stub narrower than three is left. Where two streets cross there is an open
+square with a dry fountain in the middle (`T.FOUNTAIN`, tile 42: blocks the way,
+not the view). Somewhere else stands a walled market yard (17x11 inside) with a
+gate a street wide wherever a street meets its wall over three cells or more. The
+rest of every block is cut into building shells that share their walls, each with
+a doorway onto a street (a door, an open doorway, or rubble where the wall came
+down) or a door through to a neighbour that has one; shells nobody can reach stay
+solid. The square and the yard go on `lv.rooms` with `keep: true`, so the Tallow
+Exchange (15x9) and Saint Ivo's Steps can always stand in the yard, and the city
+lamp can stand in the square. The generator also sets `lv.ward = { square: { x, y,
+w, h, fountain: { x, y } }, yard: { x, y, w, h } }` (plain data, saved with the
+level). With the district's `cavesChance` (0.1) it builds the old caves instead.
+
+Its numbers are `WARD` in the same file:
+
+| Name | Default | What it is |
+|---|---|---|
+| `vStreets`, `hStreets` | `[3, 4]`, `[2, 2]` | Streets running north-south and east-west. |
+| `street` | `3` | Street width (and gate width). |
+| `jogs`, `jogMax` | `[1, 3]`, `2` | Places a street steps a tile sideways, and how far it may wander. |
+| `fallen` | `[1, 3]` | Stretches of street that have fallen in. |
+| `plaza` | `{ w: [13, 15], h: [9, 9] }` | The square round the fountain (odd sizes). |
+| `yard` | `{ w: 17, h: 11 }` | The market yard's open floor. Keep it at least two wider and taller than the biggest Chandlers landmark. |
+| `split` | `{ w: 8, h: 6 }` | A building wider or taller inside than this is split in two. |
+| `minSide` | `2` | The narrowest building inside. |
+| `innerDoors`, `secondDoor`, `breach`, `openDoor` | `0.2`, `0.25`, `0.15`, `0.35` | Extra doors between neighbours, a second street door for a big building, a wall come down to rubble, a doorway with no door left. |
+| `rubble`, `streetRubble` | `0.2`, `[2, 6]` | Fallen plaster inside (themes multiply it) and rubble piles in the streets. |
+| `tries` | `20` | Layouts tried before giving up (the game then falls back to rooms). |
+
+The bot needs nothing new here: it opens doors and walks streets like any other
+corridor (`tools/test-ward.mjs` walks it through depths 3-5).
 
 ## Traps
 

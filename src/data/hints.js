@@ -124,6 +124,9 @@ export const HINTS = [
     text: 'Your lantern burns on where you left it. Whatever comes to look finds the lantern, not you. Stand on it and press d to take it back.', key: 'd' },
 
   // ---- the ground ----
+  // The Chandlers' Ward (src/gen/chandlers.js): narrow streets, doors everywhere.
+  { id: 'ward', when: (g, e) => tick(e) && g?.level?.kind === 'ward' && seesMon(g, (m) => !!m.hunting),
+    text: 'The ward’s streets are three wide and its doors hide what is behind them. Back into a doorway and only one thing at a time can reach you.' },
   { id: 'umbral', when: (g, e) => tick(e) && facts(g).umbral,
     text: 'A dotted outline: something that exists only in the dark. Shutter your lantern to cross.', key: 'f' },
   { id: 'chasm', when: (g, e) => tick(e) && seesTile(g, T.CHASM),

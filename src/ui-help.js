@@ -113,8 +113,9 @@ export const HELP_TABS = [
       <p>The fifteen depths are one sunken city, in the same order every time. Only the street names change.</p>
       <dl class="help-districts">${DISTRICTS.map((d) => `<dt>${esc(d.name)} <small>${d.depths[0] === d.depths[1] ? `depth ${d.depths[0]}` : `depths ${d.depths[0]}-${d.depths[1]}`}</small></dt><dd>${esc(d.lore || '')}</dd>`).join('')}</dl>
       <p><b>Umbral ground</b> exists only in the dark: bridges over chasms, arches through rock, shadow stairs. Shutter the lantern and it holds you. Let light touch it and it forgets itself, with you on it.</p>
+      <p>In the Chandlers’ Ward, a <b>doorway</b> lets one foe at a time reach you.</p>
       <p><b>Canals</b> can be swum, slowly. Frost breath makes <b>ice</b> anyone can walk on, for ${FREEZE_TURNS} turns. <b>Glass</b> lets light through, but not you.${T.LAMP_DEAD != null ? ' <b>Dead city lamps</b> take oil, then your flame: brighter catches sooner, shuttered holds. Its first light makes whatever stands in its ring reel.' : ''}</p>
-      ${hasLandmarks(ctx) ? '<p><b>Landmarks.</b> Each district keeps a few set pieces of the old city, drawn as they stood. You find at most one on a level. Hover over one to learn what it was, and walk into its odd parts to see what they still do.</p>' : ''}`,
+      ${hasLandmarks(ctx) ? '<p><b>Landmarks.</b> Each district keeps a few set pieces of the old city, at most one a level. Hover over one to learn what it was; walk into its odd parts to see what they still do.</p>' : ''}`,
   },
   {
     id: 'fighting', name: 'Fighting',
