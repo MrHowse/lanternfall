@@ -64,7 +64,7 @@ What changed, newest first, written for players. Each entry ends with a short
 - **The Lore of Ruin owns up.** The fourteen entries for things the city has not
   built yet no longer sit as `???` chips that never turn over. They are listed by
   name under *Still to come*, and the count, the Sapper and *Student of Ruin* reckon
-  only with the 21 entries you can find today. Two hints that pointed at them now
+  only with the 22 entries you can find today. Two hints that pointed at them now
   point at entries you can find.
 - **Nothing happens in silence.** Every effect now has a sound: a soft scuff under
   each blow, a swish for anything thrown or shot, a glassy ping when a bolt is turned
