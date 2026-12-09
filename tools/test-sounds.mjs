@@ -214,7 +214,7 @@ function pushedFxTypes() {
 await test('no effect is silent: every fx the source pushes has a sound, or is on the (empty) silent list', () => {
   const types = pushedFxTypes();
   assert.ok(types.size >= 40, `found ${types.size} fx types: the scan is reading the source`);
-  for (const t of ['dmg', 'bump', 'proj', 'mirror', 'rally', 'lore', 'unique', 'phase', 'toll', 'relic', 'dawn']) assert.ok(types.has(t), `the scan finds ${t}`);
+  for (const t of ['dmg', 'bump', 'proj', 'mirror', 'rally', 'lore', 'unique', 'phase', 'toll', 'relic', 'dawn', 'kindle', 'firstLight']) assert.ok(types.has(t), `the scan finds ${t}`);
   assert.ok(Array.isArray(SILENT_FX));
   assert.deepEqual(SILENT_FX, [], 'nothing is meant to be silent today');
   const missing = [...types].filter(([t]) => !FX_SOUNDS[t] && !SILENT_FX.includes(t)).map(([t, f]) => `${t} (${f})`);
