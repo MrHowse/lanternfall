@@ -462,7 +462,7 @@ export class Bot {
     if ((totalDanger > 350 || adjacent.length >= 3) && hpFrac < 0.7 && this.ringBell()) return true;
     if (totalDanger > 250 || threats.length >= 3) {
       const storm = this.knownInv('s_lightning');
-      if (storm && threats.length >= 2) return g.useItem(storm.id);
+      if (storm && threats.length >= 2 && !this.shockBack(g.visibleMonsters())) return g.useItem(storm.id);
       const haste = this.knownInv('p_haste');
       if (haste && !p.status.haste && near[0].d <= 3) return g.useItem(haste.id);
     }
@@ -558,7 +558,9 @@ export class Bot {
     if (!it) return false;
     const d = g.idef(it);
     if (g.mdef(m).reflect && ['bolt', 'ball'].includes(d.shape || 'bolt')) return false;
-    if (!this.zapReaches(d.shape || 'bolt', m, d.radius ?? 1)) return false;
+    const z = this.zapReaches(d.shape || 'bolt', m, d.radius ?? 1);
+    if (!z) return false;
+    if (d.shock && this.shockBack(z.monsters?.length ? z.monsters : [m])) return false; // group 4: lightning would come back through the water
     this.notes.zapped++;
     this.log('zap', type, 'at', m.type);
     return g.zapWand(it.id, m.x, m.y);
@@ -892,6 +894,13 @@ export class Bot {
   // that is not burning, with the fewest awake monsters next to it. (Pathing
   // above goes round fire when it can; the engine warns before a step into it,
   // and explore() steps on after the warning when that is the only way.) ---
+  // Would lightning at these come back to us through the water we stand in? (src/surfaces.js)
+  shockBack(targets) {
+    const g = this.g;
+    if (!g.shockReachesYou?.(targets)) return false;
+    this.notes.shockHeld = (this.notes.shockHeld || 0) + 1;
+    return true;
+  }
   leaveFire() {
     const g = this.g, p = g.player, lv = g.level;
     if (!lv.surf || g.surfaceAt(p.x, p.y) !== 'fire') return false;

@@ -15,7 +15,7 @@
 //               and wardenBaseHp, wardenPerLamp and wardenMinHp through 'wardenHp'.
 //
 // Systems from later waves (ink, flash and lance) add their numbers here when
-// they arrive. Surfaces (group 4) are in: FIRE and SURFACES.
+// they arrive. Surfaces (group 4) are in: FIRE, SURFACES, SPILL, FLASK, TINDER and CONDUCT.
 import * as lantern from '../lantern.js';
 import * as game from '../game.js';
 import * as tells from './tells.js';
@@ -63,6 +63,13 @@ export const TUNING = {
   FIRE: surfaces.FIRE,
   // src/data/surfaces.js: oil, fire and smoke: how long each lasts (turns).
   SURFACES: surfaces.SURFACES,
+  // src/data/surfaces.js: the player's side. SPILL (oil, tiles), FLASK (r, turns the
+  // thrown flask's 3x3 burns), TINDER (bare: turns a tinderstick burns bare floor),
+  // CONDUCT (reach in steps through water, frac of the blow). Try: --tune CONDUCT.frac=1
+  SPILL: surfaces.SPILL,
+  FLASK: surfaces.FLASK,
+  TINDER: surfaces.TINDER,
+  CONDUCT: surfaces.CONDUCT,
 };
 
 // name: [value, where it lives, what it does]
