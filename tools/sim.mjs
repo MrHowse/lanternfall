@@ -134,6 +134,7 @@ export class Bot {
     else if (adj || ++this.calm > 20) this.chase = 0;
     if (this.dodgeTell()) return true; // w2-tells: out of a telegraphed blow first, even when giving up a chase
     if (this.kindleHold(threats)) return true; // r0-lamp: time a lamp's first light
+    if (threats.length && !adj && this.shoreStep(threats)) return true; // in the water, with only land-bound things waiting on the quay
     if (threats.length && this.chase > 30 && p.hp > p.maxHp * 0.5) {
       if (this.chase > 80) this.chase = 0;
       this.notes.gaveUpChase = (this.notes.gaveUpChase || 0) + 1;
@@ -202,6 +203,27 @@ export class Bot {
   }
   // --- end r0-lamp ---
   // --- end w3-lamps ---
+
+  // --- w2-waterglass: swimming, with every threat land-bound (g.canSwim) and none
+  // beside us, nothing will come in after us, and fight() would wait for ever (no
+  // resting in the water, so health never climbs back). Climb out next to the
+  // nearest one and fight it while healthy enough (fight()'s emergency line, or a
+  // known healing potion); otherwise swim off and keep exploring. ---
+  shoreStep(threats) {
+    const g = this.g, p = g.player;
+    if (!g.inCanal?.() || threats.some((m) => g.canSwim(m))) return false;
+    if (p.hp > p.maxHp * 0.35 || this.knownInv('p_heal')) {
+      const near = threats.slice().sort((a, b) => cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
+      for (const m of near) {
+        const path = g.pathTo((x, y) => !g.inCanal(x, y) && cheb(x, y, m.x, m.y) <= 1, 60);
+        if (path && g.stepAlong(path)) { this.notes.climbedOut = (this.notes.climbedOut || 0) + 1; this.log('climb out at', m.type); return true; }
+      }
+    }
+    const path = this.frontierPath();
+    if (path && g.stepAlong(path)) { this.notes.swamOff = (this.notes.swamOff || 0) + 1; this.log('swim off'); return true; }
+    return false;
+  }
+  // --- end w2-waterglass ---
 
   pickPerk() {
     const g = this.g, ids = g.s.pendingPerks;

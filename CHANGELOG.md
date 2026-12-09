@@ -23,6 +23,9 @@ What changed, newest first, written for players. Each entry ends with a short
   catches round a corner you can't see is hurt all the same, but you only hear
   it. "Let it catch" after a Blaze opens at Open when the oil has dropped too low
   for a Blaze, as `f` does, and the kindling hint comes with your first lamp.
+- **The sim bot no longer treads water for ever.** Swimming, with only land-bound
+  things hunting it from the quay, it climbs out beside the nearest and fights
+  while it is healthy enough, and otherwise swims off and keeps exploring.
 - *For modders:* a `firstLight` event `(depth, lamp, monsters)`; `game.kindleFeed()`,
   `game.firstLightTargets(x, y)`, `game.darkThing(def)`, `game.dazzledByFirstLight(def)`
   (honours `noDazzle` and the `'blind'` temperament); a hint may carry its own

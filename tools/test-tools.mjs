@@ -183,5 +183,14 @@ test('a splash spares townsfolk', () => {
   g.splash(folk.x, folk.y, 1, (m) => g.damage(m, 5, 'fire', g.player));
   assert.equal(folk.hp, hp);
 });
+test('sim: swimming, the bot does not wait for ever on a land-bound hunter on the quay (sim-625)', () => {
+  // Used to stand in a Bellwater canal from turn 3531, a glow jelly waiting on the
+  // quay two tiles off, until the stuck detector ended the run at turn 6542.
+  const reg = makeRegistry(true);
+  const r = playRun(reg, 'sim-625', { calling: 'alchemist', ancestry: 'wickfolk' });
+  assert.equal(r.error, null, r.error?.stack);
+  assert.equal(r.stuck, null, JSON.stringify(r.stuck));
+  assert.ok(r.over, 'the run plays to its end');
+});
 
 console.log(`test-tools: ${passed} passed`);
