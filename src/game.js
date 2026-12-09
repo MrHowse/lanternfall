@@ -2057,3 +2057,6 @@ Object.assign(Game.prototype, landmarkMethods); installLandmarks(Game.prototype)
 // Oil, fire and smoke on the floor (src/surfaces.js).
 import { surfaceMethods, installSurfaces } from './surfaces.js';
 Object.assign(Game.prototype, surfaceMethods); installSurfaces(Game.prototype);
+// Weapon arts: the shove and the hook (src/arts.js).
+import { artMethods } from './arts.js';
+Object.assign(Game.prototype, artMethods);

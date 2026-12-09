@@ -491,6 +491,11 @@ export class Bot {
     // r0-merge: but not for ever. A hunter that cannot reach us (a land-bound
     // jelly on the quay while we tread water) never comes: after WAIT_FOR_MAX
     // turns of waiting for the same one, go to it or get on with the level.
+    // Group 4 (weapon arts): with a lamphook, strike it at two tiles and pull it in.
+    if (near[0].d === 2 && g.hookReach?.() && g.hookPath(tgt.x, tgt.y).target === tgt && !g.mdef(tgt).townsfolk && g.hookAt(tgt.x, tgt.y)) {
+      this.notes.hooked = (this.notes.hooked || 0) + 1;
+      return true;
+    }
     if (st === 'hunting you' && near[0].d <= 2 && !g.mdef(tgt).ranged) {
       this.waited = this.waitedFor === tgt ? this.waited + 1 : 1;
       this.waitedFor = tgt;

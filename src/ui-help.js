@@ -28,7 +28,7 @@ export const KEY_TEXT = {
   inv: 'Your pack: use, wear, throw or drop things.',
   throw: 'Throw something. Tab picks a target.',
   zap: 'Zap a wand. Tab picks a target.',
-  fire: 'Shoot the sling, bow or crossbow you wield.',
+  fire: 'Shoot the sling, bow or crossbow you wield, or reach two tiles with a lamphook.',
   lantern: 'Shutter or open the lantern. It reopens at the setting you left.',
   dialdown: 'Turn the lantern down a setting. Costs no time.',
   dialup: 'Turn the lantern up a setting. Costs no time.',

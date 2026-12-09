@@ -449,7 +449,8 @@ export class UI {
       html = items.map((it) => {
         if (!it) { const d = g.mdef(m).mimic; return `<h4><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span> ${esc(d.name)}</h4>`; }
         const d = g.idef(it);
-        return `<h4><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span> ${esc(g.itemName(it))}</h4><p>${esc(g.isKnown(it) ? d.desc : 'You don’t know what this does yet.')}</p>`;
+        const art = d.art && g.artText?.(d); // a weapon's art (src/arts.js)
+        return `<h4><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span> ${esc(g.itemName(it))}</h4><p>${esc(g.isKnown(it) ? d.desc : 'You don’t know what this does yet.')}</p>${art ? `<p class="k">${esc(art)}</p>` : ''}`;
       }).join('');
     }
     const shop = !html && lv.tiles[i] === T.SHOP && g.shopDef((lv.shops || []).find((q) => q.x === c.x && q.y === c.y)?.id);
@@ -482,7 +483,9 @@ export class UI {
   startFire() {
     const g = this.game;
     const w = g.launcher();
-    if (!w) { g.msg('You need to wield a sling, bow or crossbow to shoot (v). Arrows and stones are no use by hand.', 'dim'); this.after(); return; }
+    // A hooked weapon (the lamphook) reaches two tiles with v instead (src/arts.js).
+    if (!w && g.hookReach?.()) { this.startTarget(g.equipped('weapon').id, 'hook'); return; }
+    if (!w) { g.msg('You need to wield a sling, bow or crossbow to shoot (v), or a lamphook to reach with it. Arrows and stones are no use by hand.', 'dim'); this.after(); return; }
     const ammo = g.ammoFor(w)[0];
     if (!ammo) { g.msg(g.nothingToShoot(w), 'dim'); this.after(); return; }
     this.startTarget(ammo.id, 'fire');
@@ -494,13 +497,14 @@ export class UI {
     const it = p.inv.find((x) => x.id === itemId); if (!it) return;
     const d = g.idef(it), kind = d.kind;
     if (mode === 'zap' && g.isKnown(it) && !(it.charges > 0)) { g.msg(`Your ${g.itemName(it, false)} is out of charges.`, 'dim'); this.after(); return; }
-    const reach = mode === 'zap' ? d.range ?? 8 : mode === 'fire' ? g.shotRange() : g.throwRange();
-    const list = g.visibleMonsters().filter((m) => cheb(m.x, m.y, p.x, p.y) <= reach && !m.disguised && !g.mdef(m).townsfolk)
+    const reach = mode === 'zap' ? d.range ?? 8 : mode === 'fire' ? g.shotRange() : mode === 'hook' ? g.hookReach() : g.throwRange();
+    const list = g.visibleMonsters().filter((m) => cheb(m.x, m.y, p.x, p.y) <= reach && !m.disguised && !g.mdef(m).townsfolk && (mode !== 'hook' || !!g.hookPath(m.x, m.y).target))
       .sort((a, b) => (a.asleep - b.asleep) || cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
     const shape = mode === 'zap' ? g.zapShape(it) : null;
     this.targeting = { mode, itemId, shape, list, i: 0, radius: mode === 'throw' && (kind === 'potion' || kind === 'oil') ? 1 : 0 };
-    const verb = mode === 'zap' ? 'Zap' : mode === 'fire' ? 'Shoot' : 'Throw';
-    this.targeting.label = `${verb} ${mode === 'fire' ? `your ${g.itemName(it)}` : g.itemName({ ...it, qty: 1 })}: aim with mouse or arrows, Tab cycles targets, Enter ${verb.toLowerCase()}s, Esc cancels`;
+    const verb = mode === 'zap' ? 'Zap' : mode === 'fire' ? 'Shoot' : mode === 'hook' ? 'Hook' : 'Throw';
+    this.targeting.label = `${verb} ${mode === 'fire' || mode === 'hook' ? `${mode === 'hook' ? 'with ' : ''}your ${g.itemName(it)}` : g.itemName({ ...it, qty: 1 })}: aim with mouse or arrows, Tab cycles targets, Enter ${verb.toLowerCase()}s, Esc cancels`;
+    if (mode === 'hook' && !list.length) this.targeting.label = `Hook with your ${g.itemName(it)}: nothing in reach. It reaches ${g.hookReach()} tiles, over open ground. Esc cancels`;
     const first = list[0];
     this.setTarget(first ? first.x : p.x + 1, first ? first.y : p.y);
   }
@@ -526,6 +530,10 @@ export class UI {
     } else if (t.mode === 'fire') {
       this.r.target = { path: g.shotPath(x, y), radius: 0, id, danger: false };
       this.banner(t.label);
+    } else if (t.mode === 'hook') {
+      const h = g.hookPath(x, y);
+      this.r.target = { path: h.path, radius: 0, id, danger: false };
+      this.banner(h.target ? t.label : `${h.why} Esc cancels`);
     } else {
       const path = g.throwPath(x, y);
       const danger = hurtsYou(path[path.length - 1], t.radius);
@@ -539,7 +547,7 @@ export class UI {
     if (e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     if (e.key === 'Escape') { this.endTarget(); return; }
-    if (e.key === 'Enter' || e.key === ({ zap: 'z', fire: 'v' }[t.mode] || 't')) { this.fire(); return; }
+    if (e.key === 'Enter' || e.key === ({ zap: 'z', fire: 'v', hook: 'v' }[t.mode] || 't')) { this.fire(); return; }
     if (e.key === 'Tab' || e.key === ' ') {
       if (!t.list.length) return;
       t.i = (t.i + (e.shiftKey ? -1 : 1) + t.list.length) % t.list.length;
@@ -558,7 +566,7 @@ export class UI {
 
   fire() {
     const g = this.game, t = this.targeting; if (!t) return;
-    const ok = t.mode === 'zap' ? g.zapWand(t.itemId, t.x, t.y) : t.mode === 'fire' ? g.fireAt(t.x, t.y) : g.throwItem(t.itemId, t.x, t.y);
+    const ok = t.mode === 'zap' ? g.zapWand(t.itemId, t.x, t.y) : t.mode === 'fire' ? g.fireAt(t.x, t.y) : t.mode === 'hook' ? g.hookAt(t.x, t.y) : g.throwItem(t.itemId, t.x, t.y);
     if (ok) this.endTarget();
     this.after();
   }
@@ -1151,7 +1159,7 @@ export class UI {
     const d = this.game.idef(it);
     if (d.kind === 'weapon' && d.launcher) return `Shoots ${AMMO_NAMES[d.launcher] || d.launcher} · range ${d.range ?? 8} · shot damage +${(d.shotBonus || 0) + (it.ench || 0)}${d.reload ? ' · slow to reload' : ''} · melee ${diceRange(d.dmg).join('-')}`;
     if (d.kind === 'ammo') return `Shot damage ${diceRange(d.dmg).join('-')}${d.fire ? ' · sets things alight' : ''} · about ${Math.round((d.recover ?? 0.5) * 100)}% can be picked up after a miss`;
-    if (d.kind === 'weapon') return `Damage ${diceRange(d.dmg).map((v) => v + (it.ench || 0)).join('-')} · accuracy ${d.acc >= 0 ? '+' : ''}${d.acc + (it.ench || 0) * 3}`;
+    if (d.kind === 'weapon') return `Damage ${diceRange(d.dmg).map((v) => v + (it.ench || 0)).join('-')} · accuracy ${d.acc >= 0 ? '+' : ''}${d.acc + (it.ench || 0) * 3}${d.art ? ` · ${esc(this.game.artText?.(d) || '')}` : ''}`;
     if (d.kind === 'armour') return `Armour ${d.ac + (it.ench || 0)} · dodge ${d.dodge}`;
     if (d.kind === 'wand' && known) return `${it.charges} charge${it.charges === 1 ? '' : 's'} · ${{ bolt: 'bolt', beam: 'beam, passes through', ball: `bursts, radius ${d.radius ?? 1}`, dig: 'digs through rock' }[d.shape || 'bolt'] || d.shape} · range ${d.range ?? 8}`;
     return '';

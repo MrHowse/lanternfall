@@ -67,6 +67,8 @@ const seesFire = (g) => {
   for (let i = 0; i < sf.length; i++) if (sf[i] === 2 && vis[i]) return true;
   return false;
 };
+// The definition of the weapon you wield, or null.
+const wields = (g) => { const id = g?.player?.equip?.weapon, it = id != null && (g.player.inv || []).find((x) => x.id === id); return it ? idef(g, it) : null; };
 const has = (g, fn) => (g?.player?.inv || []).some((it) => fn(idef(g, it), it));
 
 export const HINTS = [
@@ -96,6 +98,11 @@ export const HINTS = [
   // ---- the lantern ----
   // Only when it is quiet: a monster put to sleep by a status effect can still be
   // hunting you, and a hint that shows once must not be wasted mid-fight.
+  // Weapon arts (src/arts.js): the weapon in your hand does more than hit.
+  { id: 'shove', when: (g, e) => tick(e) && below(g) && wields(g)?.art?.kind === 'shove',
+    text: 'Your weapon knocks foes back. Fight with a wall, a chasm, another monster or burning ground behind them, and it does the rest.' },
+  { id: 'hook', when: (g, e) => tick(e) && below(g) && wields(g)?.art?.kind === 'hook',
+    text: 'A lamphook reaches two tiles. Press v to strike something two steps off and drag it a step closer: out of a pack, or across a fire.', key: 'v' },
   // Spilt oil and a tinderstick: a trap you lay yourself.
   { id: 'spill', when: (g, e) => tick(e) && below(g) && has(g, (d) => d?.id === 'tinder') && P(g).oil > 200 && !seesMon(g, (m) => !!m.hunting),
     text: 'Press p to spill 60 oil where something will walk (it costs no time), step back, and throw a tinderstick (t) at it.', key: 'p' },

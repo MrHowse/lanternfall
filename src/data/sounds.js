@@ -147,6 +147,12 @@ export const SOUNDS = {
   // Lightning running out through water: a wet, buzzing crackle.
   conduct: { type: 'noise', color: 'white', filter: 'highpass', freq: 2200, to: 5200, dur: 0.5, attack: 0.01, gain: 0.06, stutter: 9, vary: 0.1,
     also: [{ type: 'tone', wave: 'sawtooth', freq: 120, to: 90, dur: 0.4, gain: 0.03, lp: 1800 }] },
+  // Weapon arts (src/arts.js): a body thrown back onto stone (a heavier thud for a
+  // wall or another body); the hook's iron catching and a drag across the floor.
+  shove: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 320, to: 90, dur: 0.22, attack: 0.005, gain: 0.08, vary: 0.12,
+    also: [{ type: 'tone', wave: 'sine', freq: 90, to: 50, dur: 0.18, gain: 0.04 }] },
+  hook: { type: 'tone', wave: 'triangle', freq: 1320, to: 990, dur: 0.12, gain: 0.03, vary: 0.06,
+    also: [{ type: 'noise', color: 'pink', filter: 'bandpass', freq: 700, to: 400, q: 1.5, dur: 0.3, delay: 0.06, gain: 0.04 }] },
   bump: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 260, to: 140, dur: 0.05, gain: 0.035, vary: 0.14 },
   // Something thrown or shot past you: a short swish of air.
   proj: { type: 'noise', color: 'white', filter: 'bandpass', freq: 2600, to: 900, q: 1.6, dur: 0.11, attack: 0.03, gain: 0.025, vary: 0.12 },
@@ -202,6 +208,8 @@ export const FX_SOUNDS = {
   ignite: 'ignite', smoke: 'smoke',
   // Oil spilt from the lantern, and lightning running through water (src/surfaces.js).
   spill: 'spill', conduct: 'conduct',
+  // A foe shoved back (into a wall, another monster, a chasm), and the lamphook pulling one in (src/arts.js).
+  shove: 'shove', hook: 'hook',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes

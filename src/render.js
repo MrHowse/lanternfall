@@ -193,6 +193,9 @@ export class Renderer {
         case 'boon': this.flashes.push({ x: e.x, y: e.y, r: 4, colour: '#ffe9a8', t0: now, dur: 1200 }); this.burst(e.x, e.y, '#ffb860', 24, now, 1.2); break;
         case 'ripple': case 'unweave': this.umbralFx(e, now); break; // w2-umbral
         case 'ignite': case 'smoke': case 'spill': case 'conduct': this.surfaceFx(e, now); break; // group 4 (src/render-surfaces.js)
+        // Weapon arts (src/arts.js): a shove kicks up grit, harder against a wall or a body; the hook glints.
+        case 'shove': this.burst(e.x, e.y, e.kind === 'drop' ? '#aa8cff' : '#b9a58a', e.kind === 'knock' ? 6 : 12, now + delay, e.kind === 'knock' ? 0.6 : 1); if (e.kind === 'slam' || e.kind === 'collide') this.shake = Math.max(this.shake, 3); break;
+        case 'hook': this.burst(e.x, e.y, '#e0b870', 8, now, 0.7); break;
         default: this.legendFx(e, now);
       }
     }

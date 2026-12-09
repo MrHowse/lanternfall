@@ -20,6 +20,10 @@
 //   reflected(game, monster)  what a bolt or ball does to you when it bounces
 //             off a monster with `reflect` (default: 2d5 damage).
 //
+// Weapons may carry an `art` (src/data/arts.js, src/arts.js): { kind: 'shove',
+// chance } knocks a foe back on a blow that lands; { kind: 'hook', reach? } reaches
+// two tiles with v and pulls what it hits a step closer.
+//
 // Relics (relic: true) are one-of-a-kind items. See MODDING.md, "Relics", for
 // their fields (vault, found, label, keep, onKill, onTurn and the stat flags).
 
@@ -30,13 +34,13 @@ export const ITEMS = [
   // ---- weapons: dmg dice, acc bonus ----
   { id: 'dagger', kind: 'weapon', value: 30, name: 'dagger', glyph: ')', colour: '#cfd6dd', dmg: '1d4', acc: 15, depth: [1, 6], freq: 5, desc: 'Quick and accurate. Good for throwing too.' },
   { id: 'shortsword', kind: 'weapon', value: 60, name: 'short sword', glyph: ')', colour: '#dfe6ee', dmg: '1d6', acc: 8, depth: [1, 8], freq: 5, desc: 'A reliable blade.' },
-  { id: 'mace', kind: 'weapon', value: 85, name: 'mace', glyph: ')', colour: '#b9a58a', dmg: '1d8', acc: 0, depth: [2, 10], freq: 4, desc: 'A flanged head on an iron haft.' },
+  { id: 'mace', kind: 'weapon', value: 85, name: 'mace', glyph: ')', colour: '#b9a58a', dmg: '1d8', acc: 0, depth: [2, 10], freq: 4, art: { kind: 'shove', chance: 0.35 }, desc: 'A flanged head on an iron haft. A good blow knocks things back.' },
   { id: 'axe', kind: 'weapon', value: 130, name: 'war axe', glyph: ')', colour: '#d0b090', dmg: '1d10', acc: -5, depth: [4, 14], freq: 4, desc: 'Heavy and brutal.' },
   { id: 'spear', kind: 'weapon', value: 115, name: 'long spear', glyph: '/', colour: '#c9b38a', dmg: '2d4', acc: 5, depth: [3, 12], freq: 3, desc: 'Steady damage, easy to aim.' },
-  { id: 'hammer', kind: 'weapon', value: 180, name: 'great hammer', glyph: ')', colour: '#a9a9b8', dmg: '2d6', acc: -10, depth: [6, 15], freq: 3, desc: 'Slow to swing, crushing when it lands.' },
+  { id: 'hammer', kind: 'weapon', value: 180, name: 'great hammer', glyph: ')', colour: '#a9a9b8', dmg: '2d6', acc: -10, depth: [6, 15], freq: 3, art: { kind: 'shove', chance: 0.6 }, desc: 'Slow to swing, crushing when it lands, and what it lands on usually goes backwards.' },
   { id: 'greatsword', kind: 'weapon', value: 240, name: 'greatsword', glyph: ')', colour: '#e8f0ff', dmg: '2d7', acc: -5, depth: [9, 15], freq: 2, desc: 'A blade taller than a goblin.' },
 
-  { id: 'lamphook', kind: 'weapon', value: 95, name: 'lamphook', glyph: '/', colour: '#e0b870', dmg: '2d3', acc: 6, depth: [2, 9], freq: 2, desc: 'A lamplighter’s long pole with a hooked iron head. It was made for reaching wicks; it reaches throats just as well.' },
+  { id: 'lamphook', kind: 'weapon', value: 95, name: 'lamphook', glyph: '/', colour: '#e0b870', dmg: '2d3', acc: 6, depth: [2, 9], freq: 2, art: { kind: 'hook' }, desc: 'A lamplighter’s long pole with a hooked iron head. It was made for reaching wicks; it reaches throats just as well, and drags them closer.' },
   { id: 'needle', kind: 'weapon', value: 150, name: 'needle blade', glyph: ')', colour: '#e8f4ff', dmg: '1d5', acc: 22, depth: [3, 12], freq: 2, desc: 'A thin, whippy duelling blade. It rarely misses, and rarely does much when it lands.' },
   { id: 'cleaver', kind: 'weapon', value: 200, name: 'sump cleaver', glyph: ')', colour: '#b8a890', dmg: '1d12', acc: -8, depth: [5, 13], freq: 2, desc: 'A butcher’s blade from the drowned market, heavy as a shovel. Wild, but it can split a shell.' },
 
