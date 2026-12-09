@@ -1,0 +1,217 @@
+// Export, import and Undo import, from the title screen (roadmap group 3).
+// One JSON file holds the run in progress, the settings and the Chronicle
+// (src/transfer.js reads and writes the format). Importing replaces everything
+// here, but only after a confirm that shows both sides, and only once what is
+// here has been copied to lanternfall.backup, which Undo import puts back.
+// Everything goes through the one store (src/store.js). No network: the file
+// is downloaded from a Blob link and read from an <input type=file>.
+import { Game, SAVE_VERSION } from './game.js';
+import { store, SAVE_KEY, META_KEY, OLD_SAVE_KEY, BACKUP_KEY } from './store.js';
+import { CHRONICLE_KEY, CHRONICLE_VERSION, readChronicleText } from './chronicle.js';
+import { EXPORT_FORMAT, EXPORT_VERSION, makeExport, readExport, sideSummary, exportFileName } from './transfer.js';
+import { DEFAULT_VOLUME } from './audio.js';
+
+// The keys an import replaces, and so the ones its backup keeps, as raw text.
+export const REPLACED_KEYS = [SAVE_KEY, META_KEY, CHRONICLE_KEY, OLD_SAVE_KEY];
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (id) => document.getElementById(id);
+const parse = (t) => { try { return t ? JSON.parse(t) : null; } catch { return null; } };
+
+// Put raw texts back under their keys (null removes the key); removals first, so
+// they make room. Returns false if any write failed.
+function writeKeys(keys) {
+  for (const [k, v] of Object.entries(keys)) if (v == null) store.del(k);
+  let ok = true;
+  for (const [k, v] of Object.entries(keys)) if (v != null && !store.setRaw(k, v)) ok = false;
+  return ok;
+}
+
+// A stored backup, if there is a usable one: { taken, keys }.
+export function readBackup() {
+  const b = store.get(BACKUP_KEY, null);
+  if (!b || b.format !== EXPORT_FORMAT || b.kind !== 'backup' || !b.keys || typeof b.keys !== 'object') return null;
+  return b;
+}
+
+export function installSavesUi(UI) {
+  const P = UI.prototype;
+
+  // ---------- what is here ----------
+  P.liveSave = function () { return this.game && !this.game.s.over ? this.game.toJSON() : null; };
+  P.exportData = function (now = Date.now()) {
+    const save = this.liveSave() || store.get(SAVE_KEY, null);
+    return makeExport({ chronicle: this.chronicle(), settings: this.meta, save, exported: now });
+  };
+  P.sideHere = function () { return sideSummary(this.chronicle(), this.liveSave() || store.get(SAVE_KEY, null)); };
+
+  // ---------- import (no DOM: the confirm is below) ----------
+  P.readImportText = function (text) {
+    return readExport(text, { saveVersion: SAVE_VERSION, checkSave: (s) => new Game(this.reg, s) });
+  };
+  // Replace everything here with `data` (from readImportText). Returns { ok, note }.
+  P.importData = function (data) {
+    // The descent in progress is stored first, so the backup has the latest of it.
+    if (this.game && !this.game.s.over) this.persist(SAVE_KEY, this.game.toJSON());
+    const backup = { format: EXPORT_FORMAT, version: EXPORT_VERSION, kind: 'backup', taken: Date.now(), keys: Object.fromEntries(REPLACED_KEYS.map((k) => [k, store.raw(k)])) };
+    if (!store.set(BACKUP_KEY, backup)) return { ok: false, note: 'The browser had no room to keep a copy of what is here, so nothing was changed.' };
+    const keys = {
+      [META_KEY]: JSON.stringify(data.settings),
+      [CHRONICLE_KEY]: JSON.stringify(data.chronicle),
+      [SAVE_KEY]: data.save ? JSON.stringify(data.save) : null,
+    };
+    // A descent from another version follows the usual rule: set aside, not deleted.
+    if (data.aside) keys[OLD_SAVE_KEY] = JSON.stringify(data.aside);
+    if (!writeKeys(keys)) {
+      writeKeys(backup.keys);
+      return { ok: false, note: 'The browser would not hold the imported data, so what was here has been put back as it was.' };
+    }
+    this.reloadFromStore();
+    if (data.aside) { this.oldSave = data.asideWhich; this.oldSaveKept = true; }
+    const s = sideSummary(data.chronicle, data.save);
+    return { ok: true, note: `Imported: ${s.nights} ${s.nights === 1 ? 'night' : 'nights'} in the Chronicle${s.run ? ', and a descent to continue' : ''}. Undo import puts back what was here before.` };
+  };
+  // Put back what the last import replaced. Returns { ok, note }.
+  P.undoImport = function () {
+    const b = readBackup();
+    if (!b) return { ok: false, note: 'There is no import to undo.' };
+    const keys = Object.fromEntries(REPLACED_KEYS.map((k) => [k, typeof b.keys[k] === 'string' ? b.keys[k] : null]));
+    if (!writeKeys(keys)) return { ok: false, note: `The browser would not take it all back. The copy is still kept under ${BACKUP_KEY}; free some storage and try again.` };
+    store.del(BACKUP_KEY);
+    this.reloadFromStore();
+    return { ok: true, note: 'The import is undone: everything is as it was before it.' };
+  };
+  // Forget what is in memory and take it all from storage again: the
+  // Chronicle, settings (applied at once) and the descent, if any.
+  P.reloadFromStore = function () {
+    if (this.auto) this.stopAuto?.();
+    this.game = null; this.r?.setGame?.(null); this.targeting = null; this.overShown = false;
+    this.chron = null; this.chronUnreadable = false;
+    this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false;
+    this.meta = store.get(META_KEY, null) || { sound: true, zoom: 26 };
+    if (this.sfx) {
+      for (const k of Object.keys(DEFAULT_VOLUME)) this.sfx.setVolume?.(k, this.meta.audio?.[k] ?? DEFAULT_VOLUME[k]);
+      this.sfx.on = this.meta.sound !== false;
+    }
+    if (this.r) this.r.zoom = this.meta.zoom || 26;
+    this.applyMotion?.(); this.applyFontSize?.();
+    if (typeof document !== 'undefined') this.soundLabel?.();
+  };
+
+  // ---------- the file ----------
+  P.downloadExport = function () {
+    const now = new Date();
+    const data = this.exportData(now.getTime());
+    const name = exportFileName(now);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.hidden = true;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    const s = sideSummary(data.chronicle, data.save);
+    this.saveNote = { text: `Exported to ${name} (look in your downloads): the Chronicle (${s.nights} ${s.nights === 1 ? 'night' : 'nights'}), your settings${s.run ? ' and the descent in progress' : ''}. If no file appeared, this page may not be allowed to download.` };
+    this.showTitle();
+  };
+  P.pickImport = function () {
+    let input = $('t-file');
+    if (!input) {
+      input = document.createElement('input');
+      input.type = 'file'; input.id = 't-file'; input.accept = '.json,application/json'; input.hidden = true;
+      $('sheet').appendChild(input);
+    }
+    input.value = '';
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      if (!f) return;
+      let text = null;
+      try { text = await f.text(); } catch { text = null; }
+      this.offerImport(text);
+    };
+    input.click();
+  };
+  P.offerImport = function (text) {
+    const r = typeof text === 'string' ? this.readImportText(text) : { ok: false, error: 'That file could not be read.' };
+    if (!r.ok) { this.saveNote = { bad: true, text: `${r.error} Nothing here was changed.` }; this.showTitle(); return; }
+    this.confirmReplace({
+      title: 'Replace everything here?',
+      here: this.sideHere(), hereLabel: 'Here now',
+      there: sideSummary(r.data.chronicle, r.data.save || r.data.aside), thereLabel: 'In the file',
+      thereAside: !!r.data.aside,
+      notes: [
+        r.data.exported ? `The file was exported on ${new Date(r.data.exported).toLocaleString()}.` : '',
+        r.data.chronicleFrom < CHRONICLE_VERSION ? 'Its Chronicle comes from an older version of Lanternfall and will be brought up to date; nothing in it is lost.' : '',
+        r.data.aside ? `Its descent was saved by ${r.data.asideWhich === 'newer' ? 'a newer' : 'an older'} version of Lanternfall and can’t be continued here, so it will be set aside in this browser, not deleted.` : '',
+        'Importing replaces the Chronicle, the settings and any descent in progress here. What is here now is kept in this browser first, and <b>Undo import</b> on the title screen puts it back.',
+      ],
+      yes: 'Replace with the file',
+      go: () => this.finishReplace(this.importData(r.data)),
+    });
+  };
+  P.offerUndo = function () {
+    const b = readBackup();
+    if (!b) { this.saveNote = { bad: true, text: 'There is no import to undo.' }; this.showTitle(); return; }
+    const save = parse(b.keys[SAVE_KEY]);
+    this.confirmReplace({
+      title: 'Undo the import?',
+      here: this.sideHere(), hereLabel: 'Here now',
+      there: sideSummary(readChronicleText(b.keys[CHRONICLE_KEY]).chron, save && save.v === SAVE_VERSION ? save : null), thereLabel: 'Before the import',
+      notes: [
+        b.taken ? `The copy was kept on ${new Date(b.taken).toLocaleString()}.` : '',
+        'Undoing puts back the Chronicle, settings and descent that were here before the import, and drops what the import brought (export it first if you want to keep it).',
+      ],
+      yes: 'Put back what was here',
+      go: () => this.finishReplace(this.undoImport()),
+    });
+  };
+  P.finishReplace = function (res) {
+    this.saveNote = { bad: !res.ok, text: res.note };
+    this.showTitle();
+  };
+
+  // ---------- the confirm: both sides side by side ----------
+  P.confirmReplace = function (o) {
+    const back = () => this.showTitle();
+    const run = (s, aside) => (s.run ? `${esc(s.run.name || 'Someone')}, ${s.run.depth ? `depth ${s.run.depth}` : 'in town'}${s.run.level ? `, level ${s.run.level}` : ''}${aside ? ' <small>(set aside)</small>' : ''}` : 'None');
+    const row = (label, a, b) => `<tr><th scope="row">${label}</th><td>${a}</td><td>${b}</td></tr>`;
+    this.openModal(`
+      <h2>${o.title}</h2>
+      <div class="scroll"><table class="runs import-sides"><thead><tr><th></th><th scope="col">${o.hereLabel}</th><th scope="col">${o.thereLabel}</th></tr></thead><tbody>
+        ${row('Nights in the Chronicle', o.here.nights, o.there.nights)}
+        ${row('Descents won', o.here.wins, o.there.wins)}
+        ${row('Lore of Ruin found', o.here.lore, o.there.lore)}
+        ${row('Descent in progress', run(o.here), run(o.there, o.thereAside))}
+      </tbody></table></div>
+      ${o.notes.filter(Boolean).map((n) => `<p>${n}</p>`).join('')}
+      <div class="btns">
+        <button class="btn main" id="i-back"><kbd>Esc</kbd> Keep what is here</button>
+        <button class="btn" id="i-yes">${o.yes}</button>
+      </div>`,
+    (e) => { if (e.key === 'Escape') { e.preventDefault(); back(); } }, false);
+    $('i-back').onclick = back;
+    $('i-yes').onclick = o.go;
+  };
+
+  // ---------- the title screen's buttons and note ----------
+  const showTitle = P.showTitle;
+  P.showTitle = function (...a) {
+    const r = showTitle.apply(this, a);
+    const btns = typeof document !== 'undefined' && document.querySelector('#sheet .btns');
+    if (!btns || !$('t-new') || $('t-export')) return r; // the title itself, not a card shown in its place
+    const add = (id, text, title, fn) => {
+      const b = document.createElement('button');
+      b.className = 'btn'; b.id = id; b.textContent = text; b.title = title; b.onclick = fn;
+      btns.appendChild(b);
+    };
+    add('t-export', 'Export', 'Save your Chronicle, settings and any descent in progress to one file', () => this.downloadExport());
+    add('t-import', 'Import', 'Load a Lanternfall export file in place of everything here (you are asked first)', () => this.pickImport());
+    if (readBackup()) add('t-undo', 'Undo import', 'Put back what was here before the last import', () => this.offerUndo());
+    if (this.saveNote) {
+      const p = document.createElement('p');
+      p.className = 'unlock'; p.id = 't-savenote'; p.setAttribute('role', 'status');
+      p.textContent = this.saveNote.text;
+      btns.before(p);
+      this.saveNote = null; // said once
+    }
+    return r;
+  };
+}

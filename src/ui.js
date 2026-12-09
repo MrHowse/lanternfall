@@ -28,6 +28,7 @@ import { installHelpUi } from './ui-help.js';
 import { installGuideUi } from './ui-guide.js';
 import { installPaceUi } from './ui-pace.js';
 import { installWhatsNewUi } from './ui-whatsnew.js';
+import { installSavesUi } from './ui-saves.js';
 
 // Every lasting key, and the one way to them (src/store.js).
 import { store, SAVE_KEY, OLD_SAVE_KEY, META_KEY } from './store.js';
@@ -1439,6 +1440,9 @@ installDistrictsUi(UI);
 installChronicleUi(UI);
 // Sound and motion settings and the title tune (src/audio.js).
 installSoundUi(UI);
+// Export, import and Undo import on the title screen (src/ui-saves.js). Installed
+// before What's new, so its buttons go on the title and never on that card.
+installSavesUi(UI);
 // Umbral ground, chasms and the knock in the side panel (src/ui-umbral.js).
 installUmbralUi(UI);
 // The Lore of Ruin tab, its toast, the lore unlock count and tell tooltips (src/ui-lore.js).
