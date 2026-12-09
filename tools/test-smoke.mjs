@@ -141,6 +141,17 @@ const SETUPS = {
     for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) >= 2) g.addSurface(p.x + dx, p.y + dy, 'oil');
     for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (g.surfaceAt(p.x + dx, p.y + dy) === 'oil') { g.addSurface(p.x + dx, p.y + dy, 'fire'); return assert.ok(lv.surf, 'surfaces laid'); }
   },
+  // 'grease' rings the delver with tallow grease (src/surfaces.js, group 5), sets
+  // one corner alight and puts a goblin in it, so lasting grease, fire running
+  // along it and a tallow torch are saved and loaded mid-burn.
+  grease(g) {
+    const p = g.player;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) >= 2) g.addSurface(p.x + dx, p.y + dy, 'grease');
+    assert.ok(g.surfaceCount('grease') > 0, 'grease laid');
+    let lit = false;
+    for (let dy = -3; dy <= 3 && !lit; dy++) for (let dx = -3; dx <= 3 && !lit; dx++) if (g.surfaceAt(p.x + dx, p.y + dy) === 'grease') { g.addSurface(p.x + dx, p.y + dy, 'fire'); lit = true; }
+    for (let dy = 3; dy >= -3; dy--) for (let dx = 3; dx >= -3; dx--) if (g.surfaceAt(p.x + dx, p.y + dy) === 'grease' && g.isFree?.(p.x + dx, p.y + dy)) { g.spawn('goblin', p.x + dx, p.y + dy, { asleep: false }); return; }
+  },
   // 'ice' digs a canal ring round the delver and freezes most of it (src/ice.js),
   // some to thaw within the replay and some to outlast it.
   ice(g) {
@@ -156,7 +167,7 @@ const SETUPS = {
     assert.ok(lv.ice, 'ice laid');
   },
 };
-const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4]]; // every-ward: a Chandlers' Ward street map (group 5)
+const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease']]; // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn (group 5)
 const EVERY_STEPS = Number(process.env.SMOKE_EVERY_STEPS || 120);
 let everyChecks = 0;
 const firstDiff = (x, y, path = '') => {

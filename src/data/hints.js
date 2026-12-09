@@ -19,7 +19,7 @@
 // every HINT_GAP turns. Mods add their own through the 'hints' filter (MODDING.md, "Hints").
 import { T, TILE } from '../tiles.js';
 import { INV_MAX } from '../game.js';
-import { SPILL } from './surfaces.js';
+import { SPILL, SURFACES } from './surfaces.js';
 
 export const HINT_GAP = 40; // turns between two hints, at least
 export const HINT_TOAST_MS = 7000; // how long a hint stays on screen
@@ -61,6 +61,13 @@ const idef = (g, it) => g?.reg?.item?.[it?.type] || {};
 const seesMon = (g, fn) => facts(g).mons.some((m) => !def(g, m).townsfolk && fn(m, def(g, m)));
 const seesTile = (g, id) => id != null && facts(g).tiles.has(id);
 const tick = (e) => e?.t === 'tick';
+// Tallow grease in view (src/surfaces.js; its code from the surfaces data).
+const seesGrease = (g) => {
+  const sf = g?.level?.surf, vis = g?.vis, code = SURFACES.grease?.code;
+  if (!sf || !vis || !code) return false;
+  for (let i = 0; i < sf.length; i++) if (sf[i] === code && vis[i]) return true;
+  return false;
+};
 // Burning ground in view (src/surfaces.js: lv.surf code 2).
 const seesFire = (g) => {
   const sf = g?.level?.surf, vis = g?.vis;
@@ -125,6 +132,9 @@ export const HINTS = [
 
   // ---- the ground ----
   // The Chandlers' Ward (src/gen/chandlers.js): narrow streets, doors everywhere.
+  // Tallow grease in the Chandlers' Ward (src/surfaces.js, GREASE): seen with a goblin in sight.
+  { id: 'grease', when: (g, e) => tick(e) && seesGrease(g) && seesMon(g, (m, d) => !!d.tallow),
+    text: 'Tallow grease never dries and burns like oil. A goblin dying on or beside it may drop its torch in: kill them away from it, and away from you.' },
   { id: 'ward', when: (g, e) => tick(e) && g?.level?.kind === 'ward' && seesMon(g, (m) => !!m.hunting),
     text: 'The ward’s streets are three wide and its doors hide what is behind them. Back into a doorway and only one thing at a time can reach you.' },
   { id: 'umbral', when: (g, e) => tick(e) && facts(g).umbral,

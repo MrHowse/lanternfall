@@ -5,6 +5,19 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Finish the city's maps (December 2026)
 
+- **The Chandlers' Ward is greased.** Every level of the ward now has three to
+  six patches of old tallow grease on its floors (shown as a dull waxy `≈`). It
+  never dries, and it burns like oil. The ward's goblins carry tallow torches:
+  one that dies on or beside grease or oil drops its torch in about half the
+  time, and the fire runs along the grease. Kill them away from it, or lure them
+  onto it and step back. A hint, the City help tab, the tooltip and the What's
+  new card (shown again once) say so, a torch falling has its own sound, and the
+  Lore of Ruin has a new entry, Tallow torch.
+  *For modders:* a lasting `grease` surface (`lasting: true`, in `FLAMMABLE`),
+  `GREASE` in `src/data/surfaces.js`, the district field `hazard: 'tallow'`, the
+  monster field `tallow: true`, `game.layGrease()`, `game.tallowDeath(m)` and the
+  `torch` effect.
+
 - **The Chandlers' Ward has streets.** Depths 3 to 5 are no longer the old rooms
   and corridors. Crooked lanes three wide cross the ward, a few of them fallen in
   so the street ends at a T. Every block is packed with old tallow shops that

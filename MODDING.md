@@ -209,6 +209,7 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 | `steal`, `leech`, `burst`, `blink`, `snuff`, `deathLight`, `ranged.drainOil` | Abilities; see Monster abilities below. |
 | `unique`, `act`, `onHitPlayer`, `onDeath`, `phases`, ... | See Uniques and Boss phases below. |
 | `steady` | No weapon art moves it: a shove or a hook leaves it where it stands (every boss is steady already). See *Weapon arts*. |
+| `tallow` | Carries a tallow torch. On a level whose district has `hazard: 'tallow'`, dying on or beside oil or grease may light it (`GREASE.torch`). The goblins and Grisk have it. See *Tallow grease*. |
 
 ## Item fields
 
@@ -610,6 +611,7 @@ All of it is plain data in `DISTRICTS` in `src/data/districts.js`:
 | `lore` | The line on the card and in the log. |
 | `names` | `{ words, places }`: the street-name tables. Leave it out and set `fixedName` for a place with one name. |
 | `cardTitle` | Optional. The small-caps line on the arrival card, instead of the district's name in capitals. The Warden's Hall uses it so the card doesn't say its name twice. |
+| `hazard` | Optional. `'tallow'` (the Chandlers' Ward): grease patches on each level's first arrival, and `tallow` monsters' torches can light them. See *Tallow grease*. |
 
 ### Street names
 
@@ -719,6 +721,8 @@ Its numbers are `WARD` in the same file:
 
 The bot needs nothing new here: it opens doors and walks streets like any other
 corridor (`tools/test-ward.mjs` walks it through depths 3-5).
+
+The ward's floors are also greased: see *Tallow grease* under *Surfaces*.
 
 ## Traps
 
@@ -2028,12 +2032,13 @@ shoved, rung or kicked the same way. The pack is
 ## Surfaces: oil, fire and smoke
 
 A level has a second layer over its tiles: what lies on the floor. There are
-three surfaces, all plain data in `src/data/surfaces.js`:
+four surfaces, all plain data in `src/data/surfaces.js`:
 
 | Surface | Lasts | What it does |
 |---|---|---|
 | `oil` (oil slick) | 400 turns | Nothing, until a flame finds it. Then it burns longer than bare fire (`FIRE.onOil`, 6-9 turns). |
 | `fire` (burning ground) | 3-5 turns | Sets alight whatever stands in it (`FIRE.burning`, 3 turns of burning), lights the oil beside it each turn, gives a little light (radius `FIRE.light`), and when it burns out leaves smoke (chance `FIRE.smoke`, 0.6). |
+| `grease` (tallow grease) | for ever (`lasting: true`) | The Chandlers' Ward's old tallow (see *Tallow grease* below). Burns like oil (it is in `FLAMMABLE`) and is gone once it has burnt. |
 | `smoke` | 4-7 turns | Blocks sight: yours, light (so your lantern stops at it), and a monster's aim. A creature standing in smoke is hidden from anything more than a step away, and is blind to it too. Bolts, beams and blasts still go through. |
 
 The engine side is `src/surfaces.js`; the pack that switches it on is
@@ -2045,7 +2050,8 @@ The engine side is `src/surfaces.js`; the pack that switches it on is
 ```js
 game.addSurface(x, y, 'oil');          // returns what lies there now ('oil'), or null if refused
 game.addSurface(x, y, 'fire', 10);     // a fixed 10 turns instead of the roll
-game.surfaceAt(x, y);                  // 'oil' | 'fire' | 'smoke' | null
+game.surfaceAt(x, y);                  // 'oil' | 'fire' | 'smoke' | 'grease' | null
+game.flammable('grease');              // true: fire runs along it (FLAMMABLE)
 game.clearSurface(x, y);               // water does this
 game.surfaceCount('fire');             // how many cells burn now
 ```
@@ -2060,16 +2066,20 @@ already holds one is a table, `REACTIONS[old][new]`, not code:
 
 ```js
 export const REACTIONS = {
-  none: { oil: 'oil', fire: 'fire', smoke: 'smoke' },
-  oil: { oil: 'refresh', fire: 'ignite', smoke: 'keep' },
-  fire: { oil: 'ignite', fire: 'refresh', smoke: 'keep' },
-  smoke: { oil: 'oil', fire: 'fire', smoke: 'refresh' },
+  none: { oil: 'oil', fire: 'fire', smoke: 'smoke', grease: 'grease' },
+  oil: { oil: 'refresh', fire: 'ignite', smoke: 'keep', grease: 'grease' },
+  fire: { oil: 'ignite', fire: 'refresh', smoke: 'keep', grease: 'keep' },
+  smoke: { oil: 'oil', fire: 'fire', smoke: 'refresh', grease: 'grease' },
+  grease: { oil: 'keep', fire: 'ignite', smoke: 'keep', grease: 'keep' },
 };
 ```
 
 A name lays that surface fresh; `'keep'` leaves the old one; `'refresh'` tops up
-its turns; `'ignite'` turns oil (or fire fed with oil) into fire that burns for
-`FIRE.onOil` turns. The table is read every time a surface is laid, so a mod can
+its turns; `'ignite'` turns oil or grease (or fire fed with oil) into fire that burns for
+`FIRE.onOil` turns. Which surfaces fire runs along (spreading from a burning
+cell, a fire splash, a burning creature, a tinderstick) is the list
+`FLAMMABLE` (`['oil', 'grease']`). A surface with `lasting: true` never counts
+down; it stays until something replaces it. The table is read every time a surface is laid, so a mod can
 change an entry in its `setup` (say, `REACTIONS.smoke.fire = 'keep'` for smoke
 that smothers flames). It changes it for every run on the page.
 
@@ -2080,7 +2090,7 @@ also leaves its own 3x3 burning, and a tinderstick lights the tile it lands on
 (below).
 
 **Saving.** The layer is two arrays on the level, `lv.surf` (the code of each
-cell: 0 bare, 1 oil, 2 fire, 3 smoke) and `lv.surfT` (turns left). They are
+cell: 0 bare, 1 oil, 2 fire, 3 smoke, 4 grease) and `lv.surfT` (turns left). They are
 listed in `LAYERS` (`src/mapgen.js`), so `packLevel` run-length encodes them
 with the tiles, and a kept level carries them. `lv.surfTurn` remembers when they
 last ticked: come back to a level later and it has burnt out in the meantime.
@@ -2113,6 +2123,38 @@ export default {
 
 To test it, lay a surface and wait: `game.wait()` ticks the layer once
 (`tools/test-surfaces.mjs` has an open hall to try things in).
+
+### Tallow grease (the Chandlers' Ward)
+
+A district with `hazard: 'tallow'` (the Chandlers' Ward) has grease on its
+floors. The surfaces pack listens for `'levelStart'` and calls
+`game.tallowArrive(info)`: on the first arrival on such a level (not a revisit,
+and only once: `lv.greased` is set, a plain flag saved with the level) it calls
+`game.layGrease()`, which lays `GREASE.patches` blobs on room floors (the ward's
+building shells, square and yard; any floor on its caves levels), each `r` cells
+round its centre (the centre always, the rest each with chance `fill`), none
+within `clear` steps of the arrival point or either stairs. It also listens for
+`'kill'` and calls `game.tallowDeath(m)`: a monster with `tallow: true` dying on
+such a level, on oil or grease or right beside it, drops its torch in with
+chance `torch`. The cell under it (or the first flammable one beside it) catches;
+the log says so if you can see it, the effect `{ t: 'torch', x, y, cells }`
+sounds (`FX_SOUNDS.torch`) before the usual `'ignite'`, and the Lore of Ruin
+entry `tallow` is found.
+
+| Name | Default | What it is |
+|---|---|---|
+| `GREASE` | `{ patches: [3, 6], r: [1, 2], fill: 0.7, clear: 6, torch: 0.5 }` | See above. About 40 cells of grease a level. |
+
+Teaching: the `grease` hint (grease and a goblin in view), a line on the City
+help tab, the What's new districts line, the tooltip text. The bot ignores grease
+(it walks over it and steps out of fire as before; `tools/test-ward.mjs` plays
+it through depths 3-5). No `SAVE_VERSION` bump: grease is a new code in the
+`lv.surf` layer that version 7 already saves, and `lv.greased` is set once and
+never changes; a version 7 save from before simply has no grease.
+
+A mod can grease its own district (`hazard: 'tallow'` on its entry), give a
+monster a torch (`tallow: true`), or make grease burn longer or spread less by
+changing `GREASE` or `FIRE` in its `setup`.
 
 ### The player's side: spill, tinderstick, flask, lightning in water
 

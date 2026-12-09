@@ -129,7 +129,8 @@ Wickworks, the Glass Nave and Rootward, then the Warden's Hall. Each has its
 own palette, monsters, map shape, lore and sound, and every depth a street name
 from your seed ("Lower Brineway"). A card names the place when you arrive.
 The Chandlers' Ward is crooked streets three wide, packed with shut shops round
-a dry fountain and a walled market yard. Every depth has stairs up as well as down, and levels stay as you left them.
+a dry fountain and a walled market yard. Its floors are greased with old tallow that
+burns like oil, and its goblins carry tallow torches. Every depth has stairs up as well as down, and levels stay as you left them.
 
 **Monsters that read the light.** Moths circle your lantern instead of biting
 you. Shy things wait at the edge of your light until you dim it. Light-eaters go

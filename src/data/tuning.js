@@ -15,7 +15,8 @@
 //               and wardenBaseHp, wardenPerLamp and wardenMinHp through 'wardenHp'.
 //
 // Systems from later waves (ink, flash and lance) add their numbers here when
-// they arrive. Surfaces (group 4) are in: FIRE, SURFACES, SPILL, FLASK, TINDER and CONDUCT;
+// they arrive. Surfaces (group 4) are in: FIRE, SURFACES, SPILL, FLASK, TINDER and CONDUCT
+// (and GREASE, group 5);
 // the weapon arts add SHOVE and HOOK; ice adds ICE.
 import * as lantern from '../lantern.js';
 import * as game from '../game.js';
@@ -73,6 +74,9 @@ export const TUNING = {
   FLASK: surfaces.FLASK,
   TINDER: surfaces.TINDER,
   CONDUCT: surfaces.CONDUCT,
+  // src/data/surfaces.js: the Chandlers' Ward's tallow grease (group 5): patches,
+  // r, fill, clear, torch (chance a dying goblin lights it). Try: --tune GREASE.torch=0
+  GREASE: surfaces.GREASE,
   // src/data/arts.js: weapon arts. SHOVE (wall and collide damage dice, slide:
   // extra steps on oil), HOOK (reach). The shove chances are the weapons' own
   // art.chance in src/data/items.js. Try: --tune SHOVE.wall=1d4
