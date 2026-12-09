@@ -23,10 +23,29 @@ What changed, newest first, written for players. Each entry ends with a short
   catches round a corner you can't see is hurt all the same, but you only hear
   it. "Let it catch" after a Blaze opens at Open when the oil has dropped too low
   for a Blaze, as `f` does, and the kindling hint comes with your first lamp.
-- *For modders:* a `firstLight` event `(depth, lamp, monsters)`; `game.kindleFeed()`,
+- **Fixes from the merge review.** With your lantern set down beside a dark lamp,
+  `g` and the panel's *Kindle it* button now go to the lamp, not the lantern (`d`
+  still picks the lantern up). Kindling by hand no longer tells you to shutter at
+  the last breath, since shuttering holds nothing then. First light says which
+  things reel and which fall where they stand, counts a disguised mimic in plain
+  view as seen (and shows its damage), and no longer names what it kills out of
+  your sight. Its Lore entry now needs something that was hunting you. The
+  side-panel button reads *Open up* until one more turn would catch it. The
+  dead-lamp hint waits if your oil is already in, the kindling hint leaves the
+  screen when the lamp catches, and the catch plays one first-light sound instead
+  of a pile of chimes. Older records show "Depth 9" rather than a bare 9, and the
+  Lore count only counts entries you can find. A kindle in progress in a save from
+  before this change starts again from cold (its old `left` is not read).
+- *For tool users:* `--band`'s budget verdict comes from a 95% interval for the gap
+  (OVER only when all of it is past +2 points), and warns when `--unlocks` makes the
+  halves play different callings. A run count after a flag that takes no value
+  (`balance-guard.mjs --no-bench 20`) is the run count again. `test-all.mjs` names
+  each file as it starts and kills a file after `--timeout` seconds (600 by default).
+- *For modders:* a `firstLight` event `(depth, lamp, monsters)`; `game.kindleFeed()`, `game.kindleByHand()`,
   `game.firstLightTargets(x, y)`, `game.darkThing(def)`, `game.dazzledByFirstLight(def)`
   (honours `noDazzle` and the `'blind'` temperament); a hint may carry its own
-  `gap`; the numbers are
+  `gap`, and an `until(game)` that takes its toast down early; `withLoreTotal(totals,
+  chron, reg)` counts live entries only when given the registry; the numbers are
   `KINDLE_HEAT`, `KINDLE_FEED`, `KINDLE_HAND`, `KINDLE_GLOW` and `FIRST_LIGHT_*` in
   `src/data/lamps.js` (`KINDLE_TURNS` is gone). `s.kindle` holds `heat`, not `left`.
 

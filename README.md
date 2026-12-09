@@ -57,7 +57,7 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `f` | Shutter or open the lantern (it reopens at the last setting); beside a lamp you are kindling, shuttered holds the wick's heat and opening lets it catch |
 | `[` `]` | Turn the lantern down or up: Shuttered, Wick, Open, Blaze |
 | `d` | Set the lantern down, or pick it up |
-| `g` `,` | Pick up, or use what is here or beside you (a gutterlight, your lantern, a city lamp, a lamp post, a landmark's lever, bell or kiln) |
+| `g` `,` | Pick up, or use what is here or beside you (a gutterlight, your lantern, a city lamp, a lamp post, a landmark's lever, bell or kiln); beside a dark city lamp it goes to the lamp even with your lantern at your feet, so you can kindle by hand (`d` picks the lantern up) |
 | `i` `t` `z` `v` | Pack, throw, zap a wand, shoot |
 | `c` | Character sheet; `→` (or `r`) opens the Lore of Ruin tab |
 | `;` | The Chronicle: the Shaft, the Wall of Names and the Line of the Flame |
@@ -146,7 +146,8 @@ Pour in oil and kindle it from your own lantern: the brighter the dial, the
 sooner it catches, and shuttered it holds its heat. The work is loud and the
 street comes to look, so pick your moment: when the lamp catches, its first light
 makes everything standing in its ring reel and sears it, and things of the dark
-worst of all. Then it burns for good: a ring where no wanderer comes, a free ride home on the lamp line (and back
+worst of all. Set your lantern down first and you kindle it by hand instead: one
+heat a turn, and no holding it back. Then it burns for good: a ring where no wanderer comes, a free ride home on the lamp line (and back
 down from any lamp post in Emberwell, for a fare), and a thinner Warden. Light
 eight and it cannot drink its hall dark. And the Warden remembers the callings
 that beat it: the next delver meets something that has learnt.
@@ -222,6 +223,7 @@ in Node too (the tests and the bot use it there).
 node tools/test-all.mjs          # every test file, one per CPU at a time
 node tools/test-all.mjs --jobs 1 # one after another
 node tools/test-all.mjs lamps    # only the files whose names contain "lamps"
+node tools/test-all.mjs --timeout 300  # kill and fail any file still running after 5 minutes (default 600)
 node tools/test-smoke.mjs        # just the smoke test: 30 seeded runs, save/load replays, every-step loads
 ```
 
