@@ -1,7 +1,8 @@
 // Chronicles for the sim to start runs from (sim.mjs --chronicle, --band).
 //
 //   empty     a first night: nothing found, nothing unlocked
-//   veteran   forty nights in: every Lore of Ruin entry and every landmark
+//   veteran   forty nights in: every Lore of Ruin entry a player can find (none
+//             still to come) and every landmark
 //             found, lamps lit night after night, three wins (so the Warden
 //             remembers three callings and every calling is open), and three
 //             deaths since the last win (a line of the flame, flame memories and
@@ -42,7 +43,7 @@ function deathRec(reg, d) {
 
 export function veteranChronicle(reg) {
   const g = new Game(reg);
-  const lore = g.loreList().map((e) => e.id);
+  const lore = g.loreLiveList().map((e) => e.id); // only what a player can find; "still to come" entries stay unfound
   const landmarks = (reg.landmarks || []).map((d) => d.id);
   const callings = reg.callings.map((c) => c.id);
   let chron = emptyChronicle();

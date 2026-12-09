@@ -178,7 +178,8 @@ test('the veteran Chronicle: lore, landmarks, lamps, three callings remembered, 
   const reg = makeRegistry(true);
   const v = veteranChronicle(reg), g = new Game(reg);
   assert.equal(v.night, VETERAN_NIGHTS);
-  assert.equal(Object.keys(v.lore).length, g.loreList().length, 'every lore entry');
+  assert.equal(Object.keys(v.lore).length, g.loreLiveList().length, 'every lore entry you can find');
+  for (const e of g.loreLaterList()) assert.ok(!v.lore[e.id], `${e.id} is still to come, so not found`);
   assert.deepEqual(Object.keys(v.flags.landmarks).sort(), reg.landmarks.map((d) => d.id).sort(), 'every landmark');
   assert.ok(v.totals.lampsLit >= 100);
   assert.equal(v.totals.wins, 3);
@@ -242,6 +243,18 @@ test('--landmarks: the bot draws from the cask, pours at the kiln and sits the t
   bot = new Bot(g, { landmarks: true });
   assert.ok(stepUntil(bot, () => g.level.landmark.state.sat), 'sat on the throne');
   assert.equal(g.player.hp, g.player.maxHp);
+});
+test('--landmarks: the bot does not leave a lamp it is kindling for a landmark', () => {
+  const reg = makeRegistry(true);
+  const g = landmarkArena(reg, 'last_cask');
+  const p = g.player;
+  const bot = new Bot(g, { landmarks: true });
+  assert.ok(bot.lmWant(), 'the cask is wanted');
+  g.s.kindle = { depth: g.s.depth, x: p.x + 1, y: p.y, heat: 2, auto: true };
+  assert.equal(bot.useLandmarks(), false, 'kindling comes first');
+  assert.deepEqual([p.x, p.y, g.level.landmark.state.drawn || false], [p.x, p.y, false]);
+  g.s.kindle = null;
+  assert.ok(stepUntil(bot, () => g.level.landmark.state.drawn), 'and the cask once the lamp is done');
 });
 test('--landmarks: the bot tips a brazier onto a foe, and fires a barrel from outside its blast', () => {
   const reg = makeRegistry(true);

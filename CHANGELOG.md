@@ -41,7 +41,8 @@ What changed, newest first, written for players. Each entry ends with a short
   is a win, a death, stuck or an error, and the guard fails if one is not. *For
   modders:* `--tune wardenBaseHp=280` (and `wardenPerLamp`, `wardenMinHp`) tries the
   Warden's health without editing source; `--chronicle file.json` starts runs from your
-  own Chronicle.
+  own Chronicle. The veteran Chronicle has found only the Lore entries a player can
+  find, and the `--landmarks` bot never walks off a lamp it is kindling.
 
 ## Truth pass: the game keeps its word (December 2026)
 

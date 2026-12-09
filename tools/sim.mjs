@@ -272,6 +272,7 @@ export class Bot {
   useLandmarks() {
     const g = this.g, p = g.player, s = g.s;
     if (this.lmSkip === s.depth) return false;
+    if (s.kindle) return false; // r0-merge: never walk off a lamp mid-kindle (stepping away puts it out)
     if (g.visibleMonsters().some((m) => !g.mdef(m).townsfolk && !m.asleep)) return false;
     const want = this.lmWant();
     if (!want) return false;

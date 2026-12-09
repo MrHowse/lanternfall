@@ -288,12 +288,13 @@ draws from the Last Cask, pulls the levers at Lock-gate Three, the Old Cistern
 and (onto foes) the Bellows Gallery, stands in First Dawn's light, tips
 braziers onto foes and throws fire at foes beside oil barrels from outside the
 blast. It never rings the Drowned Belfry, uses the well bucket, jumps at Saint
-Ivo's Steps or shoves barrels. Without the flag the bot ignores landmarks, as
-before. A big gap between the two is a tuning signal: humans use them.
+Ivo's Steps or shoves barrels, and it never leaves a lamp it is kindling for a
+landmark. Without the flag the bot ignores landmarks, as before. A big gap between the two is a tuning signal: humans use them.
 
 **The long-game budget.** `--chronicle empty|veteran|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty
-nights in: every Lore of Ruin entry and landmark found, 160 lamps lit, three
+nights in: every Lore of Ruin entry you can find today (not the ones still to
+come) and every landmark found, 160 lamps lit, three
 wins (the Warden remembers three callings) and three deaths since (a line of
 the flame and gutterlights). `--band` plays the same seeds from an empty and
 from the veteran Chronicle and prints the A/B line and the budget: a veteran
