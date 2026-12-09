@@ -99,9 +99,21 @@ test('grease never dries, even on a level left behind for a long time', () => {
   g.s.monsters = [];
   for (let k = 0; k < 500; k++) g.tickSurfaces();
   assert.equal(greaseCells(g.level).length, before, 'still there after 500 turns');
+  // Real turns before leaving, so the level remembers when its surfaces last
+  // ticked (lv.surfTurn) and the away countdown really runs on the return.
+  // Oil laid beside it is the control: that does dry while you are away.
+  const lv = g.level, p = g.player;
+  const oilAt = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [p.x + dx, p.y + dy]).find(([x, y]) => lv.tiles[idx(lv, x, y)] === T.FLOOR && !lv.surf?.[idx(lv, x, y)]);
+  assert.ok(oilAt, 'floor for the oil');
+  assert.equal(g.addSurface(oilAt[0], oilAt[1], 'oil'), 'oil');
+  for (let k = 0; k < 3; k++) g.wait();
+  assert.ok(lv.surfTurn != null, 'the surfaces ticked on a real turn');
+  assert.equal(g.surfaceAt(oilAt[0], oilAt[1]), 'oil');
   g.enterLevel(5, { arrive: 'down' });
   g.s.turn += 3000;
   g.enterLevel(4, { arrive: 'up' });
+  g.wait(); // the first tick back runs the time away
+  assert.equal(g.surfaceAt(oilAt[0], oilAt[1]), null, 'the oil dried while you were away (the away countdown ran)');
   assert.equal(greaseCells(g.level).length, before, 'still there after 3000 turns away, and not laid twice');
 });
 
@@ -128,6 +140,32 @@ test('fire runs along grease and burns it away; a splash lights it; spill refuse
   const s = hall('grease-spill'), p = s.player;
   s.addSurface(p.x, p.y, 'grease');
   assert.ok(!s.spillCells().some(([x, y]) => x === p.x && y === p.y));
+});
+
+test('a fire running across a big grease patch is announced once, not every turn it spreads', () => {
+  const g = hall('grease-said');
+  for (let y = 18; y <= 22; y++) for (let x = 33; x <= 60; x++) g.addSurface(x, y, 'grease');
+  g.player.status.burning = 0;
+  g.addSurface(33, 20, 'fire');
+  let spreading = 0;
+  for (let k = 0; k < 20; k++) {
+    const before = g.surfaceCount('fire');
+    g.wait();
+    if (g.surfaceCount('fire') > before) spreading++;
+  }
+  assert.ok(spreading >= 4, `the fire spread over ${spreading} turns`);
+  const said = g.s.log.filter((e) => /The grease catches/.test(e.text)).reduce((n, e) => n + e.n, 0);
+  assert.equal(said, 1, 'one line for the one fire');
+  // A fresh fire later is said again.
+  for (let k = 0; k < 200 && g.surfaceCount('fire'); k++) g.wait();
+  assert.equal(g.surfaceCount('fire'), 0, 'the first fire is out');
+  g.wait();
+  for (let x = 31; x <= 36; x++) g.addSurface(x, 21, 'grease');
+  g.player.status.burning = 0;
+  g.addSurface(36, 21, 'fire');
+  g.wait();
+  const again = g.s.log.filter((e) => /The grease catches/.test(e.text)).reduce((n, e) => n + e.n, 0);
+  assert.equal(again, 2, 'a new fire gets its own line');
 });
 
 test('a goblin dying on grease drops its torch in about half the time; the log, the fx and the Lore say so', () => {

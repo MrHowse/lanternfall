@@ -224,8 +224,11 @@ export const surfaceMethods = {
       const [x, y] = ign[0];
       this.fx.push({ t: 'ignite', x, y, cells: ign });
       if (ign.some(([cx, cy]) => this.vis?.[idx(lv, cx, cy)])) {
-        const what = oil ? 'oil' : 'grease';
-        this.msg(ign.length > 2 ? `The ${what} catches, and the fire runs across it.` : `The ${what} catches.`, 'warn');
+        // Said once for a fire, not every turn it runs on across a big patch
+        // (s.igniteSaid: the turn it was last said; as roots do, src/roots.js).
+        const s = this.s, what = oil ? 'oil' : 'grease';
+        if (!(s.igniteSaid != null && s.turn - s.igniteSaid <= 3)) this.msg(ign.length > 2 ? `The ${what} catches, and the fire runs across it.` : `The ${what} catches.`, 'warn');
+        s.igniteSaid = s.turn;
       }
     }
     if (smoked.length) this.fx.push({ t: 'smoke', x: smoked[0][0], y: smoked[0][1], cells: smoked });
