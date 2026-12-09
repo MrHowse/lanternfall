@@ -702,8 +702,8 @@ test('a lit lamp lights radius 6 for good and keeps wanderers out of its ring', 
   if (g.walkableAt(m.x, m.y)) { g.shelterFrom(before); assert.ok(!g.s.monsters.includes(m) || !g.lampSheltered(m.x, m.y)); }
 });
 
-test('the Warden is thinner by 6 health for each lamp (never under 222)', () => {
-  for (const [n, hp] of [[0, 300], [1, 294], [5, 270], [12, 228], [13, 222]]) {
+test('the Warden is thinner by 6 health for each lamp (never under 200)', () => {
+  for (const [n, hp] of [[0, 270], [1, 264], [5, 240], [11, 204], [12, 200]]) {
     const g = onDepth(15, 'hall-1', { lamps: Array.from({ length: n }, (_, i) => i + 2) });
     const w = g.warden();
     assert.equal(w.maxHp, hp, `${n} lamps`);
@@ -853,7 +853,7 @@ function hallWith(mem, seed = 'mem-1') {
 test('each adaptation applies', () => {
   // Wanderer: patience, more health.
   let { g, w } = hallWith(['wanderer']);
-  assert.equal(w.maxHp, 300 + WANDERER_HP);
+  assert.equal(w.maxHp, L.WARDEN_BASE_HP + WANDERER_HP);
   assert.ok(logHas(g, /turns its empty face towards your lantern\. It has learnt patience\./));
   const wd = g.describeMonster(w);
   assert.equal(wd.sections.find((x) => x.id === 'remembers')?.text, 'A wanderer.', 'its tooltip says what it remembers');
@@ -910,13 +910,13 @@ test('each adaptation applies', () => {
   assert.equal(w.hp, hp2 - 5, 'after its first phase, fire hurts again');
   // A modded calling: a tenth more health.
   ({ g, w } = hallWith(['tinker']));
-  assert.equal(w.maxHp, 330);
+  assert.equal(w.maxHp, Math.round(L.WARDEN_BASE_HP * 1.1));
   assert.ok(logHas(g, /It remembers a tinker/));
   // Three at once, with lamps: lamps first, then the memories.
   const chron = emptyChronicle();
   chron.wardenMemory = ['wanderer', 'sellsword', 'sapper'];
   const h = onDepth(15, 'mem-3', { chronicle: chron, lamps: [2, 3, 4, 5, 6] });
-  assert.equal(h.warden().maxHp, 270 + WANDERER_HP);
+  assert.equal(h.warden().maxHp, L.WARDEN_BASE_HP - 30 + WANDERER_HP);
   assert.equal(h.warden().remembers.length, 3);
 });
 

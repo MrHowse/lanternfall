@@ -25,6 +25,11 @@ What changed, newest first, written for players. Each entry ends with a short
   `drawKiln`; the `bellows`, `bellowsDraw` and `kilnOil` effects. See MODDING,
   *The Wickworks*.
 
+- **The Hollow Warden is a little thinner.** The foundry's open hall makes
+  depths 9 and 10 harder going, so the Warden starts at 270 health instead of
+  300 and never drops under 200 (it was 222). Each lamp you light still takes 6.
+  *For modders:* `WARDEN_BASE_HP` and `WARDEN_MIN_HP` in `src/data/lamps.js`.
+
 - **The Chandlers' Ward is greased.** Every level of the ward now has three to
   six patches of old tallow grease on its floors (shown as a dull waxy `≈`). It
   never dries, and it burns like oil. The ward's goblins carry tallow torches:
