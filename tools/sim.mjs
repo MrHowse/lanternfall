@@ -24,8 +24,8 @@
 // is the shorter way (the default bot keeps dry while it carries a spare flask:
 // Bot.step, avoidWater); --no-flash stops it flashing shy or shadow packs
 // (Bot.flashPack, which the default bot does); --no-lens stops it buying and
-// fitting the verdant lens at the Glimmerglass Apothecary (Bot.trade; it still
-// walks in, so both halves of the A/B spend the same turns in town). With one, the same seeds are played with the
+// fitting the verdant lens at the Glimmerglass Apothecary (Bot.trade; the bot
+// walks there only on a trip home that would buy it, Bot.wantLens). With one, the same seeds are played with the
 // default bot too and the report ends with the A/B line (abLine); --no-ab skips that.
 //
 // --chronicle starts every run from that Chronicle (tools/chronicle-fixtures.mjs).
@@ -801,6 +801,9 @@ export class Bot {
       return true;
     }
     while (plan.todo.length) {
+      // group 6: the Apothecary only when it would buy the verdant lens there
+      // (wantLens), so a trip that buys nothing walks the same way as before lenses.
+      if (plan.todo[0] === 'alchemist' && !this.wantLens()) { plan.todo.shift(); continue; }
       const door = lv.shops.find((x) => x.id === plan.todo[0]);
       if (!door) { plan.todo.shift(); continue; }
       if (p.x === door.x && p.y === door.y) { if (g.interact()) return true; plan.todo.shift(); continue; }
@@ -816,6 +819,15 @@ export class Bot {
     if (p.x === lv.stairs.x && p.y === lv.stairs.y) return g.descend();
     const r = g.travelStep(lv.stairs.x, lv.stairs.y);
     return r === null ? true : g.wait();
+  }
+
+  // group 6: would the bot buy the verdant lens now? Not with --no-lens, not with
+  // a lens already in the pack, and only with RESERVE + LENS_BOT_SPARE gold left after it.
+  wantLens() {
+    const g = this.g, p = g.player;
+    if (this.noLens || p.inv.some((x) => g.idef(x).kind === 'lens')) return false;
+    const price = g.reg.item[BOT_LENS]?.value;
+    return price != null && price <= (p.gold || 0) - RESERVE - LENS_BOT_SPARE;
   }
 
   trade(id) {
@@ -855,7 +867,7 @@ export class Bot {
     // group 6: the verdant lens (src/data/lenses.js), once, and only on a trip home
     // rich enough to leave RESERVE + LENS_BOT_SPARE gold for the smith and the
     // general store after it (the Apothecary is visited right after selling).
-    if (id === 'alchemist' && !this.noLens && !p.inv.some((x) => g.idef(x).kind === 'lens')) {
+    if (id === 'alchemist' && this.wantLens()) {
       const it = stock().find((x) => x.type === BOT_LENS);
       if (it && g.buyPrice(it, id) <= (p.gold || 0) - RESERVE - LENS_BOT_SPARE && pay(it)) {
         const mine = p.inv.find((x) => x.type === BOT_LENS);

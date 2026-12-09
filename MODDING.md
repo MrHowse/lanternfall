@@ -1104,11 +1104,12 @@ ring is the softened range, its first line names the lens, and its panel has a
 row for a worn lens. A once-only hint `lens` shows in the Apothecary or while you
 carry a lens not fitted.
 
-**The bot** (`tools/sim.mjs`) walks into the Apothecary on every trip home,
-right after selling, and buys and fits the verdant lens (`BOT_LENS`) once,
-when it would still have `RESERVE` + `LENS_BOT_SPARE` (80 + 100) gold left for
-the smith and the general store. `--no-lens` stops the purchase (it still walks
-in, so both halves of an A/B spend the same turns in town).
+**The bot** (`tools/sim.mjs`) buys and fits the verdant lens (`BOT_LENS`)
+once, on a trip home where it would still have `RESERVE` + `LENS_BOT_SPARE`
+(80 + 100) gold left for the smith and the general store (`Bot.wantLens`); it
+goes to the Apothecary right after selling, and only on such a trip, so a trip
+that buys nothing walks the same way as before lenses. `--no-lens` stops the
+purchase for an A/B.
 
 ## Umbral architecture
 

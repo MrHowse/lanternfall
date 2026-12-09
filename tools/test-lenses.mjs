@@ -232,7 +232,12 @@ test('the bot buys and fits the verdant lens on a rich trip home, and not with -
   assert.equal(off.g.equipped('lens'), null, '--no-lens');
   assert.ok(!off.g.player.inv.some((it) => it.type === 'lens_verdant'));
   const sim = readFileSync(new URL('./sim.mjs', import.meta.url), 'utf8');
-  assert.match(sim, /todo: \['salvage', 'alchemist', 'smith', 'general', 'chapel'\]/, 'it walks into the Apothecary every trip');
+  assert.match(sim, /todo: \['salvage', 'alchemist', 'smith', 'general', 'chapel'\]/, 'the Apothecary right after selling');
+  // ...but only on a trip that would buy the lens there (wantLens).
+  const w = (gold, opts = {}) => { const g = new Game(reg).newRun('lens-want'); g.player.gold = gold; return new Bot(g, opts).wantLens(); };
+  assert.equal(w(200 + 80 + LENS_BOT_SPARE), true);
+  assert.equal(w(200 + 80 + LENS_BOT_SPARE - 1), false);
+  assert.equal(w(5000, { noLens: true }), false);
 });
 
 test('teaching and docs: hint, Help, What’s new, pack facts, MODDING, CHANGELOG, README', () => {
