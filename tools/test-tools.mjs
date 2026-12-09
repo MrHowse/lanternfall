@@ -203,6 +203,12 @@ test('MODDING.md: every link in the contents and the lessons list goes to a head
   const lessons = md.slice(md.indexOf('## Lessons'), md.indexOf('## Writing a mod'));
   for (const id of ['hints', 'landmarks-draw-a-room-in-ascii', 'the-lore-of-ruin', 'sounds']) assert.ok(lessons.includes(`(#${id})`), id);
   assert.ok(!/as they arrive/.test(lessons), 'no promise of lessons for features not built');
+  // And the contents list every section: a new ## heading must be added to it.
+  const contents = md.slice(md.indexOf('## Contents'), md.indexOf('## Lessons'));
+  for (const [, h] of md.matchAll(/^## (.+)$/gm)) {
+    if (h === 'Contents' || h === 'Lessons') continue;
+    assert.ok(contents.includes(`(#${slug(h)})`), `the contents list misses "## ${h}"`);
+  }
 });
 
 console.log(`test-tools: ${passed} passed`);

@@ -68,7 +68,7 @@ sensible order. Each line says what you will learn.
 5. [Hints](#hints). Teaching the player once: a condition, a line of text, and the facts a hint can look at.
 6. [Tells](#tells). Describing a behaviour as data (a shape, a wind-up, a blow) instead of code.
 7. [Photic temperaments and habits](#photic-temperaments-and-habits). Giving monsters a relationship with light using a few data fields.
-8. [City lamps and the lamp line](#city-lamps-and-the-lamp-line). Hooking into a system through its events and filters: pay for lamps, make them cost more.
+8. [City lamps and the lamp line](#city-lamps-and-the-lamp-line). Hooking into a system through its events and filters: pay for lamps, reward the ride home.
 9. [Landmarks: draw a room in ASCII](#landmarks-draw-a-room-in-ascii). Drawing a set piece in plain text, giving it props, and testing it in an arena.
 10. [Writing a level generator](#writing-a-level-generator). Building a map from scratch: carve half, mirror it, connect it, test it.
 11. [The Chronicle](#the-chronicle). Keeping something across every descent with a pure reducer.
@@ -400,9 +400,10 @@ gold found (the score).
 
 Uniques are named monsters with a mechanic of their own: Grisk Lampjaw (depths 3-5),
 Old Tollan (6-8), Mother Wick (9-10), Sir Hollowglass (11-12), the Lampless Abbess
-(11-13) and Velvetcap (13-14). Add as many as you like: the tests check each one
+(11-13) and Velvetcap (13-14). The tests check each one
 (a band inside 2-14, `freq: 0`, `arrive`, `omen` and `aura`, and a relic of its own
-in `carries`), not how many there are.
+in `carries`), and the count only against a loose sanity bound (up to 40 uniques and
+60 relics), so a seventh or an eighth is fine.
 Each appears **at most once a run**, on one depth of its `depth` band (spread evenly
 over the band, and always somewhere in it unless `uniqueChance` says otherwise). Once
 placed or slain it never comes back, even if the player leaves its level.
@@ -498,7 +499,7 @@ Relic flags read by `game.stats()` (on anything worn):
 | Field | Effect |
 |---|---|
 | `doorLight: true` | Your lantern's light, and your sight, pass through closed doors within its radius. Monsters behind them can see you too. |
-| `shroud: true` | While your lantern is shuttered, empty or set down, monsters cannot see you unless adjacent, and sleepers wake half as often. At Wick nothing further than 4 tiles notices you. |
+| `shroud: true` | While your lantern is shuttered, empty or set down, monsters cannot see you unless adjacent, and sleepers wake half as often. At Wick nothing awake further than 4 tiles away picks you out (a sleeper can still wake). |
 | `deflect: 0.35` | Chance that a ranged attack at you flies back at the shooter. |
 | `oilHeal: 0.25` | While hurt, this much health per point of oil your lantern burns (or a wisp drinks). |
 | `mossRegen: 3` | Regeneration multiplier while you stand on a moss-lit tile. |
@@ -1686,8 +1687,8 @@ lamp)` when a lamp catches, **`firstLight`** `(depth, lamp, monsters)` straight
 after, **`lampLine`** `(depth)` when you ride the line
 (0 is home), and a `{ t: 'lampLit', depth }` Chronicle event.
 
-A worked example: a mod that pays you for every lamp you light, and makes the
-lamps on the deepest two depths cost more oil to start.
+A worked example: a mod that pays you for every lamp you light, and heals you a
+little when you ride the line home.
 
 ```js
 // mods/lamp-bounty.js

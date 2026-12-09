@@ -5,32 +5,35 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Keeping the game's promises (December 2026)
 
-- **The Gloamcloak says what it does.** It hides you whenever your lantern is not
-  lighting you: shuttered, out of oil, or set down. Then nothing can see you
+- **The Gloamcloak says what it does.** It hides you whenever your lantern is
+  not lighting you: shuttered, out of oil, or set down. Then nothing can see you
   unless it is right beside you, and sleepers wake half as often again. At Wick,
-  nothing more than 4 tiles away notices you. The cloak worked like this before;
-  only its text was short of the truth.
+  nothing awake more than 4 tiles away picks you out (a sleeper can still wake).
+  The cloak worked like this before; only its text was short of the truth.
 - **A unique carrying a lantern says so.** When a unique killed one of your line
-  and carries their lantern, its tooltip now has a *Carries a lantern* line: whose
-  it was, that it makes the unique tougher, and that killing it brings the lantern
-  home (with the heirloom, if there was one). The Warden's memories moved to their
-  own *It remembers* line in the same way.
-- **Older saves really are set aside.** A save from an older version of the game
-  still can't be continued, but it is no longer deleted: it is moved, as it was, to
-  `lanternfall.save.old` in your browser's storage (one copy; a later one replaces
-  it), and the title screen says so. (The Wave 3 notes said older saves were set
-  aside; until now they were deleted.)
-- **MODDING.md.** The lessons list now runs to thirteen: the Lore of Ruin, Hints,
-  City lamps, Landmarks and the Chronicle joined it, and it no longer promises
-  lessons for features that are not built. The contents list every section, the
-  unique bands match the game, and the notes on inkdark and burning ground no
-  longer describe things that do not exist yet.
-- *For modders:* `src/tooltip.js` gives `addSection(info, { id, title, text, order })`,
-  `getSection` and `sectionsHtml`; `describeMonster()` returns `sections` (`lantern`
-  for a unique carrying one, `remembers` for the Warden). The tests no longer cap
-  the number of uniques (was 4-6) or relics (was 5-10): each one is checked for a
-  band, a relic of its own, `arrive`, `omen` and `aura`, and each relic for a way
-  to be found, so a mod or a content wave can add a seventh unique.
+  and carries their lantern, its tooltip now has a *Carries a lantern* line:
+  whose it was, that it makes the unique tougher, and that killing it brings the
+  lantern home (with the heirloom, if there was one). The Warden's memories
+  moved to their own *It remembers* line in the same way.
+- **Older saves really are set aside.** A save from another version of the game
+  (older, or newer if your browser served an old copy of the game) still can't
+  be continued, but it is no longer deleted: it is kept, as it was, under
+  `lanternfall.save.old` in your browser's storage, where your browser's storage
+  allows (one copy; a later one replaces it), and the title screen says so. (The
+  Wave 3 notes said older saves were set aside; until now they were deleted.)
+- **MODDING.md.** The lessons list now runs to thirteen: the Lore of Ruin,
+  Hints, City lamps, Landmarks and the Chronicle joined it, and it no longer
+  promises lessons for features that are not built. The contents list every
+  section, the unique bands match the game, and the notes on inkdark and burning
+  ground no longer describe things that do not exist yet.
+- *For modders:* `src/tooltip.js` gives
+  `addSection(info, { id, title, text, order })`, `getSection` and `sectionsHtml`;
+  `describeMonster()` returns `sections` (`lantern` for a unique carrying one,
+  `remembers` for the Warden).
+  The tests no longer hold uniques to 4-6 or relics to 5-10, only to a loose
+  sanity bound (40 and 60): each one is checked for a band, a relic of its own,
+  `arrive`, `omen` and `aura`, and each relic for a way to be found, so a mod or
+  a content wave can add a seventh unique.
 
 ## Kindling, with a moment in it (December 2026)
 

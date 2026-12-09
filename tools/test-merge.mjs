@@ -198,7 +198,7 @@ test('a far-off monster that is fleeing does not stop auto-explore; a hunting on
 
 // boot() with a save from another version: the save moves to OLD_SAVE_KEY, as
 // it was, replacing any older copy; a broken save of this version is cleared.
-const { UI, OLD_SAVE_KEY } = await import('../src/ui.js');
+const { UI, OLD_SAVE_KEY, oldSaveNote } = await import('../src/ui.js');
 const { SAVE_VERSION } = await import('../src/game.js');
 function bootWith(raw) {
   mem.clear();
@@ -215,7 +215,7 @@ test('an older save is set aside under lanternfall.save.old, not deleted', () =>
   const old = JSON.stringify({ v: SAVE_VERSION - 1, seed: 'old-one', depth: 7, player: { name: 'Brannoc' } });
   mem.set(OLD_SAVE_KEY, '{"v":1,"from":"before"}');
   const ui = bootWith(old);
-  assert.ok(ui.titled && ui.oldSave && ui.oldSaveKept && !ui.loadFailed);
+  assert.ok(ui.titled && ui.oldSave === 'older' && ui.oldSaveKept && !ui.loadFailed);
   assert.equal(mem.get('lanternfall.save.v1'), undefined, 'no longer offered to Continue');
   assert.equal(mem.get(OLD_SAVE_KEY), old, 'kept byte for byte, replacing the older copy');
   mem.set(OLD_SAVE_KEY, '{"v":1,"from":"before"}');
@@ -235,6 +235,58 @@ test('a broken save of this version is cleared, and nothing is set aside', () =>
   const ui2 = bootWith('not json');
   assert.ok(ui2.loadFailed);
   assert.equal(mem.get(OLD_SAVE_KEY), undefined);
+});
+
+test('a save from a newer version is set aside too, and called newer', () => {
+  const nu = JSON.stringify({ v: SAVE_VERSION + 1, seed: 'from-the-future' });
+  const ui = bootWith(nu);
+  assert.ok(ui.oldSave === 'newer' && ui.oldSaveKept);
+  assert.equal(mem.get(OLD_SAVE_KEY), nu);
+  assert.equal(mem.get('lanternfall.save.v1'), undefined);
+});
+
+test('a full storage: the copy is written before the save goes, and retried once with room made', () => {
+  const old = JSON.stringify({ v: SAVE_VERSION - 1, seed: 'full' });
+  const set = localStorage.setItem;
+  // The first write of the copy fails (quota); the retry, after the save is cleared, works.
+  let fails = 1, savedWhenFirstTried;
+  localStorage.setItem = (k, v) => { if (k === OLD_SAVE_KEY && fails-- > 0) { savedWhenFirstTried = mem.get('lanternfall.save.v1'); throw new Error('QuotaExceededError'); } return set(k, v); };
+  try {
+    const ui = bootWith(old);
+    assert.equal(savedWhenFirstTried, old, 'the original is still there while the copy is first tried');
+    assert.ok(ui.oldSaveKept);
+    assert.equal(mem.get(OLD_SAVE_KEY), old);
+    assert.equal(mem.get('lanternfall.save.v1'), undefined);
+    // Storage that refuses every write: the note must not claim it was kept.
+    fails = Infinity;
+    const ui2 = bootWith(old);
+    assert.ok(ui2.oldSave === 'older' && !ui2.oldSaveKept);
+    assert.doesNotMatch(oldSaveNote(ui2.oldSave, ui2.oldSaveKept), /set aside|not deleted/);
+  } finally { localStorage.setItem = set; }
+});
+
+test('the title note says older or newer, and says set aside only when it was', () => {
+  assert.match(oldSaveNote('older', true), /older version.*can’t be continued, so it has been set aside in this browser, not deleted\./);
+  assert.match(oldSaveNote('older', false), /older version of Lanternfall and can’t be continued\. Start/);
+  assert.match(oldSaveNote('newer', true), /newer version.*set aside in this browser, not deleted\./);
+  assert.doesNotMatch(oldSaveNote('newer', true), /older/);
+  assert.doesNotMatch(oldSaveNote('newer', false), /set aside/);
+});
+
+test('boot() forgets the last boot\'s notes; a new run forgets them too', () => {
+  const ui = bootWith(JSON.stringify({ v: SAVE_VERSION - 1, seed: 'once' }));
+  assert.ok(ui.oldSave && ui.oldSaveKept);
+  // The title's Continue boots again with nothing saved: no stale note.
+  mem.delete('lanternfall.save.v1');
+  const warn = console.warn; console.warn = () => {};
+  try { ui.titled = false; ui.boot(null); } finally { console.warn = warn; }
+  assert.ok(ui.titled && !ui.oldSave && !ui.oldSaveKept && !ui.loadFailed);
+  const ui2 = bootWith(JSON.stringify({ v: SAVE_VERSION, seed: 'broken' }));
+  assert.ok(ui2.loadFailed);
+  ui2.closeModal = () => {}; ui2.meta = {}; ui2.persist = () => {}; ui2.chronicle = () => emptyChronicle();
+  ui2.setGame = () => {}; ui2.after = () => {};
+  try { ui2.newRun('fresh', { ancestry: 'human', calling: 'wanderer', attr: {}, name: 'A' }); } catch { /* only the flags matter here */ }
+  assert.ok(!ui2.loadFailed && !ui2.oldSave && !ui2.oldSaveKept);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

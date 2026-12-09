@@ -27,7 +27,8 @@ export const BLAZE_MIN_OIL = 100;
 // the least it notices you from while you stand in moss light with little or no flame.
 export const UNLIT_NOTICE = 4;
 export const MOSS_NOTICE = 7;
-// The shroud relic hides you completely while shuttered; at Wick it only works this close.
+// The shroud relic hides you whenever your lantern is not lighting you (shuttered,
+// out of oil or set down); lit at Wick, nothing awake further than this picks you out.
 export const SHROUD_WICK = 4;
 // Sleepers wake more or less easily depending on the dial (when you are lit).
 export const WAKE_MULT = [1, 0.5, 1, 2];

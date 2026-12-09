@@ -1934,7 +1934,9 @@ export class Game {
     const info = { name: d.name, glyph: d.glyph, colour: d.colour, hp: m.hp, maxHp: m.maxHp, dmg: `${lo}-${hi}`, armour: d.armour, traits, state, desc: d.desc, hit: Math.round(this.hitChance(this.player, m) * 100), boss: !!d.boss, unique: !!d.unique, sections: [], ...this.photicInfo?.(m) };
     // A unique that killed one of your line carries their lantern (src/flame.js).
     if (m.grudge) {
-      const gr = m.grudge, heir = gr.heirloom?.label;
+      // Name the heirloom only if it will really drop (flameKill skips an item type
+      // no longer registered, say from a mod since removed).
+      const gr = m.grudge, hi = gr.heirloom, heir = hi?.label && hi.item && this.reg.item[hi.item.type] ? hi.label : null;
       addSection(info, { id: 'lantern', order: 10, title: 'Carries a lantern',
         text: `${gr.name}'s, taken when they fell. Its light goes where this one goes, and it is tougher for it. Kill it to bring the lantern home${heir ? `, and ${gr.name}'s ${heir} with it` : ''}.` });
     }

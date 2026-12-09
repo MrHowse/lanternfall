@@ -33,6 +33,11 @@ const SAVE_KEY = 'lanternfall.save.v1';
 // A save from another version of the game can't be continued; boot() moves it
 // here, as it was, instead of deleting it. One copy: a newer one replaces it.
 export const OLD_SAVE_KEY = 'lanternfall.save.old';
+// The title's note on a save that can't be continued: which = 'older' or
+// 'newer' (than this game), kept = whether the copy under OLD_SAVE_KEY was written.
+export const oldSaveNote = (which, kept) => which === 'newer'
+  ? `Your last descent was saved by a newer version of Lanternfall than this one (your browser may be showing an old copy of the game) and can’t be continued here${kept ? ', so it has been set aside in this browser, not deleted' : ''}. Start a new one.`
+  : `Your last descent was saved by an older version of Lanternfall and can’t be continued${kept ? ', so it has been set aside in this browser, not deleted' : ''}. Start a new one: some of the city now exists only in the dark, the monsters have opinions about your light, Bellwater has flooded, and the old city lamps are waiting for oil.`;
 const META_KEY = 'lanternfall.meta.v1';
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -88,6 +93,8 @@ export class UI {
   }
 
   boot(save) {
+    // Each boot says only what it found now, not what an earlier one did.
+    this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false;
     const s = save || store.get(SAVE_KEY, null);
     // A save that isn't even JSON can never load: clear it out.
     if (!save && !s && store.raw(SAVE_KEY)) { store.del(SAVE_KEY); this.loadFailed = true; }
@@ -101,14 +108,19 @@ export class UI {
         console.warn('Could not load save', e);
         // Don't leave a half-loaded game behind for 'Continue' to pick up.
         this.game = null; this.r.setGame(null); this.targeting = null;
-        this.oldSave = (s.v ?? 1) !== SAVE_VERSION;
+        const v = s.v ?? 1;
+        this.oldSave = v === SAVE_VERSION ? null : v > SAVE_VERSION ? 'newer' : 'older';
         this.loadFailed = !this.oldSave;
         // A save from another version can't be continued: set it aside under
         // OLD_SAVE_KEY, as it was (replacing any older copy). A broken save of
-        // this version is cleared. Removed first, so a full storage has room.
+        // this version is cleared. The copy is written first; only if storage
+        // is full is the original removed to make room, and the copy tried again.
         const raw = !this.oldSave ? null : save ? JSON.stringify(save) : store.raw(SAVE_KEY);
+        if (raw && !(this.oldSaveKept = setRaw(OLD_SAVE_KEY, raw))) {
+          store.del(SAVE_KEY); store.del(OLD_SAVE_KEY);
+          this.oldSaveKept = setRaw(OLD_SAVE_KEY, raw);
+        }
         store.del(SAVE_KEY);
-        if (raw) this.oldSaveKept = setRaw(OLD_SAVE_KEY, raw);
       }
     }
     this.showTitle();
@@ -145,6 +157,8 @@ export class UI {
 
   newRun(seed, build = this.lastBuild()) {
     this.closeModal();
+    // A new descent: the title's notes about the last save are old news.
+    this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false;
     this.meta.build = { ancestry: build.ancestry, calling: build.calling, attr: { ...build.attr }, name: build.name };
     this.meta.kit = build.calling;
     this.persist(META_KEY, this.meta);
@@ -767,7 +781,7 @@ export class UI {
       <h2>Lanternfall</h2>
       <div class="title-art">${art}</div>
       <p>The city above sank into the earth long ago, and took its light with it. Only ${TOWN_NAME}, at the top of the Undercroft, still keeps its lamps burning. Fifteen depths down, the Hollow Warden guards the Dawnstone. Your lantern has oil for now.</p>
-      ${this.oldSave ? `<p class="unlock">Your last descent was saved by an older version of Lanternfall and can’t be continued${this.oldSaveKept ? ', so it has been set aside in this browser, not deleted' : ''}. Start a new one: some of the city now exists only in the dark, the monsters have opinions about your light, Bellwater has flooded, and the old city lamps are waiting for oil.</p>` : ''}
+      ${this.oldSave ? `<p class="unlock">${oldSaveNote(this.oldSave, this.oldSaveKept)}</p>` : ''}
       ${this.chronUnreadable ? ((n) => `<p class="unlock">${n.head} ${n.tail} <code>${n.key}</code>, ${n.end}</p>`)(unreadableNote(this.chronUnreadable.key)) : ''}
       ${this.loadFailed ? '<p class="unlock">Your last descent could not be loaded. Something in the save was broken beyond mending. Start a new one.</p>' : ''}
       <div class="btns">

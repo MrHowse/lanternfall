@@ -940,7 +940,7 @@ function checkLegends(reg, where = 'base') {
     assert.ok(d.found && d.desc, `${d.id} has found and desc`);
     assert.ok(carried.includes(d.id) || d.vault > 0, `${d.id} can be found: a unique carries it or a vault holds it`);
   }
-  assert.ok(relics.some((d) => d.vault), 'some relics turn up in vaults');
+  assert.ok(relics.filter((d) => d.vault > 0).length >= 2, 'at least two relics turn up in vaults (as before the caps were loosened)');
 }
 
 test('uniques and relics: each has a band, a relic drop, an arrival message and an aura; no fixed count', () => {

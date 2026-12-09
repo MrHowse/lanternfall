@@ -349,6 +349,11 @@ test('grudge: a unique that took a lantern carries it, is tougher, lights up, an
   assert.match(sec.text, /^Brannoc Peat's, taken when they fell\./);
   assert.match(sec.text, /Kill it to bring the lantern home, and Brannoc Peat's \w+ with it\.$/);
   assert.match(sectionsHtml(g.describeMonster(m), (t) => String(t)), /<b>Carries a lantern\.<\/b> Brannoc Peat's/);
+  // An heirloom whose item type is gone (a mod removed) will not drop, so the tooltip doesn't promise it.
+  const keep = m.grudge.heirloom;
+  m.grudge.heirloom = { item: { ...keep.item, type: 'no-such-item' }, label: 'ghost blade' };
+  assert.match(g.describeMonster(m).sections.find((x) => x.id === 'lantern').text, /Kill it to bring the lantern home\.$/);
+  m.grudge.heirloom = keep;
   g.wait();
   assert.ok(g.s.log.some((l) => l.text === 'Grisk Lampjaw wears Brannoc Peat\'s lantern. It burns brighter for it.'));
   const items = g.s.items.length;
