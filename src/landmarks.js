@@ -130,7 +130,7 @@ function tunnelOut(lv, c, def, x0, y0, tools) {
     for (let k = 0; k < TUNNEL_MAX; k++) {
       if (cx < 1 || cy < 1 || cx >= lv.w - 1 || cy >= lv.h - 1) break;
       const t = lv.tiles[idx(lv, cx, cy)];
-      if (WALK(t) && !tools.inSpecial?.(lv, cx, cy)) { ok = true; break; }
+      if (WALK(t) && t !== T.CHASM && !tools.inSpecial?.(lv, cx, cy)) { ok = true; break; } // (a chasm is no way out: group 5, the Wickworks)
       if (t !== T.WALL) break;
       path.push([cx, cy]);
       cx += dx; cy += dy;
