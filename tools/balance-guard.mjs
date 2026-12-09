@@ -21,6 +21,7 @@
 // runs defaults to 1000 and --jobs to 4: about 15-20 minutes on four CPUs.
 // A smaller count is fine for trying it out (the interval is wider: about 2.8
 // points either side at 400 runs, 1.8 at 1000).
+import { runCountArg } from './args.mjs';
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -70,7 +71,7 @@ if (isMain) {
   const args = process.argv.slice(2);
   const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
   const flag = (name) => args.includes(name);
-  const runs = Number(args.find((a, i) => /^\d+$/.test(a) && !/^--/.test(args[i - 1] || '')) || 1000);
+  const runs = runCountArg(args, 1000);
   const jobs = Math.max(1, Number(opt('--jobs', 4)));
   const tunes = args.flatMap((a, i) => (a === '--tune' ? ['--tune', args[i + 1]] : []));
   const simArgs = [String(runs), '--calling', 'all', '--jobs', String(jobs), '--json', '--seed-prefix', opt('--seed-prefix', 'sim'), ...tunes];

@@ -219,6 +219,7 @@ export class UI {
       case 'stairs': this.goStairs(); break;
       case 'upstairs': this.goUpstairs(); break;
       case 'pickup': this.do(() => g.pickup()); break;
+      case 'lamp': this.do(() => (g.touchLamp ? g.touchLamp() : g.pickup())); break; // the lamp panel's Kindle button
       case 'inv': this.showInventory('use'); break;
       case 'throw': this.showInventory('throw'); break;
       case 'zap': this.showInventory('zap'); break;
@@ -739,7 +740,7 @@ export class UI {
     const at = live ? this.game.s : save;
     const start = (seed, build) => (hasSave && at ? this.confirmAbandon(() => this.newRun(seed, build), at.depth, at.player?.level) : this.newRun(seed, build));
     const who = (r) => { const kin = this.buildLabel({ ancestry: r.ancestry, calling: r.calling || r.kit }); return `${esc(r.name || '-')}${kin ? `<small>${esc(kin)}</small>` : ''}`; };
-    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}</td><td class="depth">${r.deepestName ? `${esc(r.deepestName)}<small>depth ${r.deepest}</small>` : esc(r.deepest ?? '')}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td>${esc(r.seed ?? '')}</td></tr>`).join('');
+    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}</td><td class="depth">${r.deepestName ? `${esc(r.deepestName)}<small>depth ${r.deepest}</small>` : r.deepest != null ? `Depth ${esc(r.deepest)}` : ''}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td class="seed">${esc(r.seed ?? '')}</td></tr>`).join('');
     const rates = descentRates(runs, this.chronicle().totals);
     const frac = (o) => (o.runs ? `${o.wins} of ${o.runs} <small>${Math.round((100 * o.wins) / o.runs)}%</small>` : '<small>-</small>');
     const callName = (id) => this.reg.calling?.[id]?.name || id;

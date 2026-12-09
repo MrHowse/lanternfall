@@ -26,8 +26,12 @@
 // --chronicle starts every run from that Chronicle (tools/chronicle-fixtures.mjs).
 // --band plays the same seeds from an empty and from the veteran Chronicle and
 // prints the A/B line and the long-game budget (a veteran may win at most 2
-// points more). --unlocks: --calling all and the ancestry pick only from what the
-// run's Chronicle has unlocked, as the character screen does.
+// points more; budgetVerdict: OVER only when the 95% interval for the gap is
+// wholly past the budget). --unlocks: --calling all and the ancestry pick only
+// from what the run's Chronicle has unlocked, as the character screen does. With
+// --band that makes the two halves play different callings (the empty half only
+// the Wanderer), so the budget line carries a caveat: leave --unlocks off to
+// measure the carry-over alone.
 // --campaign N plays N nights in a row carrying the Chronicle; --campaigns K plays
 // K of them (with --jobs, one campaign per job at a time) and pools them by night.
 //
@@ -43,6 +47,7 @@
 // It prints win rate, depth distribution, causes of death, oil trouble, and a
 // list of "stuck" runs (no progress for a long time) with seed and depth, which
 // are almost always engine or map bugs worth looking at.
+import { runCountArg } from './args.mjs';
 import { Game, buildRegistry, MAX_DEPTH, INV_MAX, recommendedAttr } from '../src/game.js';
 import { hashSeed, diceRange } from '../src/rng.js';
 import { MONSTERS } from '../src/data/monsters.js';
@@ -963,7 +968,7 @@ export function playRun(reg, seed, opts = {}) {
   const g = new Game(reg);
   // w3-landmarks: the default bot never shoves, tips, pulls or sits; --landmarks lets it (Bot.useLandmarks).
   g.ignoreLandmarks = !opts.landmarks;
-  const unlockTotals = opts.unlocks ? withLoreTotal(opts.chronicle?.totals, opts.chronicle) : null; // --unlocks
+  const unlockTotals = opts.unlocks ? withLoreTotal(opts.chronicle?.totals, opts.chronicle, reg) : null; // --unlocks
   g.newRun(seed, opts.build ?? botBuild(reg, seed, { ...opts, unlockTotals }), { chronicle: opts.chronicle }); // w1-chronicle: --campaign carries one
   const bot = new Bot(g, opts);
   // r0-lamp: count lamps whose first light caught something, and what it caught.
@@ -1212,14 +1217,42 @@ export function abLine(ab, nameA, nameB, label) {
   return `A/B ${label}: ${side(nameA, ab.a)} | ${side(nameB, ab.b)} | change ${d >= 0 ? '+' : ''}${d.toFixed(1)} pts | ${tail}: ${ab.beyondChance ? 'MORE than chance' : 'within chance'}`;
 }
 // --band: the long-game budget check on an A/B of empty against veteran.
-export function budgetLine(ab) {
+// The question is not "is there any difference?" (the sign test in abLine) but
+// "is the difference more than BUDGET_PTS?", so the verdict comes from a 95%
+// interval for the difference itself. Paired seeds: d = (onlyB - onlyA) / n,
+// se = sqrt(onlyA + onlyB - n d^2) / n (each seed's difference is -1, 0 or 1).
+// Unpaired: the two rates' own standard errors. OVER only when the whole
+// interval is above the budget, within only when the whole interval is at or
+// under it; anything else is not a verdict yet.
+export function budgetVerdict(ab) {
+  const lim = BUDGET_PTS / 100;
+  let d, se;
+  if (ab.paired) {
+    const n = ab.paired;
+    d = (ab.onlyB - ab.onlyA) / n;
+    se = Math.sqrt(Math.max(0, ab.onlyA + ab.onlyB - n * d * d)) / n;
+  } else {
+    d = ab.change;
+    const v = (s) => (s.runs ? (s.rate * (1 - s.rate)) / s.runs : 0);
+    se = Math.sqrt(v(ab.a) + v(ab.b));
+  }
+  const low = d - 1.96 * se, high = d + 1.96 * se;
+  const verdict = low > lim ? 'over' : high <= lim ? 'within' : 'unsure';
+  return { d, se, low, high, verdict };
+}
+// opts.unlocks: --unlocks was given, so the two halves play different callings.
+export function budgetLine(ab, opts = {}) {
   const pc = (x) => `${(100 * x).toFixed(1)}%`;
+  const pts = (x) => `${x >= 0 ? '+' : ''}${(100 * x).toFixed(1)}`;
   const inBand = (s) => s.rate >= BAND[0] && s.rate <= BAND[1];
-  const d = 100 * ab.change;
-  // Like the balance guard, a change the sign test calls chance is not a verdict.
-  const verdict = d <= BUDGET_PTS ? 'within budget' : ab.beyondChance ? 'OVER budget' : 'over budget on these runs, but within chance, so not a verdict yet: more runs would settle it';
-  return `Long-game budget: the veteran wins ${d >= 0 ? '+' : ''}${d.toFixed(1)} pts more than a new player (budget +${BUDGET_PTS}): ${verdict}`
-    + `. Empty ${pc(ab.a.rate)} ${inBand(ab.a) ? 'inside' : 'OUTSIDE'} the ${pc(BAND[0])}-${pc(BAND[1])} band; veteran ${pc(ab.b.rate)} ${inBand(ab.b) ? 'inside' : 'outside'} it.`;
+  const v = budgetVerdict(ab);
+  const span = `95% interval ${pts(v.low)} to ${pts(v.high)} pts`;
+  const verdict = v.verdict === 'over' ? `OVER budget (${span}, all of it past the budget)`
+    : v.verdict === 'within' ? `within budget (${span})`
+    : `not a verdict yet (${span}, which reaches ${v.d * 100 > BUDGET_PTS ? 'back inside' : 'past'} the budget): more runs would settle it`;
+  return `Long-game budget: the veteran wins ${pts(v.d)} pts more than a new player (budget +${BUDGET_PTS}): ${verdict}`
+    + `. Empty ${pc(ab.a.rate)} ${inBand(ab.a) ? 'inside' : 'OUTSIDE'} the ${pc(BAND[0])}-${pc(BAND[1])} band; veteran ${pc(ab.b.rate)} ${inBand(ab.b) ? 'inside' : 'outside'} it.`
+    + (opts.unlocks ? ' Caveat: with --unlocks each half plays only the callings its Chronicle has opened (the empty half is all Wanderers), so this gap mixes the calling mix with what the veteran carries. Drop --unlocks to measure the carry-over alone.' : '');
 }
 // Campaign results (r.campaign, r.night) pooled into windows of `size` nights.
 export function campaignWindows(results, campaigns = 1, size = 10) {
@@ -1256,7 +1289,7 @@ if (isMain) {
   const args = process.argv.slice(2);
   const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
   const flag = (name) => args.includes(name);
-  const runs = Number(args.find((a, i) => /^\d+$/.test(a) && !/^--/.test(args[i - 1] || '')) || 100);
+  const runs = runCountArg(args, 100);
   const prefix = opt('--seed-prefix', 'sim');
   const exact = opt('--seed', null);
   // --- w5-polish: --compare, --tune and --json ---
@@ -1342,7 +1375,7 @@ if (isMain) {
     const results = await playAll(halves ? halves[1].args : args);
     const ab = halves ? abCompare(A, results) : null;
     const abText = halves ? abLine(ab, halves[0].name, halves[1].name, flag('--band') ? 'band' : behaviour.join(' ').replace(/^--/, '')) : null;
-    const budget = flag('--band') ? budgetLine(ab) : null;
+    const budget = flag('--band') ? budgetLine(ab, { unlocks: flag('--unlocks') }) : null;
     if (flag('--json')) { // --- w5-polish ---
       const runsOut = (list) => list.map((r) => ({ seed: r.seed, calling: r.calling, ancestry: r.ancestry, won: !!r.won, depth: r.depth, deepest: r.summary?.deepest, district: r.district, turn: r.turn, level: r.level, deathBy: r.deathBy || null, oilAtEnd: Math.round(r.oilAtEnd * 10) / 10, oilOut: !!r.oilOut, lampsLit: r.lampsLit, stuck: r.stuck ? `${r.stuck.kind}: ${r.stuck.reason}` : null, error: r.error ? String(r.error.message) : null, ...(r.campaign != null ? { campaign: r.campaign, night: r.night } : {}) }));
       const out = { args: args.filter((a) => a !== '--json'), tuned, seconds: (Date.now() - t0) / 1000, headline: headline(results), runs: runsOut(results) };

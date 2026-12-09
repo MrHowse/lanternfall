@@ -324,11 +324,16 @@ export class Audio {
     };
     const goldUp = was && was.depth === now.depth && now.gold > was.gold;
     let goldRung = false;
+    // The turn a lamp catches with company, its first light is the sound: the
+    // wick's last breath and the lamp's own chime would only crowd it, and one
+    // callout chime and one lore chime are enough for the moment.
+    const firstLit = game.fx.some((e) => e.t === 'firstLight' && e.n > 0);
     for (const e of game.fx) {
       if (e.lanternSet) continue; // setting the lantern down has its own sound (EVENT_SOUNDS.lanternSet)
       const key = this.fxKey(e, game, goldUp && !goldRung);
       if (key === 'gold') goldRung = true;
       if (!key) continue;
+      if (firstLit && (key === 'kindle' || key === 'boon' || ((e.t === 'callout' || e.t === 'lore') && counts[key]))) continue;
       const where = EVERYWHERE_FX.includes(e.t) ? {} : this.place(e, game);
       if (!where) continue;
       fire(key, { ...where, gain: (where.gain || 1) * (e.t === 'callout' && e.tier >= 3 ? 1.7 : e.t === 'callout' && e.tier === 1 ? 0.7 : 1) });

@@ -5,7 +5,7 @@
 import { T } from './tiles.js';
 import { inside, tileAt } from './mapgen.js';
 import { SHAFT_MARKERS } from './ui-chronicle.js';
-import { KINDLE_HEAT, LAMP_OIL, LAMP_DEPTHS, STARVE_AT, RIDE_TURNS } from './data/lamps.js';
+import { KINDLE_HEAT, KINDLE_FEED, LAMP_OIL, LAMP_DEPTHS, STARVE_AT, RIDE_TURNS } from './data/lamps.js';
 import { DIAL, BLAZE_MIN_OIL } from './lantern.js';
 import { MAX_DEPTH } from './game.js';
 
@@ -71,7 +71,7 @@ export function lampsHtml(g) {
     // Blaze and there is no longer oil enough for one.
     const open = p.dialLit === 3 && p.oil < BLAZE_MIN_OIL ? 2 : p.dialLit || 2;
     const hold = own && feed ? '<button data-dial="0" title="Shutter the lantern: the wick keeps its heat (f). No time passes.">Hold</button>'
-      : own && !feed ? `<button data-dial="${open}" title="Open the lantern again (f): the wick takes your flame. No time passes.">Let it catch</button>` : '';
+      : own && !feed ? `<button data-dial="${open}" title="Open the lantern again (f): the wick takes your flame. No time passes.">${Math.ceil(left / (KINDLE_FEED[open] || 1)) <= 1 ? 'Let it catch' : 'Open up'}</button>` : '';
     button = `${hold}${feed ? '<button data-lact="wait" title="Wait a turn beside the lamp (. or space)">Wait</button>' : ''}<span>Step away and it goes out.</span>`;
   } else if (s.depth === 0) {
     if (besideTile(lv, p.x, p.y, T.LAMP) && n) {
@@ -86,7 +86,7 @@ export function lampsHtml(g) {
       button = '<button data-lact="pickup" title="Ride the line home (g)">Ride home</button><span><kbd>g</kbd></span>';
     } else if (near) {
       lines.push(l.paid ? '<b>A dead city lamp, full of your oil.</b> It only wants your flame.' : `<b>A dead city lamp.</b> ${LAMP_OIL} oil or a flask, then your lantern's flame: brighter is quicker, shuttered holds. The work is loud.`);
-      button = `<button data-lact="pickup" title="Kindle the lamp (g)">${l.paid ? 'Coax it' : 'Kindle it'}</button><span><kbd>g</kbd></span>`;
+      button = `<button data-lact="lamp" title="Kindle the lamp (g)">${l.paid ? 'Coax it' : 'Kindle it'}</button><span><kbd>g</kbd></span>`;
     }
   }
   if (!lines.length && !n) return '';

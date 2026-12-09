@@ -302,12 +302,16 @@ come) and every landmark found, 160 lamps lit, three
 wins (the Warden remembers three callings) and three deaths since (a line of
 the flame and gutterlights). `--band` plays the same seeds from an empty and
 from the veteran Chronicle and prints the A/B line and the budget: a veteran
-may win at most 2 points more often. The budget only says OVER when the A/B
-line says the gap is more than chance; on a small run it says so and waits. The
+may win at most 2 points more often. The budget line gives a 95% interval for
+the gap itself (paired on the seeds) and says OVER only when all of that interval
+is past +2 points, and within only when all of it is at or under; otherwise it
+says it is not a verdict yet and waits for more runs. The
 full report above the A/B line (deaths by cause and so on) is for the veteran
 half only, and says so. `--unlocks` makes `--calling all` (and the
 ancestry) pick only from what that Chronicle has unlocked, as the character
-screen does; from an empty Chronicle that is the Wanderer alone.
+screen does; from an empty Chronicle that is the Wanderer alone. So
+`--band --unlocks` compares Wanderers against a veteran's mix of callings, and
+the budget line says so: leave `--unlocks` off for the budget check.
 
 ```bash
 node tools/sim.mjs 1000 --calling all --band --jobs 4       # the long-game budget check

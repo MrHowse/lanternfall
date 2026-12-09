@@ -302,10 +302,14 @@ export const lanternMethods = {
     const l = this.player.lantern;
     if (l && l.depth === depth && l.dial > 0 && this.player.oil > 0 && !l.out) this.msg('You leave your lantern burning behind you. It will not follow.', 'warn');
   },
-  // 'interact' filter: g while standing on your lantern picks it up.
+  // 'interact' filter: g while standing on your lantern picks it up. Beside a
+  // city lamp that is still dark, g goes to the lamp instead (you set the
+  // lantern down to kindle it by hand); d still picks the lantern up.
   lanternInteract(done, x, y) {
     if (done) return done;
     const l = this.player.lantern;
+    const lamp = this.s.depth > 0 && this.level?.lamp;
+    if (lamp && !lamp.lit && Math.max(Math.abs(lamp.x - x), Math.abs(lamp.y - y)) === 1) return false;
     if (l && l.depth === this.s.depth && l.x === x && l.y === y) return this.takeLantern() || true;
     return false;
   },

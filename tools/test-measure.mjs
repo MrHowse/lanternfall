@@ -1,11 +1,12 @@
 // Checks for the measuring stick (roadmap group 1): the sim counting every run,
 // the Warden's health on --tune, the parallel test runner, the balance guard,
 // the campaign band check and the bot A/B report.
+import { runCountArg } from './args.mjs';
 import assert from 'node:assert/strict';
 import { Game, WANDER_MAX } from '../src/game.js';
 import { applyTune, FILTER_TUNES, FIXED } from '../src/data/tuning.js';
 import { WARDEN_BASE_HP, WARDEN_PER_LAMP, WARDEN_MIN_HP } from '../src/data/lamps.js';
-import { makeRegistry, botBuild, playRun, headline, Bot, WAIT_FOR_MAX, signTest, abCompare, abLine, budgetLine, campaignWindows, BEHAVIOUR_FLAGS } from './sim.mjs';
+import { makeRegistry, botBuild, playRun, headline, Bot, WAIT_FOR_MAX, signTest, abCompare, abLine, budgetLine, budgetVerdict, campaignWindows, BEHAVIOUR_FLAGS } from './sim.mjs';
 import { judge } from './balance-guard.mjs';
 import { veteranChronicle, chronicleFor, VETERAN_NIGHTS } from './chronicle-fixtures.mjs';
 import { emptyChronicle } from '../src/chronicle.js';
@@ -13,7 +14,10 @@ import { withLoreTotal } from '../src/lore.js';
 import { T } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import { landmarkArena } from './landmark-kit.mjs';
-import { testFiles } from './test-all.mjs';
+import { testFiles, runFile } from './test-all.mjs';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join as pjoin } from 'node:path';
 
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error(`FAIL ${name}\n`, e); process.exitCode = 1; } };
@@ -158,13 +162,44 @@ test('A/B: same seeds are paired, and the line says which side won the seeds the
   assert.match(abLine(unpaired, 'a', 'b', 'x'), /no shared seeds/);
   assert.deepEqual(BEHAVIOUR_FLAGS, ['--landmarks']);
 });
-test('long-game budget line', () => {
-  assert.match(budgetLine(abCompare(runsOf(Array.from({ length: 9 }, (_, i) => i), 100), runsOf(Array.from({ length: 10 }, (_, i) => i), 100))), /\+1\.0 pts .* within budget\. Empty 9\.0% inside/);
-  assert.match(budgetLine(abCompare(runsOf(Array.from({ length: 90 }, (_, i) => i), 1000), runsOf(Array.from({ length: 140 }, (_, i) => i), 1000))), /\+5\.0 pts .* OVER budget/, '50 seeds to 0: more than chance');
-  // Same +5 pts on 4 runs a side is within chance: no hard verdict.
+test('long-game budget line: the verdict comes from an interval for the gap, not a test against zero', () => {
+  const seq = (from, to) => Array.from({ length: to - from }, (_, i) => from + i);
+  // 1 seed in 100: +1 pt, but the interval reaches past +2, so no verdict either way.
+  const one = budgetLine(abCompare(runsOf(seq(0, 9), 100), runsOf(seq(0, 10), 100)));
+  assert.match(one, /\+1\.0 pts .* not a verdict yet .*\. Empty 9\.0% inside/);
+  // 5 seeds in 1000: +0.5 pt, interval well under +2: within.
+  assert.match(budgetLine(abCompare(runsOf(seq(0, 90), 1000), runsOf(seq(0, 95), 1000))), /\+0\.5 pts .* within budget \(95% interval/);
+  // 50 seeds to 0 in 1000: +5 pts, interval about 3.6 to 6.4: OVER.
+  assert.match(budgetLine(abCompare(runsOf(seq(0, 90), 1000), runsOf(seq(0, 140), 1000))), /\+5\.0 pts .* OVER budget/);
+  // The review's case: A 90, B 115 of 1000, only-A 10, only-B 35. The sign test
+  // against zero is p=0.00025, but the gap's interval (about 1.2 to 3.8 pts)
+  // holds values inside the budget: not OVER.
+  const A = runsOf(seq(0, 90), 1000), B = runsOf(seq(10, 125), 1000);
+  const ab = abCompare(A, B);
+  assert.equal(ab.onlyA, 10); assert.equal(ab.onlyB, 35); assert.ok(ab.beyondChance, 'beyond chance against zero');
+  const v = budgetVerdict(ab);
+  assert.equal(v.verdict, 'unsure');
+  assert.ok(Math.abs(v.low - 0.0119) < 0.001 && Math.abs(v.high - 0.0381) < 0.001, `interval ${v.low} to ${v.high}`);
+  const line = budgetLine(ab);
+  assert.match(line, /\+2\.5 pts .* not a verdict yet \(95% interval \+1\.2 to \+3\.8 pts/);
+  assert.doesNotMatch(line, /OVER budget/);
+  // Same +25 pts on 4 runs a side: no hard verdict.
   const small = budgetLine(abCompare(runsOf([], 4), runsOf([0], 4)));
-  assert.match(small, /within chance, so not a verdict/);
+  assert.match(small, /not a verdict yet/);
   assert.doesNotMatch(small, /OVER budget/);
+  // --unlocks: the halves play different callings, and the line says so.
+  assert.match(budgetLine(ab, { unlocks: true }), /Caveat: with --unlocks/);
+  assert.doesNotMatch(line, /Caveat/);
+});
+test('a run count after a flag that takes no value is still the run count', () => {
+  assert.equal(runCountArg(['--no-bench', '20'], 1000), 20);
+  assert.equal(runCountArg(['--json', '400'], 1000), 400);
+  assert.equal(runCountArg(['20', '--no-bench'], 1000), 20);
+  assert.equal(runCountArg(['--landmarks', '20'], 100), 20);
+  assert.equal(runCountArg(['--jobs', '4'], 1000), 1000, 'a value is not a count');
+  assert.equal(runCountArg(['--jobs', '4', '200', '--campaign', '3'], 100), 200);
+  assert.equal(runCountArg(['--bench-turns', '300', '--seed-prefix', '7'], 1000), 1000);
+  assert.equal(runCountArg([], 100), 100);
 });
 test('campaign windows pool every campaign by night', () => {
   const rs = [];
@@ -311,5 +346,20 @@ test('--landmarks: the bot tips a brazier onto a foe, and fires a barrel from ou
   g.lmChanged(); g.afterMove();
   assert.equal(new Bot(g, { landmarks: true }).landmarkFight([m3], [{ m: m3, d: 3 }]), false);
 });
+
+// test-all: a file that hangs is killed after its timeout, failed, and keeps its output so far.
+{
+  const tdir = mkdtempSync(pjoin(tmpdir(), 'lf-hang-'));
+  const hang = pjoin(tdir, 'hang.mjs'), quick = pjoin(tdir, 'quick.mjs');
+  writeFileSync(hang, "console.log('before the hang'); setInterval(() => {}, 1000);\n");
+  writeFileSync(quick, "console.log('fine');\n");
+  try {
+    const [h, q] = await Promise.all([runFile(hang, 400), runFile(quick, 5000)]);
+    assert.equal(h.ok, false); assert.equal(h.timedOut, true); assert.equal(h.code, 'TIMEOUT');
+    assert.match(h.out, /before the hang/);
+    assert.equal(q.ok, true); assert.equal(q.timedOut, false);
+    passed++;
+  } catch (e) { console.error('FAIL test-all timeout\n', e); process.exitCode = 1; } finally { rmSync(tdir, { recursive: true, force: true }); }
+}
 
 console.log(`test-measure: ${passed} passed`);

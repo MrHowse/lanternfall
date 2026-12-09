@@ -10,6 +10,9 @@
 //          change the game, and it must not throw on a half-built game.
 //   text   one or two short sentences, second person, British spelling
 //   key    (optional) the key the hint teaches, shown beside it
+//   until  (optional) until(game) -> bool, checked after each action while the
+//          toast is up: true takes the toast down early, for a hint whose moment
+//          has passed (the kindling hint once the lamp has caught)
 //   gap    (optional) turns it waits after the last hint, if fewer than HINT_GAP:
 //          for a hint that belongs to a moment that will not come round again soon
 // Hints are tried in list order, so put the urgent ones first. At most one shows
@@ -97,9 +100,10 @@ export const HINTS = [
     text: 'A dotted outline: something that exists only in the dark. Shutter your lantern to cross.', key: 'f' },
   { id: 'chasm', when: (g, e) => tick(e) && seesTile(g, T.CHASM),
     text: 'A chasm. Walk into it twice and you drop to the next depth: the quick way down, not the gentle one.' },
-  { id: 'dead-lamp', when: (g, e) => tick(e) && T.LAMP_DEAD != null && seesTile(g, T.LAMP_DEAD),
+  { id: 'dead-lamp', when: (g, e) => tick(e) && T.LAMP_DEAD != null && seesTile(g, T.LAMP_DEAD) && !S(g).kindle && !g.level?.lamp?.paid,
     text: 'A city lamp. Feed it oil and it lights this street for good.' },
   { id: 'kindling', when: (g, e) => tick(e) && !!S(g).kindle && S(g).kindle.depth === S(g).depth, gap: 1,
+    until: (g) => !S(g).kindle || S(g).kindle.depth !== S(g).depth,
     text: 'The wick takes your flame: brighter catches sooner, and shuttered it holds. When it catches, whatever stands in its ring reels, so you might wait for company.', key: 'f' },
   { id: 'landmark', when: (g, e) => tick(e) && (g.level?.landmarks || []).some((l) => l && facts(g).at(l.x, l.y)),
     text: 'A landmark. Every district has a few. Hover over it to learn what it was.' },

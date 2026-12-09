@@ -1452,7 +1452,7 @@ and at most one shows every 40 turns (`HINT_GAP`), so they never pile up. They
 appear as a toast at the bottom of the map and as a line in the log with a small
 lamp in front. Players can switch them off under *Text and hints*.
 
-A hint is `{ id, when(game, event), text, key?, gap? }`:
+A hint is `{ id, when(game, event), text, key?, gap?, until? }`:
 
 - `id`: unique. Prefix it with your mod's name (`'mymod-spores'`).
 - `when(game, event)`: return true to show the hint. After every action it is
@@ -1469,6 +1469,10 @@ A hint is `{ id, when(game, event), text, key?, gap? }`:
   again soon: the base `'kindling'` hint has `gap: 1` (never two toasts in one
   turn), because the `'dead-lamp'` hint usually fires only a few turns before you
   start kindling.
+- `until(game)`: optional; checked after each action while the hint's toast is on
+  screen. Return true to take the toast down early, because the moment it
+  describes has passed. The base `'kindling'` hint goes as soon as the lamp
+  catches (or you walk off and the wick goes out). The log line stays.
 
 The base list is `HINTS` in `src/data/hints.js`, tried in order (urgent ones
 first). Mods add theirs through the `'hints'` filter. `facts(game)` from the same

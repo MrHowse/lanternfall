@@ -68,7 +68,7 @@ export function installLoreUi(UI) {
 
   // Lifetime totals with the lore count, for unlock checks ({ stat: 'lore', n: 8 }).
   const totals = P.totals;
-  P.totals = function () { return withLoreTotal(totals.call(this), this.chronicle?.()); };
+  P.totals = function () { return withLoreTotal(totals.call(this), this.chronicle?.(), this.reg); };
 
   // A toast for each new find, looked for among the action's effects before the renderer eats them.
   const after = P.after;
@@ -108,8 +108,10 @@ export function installLoreUi(UI) {
     const chron = g?.s.chron || this.chronicle?.() || { lore: {} };
     const list = g ? g.loreList() : [];
     const found = {};
-    for (const [id, night] of Object.entries(chron.lore || {})) found[id] = { night };
-    for (const [id, turn] of Object.entries(g?.s.loreFound || {})) if (!found[id]) found[id] = { now: true, turn };
+    // Only live entries are finds (an id kept for a removed mod is not).
+    const liveIds = g ? new Set(g.loreLiveList().map((e) => e.id)) : null;
+    for (const [id, night] of Object.entries(chron.lore || {})) if (!liveIds || liveIds.has(id)) found[id] = { night };
+    for (const [id, turn] of Object.entries(g?.s.loreFound || {})) if (!found[id] && (!liveIds || liveIds.has(id))) found[id] = { now: true, turn };
     // The latest find: this descent's last, else the one from the latest night.
     let latest = null;
     for (const [id, f] of Object.entries(found)) {

@@ -37,9 +37,14 @@ export const loreMethods = {
   // Has this entry been found, in an earlier descent or this one?
   loreKnown(id) { return this.s?.chron?.lore?.[id] != null || this.s?.loreFound?.[id] != null; },
   // How many entries you know (earlier descents plus this one).
+  // Only live entries count: an id the Chronicle kept for an entry that is
+  // still to come, or from a mod no longer loaded, is not a find you can show.
   loreCount() {
+    const live = new Set(this.loreLiveList().map((e) => e.id));
     const ids = new Set([...Object.keys(this.s?.chron?.lore || {}), ...Object.keys(this.s?.loreFound || {})]);
-    return ids.size;
+    let n = 0;
+    for (const id of ids) if (live.has(id)) n++;
+    return n;
   },
   loreTitle() { return this.loreCount() >= LORE_TITLE ? LORE_TITLE_TEXT : ''; },
 
@@ -84,7 +89,21 @@ export function foldNightLines(lines = []) {
   return [...rest, `${LORE_LINE}${list}.`];
 }
 
+// The live entries a registry offers, without a Game: the base list through the
+// registry's 'lore' filters (the filters get no game), as Game.loreLiveList() does.
+export function loreLiveIdsFor(reg) {
+  let list = LORE.slice();
+  for (const fn of reg?.filters?.lore || []) {
+    try { list = fn(null, list); } catch (e) { console.error('Filter lore failed:', e); }
+  }
+  if (!Array.isArray(list)) list = LORE.slice();
+  return new Set(list.filter((e) => e && e.id && e.name && loreLive(e)).map((e) => e.id));
+}
+
 // Lifetime totals with the lore count added, for unlock checks ({ stat: 'lore', n }).
-export function withLoreTotal(totals, chron) {
-  return { ...(totals || {}), lore: Object.keys(chron?.lore || {}).length };
+// Given the registry, only live entries count (see loreCount).
+export function withLoreTotal(totals, chron, reg = null) {
+  const ids = Object.keys(chron?.lore || {});
+  const live = reg ? loreLiveIdsFor(reg) : null;
+  return { ...(totals || {}), lore: live ? ids.filter((id) => live.has(id)).length : ids.length };
 }

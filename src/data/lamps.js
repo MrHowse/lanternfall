@@ -73,15 +73,25 @@ export const LAMP_TEXT = {
   // Said as the heat climbs past each sixth of the way (the last one never: it catches).
   coax: ['The wick smokes.', 'A bead of flame, then nothing. Then a bead.', 'The glass fogs and clears.', 'The flame takes hold of one side.', 'Nearly. One more breath of flame and it goes.'],
   lastBreath: 'One more breath of flame and it catches. Wait (.) to let it go, or shutter (f) and hold it for company.',
+  lastBreathHand: 'One more breath and it catches. By hand there is no holding it back: wait (.) when you are ready to let it go.',
   hold: 'Shuttered, the wick holds what heat it has. Open the lantern when you want it to catch.',
   hand: 'Your lantern is not feeding it, so you coax it by hand. Slowly.',
   cancel: 'You step away and the wick gutters out. Your oil stays in the lamp, but the heat is gone: come back and coax it again.',
   lit: 'The lamp catches. For the first time in a long time, this street has light.',
   // reel: things you can see that reel; steady: things you can see that it
-  // cannot dazzle (the blind, the Abbess); unseen: ones it caught round a corner.
-  firstLight: (reel, unseen = 0, steady = 0) => `It catches all at once. Its first light floods the street${reel ? `, and ${reel === 1 ? 'the thing standing in it reels' : `the ${reel} things standing in it reel`}` : ''}.`
-    + (steady ? ` ${reel ? (steady === 1 ? 'Another' : `${steady} more`) : (steady === 1 ? 'The thing standing in it' : `The ${steady} things standing in it`)} only ${steady === 1 ? 'feels' : 'feel'} the heat.` : '')
-    + (unseen ? ` Out of your sight, ${unseen === 1 ? 'something yelps' : 'more than one thing yelps'}.` : ''),
+  // cannot dazzle (the blind, the Abbess) and that live through it; fall: things
+  // you can see that it kills; unseen: ones it caught round a corner.
+  firstLight: (reel, unseen = 0, steady = 0, fall = 0) => {
+    const things = (n) => (n === 1 ? 'the thing standing in it' : `the ${n} things standing in it`);
+    let s = 'It catches all at once. Its first light floods the street';
+    if (reel && fall) s += `, and of ${things(reel + fall)}, ${reel} ${reel === 1 ? 'reels' : 'reel'} and ${fall} ${fall === 1 ? 'falls where it stands' : 'fall where they stand'}`;
+    else if (reel) s += `, and ${things(reel)} ${reel === 1 ? 'reels' : 'reel'}`;
+    else if (fall) s += `, and ${things(fall)} ${fall === 1 ? 'falls where it stands' : 'fall where they stand'}`;
+    s += '.';
+    if (steady) s += ` ${reel || fall ? (steady === 1 ? 'Another' : `${steady} more`) : (steady === 1 ? 'The thing standing in it' : `The ${steady} things standing in it`)} only ${steady === 1 ? 'feels' : 'feel'} the heat.`;
+    if (unseen) s += ` Out of your sight, ${unseen === 1 ? 'something yelps' : 'more than one thing yelps'}.`;
+    return s;
+  },
   bell: 'Far above, a bell in Emberwell rings once.',
   litDesc: 'A city lamp, burning again. Press g beside it to ride the line home.',
   homeTitle: 'The lamp line',

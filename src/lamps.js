@@ -150,7 +150,8 @@ export const lampMethods = {
     return false;
   },
   touchLamp() {
-    const l = this.level.lamp, s = this.s;
+    const l = this.level?.lamp, s = this.s, p = this.player;
+    if (!l || !p || cheb(l.x, l.y, p.x, p.y) !== 1) return false;
     if (l.lit && s.lampRide && s.lampRide.depth === s.depth) { s.lampRide.auto = true; return true; }
     if (l.lit) return this.offerLineHome();
     if (s.kindle && s.kindle.depth === s.depth && s.kindle.x === l.x && s.kindle.y === l.y) {
@@ -242,9 +243,15 @@ export const lampMethods = {
   // lantern can't feed it (set down, dry, or you have none). 0 while shuttered.
   kindleFeed() {
     const p = this.player;
-    if (p.noLantern || p.lantern || p.oil <= 0) return L.KINDLE_HAND;
+    if (this.kindleByHand()) return L.KINDLE_HAND;
     this.syncDial?.();
     return L.KINDLE_FEED[p.dial] ?? L.KINDLE_HAND;
+  },
+  // True when your lantern can't feed the wick: set down, dry, or none at all.
+  // Then the dial, and shuttering, change nothing.
+  kindleByHand() {
+    const p = this.player;
+    return !!(p.noLantern || p.lantern || p.oil <= 0);
   },
   // Heat still wanted before the lamp catches (null when not kindling here).
   kindleLeft() {
@@ -286,7 +293,9 @@ export const lampMethods = {
     // Shuttered, waiting would only wait: the wick holds and nothing changes.
     if (!riding && !this.kindleFeed()) return L.LAMP_TEXT.hold;
     // One step short, the auto-run stops once and leaves the moment to you.
-    if (!riding && !k.asked && this.kindleLeft() <= this.kindleFeed()) { k.asked = true; return L.LAMP_TEXT.lastBreath; }
+    // By hand (lantern down, dry or none) shuttering changes nothing, so the
+    // line offers no hold: only the wait, or walking off.
+    if (!riding && !k.asked && this.kindleLeft() <= this.kindleFeed()) { k.asked = true; return this.kindleByHand() ? L.LAMP_TEXT.lastBreathHand : L.LAMP_TEXT.lastBreath; }
     const depth = this.s.depth;
     this.wait();
     return (riding ? this.s.lampRide && this.s.depth === depth : this.s.kindle) ? null : 'done';
@@ -305,7 +314,7 @@ export const lampMethods = {
       return;
     }
     k.held = false;
-    if (feed === L.KINDLE_HAND && (p.noLantern || p.lantern || p.oil <= 0) && !k.hand) { k.hand = true; this.msg(L.LAMP_TEXT.hand, 'dim'); }
+    if (feed === L.KINDLE_HAND && this.kindleByHand() && !k.hand) { k.hand = true; this.msg(L.LAMP_TEXT.hand, 'dim'); }
     k.heat = Math.min(L.KINDLE_HEAT, (k.heat || 0) + feed);
     this.fx.push({ t: 'kindle', x: k.x, y: k.y });
     this.lightDirty();
@@ -327,27 +336,45 @@ export const lampMethods = {
     const hit = this.firstLightTargets(l.x, l.y);
     this.fx.push({ t: 'firstLight', x: l.x, y: l.y, r: L.LAMP_RADIUS, n: hit.length });
     if (hit.length) {
-      // lightLamp has just rebuilt your sight with the ring lit, so canSee is fresh.
-      const seen = hit.filter((m) => !m.disguised && this.canSee(m));
-      const reel = seen.filter((m) => this.dazzledByFirstLight(this.mdef(m))).length;
-      this.msg(L.LAMP_TEXT.firstLight(reel, hit.length - seen.length, seen.length - reel), 'good');
-      for (const m of hit) {
-        const d = this.mdef(m), shown = seen.includes(m), mark = this.fx.length;
+      // lightLamp has just rebuilt your sight with the ring lit, so canSee is
+      // fresh. A disguised thing in plain view counts as seen: the light
+      // unmasks it this very turn.
+      const seen = hit.filter((m) => this.canSee(m));
+      // The Lore entry is for catching something that was hunting you.
+      const hunted = hit.some((m) => m.hunting && !m.disguised);
+      // Roll every target first, so the log can say who reels and who falls
+      // before the deaths are told.
+      const rolls = hit.map((m) => {
+        const d = this.mdef(m);
         let n = this.rng.roll(L.FIRST_LIGHT_DICE) + L.FIRST_LIGHT_PER_DEPTH * depth;
         if (this.darkThing(d) && !d.noDazzle) n *= L.FIRST_LIGHT_DARK;
+        return n;
+      });
+      let reel = 0, steady = 0, fall = 0;
+      hit.forEach((m, i) => {
+        if (!seen.includes(m)) return;
+        if (rolls[i] >= m.hp) fall++;
+        else if (this.dazzledByFirstLight(this.mdef(m))) reel++;
+        else steady++;
+      });
+      this.msg(L.LAMP_TEXT.firstLight(reel, hit.length - seen.length, steady, fall), 'good');
+      hit.forEach((m, i) => {
+        const d = this.mdef(m), shown = seen.includes(m), mark = this.fx.length;
         const dazzled = this.dazzledByFirstLight(d);
         if (dazzled) this.cancelTell?.(m);
-        this.damage(m, n, 'light', this.player);
+        // Out of your sight it is heard, not named: no death line, no unmasking.
+        if (!shown) this.hush = m;
+        try { this.damage(m, rolls[i], 'light', this.player); } finally { this.hush = null; }
         if (!shown) this.fx.splice(mark, this.fx.length - mark, ...this.fx.slice(mark).filter((f) => f.t !== 'dmg' && f.t !== 'death'));
         if (m.hp > 0 && dazzled) m.status.staggered = Math.max(m.status.staggered || 0, L.FIRST_LIGHT_DAZE + 1);
-      }
+      });
       if (seen.length) {
         // One word over the lamp, not two: the catch becomes the first light.
         const c = this.fx.findLast?.((f) => f.t === 'callout' && f.text === 'LAMP LIT' && f.x === l.x && f.y === l.y);
         if (c) Object.assign(c, { text: 'FIRST LIGHT', colour: '#fff0a0', tier: 3 });
         else this.callout?.(l.x, l.y, 'First light', '#fff0a0', 3);
       }
-      this.discover?.('first-light');
+      if (hunted) this.discover?.('first-light');
     }
     this.emit('firstLight', depth, l, hit);
     return hit.length;

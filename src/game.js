@@ -156,6 +156,7 @@ export class Game {
   constructor(registry, save = null) {
     this.reg = registry;
     this.fx = [];
+    this.hush = null; // a monster hurt out of your sight, whose death goes unnamed (see die())
     this.interrupt = null;
     if (save) {
       // Saves from before the town (versions 1 and 2) can't be continued: their levels have no way up.
@@ -939,7 +940,7 @@ export class Game {
           target.hp -= half;
           const c = this.spawn(target.type, spot.x, spot.y, { hunting: true });
           c.hp = half; c.maxHp = target.maxHp;
-          this.msg(`${this.name(target, true)} splits in two!`, 'warn');
+          if (this.hush !== target) this.msg(`${this.name(target, true)} splits in two!`, 'warn');
         }
       }
       if (target.hp > 0) this.staggerCheck?.(target, n); // tells (src/tells.js)
@@ -963,7 +964,9 @@ export class Game {
     const d = this.mdef(a);
     this.fx.push({ t: 'death', x: a.x, y: a.y, colour: d.colour });
     const byPlayer = source === this.player || kind === 'fire' || kind === 'lightning' || kind === 'burning';
-    this.msg(`${this.name(a, true)} ${d.dies || (d.boss ? 'falls, and the hall shudders' : 'dies')}.`, d.boss || d.unique ? 'story' : 'kill');
+    // this.hush is a monster being hurt out of your sight (first light round a
+    // corner, src/lamps.js): its death is not named in the log.
+    if (this.hush !== a) this.msg(`${this.name(a, true)} ${d.dies || (d.boss ? 'falls, and the hall shudders' : 'dies')}.`, d.boss || d.unique ? 'story' : 'kill');
     if (d.unique) this.legend().slain[a.type] = this.s.depth;
     this.abilityDeath(a, source);
     if (d.onDeath) d.onDeath(this, a, source);
@@ -1037,7 +1040,7 @@ export class Game {
   revealMimic(m) {
     if (!m.disguised) return;
     m.disguised = false; m.asleep = false; m.hunting = true;
-    this.msg(`The ${this.mdef(m).mimic.name.replace(/^an? /, '')} was a ${this.mdef(m).name}!`, 'bad');
+    if (this.hush !== m) this.msg(`The ${this.mdef(m).mimic.name.replace(/^an? /, '')} was a ${this.mdef(m).name}!`, 'bad');
     this.interrupt = 'monster';
   }
 

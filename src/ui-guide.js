@@ -286,6 +286,13 @@ export function installGuideUi(UI) {
     if (hint) this.heldHint = hint;
     if (this.heldHint && !this.modalKey && !(g?.s?.over)) { const h = this.heldHint; this.heldHint = null; this.hintToast(h); }
     if (g?.s?.over) this.heldHint = null;
+    // A hint that belongs to a moment goes when the moment does (its until()).
+    const shown = this.toastHint;
+    if (shown?.until && typeof document !== 'undefined') {
+      let gone = false;
+      try { gone = !g?.s || g.s.over || shown.until(g); } catch { gone = true; }
+      if (gone) { this.toastHint = null; clearTimeout(this.hintTimer); const el = $('hint-toast'); if (el) { el.classList.remove('on'); setTimeout(() => el.remove(), 350); } }
+    }
     return r;
   };
 
@@ -315,7 +322,8 @@ export function installGuideUi(UI) {
     el.id = 'hint-toast'; el.setAttribute('role', 'status');
     el.innerHTML = `<span class="lamp" aria-hidden="true">¤</span><p><small>A hint${h.key ? ` · <kbd>${esc(h.key)}</kbd>` : ''}</small>${esc(h.text)}</p><button aria-label="Dismiss hint" title="Dismiss">×</button>`;
     stage.appendChild(el);
-    el.querySelector('button').onclick = () => el.remove();
+    this.toastHint = h;
+    el.querySelector('button').onclick = () => { el.remove(); this.toastHint = null; };
     requestAnimationFrame(() => el.classList.add('on'));
     this.chime('hint');
     this.hintTimer = setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 350); }, HINT_TOAST_MS);
