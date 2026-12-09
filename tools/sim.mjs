@@ -5,7 +5,7 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
-//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
+//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--no-ink] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
 //                     [--unlocks] [--campaign N] [--campaigns K]
 //
 // --tune changes a balance number for this run only (repeat it for more), e.g.
@@ -25,7 +25,10 @@
 // Bot.step, avoidWater); --no-flash stops it flashing shy or shadow packs
 // (Bot.flashPack, which the default bot does); --no-lens stops it buying and
 // fitting the verdant lens at the Glimmerglass Apothecary (Bot.trade; the bot
-// walks there only on a trip home that would buy it, Bot.wantLens). With one, the same seeds are played with the
+// walks there only on a trip home that would buy it, Bot.wantLens); --no-ink is
+// not about the bot but the world: it switches the Inkdark off for the run (no
+// night wells, src/inkdark.js; game.noInk), so the A/B measures the Inkdark
+// itself. With one, the same seeds are played with the
 // default bot too and the report ends with the A/B line (abLine); --no-ab skips that.
 //
 // --chronicle starts every run from that Chronicle (tools/chronicle-fixtures.mjs).
@@ -116,6 +119,8 @@ export const FLASH_BOT_OIL = 400, FLASH_PACK = 2, FLASH_NEAR = 3;
 // group 6: the one lens the bot buys (the verdant lens: noticed from nearer while
 // lit, which helps any player) and the gold it must still have left over RESERVE.
 export const BOT_LENS = 'lens_verdant', LENS_BOT_SPARE = 100;
+// group 6: how far the bot walks out of ink to rest (Bot.leaveInk).
+export const INK_BOT_REACH = 30;
 const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'a_might', 'nimble', 'a_agility', 'a_grit', 'crit', 'lamp', 'a_wits', 'blood', 'alch', 'fury', 'quiet'];
 // Relic charms first: the bot plays with its lantern open, so the oil ones pay every turn.
 // Shopping: how many potions of healing to carry, gold kept back for them when
@@ -684,6 +689,7 @@ export class Bot {
     // Heal up. Poison: drink healing if it would kill us.
     if (p.status.poison && p.hp <= p.status.poison + 2) { const h = this.knownInv('p_cleanse') || this.knownInv('p_heal'); if (h) return g.useItem(h.id); }
     if ((p.status.poison > 4 || p.status.slow || p.status.confused) && this.knownInv('p_cleanse')) return g.useItem(this.knownInv('p_cleanse').id);
+    if ((p.hp < p.maxHp * 0.7 || p.status.poison) && this.leaveInk()) return true; // group 6: no resting in ink
     if (p.hp < p.maxHp * 0.7 || p.status.poison) {
       this.resting = true; this.notes.rests++;
       const r = g.restStep();
@@ -1045,6 +1051,18 @@ export class Bot {
     return g.move(path[0][0] - p.x, path[0][1] - p.y);
   }
   // --- end group 4 ---
+  // group 6: the Inkdark (src/inkdark.js). Wanting to rest while standing in ink
+  // (which refuses a rest): step towards the nearest free cell with no ink,
+  // within INK_BOT_REACH steps. Counts the steps (inkSteps).
+  leaveInk() {
+    const g = this.g, p = g.player;
+    if (!g.inInk?.()) return false;
+    const path = this.bfs((x, y) => !g.inkAt(x, y) && g.isFree(x, y), true);
+    if (!path || !path.length || path.length > INK_BOT_REACH) return false;
+    this.notes.inkSteps = (this.notes.inkSteps || 0) + 1;
+    this.log('out of the ink');
+    return g.move(path[0][0] - p.x, path[0][1] - p.y);
+  }
 
   // --- w1-lantern: the dial. Open, except Blaze beside the Warden with oil to spare. ---
   // (The bot never sets the lantern down. Pathing above uses game.walkableAt and
@@ -1142,6 +1160,8 @@ export function playRun(reg, seed, opts = {}) {
   const g = new Game(reg);
   // w3-landmarks: the default bot never shoves, tips, pulls or sits; --landmarks lets it (Bot.useLandmarks).
   g.ignoreLandmarks = !opts.landmarks;
+  // group 6: --no-ink switches the Inkdark off for the run (no night wells; src/inkdark.js inkOn).
+  g.noInk = !!opts.noInk;
   const unlockTotals = opts.unlocks ? withLoreTotal(opts.chronicle?.totals, opts.chronicle, reg) : null; // --unlocks
   g.newRun(seed, opts.build ?? botBuild(reg, seed, { ...opts, unlockTotals }), { chronicle: opts.chronicle }); // w1-chronicle: --campaign carries one
   const bot = new Bot(g, opts);
@@ -1342,7 +1362,7 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
 // Given one, the sim plays the same seeds with the default bot as well and
 // prints the A/B line (--no-ab plays the flagged bot only). Later flags
 // (--ride) join this list.
-export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens'];
+export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink'];
 // The long-game budget (roadmap.md): a veteran may win at most this much more often.
 export const BUDGET_PTS = 2;
 export const BAND = [0.08, 0.12];
@@ -1489,7 +1509,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), unlocks: f('--unlocks'), chronicle: o('--chronicle', null),
+      landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), noInk: f('--no-ink'), unlocks: f('--unlocks'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).

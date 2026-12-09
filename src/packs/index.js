@@ -17,5 +17,6 @@ import works from './works.js';
 import roots from './roots.js';
 import lanternarts from './lanternarts.js';
 import lenses from './lenses.js';
+import inkdark from './inkdark.js';
 
-export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice, works, roots, lanternarts, lenses];
+export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice, works, roots, lanternarts, lenses, inkdark];

@@ -61,6 +61,8 @@ export const T = {
   HANGING_ROOTS: 44,
   ROOT_ASH: 45,
   ROOT_BED: 46,
+  // The Inkdark (src/inkdark.js): a night well that leaks spreading dark.
+  NIGHT_WELL: 47,
 };
 
 export const TILE = {
@@ -113,6 +115,7 @@ export const TILE = {
   [T.HANGING_ROOTS]: { name: 'hanging roots', walk: true, see: false, glyph: '¦', colour: '#8aa860', bg: '#1c2216', desc: 'A curtain of roots hanging from the roof. You can push through, but you cannot see through, and nothing more than a step away can see what stands in them. Fire takes them in a breath.' },
   [T.ROOT_ASH]: { name: 'burnt roots', walk: true, see: true, glyph: ',', colour: '#6a5a48', bg: '#1a1612', desc: 'Charred root stumps, still warm. Roots grow back: leave this level for long enough and they will be as they were.' },
   [T.ROOT_BED]: { name: 'root-matted floor', walk: true, see: true, glyph: '~', colour: '#5a6a3a', bg: '#1c2014', desc: 'The floor of a hollow the roots sealed off, matted with fine roots. They brought things in here.' },
+  [T.NIGHT_WELL]: { name: 'night well', walk: false, see: true, glyph: '◍', colour: '#6a4aa8', bg: '#120c22', bold: true, desc: 'A well that goes down further than wells should. Something dark and slow is coming up it. Light holds it back; fire burns it away.' },
   [T.CASK]: { name: 'great cask', walk: false, see: false, glyph: 'Θ', colour: '#9a6a3a', bg: '#2a1e14', bold: true, desc: 'A great cask, long since drunk or turned to vinegar. Either way, not for you.' },
 };
 

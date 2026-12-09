@@ -26,6 +26,7 @@ import { addSection } from './tooltip.js';
 import { SURFACES } from './data/surfaces.js';
 import { DAZZLE_ACC, MARK_ACC } from './data/lanternarts.js';
 import { EQUIP_SLOTS, LENS_TEXT } from './data/lenses.js';
+import { INK_WORDS } from './data/inkdark.js';
 const FIRE_SURF = SURFACES.fire.code, SMOKE_SURF = SURFACES.smoke.code; // lv.surf codes (src/surfaces.js)
 
 export const MAX_DEPTH = 15;
@@ -34,7 +35,8 @@ export const MAX_DEPTH = 15;
 // 5: umbral ground, photic habits, tells, canals and glass (wave 2).
 // 6: city lamps and landmarks (wave 3). 7: surfaces, lv.surf and lv.surfT (group 4).
 // 8: lantern arts (group 6): lv.lance (tiles a Lance lights), m.status.dazzled / marked, p.flashAt.
-export const SAVE_VERSION = 8;
+// 9: the Inkdark (group 6): lv.ink (a layer), lv.inkWells, inkRng, inkTurns, inkCap, inkN, inkLeft, inkSaid.
+export const SAVE_VERSION = 9;
 export const INV_MAX = 18;
 // How far a wand reaches unless its definition says otherwise, and the most
 // charges a wand can hold after recharging.
@@ -1930,6 +1932,7 @@ export class Game {
     const p = this.player;
     const danger = this.dangerReason();
     if (danger) return danger;
+    if (this.inInk?.() && (p.hp < p.maxHp || p.status.poison)) return INK_WORDS.noRest; // the Inkdark (src/inkdark.js)
     if (p.hp >= p.maxHp && !p.status.poison && !p.status.burning) return 'rested';
     if (this.s.hurtTurn >= this.s.turn - 1) return 'Something is attacking you!';
     this.syncDial();
@@ -2100,3 +2103,6 @@ Object.assign(Game.prototype, rootMethods); installRoots(Game.prototype);
 // Lantern arts: Flash and Lance (src/lanternarts.js).
 import { lanternArtMethods } from './lanternarts.js';
 Object.assign(Game.prototype, lanternArtMethods);
+// The Inkdark (roadmap group 6): night wells, spreading ink, inklings.
+import { inkMethods, installInk } from './inkdark.js';
+Object.assign(Game.prototype, inkMethods); installInk(Game.prototype);
