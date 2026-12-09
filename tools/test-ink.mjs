@@ -325,8 +325,8 @@ test('teaching: hint, Help, What’s new, Lore, sounds, MODDING, README, CHANGEL
   assert.equal(hint.when(g, { t: 'tick' }), false, 'no ink, no hint');
   g.level.ink = new Array(g.level.w * g.level.h).fill(0); g.level.ink[idx(g.level, 22, 19)] = 1; g.level.inkN = 1;
   assert.equal(hint.when(g, { t: 'tick' }), true, 'standing in ink');
-  const city = HELP_TABS.find((t) => t.id === 'city');
-  assert.ok(/Night wells/.test(tabText(city, {})));
+  const basics = HELP_TABS.find((t) => t.id === 'basics');
+  assert.ok(/night well/.test(tabText(basics, {})) && /Open or brighter/.test(tabText(basics, {})), 'a Basics help line');
   assert.ok(WHATS_NEW.find((b) => b.id === 'umbral').text.includes('night well'));
   assert.ok(g.loreLiveList().some((e) => e.id === 'ink-burnt'), 'Inkburn is live');
   for (const t of ['ink', 'inkBack', 'inkBurn']) assert.ok(SOUNDS[FX_SOUNDS[t]], `${t} has a sound`);

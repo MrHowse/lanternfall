@@ -223,7 +223,7 @@ export const HINTS = [
     text: 'A wand. Zap it at something to learn what it does.', key: 'z' },
   // The Inkdark (src/inkdark.js): ink in sight, or you standing in it.
   { id: 'ink', when: (g, e) => tick(e) && !!g.inkLevel?.() && !!g.level?.inkN && (!!g.inInk?.() || seesInk(g)),
-    get text() { return `Ink from a night well: in it your oil burns ${INK.burn} times as fast and you cannot rest. It spreads only into the dark. Turn the lantern to Open or brighter and walk at it: it draws back. Fire burns it away.`; }, key: ']' },
+    get text() { return `In ink your oil burns ${INK.burn}x and you cannot rest. It spreads only into the dark: walk at it at Open or brighter and it draws back. Fire burns it.`; }, key: ']' },
   // Lenses (src/data/lenses.js): in the Glimmerglass Apothecary, where they are sold, or carrying one not fitted.
   { id: 'lens', when: (g, e) => tick(e) && (S(g).shop === 'alchemist' || has(g, (d, it) => d.kind === 'lens' && !g.isEquipped?.(it))),
     text: 'A lens fits over your lantern glass, one at a time: verdant, seen from nearer; amber, a cheaper flash; pale, a longer lance. Fit it from your pack.', key: 'i' },
