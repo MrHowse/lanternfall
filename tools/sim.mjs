@@ -94,6 +94,8 @@ const avgDice = (d) => {
 };
 
 // r0-lamp: the most turns the bot holds a shuttered wick, waiting for something to step into the ring.
+// r0-merge: turns the bot waits for a hunter two steps away before it goes to it.
+export const WAIT_FOR_MAX = 8;
 const LAMP_HOLD_MAX = 8;
 const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'a_might', 'nimble', 'a_agility', 'a_grit', 'crit', 'lamp', 'a_wits', 'blood', 'alch', 'fury', 'quiet'];
 // Relic charms first: the bot plays with its lantern open, so the oil ones pay every turn.
@@ -470,6 +472,7 @@ export class Bot {
 
     // Melee whatever is adjacent (weakest first, so packs thin out).
     if (adjacent.length) {
+      this.waitedFor = null; this.waited = 0;
       adjacent.sort((a, b) => a.m.hp - b.m.hp);
       const m = adjacent[0].m;
       return g.move(m.x - p.x, m.y - p.y);
@@ -478,7 +481,15 @@ export class Bot {
     // Let monsters come to us if they are hunting and close: we get the first swing.
     const tgt = near[0].m;
     const st = g.describeMonster(tgt).state;
-    if (st === 'hunting you' && near[0].d <= 2 && !g.mdef(tgt).ranged) return g.wait();
+    // r0-merge: but not for ever. A hunter that cannot reach us (a land-bound
+    // jelly on the quay while we tread water) never comes: after WAIT_FOR_MAX
+    // turns of waiting for the same one, go to it or get on with the level.
+    if (st === 'hunting you' && near[0].d <= 2 && !g.mdef(tgt).ranged) {
+      this.waited = this.waitedFor === tgt ? this.waited + 1 : 1;
+      this.waitedFor = tgt;
+      if (this.waited <= WAIT_FOR_MAX) return g.wait();
+      this.notes.gaveUpWaiting = (this.notes.gaveUpWaiting || 0) + 1;
+    }
     for (const { m } of near) {
       const path = g.pathTo((x, y) => cheb(x, y, m.x, m.y) <= 1);
       if (path && this.tellCells?.has(idx(g.level, path[0][0], path[0][1]))) return g.wait(); // w2-tells: don't walk into a blow

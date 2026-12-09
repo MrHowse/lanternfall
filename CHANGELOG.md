@@ -43,6 +43,8 @@ What changed, newest first, written for players. Each entry ends with a short
   Warden's health without editing source; `--chronicle file.json` starts runs from your
   own Chronicle. The veteran Chronicle has found only the Lore entries a player can
   find, and the `--landmarks` bot never walks off a lamp it is kindling.
+  The bot no longer waits for ever for a hunter that cannot reach it (a jelly on the
+  quay while it treads water): after `WAIT_FOR_MAX` turns it goes to it.
 
 ## Truth pass: the game keeps its word (December 2026)
 

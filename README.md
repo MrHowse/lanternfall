@@ -256,6 +256,10 @@ A run counts as a win, a death, stuck or an error. A step where nothing
 happened (a level-up waiting in the middle of a step) no longer ends a run
 uncounted, and a run that uses up its step allowance before its turn limit is
 stuck (`step limit`). The balance guard fails if any run is none of these.
+The bot waits up to `WAIT_FOR_MAX` (8) turns for a hunter two steps away to
+come to it (it gets the first swing), then goes to it, so a hunter that cannot
+reach it (a jelly on the quay while the bot treads water) no longer holds it
+for ever.
 
 **The balance guard** checks the standing rules in one go: the win rate over
 1000 runs with every calling must be inside 8-12% (it fails outside, or when

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Game, WANDER_MAX } from '../src/game.js';
 import { applyTune, FILTER_TUNES, FIXED } from '../src/data/tuning.js';
 import { WARDEN_BASE_HP, WARDEN_PER_LAMP, WARDEN_MIN_HP } from '../src/data/lamps.js';
-import { makeRegistry, botBuild, playRun, headline, Bot, signTest, abCompare, abLine, budgetLine, campaignWindows, BEHAVIOUR_FLAGS } from './sim.mjs';
+import { makeRegistry, botBuild, playRun, headline, Bot, WAIT_FOR_MAX, signTest, abCompare, abLine, budgetLine, campaignWindows, BEHAVIOUR_FLAGS } from './sim.mjs';
 import { judge } from './balance-guard.mjs';
 import { veteranChronicle, chronicleFor, VETERAN_NIGHTS } from './chronicle-fixtures.mjs';
 import { emptyChronicle } from '../src/chronicle.js';
@@ -255,6 +255,25 @@ test('--landmarks: the bot does not leave a lamp it is kindling for a landmark',
   assert.deepEqual([p.x, p.y, g.level.landmark.state.drawn || false], [p.x, p.y, false]);
   g.s.kindle = null;
   assert.ok(stepUntil(bot, () => g.level.landmark.state.drawn), 'and the cask once the lamp is done');
+});
+test('the bot stops waiting for a hunter that never arrives (the sim-625 canal standoff)', () => {
+  const reg = makeRegistry(true);
+  const g = landmarkArena(reg, 'last_cask');
+  const p = g.player;
+  g.level.landmark = null;
+  const m = g.spawn('rat', p.x + 2, p.y, { hunting: true });
+  m.hp = m.maxHp = 500;
+  // It hunts us but cannot move (as a land-bound jelly on the quay cannot reach a swimmer).
+  const move = g.moveMonster.bind(g);
+  g.moveMonster = (mm, x, y) => (mm === m ? false : move(mm, x, y));
+  g.afterMove();
+  const bot = new Bot(g, {});
+  const start = [p.x, p.y];
+  for (let i = 0; i < WAIT_FOR_MAX; i++) bot.step();
+  assert.deepEqual([p.x, p.y], start, 'it waits a while for the first swing');
+  bot.step();
+  assert.ok(p.x !== start[0] || p.y !== start[1] || bot.notes.gaveUpWaiting, 'then it goes to the hunter instead of waiting for ever');
+  assert.equal(bot.notes.gaveUpWaiting, 1);
 });
 test('--landmarks: the bot tips a brazier onto a foe, and fires a barrel from outside its blast', () => {
   const reg = makeRegistry(true);
