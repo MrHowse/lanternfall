@@ -118,7 +118,10 @@ export function lightview(g) {
 // The legend's rules, for the panel beside the map: [{ title, text }].
 export function lightviewRules(g, view = lightview(g)) {
   if (!view) return [];
-  const out = [{ title: `Seen from ${view.ring.r}`, text: view.ring.lines.join(' ') }];
+  // The first line's 'Seen from N: ' is the title already.
+  const [first, ...rest] = view.ring.lines;
+  const why = first.replace(/^Seen from \d+: /, '');
+  const out = [{ title: `Seen from ${view.ring.r}`, text: [why[0].toUpperCase() + why.slice(1), ...rest].join(' ') }];
   if (view.bait) out.push({ title: 'Your set-down lantern', text: `Anything that has not seen you, and has a line to it, comes to look from ${view.bait.r} tiles away.` });
   if (view.lamp) out.push({ title: 'A relit lamp', text: `No wanderer turns up within ${view.lamp.r} tiles of it, and its light never goes out.` });
   if (view.umbral.length) out.push({ title: 'Umbral ground', text: 'It holds you only while no light touches it, your own lantern included.' });
