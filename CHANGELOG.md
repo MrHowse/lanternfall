@@ -8,7 +8,7 @@
 - **The lamp line.** Hold a lit lamp's post for 3 turns and it carries you home, free,
   if nothing is hunting you. Emberwell's lamp posts ride you back down to any lit lamp
   for 10 gold a depth. Emberwell grows brighter for every three lamps you light.
-- **A starved Warden.** The Hollow Warden loses 6 health a lamp (200, never under 122);
+- **A starved Warden.** The Hollow Warden loses 6 health a lamp (300, never under 222);
   with eight lit it cannot drink its hall dark. The Wick Ledger posts relight contracts.
 - **The Warden remembers.** It learns from the last three callings that beat it: more
   health, armour and a first strike, an oil drain, a shrug at the first potion, sight
