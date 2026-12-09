@@ -171,6 +171,7 @@ table.rates th:not(:first-child){text-align:right}
 .attrtab td.big{font:800 20px var(--glyph);color:#ffe0b0;text-align:center}
 .attrtab td.k{color:var(--dim);font-size:13px}
 .unlock{background:#2a2216;border:1px solid var(--amber);border-radius:8px;padding:8px 12px;color:#ffe0b0}
+.unlock.bad{background:#2a1616;border-color:#ff5d5d;color:#ffc4bc}
 .keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:15px;align-items:center}
 .keys dt{white-space:nowrap}
 .keys dd{margin:0;color:#cfc8ba}

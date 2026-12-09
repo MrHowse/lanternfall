@@ -248,7 +248,8 @@ export function installSavesUi(UI) {
     if (readBackup()) add('t-undo', 'Undo import', 'Put back what was here before the last import', () => this.offerUndo());
     if (this.saveNote) {
       const p = document.createElement('p');
-      p.className = 'unlock'; p.id = 't-savenote'; p.setAttribute('role', 'status');
+      p.className = this.saveNote.bad ? 'unlock bad' : 'unlock'; p.id = 't-savenote';
+      p.setAttribute('role', this.saveNote.bad ? 'alert' : 'status');
       p.textContent = this.saveNote.text;
       btns.before(p);
       this.saveNote = null; // said once
