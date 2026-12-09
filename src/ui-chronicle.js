@@ -4,7 +4,7 @@
 // on the map. Installed onto the UI (and the Renderer) by installChronicleUi(UI)
 // at the bottom of ui.js. The engine side is src/chronicle.js and src/flame.js.
 import { Renderer } from './render.js';
-import { CHRONICLE_KEY, backupChronicleText, readChronicleText, advanceChronicle, chronicleFromMeta } from './chronicle.js';
+import { CHRONICLE_KEY, backupChronicleText, readChronicleText, advanceChronicle, chronicleFromMeta, CHRONICLE_VERSION } from './chronicle.js';
 import { memoryFor, memoriesFor, aName } from './data/memories.js';
 import { GUTTER_NIGHTS } from './flame.js';
 import { MAX_DEPTH } from './game.js';
@@ -151,8 +151,10 @@ export function installChronicleUi(UI) {
         this.chron = chronicleFromMeta(this.meta);
         this.storeChronicle();
       } else {
-        const { chron, unreadable } = readChronicleText(stored);
+        const { chron, unreadable, from } = readChronicleText(stored);
         this.chron = chron;
+        // Stored by an older game: keep the upgraded one, so the chain runs once.
+        if (from != null && from < CHRONICLE_VERSION) this.storeChronicle();
         if (unreadable) {
           // Keep the damaged text before the next save overwrites it, and say so on
           // the title screen. Older backups are never overwritten; each new break

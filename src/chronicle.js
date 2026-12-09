@@ -5,8 +5,8 @@
 // writes events into game.s.chronOut, and when the run ends
 // advanceChronicle(chron, summary, events) folds the run into a new chronicle.
 //
-// Schema v1 (keys are reserved even when nothing uses them yet):
-//   v            1
+// Schema (keys are reserved even when nothing uses them yet):
+//   v            the schema version, CHRONICLE_VERSION (see migrateChronicle)
 //   night        how many descents have ended (each one is a "night")
 //   totals       lifetime counts: runs, kills, deepest, wins, gold, potions, scrolls, turns, ...
 //   records      run summaries, newest first (max RECORDS_MAX)
@@ -16,14 +16,20 @@
 //   wardenMemory [callingId, max 3]      hints    { id: true }
 //   flags        { ... }                 mods     { modName: anything }
 
+// The storage key keeps its '.v1' for good: the schema version lives inside the
+// Chronicle, in `v`, so an upgrade never has to move it to a new key.
 export const CHRONICLE_KEY = 'lanternfall.chronicle.v1';
+// The schema version this game writes. Raise it by one whenever a new Chronicle
+// key needs filling in or an old one changes shape, and add the step that gets
+// there to CHRONICLE_MIGRATIONS.
+export const CHRONICLE_VERSION = 1;
 export const RECORDS_MAX = 100;
 export const LINE_MAX = 12;
 export const GUTTERS_MAX = 6;
 
 export function emptyChronicle() {
   return {
-    v: 1, night: 0,
+    v: CHRONICLE_VERSION, night: 0,
     totals: { runs: 0, kills: 0, deepest: 0, wins: 0, gold: 0, potions: 0, scrolls: 0, turns: 0 },
     records: [], line: [], gutters: [],
     lore: {}, codex: {}, wardenMemory: [], hints: {}, flags: {}, mods: {},
@@ -71,26 +77,70 @@ export function unreadableNote(key) {
 // Read the stored text of a Chronicle. null or '' means there is none yet.
 // Text that is not JSON, or JSON that is not a plain object, is unreadable: the
 // caller backs it up and tells the player rather than wiping it in silence.
-// Returns { chron, unreadable }.
-export function readChronicleText(text) {
-  if (text == null || text === '') return { chron: emptyChronicle(), unreadable: false };
+// A readable one is brought up to date (migrateChronicle, with `ctx`).
+// Returns { chron, unreadable, from }: `from` is the version the stored text had
+// (null when there was none, or it was unreadable).
+export function readChronicleText(text, ctx = {}) {
+  if (text == null || text === '') return { chron: emptyChronicle(), unreadable: false, from: null };
   let raw;
-  try { raw = JSON.parse(text); } catch { return { chron: emptyChronicle(), unreadable: true }; }
-  if (raw === null) return { chron: emptyChronicle(), unreadable: false };
-  if (typeof raw !== 'object' || Array.isArray(raw)) return { chron: emptyChronicle(), unreadable: true };
-  return { chron: normaliseChronicle(raw), unreadable: false };
+  try { raw = JSON.parse(text); } catch { return { chron: emptyChronicle(), unreadable: true, from: null }; }
+  if (raw === null) return { chron: emptyChronicle(), unreadable: false, from: null };
+  if (typeof raw !== 'object' || Array.isArray(raw)) return { chron: emptyChronicle(), unreadable: true, from: null };
+  const { chron, from } = migrateChronicle(raw, ctx);
+  return { chron, unreadable: false, from };
 }
 
-// Fill in anything missing (a chronicle from storage, or one a test made by hand).
+// ---------- versions and migrations ----------
+// CHRONICLE_MIGRATIONS[v](c, ctx) turns a version-v Chronicle into a version
+// v + 1 one, changing `c` (a private copy) in place. Steps run in order, one
+// version at a time, so a Chronicle from any older game walks the whole chain.
+// `ctx` carries what lived outside the Chronicle in older games and is moved in
+// by a step (ctx.legacyMeta: the old settings object, lanternfall.meta.v1).
+// A step must keep the meaning of everything already there: lifetime totals
+// (they unlock callings and ancestries), records, lore, the line and so on.
+export const CHRONICLE_MIGRATIONS = {};
+
+// The schema version a stored Chronicle says it has. Chronicles from before
+// versioning, and hand-made ones without `v`, are version 1.
+export function chronicleVersion(c) {
+  const v = Number(c?.v);
+  return Number.isInteger(v) && v >= 1 ? v : 1;
+}
+
+// Bring a Chronicle up to CHRONICLE_VERSION. Returns { chron, from } with
+// `from` the version it had; chron is a new, normalised object (the input is
+// not changed). A Chronicle from a newer game than this one is left at its own
+// version (with anything missing filled in) so nothing a newer game wrote is
+// thrown away or marked as done.
+export function migrateChronicle(c, ctx = {}) {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return { chron: emptyChronicle(), from: CHRONICLE_VERSION };
+  const from = chronicleVersion(c);
+  const out = structuredClone(c);
+  for (let v = from; v < CHRONICLE_VERSION; v++) {
+    const step = CHRONICLE_MIGRATIONS[v];
+    if (typeof step !== 'function') throw new Error(`No Chronicle migration from version ${v}`);
+    step(out, ctx);
+    out.v = v + 1;
+  }
+  return { chron: fillChronicle(out), from };
+}
+
+// Fill in anything missing (a chronicle from storage, or one a test made by hand),
+// upgrading an older one first (see migrateChronicle).
 // Returns a new object; the input is not changed.
-export function normaliseChronicle(c) {
+export function normaliseChronicle(c, ctx = {}) {
+  return migrateChronicle(c, ctx).chron;
+}
+
+// Normalise an up-to-date (or newer) Chronicle: every reserved key present and of
+// the right kind. Its version is kept (never lowered); the clone is changed.
+function fillChronicle(c) {
   const e = emptyChronicle();
-  if (!c || typeof c !== 'object') return e;
-  const out = { ...e, ...structuredClone(c) };
-  out.totals = { ...e.totals, ...(out.totals || {}) };
+  const out = { ...e, ...c };
+  out.totals = { ...e.totals, ...(out.totals && typeof out.totals === 'object' ? out.totals : {}) };
   for (const k of ['records', 'line', 'gutters', 'wardenMemory']) if (!Array.isArray(out[k])) out[k] = [];
-  for (const k of ['lore', 'codex', 'hints', 'flags', 'mods']) if (!out[k] || typeof out[k] !== 'object') out[k] = {};
-  out.v = 1;
+  for (const k of ['lore', 'codex', 'hints', 'flags', 'mods']) if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {};
+  out.v = Math.max(CHRONICLE_VERSION, chronicleVersion(c));
   out.night = Number(out.night) || 0;
   return out;
 }

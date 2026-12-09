@@ -5,7 +5,7 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
-//                     [--landmarks] [--no-ab] [--chronicle empty|veteran|file.json] [--band]
+//                     [--landmarks] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
 //                     [--unlocks] [--campaign N] [--campaigns K]
 //
 // --tune changes a balance number for this run only (repeat it for more), e.g.

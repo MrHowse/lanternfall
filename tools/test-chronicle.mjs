@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { addSection, getSection, sectionsHtml } from '../src/tooltip.js';
-import { emptyChronicle, advanceChronicle, registerChronicleReducer, normaliseChronicle, LINE_MAX, GUTTERS_MAX, readChronicleText, CHRONICLE_KEY, CHRONICLE_BACKUP_KEY, backupChronicleText, chronicleBackupKey, CHRONICLE_BACKUPS_MAX, unreadableNote, descentRates, DESCENTS_LAST } from '../src/chronicle.js';
+import { emptyChronicle, advanceChronicle, registerChronicleReducer, normaliseChronicle, LINE_MAX, GUTTERS_MAX, readChronicleText, CHRONICLE_KEY, CHRONICLE_BACKUP_KEY, backupChronicleText, chronicleBackupKey, CHRONICLE_BACKUPS_MAX, unreadableNote, descentRates, DESCENTS_LAST, CHRONICLE_VERSION, CHRONICLE_MIGRATIONS, migrateChronicle, chronicleVersion } from '../src/chronicle.js';
+import { v1VeteranText, chronicleFor } from './chronicle-fixtures.mjs';
 import { installChronicleUi } from '../src/ui-chronicle.js';
 import { MEMORIES, memoryFor, memoriesFor, aName, theName, FALL_WINDOW } from '../src/data/memories.js';
 import { TEND_OIL, GUTTER_MIN_OIL } from '../src/flame.js';
@@ -67,6 +68,56 @@ test('chronicle: empty chronicle has the reserved keys and survives a JSON round
   assert.deepEqual(back, chron);
   assert.deepEqual(normaliseChronicle(null), emptyChronicle());
   assert.equal(normaliseChronicle({ night: 3 }).totals.runs, 0);
+});
+
+test('chronicle versions: a real version number, and a chain with a step for every older version', () => {
+  assert.ok(Number.isInteger(CHRONICLE_VERSION) && CHRONICLE_VERSION >= 1);
+  assert.equal(emptyChronicle().v, CHRONICLE_VERSION);
+  for (let v = 1; v < CHRONICLE_VERSION; v++) assert.equal(typeof CHRONICLE_MIGRATIONS[v], 'function', `a step from ${v}`);
+  assert.equal(chronicleVersion({}), 1, 'no v: from before versioning');
+  assert.equal(chronicleVersion({ v: 'x' }), 1);
+  assert.equal(chronicleVersion({ v: 3 }), 3);
+  // A Chronicle from a newer game keeps its version and everything in it.
+  const future = { ...emptyChronicle(), v: CHRONICLE_VERSION + 4, night: 7, starfall: { kept: true } };
+  const { chron, from } = migrateChronicle(future);
+  assert.equal(from, CHRONICLE_VERSION + 4);
+  assert.equal(chron.v, CHRONICLE_VERSION + 4, 'never lowered');
+  assert.deepEqual(chron.starfall, { kept: true });
+  // The input is never changed.
+  const v1 = { v: 1, night: 2, totals: { runs: 2 } };
+  const snap = structuredClone(v1);
+  migrateChronicle(v1);
+  assert.deepEqual(v1, snap);
+  assert.equal(readChronicleText(JSON.stringify(v1)).from, 1);
+});
+
+test('chronicle versions: the frozen v1 veteran loads unchanged in meaning', () => {
+  const text = v1VeteranText();
+  const raw = JSON.parse(text);
+  assert.equal(raw.v, 1, 'the fixture is a version-1 Chronicle');
+  assert.equal(raw.night, 40);
+  const { chron, unreadable, from } = readChronicleText(text);
+  assert.ok(!unreadable);
+  assert.equal(from, 1);
+  assert.equal(chron.v, CHRONICLE_VERSION);
+  // Every key the v1 Chronicle held means the same now: totals (what unlocks
+  // callings and ancestries), records, the line, gutters, lore, codex, the
+  // Warden's memory, hints, flags and mods.
+  for (const k of Object.keys(raw)) if (k !== 'v') assert.deepEqual(chron[k], raw[k], k);
+  for (const d of reg.callings) if (d.unlock) assert.equal((chron.totals[d.unlock.stat] || 0) >= d.unlock.n, (raw.totals[d.unlock.stat] || 0) >= d.unlock.n, d.id);
+  assert.deepEqual(descentRates(chron.records, chron.totals), descentRates(raw.records, raw.totals));
+  // Loading again changes nothing (the chain runs once), and the next night folds the same.
+  assert.deepEqual(readChronicleText(JSON.stringify(chron)).chron, chron);
+  assert.equal(readChronicleText(JSON.stringify(chron)).from, CHRONICLE_VERSION);
+  const a = advanceChronicle(raw, SUM(), [death(REC())]), b = advanceChronicle(chron, SUM(), [death(REC())]);
+  assert.deepEqual(a, b, 'advancing the stored v1 or the migrated one gives the same night');
+  for (const k of Object.keys(raw)) if (k !== 'v' && k !== 'night' && k !== 'totals' && k !== 'records' && k !== 'line' && k !== 'gutters') assert.deepEqual(a.chron[k], raw[k], `${k} after a night`);
+  assert.deepEqual(chronicleFor('veteran-v1', reg), chron, 'the sim can start from it too');
+  // A run started from it sees the same line of the flame.
+  const g1 = new Game(reg).newRun('v1-vet', 'wanderer', { chronicle: raw });
+  const g2 = new Game(reg).newRun('v1-vet', 'wanderer', { chronicle: chron });
+  assert.deepEqual(g1.s.memories, g2.s.memories);
+  assert.deepEqual(g1.s.chron, g2.s.chron);
 });
 
 test('chronicle: advanceChronicle is pure and deterministic, and counts totals', () => {
@@ -507,7 +558,7 @@ test('gutters: taking the oil does not relight a lantern you shuttered', () => {
 });
 
 test('chronicle: unreadable text is reported, not silently wiped', () => {
-  assert.deepEqual(readChronicleText(null), { chron: emptyChronicle(), unreadable: false }, 'nothing stored yet');
+  assert.deepEqual(readChronicleText(null), { chron: emptyChronicle(), unreadable: false, from: null }, 'nothing stored yet');
   assert.equal(readChronicleText('').unreadable, false);
   assert.equal(readChronicleText('null').unreadable, false);
   for (const bad of ['{"v":1,"night":4,', 'not json', '42', '"text"', '[1,2]']) {

@@ -7,14 +7,18 @@
 //             remembers three callings and every calling is open), and three
 //             deaths since the last win (a line of the flame, flame memories and
 //             gutterlights below)
+//   veteran-v1  the veteran as the game stored it at Chronicle schema version 1
+//             (tools/fixtures/chronicle-v1-veteran.json, frozen: never
+//             regenerate it), brought up to date by the migration chain
 //   a path    a Chronicle saved as JSON (from a browser's localStorage, or
-//             written by hand), run through normaliseChronicle
+//             written by hand), run through normaliseChronicle (which migrates)
 //
 // The veteran is built by folding forty made-up nights through
 // advanceChronicle, so it goes through the same reducers a real player's
 // Chronicle does and keeps up with them when they change. Nothing in it is
 // random: the same registry always gives the same Chronicle.
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { Game } from '../src/game.js';
 import { advanceChronicle, emptyChronicle, normaliseChronicle } from '../src/chronicle.js';
 import { WARDEN_MEMORY_MAX } from '../src/data/warden-memory.js';
@@ -70,10 +74,17 @@ export function veteranChronicle(reg) {
   return chron;
 }
 
-// 'empty', 'veteran', or a path to a JSON Chronicle.
+// The veteran exactly as a version-1 game stored it (made from veteranChronicle
+// on the day versioning arrived). Frozen on purpose: it is what an old player's
+// browser holds, so the migration chain is tested against the real thing.
+export const V1_VETERAN_PATH = fileURLToPath(new URL('./fixtures/chronicle-v1-veteran.json', import.meta.url));
+export function v1VeteranText() { return readFileSync(V1_VETERAN_PATH, 'utf8'); }
+
+// 'empty', 'veteran', 'veteran-v1', or a path to a JSON Chronicle.
 export function chronicleFor(name, reg) {
   if (!name || name === 'empty') return emptyChronicle();
   if (name === 'veteran') return veteranChronicle(reg);
+  if (name === 'veteran-v1') return normaliseChronicle(JSON.parse(v1VeteranText()));
   return normaliseChronicle(JSON.parse(readFileSync(name, 'utf8')));
 }
 
