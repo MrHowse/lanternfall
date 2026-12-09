@@ -185,9 +185,12 @@ const SETUPS = {
   // 'arts' (group 6, src/lanternarts.js): a gaunt and a rat beside the delver,
   // a lance down the longest clear line (lit tiles on the level, marks) and a
   // flash (dazzled, a burnt gaunt fleeing, the wick's cooldown), so all of
-  // that is saved and loaded mid-way (SAVE_VERSION 8).
+  // that is saved and loaded mid-way (SAVE_VERSION 8). A pale lens is fitted
+  // first (src/data/lenses.js), so a worn lens rides through every load too.
   arts(g) {
     const p = g.player, spots = [];
+    const lens = g.makeItem('lens_pale'); p.inv.push(lens);
+    assert.ok(g.useItem(lens.id) && g.equipped('lens') === lens, 'pale lens fitted');
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if ((dx || dy) && g.walkableAt(p.x + dx, p.y + dy) && !g.monsterAt(p.x + dx, p.y + dy)) spots.push([p.x + dx, p.y + dy]);
     assert.ok(spots.length >= 2, 'room beside the delver');
     g.spawn('gaunt', ...spots[0], { asleep: false }); g.spawn('rat', ...spots[spots.length - 1], { asleep: false });

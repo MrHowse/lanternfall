@@ -42,6 +42,7 @@ You can change the game in two ways:
 - [The lantern dial](#the-lantern-dial)
 - [Lightview](#lightview)
 - [Lantern arts: Flash and Lance](#lantern-arts-flash-and-lance)
+- [Lenses](#lenses)
 - [Umbral architecture](#umbral-architecture)
 - [The knock](#the-knock)
 - [The Chronicle](#the-chronicle)
@@ -218,16 +219,17 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 ## Item fields
 
 Kinds: `weapon` (`dmg`, `acc`), `armour` (`ac`, `dodge`), `charm` (`dmgBonus`, `ac`, `dodge`,
-`light`, `regen`, `stealth`), `potion`, `scroll`, `wand` (see Wands below), `oil`, `gold`,
+`light`, `regen`, `stealth`), `lens` (fits over the lantern glass; see *Lenses*), `potion`, `scroll`, `wand` (see Wands below), `oil`, `gold`,
 `tool` (a kept, usable thing such as the Drowned Bell; see Relics).
 
 Every item has a `value` in gold. Shops charge about that and pay 30-35% of it (see Town and
 shops); a plus raises it, a minus halves it, a wand is worth more with charges left. Items
 without one get a default from their kind, stats and depth.
 
-Any item that can be worn (weapon, armour or charm) may also carry `light`, `stealth`,
+Any item that can be worn (weapon, armour, charm or lens) may also carry `light`, `stealth`,
 `dmgBonus`, `regen` (a multiplier) and `oilSave` (fraction of lantern oil saved, total
-capped at 80%); they add up across everything you wear.
+capped at 80%), and the lens fields (`notice`, `flashOil`, `flashCooldown`, `lanceRange`,
+`lanceTurns`; see *Lenses*); they add up across everything you wear.
 
 `use(game, item)` gets the item as its second argument. Set `keep: true` to stop the
 item being used up, and `label(game, item)` to add a word to its name (the bell shows
@@ -1048,6 +1050,65 @@ shadow things it can see stand within three tiles, in the flash's reach, none
 already fleeing, with more than 400 oil (`FLASH_BOT_OIL`) and the wick ready.
 It never lances. `--no-flash` turns the flash off and plays the same seeds
 with the default bot for an A/B line.
+
+## Lenses
+
+A fourth equipment slot: a lens fits over your lantern glass, one at a time,
+and changes what your light does. The data is `src/data/lenses.js`, the
+wiring `src/packs/lenses.js` (it only adds the items). Pellam Rook's
+Glimmerglass Apothecary always has each lens on its shelf (`shop: 'alchemist'`,
+and the Apothecary's `sells` takes kind `lens`, so it buys them back); they are
+never found below (`freq: 0`).
+
+| Lens | Price | Fields | What it does |
+|---|---|---|---|
+| verdant lens | 200 | `notice: -2` | Noticed from 2 tiles nearer while your own lantern lights you (Wick 6, Open 11, Blaze 20). |
+| amber lens | 240 | `flashOil: -20`, `flashCooldown: -6` | A Flash costs 40 oil and the wick is ready after 14 turns. |
+| pale lens | 180 | `lanceRange: 4`, `lanceTurns: 50` | A Lance reaches 12 tiles and its line stays lit 100 turns. |
+
+**Worn fields.** `stats()` sums these over every worn item (so a charm or armour
+in a mod may carry them too):
+
+| Field | Meaning |
+|---|---|
+| `notice` | Added to how far off things notice you while your own lantern lights you; never below the unlit 4 (`UNLIT_NOTICE`). Shuttered, dry or set down, it does nothing, and a set-down lantern's lure is not changed. `stats().noticeAdj` is the sum, `stats().noticeLens` what it did this turn. |
+| `flashOil` | Added to a Flash's oil cost, at least `LENS_FLOOR.flashOil` (10). `game.flashCost()`. |
+| `flashCooldown` | Added to the turns the wick needs after a Flash, at least `LENS_FLOOR.flashCooldown` (5). `game.flashCooldown()`. |
+| `lanceRange` | Added to a Lance's reach. `game.lanceRange()`. |
+| `lanceTurns` | Added to how long a Lance's line stays lit. `game.lanceTurns()`. |
+
+**A lens of your own:**
+
+```js
+export default {
+  name: 'smoked-lens',
+  setup(api) {
+    api.addItem({ id: 'lens_smoked', kind: 'lens', name: 'smoked lens', glyph: 'ø', colour: '#777', value: 150,
+      notice: -4, light: -1, depth: [1, 15], freq: 0, shop: 'alchemist',
+      desc: 'Soot-dark glass: your light is dimmer, and so are you.' });
+  },
+};
+```
+
+**The slots.** `EQUIP_SLOTS` (`src/data/lenses.js`) is the one list of slots,
+`['weapon', 'armour', 'charm', 'lens']`; `newRun`, `useItem`, `gearLight()`
+and the side panel walk it. A save from before the lens slot gets it, empty, on
+load (no `SAVE_VERSION` bump: it is player state, not per-level state).
+`HEIR_SLOTS` (`src/flame.js`) leaves `lens` out on purpose: a lens has no plus
+for the handing down to wear, and every lens is on the shelf anyway.
+
+**What you see and hear.** Fitting or removing a lens takes a turn, says so in the
+log and pushes a `'lens'` fx (`{ t: 'lens', x, y, on }`, sound `lens`, lower when
+it comes off). The pack shows what it does (`lensFacts(def)`); Lightview's
+ring is the softened range, its first line names the lens, and its panel has a
+row for a worn lens. A once-only hint `lens` shows in the Apothecary or while you
+carry a lens not fitted.
+
+**The bot** (`tools/sim.mjs`) walks into the Apothecary on every trip home,
+right after selling, and buys and fits the verdant lens (`BOT_LENS`) once,
+when it would still have `RESERVE` + `LENS_BOT_SPARE` (80 + 100) gold left for
+the smith and the general store. `--no-lens` stops the purchase (it still walks
+in, so both halves of an A/B spend the same turns in town).
 
 ## Umbral architecture
 

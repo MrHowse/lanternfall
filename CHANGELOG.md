@@ -5,6 +5,21 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Light against dark (December 2026)
 
+- **Lenses: a fourth equipment slot.** Pellam Rook's Glimmerglass Apothecary
+  now grinds lenses that fit over your lantern glass, one at a time (fit or
+  remove one from your pack; it takes a turn and clicks). The verdant lens
+  (200 gold) softens your light: while your lantern lights you, things notice
+  you from 2 tiles nearer. The amber lens (240) makes a Flash cost 40 oil and
+  the wick ready after 14 turns. The pale lens (180) makes a Lance reach 12
+  tiles and its line stay lit for 100 turns. The side panel has a lens row,
+  Lightview's ring and panel show what a worn lens does, and a hint points
+  them out in the Apothecary. Saves from before lenses load with the slot
+  empty.
+  *For modders:* item kind `lens`, `EQUIP_SLOTS`, and the worn fields
+  `notice`, `flashOil`, `flashCooldown`, `lanceRange` and `lanceTurns` (any
+  worn item may carry them); the bot buys the verdant lens (`--no-lens` for an
+  A/B). See MODDING.md, "Lenses".
+
 - **Flash (`e`) and Lance (`a`): the lantern is a weapon.** Flash throws
   the shutter wide for 60 oil and a turn: everything standing in your light
   is dazzled for 3 turns (a boss or a unique for 1), so it misses more, cannot

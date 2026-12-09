@@ -128,6 +128,9 @@ over each monster says whether it sleeps, searches or hunts. Press `w` for **Lig
 tile, how far off you can be noticed, and why. And it is a weapon: **Flash**
 (`e`) dazzles everything in your light and burns the shy and shadowy things,
 and a **Lance** (`a`) lights a line for a while and marks whatever it touches.
+The Glimmerglass Apothecary in town grinds **lenses** that fit over the glass,
+one at a time: verdant (you are noticed from nearer), amber (a cheaper, quicker
+Flash) or pale (a longer Lance). Fit one from your pack (`i`).
 
 **A city, not a stack of levels.** The fifteen depths are six districts, always
 in the same order: the Cellarways, the Chandlers' Ward, Bellwater, the
