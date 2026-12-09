@@ -5,7 +5,14 @@ import assert from 'node:assert/strict';
 import { Game, WANDER_MAX } from '../src/game.js';
 import { applyTune, FILTER_TUNES, FIXED } from '../src/data/tuning.js';
 import { WARDEN_BASE_HP, WARDEN_PER_LAMP, WARDEN_MIN_HP } from '../src/data/lamps.js';
-import { makeRegistry, botBuild, playRun, headline, Bot } from './sim.mjs';
+import { makeRegistry, botBuild, playRun, headline, Bot, signTest, abCompare, abLine, budgetLine, campaignWindows, BEHAVIOUR_FLAGS } from './sim.mjs';
+import { judge } from './balance-guard.mjs';
+import { veteranChronicle, chronicleFor, VETERAN_NIGHTS } from './chronicle-fixtures.mjs';
+import { emptyChronicle } from '../src/chronicle.js';
+import { withLoreTotal } from '../src/lore.js';
+import { T } from '../src/tiles.js';
+import { idx } from '../src/mapgen.js';
+import { landmarkArena } from './landmark-kit.mjs';
 import { testFiles } from './test-all.mjs';
 
 let passed = 0;
@@ -82,6 +89,155 @@ test('test-all finds every test file once, test.mjs first, and filters by name',
   assert.ok(!all.includes('test-all.mjs'));
   assert.equal(new Set(all).size, all.length);
   assert.deepEqual(testFiles(['measure']), ['test-measure.mjs']);
+});
+
+// ---------- the balance guard ----------
+const H = (wins, runs, extra = {}) => ({ ...headline(Array.from({ length: runs }, (_, i) => ({ seed: `s${i}`, won: i < wins, over: true, depth: 3, turn: 10, deathBy: i < wins ? null : 'rat', oilAtEnd: 1, summary: { deepest: 3 } }))), ...extra });
+test('balance guard: the band rule, stuck runs and the speed budget', () => {
+  assert.equal(judge(H(90, 1000)).pass, true, '9% passes');
+  assert.equal(judge(H(80, 1000)).pass, true, '8% is on the edge, inside');
+  assert.equal(judge(H(130, 1000)).pass, false, '13% fails');
+  assert.match(judge(H(130, 1000)).checks[0].line, /above the band/);
+  assert.match(judge(H(30, 1000)).checks[0].line, /below the band, and the whole interval is outside it/);
+  assert.match(judge(H(10, 100)).checks[0].line, /more runs would make this surer/, '100 runs: in band but not sure');
+  assert.equal(judge(H(90, 1000, { stuck: 1 })).pass, false, 'a stuck run fails');
+  assert.equal(judge(H(90, 1000, { errors: 1 })).pass, false, 'an error fails');
+  assert.equal(judge(H(90, 1000), { depth: 13, turn: 1.4 }).pass, true);
+  assert.equal(judge(H(90, 1000), { depth: 13, turn: 2.3 }).pass, false, 'over 2 ms a turn fails');
+});
+
+// ---------- the A/B line ----------
+const runsOf = (wonSeeds, n, pre = 's') => Array.from({ length: n }, (_, i) => ({ seed: `${pre}${i}`, won: wonSeeds.includes(i), over: true, depth: 3, turn: 10, deathBy: 'rat', oilAtEnd: 1, summary: { deepest: 3 } }));
+test('sign test', () => {
+  assert.equal(signTest(0, 0), 1);
+  assert.equal(signTest(5, 5), 1);
+  assert.ok(Math.abs(signTest(0, 10) - 2 / 1024) < 1e-12);
+  assert.ok(Math.abs(signTest(2, 8) - signTest(8, 2)) < 1e-12);
+  assert.ok(signTest(2, 8) > 0.05 && signTest(1, 9) < 0.05);
+});
+test('A/B: same seeds are paired, and the line says which side won the seeds the other lost', () => {
+  const A = runsOf([0, 1, 2], 100), B = runsOf([0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], 100);
+  const ab = abCompare(A, B);
+  assert.equal(ab.paired, 100); assert.equal(ab.onlyA, 1); assert.equal(ab.onlyB, 12);
+  assert.ok(ab.beyondChance);
+  const line = abLine(ab, 'default bot', '--landmarks', 'landmarks');
+  assert.match(line, /^A\/B landmarks: default bot 3\.0% \(3\/100, 95% [\d.]+%-[\d.]+%\) \| --landmarks 14\.0% \(14\/100/);
+  assert.match(line, /change \+11\.0 pts \| same seeds won by only one side: 1 default bot, 12 --landmarks \(sign test p=0\.00\d\): MORE than chance$/);
+  const near = abCompare(A, runsOf([0, 1, 2, 3], 100));
+  assert.ok(!near.beyondChance);
+  assert.match(abLine(near, 'a', 'b', 'x'), /within chance$/);
+  const unpaired = abCompare(A, runsOf([0], 100, 'other'));
+  assert.equal(unpaired.paired, 0);
+  assert.match(abLine(unpaired, 'a', 'b', 'x'), /no shared seeds/);
+  assert.deepEqual(BEHAVIOUR_FLAGS, ['--landmarks']);
+});
+test('long-game budget line', () => {
+  assert.match(budgetLine(abCompare(runsOf(Array.from({ length: 9 }, (_, i) => i), 100), runsOf(Array.from({ length: 10 }, (_, i) => i), 100))), /\+1\.0 pts .* within budget\. Empty 9\.0% inside/);
+  assert.match(budgetLine(abCompare(runsOf(Array.from({ length: 9 }, (_, i) => i), 100), runsOf(Array.from({ length: 14 }, (_, i) => i), 100))), /\+5\.0 pts .* OVER budget/);
+});
+test('campaign windows pool every campaign by night', () => {
+  const rs = [];
+  for (let k = 0; k < 3; k++) for (let n = 1; n <= 25; n++) rs.push({ seed: `k${k}-${n}`, campaign: k, night: n, won: n > 20 && k === 0, over: true, depth: 2, turn: 5, deathBy: 'rat', oilAtEnd: 1, summary: { deepest: 2 }, memories: [], notes: {} });
+  const W = campaignWindows(rs, 3);
+  assert.deepEqual(W.map((w) => [w.from, w.to, w.runs, w.wins]), [[1, 10, 30, 0], [11, 20, 30, 0], [21, 25, 15, 5]]);
+});
+
+// ---------- the veteran Chronicle and unlocks ----------
+test('the veteran Chronicle: lore, landmarks, lamps, three callings remembered, a line of the flame', () => {
+  const reg = makeRegistry(true);
+  const v = veteranChronicle(reg), g = new Game(reg);
+  assert.equal(v.night, VETERAN_NIGHTS);
+  assert.equal(Object.keys(v.lore).length, g.loreList().length, 'every lore entry');
+  assert.deepEqual(Object.keys(v.flags.landmarks).sort(), reg.landmarks.map((d) => d.id).sort(), 'every landmark');
+  assert.ok(v.totals.lampsLit >= 100);
+  assert.equal(v.totals.wins, 3);
+  assert.deepEqual(v.wardenMemory, ['alchemist', 'veteran', 'sapper']);
+  assert.equal(v.line.length, 3, 'three deaths since the last win');
+  assert.ok(v.gutters.length >= 1);
+  assert.deepEqual(veteranChronicle(reg), v, 'the same every time');
+  const t = withLoreTotal(v.totals, v);
+  for (const c of reg.callings) assert.ok(!c.unlock || (t[c.unlock.stat] || 0) >= c.unlock.n, `${c.id} unlocked`);
+  assert.deepEqual(chronicleFor('empty', reg), emptyChronicle());
+  // A run from it: the Warden remembers, the flame remembers.
+  g.newRun('vet-1', 'wanderer', { chronicle: v });
+  assert.ok(g.s.memories.length >= 1, 'flame memories from the line');
+});
+test('--unlocks: from an empty Chronicle --calling all plays the Wanderer only; from the veteran, every calling', () => {
+  const reg = makeRegistry(true);
+  const empty = withLoreTotal(emptyChronicle().totals, emptyChronicle());
+  const seen = new Set(Array.from({ length: 40 }, (_, i) => botBuild(reg, `u${i}`, { calling: 'all', unlockTotals: empty }).calling));
+  assert.deepEqual([...seen], ['wanderer']);
+  const v = veteranChronicle(reg);
+  const vet = new Set(Array.from({ length: 80 }, (_, i) => botBuild(reg, `u${i}`, { calling: 'all', unlockTotals: withLoreTotal(v.totals, v) }).calling));
+  assert.equal(vet.size, reg.callings.length);
+  // Without --unlocks nothing changes: every calling, as before.
+  assert.equal(new Set(Array.from({ length: 80 }, (_, i) => botBuild(reg, `u${i}`, { calling: 'all' }).calling)).size, reg.callings.length);
+  const r = playRun(reg, 'u-run', { calling: 'all', unlocks: true, chronicle: emptyChronicle(), maxTurns: 50 });
+  assert.equal(r.calling, 'wanderer');
+});
+
+// ---------- the --landmarks bot ----------
+const stepUntil = (bot, done, n = 80) => { for (let i = 0; i < n && !done(); i++) bot.step(); return done(); };
+test('--landmarks: the default bot leaves landmarks alone; playRun sets ignoreLandmarks from the flag', () => {
+  const reg = makeRegistry(true);
+  assert.equal(new Bot(new Game(reg).newRun('x'), {}).useLm, false);
+  const g = landmarkArena(reg, 'last_cask');
+  const bot = new Bot(g, {});
+  stepUntil(bot, () => g.level.landmark.state.drawn, 40);
+  assert.ok(!g.level.landmark.state.drawn, 'the default bot never draws a cup');
+});
+test('--landmarks: the bot draws from the cask, pours at the kiln and sits the throne when hurt', () => {
+  const reg = makeRegistry(true);
+  let g = landmarkArena(reg, 'last_cask');
+  let bot = new Bot(g, { landmarks: true });
+  assert.ok(stepUntil(bot, () => g.level.landmark.state.drawn), 'cask drawn');
+  g = landmarkArena(reg, 'great_kiln');
+  g.player.inv.push(g.makeItem('shortsword'));
+  bot = new Bot(g, { landmarks: true });
+  assert.ok(stepUntil(bot, () => (g.level.landmark.state.pours || 0) >= 1), 'kiln poured');
+  assert.equal(g.s.pendingChoice, null);
+  assert.ok(g.player.inv.find((it) => it.id === g.player.equip.weapon).ench >= 1);
+  g = landmarkArena(reg, 'root_throne');
+  g.player.hp = Math.floor(g.player.maxHp * 0.3);
+  bot = new Bot(g, { landmarks: true });
+  assert.ok(stepUntil(bot, () => g.level.landmark.state.sat), 'sat on the throne');
+  assert.equal(g.player.hp, g.player.maxHp);
+});
+test('--landmarks: the bot tips a brazier onto a foe, and fires a barrel from outside its blast', () => {
+  const reg = makeRegistry(true);
+  // A brazier east of us, an ogre two east of that, open floor all round.
+  let g = landmarkArena(reg, 'last_cask');
+  const lv = g.level, p = g.player;
+  p.x = 40; p.y = 25;
+  lv.tiles[idx(lv, 41, 25)] = T.BRAZIER;
+  const m = g.spawn('ogre', 43, 25, { asleep: false });
+  g.lmChanged(); g.afterMove();
+  let bot = new Bot(g, { landmarks: true });
+  bot.tellCells = null;
+  const hp0 = m.hp;
+  for (let i = 0; i < 2 && lv.tiles[idx(lv, 41, 25)] === T.BRAZIER; i++) assert.ok(bot.landmarkFight([m], [{ m, d: 3 }]));
+  assert.notEqual(lv.tiles[idx(lv, 41, 25)], T.BRAZIER, 'tipped');
+  assert.ok(m.hp < hp0 || m.status.burning, 'the coals landed on it');
+  // A barrel beside an ogre four tiles off; a flask of oil in the pack.
+  g = landmarkArena(reg, 'last_cask', 'barrel-ab');
+  const lv2 = g.level, p2 = g.player;
+  p2.x = 40; p2.y = 25;
+  lv2.tiles[idx(lv2, 45, 25)] = T.BARREL;
+  const m2 = g.spawn('ogre', 44, 25, { asleep: false });
+  g.player.inv.push(g.makeItem('oil'));
+  g.lmChanged(); g.afterMove();
+  bot = new Bot(g, { landmarks: true });
+  assert.ok(bot.landmarkFight([m2], [{ m: m2, d: 4 }]), 'threw');
+  assert.notEqual(lv2.tiles[idx(lv2, 45, 25)], T.BARREL, 'the barrel went up');
+  assert.ok(p2.hp === p2.maxHp, 'from outside the blast');
+  // Too close: it holds its fire.
+  g = landmarkArena(reg, 'last_cask', 'barrel-near');
+  g.player.x = 40; g.player.y = 25;
+  g.level.tiles[idx(g.level, 42, 25)] = T.BARREL;
+  const m3 = g.spawn('ogre', 43, 25, { asleep: false });
+  g.player.inv.push(g.makeItem('oil'));
+  g.lmChanged(); g.afterMove();
+  assert.equal(new Bot(g, { landmarks: true }).landmarkFight([m3], [{ m: m3, d: 3 }]), false);
 });
 
 console.log(`test-measure: ${passed} passed`);
