@@ -4,7 +4,7 @@
 // Run with: node tools/test-chronicle.mjs
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
-import { emptyChronicle, advanceChronicle, registerChronicleReducer, normaliseChronicle, LINE_MAX, GUTTERS_MAX, readChronicleText, CHRONICLE_KEY, CHRONICLE_BACKUP_KEY } from '../src/chronicle.js';
+import { emptyChronicle, advanceChronicle, registerChronicleReducer, normaliseChronicle, LINE_MAX, GUTTERS_MAX, readChronicleText, CHRONICLE_KEY, CHRONICLE_BACKUP_KEY, descentRates, DESCENTS_LAST } from '../src/chronicle.js';
 import { installChronicleUi } from '../src/ui-chronicle.js';
 import { MEMORIES, memoryFor, memoriesFor, aName, theName, FALL_WINDOW } from '../src/data/memories.js';
 import { TEND_OIL, GUTTER_MIN_OIL } from '../src/flame.js';
@@ -519,6 +519,32 @@ test('chronicle UI: a corrupt store is copied to the backup key before anything 
     assert.equal(ui3.chronicle().night, 5);
     assert.ok(!ui3.chronUnreadable);
   } finally { globalThis.localStorage = old; }
+});
+
+test('your descents: wins of runs by calling, last 20 against all time, and the warning above 12%', () => {
+  assert.equal(DESCENTS_LAST, 20);
+  const rec = (calling, won) => ({ calling, won, deepest: won ? 15 : 3 });
+  // Newest first: 20 recent (3 wins, all sellsword), then 30 older wanderer runs with 1 win.
+  const recs = [...Array.from({ length: 20 }, (_, i) => rec('sellsword', i < 3)), ...Array.from({ length: 30 }, (_, i) => rec('wanderer', i === 0))];
+  const r = descentRates(recs, { runs: 50, wins: 4 });
+  assert.deepEqual(r.last, { runs: 20, wins: 3 });
+  assert.deepEqual(r.all, { runs: 50, wins: 4 });
+  assert.equal(r.keptAll, true);
+  assert.deepEqual(r.callings.map((c) => [c.id, c.last.runs, c.last.wins, c.all.runs, c.all.wins]), [['sellsword', 20, 3, 20, 3], ['wanderer', 0, 0, 30, 1]]);
+  assert.equal(r.warn, true, '3 of 20 is 15%, above 12%');
+  // Exactly 12% is not above it, and fewer than 20 runs never warn.
+  assert.equal(descentRates(Array.from({ length: 25 }, (_, i) => rec('shade', i < 3)), {}, 25).warn, false, '3 of 25 is exactly 12%');
+  assert.equal(descentRates(Array.from({ length: 19 }, (_, i) => rec('shade', i < 9)), {}).warn, false, '19 runs are too few');
+  assert.equal(descentRates(Array.from({ length: 20 }, (_, i) => rec('shade', i < 2)), {}).warn, false, '2 of 20 is in the band');
+});
+
+test('your descents: the lifetime totals count runs the Chronicle no longer keeps; old records use kit', () => {
+  const r = descentRates([{ kit: 'veteran', won: true }, { calling: 'shade', won: false }, null], { runs: 240, wins: 19 });
+  assert.deepEqual(r.all, { runs: 240, wins: 19 });
+  assert.equal(r.keptAll, false, 'by calling only counts the kept records');
+  assert.deepEqual(r.callings.map((c) => c.id).sort(), ['shade', 'veteran']);
+  assert.equal(r.warn, false, 'two runs are too few to warn about');
+  assert.deepEqual(descentRates(), { last: { runs: 0, wins: 0 }, all: { runs: 0, wins: 0 }, callings: [], keptAll: true, warn: false });
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -15,6 +15,10 @@ What changed, newest first, written for players. Each entry ends with a short
   exactly when they would have without the save.
 - **What's new tells the truth about fire.** The fire line no longer promises spilt
   oil or a burning Chandlers' Ward; it says what barrels and braziers really do.
+- **Your descents.** The title screen counts your wins out of runs by calling, for
+  the last 20 nights and all time, and says so if the last 20 win more than 12%. The
+  records table names the street of your deepest depth instead of hiding it in a
+  tooltip.
 
 ### For modders
 
@@ -23,6 +27,8 @@ What changed, newest first, written for players. Each entry ends with a short
 - `afterMove({ quiet: true })` works out sight without noticing anything; saves carry
   `seen` (the monsters already in view). `tools/test-smoke.mjs` now also saves and
   loads before every step and compares the whole game.
+- `descentRates(records, totals)` in `src/chronicle.js` gives the title screen's wins
+  by calling (`DESCENTS_LAST`, `DESCENTS_WARN`).
 
 ## Wave 3: relight the city, draw it in ASCII (December 2026)
 

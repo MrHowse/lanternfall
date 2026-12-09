@@ -143,3 +143,32 @@ export function burnOut(c, g) {
   if (list.length > 60) list.splice(0, list.length - 60);
   return `${g.name || 'Someone'}'s lantern has burnt down. Sister Ama adds the name to her list.`;
 }
+
+// ---------- your descents: wins out of runs, recent against all time ----------
+export const DESCENTS_LAST = 20; // "the last 20"
+export const DESCENTS_WARN = 0.12; // above this over the last 20, the title screen says so (top of the 8-12% band)
+
+// Pure: wins out of runs for the title screen's "Your descents" table.
+// records: chron.records (newest first, at most RECORDS_MAX); totals: chron.totals.
+// All time overall comes from the lifetime totals; by calling, it can only count
+// the records kept (keptAll is false once older ones have dropped off).
+// Returns { last: {runs, wins}, all: {runs, wins}, callings: [{ id, last, all }],
+// keptAll, warn } with callings in order of most played (recently, then overall).
+export function descentRates(records = [], totals = {}, n = DESCENTS_LAST) {
+  const recs = (Array.isArray(records) ? records : []).filter((r) => r && typeof r === 'object');
+  const count = (list) => ({ runs: list.length, wins: list.filter((r) => r.won).length });
+  const recent = recs.slice(0, n);
+  const last = count(recent);
+  const kept = count(recs);
+  const all = { runs: Math.max(Number(totals.runs) || 0, kept.runs), wins: Math.max(Number(totals.wins) || 0, kept.wins) };
+  const by = new Map();
+  for (const r of recs) {
+    const id = r.calling || r.kit || 'wanderer';
+    if (!by.has(id)) by.set(id, { id, last: { runs: 0, wins: 0 }, all: { runs: 0, wins: 0 } });
+    by.get(id).all.runs++; if (r.won) by.get(id).all.wins++;
+  }
+  for (const r of recent) { const c = by.get(r.calling || r.kit || 'wanderer'); c.last.runs++; if (r.won) c.last.wins++; }
+  const callings = [...by.values()].sort((a, b) => b.last.runs - a.last.runs || b.all.runs - a.all.runs || a.id.localeCompare(b.id));
+  const warn = last.runs >= n && last.wins / last.runs > DESCENTS_WARN;
+  return { last, all, callings, keptAll: kept.runs >= all.runs, warn };
+}

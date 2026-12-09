@@ -26,6 +26,12 @@ Played before the big update? The title screen's **What's new** button has a
 one-page summary. Exploring too slow, or too quick? *Sound and motion* has an
 **Auto-explore pace** setting (Calm, Brisk, Instant).
 
+Under *Past descents*, the title screen shows each descent's deepest street, and
+*Your descents* counts wins out of runs by calling, for your last 20 nights and for
+all time. The game is tuned so about one descent in ten wins (8-12%); if your last
+20 win more than 12%, it says so. That is a note, not a gate: the balance bot that
+sets the tuning ignores most of what carries over between nights.
+
 ## Play
 
 **Play online:** https://mrhowse.github.io/lanternfall/ (saves stay in your own browser).
