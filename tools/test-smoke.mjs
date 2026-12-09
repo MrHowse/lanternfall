@@ -1,0 +1,132 @@
+// Smoke test: 30 short seeded bot runs, every calling in turn, with every
+// content pack and the bundled mods. Each run starts at a different depth (so
+// every district gets visited) and checks, after every bot step:
+//   - nothing throws
+//   - no NaN (or Infinity) in the player's numbers or stats()
+//   - no monster stands inside a wall, no item lies inside rock
+// and, at five points per run (one in each fifth of the run), that saving and loading changes nothing: the
+// game is saved, played on 50 bot steps, then the save is loaded and the same
+// 50 steps are played again; both must agree turn by turn (turn, place, health,
+// oil, the monsters and the random number generator).
+//
+//   node tools/test-smoke.mjs [runs] [first]   (default 30 runs from smoke-0)
+import assert from 'node:assert/strict';
+import { Game } from '../src/game.js';
+import { TILE } from '../src/tiles.js';
+import { Rng, hashSeed } from '../src/rng.js';
+import { makeRegistry, botBuild, Bot } from './sim.mjs';
+
+const RUNS = Number(process.argv[2] || 30);
+const FROM = Number(process.argv[3] || 0); // first run's number (to re-run one: node tools/test-smoke.mjs 1 32)
+const STEPS = 260; // bot steps per run, not counting the replays
+const CHECKS = 5; // save/load checks per run
+const REPLAY = 50; // bot steps compared after each save/load
+const t0 = Date.now();
+const reg = makeRegistry(true);
+const callings = reg.callings.map((c) => c.id);
+
+// What has to match after a save and load.
+function fingerprint(g) {
+  const p = g.player;
+  return JSON.stringify([g.s.turn, g.s.depth, p.x, p.y, p.hp, Math.round(p.oil * 1000), p.dial, p.xp, p.gold, g.rng.s,
+    g.s.monsters.filter((m) => m.hp > 0).map((m) => [m.id, m.type, m.x, m.y, m.hp]), g.s.items.length, g.s.over]);
+}
+
+function numbersOk(g, where) {
+  const p = g.player;
+  for (const k of ['hp', 'maxHp', 'oil', 'maxOil', 'xp', 'gold', 'x', 'y', 'energy', 'level']) {
+    if (p[k] == null) continue;
+    assert.ok(Number.isFinite(p[k]), `${where}: player.${k} is ${p[k]}`);
+  }
+  const st = g.stats();
+  // (Infinity is allowed here: it means "no cap".)
+  for (const [k, v] of Object.entries(st)) if (typeof v === 'number') assert.ok(!Number.isNaN(v), `${where}: stats().${k} is NaN`);
+}
+
+function placesOk(g, where) {
+  const lv = g.level;
+  for (const m of g.s.monsters) {
+    if (m.hp <= 0) continue;
+    const t = lv.tiles[m.y * lv.w + m.x];
+    assert.ok(TILE[t]?.walk, `${where}: ${m.type} #${m.id} stands in ${TILE[t]?.name || t} at ${m.x},${m.y}`);
+  }
+  for (const it of g.s.items) {
+    const t = lv.tiles[it.y * lv.w + it.x];
+    assert.ok(TILE[t]?.walk, `${where}: ${it.type} lies in ${TILE[t]?.name || t} at ${it.x},${it.y}`);
+  }
+}
+
+// One bot step plus the checks. Returns false when the run is over.
+function step(g, bot, where) {
+  if (g.s.over) return false;
+  bot.step();
+  // A level-one delver dropped deep dies in a few turns, and a dead run checks
+  // nothing. So the smoke test keeps them going: back to full health whenever
+  // they fall below a third (on both sides of a save, so the replays agree).
+  if (!g.s.over && g.player.hp > 0 && g.player.hp < g.player.maxHp / 3) g.player.hp = g.player.maxHp;
+  numbersOk(g, where);
+  placesOk(g, where);
+  return !g.s.over;
+}
+
+// Distinct save points: CHECKS slices of the first STEPS steps, one jittered
+// point in each (checked just below: always CHECKS of them, all distinct).
+function savePoints(seed, steps = STEPS, n = CHECKS) {
+  const pick = new Rng(hashSeed(`smoke-points:${seed}`));
+  const slice = Math.floor((steps - 10) / n);
+  return new Set(Array.from({ length: n }, (_, i) => 5 + i * slice + pick.int(0, slice - 1)));
+}
+for (const s of ['smoke-0', 'smoke-7', 'x']) assert.equal(savePoints(s).size, CHECKS, `save points for ${s} collide`);
+
+let checks = 0, turns = 0, short = 0;
+const failures = [];
+for (let r = FROM; r < FROM + RUNS; r++) {
+  const seed = `smoke-${r}`;
+  const calling = callings[r % callings.length];
+  const depth = 1 + ((r * 7) % 15); // 1, 8, 15, 7, 14, ... every depth over the runs
+  const where = (k) => `seed ${seed} (${calling}, depth ${depth}) step ${k}`;
+  try {
+    let g = new Game(reg);
+    g.newRun(seed, botBuild(reg, seed, { calling }));
+    if (depth > 0) { g.enterLevel(depth); g.player.hp = g.player.maxHp = Math.max(g.player.maxHp, 25 + depth * 6); }
+    let bot = new Bot(g);
+    const before = checks;
+    // The five save points, from the seed (not from the game's own generator):
+    // one in each equal slice of the run, jittered, so they never collide.
+    const points = savePoints(seed);
+    for (let k = 0; k < STEPS; k++) {
+      if (points.has(k) && !g.s.over && !g.s.pendingPerks && !g.s.pendingChoice) {
+        const save = JSON.stringify(g);
+        // Played on from here, by a fresh bot (a bot keeps its own notes)...
+        const a = [];
+        bot = new Bot(g);
+        for (let j = 0; j < REPLAY && step(g, bot, where(`${k}+${j}`)); j++) a.push(fingerprint(g));
+        // ...and from the save.
+        const g2 = new Game(reg, JSON.parse(save));
+        const bot2 = new Bot(g2);
+        const b = [];
+        for (let j = 0; j < REPLAY && step(g2, bot2, where(`${k}+${j} (loaded)`)); j++) b.push(fingerprint(g2));
+        assert.equal(b.length, a.length, `${where(k)}: the loaded game ran ${b.length} steps, the original ${a.length}`);
+        for (let j = 0; j < a.length; j++) assert.equal(b[j], a[j], `${where(k)}: after loading, step ${j} differs\n  original ${a[j]}\n  loaded   ${b[j]}`);
+        checks++;
+        g = g2; bot = bot2; // carry on with the loaded game
+        continue;
+      }
+      if (!step(g, bot, where(k))) break;
+    }
+    turns += g.s.turn;
+    if (checks - before < CHECKS) { short++; if (process.env.SMOKE_WHY) console.log(seed, checks - before, g.s.over ? `over: ${g.s.won ? "won" : g.s.deathBy}` : "pending", "turn", g.s.turn); }
+  } catch (e) {
+    failures.push(`${e.message.split('\n').slice(0, 3).join(' / ')}${e.code === 'ERR_ASSERTION' ? '' : ' | ' + e.stack.split('\n').slice(1, 3).join(' | ')}`);
+  }
+}
+const secs = (Date.now() - t0) / 1000;
+// Coverage floor: if most runs stop reaching their save points, the test is
+// quietly checking less, and that should fail rather than pass.
+const FLOOR = Math.floor(0.85 * RUNS * CHECKS);
+if (!failures.length && RUNS >= 10 && checks < FLOOR) failures.push(`only ${checks} save/load checks ran (want at least ${FLOOR} of ${RUNS * CHECKS}); ${short} runs ended early`);
+if (failures.length) {
+  console.log(`test-smoke: ${failures.length} of ${RUNS} runs failed`);
+  for (const f of failures) console.log('  ' + f);
+  process.exitCode = 1;
+} else console.log(`test-smoke: ${RUNS} runs over ${callings.length} callings, ${checks} save/load checks, ${turns} turns, all clean (${secs.toFixed(1)}s; ${short} runs ended before their last save point)`);

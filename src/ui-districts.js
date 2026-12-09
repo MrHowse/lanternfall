@@ -30,6 +30,13 @@ const ACCENT = {
   nave: '#c8d4ff', rootward: '#a8d870', hall: '#ff7a96',
 };
 
+// Keys that dismiss the arrival card and still act: moving (and so attacking) and waiting.
+const PASS_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'h', 'j', 'k', 'l', 'y', 'u', 'b', 'n', '.', '5']);
+export function cardPassKey(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  return PASS_KEYS.has(e.key) || /^Numpad[1-9]$/.test(e.code || '');
+}
+
 export function installDistrictsUi(UI) {
   const P = UI.prototype;
   const after = P.after;
@@ -65,10 +72,13 @@ export function installDistrictsUi(UI) {
     </div>`;
     stage.appendChild(el);
     el.querySelector('.plate').addEventListener('click', () => this.hideDistrictCard());
-    // Any key sends it away early; that key does nothing else.
+    // Any key sends it away early. Most keys do nothing else, but a move, attack or
+    // wait goes through: a fall can land you next to something, and an eaten key
+    // there feels like lag.
     this.cardKey = (e) => {
       if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key) || this.modalKey) return;
-      e.preventDefault(); e.stopImmediatePropagation();
+      const through = cardPassKey(e);
+      if (!through) { e.preventDefault(); e.stopImmediatePropagation(); }
       this.hideDistrictCard();
     };
     addEventListener('keydown', this.cardKey, true);

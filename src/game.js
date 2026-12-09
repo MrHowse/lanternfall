@@ -358,6 +358,8 @@ export class Game {
     if (depth === 0 && from != null && from > 0) this.restockTown();
     if (depth === 0) this.bounties(); else this.checkBounties();
     this.emit('levelStart', { revisit: !!kept, from, arrive });
+    // levelStart handlers may change tiles (a city lamp, a landmark): rebuild the chase map so it is not one move stale.
+    this.playerMap = this.playerDistances(this.level, this.player.x, this.player.y, this.passable());
     if (depth === 0) this.emit('enterTown', { from });
     const theme = lv.theme && this.reg.theme[lv.theme];
     if (depth === 0) {
@@ -627,17 +629,18 @@ export class Game {
     const st = this.stats(), light = st.light;
     // A doorLight relic lets the lantern's light (and so your sight) pass closed doors within its radius.
     const opaque = (x, y) => !inside(lv, x, y) || (!transparent(lv.tiles[idx(lv, x, y)]) && !(st.doorLight && lv.tiles[idx(lv, x, y)] === T.DOOR && edist(x, y, p.x, p.y) <= light));
+    const reach2 = light + 0.5 < 0 ? -1 : (light + 0.5) * (light + 0.5), los = this.los, vis = this.vis, w = lv.w, h = lv.h, px = p.x, py = p.y; // perf: squared distance, no closures over idx
     computeFov(p.x, p.y, 22, opaque, (x, y) => {
-      if (!inside(lv, x, y)) return;
-      const i = idx(lv, x, y);
-      this.los[i] = 1;
-      if (edist(x, y, p.x, p.y) <= light + 0.5 || lv.lit[i]) { this.vis[i] = 1; lv.seen[i] = 1; }
+      if (x < 0 || y < 0 || x >= w || y >= h) return;
+      const i = y * w + x;
+      los[i] = 1;
+      if ((x - px) * (x - px) + (y - py) * (y - py) <= reach2 || lv.lit[i]) { vis[i] = 1; lv.seen[i] = 1; }
     });
     this.lanternSight(); // the pool of light round a set-down lantern
     for (const it of this.s.items) if (this.vis[idx(lv, it.x, it.y)]) it.seen = true;
     this.spotTraps();
     this.noticeRooms();
-    this.playerMap = distanceMap(lv, p.x, p.y, this.passable());
+    this.playerMap = this.playerDistances(lv, p.x, p.y, this.passable());
     // Notice monsters that have just come into view.
     if (!this.seenMonsters) this.seenMonsters = new Set();
     const now = new Set();
@@ -656,6 +659,30 @@ export class Game {
       m.seenAt = idx(lv, m.x, m.y);
     }
     this.seenMonsters = now;
+  }
+
+  // perf: the distance map monsters chase you by. Waiting, resting and fighting
+  // leave you where you were; when you have not moved and no tile has changed
+  // (and no 'walkable' filter is in play, which can depend on light), the last
+  // map is still right.
+  playerDistances(lv, x, y, passable) {
+    const c = this._pmCache, tiles = lv.tiles, n = tiles.length;
+    if (!passable && c && c.lv === lv && c.x === x && c.y === y && c.tiles.length === n) {
+      let same = true;
+      for (let i = 0; i < n; i++) if (c.tiles[i] !== tiles[i]) { same = false; break; }
+      if (same) return c.map;
+    }
+    if (passable) {
+      // Each wall is asked once, not once per neighbour (filters are not cheap).
+      const memo = new Uint8Array(n), ask = passable;
+      this._pmCache = null;
+      return distanceMap(lv, x, y, (t, j) => (memo[j] ? memo[j] === 1 : (memo[j] = ask(t, j) ? 1 : 2) === 1));
+    }
+    const map = distanceMap(lv, x, y, null);
+    const copy = c && c.tiles.length === n ? c.tiles : new Int32Array(n);
+    for (let i = 0; i < n; i++) copy[i] = tiles[i];
+    this._pmCache = { lv, x, y, tiles: copy, map };
+    return map;
   }
 
   // ---------- messages ----------
@@ -810,6 +837,7 @@ export class Game {
   addStatus(a, k, turns) {
     if (a === this.player && k === 'poison' && this.stats().poisonImmune) return false;
     if (a === this.player) turns = this.statusTurns(k, turns);
+    else if (k === 'burning') turns += this.player?.bonus?.fireTurns || 0; // the Sapper's Kindler
     a.status[k] = Math.max(a.status[k] || 0, turns);
     if (a === this.player) this.interrupt = 'status';
     return true;
@@ -1356,7 +1384,7 @@ export class Game {
   throwPath(tx, ty) {
     const p = this.player, pts = [];
     for (const [x, y] of line(p.x, p.y, tx, ty)) {
-      if (dist(x, y, p.x, p.y) > this.throwRange() || !walkable(tileAt(this.level, x, y)) || tileAt(this.level, x, y) === T.DOOR) break;
+      if (dist(x, y, p.x, p.y) > this.throwRange() || !walkable(tileAt(this.level, x, y)) || tileAt(this.level, x, y) === T.DOOR || this.umbralBlocksShot?.(x, y)) break;
       pts.push([x, y]);
       if (this.monsterAt(x, y)) break;
     }
@@ -1546,7 +1574,8 @@ export class Game {
   splash(x, y, r, fn, colour = '#9ad') {
     this.fx.push({ t: 'splash', x, y, r, colour });
     const reaches = (a) => dist(a.x, a.y, x, y) <= r && this.blastReaches(x, y, a.x, a.y);
-    const hit = this.s.monsters.filter((m) => m.hp > 0 && reaches(m));
+    // Townsfolk step out of the way of a splash (they never fight, and a throw at a rat beside one shouldn't scald them).
+    const hit = this.s.monsters.filter((m) => m.hp > 0 && !this.mdef(m).townsfolk && reaches(m));
     if (reaches(this.player)) hit.push(this.player);
     for (const m of hit) fn(m);
   }
@@ -1748,7 +1777,7 @@ export class Game {
     const lv = this.level, p = this.player;
     const blocked = new Set();
     if (!ignoreMonsters) for (const m of this.s.monsters) if (this.knowsMonster(m)) blocked.add(idx(lv, m.x, m.y));
-    const n = lv.w * lv.h, prev = new Int32Array(n).fill(-1);
+    const w = lv.w, n = lv.w * lv.h, prev = new Int32Array(n).fill(-1), wk = new Uint8Array(n);
     const start = idx(lv, p.x, p.y);
     prev[start] = start;
     const q = [start];
@@ -1760,11 +1789,14 @@ export class Game {
         return path.reverse();
       }
       if (h > n) break;
-      for (const [dx, dy] of N8) {
-        const nx = x + dx, ny = y + dy;
-        if (!inside(lv, nx, ny)) continue;
-        const j = idx(lv, nx, ny);
-        if (prev[j] >= 0 || !lv.seen[j] || !this.walkableAt(nx, ny)) continue;
+      for (let k = 0; k < 8; k++) {
+        const nx = x + N8[k][0], ny = y + N8[k][1];
+        if (nx < 0 || ny < 0 || nx >= w || ny >= lv.h) continue;
+        const j = ny * w + nx;
+        if (prev[j] >= 0 || !lv.seen[j]) continue;
+        // perf: each wall is asked about once per search, not once per neighbour
+        if (wk[j] === 0) wk[j] = this.walkableAt(nx, ny) ? 1 : 2;
+        if (wk[j] === 2) continue;
         if (!ignoreMonsters && blocked.has(j)) continue;
         if (avoid && avoid(lv.tiles[j])) continue;
         prev[j] = i;
@@ -1795,13 +1827,17 @@ export class Game {
     const wanted = new Set();
     const room = this.player.inv.length < INV_MAX;
     for (const it of this.s.items) if (!this.s.ignore[it.id] || (room && this.s.ignore[it.id] === 'full')) wanted.add(idx(lv, it.x, it.y));
+    // perf: remembered per cell (0 unknown, 1 yes, 2 no), since a failed explore searches up to four times
+    const w = lv.w, h = lv.h, seen = lv.seen, memo = new Uint8Array(w * h);
     const frontier = (x, y, i) => {
-      if (wanted.has(i)) return true;
-      for (const [dx, dy] of N8) {
-        const nx = x + dx, ny = y + dy;
-        if (inside(lv, nx, ny) && !lv.seen[idx(lv, nx, ny)]) return true;
+      if (memo[i]) return memo[i] === 1;
+      let yes = wanted.has(i);
+      for (let k = 0; k < 8 && !yes; k++) {
+        const nx = x + N8[k][0], ny = y + N8[k][1];
+        if (nx >= 0 && ny >= 0 && nx < w && ny < h && !seen[ny * w + nx]) yes = true;
       }
-      return false;
+      memo[i] = yes ? 1 : 2;
+      return yes;
     };
     const path = this.pathTo(frontier);
     if (!path) {

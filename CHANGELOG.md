@@ -1,5 +1,8 @@
 # Changelog
 
+What changed, newest first, written for players. Each entry ends with a short
+*For modders* note on what a mod can now do.
+
 ## Wave 3: relight the city, draw it in ASCII (December 2026)
 
 - **City lamps.** Every depth from 2 to 14 has a dead city lamp `Ψ`. Kindle it with a
@@ -25,6 +28,45 @@
   the Chronicle counts lamps relit and landmarks found, and the Shaft shows both;
   a `bump` filter for mods. Saves are now version 6; older ones are set aside with a
   note on the title screen.
+
+### For modders
+
+- Lamp events (`lampLit`, `lampLine`), a `bump` filter, `NOISE_SOUNDS` in `src/data/sounds.js`, and landmark defs drawn in ASCII (MODDING.md, "Landmarks"); `tools/landmark-kit.mjs` checks them.
+
+## Polish: quicker, clearer, easier to tune (December 2026)
+
+- **Auto-explore pace.** Exploring, travelling and resting no longer plod at a
+  fixed pace. *Sound and motion* has three settings: Calm (the old pace), Brisk
+  (the new default: quick over ground you know, slower when something new comes
+  into view) and Instant (no waiting at all while nothing is in sight).
+- **What's new.** If you played before the big update, the title screen greets
+  you once with a one-page summary of how the city has changed, and keeps a
+  *What's new* button for later.
+- **Aiming.** While you aim a throw, a wand or a shot, keys that would do
+  something else (wait, explore, pick up) now just put the aim away. You no
+  longer lose a turn by pressing `.` to back out.
+- **The Wick Ledger.** With *Give up* armed, Enter confirms it, even if you
+  clicked somewhere else on the board in between. It used to collect your
+  rewards instead.
+- **Townsfolk** no longer get splashed when you throw a potion at something
+  standing next to them.
+- **Faster.** Path searches, auto-explore and the map monsters chase you by do
+  less repeated work. A turn on a deep level takes about a quarter less time.
+  `Ctrl+Shift+P` shows a small performance meter.
+
+### For modders
+
+- `src/data/tuning.js` lists the main balance numbers in one place (re-exported
+  from where they live, with a line each). `node tools/sim.mjs --tune
+  DIAL.2.burn=1.2` tries a change without editing a file; `--json` and
+  `--compare a.json b.json` save and compare results, `--jobs N` plays runs N at a
+  time; the report now has a 95%
+  interval on the win rate, deepest-depth quartiles, deaths by cause and by
+  district, and oil-starved deaths.
+- `tools/bench.mjs` times the engine per turn; `tools/test-smoke.mjs` plays 30
+  seeded runs with every pack and checks save/load replays turn by turn.
+- `WHATS_NEW` in `src/ui-whatsnew.js` is a plain list: push a line for your mod.
+- MODDING.md starts with a table of contents and a *Lessons* list in teaching order.
 
 ## Wave 2: the dark has a shape (December 2026)
 
@@ -52,8 +94,8 @@
   follow. The Glass Nave is a mirrored cathedral with walls of coloured glass you can see
   through but not cross, and that stop arrows too.
 - **Working together.** Every new find teaches its Lore entry; canal ripples splash while
-  the knock rings; telegraphed blows stop at glass and freeze canal water; falls are
-  counted in the Chronicle; `api.addLore` works in any pack or mod.
+  the knock rings; telegraphed blows stop at glass (a cold breath over water emits a
+  `freeze` event for mods; nothing freezes yet); falls are counted in the Chronicle; `api.addLore` works in any pack or mod.
 - **Balance.** The new systems together made the sim bot win one run in five, so: moths circle for
   4 turns and take a quarter more, shy things lose patience after 10 turns, blind hounds notice
   you from 5 tiles, grudges last 5 turns; tells are rarer but heavier (the ogre's smash 4d8) and
@@ -62,6 +104,18 @@
   monster that cannot run now fights, and a timid one no longer stops your exploring.
 - **Saves.** SAVE_VERSION is 5. A descent saved before wave 2 cannot be continued; the
   title screen says so and starts you fresh.
+
+### For modders
+
+- Monster fields `photic` ('moth', 'shy', 'eater', 'blind', 'kindled'), `habits`
+  (`eats`, `fears`, `hoards`), `swim: true` and `umbral: true`; `tells` from
+  `MONSTER_TELLS` and the `TELLS` table in `src/data/tells.js`.
+- Umbral tiles 21-24, umbral rooms as data in `src/data/umbral.js`, and a
+  `'walkable'` filter that names its tiles (`fn.tiles = [...]`) so other tiles
+  stay fast.
+- Generators for Bellwater (`src/gen/bellwater.js`) and the Glass Nave
+  (`src/gen/nave.js`), with their numbers in plain objects (`BELLWATER`, `NAVE`,
+  `WATER`); `api.addLore` works in any pack or mod.
 
 ## Wave 1: the lantern, the city, the memory, the sound (December 2026)
 
@@ -89,12 +143,40 @@
 - **Generated sound and atmosphere.** Every sound is made in code. Each district has its own
   ambience, the title screen has a daily tune, and there are dust motes, flame flicker,
   water shimmer and depth fog. Volumes and Reduce motion are under *Sound and motion*.
-- **For modders:** content packs, filters (`api.filter`), new events, level generators
-  (`api.addGenerator`), extra level layers, the Chronicle with reducers, flame memory rules
-  and the sound tables. See MODDING.md.
 - Saves from before this version can't be continued (save version 4). Your lifetime totals
   and past descents carry over into the Chronicle the first time you load, so nothing you
   had unlocked locks again.
 - Auto-explore and resting name the monster that stops them and where it is ("Not with the
   tunnel goblin in sight (18 tiles south)"), ignore monsters fleeing from you well off, and the
   camera leans towards a danger that would be off the edge of the view.
+
+### For modders
+
+- Content packs in `src/packs/`, set up through the same api as mods, before them.
+- Filters (`api.filter`) and new events (`noise`, `hit`, `miss`, `moved`,
+  `leaveLevel`, `lanternSet`, `lanternTaken`, `discover`, `chron`).
+- Level generators (`api.addGenerator`), extra level layers (`LAYERS.push`), the
+  Chronicle with reducers, flame memory rules and the sound tables. See MODDING.md.
+
+## Before the waves: the first editions (December 2026)
+
+- **The first descent.** Fifteen depths, a lantern that burns oil, unidentified
+  potions and scrolls, wands, traps you only see in the light, shrines with altars,
+  treasure vaults, level themes and a final boss. Starting kits unlocked by lifetime
+  milestones.
+- **Legends.** Named uniques with tricks of their own and a relic each, eight relics in
+  all, and a Hollow Warden that fights in phases.
+- **Characters and Emberwell.** Ancestries, callings and point-buy attributes; a town at
+  the top with shops, selling, services and a stash; stairs up as well as down, with
+  levels kept as you left them; the scroll of recall.
+- **The content pack.** Eight new monsters, slings, bows and crossbows with ammunition,
+  arms with affixes, more consumables and dungeon features, and the Wick Ledger, a bounty
+  board in Emberwell.
+- **Polish.** Auto-explore and resting name what stops them, a camera that leans towards
+  danger off the edge of the view, and many small fixes.
+
+### For modders
+
+- Every monster, item, perk, ancestry, calling, room, theme, shrine gift and shop is
+  plain data in `src/data/`, and `mods/` loads mods through `setup(api)` with
+  `addMonster`, `editMonster`, `addItem`, `addRoom`, `addShop`, `on` and the rest.

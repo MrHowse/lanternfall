@@ -1,0 +1,187 @@
+// Checks for the balance tools, the pace and What's new helpers, and the
+// performance changes (which must not change what the game does).
+import assert from 'node:assert/strict';
+import { Game } from '../src/game.js';
+import { T } from '../src/tiles.js';
+import { distanceMap, idx } from '../src/mapgen.js';
+import { TUNING, FIXED, applyTune } from '../src/data/tuning.js';
+import { DIAL, NOISE } from '../src/lantern.js';
+import { TELLS } from '../src/data/tells.js';
+import { WATER } from '../src/waterways.js';
+import { makeRegistry, botBuild, playRun, wilson, quantile, headline, compareResults, districtOf } from './sim.mjs';
+import { paceDelay, PACE } from '../src/ui-pace.js';
+import { whatsNewLines, shouldShowWhatsNew, WHATS_NEW, WHATS_NEW_ID, WHATS_NEW_SHOWN, hasDawnRoad } from '../src/ui-whatsnew.js';
+
+let passed = 0;
+const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error(`FAIL ${name}\n`, e); process.exitCode = 1; } };
+
+// ---------- tuning ----------
+test('tuning gathers the live objects, not copies', () => {
+  assert.equal(TUNING.DIAL, DIAL);
+  assert.equal(TUNING.NOISE, NOISE);
+  assert.equal(TUNING.TELLS, TELLS);
+  assert.equal(TUNING.WATER, WATER);
+  for (const [k, v] of Object.entries(FIXED)) {
+    assert.equal(v.length, 3, k);
+    assert.ok(v[0] !== undefined, `${k} has no value (renamed in its module?)`);
+    assert.match(v[1], /^src\//, k);
+  }
+});
+test('applyTune changes a field and says what it did', () => {
+  const was = DIAL[2].burn;
+  assert.equal(applyTune('DIAL.2.burn=1.5'), `DIAL.2.burn: ${was} -> 1.5`);
+  assert.equal(DIAL[2].burn, 1.5);
+  DIAL[2].burn = was;
+  const dmg = TELLS.smash.dmg;
+  applyTune('TELLS.smash.dmg=4d8');
+  assert.equal(TELLS.smash.dmg, '4d8');
+  TELLS.smash.dmg = dmg;
+});
+test('applyTune refuses plain constants, unknown names and whole tables', () => {
+  assert.throws(() => applyTune('WANDER_EVERY=100'), /not tunable/);
+  assert.throws(() => applyTune('DIAL.7.burn=1'), /No tunable/);
+  assert.throws(() => applyTune('NOPE=1'), /No tunable/);
+  assert.throws(() => applyTune('DIAL=1'), /table/);
+  assert.throws(() => applyTune('DIAL.2.burn'), /name=value/);
+});
+test('filter tunes: wanderEvery and oilBurnMult go through filters', () => {
+  const reg = makeRegistry(true);
+  applyTune('oilBurnMult=2', reg);
+  const g = new Game(reg); g.newRun('tune-1', botBuild(reg, 'tune-1', {}));
+  const plain = new Game(makeRegistry(true)); plain.newRun('tune-1', botBuild(reg, 'tune-1', {}));
+  assert.ok(Math.abs(g.ask('oilBurn', 1) - 2 * plain.ask('oilBurn', 1)) < 1e-9);
+  assert.throws(() => applyTune('wanderEvery=100'), /registry/);
+});
+
+// ---------- the sim report ----------
+test('wilson interval and quantiles', () => {
+  const [lo, hi] = wilson(10, 100);
+  assert.ok(lo > 0.05 && lo < 0.06 && hi > 0.17 && hi < 0.18, `${lo} ${hi}`);
+  assert.deepEqual(wilson(0, 0), [0, 0]);
+  assert.equal(wilson(0, 50)[0], 0);
+  assert.equal(quantile([5, 1, 3, 2, 4], 0.5), 3);
+  assert.equal(quantile([1, 2, 3, 4], 0.25), 1);
+  assert.equal(quantile([1, 2, 3, 4], 0.75), 3);
+  assert.equal(districtOf(7).id, 'bellwater');
+  assert.equal(districtOf(15).id, 'hall');
+});
+const fake = (over) => ({ seed: 's', won: false, over: true, depth: 4, turn: 1000, level: 3, calling: 'wanderer', deathBy: 'cave rat', district: 'chandlers', oilAtEnd: 10, lampsLit: null, summary: { deepest: 4 }, ...over });
+test('headline counts causes, districts, oil-starved deaths and stuck runs', () => {
+  const rs = [fake({}), fake({ seed: 't', deathBy: 'deep ogre', district: 'bellwater', oilAtEnd: 0, summary: { deepest: 8 } }), fake({ seed: 'u', won: true, deathBy: null, summary: { deepest: 15 } }), fake({ seed: 'v', over: false, stuck: { kind: 'no progress' } })];
+  const H = headline(rs);
+  assert.equal(H.runs, 4); assert.equal(H.wins, 1); assert.equal(H.deaths, 2); assert.equal(H.stuck, 1);
+  assert.equal(H.oilStarved, 1);
+  assert.deepEqual(H.deathsByCause, { 'cave rat': 1, 'deep ogre': 1 });
+  assert.deepEqual(H.deathsByDistrict, { chandlers: 1, bellwater: 1 });
+  assert.equal(H.deepestMedian, 4);
+  assert.equal(H.lampsPerRun, null);
+});
+test('compare prints the change and the seeds that ended differently', () => {
+  const A = { headline: headline([fake({}), fake({ seed: 't' })]), runs: [{ seed: 's', won: false, deepest: 4, deathBy: 'cave rat' }, { seed: 't', won: false, deepest: 4, deathBy: 'cave rat' }] };
+  const B = { headline: headline([fake({}), fake({ seed: 't', won: true })]), runs: [{ seed: 's', won: false, deepest: 4, deathBy: 'cave rat' }, { seed: 't', won: true, deepest: 15 }] };
+  const out = compareResults(A, B, 'a.json', 'b.json');
+  assert.match(out, /winRate\s+0\.0%\s+50\.0%\s+\+50\.0 pts/);
+  assert.match(out, /Same seeds, different ending: 1 of 2/);
+  assert.match(out, /t: died at 4 to cave rat -> won/);
+});
+
+// ---------- pace and What's new ----------
+test('pace delays', () => {
+  assert.equal(paceDelay('calm', 0, false), PACE.calm);
+  assert.equal(paceDelay('brisk', 0, true), PACE.brisk);
+  assert.equal(paceDelay('brisk', 100, true), PACE.briskMax);
+  assert.ok(paceDelay('brisk', 5, false) > PACE.brisk);
+  assert.equal(paceDelay('instant', 3, false), 0);
+  assert.equal(paceDelay('instant', 0, true), PACE.brisk);
+  assert.equal(paceDelay('instant', 0, false, true), PACE.reduced);
+});
+test('What\'s new: eight lines, skipping systems this build lacks, once per id, returning players only', () => {
+  const lines = whatsNewLines();
+  assert.equal(lines.length, WHATS_NEW_SHOWN);
+  assert.ok(lines.every((b) => b.title && b.text && !/!/.test(b.title + b.text.replace(/<[^>]+>/g, ''))), 'no exclamation marks');
+  assert.equal(new Set(WHATS_NEW.map((b) => b.id)).size, WHATS_NEW.length);
+  assert.ok(lines.some((b) => b.id === 'dial'));
+  const fakeList = [{ id: 'a', title: 'A', text: 'a', needs: () => false }, { id: 'b', title: 'B', text: 'b', needs: () => { throw new Error('x'); } }, { id: 'c', title: 'C', text: 'c' }];
+  assert.deepEqual(whatsNewLines(fakeList, 8).map((b) => b.id), ['c']);
+  assert.equal(shouldShowWhatsNew({}, 0), false);
+  assert.equal(shouldShowWhatsNew({}, 3), true);
+  assert.equal(shouldShowWhatsNew({ build: { calling: 'wanderer' } }, 0), true);
+  assert.equal(shouldShowWhatsNew({ whatsNew: WHATS_NEW_ID }, 9), false);
+});
+test('What\'s new: the Dawn Road line shows once the engine has a dawn method, whatever W5-A calls it', () => {
+  // This base has dawn() (the win) and carriesDawnstone() but no road: no line.
+  // (After W5-A merges, hasDawnRoad() is true and the line must show.)
+  assert.equal(whatsNewLines().some((b) => b.id === 'dawn'), hasDawnRoad(), 'the Dawn Road line follows hasDawnRoad()');
+  for (const name of ['carryDawnHome', 'dawnstoneRun', 'startDawnRoad', 'roadHome', 'walkHomeward']) {
+    const had = Object.prototype.hasOwnProperty.call(Game.prototype, name);
+    if (!had) Game.prototype[name] = function () {};
+    try {
+      const lines = whatsNewLines();
+      assert.equal(lines.length, WHATS_NEW_SHOWN);
+      assert.ok(lines.some((b) => b.id === 'dawn'), `${name} should bring in the Dawn Road line`);
+    } finally { if (!had) delete Game.prototype[name]; }
+  }
+});
+test('sim: oil-starved means the lantern was really dry, and lamps come from game.lampsLit()', () => {
+  const H = headline([fake({ oilAtEnd: 0.4 }), fake({ seed: 't', oilAtEnd: 0 }), fake({ seed: 'u', lampsLit: 3 }), fake({ seed: 'v', lampsLit: 1 })]);
+  assert.equal(H.oilStarved, 1, '0.4 oil left is not dry');
+  assert.equal(H.lampsPerRun, 2);
+  const reg = makeRegistry(true);
+  const had = Object.prototype.hasOwnProperty.call(Game.prototype, 'lampsLit');
+  if (!had) Game.prototype.lampsLit = function () { return 7; };
+  try {
+    const r = playRun(reg, 'lamps-1', { maxTurns: 30 });
+    if (!had) assert.equal(r.lampsLit, 7);
+    else assert.equal(typeof r.lampsLit, 'number');
+    assert.equal(typeof r.oilAtEnd, 'number');
+  } finally { if (!had) delete Game.prototype.lampsLit; }
+});
+
+// ---------- the performance changes change nothing ----------
+test('the cached chase map matches a fresh one, and notices changed tiles', () => {
+  const reg = makeRegistry(true);
+  const g = new Game(reg); g.newRun('perf-1', botBuild(reg, 'perf-1', {}));
+  g.enterLevel(2);
+  const lv = g.level, p = g.player;
+  const fresh = () => distanceMap(lv, p.x, p.y, g.passable());
+  assert.deepEqual(Array.from(g.playerMap), Array.from(fresh()));
+  const before = g.playerMap;
+  g.afterMove();
+  assert.equal(g.playerMap, before, 'unchanged: the same map is reused');
+  // Wall off a floor tile next to the player: the map must be rebuilt.
+  let wall = null;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (lv.tiles[idx(lv, p.x + dx, p.y + dy)] === T.FLOOR) { wall = idx(lv, p.x + dx, p.y + dy); break; }
+  if (wall != null) {
+    lv.tiles[wall] = T.WALL;
+    g.afterMove();
+    assert.notEqual(g.playerMap, before);
+    assert.equal(g.playerMap[wall], -1);
+    assert.deepEqual(Array.from(g.playerMap), Array.from(fresh()));
+  }
+});
+test('with a walking filter in play (canals), the chase map still matches a fresh one', () => {
+  const reg = makeRegistry(true);
+  let checked = 0;
+  for (let k = 0; k < 6 && checked < 2; k++) {
+    const g = new Game(reg); g.newRun(`perf-canal-${k}`, botBuild(reg, `perf-canal-${k}`, {}));
+    g.enterLevel(7);
+    if (!g.level.canals) continue;
+    for (const avoid of [false, true]) {
+      g.avoidWater = avoid; g.afterMove();
+      assert.deepEqual(Array.from(g.playerMap), Array.from(distanceMap(g.level, g.player.x, g.player.y, g.passable())));
+    }
+    checked++;
+  }
+  assert.ok(checked > 0, 'found a canal level');
+});
+test('a splash spares townsfolk', () => {
+  const reg = makeRegistry(true);
+  const g = new Game(reg); g.newRun('folk-1', botBuild(reg, 'folk-1', {}));
+  const folk = g.s.monsters.find((m) => g.mdef(m).townsfolk);
+  assert.ok(folk, 'Emberwell has townsfolk');
+  const hp = folk.hp;
+  g.splash(folk.x, folk.y, 1, (m) => g.damage(m, 5, 'fire', g.player));
+  assert.equal(folk.hp, hp);
+});
+
+console.log(`test-tools: ${passed} passed`);

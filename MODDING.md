@@ -11,9 +11,63 @@ events and filters doing real work.
 
 You can change the game in two ways:
 
-1. **Edit the data files directly.** Quickest for tuning numbers.
+1. **Edit the data files directly.** Quickest for tuning numbers. The main balance numbers are
+   listed in one place, `src/data/tuning.js`, with where each one lives; `node tools/sim.mjs
+   --tune name=value` tries a change without editing anything.
 2. **Write a mod** in `mods/`. Better for anything you want to switch on and off,
    or share, because it leaves the base game untouched.
+
+## Contents
+
+- [Writing a mod](#writing-a-mod)
+- [Characters](#characters)
+- [Monster fields](#monster-fields)
+- [Item fields](#item-fields)
+- [Events](#events)
+- [Monster abilities](#monster-abilities)
+- [Launchers and ammunition](#launchers-and-ammunition)
+- [Bounties](#bounties)
+- [Town and shops](#town-and-shops)
+- [Uniques](#uniques)
+- [Boss phases](#boss-phases)
+- [Relics](#relics)
+- [Special rooms](#special-rooms)
+- [Level themes](#level-themes)
+- [Districts](#districts)
+- [Traps](#traps)
+- [Shrine gifts](#shrine-gifts)
+- [Useful game methods for mods](#useful-game-methods-for-mods)
+- [Testing your mod](#testing-your-mod)
+- [Filters and events](#filters-and-events)
+- [The lantern dial](#the-lantern-dial)
+- [Umbral architecture](#umbral-architecture)
+- [The knock](#the-knock)
+- [The Chronicle](#the-chronicle)
+- [Flame memories](#flame-memories)
+- [Sounds](#sounds)
+- [Photic temperaments and habits](#photic-temperaments-and-habits)
+- [Tells](#tells)
+- [Callouts](#callouts)
+- [The Lore of Ruin](#the-lore-of-ruin)
+- [Writing a level generator](#writing-a-level-generator)
+
+## Lessons
+
+Some sections are written as short lessons, each with a worked example you can
+type in and run. If you are teaching (or learning) with Lanternfall, this is a
+sensible order. Each line says what you will learn.
+
+1. [Writing a mod](#writing-a-mod). Your first mod: what `setup(api)` is, and how to switch a mod on and off.
+2. [Filters and events](#filters-and-events). How one rule can change the game everywhere: fold a value through filters, react to events.
+3. [The lantern dial](#the-lantern-dial). Reading a table of numbers that drives a whole system, and changing it safely.
+4. [Tells](#tells). Describing a behaviour as data (a shape, a wind-up, a blow) instead of code.
+5. [Photic temperaments and habits](#photic-temperaments-and-habits). Giving monsters a relationship with light using a few data fields.
+6. [Writing a level generator](#writing-a-level-generator). Building a map from scratch: carve half, mirror it, connect it, test it.
+7. [Flame memories](#flame-memories). Rules that carry from one run to the next, and keeping them deterministic.
+8. [Sounds](#sounds). Making sound from numbers: oscillators, noise, envelopes, as plain recipes.
+
+Lessons from later updates (landmarks drawn in ASCII, echoes, surfaces and reactions,
+hints) join this list as they arrive.
 
 ## Writing a mod
 
@@ -911,7 +965,11 @@ large, huge), not as themselves, and sleepers wake half the time. It makes noise
 radius 7 and noise 5.
 
 The ripple fx is `{ t: 'ripple', x, y, cells, r, quiet }`; the event is
-`'knock'` (`(game, x, y, r)`). The knock needs a lantern in
+`'knock'` (`(game, x, y, r)`), and the first knock ever teaches the Lore entry
+`knock` (the id `echo` is kept for the echoes of the dead). Thrown things and
+shots stop at an umbral arch or stair you haven't found, or that light touches
+(`game.umbralBlocksShot(x, y)`): to them it is rock, as it is to your feet.
+The knock needs a lantern in
 your hand: with it set down or lost, or in Emberwell, it does nothing and costs
 no turn. The numbers live at the top of
 `src/data/umbral.js`.
@@ -1309,7 +1367,9 @@ another entry. The base list is `LORE` in `src/data/lore.js`. Any code finds one
 with `game.discover(id)`: the first time ever, it records a `{ t: 'lore', id,
 name }` Chronicle event, pops `NEW: <name>` over you, logs `You have learnt
 something: <name>.`, shows a toast, and emits `'discover'(id)`. It returns true
-only that first time, so call it as often as you like. Systems that may not be
+only that first time, so call it as often as you like. On the Night card all
+of a descent's finds share one line (`foldNightLines` in `src/lore.js`), after
+the lines about your death and your lantern. Systems that may not be
 loaded call it defensively: `game.discover?.('ignition')`.
 
 `api.addLore(entry)` works in any pack or mod. Underneath it is the `'lore'`
@@ -1330,6 +1390,48 @@ api.on('moved', (game, who) => {
 Other useful methods: `game.loreList()` (every entry, mods included, through the
 `'lore'` filter), `game.loreKnown(id)`, `game.loreCount()`.
 
+
+## Hints
+
+Hints are the short notes that turn up the first time a player meets something
+new. Each one shows **once per lifetime** (the Chronicle keeps `chron.hints[id]`),
+and at most one shows every 40 turns (`HINT_GAP`), so they never pile up. They
+appear as a toast at the bottom of the map and as a line in the log with a small
+lamp in front. Players can switch them off under *Text and hints*.
+
+A hint is `{ id, when(game, event), text, key? }`:
+
+- `id`: unique. Prefix it with your mod's name (`'mymod-spores'`).
+- `when(game, event)`: return true to show the hint. After every action it is
+  called once for each effect the action made (`game.fx` entries: `{ t: 'tell' }`,
+  `{ t: 'spot' }` for a trap spotted, `{ t: 'callout', text }`, `{ t: 'pickup' }`
+  and so on), then once more with `{ t: 'tick' }`, which is the moment to look at
+  the game itself (the player, what is in view). Only read; never change the game
+  or draw random numbers here. Write it so a half-built game cannot make it throw
+  (`game.level?.`, `game.player?.`).
+- `text`: one or two short sentences, second person, British spelling.
+- `key`: optional; the key the hint teaches, shown beside it.
+
+The base list is `HINTS` in `src/data/hints.js`, tried in order (urgent ones
+first). Mods add theirs through the `'hints'` filter. `facts(game)` from the same
+file gives you what is in view this turn, worked out once and shared:
+`{ tiles: Set of tile ids, mons: [monsters], items: [items], at(x, y) }`.
+
+**Worked example: a hint for your own monster.**
+
+```js
+import { facts } from '../src/data/hints.js';
+
+api.filter('hints', (game, list) => [...list, {
+  id: 'mymod-glowworm',
+  when: (g, e) => e.t === 'tick' && facts(g).mons.some((m) => m.type === 'glowworm'),
+  text: 'A glowworm. It lights the way for anything following it.',
+}]);
+```
+
+Your own keys can describe themselves in the help's Keys tab, which is built
+from the keymap: `UI.keyHelp.myAction = 'What it does.'` Without that, the row
+shows the action's name.
 
 ## Writing a level generator
 

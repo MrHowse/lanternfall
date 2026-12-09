@@ -236,9 +236,15 @@ export const photicMethods = {
     p.lantern = { ...rest, x, y };
     this.lightDirty();
   },
+  // Somewhere a magpie may let go of your lantern: ordinary ground you can walk back
+  // to, never umbral ground, a chasm, a canal or the inside of a sealed umbral room
+  // (where the lantern's own light would keep the arch shut).
+  lanternDropOk(x, y) {
+    return this.umbralSolid ? this.umbralSolid(x, y) && this.walkableAt(x, y) && !this.inCanal?.(x, y) : this.walkableAt(x, y);
+  },
   dropLanternFar(m) {
     const p = this.player, lv = this.level;
-    const at = randomFloor(lv, this.rng, (x, y) => this.walkableAt(x, y) && dist(x, y, p.x, p.y) >= P.MAGPIE_DROP_FAR && !this.monsterAt(x, y)) || { x: m.x, y: m.y };
+    const at = randomFloor(lv, this.rng, (x, y) => this.lanternDropOk(x, y) && dist(x, y, p.x, p.y) >= P.MAGPIE_DROP_FAR && !this.monsterAt(x, y)) || { x: m.x, y: m.y };
     this.dropLantern(at.x, at.y);
     this.msg(P.PHOTIC_MSG.dropFar, 'warn');
     this.interrupt = 'oil';
@@ -609,7 +615,7 @@ export const photicMethods = {
     if (!l?.carriedBy || l.depth !== depth) return;
     const m = this.liveMonster(l.carriedBy);
     const lv = this.level;
-    const at = (lv && randomFloor(lv, this.rng, (x, y) => this.walkableAt(x, y) && !this.monsterAt(x, y))) || (m ? { x: m.x, y: m.y } : { x: l.x, y: l.y });
+    const at = (lv && randomFloor(lv, this.rng, (x, y) => this.lanternDropOk(x, y) && !this.monsterAt(x, y))) || (m ? { x: m.x, y: m.y } : { x: l.x, y: l.y });
     this.dropLantern(at.x, at.y);
   },
 

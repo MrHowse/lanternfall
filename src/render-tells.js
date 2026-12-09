@@ -136,16 +136,30 @@ export function installTellsRender(Renderer) {
     const ctx = this.ctx;
     ctx.save();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const stack = new Map();
+    // A callout that would overprint one already up (the same cell, or a neighbour:
+    // each label is wider than a tile) is lifted above it, a line at a time. The lift
+    // is worked out once, on its first frame, so nothing jumps about afterwards
+    // (every callout rises at the same speed, so they stay apart).
+    const drawn = [];
     for (const c of this.callouts) {
       const t = (now - c.t0) / CALLOUT_MS; if (t < 0) continue;
-      // Callouts on the same cell stack upwards instead of overprinting.
-      const key = `${c.x},${c.y}`, n = stack.get(key) || 0; stack.set(key, n + 1);
       const pop = this.reduced ? 1 : t < 0.17 ? 1.3 - 0.3 * (t / 0.17) : 1;
       const size = Math.round(cs * TIER_SIZE[c.tier] * pop);
-      const px = X(c.x) + cs / 2, py = Y(c.y) - cs * (0.35 + n * 0.75) - (this.reduced ? 0 : cs * 0.8 * t);
-      ctx.globalAlpha = t > 0.7 ? (1 - t) / 0.3 : 1;
       ctx.font = `900 ${size}px ${FONT}`;
+      const px = X(c.x) + cs / 2, rise = this.reduced ? 0 : cs * 0.8 * t;
+      const w = (ctx.measureText(c.text).width || c.text.length * size * 0.6) / pop + 6, h = cs * TIER_SIZE[c.tier] + 3;
+      if (c.lift == null || c.cs !== cs) {
+        c.lift = 0; c.cs = cs;
+        for (let k = 0; k < 8; k++) {
+          const y = Y(c.y) - cs * 0.35 - c.lift - rise;
+          const hit = drawn.find((o) => Math.abs(o.x - px) * 2 < o.w + w && Math.abs(o.y - y) * 2 < o.h + h);
+          if (!hit) break;
+          c.lift += y - (hit.y - (hit.h + h) / 2);
+        }
+      }
+      const py = Y(c.y) - cs * 0.35 - c.lift - rise;
+      drawn.push({ x: px, y: py, w, h });
+      ctx.globalAlpha = t > 0.7 ? (1 - t) / 0.3 : 1;
       ctx.lineWidth = Math.max(3, size / 5); ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineJoin = 'round';
       ctx.strokeText(c.text, px, py);
       ctx.fillStyle = c.colour; ctx.fillText(c.text, px, py);

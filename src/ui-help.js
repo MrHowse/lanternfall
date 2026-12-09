@@ -1,0 +1,230 @@
+// Help (?): six short tabs instead of one long page. Basics, The Lantern, The
+// City, Fighting, Keys and Between Runs. The Keys tab is built from the UI's own
+// keymap, so it never goes stale: an action nobody has described yet still gets
+// a row. Installed with one line at the bottom of src/ui.js:
+//   installHelpUi(UI, KEYMAP);
+// Other modules describe their own keys with UI.keyHelp.myAction = 'What it does.'
+//
+// The tab texts are plain functions of a small context, so tools/test-hints.mjs
+// can check them in Node (length, spelling, keys coverage).
+import { DIAL } from './lantern.js';
+import { DISTRICTS } from './data/districts.js';
+import { TOWN_NAME } from './data/shops.js';
+import { T } from './tiles.js';
+import { STAGGER_FRAC } from './data/tells.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const k = (s) => `<kbd>${esc(s)}</kbd>`;
+
+// What each keymap action does, in a few words. Actions missing here fall back
+// to UI.keyHelp[action], then to the action's own name.
+export const KEY_TEXT = {
+  wait: 'Wait a turn.',
+  explore: 'Explore on your own until something turns up.',
+  rest: 'Rest until healed. The lantern is shuttered while you rest.',
+  stairs: 'Go down the stairs, or walk to them if you know where they are.',
+  upstairs: 'Go up the stairs, or walk back to them.',
+  pickup: 'Pick up, kneel at an altar, or use what you stand on.',
+  inv: 'Your pack: use, wear, throw or drop things.',
+  throw: 'Throw something. Tab picks a target.',
+  zap: 'Zap a wand. Tab picks a target.',
+  fire: 'Shoot the sling, bow or crossbow you wield.',
+  lantern: 'Shutter or open the lantern. It reopens at the setting you left.',
+  dialdown: 'Turn the lantern down a setting. Costs no time.',
+  dialup: 'Turn the lantern up a setting. Costs no time.',
+  setdown: 'Set the lantern down here, or pick it up again.',
+  knock: 'Knock on the lantern’s tin. The sound maps the walls round you, and rings hollow on umbral ground. Loud.',
+  char: 'Your character sheet, and the Lore of Ruin.',
+  chronicle: 'The Chronicle: past nights, the fallen and the flame.',
+  help: 'This help.',
+  sound: 'Sound on or off.',
+  zoomin: 'Zoom the map in.',
+  zoomout: 'Zoom the map out.',
+  menu: 'The title screen (or cancel aiming).',
+};
+// Keys that move you are handled apart from the keymap; they get fixed rows.
+export const MOVE_ROWS = [
+  [['arrows', 'h j k l'], 'Move, or attack whatever is in the way.'],
+  [['y u b n', 'numpad'], 'Move diagonally.'],
+  [['shift + move'], 'Run until something changes. Any key stops a run, an explore or a rest.'],
+  [['click'], 'Walk there, attack a monster, or act on your own tile.'],
+];
+const KEY_NAMES = { ' ': 'space', Escape: 'Esc', Numpad5: 'numpad 5', Enter: 'Enter', Tab: 'Tab' };
+export const keyName = (key) => KEY_NAMES[key] || key;
+const nice = (a) => String(a).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase()) + '.';
+
+// One row per action in the keymap, in the order the keymap lists them:
+// [{ action, keys: [display names], text }].
+export function keyRows(keymap, extra = {}) {
+  const rows = [], byAct = new Map();
+  for (const [key, action] of Object.entries(keymap || {})) {
+    if (!byAct.has(action)) { const r = { action, keys: [], text: KEY_TEXT[action] || extra[action] || nice(action) }; byAct.set(action, r); rows.push(r); }
+    const name = keyName(key);
+    if (!byAct.get(action).keys.includes(name)) byAct.get(action).keys.push(name);
+  }
+  return rows;
+}
+
+// Landmarks are another chunk's feature: mention them only once they exist (their
+// prop tiles are in T, or the registry carries landmark data).
+export const hasLandmarks = (ctx = {}) => T.BARREL != null || Object.keys(ctx.reg?.landmarks || {}).length > 0;
+
+// ---------- the tabs ----------
+// ctx: { keymap, keyHelp, reg } (the UI supplies them; tests pass their own).
+export const HELP_TABS = [
+  {
+    id: 'basics', name: 'Basics',
+    html: () => `
+      <p>You start in <b>${TOWN_NAME}</b>, the last lit street, with a little gold. Fifteen depths below lies the Dawnstone. Bring it back up.</p>
+      <ul class="help-list">
+        <li><b>Move</b> with the arrow keys, ${k('h j k l')} (and ${k('y u b n')} for diagonals) or the numpad. Click a tile to walk there.</li>
+        <li><b>Fight</b> by walking into a monster. Hover over anything to learn about it, including your chance to hit.</li>
+        <li><b>Pick things up</b> by walking over them, or with ${k('g')}. Your pack is ${k('i')}.</li>
+        <li><b>Explore</b> with ${k('x')}. It stops when something turns up. Any key stops it.</li>
+        <li><b>Stairs:</b> ${k('>')} goes down, or walks you to stairs you have seen. ${k('<')} goes back up. Levels stay as you left them.</li>
+        <li><b>Rest</b> with ${k('r')} when nothing is near. You heal, and the lantern is shuttered while you sleep.</li>
+        <li><b>Shops</b> in ${TOWN_NAME}: walk into a doorway to buy, sell or pay for a service. Your lodging has a chest that keeps things between trips.</li>
+        <li><b>A scroll of recall</b> takes you home from any depth, and back down to the deepest one.</li>
+      </ul>
+      <p>Death is for good. The game saves as you go, so you can close the page and come back.</p>`,
+  },
+  {
+    id: 'lantern', name: 'The Lantern',
+    html: () => `
+      <p>Your lantern is how far you see and how far you are seen. It burns oil every turn below ground (none in town). The dial has four settings, ${k('[')} and ${k(']')}; changing it costs no time.</p>
+      <table class="help-dial"><thead><tr><th>Setting</th><th class="n">Sight</th><th class="n">Oil a turn</th><th class="n">Noticed from</th></tr></thead><tbody>
+        ${DIAL.map((d) => `<tr><td>${esc(d.name)}</td><td class="n">${d.radius == null ? 'a step' : d.radius}</td><td class="n">${d.burn}</td><td class="n">${d.notice}</td></tr>`).join('')}
+      </tbody></table>
+      <ul class="help-list">
+        <li>${k('f')} shutters it, and opens it again at the setting you left.</li>
+        <li>${k('d')} sets it down. It keeps burning your oil, you can watch its pool of light from the dark, and whatever comes to look finds the lantern, not you.</li>
+        <li>${k('q')} knocks on the tin. You hear the shape of the walls round you, and umbral ground rings hollow. Everything near hears it too.</li>
+        <li>Flasks of oil fill it from the pack. Wenna in ${TOWN_NAME} sells them.</li>
+        <li>Monsters care about light. Some are drawn to it, some wait at its edge, some drink it, and some cannot see it at all.</li>
+      </ul>`,
+  },
+  {
+    id: 'city', name: 'The City',
+    html: (ctx = {}) => `
+      <p>The fifteen depths are one sunken city, in the same order every time. Only the street names change.</p>
+      <dl class="help-districts">${DISTRICTS.map((d) => `<dt>${esc(d.name)} <small>${d.depths[0] === d.depths[1] ? `depth ${d.depths[0]}` : `depths ${d.depths[0]}-${d.depths[1]}`}</small></dt><dd>${esc(d.lore || '')}</dd>`).join('')}</dl>
+      <p><b>Umbral ground</b> exists only in the dark: bridges over chasms, arches through rock, shadow stairs. Shutter the lantern and it holds you. Let light touch it and it forgets itself, with you on it.</p>
+      <p><b>Canals</b> can be swum, slowly. <b>Glass</b> lets light through, but not you.${T.LAMP_DEAD != null ? ' <b>Dead city lamps</b> can be fed oil, and then they light that street for good.' : ''}</p>
+      ${hasLandmarks(ctx) ? '<p><b>Landmarks.</b> Each district keeps a few set pieces of the old city, drawn as they stood. You find at most one on a level. Hover over one to learn what it was, and walk into its odd parts to see what they still do.</p>' : ''}`,
+  },
+  {
+    id: 'fighting', name: 'Fighting',
+    html: () => `
+      <ul class="help-list">
+        <li><b>Marks over heads:</b> <span style="color:#bcd">z</span> asleep, <span style="color:#ffc24d">?</span> looking for something, <span style="color:#ff5a4a">!</span> hunting you.</li>
+        <li><b>Sleepers</b> take double damage from your first blow. So does anything awake that hasn’t spotted you while you stand in the dark, at Wick or shuttered: an ambush.</li>
+        <li><b>Tells.</b> Heavy blows are wound up in plain sight. A countdown sits over the monster and the tiles it will hit are hatched in its colour. Step out of them.</li>
+        <li><b>Stagger.</b> Hit a monster for a fifth of its health (${Math.round(STAGGER_FRAC * 100)}%) while it winds up and it loses the blow and its next turn.</li>
+        <li><b>Fire</b> keeps burning for a few turns after it catches. Water puts flames out, yours included.</li>
+        <li><b>Throwing:</b> ${k('t')}. A potion that would hurt you is a fine thing to throw at someone else.</li>
+        <li><b>Shooting:</b> wield a sling, bow or crossbow and press ${k('v')}. Some shots can be picked up again.</li>
+        <li><b>Running away</b> is allowed. Hunters give up if they lose you for long enough.</li>
+      </ul>`,
+  },
+  {
+    id: 'keys', name: 'Keys',
+    html: (ctx = {}) => `
+      <table class="help-keys"><tbody>
+        ${MOVE_ROWS.map(([keys, text]) => `<tr><td>${keys.map(k).join(' ')}</td><td>${esc(text)}</td></tr>`).join('')}
+        ${keyRows(ctx.keymap, ctx.keyHelp).map((r) => `<tr data-action="${esc(r.action)}"><td>${r.keys.map(k).join(' ')}</td><td>${esc(r.text)}</td></tr>`).join('')}
+      </tbody></table>`,
+  },
+  {
+    id: 'between', name: 'Between Runs',
+    html: () => `
+      <p>Every descent is a night, and the city keeps count. ${k(';')} opens the Chronicle.</p>
+      <ul class="help-list">
+        <li><b>The Chronicle</b> keeps your past descents, your records, and the names of the fallen.</li>
+        <li><b>The flame remembers.</b> Your lantern is lit from the last delver who died, and carries up to three memories of how it went. They are warnings, not gifts.</li>
+        <li><b>Gutterlights.</b> Where someone died, their lantern burns on for a few nights. Step on one to take its oil or their heirloom, or to tend it for whoever comes next.</li>
+        <li><b>The Lore of Ruin.</b> Learn how the city works and it is written down for good: ${k('c')}, then the Lore of Ruin tab.</li>
+        <li><b>Unlocks.</b> New callings and ancestries open as you reach milestones over many descents.</li>
+        <li><b>Today’s descent</b> is the same for everyone, with no memories and no fallen lanterns in it.</li>
+      </ul>`,
+  },
+];
+
+// Plain words of a tab (for the tests: length and spelling).
+export const tabText = (tab, ctx) => tab.html(ctx).replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim();
+
+const CSS = `
+#sheet.help{width:min(860px,100%)}
+#sheet .help-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 14px;border-bottom:1px solid var(--line)}
+#sheet .help-tabs button{background:none;border:1px solid transparent;border-bottom:none;border-radius:7px 7px 0 0;padding:6px 12px;color:var(--dim);margin-bottom:-1px;min-height:38px;font-size:16px}
+#sheet .help-tabs button:hover{color:var(--ink)}
+#sheet .help-tabs button[aria-selected="true"]{color:var(--amber);border-color:var(--line);background:var(--panel2)}
+#sheet .help-tabs button:focus-visible{outline:1px solid var(--amber)}
+#sheet .help-tabs kbd{margin-right:5px;font-size:11px;opacity:.75}
+#sheet .help-pane{height:min(56vh,470px);overflow-y:auto;padding-right:6px;font-size:16px;line-height:1.45}
+#sheet .help-pane p{margin:0 0 10px}
+#sheet .help-list{margin:0 0 10px;padding-left:18px}
+#sheet .help-list li{margin:0 0 6px}
+#sheet .help-dial{margin:4px 0 12px;width:auto;min-width:60%}
+#sheet .help-dial td.n,#sheet .help-dial th.n{text-align:right}
+#sheet .help-districts{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 0 12px}
+#sheet .help-districts dt{color:var(--amber);white-space:nowrap}
+#sheet .help-districts dt small{color:var(--dim);margin-left:4px}
+#sheet .help-districts dd{margin:0;color:#d8d0c0}
+#sheet .help-keys td:first-child{white-space:nowrap;width:1%;padding-right:14px}
+#sheet .help-keys kbd{margin-right:3px}
+#sheet .help-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+#sheet .help-foot .spacer{flex:1}`;
+
+export function installHelpUi(UI, keymap) {
+  UI.keyHelp ||= {};
+  if (typeof document !== 'undefined' && !document.getElementById('help-css')) {
+    const st = document.createElement('style');
+    st.id = 'help-css'; st.textContent = CSS;
+    document.head.appendChild(st);
+  }
+  const P = UI.prototype;
+  // back: what Esc and the close button do (the title screen, when opened from there).
+  P.showHelp = function showHelp(back, tab = this.helpTab || 'basics') {
+    const done = () => (back ? back() : this.closeModal());
+    const ctx = { keymap, keyHelp: UI.keyHelp, reg: this.reg };
+    let cur = HELP_TABS.findIndex((t) => t.id === tab);
+    if (cur < 0) cur = 0;
+    this.openModal(`
+      <h2>How to play</h2>
+      <div class="help-tabs" role="tablist" aria-label="Help topics">${HELP_TABS.map((t, i) => `<button role="tab" id="help-tab-${t.id}" data-i="${i}" aria-controls="help-pane"><kbd>${i + 1}</kbd>${esc(t.name)}</button>`).join('')}</div>
+      <div class="help-pane" id="help-pane" role="tabpanel" tabindex="0"></div>
+      <div class="help-foot">
+        <button class="btn main" id="h-close"><kbd>Esc</kbd> Back to the dark</button>
+        <span class="spacer"></span>
+        ${this.showReading ? '<button class="btn" id="h-read">Text and hints</button>' : ''}
+        ${this.showSound ? '<button class="btn" id="h-sound">Sound and motion</button>' : ''}
+      </div>
+      <p class="k" style="color:var(--dim);font-size:14px;margin-top:8px">${k('←')} ${k('→')} or the numbers switch topics.</p>`,
+    (e) => {
+      if (['Escape', 'Enter', '?'].includes(e.key)) { e.preventDefault(); done(); return; }
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show((cur + (e.key === 'ArrowRight' ? 1 : -1) + HELP_TABS.length) % HELP_TABS.length, true); return; }
+      const n = Number(e.key);
+      if (n >= 1 && n <= HELP_TABS.length) { e.preventDefault(); show(n - 1, true); }
+    });
+    const sheet = document.getElementById('sheet');
+    sheet.classList.add('help');
+    const show = (i, focus) => {
+      cur = i; this.helpTab = HELP_TABS[i].id;
+      const pane = document.getElementById('help-pane');
+      pane.innerHTML = HELP_TABS[i].html(ctx);
+      pane.scrollTop = 0;
+      pane.setAttribute('aria-labelledby', `help-tab-${HELP_TABS[i].id}`);
+      for (const b of sheet.querySelectorAll('.help-tabs button')) {
+        const on = Number(b.dataset.i) === i;
+        b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
+        if (on && focus) b.focus({ preventScroll: true });
+      }
+    };
+    for (const b of sheet.querySelectorAll('.help-tabs button')) b.onclick = () => show(Number(b.dataset.i));
+    document.getElementById('h-close').onclick = done;
+    const again = () => this.showHelp(back, HELP_TABS[cur].id);
+    if (document.getElementById('h-read')) document.getElementById('h-read').onclick = () => this.showReading(again);
+    if (document.getElementById('h-sound')) document.getElementById('h-sound').onclick = () => this.showSound(again);
+    show(cur);
+  };
+}
