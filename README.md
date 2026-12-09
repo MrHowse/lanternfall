@@ -133,7 +133,9 @@ a dry fountain and a walled market yard. Its floors are greased with old tallow 
 burns like oil, and its goblins carry tallow torches. The Wickworks is one long
 foundry hall over a chasm, crossed by catwalks, where lines of bellows vents
 glow, then blast flame on a beat you can read, and lamp kilns in the walls
-refill your lantern once each. Every depth has stairs up as well as down, and levels stay as you left them.
+refill your lantern once each. Rootward is overgrown: root walls that burn,
+hanging roots you cannot see through, hollows the roots have sealed, and what
+you burn grows back while you are away. Every depth has stairs up as well as down, and levels stay as you left them.
 
 **Monsters that read the light.** Moths circle your lantern instead of biting
 you. Shy things wait at the edge of your light until you dim it. Light-eaters go
@@ -238,10 +240,11 @@ in Node too (the tests and the bot use it there).
 | `src/lamps.js` | Dead city lamps, kindling, the lamp line, the starved Warden and the Warden who remembers. |
 | `src/landmarks.js` | Landmarks: stamping the hand-drawn set pieces, first sight, and the props (barrels, braziers, levers, chandeliers). |
 | `src/surfaces.js`, `src/data/surfaces.js` | Surfaces: oil, fire and smoke on the floor (a saved layer over the tiles), the reaction table, the fire cap, smoke that blocks sight; spilling lantern oil (`p`), the flask's burning oil, the tinderstick, lightning running through water. |
+| `src/roots.js`, `src/data/roots.js`, `src/packs/roots.js` | Rootward's roots: root walls that burn (fire beside them, or your lantern held to them with `g`), hanging roots that block sight and hide what stands in them, hollows sealed on first arrival, and burnt roots that grow back while you are away. |
 | `src/ice.js`, `src/data/ice.js` | Ice: water frozen by a drake's breath (the `'freeze'` event), saved per level; swimmers forced out, the thaw, fire melting it. |
 | `src/arts.js`, `src/data/arts.js` | Weapon arts on the `hit` event: the mace's and great hammer's shove (walls, other monsters, chasms, fire, oil) and the lamphook's reach and pull (`v`). |
 | `src/chronicle.js`, `src/flame.js` | The Chronicle (the lifetime store, pure) and the Line of the Flame: memories and gutterlights. |
-| `src/gen/` | District map generators: `cellarways.js`, `chandlers.js` (the Chandlers' Ward), `bellwater.js` (canals), `wickworks.js` (the Wickworks foundry), `nave.js` (the Glass Nave). |
+| `src/gen/` | District map generators: `cellarways.js`, `chandlers.js` (the Chandlers' Ward), `bellwater.js` (canals), `wickworks.js` (the Wickworks foundry), `nave.js` (the Glass Nave), `rootward.js` (Rootward's roots). |
 | `src/packs/` | The game's own content packs (`index.js` lists them), set up through the mod api before any mods: `lantern`, `districts`, `flame`, `umbral`, `photic`, `tells`, `waterglass`, `lamps`, `landmarks`, `surfaces`, `arts`, `ice`. |
 | `src/data/` | Plain data: monsters, items, perks, ancestries, callings, rooms, shops, districts, memories, sounds, umbral rooms, photic numbers, tells, lore, lamps, the Warden's memory, landmarks (their ASCII maps), and `tuning.js` (the main balance numbers, gathered in one place). |
 | `src/render.js`, `src/atmos.js` | Canvas renderer: lighting, animation, effects; dust, flicker, shimmer and fog. |

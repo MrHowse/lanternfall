@@ -58,6 +58,7 @@ You can change the game in two ways:
 - [Weapon arts: shove and hook](#weapon-arts-shove-and-hook)
 - [Ice: frozen water](#ice-frozen-water)
 - [The Wickworks: bellows vents and lamp kilns](#the-wickworks-bellows-vents-and-lamp-kilns)
+- [Rootward: root walls, hanging roots and regrowth](#rootward-root-walls-hanging-roots-and-regrowth)
 
 ## Lessons
 
@@ -606,7 +607,7 @@ All of it is plain data in `DISTRICTS` in `src/data/districts.js`:
 | `ambience` | The key of its background sound. |
 | `palette` | `{ floor, wall, tint, moss }`. Floor and wall colours are mixed half and half into the map's own, so a door still looks like a door. `tint` washes the whole screen (keep its alpha low, about 0.1). `moss` (optional) recolours moss light. |
 | `gen` | The id of a level generator (see below), or `null` for rooms and corridors. |
-| `cavesChance` | When there is no generator, the chance a level is natural caves. A generator may read it too: the Chandlers' Ward's does (`ctx.district.cavesChance`). |
+| `cavesChance` | When there is no generator, the chance a level is natural caves. A generator may read it too: the Chandlers' Ward's, the Wickworks' and Rootward's do (`ctx.district.cavesChance`). |
 | `ecology` | `{ monsterId: multiplier }`. Multiplies how often a monster turns up here. It only works inside the monster's own `depth` range. |
 | `conditions` | Theme ids. When a level rolls a theme (about a third of levels from depth 2), it is one of these. |
 | `lore` | The line on the card and in the log. |
@@ -2468,3 +2469,141 @@ mid-blast.
 - It draws a kiln it has seen once it would gain at least 100 oil
   (`notes.kilnsDrawn`).
 - As everywhere, it treats chasms as walls.
+
+## Rootward: root walls, hanging roots and regrowth
+
+Depths 13-14 are Rootward, where the city is mostly root. The map is
+`src/gen/rootward.js` (registered as `rootward` by the roots pack,
+`src/packs/roots.js`, with `api.addGenerator`, the same call a mod uses). What
+the roots do is `src/roots.js`, mixed into `Game.prototype`, and the numbers are
+`ROOTS` in `src/data/roots.js`. The words are in `ROOT_WORDS`.
+
+**The map.** The bones are the old caves or rooms and corridors: the
+generator rolls the district's `cavesChance` (0.7) and calls `ctx.cavesLevel` or
+`ctx.roomsLevel`, so `lv.kind` stays `'caves'` or `'rooms'`. The roots are laid
+over them:
+
+- **Root walls** (`T.ROOTS`) plug passages, floor with rock on two opposite
+  sides. A plug is kept only if `ctx.connected(lv)` still holds with it in place.
+  Root walls are not walkable, so **every floor tile can be reached without
+  burning anything**. Burning is a shortcut, never the only way.
+- **Root masses** grow out of rock faces (never into the floor), now and then
+  one cell deeper. Burn one and you get an alcove, or a new way through where
+  the rock was thin.
+- **Thickets** of root wall stand on open cave floor, like pillars that burn.
+  Each one is also checked with `ctx.connected`.
+- **Hanging roots** (`T.HANGING_ROOTS`) hang in curtains across passages and in
+  clumps over open floor. You can walk through them, but not see through them.
+- **Hollows** are small rooms (`ROOTS.hollowW` x `hollowH`) dug into solid
+  rock, at least `ROOTS.hollowFar` steps from the start, each joined by a neck one
+  to three cells long. Their floor is `T.ROOT_BED`, not `T.FLOOR`, so nothing
+  generated afterwards lands in them: stairs, monsters, loot and traps all look
+  for `T.FLOOR`. (If a landmark or special room is stamped over a hollow, the
+  hollow is no longer intact and is simply not sealed.)
+
+`lv.rootward` holds the hollows as plain data saved with the level:
+
+```js
+{ hollows: [{ x, y, w, h, neck: [[x, y], ...], sealed, open }],
+  plugs,        // how many passages got a root wall
+  sealedAt }    // set when the hollows were sealed (first arrival)
+```
+
+| Tile | Id | What it is |
+|---|---|---|
+| `T.ROOTS` | 43 | A root wall. It blocks walking and sight, and it burns. |
+| `T.HANGING_ROOTS` | 44 | Hanging roots. You can walk through them but not see through them, and they burn. |
+| `T.ROOT_ASH` | 45 | Burnt roots: floor that grows back. |
+| `T.ROOT_BED` | 46 | A hollow's root-matted floor. |
+
+**Sealing the hollows.** On the first arrival (`'levelStart'`, not a revisit),
+`game.sealHollows()` turns each intact hollow's neck into root wall. It does
+this only if nothing but the hollows is then cut off from where you stand (a
+`distanceMap` check). Then it moves any monster inside out through the neck, puts
+`ROOTS.hollowLoot` items inside (`game.rollLoot(depth + 1)`), and marks the
+hollow's cells unseen. If the check fails, the neck gets hanging roots instead
+and the hollow is just a dead end. The reachability checks in `tools/test.mjs`
+skip `T.ROOT_BED` for this reason.
+
+**Burning.** Root cells burn through the surface layer (see *Surfaces*):
+
+- `game.burnRoot(x, y, turns)` turns a root cell into `T.ROOT_ASH` and lays fire
+  on it (`ROOTS.burn` turns), so the fire walks on into the rest of the mass. It
+  respects the fire cap (`FIRE.cap`). It records the cell in `lv.rootBurnt` as
+  `[cell index, the tile it was]`. The cells caught in one turn make one `rootBurn`
+  fx and one log line when you can see them.
+- On `'turn'`, `game.rootsTurn()` lets every burning cell set the root cells
+  beside it alight: a root wall with chance `ROOTS.catchWall` (0.35), hanging
+  roots with `ROOTS.catchHanging` (1).
+- The roots pack wraps `addSurface`: fire laid straight onto a root cell burns
+  it at once. That covers a flask's burning oil, a fire splash, a tinderstick
+  (`lightTile`) and fire spreading onto hanging roots. A fire splash reaches the
+  wall it hits, because `blastReaches` lets the end cell be opaque.
+- An `'interact'` filter makes `g` beside a root wall call
+  `game.kindleRoot(x, y)`. It costs `ROOTS.kindleOil` (30) oil and takes a turn
+  (`act`, so monsters move). With the lantern set down, or too little oil, it
+  says why and costs nothing (`game.kindleRootRefusal()`).
+- A `'bump'` filter makes walking into a root wall say what it is (no turn).
+- A wand of digging stops at a root wall, as it does at glass.
+- When the seal of a hollow burns, the hollow is marked `open` and the log says
+  so once.
+
+**Regrowth.** On `'leaveLevel'` the roots pack sets `lv.rootLeft = turn`. When
+you come back (`'levelStart'` with `revisit`) after at least `ROOTS.regrow`
+(150) turns, `game.regrowRoots()` turns every burnt cell back into the tile it
+was, as long as the cell is clear. A cell is not clear if:
+
+- a surface still lies on it (fire and smoke that burnt out while you were away
+  do not count),
+- a creature or an item is on it, or
+- you are standing there.
+
+Root walls only ever stood where the level could do without them, so regrowth
+cannot cut you off. It still checks: if the stairs or the start could not be
+reached afterwards, the walls stay burnt. A hollow whose seal grew back is shut
+again. You hear fx `regrow`, and the log says so after the arrival line (through
+`pendingOmen`).
+
+**Sight.** Hanging roots are `see: false`, so they block your view and light
+as a wall does. The roots pack also wraps `canSee` and `noticePlayer`: a
+creature standing in hanging roots is hidden from anything more than a step
+away, both ways (`game.hiddenByRoots(a, b)`), just as smoke hides things.
+
+| Name | Default | What it is |
+|---|---|---|
+| `ROOTS.plugs`, `faces`, `thickets`, `curtains`, `clumps`, `hollows` | ranges | How many of each a level gets. |
+| `ROOTS.catchWall`, `catchHanging` | `0.35`, `1` | Chance a turn that a root beside burning ground catches. |
+| `ROOTS.burn` | `[4, 6]` | Turns a root cell burns once caught. |
+| `ROOTS.kindleOil` | `30` | Oil it costs to hold your lantern to a root wall. |
+| `ROOTS.regrow` | `150` | Turns away before burnt roots grow back. |
+| `ROOTS.hollowLoot` | `[1, 2]` | Items in each sealed hollow. |
+
+`ROOTS` is on `--tune` (`--tune ROOTS.regrow=60`).
+
+**Teaching.** There are two hints: `roots` (a root wall in view, key `g`) and
+`hanging-roots`. There is a City help line, the What's new districts line
+(`WHATS_NEW_ID` `city-maps-4`), the tiles' tooltip text, and two Lore entries
+added with `api.addLore`: `root-fire` (found when you see roots catch) and
+`regrowth` (found when you see roots that grew back). The fx `rootBurn` and
+`regrow` each have a recipe of the same name in `src/data/sounds.js`.
+`src/render.js` draws sparks and green dust for them, only on cells in sight.
+
+**Saving.** There is no `SAVE_VERSION` bump:
+
+- The roots are ordinary tiles.
+- `lv.rootward`, `lv.rootBurnt` and `lv.rootLeft` are plain data on the level,
+  which version 7 already saves whole. An old save simply lacks them, and an old
+  Rootward level has no root tiles.
+
+`tools/test-roots.mjs` round-trips a level mid-burn and a kept level through
+its regrowth. An every-step save/load case in `test-smoke.mjs`
+(`every-roots`) sets fire beside the roots.
+
+**The landmarks.** The Root Throne and the Old Cistern still stand in Rootward
+(they fit on at least 75% of levels when forced). The root wall's tooltip uses
+the throne's own words for its roots.
+
+**The bot** (`tools/sim.mjs`) has no new rule. It never burns roots and never
+opens hollows. It routes round root walls, which is always possible, walks
+through hanging roots, and steps out of fire as before. `test-roots.mjs` checks
+that it gets through depths 13-14 without getting stuck.

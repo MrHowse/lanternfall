@@ -17,9 +17,11 @@
 // Systems from later waves (ink, flash and lance) add their numbers here when
 // they arrive. Surfaces (group 4) are in: FIRE, SURFACES, SPILL, FLASK, TINDER and CONDUCT
 // (and GREASE, group 5);
-// the weapon arts add SHOVE and HOOK; ice adds ICE; the Wickworks adds WORKS.
+// the weapon arts add SHOVE and HOOK; ice adds ICE; the Wickworks adds WORKS;
+// Rootward adds ROOTS.
 import * as lantern from '../lantern.js';
 import * as works from './works.js';
+import * as roots from './roots.js';
 import * as game from '../game.js';
 import * as tells from './tells.js';
 import * as photic from './photic.js';
@@ -93,6 +95,13 @@ export const TUNING = {
   // line's blasts), warn (turns it glows first), blast (dice of fire, burning
   // turns), kilnOil (oil a lamp kiln gives). Try: --tune WORKS.kilnOil=100
   WORKS: works.WORKS,
+  // src/data/roots.js: Rootward (depths 13-14). The layout numbers (plugs,
+  // faces, thickets, curtains, clumps, hollows) and what the roots do:
+  // catchWall/catchHanging (chance a turn a root beside burning ground
+  // catches), burn (turns a root burns), kindleOil (oil to hold your lantern to
+  // a root wall), regrow (turns away before burnt roots grow back).
+  // Try: --tune ROOTS.regrow=60
+  ROOTS: roots.ROOTS,
 };
 
 // name: [value, where it lives, what it does]

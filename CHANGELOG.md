@@ -5,6 +5,25 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Finish the city's maps (December 2026)
 
+- **Rootward is overgrown.** Depths 13 and 14 are still old caves or rooms,
+  but now the roots have them. Root walls (`§`) plug some passages and grow out
+  of the rock; there is always a way round, but they burn. Press `g` beside one
+  to hold your lantern to it (30 oil and a turn), or let fire on the floor find
+  it (a flask, a tinderstick, spilt oil and a spark), and the fire walks on
+  through the rest of the wall. Curtains and clumps of hanging roots (`¦`) can be
+  walked through but not seen through, and nothing more than a step away sees
+  whoever stands in them, you included. One or two hollows on each level are
+  sealed with root, with something the roots have hoarded inside: burn your way
+  in. Leave a level for 150 turns or more and what you burnt grows back, hollow
+  seals too. Two hints, the City help tab, the tooltips, the What's new card
+  (shown again once) and two new Lore entries (*Root fire*, *Regrowth*) explain
+  it, and roots catching and roots grown back each have a sound.
+  *For modders:* tiles `T.ROOTS` 43, `T.HANGING_ROOTS` 44, `T.ROOT_ASH` 45 and
+  `T.ROOT_BED` 46; `ROOTS` in `src/data/roots.js` (on `--tune`); `lv.rootward`,
+  `lv.rootBurnt`, `lv.rootLeft`; `game.burnRoot`, `kindleRoot`, `sealHollows`,
+  `regrowRoots`, `hiddenByRoots`; the `rootBurn` and `regrow` effects. See
+  MODDING, *Rootward*.
+
 - **The Wickworks is a foundry.** Depths 9 and 10 are now one long foundry
   hall, with workshops packed along both sides and a walled casting floor
   (where the Great Kiln and the Bellows Gallery stand when they turn up). One or
