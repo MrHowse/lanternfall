@@ -12,7 +12,8 @@
 //     clumps of them over open floor. You walk through them; you cannot see
 //     through them.
 //   - one or two hollows are dug into solid rock, each joined to the level by a
-//     short neck. Their floor is root-matted (T.ROOT_BED), not plain floor, so
+//     short neck. Only the rooms layout has rock thick enough: the caves leave
+//     almost no solid block, so cave levels (most of Rootward) have none. Their floor is root-matted (T.ROOT_BED), not plain floor, so
 //     nothing generated later (stairs, monsters, loot, traps, landmarks) lands
 //     in them. On your first arrival src/roots.js seals each neck with root and
 //     puts the roots' hoard inside (when the seal leaves the rest of the level

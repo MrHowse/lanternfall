@@ -5,6 +5,7 @@
 // src/data/surfaces.js (SPILL, FLASK, TINDER, CONDUCT).
 // Run with: node tools/test-spill.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Game } from '../src/game.js';
 import { T } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
@@ -293,6 +294,12 @@ test('teaching: p is in the keymap words, and the spill and conduct hints fire w
   const spill = HINTS.find((h) => h.id === 'spill'), conduct = HINTS.find((h) => h.id === 'conduct');
   assert.equal(spill.key, 'p');
   assert.match(spill.text, /takes a turn/); assert.doesNotMatch(spill.text, /no time/);
+  // The docs too: no `p` ... no time left in README or MODDING (the review found README's tour still said so).
+  for (const f of ['README.md', 'MODDING.md']) {
+    const text = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
+    assert.doesNotMatch(text, /\(`p`[^)]*no time\)/, `${f}: spill is not free`);
+  }
+  assert.match(readFileSync(new URL('../MODDING.md', import.meta.url), 'utf8'), /Cells already oil, grease or fire are skipped/, 'the SPILL row names grease');
   assert.equal(spill.when(g, { t: 'tick' }), false, 'no tinderstick yet');
   give(g, 'tinder', { qty: 1 });
   assert.equal(spill.when(g, { t: 'tick' }), true);

@@ -185,10 +185,11 @@ over a sleeping knight and a tired chandelier, a throne of roots that mends you
 and will not let go. Barrels shove and explode, braziers tip, levers pull.
 Modders can draw their own in ASCII (MODDING.md, "Landmarks").
 
-**Living floors.** Oil, fire and smoke lie on the floor. Fire runs along oil,
-sets alight whatever stands in it and dies down to smoke that nothing sees
-through. You can lay your own: spill oil from your lantern (`p`, 60 oil, no
-time), step back, and throw a tinderstick (Wenna sells them) or a flask of oil,
+**Living floors.** Oil, fire and smoke lie on the floor (and, in the
+Chandlers' Ward, tallow grease that never dries). Fire runs along oil and
+grease, sets alight whatever stands in it and dies down to smoke that nothing
+sees through. You can lay your own: spill oil from your lantern (`p`, 60 oil
+and a turn), step back, and throw a tinderstick (Wenna sells them) or a flask of oil,
 whose 3x3 burst now leaves the floor burning for a few turns. Lightning that
 strikes something standing in water runs on through the water to everything in
 it, at half strength, you included. Some weapons have an **art**: a mace or a
@@ -239,16 +240,17 @@ in Node too (the tests and the bot use it there).
 | `src/waterways.js` | Swimming, canal hunters, glass that stops shots. |
 | `src/lamps.js` | Dead city lamps, kindling, the lamp line, the starved Warden and the Warden who remembers. |
 | `src/landmarks.js` | Landmarks: stamping the hand-drawn set pieces, first sight, and the props (barrels, braziers, levers, chandeliers). |
-| `src/surfaces.js`, `src/data/surfaces.js` | Surfaces: oil, fire and smoke on the floor (a saved layer over the tiles), the reaction table, the fire cap, smoke that blocks sight; spilling lantern oil (`p`), the flask's burning oil, the tinderstick, lightning running through water. |
+| `src/surfaces.js`, `src/data/surfaces.js` | Surfaces: oil, tallow grease, fire and smoke on the floor (a saved layer over the tiles), the Chandlers' Ward's grease patches and the goblins' tallow torches, the reaction table, the fire cap, smoke that blocks sight; spilling lantern oil (`p`), the flask's burning oil, the tinderstick, lightning running through water. |
 | `src/roots.js`, `src/data/roots.js`, `src/packs/roots.js` | Rootward's roots: root walls that burn (fire beside them, or your lantern held to them with `g`), hanging roots that block sight and hide what stands in them, hollows sealed on first arrival, and burnt roots that grow back while you are away. |
+| `src/works.js`, `src/data/works.js`, `src/packs/works.js` | The Wickworks: bellows vents that blast on a beat you can read (warned, timed for travel and the bot), and lamp kilns that refill your lantern once each. |
 | `src/ice.js`, `src/data/ice.js` | Ice: water frozen by a drake's breath (the `'freeze'` event), saved per level; swimmers forced out, the thaw, fire melting it. |
 | `src/arts.js`, `src/data/arts.js` | Weapon arts on the `hit` event: the mace's and great hammer's shove (walls, other monsters, chasms, fire, oil) and the lamphook's reach and pull (`v`). |
 | `src/chronicle.js`, `src/flame.js` | The Chronicle (the lifetime store, pure) and the Line of the Flame: memories and gutterlights. |
 | `src/gen/` | District map generators: `cellarways.js`, `chandlers.js` (the Chandlers' Ward), `bellwater.js` (canals), `wickworks.js` (the Wickworks foundry), `nave.js` (the Glass Nave), `rootward.js` (Rootward's roots). |
-| `src/packs/` | The game's own content packs (`index.js` lists them), set up through the mod api before any mods: `lantern`, `districts`, `flame`, `umbral`, `photic`, `tells`, `waterglass`, `lamps`, `landmarks`, `surfaces`, `arts`, `ice`. |
+| `src/packs/` | The game's own content packs (`index.js` lists them), set up through the mod api before any mods: `lantern`, `districts`, `flame`, `umbral`, `photic`, `tells`, `waterglass`, `lamps`, `landmarks`, `surfaces`, `ice`, `arts`, `works`, `roots`. |
 | `src/data/` | Plain data: monsters, items, perks, ancestries, callings, rooms, shops, districts, memories, sounds, umbral rooms, photic numbers, tells, lore, lamps, the Warden's memory, landmarks (their ASCII maps), and `tuning.js` (the main balance numbers, gathered in one place). |
 | `src/render.js`, `src/atmos.js` | Canvas renderer: lighting, animation, effects; dust, flicker, shimmer and fog. |
-| `src/render-umbral.js`, `src/render-photic.js`, `src/render-tells.js`, `src/render-landmarks.js`, `src/render-surfaces.js` | Render add-ons: umbral outlines, ripples and echo shapes; photic marks and glows; tell hatching, callouts and hitstop; landmark props and stained glass; oil, burning ground and smoke, and cracks in thin ice. |
+| `src/render-umbral.js`, `src/render-photic.js`, `src/render-tells.js`, `src/render-landmarks.js`, `src/render-surfaces.js`, `src/render-works.js` | Render add-ons: umbral outlines, ripples and echo shapes; photic marks and glows; tell hatching, callouts and hitstop; landmark props and stained glass; oil, grease, burning ground and smoke, and cracks in thin ice; glowing bellows vents, their blasts and the kilns' glow. |
 | `src/ui.js`, `src/main.js` | Input, panels, dialogs, saving. |
 | `src/store.js`, `src/transfer.js`, `src/ui-saves.js` | The one way to browser storage (every lasting key is listed there); the export file format; Export, Import and Undo import on the title screen. |
 | `src/ui-lantern.js`, `src/ui-districts.js`, `src/ui-chronicle.js` | The lantern gauge and side blocks; arrival cards; the Chronicle panel and the Night card. |

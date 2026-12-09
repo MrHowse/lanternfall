@@ -2103,7 +2103,11 @@ Both arrays are dropped when the last surface goes. Adding them moved
 
 **Effects and sounds.** Oil catching pushes `{ t: 'ignite', x, y, cells }` and
 fire burning out to smoke pushes `{ t: 'smoke', x, y, cells }`, once a turn each;
-both are in `FX_SOUNDS`. The Lore of Ruin entries `ignition` (oil catching in
+both are in `FX_SOUNDS`. The log line ("The oil catches." / "The grease
+catches, and the fire runs across it.") is said once for a fire you can see,
+not every turn it spreads: `s.igniteSaid` holds the turn it was last said, and
+it is said again only after three quiet turns (the effect and its sound still
+come every turn). The Lore of Ruin entries `ignition` (oil catching in
 sight) and `smoke` (smoke in sight) are found here.
 
 **Worked example: a lantern-breaker.** A monster that leaves a slick where it
@@ -2165,7 +2169,7 @@ The numbers are in `src/data/surfaces.js` (and on `--tune`):
 
 | Name | Default | What it is |
 |---|---|---|
-| `SPILL` | `{ oil: 60, tiles: 2 }` | Key `p` (`game.spillOil()`, takes a turn through `game.act`, so monsters move and it cannot be repeated in one turn; a refusal costs no time): `oil` from the lantern makes `tiles` cells of oil, yours first, then the cell beside you nearest the closest monster you can see (the first open one with nothing in sight). Cells already oil or fire are skipped; each cell costs `oil / tiles`. Refused (nothing spent) in Emberwell, with the lantern set down, while you burn, with too little oil, or with nowhere dry. Returns the cells laid. |
+| `SPILL` | `{ oil: 60, tiles: 2 }` | Key `p` (`game.spillOil()`, takes a turn through `game.act`, so monsters move and it cannot be repeated in one turn; a refusal costs no time): `oil` from the lantern makes `tiles` cells of oil, yours first, then the cell beside you nearest the closest monster you can see (the first open one with nothing in sight). Cells already oil, grease or fire are skipped (anything in `FLAMMABLE`, plus fire); each cell costs `oil / tiles`. Refused (nothing spent) in Emberwell, with the lantern set down, while you burn, with too little oil, or with nowhere dry. Returns the cells laid. |
 | `FLASK` | `{ r: 1, turns: [3, 4] }` | A thrown flask of oil: its burst is unchanged (2d4 fire and 3 turns of burning on the 3x3, in `src/data/items.js`), then `game.flaskFire(x, y)` sets every cell of the square that a blast reaches burning for `turns` (oil there burns its own `FIRE.onOil`). |
 | `TINDER` | `{ bare: 2 }` | A tinderstick (item `tinder`, a stacking `tool`) calls `game.lightTile(x, y)` where it lands: oil catches, bare floor burns `bare` turns, water puts it out with a hiss. |
 | `CONDUCT` | `{ reach: 6, frac: 0.5 }` | Lightning in water: see below. |
@@ -2497,7 +2501,11 @@ over them:
   clumps over open floor. You can walk through them, but not see through them.
 - **Hollows** are small rooms (`ROOTS.hollowW` x `hollowH`) dug into solid
   rock, at least `ROOTS.hollowFar` steps from the start, each joined by a neck one
-  to three cells long. Their floor is `T.ROOT_BED`, not `T.FLOOR`, so nothing
+  to three cells long. They need a block of solid rock (the hollow plus a ring of
+  rock round it) within a short neck of the floor, which the rooms layout has
+  and the caves layout almost never does: measured over 120 levels on depths
+  13-14, every rooms level had one or two hollows, and at most 1 cave level in
+  about 90 had any. With `cavesChance` 0.7, about a quarter of Rootward levels have hollows. Their floor is `T.ROOT_BED`, not `T.FLOOR`, so nothing
   generated afterwards lands in them: stairs, monsters, loot and traps all look
   for `T.FLOOR`. (If a landmark or special room is stamped over a hollow, the
   hollow is no longer intact and is simply not sealed.)
@@ -2520,7 +2528,10 @@ over them:
 **Sealing the hollows.** On the first arrival (`'levelStart'`, not a revisit),
 `game.sealHollows()` turns each intact hollow's neck into root wall. It does
 this only if nothing but the hollows is then cut off from where you stand (a
-`distanceMap` check). Then it moves any monster inside out through the neck, puts
+`distanceMap` check). Then it moves any monster inside the hollow or standing
+in its neck to the nearest free cell still joined to where you stand (searched
+in rings from the neck's mouth, no dice; with nowhere to go it is taken off the
+level rather than shut in or left inside the root wall; `game.outsideSeal`), puts
 `ROOTS.hollowLoot` items inside (`game.rollLoot(depth + 1)`), and marks the
 hollow's cells unseen. If the check fails, the neck gets hanging roots instead
 and the hollow is just a dead end. The reachability checks in `tools/test.mjs`
@@ -2556,7 +2567,9 @@ was, as long as the cell is clear. A cell is not clear if:
 
 - a surface still lies on it (fire and smoke that burnt out while you were away
   do not count),
-- a creature or an item is on it, or
+- a creature or an item is on it,
+- your set-down lantern is there (`player.lantern` on this depth; it is not in
+  `s.items`, so it is checked on its own), or
 - you are standing there.
 
 Root walls only ever stood where the level could do without them, so regrowth

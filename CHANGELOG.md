@@ -5,6 +5,17 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Finish the city's maps (December 2026)
 
+- **Small fixes from a review of the new maps.** Drawing a lamp kiln's oil
+  with `g` now takes a turn, as walking into the kiln always did. Burnt roots
+  no longer grow back over your lantern if you set it down there. A creature
+  standing in a hollow's neck when the roots seal it steps out first instead of
+  ending up inside the root wall. A fire running across a big grease or oil
+  patch is announced once, not every turn it spreads. The vent tooltip says
+  "turns".
+  *For modders:* `kilnInteract` goes through `game.act`; `game.outsideSeal`
+  finds where a monster in a sealed hollow goes; `s.igniteSaid` is the turn the
+  catch line was last said.
+
 - **The test bot can swim.** Nothing changes in the game. The bot that
   measures the win rate keeps out of the canals while it carries a spare oil
   flask; `node tools/sim.mjs --swim` plays the same seeds with a bot that swims
@@ -22,9 +33,11 @@ What changed, newest first, written for players. Each entry ends with a short
   it (a flask, a tinderstick, spilt oil and a spark), and the fire walks on
   through the rest of the wall. Curtains and clumps of hanging roots (`¦`) can be
   walked through but not seen through, and nothing more than a step away sees
-  whoever stands in them, you included. One or two hollows on each level are
+  whoever stands in them, you included. Where Rootward is built on the old
+  rooms (about one level in four), one or two hollows dug into the rock are
   sealed with root, with something the roots have hoarded inside: burn your way
-  in. Leave a level for 150 turns or more and what you burnt grows back, hollow
+  in. The old caves have no rock thick enough to dig a hollow in, so cave
+  levels have none. Leave a level for 150 turns or more and what you burnt grows back, hollow
   seals too. Two hints, the City help tab, the tooltips, the What's new card
   (shown again once) and two new Lore entries (*Root fire*, *Regrowth*) explain
   it, and roots catching and roots grown back each have a sound.
@@ -44,7 +57,8 @@ What changed, newest first, written for players. Each entry ends with a short
   Monsters keep off glowing vents, you are warned once before you step onto one
   about to blast, and travel waits for the blast to pass. Oil or grease on the
   grates catches. Lamp kilns (`∩`) in the hall's walls each refill your lantern
-  once, by up to 150 oil: walk into one, or press `g` beside it. A hint, the City
+  once, by up to 150 oil: walk into one, or press `g` beside it (either takes
+  a turn). A hint, the City
   help tab, the tooltips and the What's new card (shown again once) say so, and
   the blast, the wheeze and the kiln each have a sound. Now and then the
   Wickworks is still caves.
@@ -78,9 +92,10 @@ What changed, newest first, written for players. Each entry ends with a short
   share their walls, behind doors you cannot see through (some stand open, some
   walls have come down). Where two streets cross there is a square with a dry
   fountain you can see across but not walk over, and somewhere a walled market
-  yard, where the Tallow Exchange stands when it turns up. Back into a doorway
-  and only one thing at a time can reach you: a hint says so the first time
-  something hunts you there, and so do the City help tab and the What's new
+  yard, where the Tallow Exchange stands when it turns up. Stand just inside a
+  shop door and what hunts you has to come through it, so it usually reaches
+  you one at a time (in the doorway itself the street side is still
+  open): a hint says so the first time something hunts you there, and so do the City help tab and the What's new
   card (shown again once). Now and then the ward is still the old caves.
   *For modders:* `src/gen/chandlers.js` (numbers in `WARD`), registered with
   `api.addGenerator('chandlers', ...)`; tile `T.FOUNTAIN` (42); a room on

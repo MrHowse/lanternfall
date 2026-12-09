@@ -7,8 +7,8 @@
 // picks which), overgrown. Root walls (T.ROOTS) plug some passages (only ones
 // the level can do without: there is always a way round), and root masses grow
 // out of the rock faces. Curtains and clumps of hanging roots (T.HANGING_ROOTS)
-// block sight but not feet. One or two hollows dug into the rock hold what the
-// roots have hoarded; their neck is sealed with root on your first arrival.
+// block sight but not feet. On the rooms layout (the caves have no rock thick
+// enough), one or two hollows dug into the rock hold what the roots have hoarded; their neck is sealed with root on your first arrival.
 //
 // What burns: fire on the floor (any burning surface, src/surfaces.js) beside a
 // root cell catches it, a chance each turn; a fire splash, a flask or a
