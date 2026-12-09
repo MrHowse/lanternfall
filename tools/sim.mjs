@@ -5,6 +5,8 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
+//                     [--landmarks] [--no-ab] [--chronicle empty|veteran|file.json] [--band]
+//                     [--unlocks] [--campaign N] [--campaigns K]
 //
 // --tune changes a balance number for this run only (repeat it for more), e.g.
 // --tune DIAL.2.burn=1.2 or --tune wanderEvery=300. The names are listed in
@@ -16,6 +18,21 @@
 // spread (Wanderer unless --calling says otherwise) and, unless --ancestry names
 // one, a random ancestry from those open at the start. --baseline plays the old
 // way: default ancestry, 10 in every attribute.
+//
+// Behaviour flags (BEHAVIOUR_FLAGS): --landmarks lets the bot use landmarks
+// (Bot.useLandmarks, landmarkFight). With one, the same seeds are played with the
+// default bot too and the report ends with the A/B line (abLine); --no-ab skips that.
+//
+// --chronicle starts every run from that Chronicle (tools/chronicle-fixtures.mjs).
+// --band plays the same seeds from an empty and from the veteran Chronicle and
+// prints the A/B line and the long-game budget (a veteran may win at most 2
+// points more). --unlocks: --calling all and the ancestry pick only from what the
+// run's Chronicle has unlocked, as the character screen does.
+// --campaign N plays N nights in a row carrying the Chronicle; --campaigns K plays
+// K of them (with --jobs, one campaign per job at a time) and pools them by night.
+//
+// A run ends as a win, a death, or stuck (no-op loop, no progress, turn limit).
+// A step that does nothing does not end it.
 //
 // --strict makes the bot use only the engine's pathing (exploreStep, travelStep,
 // pathTo) instead of its own monster-ignoring search, to catch places where a
