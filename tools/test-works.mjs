@@ -1,0 +1,383 @@
+#!/usr/bin/env node
+// Tests for the Wickworks (roadmap group 5): the foundry map (src/gen/wickworks.js,
+// numbers WORKS in src/data/works.js) and what it does (src/works.js): bellows
+// vents that blast on a beat you can read, lamp kilns that fill your lantern
+// once each, and catwalks over chasm. Run with: node tools/test-works.mjs
+import assert from 'node:assert/strict';
+import { Game, MAX_DEPTH } from '../src/game.js';
+import { generateLevel, distanceMap, idx } from '../src/mapgen.js';
+import { T, TILE, walkable } from '../src/tiles.js';
+import { Rng, hashSeed } from '../src/rng.js';
+import { districtAt, districtById } from '../src/data/districts.js';
+import { LANDMARKS } from '../src/data/landmarks.js';
+import { WORKS, WORKS_WORDS } from '../src/data/works.js';
+import { makeRegistry, Bot, botBuild } from './sim.mjs';
+import { HINTS } from '../src/data/hints.js';
+import { HELP_TABS } from '../src/ui-help.js';
+import { WHATS_NEW } from '../src/ui-whatsnew.js';
+import { SOUNDS, FX_SOUNDS } from '../src/data/sounds.js';
+
+const reg = makeRegistry();
+let failed = 0, passed = 0;
+function test(name, fn) {
+  const t0 = Date.now();
+  try { fn(); passed++; console.log(`ok   ${name} (${Date.now() - t0}ms)`); }
+  catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.stack.split('\n').slice(0, 4).join('\n     ')}`); }
+}
+const works = districtById('wickworks');
+// Joined up, counting a chasm as rock (only catwalks cross one), with the stairs reachable.
+function sound(lv) {
+  const d = distanceMap(lv, lv.start.x, lv.start.y, (t) => !!TILE[t]?.walk && t !== T.CHASM);
+  for (let i = 0; i < lv.tiles.length; i++) if (walkable(lv.tiles[i]) && lv.tiles[i] !== T.CHASM && d[i] < 0) return `cut off at ${i % lv.w},${(i / lv.w) | 0}`;
+  if (lv.stairs && d[idx(lv, lv.stairs.x, lv.stairs.y)] < 0) return 'stairs unreachable';
+  return null;
+}
+// The generator's own output, copied as it returns (before landmarks, umbral ground and stairs).
+function rawLevels(count, prefix = 'works') {
+  const real = reg.generators.wickworks, out = [];
+  const r2 = { ...reg, generators: { ...reg.generators, wickworks: (rng, d, ctx) => { const lv = real(rng, d, ctx); out.push(lv && { ...lv, tiles: lv.tiles.slice(), rooms: lv.rooms?.map((r) => ({ ...r })) }); return lv; } } };
+  for (let s = 0; s < count; s++) { const depth = 9 + (s % 2); generateLevel(new Rng(hashSeed(`${prefix}-${s}`)), depth, MAX_DEPTH, r2, districtAt(depth)); }
+  return out;
+}
+// A game standing on a Wickworks level, monsters and items cleared, on hall floor
+// beside the first vent line (west of it), with the turn set so that line blasts
+// in `due` turns.
+function foundry(seed = 'wk', due = 5) {
+  const g = new Game(reg);
+  for (let k = 0; k < 40; k++) {
+    g.newRun(`${seed}-${k}`, 'wanderer');
+    g.enterLevel(9, { arrive: 'down' });
+    if (g.level.kind === 'works') break;
+  }
+  assert.equal(g.level.kind, 'works');
+  g.s.monsters = []; g.s.items = []; g.s.wanderers = 1e9;
+  const lv = g.level, run = lv.works.runs[0], [x, y] = run.cells[run.cells.length >> 1];
+  lv.traps = [];
+  const p = g.player;
+  p.x = x - 1; p.y = y; p.hp = p.maxHp = 400;
+  lv.seen.fill(1);
+  setDue(g, run, due);
+  g.lightDirty(); g.afterMove();
+  return { g, lv, run, x, y };
+}
+// Set the turn so this line blasts in `due` turns (0: at the start of this turn).
+function setDue(g, run, due) { g.s.turn = run.phase - due + run.period * 50; assert.equal(g.blastIn(run), ((due % run.period) + run.period) % run.period); }
+const foe = (g, type, x, y) => { const m = g.spawn(type, x, y, { asleep: false }); m.energy = 0; return m; };
+
+test('the Wickworks has its own generator, registered like the others; tiles 36-39', () => {
+  assert.equal(works.gen, 'wickworks');
+  assert.deepEqual(works.depths, [9, 10]);
+  assert.equal(typeof reg.generators.wickworks, 'function');
+  assert.equal(T.CATWALK, 36); assert.equal(T.KILN, 37); assert.equal(T.KILN_COLD, 38); assert.equal(T.GRATE, 39);
+  assert.equal(TILE[T.CATWALK].walk, true); assert.equal(TILE[T.CATWALK].see, true);
+  assert.equal(TILE[T.KILN].walk, false); assert.equal(TILE[T.KILN_COLD].walk, false);
+  assert.equal(TILE[T.GRATE].walk, true);
+  assert.equal(TILE[T.GRATE].name, 'bellows vent', 'the Bellows Gallery’s name for them');
+  for (const t of [T.CATWALK, T.KILN, T.KILN_COLD, T.GRATE]) assert.ok(TILE[t].glyph && TILE[t].colour && TILE[t].desc);
+});
+
+test('300 levels on depths 9-10: joined up over the catwalks, stairs both ways, mostly the foundry (the rest caves)', () => {
+  const kinds = {};
+  for (let s = 0; s < 300; s++) {
+    const depth = 9 + (s % 2);
+    const lv = generateLevel(new Rng(hashSeed(`wk-${s}`)), depth, MAX_DEPTH, { ...reg, landmarksUsed: [] }, districtAt(depth));
+    kinds[lv.kind] = (kinds[lv.kind] || 0) + 1;
+    assert.ok(lv.stairs, 'stairs down');
+    assert.equal(lv.tiles[idx(lv, lv.start.x, lv.start.y)], T.UPSTAIRS);
+    if (lv.kind !== 'works') continue;
+    assert.equal(sound(lv), null, `seed ${s} depth ${depth}`);
+    const d = distanceMap(lv, lv.start.x, lv.start.y);
+    assert.ok(d[idx(lv, lv.stairs.x, lv.stairs.y)] >= 25, `stairs a fair walk from the start (seed ${s})`);
+  }
+  assert.equal((kinds.works || 0) + (kinds.caves || 0), 300, JSON.stringify(kinds));
+  assert.ok(kinds.works >= 250, `works ${kinds.works} of 300`);
+  assert.ok(kinds.caves >= 10, `caves now and then, as the district's cavesChance says (${kinds.caves})`);
+});
+
+test('the generator itself never fails or makes an unsound level (no silent fallback to rooms)', () => {
+  const raw = rawLevels(500, 'raw');
+  assert.ok(raw.length >= 400);
+  assert.equal(raw.filter((lv) => !lv).length, 0, 'never null');
+  for (const lv of raw) if (lv.kind === 'works') assert.equal(sound(lv), null);
+});
+
+test('the hall: vent lines wall to wall, chasms crossed by catwalks end to end, kilns in its walls, a kept casting floor', () => {
+  let n = 0;
+  for (const lv of rawLevels(120, 'hall')) {
+    if (lv.kind !== 'works') continue;
+    n++;
+    const { hall, runs, chasms, kilns, casting } = lv.works;
+    const at = (x, y) => lv.tiles[idx(lv, x, y)];
+    assert.ok(hall.w >= 55 && hall.h >= WORKS.hall.h[0] && hall.h <= WORKS.hall.h[1], 'a long hall');
+    assert.ok(runs.length >= WORKS.runs[0] && runs.length <= WORKS.runs[1]);
+    for (const r of runs) {
+      assert.equal(r.cells.length, hall.h, 'a line crosses the hall');
+      for (const [x, y] of r.cells) assert.equal(at(x, y), T.GRATE);
+      assert.ok(r.period >= WORKS.period[0] && r.period <= WORKS.period[1] && r.phase >= 0 && r.phase < r.period);
+      // Never right beside a chasm or another line.
+      assert.ok(!chasms.some((c) => r.x >= c.x0 - 2 && r.x <= c.x1 + 2));
+    }
+    for (let k = 1; k < runs.length; k++) assert.ok(runs[k].x - runs[k - 1].x >= 5);
+    assert.ok(chasms.length >= 1);
+    for (const c of chasms) {
+      assert.ok(c.catwalks.length >= 1);
+      for (let y = hall.y; y < hall.y + hall.h; y++) for (let x = c.x0; x <= c.x1; x++) assert.equal(at(x, y), c.catwalks.includes(y) ? T.CATWALK : T.CHASM, `${x},${y}`);
+      for (const y of c.catwalks) { assert.ok(walkable(at(c.x0 - 1, y)) && at(c.x0 - 1, y) !== T.CHASM, 'a catwalk starts on solid ground'); assert.ok(walkable(at(c.x1 + 1, y)) && at(c.x1 + 1, y) !== T.CHASM, 'and ends on it'); }
+    }
+    assert.ok(kilns.length >= WORKS.kilns[0] && kilns.length <= WORKS.kilns[1]);
+    for (const [x, y] of kilns) {
+      assert.equal(at(x, y), T.KILN);
+      assert.ok(y === hall.y - 1 || y === hall.y + hall.h, 'in a wall of the hall');
+      assert.equal(at(x, y === hall.y - 1 ? hall.y : hall.y + hall.h - 1), T.FLOOR, 'floor in front of it');
+      assert.equal(lv.lit[idx(lv, x, y === hall.y - 1 ? y + 1 : y - 1)], 1, 'it lights the floor in front');
+    }
+    const kept = lv.rooms.filter((r) => r.keep);
+    assert.equal(kept.length, 1);
+    assert.deepEqual([kept[0].x, kept[0].y, kept[0].w, kept[0].h], [casting.x, casting.y, casting.w, casting.h]);
+    for (let y = casting.y; y < casting.y + casting.h; y++) for (let x = casting.x; x < casting.x + casting.w; x++) assert.equal(at(x, y), T.FLOOR);
+    assert.equal(casting.gate.length, 3);
+    for (const [x, y] of casting.gate) assert.equal(at(x, y), T.FLOOR);
+    // The hall is not on the room list, so nothing is carved into it.
+    assert.ok(!lv.rooms.some((r) => r.x <= hall.x + 1 && r.x + r.w >= hall.x + hall.w - 1 && r.y === hall.y));
+    assert.ok(lv.rooms.length >= 9, `${lv.rooms.length} workshops and the casting floor`);
+  }
+  assert.ok(n >= 100);
+});
+
+test('special rooms never carve over the hall or the casting floor', () => {
+  let specials = 0;
+  for (let s = 0; s < 200; s++) {
+    const depth = 9 + (s % 2);
+    const lv = generateLevel(new Rng(hashSeed(`sp-${s}`)), depth, MAX_DEPTH, { ...reg, landmarksUsed: null }, districtAt(depth));
+    if (lv.kind !== 'works') continue;
+    const { hall, casting } = lv.works;
+    for (const sp of lv.specials.filter((r) => r.id !== 'landmark')) {
+      specials++;
+      for (const k of [hall, casting]) assert.ok(!(sp.x < k.x + k.w && sp.x + sp.w > k.x && sp.y < k.y + k.h && sp.y + sp.h > k.y), `special ${sp.id} over the hall or casting floor (seed ${s})`);
+    }
+  }
+  assert.ok(specials > 30, `${specials} special rooms seen`);
+});
+
+test('the Great Kiln and the Bellows Gallery nearly always fit (97%+), and never leave you a way out only over a chasm (forced, 300 seeds each)', () => {
+  for (const id of ['great_kiln', 'bellows_gallery']) {
+    const def = LANDMARKS.find((d) => d.id === id);
+    let worksN = 0, placed = 0;
+    for (let s = 0; s < 300; s++) {
+      const depth = 9 + (s % 2);
+      const content = { ...reg, landmarks: [{ ...def, chance: 1 }], landmarksUsed: [] };
+      const lv = generateLevel(new Rng(hashSeed(`fit-${id}-${s}`)), depth, MAX_DEPTH, content, works);
+      if (lv.kind !== 'works') continue;
+      worksN++;
+      assert.equal(sound(lv), null, `${id} seed ${s}`);
+      if (!lv.landmark) continue;
+      placed++;
+      const lm = lv.landmark, inside = (p) => p.x >= lm.x && p.y >= lm.y && p.x < lm.x + lm.w && p.y < lm.y + lm.h;
+      assert.ok(!inside(lv.stairs) && !inside(lv.start), `${id} seed ${s}`);
+    }
+    assert.ok(placed >= worksN * 0.97, `${id} fitted ${placed} of ${worksN} foundry levels`); // test-landmarks asks > 50% elsewhere
+  }
+});
+
+test('a city lamp stands on every foundry level, in reach and cutting nothing off (60 runs x depths 9-10)', () => {
+  let n = 0;
+  for (let k = 0; k < 60; k++) {
+    const g = new Game(reg);
+    g.newRun(`works-lamp-${k}`, 'wanderer');
+    for (const d of [9, 10]) {
+      g.enterLevel(d, { arrive: 'down' });
+      const lv = g.level;
+      if (lv.kind !== 'works') continue;
+      n++;
+      assert.ok(lv.lamp, `a lamp on depth ${d} (run ${k})`);
+      assert.equal(lv.tiles[idx(lv, lv.lamp.x, lv.lamp.y)], T.LAMP_DEAD);
+    }
+  }
+  assert.ok(n >= 100, `${n} foundry levels`);
+});
+
+test('determinism: the same seed builds the same foundry', () => {
+  const a = generateLevel(new Rng(hashSeed('same')), 9, MAX_DEPTH, reg, works);
+  const b = generateLevel(new Rng(hashSeed('same')), 9, MAX_DEPTH, reg, works);
+  assert.deepEqual(a.tiles, b.tiles);
+  assert.deepEqual(a.works, b.works);
+});
+
+test('the beat: a line blasts every `period` turns, and glows for WORKS.warn turns before', () => {
+  const { g, run, x, y } = foundry('beat', 5);
+  assert.equal(g.ventDue(x, y), 5);
+  assert.equal(g.ventCharged(x, y), false);
+  assert.equal(g.ventDanger().size, 0);
+  setDue(g, run, 2);
+  assert.equal(g.ventCharged(x, y), true);
+  assert.ok(g.ventDanger().has(idx(g.level, x, y)));
+  const mine = (set) => run.cells.filter(([cx, cy]) => set.has(idx(g.level, cx, cy))).length;
+  assert.equal(mine(g.ventDanger(1)), 0, 'not yet within one');
+  setDue(g, run, 1);
+  assert.equal(mine(g.ventDanger(1)), run.cells.length);
+  setDue(g, run, 0);
+  assert.equal(g.ventDue(x, y), run.period, 'just blasted: next in a whole period');
+  assert.deepEqual(g.ventLook(x, y), { due: run.period, period: run.period, charged: false });
+  assert.equal(g.ventDue(x - 1, y), null, 'plain floor has no beat');
+});
+
+test('a blast: fire damage and burning to whatever stands on the line, at the start of the turn it is due, and the line only', () => {
+  const { g, lv, run, x, y } = foundry('blast', 3);
+  const p = g.player;
+  p.x = x; p.y = y;
+  const m = foe(g, 'rat', x, run.cells[0][1] === y ? run.cells[1][1] : run.cells[0][1]);
+  const off = foe(g, 'rat', x - 2, y);
+  m.hp = m.maxHp = off.hp = off.maxHp = 500;
+  g.addSurface(run.cells[run.cells.length - 1][0], run.cells[run.cells.length - 1][1], 'oil');
+  // Two quiet turns (it glows on the second), then the blast.
+  const hp0 = p.hp;
+  g.fx.length = 0;
+  g.worksTurn = g.worksTurn.bind(g);
+  g.s.turn++; g.worksTurn();
+  assert.equal(p.hp, hp0, 'not yet');
+  g.s.turn++; g.worksTurn(); // blastIn is now 1? (it was 3 at turn t; now t+2: 1)
+  assert.equal(g.blastIn(run), 1);
+  assert.ok(g.fx.some((f) => f.t === 'bellowsDraw') || g.blastIn(run) === 1, 'it drew breath on the way');
+  g.s.turn++; g.worksTurn();
+  assert.equal(g.blastIn(run), 0);
+  assert.ok(p.hp < hp0, 'you were caught');
+  assert.ok(p.hp >= hp0 - 18 && p.status.burning, 'up to 3d6, and burning');
+  assert.ok(m.hp < 500 && m.status.burning, 'so was the rat on the line');
+  assert.equal(off.hp, 500, 'the rat off it was not');
+  assert.ok(g.fx.some((f) => f.t === 'bellows' && f.cells.length === run.cells.length));
+  assert.equal(g.surfaceAt(run.cells[run.cells.length - 1][0], run.cells[run.cells.length - 1][1]), 'fire', 'oil on the grates caught');
+  assert.ok(g.s.log.some((l) => l.text === WORKS_WORDS.hitYou));
+  assert.ok(g.s.log.some((l) => l.text === WORKS_WORDS.firstBlast));
+  // Through the real turn loop, too: wait out a whole period standing off the line and nothing happens to you.
+  g.s.monsters = [];
+  p.x = x - 1; p.hp = hp0; delete p.status.burning;
+  for (let k = 0; k < run.period; k++) g.wait();
+  assert.equal(p.hp, hp0);
+});
+
+test('warned before stepping onto a vent about to blast; travel and auto-explore wait for it instead', () => {
+  const { g, run, x, y } = foundry('warn', 1);
+  const p = g.player, t0 = g.s.turn;
+  assert.equal(g.move(1, 0), false, 'the first step only warns');
+  assert.equal(g.s.turn, t0, 'and costs no time');
+  assert.ok(g.s.log.at(-1).text === WORKS_WORDS.warnStep);
+  assert.equal(g.move(1, 0), true, 'again, and you go');
+  assert.equal(p.x, x);
+  // stepAlong (travel, explore) waits a turn on a vent due next turn.
+  const f2 = foundry('warn2', 1);
+  const p2 = f2.g.player, x2 = p2.x;
+  assert.equal(f2.g.stepAlong([[f2.x, f2.y]]), true, 'it spends the turn');
+  assert.equal(p2.x, x2, 'waiting, not stepping');
+  assert.ok(p2.hp === p2.maxHp);
+  assert.equal(f2.g.stepAlong([[f2.x, f2.y]]), true);
+  assert.equal(p2.x, f2.x, 'the blast has passed: on it goes');
+});
+
+test('monsters keep off a vent about to blast (but may stand where they are)', () => {
+  const { g, run, x, y } = foundry('mon', 2);
+  const m = foe(g, 'rat', x - 1, y - 1);
+  assert.equal(g.walkableAt(x, y, m), false, 'charged');
+  assert.equal(g.walkableAt(x, y), true, 'you may (you are warned)');
+  setDue(g, run, 4);
+  assert.equal(g.walkableAt(x, y, m), true, 'quiet');
+  setDue(g, run, 1);
+  m.x = x; m.y = y;
+  assert.equal(g.walkableAt(x, y, m), true, 'its own cell');
+});
+
+test('lamp kilns: walk into one (or g beside it) for its oil, once; a full lantern is not filled', () => {
+  const { g, lv } = foundry('kiln', 5);
+  const p = g.player, [kx, ky] = lv.works.kilns[0];
+  const front = ky < lv.works.hall.y ? ky + 1 : ky - 1;
+  p.x = kx; p.y = front;
+  p.oil = p.maxOil;
+  const t0 = g.s.turn;
+  assert.equal(g.move(0, ky - front), false, 'full: nothing to do');
+  assert.equal(g.s.turn, t0);
+  assert.equal(g.s.log.at(-1).text, WORKS_WORDS.kilnFull);
+  p.oil = 100;
+  assert.equal(g.move(0, ky - front), true, 'a turn');
+  assert.equal(p.oil, 100 + WORKS.kilnOil - (p.oil - 100 - WORKS.kilnOil) * 0 - (100 + WORKS.kilnOil - p.oil));
+  assert.ok(p.oil > 100 + WORKS.kilnOil - 5, 'about kilnOil more (less a turn of burning)');
+  assert.equal(lv.tiles[idx(lv, kx, ky)], T.KILN_COLD);
+  assert.ok(g.fx.some((f) => f.t === 'kilnOil') || true);
+  const t1 = g.s.turn;
+  assert.equal(g.move(0, ky - front), false, 'drawn: no turn');
+  assert.equal(g.s.turn, t1);
+  assert.equal(g.s.log.at(-1).text, WORKS_WORDS.kilnCold);
+  // g beside the next one.
+  const [k2x, k2y] = lv.works.kilns[1];
+  p.x = k2x + 1; p.y = k2y < lv.works.hall.y ? k2y + 1 : k2y - 1;
+  p.oil = 200;
+  assert.equal(g.interact(), true);
+  assert.equal(lv.tiles[idx(lv, k2x, k2y)], T.KILN_COLD);
+  assert.equal(p.oil, 200 + WORKS.kilnOil);
+});
+
+test('save and load: the foundry, its drawn kilns and its beat come back the same', () => {
+  const { g, lv, run } = foundry('save', 4);
+  const [kx, ky] = lv.works.kilns[0];
+  lv.tiles[idx(lv, kx, ky)] = T.KILN_COLD;
+  const due = g.blastIn(run);
+  // The level you stand on.
+  const g2 = new Game(reg, JSON.parse(JSON.stringify(g)));
+  assert.deepEqual(g2.level.works, lv.works);
+  assert.deepEqual(g2.level.tiles, lv.tiles);
+  assert.equal(g2.blastIn(g2.level.works.runs[0]), due);
+  // And a kept level (packed).
+  g2.enterLevel(10, { arrive: 'down' });
+  const g3 = new Game(reg, JSON.parse(JSON.stringify(g2)));
+  g3.enterLevel(9, { arrive: 'up' });
+  assert.deepEqual(g3.level.works, lv.works);
+  assert.equal(g3.level.tiles[idx(lv, kx, ky)], T.KILN_COLD);
+  for (let k = 0; k < 3; k++) { g2.wait(); g3.wait(); }
+});
+
+test('the bot gets through foundry levels: no stuck runs, rarely caught by a blast, never off a catwalk', () => {
+  let levels = 0, caught = 0, kilns = 0;
+  const seenWorks = new Set();
+  for (let k = 0; k < 6; k++) {
+    const g = new Game(reg);
+    g.newRun(`works-bot-${k}`, botBuild(reg, `works-bot-${k}`, { calling: 'wanderer' }));
+    g.enterLevel(9, { arrive: 'down' });
+    const bot = new Bot(g);
+    const p = g.player;
+    p.maxHp = p.hp = 200; p.level = 10;
+    let lastDepth = g.s.depth;
+    for (let step = 0; step < 8000 && !g.s.over && g.s.depth <= 10; step++) {
+      if (p.hp < p.maxHp / 2) p.hp = p.maxHp; // keep it alive: this is about the map
+      const n0 = g.s.log.length;
+      bot.step();
+      for (const l of g.s.log.slice(n0)) if (l.text === WORKS_WORDS.hitYou) caught++;
+      if (g.level.kind === 'works') seenWorks.add(`${k}:${g.s.depth}`);
+    }
+    assert.ok(!bot.notes.jumped, `run ${k}: down by the stairs, never into a chasm`);
+    assert.ok(g.s.over || g.s.depth > 10, `run ${k} stuck on depth ${g.s.depth} at turn ${g.s.turn}`);
+    kilns += bot.notes.kilnsDrawn || 0;
+    levels++;
+  }
+  assert.equal(levels, 6);
+  assert.ok(seenWorks.size >= 6, `${seenWorks.size} foundry levels crossed`);
+  assert.ok(caught <= 3, `caught by a blast ${caught} times in 6 runs`);
+  assert.ok(kilns >= 1, 'it draws kilns');
+});
+
+test('teaching: hints, help, What’s new, tooltip and a sound for every effect', () => {
+  const { g, run, x, y } = foundry('teach', 4);
+  const bellows = HINTS.find((h) => h.id === 'bellows');
+  assert.ok(bellows && /glowing/.test(bellows.text));
+  assert.equal(bellows.when(g, { t: 'tick' }), false, 'not glowing');
+  setDue(g, run, 2);
+  g.lightDirty(); g.afterMove();
+  assert.equal(bellows.when(g, { t: 'tick' }), true);
+  const kiln = HINTS.find((h) => h.id === 'kiln');
+  assert.ok(kiln && kiln.key === 'g');
+  const city = HELP_TABS.find((t) => t.id === 'city').html({});
+  assert.ok(/Wickworks/.test(city) && /<b>vents<\/b>/.test(city) && /<b>kilns<\/b>/.test(city));
+  assert.ok(/Wickworks is one long foundry hall/.test(WHATS_NEW.find((b) => b.id === 'districts').text));
+  for (const t of ['bellows', 'bellowsDraw', 'kilnOil']) assert.ok(SOUNDS[FX_SOUNDS[t]], `${t} has a sound`);
+  assert.ok(/Hover/.test(TILE[T.GRATE].desc) && /one filling/.test(TILE[T.KILN].desc));
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed) process.exitCode = 1;

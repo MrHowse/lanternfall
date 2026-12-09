@@ -152,6 +152,21 @@ const SETUPS = {
     for (let dy = -3; dy <= 3 && !lit; dy++) for (let dx = -3; dx <= 3 && !lit; dx++) if (g.surfaceAt(p.x + dx, p.y + dy) === 'grease') { g.addSurface(p.x + dx, p.y + dy, 'fire'); lit = true; }
     for (let dy = 3; dy >= -3; dy--) for (let dx = 3; dx >= -3; dx--) if (g.surfaceAt(p.x + dx, p.y + dy) === 'grease' && g.isFree?.(p.x + dx, p.y + dy)) { g.spawn('goblin', p.x + dx, p.y + dy, { asleep: false }); return; }
   },
+  // 'works' puts the delver on Wickworks hall floor beside a line of bellows
+  // vents (src/works.js, group 5) two turns before it blasts, with a rat on the
+  // line and a kiln already drawn, so the beat, the blast and drawn kilns are
+  // saved and loaded mid-blast.
+  works(g) {
+    const lv = g.level, p = g.player;
+    assert.equal(lv.kind, 'works', 'a Wickworks level');
+    const run = lv.works.runs[0], [x, y] = run.cells[run.cells.length >> 1];
+    p.x = x - 1; p.y = y;
+    g.s.turn += ((g.blastIn(run) - 3) % run.period + run.period) % run.period;
+    assert.equal(g.blastIn(run), 3);
+    const [kx, ky] = lv.works.kilns[0];
+    lv.tiles[idx(lv, kx, ky)] = T.KILN_COLD; lv.version = (lv.version || 0) + 1;
+    if (g.isFree?.(x, y - 1)) g.spawn('rat', x, y - 1, { asleep: false });
+  },
   // 'ice' digs a canal ring round the delver and freezes most of it (src/ice.js),
   // some to thaw within the replay and some to outlast it.
   ice(g) {
@@ -167,7 +182,7 @@ const SETUPS = {
     assert.ok(lv.ice, 'ice laid');
   },
 };
-const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease']]; // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn (group 5)
+const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease'], ['every-works-2', 'wanderer', 9, 'works']]; // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn; every-works-2: a Wickworks vent line about to blast (group 5)
 const EVERY_STEPS = Number(process.env.SMOKE_EVERY_STEPS || 120);
 let everyChecks = 0;
 const firstDiff = (x, y, path = '') => {
