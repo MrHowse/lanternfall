@@ -1,7 +1,7 @@
 # Runs every test file on each push and pull request. No dependencies to
 # install: the game and its tests are plain ES modules run by Node.
 # The 1000-run balance check (tools/balance-guard.mjs) takes far longer and is
-# run by hand before merges; see README, Checks.
+# run by hand before merges, and weekly by balance.yml; see README, Checks.
 name: tests
 on:
   push:

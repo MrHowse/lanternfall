@@ -1,0 +1,21 @@
+# The balance guard (tools/balance-guard.mjs) on a schedule: 1000 runs with
+# every calling must win 8-12%, none may get stuck, and a turn at depth 13 must
+# stay under 2 ms. About 15-20 minutes on four CPUs, so it runs weekly (Monday
+# 03:17 UTC) and by hand from the Actions tab (Run workflow), not on every push.
+name: balance guard
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - run: node tools/balance-guard.mjs 1000 --jobs 4
