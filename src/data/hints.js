@@ -68,6 +68,13 @@ const seesGrease = (g) => {
   for (let i = 0; i < sf.length; i++) if (sf[i] === code && vis[i]) return true;
   return false;
 };
+// A Wickworks vent about to blast, in view (src/works.js).
+const seesCharged = (g) => {
+  const vis = g?.vis;
+  if (!vis || !g.ventDanger) return false;
+  for (const i of g.ventDanger()) if (vis[i]) return true;
+  return false;
+};
 // Burning ground in view (src/surfaces.js: lv.surf code 2).
 const seesFire = (g) => {
   const sf = g?.level?.surf, vis = g?.vis;
@@ -137,6 +144,12 @@ export const HINTS = [
     text: 'Tallow grease never dries and burns like oil. A goblin dying on or beside it may drop its torch in: kill them away from it, and away from you.' },
   { id: 'ward', when: (g, e) => tick(e) && g?.level?.kind === 'ward' && seesMon(g, (m) => !!m.hunting),
     text: 'The ward’s streets are three wide and its doors hide what is behind them. Back into a doorway and only one thing at a time can reach you.' },
+  // The Wickworks (src/works.js): a line of bellows vents glowing in view (it
+  // has a gap: the moment is two turns long), and a lamp kiln with oil in it.
+  { id: 'bellows', gap: 1, when: (g, e) => tick(e) && !!g?.level?.works && seesCharged(g),
+    text: 'The vents are glowing: that line blasts flame when the number runs out. Stay off it till it has, then cross. Hover a vent to see its beat.' },
+  { id: 'kiln', when: (g, e) => tick(e) && T.KILN != null && seesTile(g, T.KILN) && (P(g).oil ?? 0) < (P(g).maxOil ?? 0) - 100,
+    text: 'A lamp kiln with a trough of warm oil. Walk into it, or press g beside it, to fill your lantern. Each one fills it once.', key: 'g' },
   { id: 'umbral', when: (g, e) => tick(e) && facts(g).umbral,
     text: 'A dotted outline: something that exists only in the dark. Shutter your lantern to cross.', key: 'f' },
   { id: 'chasm', when: (g, e) => tick(e) && seesTile(g, T.CHASM),

@@ -12,6 +12,7 @@ import { installTellsRender } from './render-tells.js';
 import { installLandmarksRender } from './render-landmarks.js';
 import { installLampsRender } from './render-lamps.js';
 import { installSurfacesRender } from './render-surfaces.js';
+import { installWorksRender } from './render-works.js';
 import { DMG_COLOURS } from './data/tells.js';
 
 const GLYPH_FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
@@ -196,6 +197,7 @@ export class Renderer {
         // Weapon arts (src/arts.js): a shove kicks up grit, harder against a wall or a body; the hook glints.
         case 'shove': this.burst(e.x, e.y, e.kind === 'drop' ? '#aa8cff' : '#b9a58a', e.kind === 'knock' ? 6 : 12, now + delay, e.kind === 'knock' ? 0.6 : 1); if (e.kind === 'slam' || e.kind === 'collide') this.shake = Math.max(this.shake, 3); break;
         case 'hook': this.burst(e.x, e.y, '#e0b870', 8, now, 0.7); break;
+        case 'bellows': case 'bellowsDraw': case 'kilnOil': this.worksFx(e, now); break; // group 5 (src/render-works.js)
         default: this.legendFx(e, now);
       }
     }
@@ -318,6 +320,7 @@ export class Renderer {
     this.drawLandmarks?.(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // w3-landmarks: props, brazier glow (src/render-landmarks.js)
     this.drawSurfaces?.(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // group 4: oil and burning ground (src/render-surfaces.js)
     this.drawIce?.(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // group 4: cracks in thin ice (src/render-surfaces.js)
+    this.drawWorks?.(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // group 5: Wickworks vents about to blast, kilns (src/render-works.js)
 
     // Items
     ctx.font = fontB;
@@ -792,3 +795,5 @@ installLandmarksRender(Renderer);
 installLampsRender(Renderer);
 // Oil, fire and smoke on the floor (src/render-surfaces.js).
 installSurfacesRender(Renderer);
+// The Wickworks' vents and kilns (src/render-works.js).
+installWorksRender(Renderer);

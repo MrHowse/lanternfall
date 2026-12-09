@@ -110,12 +110,13 @@ export const HELP_TABS = [
   {
     id: 'city', name: 'The City',
     html: (ctx = {}) => `
-      <p>The fifteen depths are one sunken city, in the same order every time. Only the street names change.</p>
+      <p>The fifteen depths are one sunken city, always in the same order; only street names change.</p>
       <dl class="help-districts">${DISTRICTS.map((d) => `<dt>${esc(d.name)} <small>${d.depths[0] === d.depths[1] ? `depth ${d.depths[0]}` : `depths ${d.depths[0]}-${d.depths[1]}`}</small></dt><dd>${esc(d.lore || '')}</dd>`).join('')}</dl>
-      <p><b>Umbral ground</b> (bridges over chasms, arches through rock, shadow stairs) exists only in the dark. Shuttered, it holds you; lit, it forgets itself, with you on it.</p>
-      <p>In the Chandlers’ Ward, a <b>doorway</b> lets one foe at a time reach you; its <b>grease</b> burns like oil, and dying goblins may drop torches in.</p>
+      <p><b>Umbral ground</b> (bridges, arches, shadow stairs) exists only in the dark: shuttered, it holds you; lit, it lets go.</p>
+      <p>In the Chandlers’ Ward, a <b>doorway</b> lets one foe at a time at you; <b>grease</b> burns like oil, and dying goblins drop torches.</p>
+      <p>In the Wickworks, glowing <b>vents</b> count down, then blast flame; <b>kilns</b> refill your lantern once each.</p>
       <p><b>Canals</b> can be swum, slowly; frost breath freezes them to <b>ice</b> for ${FREEZE_TURNS} turns. <b>Glass</b> lets light through, not you.${T.LAMP_DEAD != null ? ' <b>Dead city lamps</b> take oil, then your flame: brighter catches sooner, shuttered holds. Its first light staggers what stands near.' : ''}</p>
-      ${hasLandmarks(ctx) ? '<p><b>Landmarks.</b> Each district keeps a few set pieces of the old city, at most one a level. Hover over one to learn what it was; walk into its odd parts to see what they still do.</p>' : ''}`,
+      ${hasLandmarks(ctx) ? '<p><b>Landmarks.</b> Each district keeps a few set pieces of the old city, at most one a level. Hover over one to learn what it was; walk into its odd parts to see what they do.</p>' : ''}`,
   },
   {
     id: 'fighting', name: 'Fighting',

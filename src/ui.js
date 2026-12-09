@@ -1,6 +1,7 @@
 // Browser UI: input, panels, modals, saving, sound. Talks to the Game through
 // its public commands and redraws after every one.
 import { Game, MAX_DEPTH, INV_MAX, SAVE_VERSION, xpNeed, ATTRS, ATTR_NAMES, ATTR_BASE, ATTR_MAX, attrCost, buildCost, attrPool, recommendedAttr, validateBuild, attrEffects, applyAncestry, NAMES } from './game.js';
+import { WORKS } from './data/works.js';
 import { TOWN_NAME, STASH_MAX } from './data/shops.js';
 import { Renderer } from './render.js';
 import { TILE, T, walkable } from './tiles.js';
@@ -468,6 +469,9 @@ export class UI {
     // Ice (src/ice.js): what is under it, and how long it will hold.
     const il = vis && g.iceLook?.(c.x, c.y);
     if (il) html += `<p class="k"><b>${il.thin ? 'Thin ice' : 'Frozen'} over ${esc(il.under)}.</b> ${il.turns <= 1 ? 'It gives way next turn.' : `It thaws in ${il.turns} turns.`}${il.canal ? (il.thin ? ' Anyone on it then goes into the water.' : ' Things that cannot swim can cross it until then.') : ''} Fire melts it at once.</p>`;
+    // A Wickworks bellows vent (src/works.js): its beat, and when it next blasts.
+    const vl = vis && g.ventLook?.(c.x, c.y);
+    if (vl) html += `<p class="k"><b>${vl.due === 1 ? 'Blasts after your next move.' : `Blasts in ${vl.due} turns.`}</b> This line of vents blasts every ${vl.period} turns; it glows for the last ${WORKS.warn} before it does.</p>`;
     html += this.tellTip?.(c) || ''; // a telegraphed blow here (src/ui-lore.js)
     tip.innerHTML = html;
     tip.hidden = false;
