@@ -167,6 +167,21 @@ const SETUPS = {
     lv.tiles[idx(lv, kx, ky)] = T.KILN_COLD; lv.version = (lv.version || 0) + 1;
     if (g.isFree?.(x, y - 1)) g.spawn('rat', x, y - 1, { asleep: false });
   },
+  // 'roots' sets fire beside the root walls nearest the delver on a Rootward
+  // level (src/roots.js), so roots catch and burn through during the replay.
+  roots(g) {
+    const lv = g.level, p = g.player;
+    assert.ok(lv.rootward, 'a Rootward level');
+    const spots = [];
+    for (let i = 0; i < lv.tiles.length; i++) {
+      if (lv.tiles[i] !== T.ROOTS && lv.tiles[i] !== T.HANGING_ROOTS) continue;
+      const x = i % lv.w, y = (i / lv.w) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (lv.tiles[idx(lv, x + dx, y + dy)] === T.FLOOR) spots.push([x + dx, y + dy, Math.abs(x - p.x) + Math.abs(y - p.y)]);
+    }
+    spots.sort((a, b) => a[2] - b[2]);
+    for (const [x, y] of spots.slice(0, 4)) g.addSurface(x, y, 'fire', 6);
+    assert.ok(lv.fireN > 0, 'fire laid');
+  },
   // 'ice' digs a canal ring round the delver and freezes most of it (src/ice.js),
   // some to thaw within the replay and some to outlast it.
   ice(g) {
@@ -182,7 +197,7 @@ const SETUPS = {
     assert.ok(lv.ice, 'ice laid');
   },
 };
-const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease'], ['every-works-2', 'wanderer', 9, 'works']]; // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn; every-works-2: a Wickworks vent line about to blast (group 5)
+const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease'], ['every-works-2', 'wanderer', 9, 'works'], ['every-roots', 'wanderer', 13, 'roots']]; // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn; every-works-2: a Wickworks vent line about to blast; every-roots: Rootward's roots catching fire (group 5)
 const EVERY_STEPS = Number(process.env.SMOKE_EVERY_STEPS || 120);
 let everyChecks = 0;
 const firstDiff = (x, y, path = '') => {

@@ -34,7 +34,7 @@
 import { T, TILE } from './tiles.js';
 import { idx, inside, tileAt, distanceMap } from './mapgen.js';
 import { dist } from './fov.js';
-import { FIRE } from './data/surfaces.js';
+import { FIRE, SURFACES, SURFACE_BY_CODE } from './data/surfaces.js';
 import { ROOTS, ROOT_WORDS } from './data/roots.js';
 
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
@@ -223,10 +223,18 @@ export const rootMethods = {
     const burnt = lv.rootBurnt;
     if (!burnt?.length || lv.rootLeft == null || s.turn - lv.rootLeft < ROOTS.regrow) return [];
     const grown = [], keep = [];
+    // A surface still lying there (oil, grease) keeps the roots off; fire and
+    // smoke that burnt out while you were away do not (the surfaces catch up
+    // on their next tick, src/surfaces.js).
+    const gap = s.turn - (lv.surfTurn ?? lv.rootLeft);
+    const lying = (i) => {
+      const k = lv.surf?.[i] && SURFACE_BY_CODE[lv.surf[i]];
+      return !!k && (!!SURFACES[k]?.lasting || lv.surfT[i] > gap);
+    };
     for (const e of burnt) {
       const [i, was] = e, x = i % lv.w, y = (i / lv.w) | 0;
-      const clear = lv.tiles[i] === T.ROOT_ASH && !lv.surf?.[i] && !this.monsterAt(x, y) && !this.itemsAt(x, y).length && !(p.x === x && p.y === y);
-      if (clear) { lv.tiles[i] = was; grown.push(e); } else keep.push(e);
+      const clear = lv.tiles[i] === T.ROOT_ASH && !lying(i) && !this.monsterAt(x, y) && !this.itemsAt(x, y).length && !(p.x === x && p.y === y);
+      if (clear) { if (lv.surf?.[i]) this.clearSurface(x, y); lv.tiles[i] = was; grown.push(e); } else keep.push(e);
     }
     // Never cut you off from the stairs (root walls only stood where the level
     // could do without them, so this is a guard, not a rule that bites).
