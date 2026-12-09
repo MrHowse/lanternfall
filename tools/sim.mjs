@@ -5,7 +5,7 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
-//                     [--landmarks] [--swim] [--no-flash] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
+//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
 //                     [--unlocks] [--campaign N] [--campaigns K]
 //
 // --tune changes a balance number for this run only (repeat it for more), e.g.
@@ -23,7 +23,9 @@
 // (Bot.useLandmarks, landmarkFight); --swim lets it swim the canals whenever that
 // is the shorter way (the default bot keeps dry while it carries a spare flask:
 // Bot.step, avoidWater); --no-flash stops it flashing shy or shadow packs
-// (Bot.flashPack, which the default bot does). With one, the same seeds are played with the
+// (Bot.flashPack, which the default bot does); --no-lens stops it buying and
+// fitting the verdant lens at the Glimmerglass Apothecary (Bot.trade; it still
+// walks in, so both halves of the A/B spend the same turns in town). With one, the same seeds are played with the
 // default bot too and the report ends with the A/B line (abLine); --no-ab skips that.
 //
 // --chronicle starts every run from that Chronicle (tools/chronicle-fixtures.mjs).
@@ -111,6 +113,9 @@ const LAMP_HOLD_MAX = 8;
 // group 6: the bot flashes (src/lanternarts.js) only with more oil than this,
 // at FLASH_PACK or more shy or shadow things within FLASH_NEAR tiles.
 export const FLASH_BOT_OIL = 400, FLASH_PACK = 2, FLASH_NEAR = 3;
+// group 6: the one lens the bot buys (the verdant lens: noticed from nearer while
+// lit, which helps any player) and the gold it must still have left over RESERVE.
+export const BOT_LENS = 'lens_verdant', LENS_BOT_SPARE = 100;
 const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'a_might', 'nimble', 'a_agility', 'a_grit', 'crit', 'lamp', 'a_wits', 'blood', 'alch', 'fury', 'quiet'];
 // Relic charms first: the bot plays with its lantern open, so the oil ones pay every turn.
 // Shopping: how many potions of healing to carry, gold kept back for them when
@@ -135,6 +140,8 @@ export class Bot {
     this.swim = !!opts.swim;
     // noFlash (--no-flash): never flash; the default bot flashes shy or shadow packs (flashPack).
     this.noFlash = !!opts.noFlash;
+    // noLens (--no-lens): never buy a lens; the default bot buys and fits the verdant lens (trade).
+    this.noLens = !!opts.noLens;
     this.resting = false;
     this.notes = { trips: 0, recalls: 0, bought: 0, sold: 0, spent: 0, earned: 0, oilOut: 0, oilOutTurns: 0, mapsRead: 0, thrown: 0, quaffedUnknown: 0, readUnknown: 0, rests: 0, fled: 0, forcedExplore: 0, zapped: 0, banished: 0 };
     this.lastReason = '';
@@ -781,7 +788,7 @@ export class Bot {
   inTown() {
     const g = this.g, p = g.player, lv = g.level;
     if (!this.plan || this.plan.trip !== g.s.town.trips) {
-      this.plan = { trip: g.s.town.trips, todo: ['salvage', 'smith', 'general', 'chapel'] };
+      this.plan = { trip: g.s.town.trips, todo: ['salvage', 'alchemist', 'smith', 'general', 'chapel'] };
       this.notes.trips++;
     }
     const plan = this.plan;
@@ -844,6 +851,16 @@ export class Bot {
       }
       const fill = (g.shopDef(id).services || []).find((v) => v.id === 'fill');
       if (fill && fill.cost(g) != null && fill.cost(g) <= (p.gold || 0)) g.service(id, 'fill');
+    }
+    // group 6: the verdant lens (src/data/lenses.js), once, and only on a trip home
+    // rich enough to leave RESERVE + LENS_BOT_SPARE gold for the smith and the
+    // general store after it (the Apothecary is visited right after selling).
+    if (id === 'alchemist' && !this.noLens && !p.inv.some((x) => g.idef(x).kind === 'lens')) {
+      const it = stock().find((x) => x.type === BOT_LENS);
+      if (it && g.buyPrice(it, id) <= (p.gold || 0) - RESERVE - LENS_BOT_SPARE && pay(it)) {
+        const mine = p.inv.find((x) => x.type === BOT_LENS);
+        if (mine && !g.isEquipped(mine)) { g.toggleEquip(mine.id); this.notes.lens = (this.notes.lens || 0) + 1; }
+      }
     }
     if (id === 'chapel' && (p.hp < p.maxHp * 0.7 || p.status.poison)) g.service(id, 'tend');
   }
@@ -1313,7 +1330,7 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
 // Given one, the sim plays the same seeds with the default bot as well and
 // prints the A/B line (--no-ab plays the flagged bot only). Later flags
 // (--ride) join this list.
-export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash'];
+export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens'];
 // The long-game budget (roadmap.md): a veteran may win at most this much more often.
 export const BUDGET_PTS = 2;
 export const BAND = [0.08, 0.12];
@@ -1460,7 +1477,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), unlocks: f('--unlocks'), chronicle: o('--chronicle', null),
+      landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), unlocks: f('--unlocks'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).

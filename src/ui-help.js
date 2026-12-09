@@ -104,12 +104,13 @@ export const HELP_TABS = [
       </tbody></table>
       <ul class="help-list">
         <li>${k('f')} shutters it, and opens it again at the setting you left.</li>
-        <li>${k('d')} sets it down. It keeps burning your oil, you can watch its pool of light from the dark, and whatever comes to look finds the lantern, not you.</li>
+        <li>${k('d')} sets it down. It burns on, and whatever comes to look finds the lantern, not you.</li>
         <li>${k('q')} knocks on the tin. You hear the shape of the walls round you, and umbral ground rings hollow. Everything near hears it too.</li>
         <li>Flasks of oil fill it from the pack. Wenna in ${TOWN_NAME} sells them.</li>
-        <li>${k('p')} spills ${SPILL.oil} oil onto the floor, which takes a turn: a slick on your tile${SPILL.tiles > 1 ? ' and the floor beside you nearest the closest monster in sight' : ''}. It burns when a flame finds it: a thrown tinderstick or flask, a fireball, anything on fire.</li>
+        <li>${k('p')} spills ${SPILL.oil} oil (a turn): a slick on your tile${SPILL.tiles > 1 ? ' and beside you, toward the nearest monster in sight' : ''}. Any flame lights it: a thrown tinderstick or flask, a fireball.</li>
         <li>Monsters care about light. Some are drawn to it, some wait at its edge, some drink it, and some cannot see it at all.</li>
         <li>${k('e')} flashes (${FLASH.oil} oil): all in your light is dazzled; shy and shadow things burn. ${k('a')} lances (${LANCE.oil} oil): a lit line that marks what it touches.</li>
+        <li>A <b>lens</b> from the Apothecary fits over the glass, one at a time: verdant (seen from nearer), amber (cheaper flash), pale (longer lance).</li>
         <li>${k('w')} turns Lightview on or off, which costs no time: every tile in sight shaded 0 dark, 1 lasting light, 2 lit, a dashed square for how far off you can be noticed, and the rules in words. Hover a tile to see why.</li>
       </ul>`,
   },

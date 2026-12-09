@@ -69,8 +69,9 @@ export const SHOPS = [
   {
     id: 'alchemist', name: 'Glimmerglass Apothecary', keeper: 'Pellam Rook', plot: 2, glyph: '!', colour: '#b9a8ff',
     enter: 'You step into the Glimmerglass Apothecary.',
-    greet: 'Jars glow on every shelf. Pellam Rook peers at you through three pairs of spectacles. "Labelled, all of it. Mostly correctly."',
-    sells: (d) => ['potion', 'scroll', 'wand'].includes(d.kind) && d.id !== 's_summon',
+    greet: 'Jars glow on every shelf. Pellam Rook peers at you through three pairs of spectacles. "Labelled, all of it. Mostly correctly. And lenses for your lantern, ground here."',
+    // Lenses (src/data/lenses.js) ask to be stocked here with `shop: 'alchemist'`.
+    sells: (d) => ['potion', 'scroll', 'wand', 'lens'].includes(d.kind) && d.id !== 's_summon',
     stock: 8, buyRate: 0.35,
     services: [
       {

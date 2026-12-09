@@ -10,6 +10,7 @@ import { diceRange } from './rng.js';
 import { sectionsHtml } from './tooltip.js';
 import { installLanternUi } from './ui-lantern.js';
 import { AMMO_NAMES } from './archery.js';
+import { EQUIP_SLOTS, lensFacts } from './data/lenses.js';
 
 // Keys for commands (directions are handled separately).
 const KEYMAP = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', '<': 'upstairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', v: 'fire', f: 'lantern', c: 'char', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
@@ -687,11 +688,11 @@ export class UI {
         <span class="r">${esc(d.state)}</span></button>`;
     }).join('') + (vm.length > 8 ? `<div class="empty">and ${vm.length - 8} more</div>` : '') : '<div class="empty">Nothing you can see.</div>';
 
-    const gear = ['weapon', 'armour', 'charm'].map((slot) => {
+    const gear = EQUIP_SLOTS.map((slot) => {
       const it = g.equipped(slot);
       if (!it) return `<div class="row"><span class="g" style="color:#555">-</span><span class="nm" style="color:var(--dim)">no ${slot}</span><span></span></div>`;
       const d = g.idef(it);
-      const info = d.kind === 'weapon' ? diceRange(d.dmg).join('-') : d.kind === 'armour' ? `armour ${d.ac + (it.ench || 0)}` : '';
+      const info = d.kind === 'weapon' ? diceRange(d.dmg).join('-') : d.kind === 'armour' ? `armour ${d.ac + (it.ench || 0)}` : d.kind === 'lens' ? 'on the glass' : '';
       return `<button class="row" data-item="${it.id}"><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${info}</span></button>`;
     });
     $('gear').innerHTML = gear.join('');
@@ -1112,7 +1113,7 @@ export class UI {
     const letter = (it) => LETTERS[inv.indexOf(it)];
     const verb = (it) => {
       const d = g.idef(it);
-      if (['weapon', 'armour', 'charm'].includes(d.kind)) return g.isEquipped(it) ? 'Remove' : d.kind === 'weapon' ? 'Wield' : 'Wear';
+      if (EQUIP_SLOTS.includes(d.kind)) return g.isEquipped(it) ? 'Remove' : d.kind === 'weapon' ? 'Wield' : d.kind === 'lens' ? 'Fit' : 'Wear';
       return { potion: 'Drink', scroll: 'Read', oil: 'Refill lantern', wand: 'Zap', ammo: 'Ready' }[d.kind] || 'Use';
     };
     const draw = () => {
@@ -1178,6 +1179,7 @@ export class UI {
     if (d.kind === 'ammo') return `Shot damage ${diceRange(d.dmg).join('-')}${d.fire ? ' · sets things alight' : ''} · about ${Math.round((d.recover ?? 0.5) * 100)}% can be picked up after a miss`;
     if (d.kind === 'weapon') return `Damage ${diceRange(d.dmg).map((v) => v + (it.ench || 0)).join('-')} · accuracy ${d.acc >= 0 ? '+' : ''}${d.acc + (it.ench || 0) * 3}${d.art ? ` · ${esc(this.game.artText?.(d) || '')}` : ''}`;
     if (d.kind === 'armour') return `Armour ${d.ac + (it.ench || 0)} · dodge ${d.dodge}`;
+    if (d.kind === 'lens') return `Lens: one at a time, over your lantern glass · ${lensFacts(d)}`;
     if (d.kind === 'wand' && known) return `${it.charges} charge${it.charges === 1 ? '' : 's'} · ${{ bolt: 'bolt', beam: 'beam, passes through', ball: `bursts, radius ${d.radius ?? 1}`, dig: 'digs through rock' }[d.shape || 'bolt'] || d.shape} · range ${d.range ?? 8}`;
     return '';
   }

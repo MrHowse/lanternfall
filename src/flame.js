@@ -25,6 +25,10 @@ export const GUTTER_LIGHT = 3; // its light radius
 export const TEND_OIL = 50; // what tending one costs you
 export const TEND_NIGHTS = 4; // and what it buys
 export const HEIR_MAX = 2; // an item handed down this many times is too worn to hand down again
+// The slots an heirloom is picked from. Not 'lens' (src/data/lenses.js): a
+// lens has no plus for the handing down to wear (the heirloom's -1), every lens
+// is on the Apothecary's shelf for a few hundred gold anyway, and a lens worth
+// more than your blade would push the blade out of the Line of the Flame.
 export const HEIR_SLOTS = ['weapon', 'armour', 'charm'];
 
 const first = (name) => String(name || 'Someone').split(' ')[0];

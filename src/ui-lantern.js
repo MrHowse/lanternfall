@@ -26,6 +26,8 @@ const notchSvg = (n) => n === 0
 // What each setting is like, in a few words.
 const FEEL = ['Dark. Burns nothing.', 'A bead of flame.', 'Everyday light.', 'Everything sees you.'];
 
+// The lens over the glass, if any (src/data/lenses.js), for the gauge's tooltip.
+const lensNote = (g) => { const l = g.equipped?.('lens'); return l ? ` Your ${g.itemName(l)} is fitted over the glass.` : ''; };
 const fmtTurns = (n) => (n >= 10000 ? '10000+' : String(Math.round(n)));
 
 export function gaugeHtml(g) {
@@ -64,7 +66,7 @@ export function gaugeHtml(g) {
   const sight = set || dial === 0 || dry ? 'dark sight' : `sight ${Math.floor(st.light)}`;
   // Flash (e): ready, or how long the wick still needs (src/lanternarts.js).
   const cool = g.flashReadyIn?.() || 0;
-  const flash = p.noLantern || town ? '' : `<span title="${esc(`Flash (e): ${FLASH.oil} oil, dazzles everything in your light; then the wick needs ${FLASH.cooldown} turns. Lance (a): ${LANCE.oil} oil, a beam that lights its line for ${LANCE.lightTurns} turns and marks what it touches.`)}">${cool ? `flash in ${cool}` : 'flash ready'}</span>`;
+  const flash = p.noLantern || town ? '' : `<span title="${esc(`Flash (e): ${g.flashCost?.() ?? FLASH.oil} oil, dazzles everything in your light; then the wick needs ${g.flashCooldown?.() ?? FLASH.cooldown} turns. Lance (a): ${LANCE.oil} oil, a beam ${g.lanceRange?.() ?? LANCE.range} tiles long that lights its line for ${g.lanceTurns?.() ?? LANCE.lightTurns} turns and marks what it touches.${lensNote(g)}`)}">${cool ? `flash in ${cool}` : 'flash ready'}</span>`;
   const facts = p.noLantern ? '' : `<span>${sight}</span><span>seen from ${st.notice}</span>${flash}`;
   const pct = Math.max(0, Math.min(100, (p.oil / p.maxOil) * 100)).toFixed(1);
   return `<div class="lantern-gauge${set ? ' set' : ''}${dry ? ' dry' : ''}" title="${esc(title)}">

@@ -27,7 +27,7 @@ const avg = (d) => { const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(d || ''); return m
 // Worth of an item definition with no `value` field (mod items, mostly).
 export function defaultValue(d) {
   const deep = 1 + ((d.depth?.[0] ?? 1) - 1) / 8;
-  let v = { weapon: avg(d.dmg) * 18 + (d.acc || 0), armour: (d.ac || 0) * 42 + (d.dodge || 0), charm: 200, potion: 40, scroll: 50, wand: 150, oil: 12, tool: 250 }[d.kind] ?? 20;
+  let v = { weapon: avg(d.dmg) * 18 + (d.acc || 0), armour: (d.ac || 0) * 42 + (d.dodge || 0), charm: 200, lens: 200, potion: 40, scroll: 50, wand: 150, oil: 12, tool: 250 }[d.kind] ?? 20;
   if (d.relic) v = Math.max(v, 600);
   return Math.max(1, Math.round(v * deep));
 }

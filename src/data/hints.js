@@ -213,6 +213,9 @@ export const HINTS = [
     text: 'An unknown potion is a gamble. Drink it when you are safe, or throw it at something you dislike.', key: 'i' },
   { id: 'wand', when: (g, e) => tick(e) && has(g, (d) => d.kind === 'wand'),
     text: 'A wand. Zap it at something to learn what it does.', key: 'z' },
+  // Lenses (src/data/lenses.js): in the Glimmerglass Apothecary, where they are sold, or carrying one not fitted.
+  { id: 'lens', when: (g, e) => tick(e) && (S(g).shop === 'alchemist' || has(g, (d, it) => d.kind === 'lens' && !g.isEquipped?.(it))),
+    text: 'A lens fits over your lantern glass, one at a time: verdant, seen from nearer; amber, a cheaper flash; pale, a longer lance. Fit it from your pack.', key: 'i' },
   { id: 'launcher', when: (g, e) => tick(e) && has(g, (d, it) => d.kind === 'weapon' && d.launcher && !g.isEquipped?.(it)),
     text: 'You have something that shoots. Wield it from your pack, then press v to fire.', key: 'v' },
   { id: 'pack-full', when: (g, e) => tick(e) && (P(g).inv || []).length >= INV_MAX - 1,

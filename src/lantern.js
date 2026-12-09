@@ -9,6 +9,7 @@
 import { TILE, transparent } from './tiles.js';
 import { idx, inside, tileAt, distanceMap } from './mapgen.js';
 import { line, dist, edist } from './fov.js';
+import { EQUIP_SLOTS } from './data/lenses.js';
 
 // radius: how far you see by it (null: your dark sight). Wick gets half of any
 // light bonuses (rounded down), Open and Blaze all of them. burn: oil a turn.
@@ -177,7 +178,9 @@ export const lanternMethods = {
 
   // The lantern's part of stats(): light, lit, notice and the shroud.
   // b: the light bonus from perks and gear. hasShroud: wearing a shroud relic.
-  lanternStats(bonus, hasShroud) {
+  // noticeAdj: worn gear's 'notice' (a verdant lens: -2), added to the lit range
+  // only, never below UNLIT_NOTICE.
+  lanternStats(bonus, hasShroud, noticeAdj = 0) {
     this.syncDial();
     const p = this.player, lv = this.level;
     const dial = p.dial;
@@ -185,6 +188,8 @@ export const lanternMethods = {
     const dark = this.trait('darkSight') || 1.5;
     const light = lit ? this.dialRadius(dial, bonus) : dark;
     let notice = lit ? DIAL[dial].notice : UNLIT_NOTICE;
+    const noticeLens = lit && noticeAdj ? Math.max(UNLIT_NOTICE, notice + noticeAdj) - notice : 0;
+    notice += noticeLens;
     const onLit = !!lv && inside(lv, p.x, p.y) && !!lv.lit[idx(lv, p.x, p.y)];
     if (onLit && (!lit || dial <= 1)) notice = Math.max(notice, MOSS_NOTICE);
     // noticeBase is the range before any per-monster 'notice' filter: the
@@ -196,7 +201,7 @@ export const lanternMethods = {
     const noticeCap = hasShroud && lit && dial === 1 ? SHROUD_WICK : Infinity;
     notice = Math.min(notice, noticeCap);
     return {
-      light, lit, dial, notice, noticeBase, noticeCap,
+      light, lit, dial, notice, noticeBase, noticeCap, noticeLens,
       lantern: p.noLantern ? 'none' : p.lantern ? 'set' : 'carried',
       unseen, unseenWithin: unseen ? Infinity : 0,
     };
@@ -286,7 +291,7 @@ export const lanternMethods = {
   },
   gearLight() {
     let n = 0;
-    for (const slot of ['weapon', 'armour', 'charm']) { const it = this.equipped(slot); if (it) n += this.idef(it).light || 0; }
+    for (const slot of EQUIP_SLOTS) { const it = this.equipped(slot); if (it) n += this.idef(it).light || 0; }
     return n;
   },
   // "6 tiles north-west", "here", or "on depth 4".

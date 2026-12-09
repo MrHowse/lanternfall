@@ -18,6 +18,7 @@ import { dist, edist } from './fov.js';
 import { LAMP_RADIUS } from './data/lamps.js';
 import { SHARD_NOTICE } from './data/umbral.js';
 import { BLIND_NOTICE } from './data/photic.js';
+import { lensFacts } from './data/lenses.js';
 
 // The three light levels, as lightMap() keeps them.
 export const LIGHT_DARK = 0, LIGHT_AMBIENT = 1, LIGHT_LIT = 2;
@@ -53,14 +54,17 @@ export function noticeRule(g) {
   const p = g.player, lv = g.level, st = g.stats();
   const lines = [];
   const name = DIAL[st.dial]?.name || 'Shuttered';
-  if (st.lit) lines.push(`Seen from ${DIAL[st.dial].notice}: your lantern is at ${name}.`);
+  // A worn lens (src/data/lenses.js) moves the lit range: the same rule as lanternStats().
+  const adj = st.noticeAdj || 0, litAt = (n) => (adj ? Math.max(UNLIT_NOTICE, DIAL[n].notice + adj) : DIAL[n].notice);
+  const lens = g.equipped?.('lens');
+  if (st.lit) lines.push(`Seen from ${litAt(st.dial)}: your lantern is at ${name}${st.noticeLens ? `, and your ${lens && g.idef(lens)?.notice ? g.itemName(lens) : 'gear'} ${st.noticeLens < 0 ? `softens it by ${-st.noticeLens}` : `spreads it by ${st.noticeLens}`}` : ''}.`);
   else {
     const why = p.noLantern ? 'you have no lantern' : p.lantern ? 'your lantern is set down, not in your hand'
       : p.oil <= 0 ? 'your lantern has no oil' : st.dial === 0 ? 'your lantern is shuttered' : 'your lantern is not lighting you';
     lines.push(`Seen from ${UNLIT_NOTICE}: ${why}.`);
   }
   const onLit = !!lv && inside(lv, p.x, p.y) && !!lv.lit[idx(lv, p.x, p.y)];
-  if (onLit && (!st.lit || st.dial <= 1) && MOSS_NOTICE > (st.lit ? DIAL[st.dial].notice : UNLIT_NOTICE)) {
+  if (onLit && (!st.lit || st.dial <= 1) && MOSS_NOTICE > (st.lit ? litAt(st.dial) : UNLIT_NOTICE)) {
     lines.push(`But you stand in lasting light, so you are seen from ${MOSS_NOTICE}.`);
   }
   let r = st.notice;
@@ -73,7 +77,7 @@ export function noticeRule(g) {
   if (!p.noLantern && !p.lantern && g.s.depth > 0) {
     const shut = onLit ? MOSS_NOTICE : UNLIT_NOTICE;
     if (st.lit) lines.push(`Shutter (f) and you are seen from ${shut}${onLit ? ', the light you stand in still shows you' : ''}.`);
-    if (st.lit && st.dial < 3) lines.push(`Turn it up (]) and you are seen from ${DIAL[st.dial + 1].notice}.`);
+    if (st.lit && st.dial < 3) lines.push(`Turn it up (]) and you are seen from ${litAt(st.dial + 1)}.`);
   }
   lines.push(`A thing must also have a clear line to you. Blind things go by sound: they notice you from ${BLIND_NOTICE}, whatever the dial.`);
   return { r, lines, hidden };
@@ -125,6 +129,8 @@ export function lightviewRules(g, view = lightview(g)) {
   const out = [{ title: `Seen from ${view.ring.r}`, text: [why[0].toUpperCase() + why.slice(1), ...rest].join(' ') }];
   if (view.bait) out.push({ title: 'Your set-down lantern', text: `Anything that has not seen you, and has a line to it, comes to look from ${view.bait.r} tiles away.` });
   if (view.lamp) out.push({ title: 'A relit lamp', text: `No wanderer turns up within ${view.lamp.r} tiles of it, and its light never goes out.` });
+  const lens = g.equipped?.('lens'), facts = lens && lensFacts(g.idef(lens));
+  if (facts) out.push({ title: `Your ${g.itemName(lens)}`, text: `Fitted over the glass: ${facts}.` });
   if (view.umbral.length) out.push({ title: 'Umbral ground', text: 'It holds you only while no light touches it, your own lantern included.' });
   out.push({ title: 'From the dark', text: `Strike something awake that is not hunting you, from a tile no other light reaches, at Wick or shuttered: ${AMBUSH_MULT} times the damage.` });
   return out;

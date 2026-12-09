@@ -25,6 +25,7 @@ import { loreMethods, addLoreFilter } from './lore.js';
 import { addSection } from './tooltip.js';
 import { SURFACES } from './data/surfaces.js';
 import { DAZZLE_ACC, MARK_ACC } from './data/lanternarts.js';
+import { EQUIP_SLOTS, LENS_TEXT } from './data/lenses.js';
 const FIRE_SURF = SURFACES.fire.code, SMOKE_SURF = SURFACES.smoke.code; // lv.surf codes (src/surfaces.js)
 
 export const MAX_DEPTH = 15;
@@ -171,6 +172,8 @@ export class Game {
       this.s = save;
       this.rng = new Rng(save.rngS);
       this.dropUnknown();
+      // A save from before a slot existed (the lens, group 6) gets it, empty.
+      if (save.player?.equip) for (const k of EQUIP_SLOTS) if (!(k in save.player.equip)) save.player.equip[k] = null;
       // Older saves kept a thief's gold in m.stolen (now only Mother Wick's oil).
       for (const list of [save.monsters, ...Object.values(save.levels || {}).map((k) => k.monsters)]) {
         for (const m of list || []) if (m.stolen && !m.stolenGold && this.mdef(m).steal?.gold) { m.stolenGold = m.stolen; delete m.stolen; }
@@ -234,7 +237,7 @@ export class Game {
       log: [], monsters: [], items: [], level: null,
       player: {
         id: 0, name: b.name, attr: { ...b.attr }, x: 0, y: 0, hp: 30, maxHp: 30, level: 1, xp: 0, energy: 100, speed: 100,
-        status: {}, inv: [], equip: { weapon: null, armour: null, charm: null },
+        status: {}, inv: [], equip: Object.fromEntries(EQUIP_SLOTS.map((k) => [k, null])),
         oil: 900, maxOil: 1500, lanternOn: true, regenTick: 0, restDim: false, dial: 2, dialLit: 2, lantern: null, noLantern: false,
         bonus: { dmg: 0, acc: 0, dodge: 0, ac: 0, light: 0, oilSave: 0, regen: 0, onKill: 0, fury: 0, stealth: 0, crit: 0, potion: 0 },
       },
@@ -537,18 +540,19 @@ export class Game {
 
   stats() {
     const p = this.player, b = p.bonus;
-    const w = this.equipped('weapon'), a = this.equipped('armour'), c = this.equipped('charm');
-    const wd = w && this.idef(w), ad = a && this.idef(a), cd = c && this.idef(c);
+    const w = this.equipped('weapon'), a = this.equipped('armour'), c = this.equipped('charm'), l = this.equipped('lens');
+    const wd = w && this.idef(w), ad = a && this.idef(a), cd = c && this.idef(c), ld = l && this.idef(l);
     const fury = b.fury && p.hp < p.maxHp * 0.4 ? b.fury : 0;
     // Bonus fields any worn item may carry (charms and relics): light, stealth,
-    // dmgBonus, regen (a multiplier), oilSave, plus the relic flags below.
-    const defs = [wd, ad, cd].filter(Boolean);
+    // dmgBonus, regen (a multiplier), oilSave, plus the relic flags below, and
+    // the lens fields (src/data/lenses.js): notice, flashOil, flashCooldown, lanceRange, lanceTurns.
+    const defs = [wd, ad, cd, ld].filter(Boolean);
     const sum = (k) => defs.reduce((n, d) => n + (d[k] || 0), 0);
     const has = (k) => defs.find((d) => d[k]);
     const moss = has('mossRegen'), lv = this.level;
     const onMoss = !!moss && !!lv && !!lv.lit[idx(lv, p.x, p.y)];
     const A = attrEffects(p.attr);
-    const L = this.lanternStats(b.light + sum('light'), !!has('shroud')), lit = L.lit; // the dial (src/lantern.js)
+    const L = this.lanternStats(b.light + sum('light'), !!has('shroud'), sum('notice')), lit = L.lit; // the dial (src/lantern.js)
     this.photicStats?.(L); // the Lampless Abbess shrinks your light (src/photic.js)
     return {
       dice: wd ? wd.dmg : '1d3',
@@ -558,6 +562,8 @@ export class Game {
       ac: (ad?.ac || 0) + (a ? a.ench : 0) + b.ac + (cd?.ac || 0),
       light: L.light,
       lit, dial: L.dial, notice: L.notice, noticeBase: L.noticeBase, noticeCap: L.noticeCap, lantern: L.lantern, unseenWithin: L.unseenWithin,
+      noticeLens: L.noticeLens, noticeAdj: sum('notice'), // worn 'notice' (a verdant lens), and what it did to the lit range
+      flashOil: sum('flashOil'), flashCooldown: sum('flashCooldown'), lanceRange: sum('lanceRange'), lanceTurns: sum('lanceTurns'),
       crit: 0.05 + b.crit,
       stealth: b.stealth + sum('stealth'),
       regen: (1 + b.regen * 0.6) * defs.reduce((n, d) => n * (d.regen || 1), 1) * (onMoss ? moss.mossRegen : 1) * A.regen,
@@ -1351,7 +1357,7 @@ export class Game {
     const it = this.player.inv.find((x) => x.id === id);
     if (!it) return false;
     const d = this.idef(it);
-    if (['weapon', 'armour', 'charm'].includes(d.kind)) return this.toggleEquip(id);
+    if (EQUIP_SLOTS.includes(d.kind)) return this.toggleEquip(id);
     if (d.kind === 'wand' && !d.use) { this.msg(`Zap ${this.itemName(it, false)} at something (z).`, 'dim'); return false; }
     if (!d.use) { this.msg(`You can't use ${this.itemName(it, false)}.`, 'dim'); return false; }
     return this.act(() => {
@@ -1381,6 +1387,15 @@ export class Game {
     const slot = this.idef(it).kind;
     if (!(slot in this.player.equip)) { this.msg(`You can't wear or wield ${this.aName(it)}.`, 'dim'); return false; }
     return this.act(() => {
+      if (slot === 'lens') {
+        // A lens clicks over (or off) the lantern glass: heard, and the light changes at once.
+        const on = this.player.equip.lens !== id;
+        this.player.equip.lens = on ? id : null;
+        this.msg(on ? LENS_TEXT.fit(this.itemName(it)) : LENS_TEXT.remove(this.itemName(it)), on ? 'info' : undefined);
+        this.fx.push({ t: 'lens', x: this.player.x, y: this.player.y, on });
+        this.lightDirty?.();
+        return true;
+      }
       if (this.player.equip[slot] === id) { this.player.equip[slot] = null; this.msg(`You ${slot === 'weapon' ? 'put away' : 'take off'} your ${this.itemName(it)}.`); }
       else {
         this.player.equip[slot] = id;

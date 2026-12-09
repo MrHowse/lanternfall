@@ -97,6 +97,10 @@ export const SOUNDS = {
   // soft glassy ring. The UI plays it a little lower when Lightview goes off.
   lightview: { type: 'chord', wave: 'sine', freqs: [1320, 1980], gains: [1, 0.5], step: 0.04, dur: 0.35, gain: 0.03, rev: 0.3,
     also: [{ type: 'noise', color: 'white', filter: 'highpass', freq: 3200, dur: 0.015, gain: 0.03 }] },
+  // A lens (src/data/lenses.js) fitted over the lantern glass, or taken off: a
+  // glassy click and a short bright ring. src/audio.js plays it lower when it comes off.
+  lens: { type: 'chord', wave: 'triangle', freqs: [1760, 2640], gains: [1, 0.4], step: 0.03, dur: 0.25, gain: 0.035, rev: 0.25,
+    also: [{ type: 'noise', color: 'white', filter: 'bandpass', freq: 4200, q: 3, dur: 0.02, gain: 0.04 }] },
   // A noise the engine makes on purpose (contracts: 'noise' fx). Silent by default:
   // the shapes on screen are enough. Give it a gain to hear it.
   noise: { type: 'noise', color: 'white', filter: 'lowpass', freq: 800, dur: 0.01, gain: 0 },
@@ -249,6 +253,8 @@ export const FX_SOUNDS = {
   shove: 'shove', hook: 'hook',
   // Water freezing under a drake's breath, and the ice giving way again (src/ice.js).
   freeze: 'freeze', thaw: 'thaw',
+  // A lens clicked over the lantern glass, or off it (src/game.js toggleEquip).
+  lens: 'lens',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes

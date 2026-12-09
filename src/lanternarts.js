@@ -13,6 +13,10 @@
 //                  of kind 'lance'), and each monster it touches is marked for
 //                  LANCE.mark turns.
 //
+// A worn lens (src/data/lenses.js) changes the numbers: an amber lens makes a
+// flash cheaper and the wick quicker (flashCost, flashCooldown), a pale lens
+// makes a lance reach further and its line last longer (lanceRange, lanceTurns).
+//
 // Statuses (plain counters in m.status, saved with the monster; tickStatus
 // counts them down at the start of the monster's turn, so they are set one
 // higher than the turns they last):
@@ -23,6 +27,7 @@
 // the level; expired entries are dropped each turn).
 import { FLASH, LANCE, ARTS_TEXT } from './data/lanternarts.js';
 import { edist } from './fov.js';
+import { LENS_FLOOR } from './data/lenses.js';
 
 export const lanternArtMethods = {
   // Why an art can't be used now (a line for the log), or null.
@@ -35,6 +40,15 @@ export const lanternArtMethods = {
     if (p.oil < cost) return ARTS_TEXT.noOil(what, cost);
     return null;
   },
+
+  // ---------- what worn lenses change (src/data/lenses.js) ----------
+  // Oil a flash costs now: FLASH.oil plus worn flashOil (an amber lens), at least LENS_FLOOR.flashOil.
+  flashCost() { return Math.max(LENS_FLOOR.flashOil, FLASH.oil + (this.stats().flashOil || 0)); },
+  // Turns the wick needs after a flash: FLASH.cooldown plus worn flashCooldown.
+  flashCooldown() { return Math.max(LENS_FLOOR.flashCooldown, FLASH.cooldown + (this.stats().flashCooldown || 0)); },
+  // A lance's reach and how long its line stays lit, with worn lanceRange and lanceTurns (a pale lens).
+  lanceRange() { return Math.max(1, LANCE.range + (this.stats().lanceRange || 0)); },
+  lanceTurns() { return Math.max(1, LANCE.lightTurns + (this.stats().lanceTurns || 0)); },
 
   // ---------- Flash ----------
   // Turns until the wick will flare again (0: ready).
@@ -64,13 +78,14 @@ export const lanternArtMethods = {
     const p = this.player, s = this.s;
     if (s.over) return false;
     this.syncDial();
-    const why = this.artBlock('A flash', FLASH.oil);
+    const cost = this.flashCost();
+    const why = this.artBlock('A flash', cost);
     if (why) { this.msg(why, 'dim'); return false; }
     const wait = this.flashReadyIn();
     if (wait > 0) { this.msg(ARTS_TEXT.cooling(wait), 'dim'); return false; }
     return this.act(() => {
-      p.oil = Math.max(0, p.oil - FLASH.oil);
-      p.flashAt = s.turn + FLASH.cooldown;
+      p.oil = Math.max(0, p.oil - cost);
+      p.flashAt = s.turn + this.flashCooldown();
       const r = this.flashRadius(), hit = this.flashTargets();
       this.msg(ARTS_TEXT.flash, 'info');
       this.fx.push({ t: 'flash', x: p.x, y: p.y, r, n: hit.length });
@@ -111,7 +126,7 @@ export const lanternArtMethods = {
 
   // ---------- Lance ----------
   // The beam towards (tx, ty): zapPath's 'beam' shape (through monsters, stops at walls).
-  lancePath(tx, ty) { return this.zapPath(tx, ty, 'beam', LANCE.range); },
+  lancePath(tx, ty) { return this.zapPath(tx, ty, 'beam', this.lanceRange()); },
   // a, then aim: the beam. Takes a turn; a refusal costs none.
   lance(tx, ty) {
     const p = this.player, s = this.s, lv = this.level;
@@ -124,7 +139,7 @@ export const lanternArtMethods = {
     if (!z.path.length) { this.msg(ARTS_TEXT.noRoom, 'dim'); return false; }
     return this.act(() => {
       p.oil = Math.max(0, p.oil - LANCE.oil);
-      const until = s.turn + LANCE.lightTurns;
+      const until = s.turn + this.lanceTurns();
       const keep = (lv.lance || []).filter(([x, y, t]) => t > s.turn && !z.path.some(([a, b]) => a === x && b === y));
       lv.lance = [...keep, ...z.path.map(([x, y]) => [x, y, until])];
       this.msg(ARTS_TEXT.lance, 'info');
