@@ -141,12 +141,6 @@ export const photicMethods = {
       if (inside(lv, x, y) && this.canStep(m, x, y) && !this.nearFire(x, y)) steps.push([x, y, pm ? pm[idx(lv, x, y)] : 0]);
     }
     m.ph = 'fire';
-    if (m.hunting && !m.fireBalk && this.canSee(m)) {
-      m.fireBalk = true;
-      this.msg(P.PHOTIC_MSG.fireBalk(this.name(m, true)), 'info');
-      this.callout?.(m.x, m.y, 'BALKS', '#ff9a4a', 1);
-      this.discover?.('at-bay');
-    }
     if (!steps.length && here) {
       // Deep in it, with no clean step: head for the side with the least fire
       // about it (a burning tile counts heavily, so it leaves those first).
@@ -158,8 +152,17 @@ export const photicMethods = {
         const h = heat(x, y);
         if (h < bh) { best = [x, y]; bh = h; }
       }
-      if (best) this.moveMonster(m, best[0], best[1]);
+      // Nowhere cooler (a hall lined with braziers): it gets on with its life
+      // rather than freezing in place and corking the corridor.
+      if (!best) { delete m.ph; return false; }
+      this.moveMonster(m, best[0], best[1]);
       return true;
+    }
+    if (m.hunting && !m.fireBalk && this.canSee(m)) {
+      m.fireBalk = true;
+      this.msg(P.PHOTIC_MSG.fireBalk(this.name(m, true)), 'info');
+      this.callout?.(m.x, m.y, 'BALKS', '#ff9a4a', 1);
+      this.discover?.('at-bay');
     }
     if (!steps.length) return true; // hemmed in by flames: it cowers
     let pick;

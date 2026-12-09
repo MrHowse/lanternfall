@@ -399,6 +399,19 @@ test('a brazier counts as fire: a hunting ogre will not step beside one, says so
   assert.equal(m.fireBalk, undefined, 'clear of fire, it forgets it balked');
 });
 
+test('a hound in a hall lined with braziers, with nowhere cooler to go, acts as usual instead of corking it (sim-153)', () => {
+  const g = braziers('fear-hall');
+  const lv = g.level;
+  // A corridor at y = 19 between two rows of braziers, walled beyond them.
+  for (let x = 30; x <= 46; x++) { lv.tiles[idx(lv, x, 18)] = T.BRAZIER; lv.tiles[idx(lv, x, 20)] = T.BRAZIER; for (const y of [12, 13, 14, 15, 16, 17, 21, 22, 23, 24, 25, 26]) lv.tiles[idx(lv, x, y)] = T.WALL; }
+  lv.version++; g.lightDirty(); g.afterMove();
+  const m = put(g, 'hound', 38, 19, { hunting: true });
+  m.hp = m.maxHp = 999;
+  let still = 0, last = `${m.x},${m.y}`;
+  turns(g, 25, () => { const k = `${m.x},${m.y}`; still = k === last && cheb(m, g.player) > 1 ? still + 1 : 0; last = k; assert.ok(still < 4, `stuck at ${k}`); });
+  assert.ok(cheb(m, g.player) <= 1, `it came out of the hall (${m.x},${m.y})`);
+});
+
 test('a balk shows a callout, and the callout has a sound', () => {
   const g = braziers('fear-callout', 25);
   const m = put(g, 'hound', 28, 19, { hunting: true });
