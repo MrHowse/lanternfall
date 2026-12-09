@@ -3,6 +3,24 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Living floors (December 2026)
+
+- **The floor can burn.** Oil, fire and smoke now lie on the floor. A barrel
+  that goes up leaves its oil burning outward from where it stood, a tipped
+  brazier's coals and the Bellows Gallery's breath leave burning ground, and
+  any fire that touches oil sets it going. Burning ground sets alight whatever
+  stands in it, glows in the dark, and dies down in a few turns, often to
+  smoke. Nothing sees into or through smoke: not you, not your lantern's light,
+  not a monster taking aim. Walking into fire asks you twice, like a trap, and
+  auto-explore goes round it. Monsters that fear fire now have something to
+  fear. Two Lore of Ruin entries, *Ignition* and *Smoke*, can be found. Saves
+  from before this change are set aside (save version 7).
+- *For modders:* `game.addSurface(x, y, 'oil' | 'fire' | 'smoke')`,
+  `game.surfaceAt`, `game.clearSurface`; the reaction table, fire cap and
+  timings are data in `src/data/surfaces.js`; the layers `lv.surf`/`lv.surfT`
+  are saved through `LAYERS`. New effects `ignite` and `smoke`. See MODDING.md,
+  *Surfaces: oil, fire and smoke*.
+
 ## Saves you can carry (December 2026)
 
 - **Export and import.** The title screen has **Export**: one file with your

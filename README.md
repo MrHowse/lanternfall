@@ -216,12 +216,13 @@ in Node too (the tests and the bot use it there).
 | `src/waterways.js` | Swimming, canal hunters, glass that stops shots. |
 | `src/lamps.js` | Dead city lamps, kindling, the lamp line, the starved Warden and the Warden who remembers. |
 | `src/landmarks.js` | Landmarks: stamping the hand-drawn set pieces, first sight, and the props (barrels, braziers, levers, chandeliers). |
+| `src/surfaces.js`, `src/data/surfaces.js` | Surfaces: oil, fire and smoke on the floor (a saved layer over the tiles), the reaction table, the fire cap, smoke that blocks sight. |
 | `src/chronicle.js`, `src/flame.js` | The Chronicle (the lifetime store, pure) and the Line of the Flame: memories and gutterlights. |
 | `src/gen/` | District map generators: `cellarways.js`, `bellwater.js` (canals), `nave.js` (the Glass Nave). |
-| `src/packs/` | The game's own content packs (`index.js` lists them), set up through the mod api before any mods: `lantern`, `districts`, `flame`, `umbral`, `photic`, `tells`, `waterglass`. |
+| `src/packs/` | The game's own content packs (`index.js` lists them), set up through the mod api before any mods: `lantern`, `districts`, `flame`, `umbral`, `photic`, `tells`, `waterglass`, `lamps`, `landmarks`, `surfaces`. |
 | `src/data/` | Plain data: monsters, items, perks, ancestries, callings, rooms, shops, districts, memories, sounds, umbral rooms, photic numbers, tells, lore, lamps, the Warden's memory, landmarks (their ASCII maps), and `tuning.js` (the main balance numbers, gathered in one place). |
 | `src/render.js`, `src/atmos.js` | Canvas renderer: lighting, animation, effects; dust, flicker, shimmer and fog. |
-| `src/render-umbral.js`, `src/render-photic.js`, `src/render-tells.js`, `src/render-landmarks.js` | Render add-ons: umbral outlines, ripples and echo shapes; photic marks and glows; tell hatching, callouts and hitstop; landmark props and stained glass. |
+| `src/render-umbral.js`, `src/render-photic.js`, `src/render-tells.js`, `src/render-landmarks.js`, `src/render-surfaces.js` | Render add-ons: umbral outlines, ripples and echo shapes; photic marks and glows; tell hatching, callouts and hitstop; landmark props and stained glass; oil, burning ground and smoke. |
 | `src/ui.js`, `src/main.js` | Input, panels, dialogs, saving. |
 | `src/store.js`, `src/transfer.js`, `src/ui-saves.js` | The one way to browser storage (every lasting key is listed there); the export file format; Export, Import and Undo import on the title screen. |
 | `src/ui-lantern.js`, `src/ui-districts.js`, `src/ui-chronicle.js` | The lantern gauge and side blocks; arrival cards; the Chronicle panel and the Night card. |

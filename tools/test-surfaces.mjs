@@ -88,14 +88,18 @@ test('oil and fire need floor; water takes smoke only; walls and doors take noth
 test('fire on oil ignites: it burns longer, makes an ignite effect with a sound, and teaches Ignition in sight', () => {
   const g = hall();
   g.addSurface(31, 20, 'oil');
+  g.fx.length = 0;
   assert.equal(g.addSurface(31, 20, 'fire'), 'fire');
+  const f0 = g.fx.find((e) => e.t === 'ignite');
+  assert.ok(f0 && f0.cells.length === 1, 'laid on its own: announced at once');
   const t = g.level.surfT[idx(g.level, 31, 20)];
   assert.ok(t >= FIRE.onOil[0] && t <= FIRE.onOil[1], `burns ${t}`);
   assert.ok(g.loreKnown('ignition'), 'Ignition learnt');
+  // Caught in a turn's spread: one effect for all the cells that caught.
+  for (let x = 32; x <= 34; x++) g.addSurface(x, 19 + (x % 2), 'oil');
   g.fx.length = 0;
   g.wait();
-  const f = g.fx.find((e) => e.t === 'ignite');
-  assert.ok(f && f.cells.length === 1, 'one ignite effect for the turn');
+  assert.equal(g.fx.filter((e) => e.t === 'ignite').length, 1, 'one ignite effect for the turn');
   assert.ok(SOUNDS[FX_SOUNDS.ignite] && SOUNDS[FX_SOUNDS.smoke], 'ignite and smoke are heard');
   assert.ok(g.s.log.some((e) => e.text === 'The oil catches.'));
   // Bare fire burns its own (shorter) time; oil on fire feeds it.

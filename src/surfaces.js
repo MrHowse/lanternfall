@@ -104,10 +104,17 @@ export const surfaceMethods = {
     if (code === SMOKE && this.vis?.[i]) this.discover?.('smoke');
     return name;
   },
-  // Oil that has just caught: remembered for this turn's 'ignite' effect.
+  // Oil that has just caught. Inside a batch (a turn's tick, one splash) the
+  // cells are gathered into one 'ignite' effect when the batch ends; on its own,
+  // it is announced at once (so nothing waits unsaved between turns).
   surfIgnited(x, y) {
     (this._ignited ||= []).push([x, y]);
     if (this.vis?.[idx(this.level, x, y)]) this.discover?.('ignition');
+    if (!this._surfBatch) this.surfFx();
+  },
+  surfBatch(fn) {
+    this._surfBatch = (this._surfBatch || 0) + 1;
+    try { return fn(); } finally { this._surfBatch--; }
   },
   clearSurface(x, y) {
     const lv = this.level;
@@ -123,11 +130,14 @@ export const surfaceMethods = {
     const lv = this.level;
     if (!lv?.surf) return 0;
     let n = 0;
-    for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) {
-      if (!inside(lv, xx, yy) || lv.surf[idx(lv, xx, yy)] !== OIL) continue;
-      if (dist(xx, yy, x, y) > r || !this.blastReaches(x, y, xx, yy)) continue;
-      if (this.addSurface(xx, yy, 'fire') === 'fire') n++;
-    }
+    this.surfBatch(() => {
+      for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) {
+        if (!inside(lv, xx, yy) || lv.surf[idx(lv, xx, yy)] !== OIL) continue;
+        if (dist(xx, yy, x, y) > r || !this.blastReaches(x, y, xx, yy)) continue;
+        if (this.addSurface(xx, yy, 'fire') === 'fire') n++;
+      }
+    });
+    this.surfFx();
     return n;
   },
 
@@ -135,6 +145,17 @@ export const surfaceMethods = {
   tickSurfaces() {
     const lv = this.level, s = this.s;
     if (!lv?.surf || s.over) return;
+    const smoked = this.surfBatch(() => this.surfTick(lv, s));
+    this.surfFx(smoked);
+    if (smoked.some(([x, y]) => this.vis?.[idx(lv, x, y)])) this.discover?.('smoke');
+    // All gone: drop the layers, so the save and the hot paths stay lean.
+    const sf = lv.surf;
+    let any = false;
+    for (let i = 0; i < sf.length && !any; i++) if (sf[i]) any = true;
+    if (!any) { delete lv.surf; delete lv.surfT; lv.fireN = 0; lv.surfV = (lv.surfV || 0) + 1; }
+  },
+  // One turn of the layer (see the header). Returns the cells that turned to smoke.
+  surfTick(lv, s) {
     const n = lv.w * lv.h, sf = lv.surf, st = lv.surfT, w = lv.w;
     // Away from the level for a while: it went on burning without you.
     const gap = lv.surfTurn != null ? s.turn - lv.surfTurn : 1;
@@ -181,15 +202,11 @@ export const surfaceMethods = {
       if (m === p && !was) this.msg('The burning ground sets you alight.', 'bad');
       else if (m !== p && !was && this.canSee(m)) this.msg(`${this.name(m, true)} catches fire.`, 'info');
     }
-    this.surfFx(smoked);
-    if (smoked.some(([x, y]) => this.vis?.[idx(lv, x, y)])) this.discover?.('smoke');
-    // All gone: drop the layers, so the save and the hot paths stay lean.
-    let any = false;
-    for (let i = 0; i < n && !any; i++) if (sf[i]) any = true;
-    if (!any) { delete lv.surf; delete lv.surfT; lv.fireN = 0; lv.surfV = (lv.surfV || 0) + 1; }
+    return smoked;
   },
   // This turn's effects: oil catching ('ignite') and fire turning to smoke ('smoke').
   surfFx(smoked = []) {
+    if (this._surfBatch) return;
     const ign = this._ignited || [];
     this._ignited = null;
     const lv = this.level;

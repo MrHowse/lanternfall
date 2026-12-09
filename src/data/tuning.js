@@ -14,8 +14,8 @@
 //               applyTune): --tune wanderEvery=300 works through the 'wanderEvery' filter,
 //               and wardenBaseHp, wardenPerLamp and wardenMinHp through 'wardenHp'.
 //
-// Systems from later waves (ink, surfaces, flash and lance) add their numbers
-// here when they arrive.
+// Systems from later waves (ink, flash and lance) add their numbers here when
+// they arrive. Surfaces (group 4) are in: FIRE and SURFACES.
 import * as lantern from '../lantern.js';
 import * as game from '../game.js';
 import * as tells from './tells.js';
@@ -27,6 +27,7 @@ import * as shops from './shops.js';
 import * as items from './items.js';
 import * as bounties from '../bounties.js';
 import * as lamps from './lamps.js';
+import * as surfaces from './surfaces.js';
 import { WATER } from '../waterways.js';
 import { CELLARS } from '../gen/cellarways.js';
 import { BELLWATER } from '../gen/bellwater.js';
@@ -56,6 +57,12 @@ export const TUNING = {
   ECHO_SIZES: umbral.ECHO_SIZES,
   // src/data/umbral.js: umbral room plans (bridges, caches, shadow stairs).
   UMBRAL_ROOMS: umbral.UMBRAL_ROOMS,
+  // src/data/surfaces.js: burning ground. cap (most burning cells a level), onOil
+  // (turns burning oil lasts), burning (turns whatever stands in fire burns), smoke
+  // (chance fire leaves smoke), light. Try: --tune FIRE.cap=20
+  FIRE: surfaces.FIRE,
+  // src/data/surfaces.js: oil, fire and smoke: how long each lasts (turns).
+  SURFACES: surfaces.SURFACES,
 };
 
 // name: [value, where it lives, what it does]

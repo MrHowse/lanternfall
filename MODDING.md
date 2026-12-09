@@ -54,6 +54,7 @@ You can change the game in two ways:
 - [City lamps and the lamp line](#city-lamps-and-the-lamp-line)
 - [The Warden remembers](#the-warden-remembers)
 - [Landmarks: draw a room in ASCII](#landmarks-draw-a-room-in-ascii)
+- [Surfaces: oil, fire and smoke](#surfaces-oil-fire-and-smoke)
 
 ## Lessons
 
@@ -74,6 +75,7 @@ sensible order. Each line says what you will learn.
 11. [The Chronicle](#the-chronicle). Keeping something across every descent with a pure reducer.
 12. [Flame memories](#flame-memories). Rules that carry from one run to the next, and keeping them deterministic.
 13. [Sounds](#sounds). Making sound from numbers: oscillators, noise, envelopes, as plain recipes.
+14. [Surfaces: oil, fire and smoke](#surfaces-oil-fire-and-smoke). A second layer over the map, a reaction table as data, and state that has to survive a save.
 
 When a new feature ships with a lesson, it is added here.
 
@@ -709,6 +711,7 @@ creature within `r` that the blast can reach: walls and closed doors shield whoe
 `game.spawnIn(room, type, opts)`, `game.placeIn(room, type, extra)`, `game.rollLoot(depth, filter)`
 (see Special rooms), `game.trapAt(x, y)`, `game.rouse(x, y, r)`, `game.rollRelic(depth, filter)`,
 `game.darkenLevel()`, `game.dawn()` (see Uniques, Boss phases and Relics),
+`game.addSurface(x, y, 'oil' | 'fire' | 'smoke', turns?)`, `game.surfaceAt(x, y)`, `game.clearSurface(x, y)` (see Surfaces),
 `game.player`, `game.level`, `game.rng` (always use this for randomness so seeds replay),
 `game.enterLevel(depth, { arrive })`, `game.ascend()`, `game.descend()`.
 
@@ -1330,7 +1333,7 @@ named constants, so you can tune them), and the wiring in `src/packs/photic.js`.
 **Habits** go in `habits`:
 
 - `eats: ['rat', 'leech']`. If it sees one of these closer than you, it goes for that instead, then spends 3 turns feeding after the kill. That is your window.
-- `fears: ['fire']`. It will not step onto or beside a burning tile (any tile where `game.surfaceAt(x, y)` says `'fire'`). With fire about it picks its own way round, or cowers. The base game has no burning ground yet, so there is no `surfaceAt` and this only acts if a mod provides one; the tooltip still says *Fears fire*.
+- `fears: ['fire']`. It will not step onto or beside a burning tile (any tile where `game.surfaceAt(x, y)` says `'fire'`; see [Surfaces](#surfaces-oil-fire-and-smoke)). With fire about it picks its own way round, or cowers. Barrel blasts, tipped braziers and the Bellows Gallery all leave burning ground.
 - `hoards: ['gold', 'lantern']`. It picks up loose coins before it bothers with you, and drops the pile where it dies. With `'lantern'`, it steals your **set-down** lantern if it stands beside it while you cannot see it (40% a turn). The light then moves with it (`player.lantern.carriedBy` is its id) and it runs. Kill it and the lantern drops on its tile. After 200 turns, or if you leave the level, it drops the lantern somewhere far away.
 
 **Grudges.** Any monster hurt by another monster (a burst, a confused swing, a
@@ -1471,9 +1474,9 @@ title *Student of Ruin*. The count is the `lore` total for unlocks:
 `unlock: { stat: 'lore', n: 8, text: '...' }`.
 
 **Still to come.** An entry with `later: [words]` belongs to a system that is not
-built yet (fourteen of the base list today: echoes, ignition, conduction,
-slammed, collided, dropped, hooked, spilt oil, smoke, inkburn, flash, lance, the
-tide and parley). The tab lists them by name under *Still to come*, they never
+built yet (twelve of the base list today: echoes, conduction, slammed,
+collided, dropped, hooked, spilt oil, inkburn, flash, lance, the tide and
+parley; ignition and smoke went live with [surfaces](#surfaces-oil-fire-and-smoke)). The tab lists them by name under *Still to come*, they never
 count towards the total or a milestone, and `discover()` refuses them. `later`
 holds the words player text must not use until then: `tools/test-hints.mjs` and
 `tools/test-lore.mjs` build their banned-word lists from it. When the system
@@ -1961,3 +1964,95 @@ then `x, y`) runs when the player walks into a cell, after doors and before the
 wall check: return `true` if your thing used the turn, so anything you add can be
 shoved, rung or kicked the same way. The pack is
 `src/packs/landmarks.js`.
+
+## Surfaces: oil, fire and smoke
+
+A level has a second layer over its tiles: what lies on the floor. There are
+three surfaces, all plain data in `src/data/surfaces.js`:
+
+| Surface | Lasts | What it does |
+|---|---|---|
+| `oil` (oil slick) | 400 turns | Nothing, until a flame finds it. Then it burns longer than bare fire (`FIRE.onOil`, 6-9 turns). |
+| `fire` (burning ground) | 3-5 turns | Sets alight whatever stands in it (`FIRE.burning`, 3 turns of burning), lights the oil beside it each turn, gives a little light (radius `FIRE.light`), and when it burns out leaves smoke (chance `FIRE.smoke`, 0.6). |
+| `smoke` | 4-7 turns | Blocks sight: yours, light (so your lantern stops at it), and a monster's aim. A creature standing in smoke is hidden from anything more than a step away, and is blind to it too. Bolts, beams and blasts still go through. |
+
+The engine side is `src/surfaces.js`; the pack that switches it on is
+`src/packs/surfaces.js` (a `'turn'` event that calls `tickSurfaces`, and a
+`'lightSources'` filter for burning cells).
+
+**Laying one.** Any mod can put a surface down and ask what is there:
+
+```js
+game.addSurface(x, y, 'oil');          // returns what lies there now ('oil'), or null if refused
+game.addSurface(x, y, 'fire', 10);     // a fixed 10 turns instead of the roll
+game.surfaceAt(x, y);                  // 'oil' | 'fire' | 'smoke' | null
+game.clearSurface(x, y);               // water does this
+game.surfaceCount('fire');             // how many cells burn now
+```
+
+Oil and fire need walkable, dry floor: water and canals refuse them (smoke still
+drifts over), and so do closed doors, chasms and umbral ground. At most
+`FIRE.cap` (40) cells burn at once; more fire is refused, and oil at the cap
+stays oil until a cell burns out.
+
+**The reaction table.** What happens when a surface is laid on a cell that
+already holds one is a table, `REACTIONS[old][new]`, not code:
+
+```js
+export const REACTIONS = {
+  none: { oil: 'oil', fire: 'fire', smoke: 'smoke' },
+  oil: { oil: 'refresh', fire: 'ignite', smoke: 'keep' },
+  fire: { oil: 'ignite', fire: 'refresh', smoke: 'keep' },
+  smoke: { oil: 'oil', fire: 'fire', smoke: 'refresh' },
+};
+```
+
+A name lays that surface fresh; `'keep'` leaves the old one; `'refresh'` tops up
+its turns; `'ignite'` turns oil (or fire fed with oil) into fire that burns for
+`FIRE.onOil` turns. The table is read every time a surface is laid, so a mod can
+change an entry in its `setup` (say, `REACTIONS.smoke.fire = 'keep'` for smoke
+that smothers flames). It changes it for every run on the page.
+
+**Fire from elsewhere.** A `game.splash(...)` in a fire colour (a thrown oil
+flask, a fireball, a scroll of kindling, a barrel going up) lights any oil it
+reaches. So does anything with the `burning` status standing in oil.
+
+**Saving.** The layer is two arrays on the level, `lv.surf` (the code of each
+cell: 0 bare, 1 oil, 2 fire, 3 smoke) and `lv.surfT` (turns left). They are
+listed in `LAYERS` (`src/mapgen.js`), so `packLevel` run-length encodes them
+with the tiles, and a kept level carries them. `lv.surfTurn` remembers when they
+last ticked: come back to a level later and it has burnt out in the meantime.
+Both arrays are dropped when the last surface goes. Adding them moved
+`SAVE_VERSION` to 7. A mod that adds its own per-cell layer does the same:
+`LAYERS.push('myLayer')` at load time, small integers only.
+
+**Effects and sounds.** Oil catching pushes `{ t: 'ignite', x, y, cells }` and
+fire burning out to smoke pushes `{ t: 'smoke', x, y, cells }`, once a turn each;
+both are in `FX_SOUNDS`. The Lore of Ruin entries `ignition` (oil catching in
+sight) and `smoke` (smoke in sight) are found here.
+
+**Worked example: a lantern-breaker.** A monster that leaves a slick where it
+dies, and the slick catches if it died burning:
+
+```js
+export default {
+  name: 'oilskin',
+  setup(api) {
+    api.addMonster({ id: 'oilskin', name: 'oilskin', glyph: 'o', colour: '#c8a050', hp: 12, atk: '1d6',
+      ac: 1, acc: 50, dodge: 5, speed: 100, xp: 9, depth: [2, 8], freq: 3, desc: 'A sack of lamp oil with ideas.' });
+    api.on('kill', (game, m) => {
+      if (m.type !== 'oilskin') return;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) game.addSurface(m.x + dx, m.y + dy, 'oil');
+      if (m.status.burning) game.addSurface(m.x, m.y, 'fire');
+    });
+  },
+};
+```
+
+To test it, lay a surface and wait: `game.wait()` ticks the layer once
+(`tools/test-surfaces.mjs` has an open hall to try things in).
+
+**The bot** (`tools/sim.mjs`) steps out of fire first thing (`leaveFire`), paths
+round burning cells when there is another way, and waits for a monster to come
+through fire rather than walk in after it. The player's auto-explore and travel
+go round fire the same way, and a step into fire is warned once, like a trap.
