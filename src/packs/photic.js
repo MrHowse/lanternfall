@@ -24,5 +24,8 @@ export default {
     api.on('kill', (g, m, source) => g.photicKill?.(m, source));
     api.on('turn', (g) => g.photicTurn?.());
     api.on('leaveLevel', (g, depth) => g.photicLeave?.(depth));
+    // A Lore of Ruin entry of its own: you saw fire hold back something that fears it.
+    api.addLore?.({ id: 'at-bay', name: 'At bay', text: 'Hounds and ogres fear fire. They will not step onto burning ground, or beside it, or beside a brazier’s coals, and a hunter held back by flames waits for them to die down.',
+      hint: 'Something big that hates the heat.' });
   },
 };

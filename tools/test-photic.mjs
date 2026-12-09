@@ -8,6 +8,7 @@ import { T } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import { dist } from '../src/fov.js';
 import * as P from '../src/data/photic.js';
+import { FX_SOUNDS, SOUNDS } from '../src/data/sounds.js';
 import { makeRegistry } from './sim.mjs';
 
 const reg = makeRegistry();
@@ -321,8 +322,94 @@ test('a monster that fears fire will not step onto or beside a burning tile', ()
     const m = put(g, 'goblin', 34, 19, { hunting: true });
     turns(g, 15, () => assert.ok(!g.nearFire(m.x, m.y), `stayed clear (${m.x},${m.y})`));
     assert.ok(m.x >= 30, 'it never crossed');
-    assert.match(g.describeMonster(m).habits, /Fears fire\./);
+    assert.match(g.describeMonster(m).habits, /Fears fire:/);
   } finally { delete reg.monster.goblin.habits; }
+});
+
+// Roadmap group 4, item 5: hounds and ogres fear fire, and braziers count.
+// The arena with nothing outside the hall, and a column of braziers at x = bx.
+function braziers(seed, bx) {
+  const g = arena(seed, 8), lv = g.level;
+  for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) if (x < 8 || x > 60 || y < 12 || y > 26) lv.tiles[idx(lv, x, y)] = T.WALL;
+  if (bx != null) for (let y = 12; y <= 26; y++) lv.tiles[idx(lv, bx, y)] = T.BRAZIER;
+  lv.landmarks = [];
+  lv.version = (lv.version || 0) + 1; g.lightDirty(); g.afterMove();
+  return g;
+}
+test('hounds and ogres fear fire, and say so in their tooltip and description', () => {
+  const g = arena('fear-data', 8);
+  for (const id of ['hound', 'ogre']) {
+    assert.ok(reg.monster[id].habits.fears.includes('fire'), id);
+    assert.match(reg.monster[id].desc, /fire/, `${id} description`);
+    assert.ok(g.describeMonster(put(g, id, 40, id === 'hound' ? 14 : 24)).habits.includes(P.FEARS_FIRE_TEXT), `${id} habits line`);
+  }
+  assert.deepEqual(reg.monster.hound.habits.eats, ['rat', 'leech'], 'hounds still hunt their prey');
+  assert.match(P.FEARS_FIRE_TEXT, /brazier/);
+  assert.ok(g.loreEntry('at-bay') && !g.loreEntry('at-bay').later, 'At bay is a live Lore entry');
+});
+
+test('a brazier counts as fire: a hunting ogre will not step beside one, says so once, and comes on when it is gone', () => {
+  const g = braziers('fear-brazier', 28), lv = g.level;
+  assert.ok(g.fireAt(28, 19) && g.nearFire(29, 19) && !g.nearFire(30, 19));
+  const m = put(g, 'ogre', 33, 19, { hunting: true });
+  m.hp = m.maxHp = 999;
+  g.s.log.length = 0;
+  turns(g, 12, () => assert.ok(!g.nearFire(m.x, m.y), `stayed clear (${m.x},${m.y})`));
+  assert.ok(m.x >= 30, 'it never crossed');
+  assert.equal(m.ph, 'fire');
+  assert.equal(g.describeMonster(m).stateLong, 'keeping clear of the fire');
+  assert.ok(g.canSee(m), 'the braziers light it');
+  const lines = g.s.log.filter((l) => /balks at the fire/.test(l.text));
+  assert.equal(lines.length, 1, 'one log line, not one a turn');
+  assert.ok(g.loreKnown('at-bay'), 'At bay found');
+  // Put the braziers out: it comes for you, and a later fire is news again.
+  for (let y = 12; y <= 26; y++) lv.tiles[idx(lv, 28, y)] = T.FLOOR;
+  lv.version++; g.lightDirty(); g.afterMove();
+  turns(g, 12);
+  assert.ok(cheb(m, g.player) <= 2, `it came on (${m.x},${m.y})`);
+  assert.equal(m.fireBalk, undefined, 'clear of fire, it forgets it balked');
+});
+
+test('a balk shows a callout, and the callout has a sound', () => {
+  const g = braziers('fear-callout', 25);
+  const m = put(g, 'hound', 28, 19, { hunting: true });
+  m.hp = m.maxHp = 999;
+  let seen = false;
+  for (let i = 0; i < 6 && !seen; i++) { g.player.hp = g.player.maxHp; g.wait(); seen = g.fx.some((e) => e.t === 'callout' && e.text === 'BALKS'); }
+  assert.ok(g.canSee(m), 'the hound is in sight');
+  assert.ok(seen, 'a BALKS callout');
+  assert.ok(SOUNDS[FX_SOUNDS.callout], 'callouts are heard');
+});
+
+test('a thrown flask drives an ogre out of its fire and holds it back until it burns out', () => {
+  const g = braziers('fear-flask');
+  const p = g.player;
+  const m = put(g, 'ogre', p.x + 4, p.y, { hunting: true });
+  m.hp = m.maxHp = 999;
+  const it = g.makeItem('oil', { qty: 1 }); g.addToInventory(it);
+  assert.ok(g.throwItem(g.player.inv.find((x) => x.type === 'oil').id, m.x, m.y));
+  assert.equal(g.surfaceAt(m.x, m.y), 'fire');
+  let held = 0;
+  for (let i = 0; i < 3; i++) {
+    p.hp = p.maxHp; g.wait();
+    if (g.surfaceCount('fire') > 0) { assert.notEqual(g.surfaceAt(m.x, m.y), 'fire', `got out of the fire (${m.x},${m.y})`); if (cheb(m, p) > 1) held++; }
+  }
+  assert.ok(held >= 1, 'held back while it burned');
+  turns(g, 15);
+  assert.equal(g.surfaceCount('fire'), 0, 'burnt out');
+  assert.ok(cheb(m, p) <= 2, 'then it comes on');
+});
+
+test('an ogre that balked saves and loads the same', () => {
+  const g = braziers('fear-save', 28);
+  const m = put(g, 'ogre', 33, 19, { hunting: true });
+  m.hp = m.maxHp = 999;
+  turns(g, 3);
+  const h = new Game(reg, JSON.parse(JSON.stringify(g)));
+  const hm = h.s.monsters.find((o) => o.id === m.id);
+  assert.equal(hm.fireBalk, m.fireBalk);
+  turns(g, 5); turns(h, 5);
+  assert.deepEqual([hm.x, hm.y], [m.x, m.y], 'the same steps after loading');
 });
 
 // ---------- the Abbess ----------

@@ -42,6 +42,8 @@ export const FEED_TURNS = 3;          // turns it spends feeding after a kill
 export const GRUDGE_TURNS = 5;        // turns a monster fights whatever hurt it
 export const RALLY_RANGE = 9;         // a unique's kin this close drop their grudges
 export const FIRE_FEAR = 'fire';
+export const FIRE_FEAR_RANGE = 3;   // fire this close makes a monster that fears it pick its own steps
+export const FEARS_FIRE_TEXT = 'Fears fire: will not step onto or beside burning ground or a brazier.';
 // ---- the Lampless Abbess ----
 export const ABBESS_RANGE = 4;        // within this many tiles of her...
 export const ABBESS_CAP = 2;          // ...your light reaches no further than this
@@ -146,5 +148,6 @@ export const PHOTIC_MSG = {
   grudge: (a, b) => `${a} turns on ${b}.`,
   preyHunt: (a, b) => `${a} goes for ${b} instead.`,
   feeding: (n) => `${n} settles down to feed.`,
+  fireBalk: (n) => `${n} balks at the fire.`,
   abbessDim: 'Your light shrinks back from the woman in grey.',
 };

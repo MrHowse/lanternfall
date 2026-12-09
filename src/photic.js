@@ -18,6 +18,7 @@
 // m.foe {id,t}, m.feeding, m.carrying ('lantern'), m.carryT, m.hoard,
 // m.hoardRec, m.eatKey, m.eatT, m.eatCool, m.ph (what it is busy with, for the info panel).
 import { idx, inside, randomFloor } from './mapgen.js';
+import { T } from './tiles.js';
 import { dist } from './fov.js';
 import * as P from './data/photic.js';
 
@@ -112,21 +113,26 @@ export const photicMethods = {
   },
 
   // ---------- habits: fear of fire ----------
-  // Is (x, y) on or beside burning ground? (Burning surfaces come from
-  // surfaceAt(), when a module that spills burning oil provides it.)
+  // Is there fire at (x, y)? Burning ground (surfaceAt() says 'fire', when the
+  // surfaces module is in) or the coals of a standing brazier.
+  fireAt(x, y) {
+    if (this.surfaceAt?.(x, y) === P.FIRE_FEAR) return true;
+    const lv = this.level;
+    return !!lv && inside(lv, x, y) && lv.tiles[idx(lv, x, y)] === T.BRAZIER;
+  },
+  // Is (x, y) on or beside fire?
   nearFire(x, y) {
-    if (!this.surfaceAt) return false;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (this.surfaceAt(x + dx, y + dy) === P.FIRE_FEAR) return true;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (this.fireAt(x + dx, y + dy)) return true;
     return false;
   },
   // With fire about, a monster that fears it picks its own steps: never onto or
-  // next to a burning tile. Returns false when there is no fire nearby (or it
-  // can just hit you), so it acts as usual.
+  // next to fire. Returns false when there is no fire nearby (or it can just
+  // hit you), so it acts as usual. The first time a hunter you can see is held
+  // back, the log says so (m.fireBalk, cleared once it is clear of fire).
   fearAct(m, info) {
-    if (!this.surfaceAt) return false;
     let fire = false;
-    for (let dy = -3; dy <= 3 && !fire; dy++) for (let dx = -3; dx <= 3; dx++) if (this.surfaceAt(m.x + dx, m.y + dy) === P.FIRE_FEAR) { fire = true; break; }
-    if (!fire) return false;
+    for (let dy = -P.FIRE_FEAR_RANGE; dy <= P.FIRE_FEAR_RANGE && !fire; dy++) for (let dx = -P.FIRE_FEAR_RANGE; dx <= P.FIRE_FEAR_RANGE; dx++) if (this.fireAt(m.x + dx, m.y + dy)) { fire = true; break; }
+    if (!fire) { delete m.fireBalk; return false; }
     if (info.dd === 1 && m.hunting && !this.nearFire(m.x, m.y)) return false; // it can hit you from where it stands
     const lv = this.level, pm = this.playerMap, here = this.nearFire(m.x, m.y);
     const steps = [];
@@ -135,10 +141,30 @@ export const photicMethods = {
       if (inside(lv, x, y) && this.canStep(m, x, y) && !this.nearFire(x, y)) steps.push([x, y, pm ? pm[idx(lv, x, y)] : 0]);
     }
     m.ph = 'fire';
+    if (m.hunting && !m.fireBalk && this.canSee(m)) {
+      m.fireBalk = true;
+      this.msg(P.PHOTIC_MSG.fireBalk(this.name(m, true)), 'info');
+      this.callout?.(m.x, m.y, 'BALKS', '#ff9a4a', 1);
+      this.discover?.('at-bay');
+    }
+    if (!steps.length && here) {
+      // Deep in it, with no clean step: head for the side with the least fire
+      // about it (a burning tile counts heavily, so it leaves those first).
+      const heat = (x, y) => { let n = this.fireAt(x, y) ? 9 : 0; for (let ey = -1; ey <= 1; ey++) for (let ex = -1; ex <= 1; ex++) if (this.fireAt(x + ex, y + ey)) n++; return n; };
+      let best = null, bh = heat(m.x, m.y);
+      for (const [dx, dy] of N8) {
+        const x = m.x + dx, y = m.y + dy;
+        if (!inside(lv, x, y) || !this.canStep(m, x, y)) continue;
+        const h = heat(x, y);
+        if (h < bh) { best = [x, y]; bh = h; }
+      }
+      if (best) this.moveMonster(m, best[0], best[1]);
+      return true;
+    }
     if (!steps.length) return true; // hemmed in by flames: it cowers
     let pick;
     if (here) pick = steps.sort((a, b) => b[2] - a[2])[0]; // get clear of it
-    else if (m.hunting) pick = steps.filter((s) => s[2] >= 0 && s[2] < pm[idx(lv, m.x, m.y)]).sort((a, b) => a[2] - b[2])[0];
+    else if (m.hunting && pm) pick = steps.filter((s) => s[2] >= 0 && s[2] < pm[idx(lv, m.x, m.y)]).sort((a, b) => a[2] - b[2])[0];
     else if (this.rng.chance(0.25)) pick = this.rng.pick(steps);
     if (pick) this.moveMonster(m, pick[0], pick[1]);
     return true;
@@ -629,7 +655,7 @@ export const photicMethods = {
     if (d.photic && P.PHOTIC_TEXT[d.photic]) parts.push(P.PHOTIC_TEXT[d.photic]);
     const eats = (Array.isArray(d.habits?.eats) ? d.habits.eats : []).map((id) => this.reg.monster[id]).filter(Boolean);
     if (eats.length) parts.push(`Hunts ${andList([...new Set(eats.map((x) => plural(x.name.split(' ').pop())))])}.`);
-    if (has(d.habits?.fears, 'fire')) parts.push('Fears fire.');
+    if (has(d.habits?.fears, 'fire')) parts.push(P.FEARS_FIRE_TEXT);
     if (has(d.habits?.fears, 'light')) parts.push('Fears light.');
     if (has(d.habits?.hoards, 'gold')) parts.push('Hoards gold.');
     if (has(d.habits?.hoards, 'lantern')) parts.push('Covets lanterns.');
