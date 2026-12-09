@@ -34,10 +34,13 @@ import { PERKS } from '../src/data/perks.js';
 import { CALLINGS } from '../src/data/callings.js';
 import { T, trapKind } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
+import { BARREL_BLAST } from '../src/data/landmarks.js';
 import mods from '../mods/index.js';
 // What blockedBy() says when a known monster stands in the way (asleep or awake).
 const BLOCKED = / is asleep across your path\.| is in your way\./;
 import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
+import { withLoreTotal } from '../src/lore.js';
+import { chronicleFor } from './chronicle-fixtures.mjs';
 import { DISTRICTS } from '../src/data/districts.js';
 import { applyTune, FILTER_TUNES } from '../src/data/tuning.js';
 import { readFileSync } from 'node:fs';
@@ -47,13 +50,20 @@ export function makeRegistry(useMods = true) {
 }
 
 // The character the bot plays for a seed (see the header).
+// opts.unlockTotals (--unlocks): lifetime totals, as withLoreTotal gives them;
+// then --calling all and the random ancestry pick only from what those unlock,
+// as the character screen does. Without it every calling is open (but only the
+// ancestries open at the start).
 export function botBuild(reg, seed, opts = {}) {
   if (opts.baseline) return opts.calling && opts.calling !== 'all' ? opts.calling : 'wanderer';
+  const T = opts.unlockTotals;
+  const isOpen = (d) => !d.unlock || (!!T && (T[d.unlock.stat] || 0) >= d.unlock.n);
   // --calling all: spread the runs over every calling (picked from the seed).
-  const calling = opts.calling === 'all' ? reg.callings[hashSeed('calling-' + seed) % reg.callings.length].id : (opts.calling || 'wanderer');
+  const pool = T ? reg.callings.filter(isOpen) : reg.callings;
+  const calling = opts.calling === 'all' ? pool[hashSeed('calling-' + seed) % pool.length].id : (opts.calling || 'wanderer');
   let ancestry = opts.ancestry && opts.ancestry !== 'random' ? opts.ancestry : null;
   if (!ancestry) {
-    const open = reg.ancestries.filter((a) => !a.unlock);
+    const open = reg.ancestries.filter(isOpen);
     ancestry = open.length ? open[hashSeed('ancestry-' + seed) % open.length].id : undefined;
   }
   return { calling, ancestry, attr: recommendedAttr(reg, calling, ancestry), name: 'Bot' };
@@ -84,6 +94,8 @@ export class Bot {
     this.trace = !!opts.trace;
     // strict: only use the engine's own pathing (exploreStep/travelStep/pathTo), as a player would.
     this.strict = !!opts.strict;
+    // landmarks (--landmarks): use landmarks where it pays (see useLandmarks, landmarkFight).
+    this.useLm = !!opts.landmarks;
     this.resting = false;
     this.notes = { trips: 0, recalls: 0, bought: 0, sold: 0, spent: 0, earned: 0, oilOut: 0, oilOutTurns: 0, mapsRead: 0, thrown: 0, quaffedUnknown: 0, readUnknown: 0, rests: 0, fled: 0, forcedExplore: 0, zapped: 0, banished: 0 };
     this.lastReason = '';
@@ -106,6 +118,7 @@ export class Bot {
     if (g.s.pendingPerks) { this.pickPerk(); return true; }
     if (g.s.pendingChoice?.kind === 'gutter') { this.pickGutter(); return true; }
     if (this.lampChoice()) return true; // w3-lamps
+    if (g.s.pendingChoice?.lm) { this.lmChoice(); return true; } // r0-tools: the kiln and the bucket (--landmarks)
     if (g.s.pendingChoice) { this.pickBoon(); return true; }
     g.interrupt = null;
     if (g.s.depth === 0) return this.inTown();
@@ -144,6 +157,7 @@ export class Bot {
       const r = g.restStep();
       if (r !== null) { g.endRest(); this.resting = false; this.log('rest end', r); } else return true;
     }
+    if (this.useLm && this.useLandmarks()) return true; // r0-tools: --landmarks
     if (this.relight()) return true; // w3-lamps
     if (this.housekeeping()) return true;
     return this.explore();
@@ -175,6 +189,125 @@ export class Bot {
     return g.stepAlong(path) || ((this.lampSkip = s.depth), false);
   }
   // --- end w3-lamps ---
+
+  // --- r0-tools: landmarks (--landmarks only; the default bot ignores them) ---
+  // What the bot does with each landmark, and why:
+  //   Great Kiln        pours its weapon with the best other blade it carries
+  //   Root Throne       sits when below 60% health and nothing is in sight
+  //   Last Cask         draws its one cup when healthy and alone (a potion, or vinegar)
+  //   Lock-gate Three   pulls the lever once for the loot in the canal bed
+  //   Old Cistern       pulls the lever once for the loot, standing outside the room it floods
+  //   First Dawn        stands in the window's light until it shows the level
+  //   Bellows Gallery   pulls the lever when foes stand in the blast and it does not
+  //   braziers          tips one onto foes worth it, if no barrel would go up beside it
+  //   oil barrels       throws fire at a foe beside a barrel, from outside the blast
+  // It never rings the Drowned Belfry (it calls the whole level), never uses the
+  // well bucket (it does not plan trips home), never jumps at Saint Ivo's Steps,
+  // and never shoves a barrel (pathing goes round them; a shove only moves one).
+  lmMarks(lm, ch) { return Object.entries(lm.marks || {}).filter(([, c]) => c === ch).map(([k]) => k.split(',').map(Number)); }
+  // Goal test for using a mark the way landmarkInteract allows: stand on it, or beside it when it is not floor.
+  lmReach(cells, avoid = null) {
+    const g = this.g;
+    return (x, y) => !(avoid && avoid(x, y)) && cells.some(([mx, my]) => (mx === x && my === y) || (cheb(mx, my, x, y) === 1 && !g.walkableAt(mx, my)));
+  }
+  // What to go and do on this level, or null: { goal(x, y), act: 'interact' | 'wait', why }.
+  lmWant() {
+    const g = this.g, p = g.player, h = g.landmarkHere?.();
+    if (!h || !h.lm.found) return null;
+    const { lm, def } = h, st = lm.state || {};
+    const reach = (ch, avoid) => { const c = this.lmMarks(lm, ch); return c.length ? this.lmReach(c, avoid) : null; };
+    let goal = null, act = 'interact';
+    if (def.id === 'great_kiln' && !g.lmSpent(lm) && g.lmKilnOptions()?.list?.length) goal = reach('K');
+    else if (def.id === 'root_throne' && !st.sat && p.hp < p.maxHp * 0.6) { const t = this.lmMarks(lm, 't'); goal = t.length ? (x, y) => t.some(([a, b]) => a === x && b === y) : null; }
+    else if (def.id === 'last_cask' && !st.drawn && p.hp >= p.maxHp * 0.5 && !p.status.confused) goal = reach('c');
+    else if (def.id === 'lock_gate' && !st.bed && !st.drainUntil) goal = reach('⌐');
+    else if (def.id === 'old_cistern' && !st.bed && !st.flooded) goal = reach('⌐', (x, y) => g.zoneHas(lm, 'room', x, y));
+    else if (def.id === 'first_dawn' && !st.dawn && lm.zones?.dawn?.length) { goal = (x, y) => g.zoneHas(lm, 'dawn', x, y); act = 'wait'; }
+    return goal ? { goal, act, why: def.id } : null;
+  }
+  useLandmarks() {
+    const g = this.g, p = g.player, s = g.s;
+    if (this.lmSkip === s.depth) return false;
+    if (g.visibleMonsters().some((m) => !g.mdef(m).townsfolk && !m.asleep)) return false;
+    const want = this.lmWant();
+    if (!want) return false;
+    // Give up on this level's landmark after a while (an unreachable lever, a loop).
+    this.lmSteps = this.lmDepth === s.depth ? (this.lmSteps || 0) + 1 : 1;
+    this.lmDepth = s.depth;
+    if (this.lmSteps > 300) { this.lmSkip = s.depth; return false; }
+    if (want.goal(p.x, p.y)) {
+      this.notes.landmarks = (this.notes.landmarks || 0) + 1;
+      this.notes['lm_' + want.why] = (this.notes['lm_' + want.why] || 0) + 1;
+      this.log('landmark', want.why);
+      if (want.act === 'wait') return g.wait();
+      if (!g.interact()) { this.lmSkip = s.depth; return false; }
+      return true;
+    }
+    const path = g.pathTo(want.goal, 300);
+    if (!path || !path.length) { this.lmSkip = s.depth; return false; }
+    this.log('to landmark', want.why);
+    return g.stepAlong(path) || ((this.lmSkip = s.depth), false);
+  }
+  // The kiln: the other blade that pours best. The bucket: walk away.
+  lmChoice() {
+    const g = this.g, c = g.s.pendingChoice, p = g.player;
+    if (c.kind === 'lm-kiln') {
+      const hand = p.inv.find((it) => it.id === p.equip.weapon);
+      const worth = (o) => { const it = p.inv.find((x) => x.id === o.id); if (!hand || !it) return -1; const r = g.kilnResult(hand, it); return (g.reg.item[r.type]?.value || 0) + 40 * (r.ench || 0) + (r.affix ? 50 : 0); };
+      const best = c.options.map((o, i) => [worth(o), i]).sort((a, b) => b[0] - a[0])[0];
+      if (best && best[0] >= 0 && g.choose(best[1])) { this.notes.kiln = (this.notes.kiln || 0) + 1; return; }
+    }
+    g.declineChoice();
+  }
+  // In a fight: the bellows, a brazier, a barrel. True if it acted.
+  landmarkFight(threats, near) {
+    const g = this.g, p = g.player, lv = g.level, s = g.s;
+    const foes = threats.filter((m) => !g.mdef(m).townsfolk);
+    const worth = (list) => list.length >= 2 || list.reduce((a, m) => a + this.danger(m), 0) >= 40;
+    const barrelsNear = (x, y, r) => { const out = []; for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) if (xx >= 0 && yy >= 0 && xx < lv.w && yy < lv.h && lv.tiles[idx(lv, xx, yy)] === T.BARREL) out.push([xx, yy]); return out; };
+    const R = BARREL_BLAST.r;
+    // The Bellows Gallery's lever, with foes in the blast and us out of it.
+    const h = g.landmarkHere?.();
+    if (h?.def.id === 'bellows_gallery' && !h.lm.state?.spent) {
+      const zone = h.lm.zones?.blast || [];
+      const inZone = (a) => zone.some(([x, y]) => a.x === x && a.y === y);
+      const lever = this.lmMarks(h.lm, '⌐');
+      if (!inZone(p) && lever.length && this.lmReach(lever)(p.x, p.y) && worth(foes.filter(inZone))) {
+        this.notes.bellows = (this.notes.bellows || 0) + 1; this.log('bellows');
+        if (g.interact()) return true;
+      }
+    }
+    // A brazier beside us whose coals would land on foes worth it.
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const bx = p.x + dx, by = p.y + dy;
+      if ((!dx && !dy) || bx < 0 || by < 0 || bx >= lv.w || by >= lv.h || lv.tiles[idx(lv, bx, by)] !== T.BRAZIER) continue;
+      const cells = g.brazierSpill(bx, by, dx, dy);
+      const hit = foes.filter((m) => cells.some(([x, y]) => m.x === x && m.y === y));
+      if (!hit.length || !worth(hit)) continue;
+      if (cells.some(([x, y]) => barrelsNear(x, y, 1).some(([bx2, by2]) => cheb(bx2, by2, p.x, p.y) <= R + 1))) continue; // a barrel would go up beside us
+      this.notes.braziers = (this.notes.braziers || 0) + 1; this.log('tip brazier');
+      g.move(dx, dy); // the first push only rocks it (s.brazierWarn); the next one tips it
+      return true;
+    }
+    // Fire at a foe standing by a barrel, with every barrel that could catch well away from us.
+    const fire = this.knownInv('p_fire') || this.inv('oil');
+    if (fire && near.length) {
+      for (const { m, d } of near) {
+        if (d < 3 || d > 6 || !worth([m])) continue;
+        const kegs = barrelsNear(m.x, m.y, 2);
+        if (!kegs.length) continue;
+        // The chain: barrels within the blast of those, and so on, a few rings out.
+        if (barrelsNear(m.x, m.y, 2 + 2 * R).some(([x, y]) => cheb(x, y, p.x, p.y) <= R + 1)) continue;
+        const path = g.throwPath(m.x, m.y);
+        const end = path[path.length - 1];
+        if (!end || end[0] !== m.x || end[1] !== m.y) continue;
+        this.notes.barrels = (this.notes.barrels || 0) + 1; this.log('fire at barrel by', m.type);
+        return g.throwItem(fire.id, m.x, m.y);
+      }
+    }
+    return false;
+  }
+  // --- end r0-tools ---
 
   pickPerk() {
     const g = this.g, ids = g.s.pendingPerks;
@@ -280,6 +413,7 @@ export class Bot {
       if (haste && !p.status.haste && near[0].d <= 3) return g.useItem(haste.id);
     }
 
+    if (this.useLm && this.landmarkFight(threats, near)) return true; // r0-tools: --landmarks
     // Wands first: they don't run out of a stack we need for light or healing.
     if (this.zapAt(near, totalDanger, hpFrac)) return true;
 
@@ -771,8 +905,10 @@ export function playRun(reg, seed, opts = {}) {
   const maxTurns = opts.maxTurns ?? 60000;
   const stuckTurns = opts.stuckTurns ?? 2000;
   const g = new Game(reg);
-  g.ignoreLandmarks = true; // --- w3-landmarks: the bot never shoves, tips, pulls or sits ---
-  g.newRun(seed, opts.build ?? botBuild(reg, seed, opts), { chronicle: opts.chronicle }); // w1-chronicle: --campaign carries one
+  // w3-landmarks: the default bot never shoves, tips, pulls or sits; --landmarks lets it (Bot.useLandmarks).
+  g.ignoreLandmarks = !opts.landmarks;
+  const unlockTotals = opts.unlocks ? withLoreTotal(opts.chronicle?.totals, opts.chronicle) : null; // --unlocks
+  g.newRun(seed, opts.build ?? botBuild(reg, seed, { ...opts, unlockTotals }), { chronicle: opts.chronicle }); // w1-chronicle: --campaign carries one
   const bot = new Bot(g, opts);
   let lastTurn = -1, noTurn = 0;
   let progressKey = '', progressTurn = 0;
@@ -955,6 +1091,96 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
 }
 // --- end w5-polish ---
 
+// --- r0-tools: the A/B report line, the long-game budget, campaign windows ---
+// Behaviour flags: each makes the bot do something the default bot does not.
+// Given one, the sim plays the same seeds with the default bot as well and
+// prints the A/B line (--no-ab plays the flagged bot only). Later flags
+// (--swim, --ride) join this list.
+export const BEHAVIOUR_FLAGS = ['--landmarks'];
+// The long-game budget (roadmap.md): a veteran may win at most this much more often.
+export const BUDGET_PTS = 2;
+export const BAND = [0.08, 0.12];
+
+// Two-sided exact sign test: the chance of a split at least this uneven if
+// either side were as likely to win a seed the other lost.
+export function signTest(k1, k2) {
+  const n = k1 + k2;
+  if (!n) return 1;
+  const k = Math.min(k1, k2);
+  let logC = 0, sum = 0; // logC = log C(n, i)
+  for (let i = 0; i <= k; i++) {
+    if (i > 0) logC += Math.log(n - i + 1) - Math.log(i);
+    sum += Math.exp(logC - n * Math.LN2);
+  }
+  return Math.min(1, 2 * sum);
+}
+const rateOf = (H) => ({ runs: H.runs, wins: H.wins, rate: H.winRate, low: H.winLow, high: H.winHigh });
+// Compare two sets of results (A the baseline, B the variant). Runs with the
+// same seed are paired: the sign test asks whether B wins the seeds A loses
+// more often than the other way round, which is surer than comparing the
+// intervals when the seeds are shared. Without shared seeds it falls back to
+// the intervals (beyond chance only if they do not overlap).
+export function abCompare(A, B) {
+  const a = rateOf(headline(A)), b = rateOf(headline(B));
+  const bySeed = new Map(A.map((r) => [r.seed, r]));
+  let paired = 0, onlyA = 0, onlyB = 0;
+  for (const r of B) {
+    const q = bySeed.get(r.seed);
+    if (!q) continue;
+    paired++;
+    if (r.won && !q.won) onlyB++;
+    else if (q.won && !r.won) onlyA++;
+  }
+  const p = paired ? signTest(onlyA, onlyB) : null;
+  return { a, b, change: b.rate - a.rate, paired, onlyA, onlyB, p, beyondChance: paired ? p < 0.05 : a.high < b.low || b.high < a.low };
+}
+// The one A/B line every behaviour flag (and --band) prints.
+export function abLine(ab, nameA, nameB, label) {
+  const pc = (x) => `${(100 * x).toFixed(1)}%`;
+  const side = (n, s) => `${n} ${pc(s.rate)} (${s.wins}/${s.runs}, 95% ${pc(s.low)}-${pc(s.high)})`;
+  const d = 100 * ab.change;
+  const tail = ab.paired
+    ? `same seeds won by only one side: ${ab.onlyA} ${nameA}, ${ab.onlyB} ${nameB} (sign test p=${ab.p.toFixed(3)})`
+    : 'no shared seeds (intervals compared)';
+  return `A/B ${label}: ${side(nameA, ab.a)} | ${side(nameB, ab.b)} | change ${d >= 0 ? '+' : ''}${d.toFixed(1)} pts | ${tail}: ${ab.beyondChance ? 'MORE than chance' : 'within chance'}`;
+}
+// --band: the long-game budget check on an A/B of empty against veteran.
+export function budgetLine(ab) {
+  const pc = (x) => `${(100 * x).toFixed(1)}%`;
+  const inBand = (s) => s.rate >= BAND[0] && s.rate <= BAND[1];
+  const d = 100 * ab.change;
+  return `Long-game budget: the veteran wins ${d >= 0 ? '+' : ''}${d.toFixed(1)} pts more than a new player (budget +${BUDGET_PTS}): ${d <= BUDGET_PTS ? 'within budget' : 'OVER budget'}`
+    + `. Empty ${pc(ab.a.rate)} ${inBand(ab.a) ? 'inside' : 'OUTSIDE'} the ${pc(BAND[0])}-${pc(BAND[1])} band; veteran ${pc(ab.b.rate)} ${inBand(ab.b) ? 'inside' : 'outside'} it.`;
+}
+// Campaign results (r.campaign, r.night) pooled into windows of `size` nights.
+export function campaignWindows(results, campaigns = 1, size = 10) {
+  const last = Math.max(0, ...results.map((r) => r.night || 0));
+  const out = [];
+  for (let from = 1; from <= last; from += size) {
+    const w = results.filter((r) => r.night >= from && r.night < from + size);
+    const H = headline(w), mem = {}, gut = {};
+    for (const r of w) { for (const id of r.memories || []) mem[id] = (mem[id] || 0) + 1; for (const [k, v] of Object.entries(r.notes || {})) if (k.startsWith('gutter')) gut[k] = (gut[k] || 0) + v; }
+    out.push({ from, to: Math.min(last, from + size - 1), campaigns, runs: H.runs, wins: H.wins, rate: H.winRate, low: H.winLow, high: H.winHigh, deepestMedian: H.deepestMedian, memories: mem, gutters: gut, callings: Object.keys(H.byCalling).length });
+  }
+  return out;
+}
+export function campaignReport(results, campaigns = 1) {
+  const pc = (x) => `${(100 * x).toFixed(1)}%`;
+  const out = [`Campaign: ${campaigns} campaign${campaigns === 1 ? '' : 's'} of ${Math.max(0, ...results.map((r) => r.night || 0))} nights. Windows of 10 nights, all campaigns pooled (wins, 95% interval, median deepest, callings played, memories, gutter choices):`];
+  const W = campaignWindows(results, campaigns);
+  for (const w of W) out.push(`  nights ${String(w.from).padStart(3)}-${String(w.to).padEnd(3)} wins ${w.wins}/${w.runs} ${pc(w.rate).padStart(6)} (${pc(w.low)}-${pc(w.high)})  median deepest ${w.deepestMedian}  callings ${w.callings}  memories ${Object.entries(w.memories).map(([k, v]) => `${k}:${v}`).join(' ') || '-'}  ${Object.entries(w.gutters).map(([k, v]) => `${k}:${v}`).join(' ')}`);
+  const ends = results.filter((r) => r.chronAfter);
+  for (const r of ends.slice(0, 5)) out.push(`  campaign ${r.campaign}: after ${r.chronAfter.night} nights: line ${r.chronAfter.line}, gutters ${r.chronAfter.gutters}, freed lines ${r.chronAfter.freedLines}, the Warden remembers ${r.chronAfter.wardenMemory.join(', ') || 'nobody'}`);
+  if (ends.length > 5) out.push(`  (and ${ends.length - 5} more campaigns)`);
+  if (W.length >= 2) {
+    const first = results.filter((r) => r.night >= W[0].from && r.night <= W[0].to), lastW = W[W.length - 1];
+    const late = results.filter((r) => r.night >= lastW.from && r.night <= lastW.to);
+    out.push(abLine(abCompare(first, late), `nights ${W[0].from}-${W[0].to}`, `nights ${lastW.from}-${lastW.to}`, 'campaign'));
+  }
+  return out.join('\n');
+}
+// --- end r0-tools ---
+
 // ---------------------------------------------------------------------------
 const isMain = import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('sim.mjs');
 if (isMain) {
@@ -973,59 +1199,95 @@ if (isMain) {
   for (const t of later) tuned.push(applyTune(t, reg));
   if (tuned.length && !flag('--json') && !flag('--slice')) console.log('Tuned: ' + tuned.join('; '));
   // --- end w5-polish ---
-  const results = [];
+  // --- r0-tools: one way to play a set of runs, in this process or in --jobs N children ---
+  // The run options come from an argument list, so a child (--slice) and each
+  // half of an A/B read them the same way.
   const t0 = Date.now();
-  const seeds = exact ? [exact] : Array.from({ length: runs }, (_, i) => `${prefix}-${i}`);
-  // --- w1-chronicle: --campaign N plays N runs in a row, carrying the Chronicle between them ---
-  const campaign = Number(opt('--campaign', 0));
-  if (campaign > 0) seeds.length = 0, seeds.push(...Array.from({ length: campaign }, (_, i) => `${prefix}-c${i}`));
-  let chron = campaign > 0 ? emptyChronicle() : undefined;
-  // --- end w1-chronicle ---
-  // --- w5-polish: --jobs N plays the runs in N processes at once (not with --campaign) ---
-  const jobs = campaign > 0 ? 1 : Math.max(1, Number(opt('--jobs', 1)));
-  const slice = opt('--slice', null); // internal: 'i/n' plays every n-th seed from i and prints raw results
-  if (slice) { const [i, n] = slice.split('/').map(Number); const mine = seeds.filter((_, k) => k % n === i); seeds.length = 0; seeds.push(...mine); }
-  if (jobs > 1 && !slice) {
+  const slice = opt('--slice', null); // internal: 'i/n' plays every n-th seed (or campaign) from i and prints raw results
+  const jobs = Math.max(1, Number(opt('--jobs', 1)));
+  const campaign = Number(opt('--campaign', 0)); // w1-chronicle: N nights in a row, carrying the Chronicle
+  const campaigns = campaign > 0 ? Math.max(1, Number(opt('--campaigns', 1))) : 0;
+  const runOptsFrom = (list) => {
+    const o = (name, def) => { const i = list.indexOf(name); return i >= 0 ? list[i + 1] : def; };
+    const f = (name) => list.includes(name);
+    return {
+      verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
+      calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
+      landmarks: f('--landmarks'), unlocks: f('--unlocks'), chronicle: o('--chronicle', null),
+    };
+  };
+  // The units of work: seeds, or campaigns (each N seeds played in order).
+  const units = campaign > 0 ? Array.from({ length: campaigns }, (_, k) => k) : exact ? [exact] : Array.from({ length: runs }, (_, i) => `${prefix}-${i}`);
+  const campaignSeed = (k, i) => (k === 0 ? `${prefix}-c${i}` : `${prefix}-k${k}-c${i}`); // campaign 0 keeps the old seeds
+  const chronCache = {};
+  const startChron = (name) => (name || campaign > 0 ? structuredClone(chronCache[name || 'empty'] ||= chronicleFor(name || 'empty', reg)) : undefined);
+  function playUnit(u, ro) {
+    const say = (r) => { if (ro.verbose || exact) console.log(`${r.seed}: ${r.won ? 'WON' : r.stuck ? 'STUCK ' + r.stuck.kind : r.error ? 'ERROR ' + r.error.message : 'died to ' + r.deathBy} depth ${r.depth} L${r.level} turn ${r.turn}${r.oilOut ? ' (oil ran out)' : ''}`); };
+    if (!(campaign > 0)) { const r = playRun(reg, u, { ...ro, chronicle: startChron(ro.chronicle) }); say(r); return [r]; }
+    let chron = startChron(ro.chronicle);
+    const out = [];
+    for (let i = 0; i < campaign; i++) {
+      const r = playRun(reg, campaignSeed(u, i), { ...ro, chronicle: chron });
+      r.campaign = u; r.night = i + 1;
+      chron = advanceChronicle(chron, r.summary, r.chronOut).chron;
+      say(r); out.push(r);
+    }
+    out[out.length - 1].chronAfter = { night: chron.night, line: chron.line.length, gutters: chron.gutters.length, freedLines: chron.flags.freedLines || 0, wardenMemory: chron.wardenMemory };
+    return out;
+  }
+  async function playAll(list) {
+    const ro = runOptsFrom(list);
+    if (jobs <= 1 || slice) return units.flatMap((u) => playUnit(u, ro));
     const { spawn } = await import('node:child_process');
-    const pass = args.filter((a, k) => !['--jobs', '--json'].includes(a) && !['--jobs'].includes(args[k - 1]));
-    const parts = await Promise.all(Array.from({ length: jobs }, (_, i) => new Promise((res, rej) => {
-      const ch = spawn(process.execPath, [process.argv[1], ...pass, '--slice', `${i}/${jobs}`], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const pass = list.filter((a, k) => !['--jobs', '--json', '--band', '--no-ab'].includes(a) && list[k - 1] !== '--jobs');
+    const n = Math.min(jobs, units.length);
+    const parts = await Promise.all(Array.from({ length: n }, (_, i) => new Promise((res, rej) => {
+      const ch = spawn(process.execPath, [process.argv[1], ...pass, '--slice', `${i}/${n}`], { stdio: ['ignore', 'pipe', 'inherit'] });
       let out = '';
       ch.stdout.on('data', (d) => { out += d; });
       ch.on('close', (code) => { try { res(JSON.parse(out.slice(out.indexOf('[')))); } catch (e) { rej(new Error(`job ${i} failed (exit ${code})`)); } });
     })));
-    const bySeed = new Map(parts.flat().map((r) => [r.seed, r]));
-    for (const seed of seeds) { const r = bySeed.get(seed); if (r.error) r.error = Object.assign(new Error(r.error.message), { stack: r.error.stack }); results.push(r); }
-    seeds.length = 0; // played already
+    const all = parts.flat();
+    for (const r of all) if (r.error) r.error = Object.assign(new Error(r.error.message), { stack: r.error.stack });
+    if (campaign > 0) return all.sort((a, b) => a.campaign - b.campaign || a.night - b.night);
+    const bySeed = new Map(all.map((r) => [r.seed, r]));
+    return units.map((seed) => bySeed.get(seed));
   }
-  // --- end w5-polish ---
-  for (const seed of seeds) {
-    const r = playRun(reg, seed, { chronicle: chron, verbose: flag('--verbose'), trace: flag('--trace'), maxTurns: Number(opt('--max-turns', 60000)), strict: flag('--strict'), calling: opt('--calling'), ancestry: opt('--ancestry'), baseline: flag('--baseline') });
-    results.push(r);
-    if (campaign > 0) chron = advanceChronicle(chron, r.summary, r.chronOut).chron; // w1-chronicle
-    if (flag('--verbose') || exact) {
-      console.log(`${seed}: ${r.won ? 'WON' : r.stuck ? 'STUCK ' + r.stuck.kind : r.error ? 'ERROR ' + r.error.message : 'died to ' + r.deathBy} depth ${r.depth} L${r.level} turn ${r.turn}${r.oilOut ? ' (oil ran out)' : ''}`);
-    }
-  }
-  // w5-polish: --jobs. A child writes its results and stops (process.exit would cut a long write short).
-  if (slice) process.stdout.write(JSON.stringify(results.map((r) => ({ ...r, error: r.error ? { message: r.error.message, stack: r.error.stack } : null }))) + '\n');
-  else {
-  if (campaign > 0) { // --- w1-chronicle: campaign report ---
-    console.log('Campaign windows of 10 (wins, median deepest, memories, gutter choices):');
-    for (let i = 0; i < results.length; i += 10) {
-      const w = results.slice(i, i + 10), mem = {}, gut = {};
-      for (const r of w) { for (const id of r.memories) mem[id] = (mem[id] || 0) + 1; for (const [k, v] of Object.entries(r.notes)) if (k.startsWith('gutter')) gut[k] = (gut[k] || 0) + v; }
-      console.log(`  runs ${String(i + 1).padStart(3)}-${String(i + w.length).padEnd(3)} wins ${w.filter((r) => r.won).length}/${w.length}  median deepest ${median(w.map((r) => r.summary.deepest))}  memories ${Object.entries(mem).map(([k, v]) => `${k}:${v}`).join(' ') || '-'}  ${Object.entries(gut).map(([k, v]) => `${k}:${v}`).join(' ')}`);
-    }
-    console.log(`Chronicle after ${chron.night} nights: line ${chron.line.length}, gutters ${chron.gutters.length}, freed lines ${chron.flags.freedLines || 0}`);
-  }
-  if (flag('--json')) { // --- w5-polish ---
-    const runsOut = results.map((r) => ({ seed: r.seed, calling: r.calling, ancestry: r.ancestry, won: !!r.won, depth: r.depth, deepest: r.summary?.deepest, district: r.district, turn: r.turn, level: r.level, deathBy: r.deathBy || null, oilAtEnd: Math.round(r.oilAtEnd * 10) / 10, oilOut: !!r.oilOut, lampsLit: r.lampsLit, stuck: r.stuck ? `${r.stuck.kind}: ${r.stuck.reason}` : null, error: r.error ? String(r.error.message) : null }));
-    console.log(JSON.stringify({ args: args.filter((a) => a !== '--json'), tuned, seconds: (Date.now() - t0) / 1000, headline: headline(results), runs: runsOut }, null, 1));
+  if (slice) {
+    const [i, n] = slice.split('/').map(Number);
+    const mine = units.filter((_, k) => k % n === i);
+    const ro = runOptsFrom(args);
+    const results = mine.flatMap((u) => playUnit(u, ro));
+    // A child writes its results and stops (process.exit would cut a long write short).
+    process.stdout.write(JSON.stringify(results.map((r) => ({ ...r, error: r.error ? { message: r.error.message, stack: r.error.stack } : null }))) + '\n');
   } else {
-    console.log(report(results));
-    console.log(`(${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+    // What to play: once, or twice for an A/B. --band: the same seeds from an
+    // empty and from the veteran Chronicle. A behaviour flag (--landmarks): the
+    // same seeds with the default bot and the flagged one (--no-ab: flagged only).
+    const behaviour = BEHAVIOUR_FLAGS.filter((f) => flag(f));
+    const without = (list, drop) => list.filter((a, k) => !drop.includes(a) && !(list[k - 1] === '--chronicle' && drop.includes('--chronicle')));
+    let halves = null;
+    if (flag('--band')) halves = [{ name: 'empty Chronicle', args: [...without(args, ['--band', '--chronicle']), '--chronicle', 'empty'] }, { name: 'veteran Chronicle', args: [...without(args, ['--band', '--chronicle']), '--chronicle', 'veteran'] }];
+    else if (behaviour.length && !flag('--no-ab')) halves = [{ name: 'default bot', args: without(args, behaviour) }, { name: behaviour.join(' '), args }];
+    const A = halves ? await playAll(halves[0].args) : null;
+    const results = await playAll(halves ? halves[1].args : args);
+    const ab = halves ? abCompare(A, results) : null;
+    const abText = halves ? abLine(ab, halves[0].name, halves[1].name, flag('--band') ? 'band' : behaviour.join(' ').replace(/^--/, '')) : null;
+    const budget = flag('--band') ? budgetLine(ab) : null;
+    if (flag('--json')) { // --- w5-polish ---
+      const runsOut = (list) => list.map((r) => ({ seed: r.seed, calling: r.calling, ancestry: r.ancestry, won: !!r.won, depth: r.depth, deepest: r.summary?.deepest, district: r.district, turn: r.turn, level: r.level, deathBy: r.deathBy || null, oilAtEnd: Math.round(r.oilAtEnd * 10) / 10, oilOut: !!r.oilOut, lampsLit: r.lampsLit, stuck: r.stuck ? `${r.stuck.kind}: ${r.stuck.reason}` : null, error: r.error ? String(r.error.message) : null, ...(r.campaign != null ? { campaign: r.campaign, night: r.night } : {}) }));
+      const out = { args: args.filter((a) => a !== '--json'), tuned, seconds: (Date.now() - t0) / 1000, headline: headline(results), runs: runsOut(results) };
+      if (halves) Object.assign(out, { ab: { ...ab, names: [halves[0].name, halves[1].name], line: abText, budget }, base: { headline: headline(A), runs: runsOut(A) } });
+      if (campaign > 0) out.campaign = campaignWindows(results, campaigns);
+      console.log(JSON.stringify(out, null, 1));
+    } else {
+      if (campaign > 0) console.log(campaignReport(results, campaigns));
+      console.log(report(results));
+      if (abText) console.log(abText);
+      if (budget) console.log(budget);
+      console.log(`(${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+    }
+    if (results.some((r) => r.error) || A?.some((r) => r.error)) process.exitCode = 1;
   }
-  if (results.some((r) => r.error)) process.exitCode = 1;
-  } // w5-polish: end of the not-a---jobs-child part
+  // --- end r0-tools ---
 }

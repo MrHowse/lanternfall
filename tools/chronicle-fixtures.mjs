@@ -1,0 +1,79 @@
+// Chronicles for the sim to start runs from (sim.mjs --chronicle, --band).
+//
+//   empty     a first night: nothing found, nothing unlocked
+//   veteran   forty nights in: every Lore of Ruin entry and every landmark
+//             found, lamps lit night after night, three wins (so the Warden
+//             remembers three callings and every calling is open), and three
+//             deaths since the last win (a line of the flame, flame memories and
+//             gutterlights below)
+//   a path    a Chronicle saved as JSON (from a browser's localStorage, or
+//             written by hand), run through normaliseChronicle
+//
+// The veteran is built by folding forty made-up nights through
+// advanceChronicle, so it goes through the same reducers a real player's
+// Chronicle does and keeps up with them when they change. Nothing in it is
+// random: the same registry always gives the same Chronicle.
+import { readFileSync } from 'node:fs';
+import { Game } from '../src/game.js';
+import { advanceChronicle, emptyChronicle, normaliseChronicle } from '../src/chronicle.js';
+import { WARDEN_MEMORY_MAX } from '../src/data/warden-memory.js';
+
+export const VETERAN_NIGHTS = 40;
+// The wins, by night and calling. The last three wins are what the Warden remembers.
+export const VETERAN_WINS = { 25: 'alchemist', 31: 'veteran', 37: 'sapper' };
+// The deaths after the last win (nights 38-40): the line of the flame. Killers
+// are monster ids; any the registry lacks are left out of the record.
+const LAST_DEATHS = [
+  { night: 38, name: 'Wren Hollis', calling: 'sellsword', depth: 9, killer: 'ogre', oil: 120 },
+  { night: 39, name: 'Tamsin Oake', calling: 'lamplighter', depth: 6, killer: 'drake', oil: 0 },
+  { night: 40, name: 'Piers Mallow', calling: 'shade', depth: 11, killer: 'knight', oil: 340 },
+];
+const LAMPS_A_NIGHT = 4;
+
+function deathRec(reg, d) {
+  const k = reg.monster?.[d.killer];
+  return {
+    name: d.name, ancestry: null, calling: d.calling, depth: d.depth, place: `Depth ${d.depth}`,
+    killer: k ? d.killer : null, killerName: k ? k.name : null, killerUnique: !!k?.unique, killerSnuffs: !!k?.snuff, killerBoss: !!k?.boss,
+    cause: 'melee', deathBy: k ? k.name : 'the dark', fell: false, turn: 4000 + 100 * d.depth, gold: 150, oil: d.oil, level: 6 + (d.depth >> 1),
+    heirloom: null, night: d.night, epitaph: [],
+  };
+}
+
+export function veteranChronicle(reg) {
+  const g = new Game(reg);
+  const lore = g.loreList().map((e) => e.id);
+  const landmarks = (reg.landmarks || []).map((d) => d.id);
+  const callings = reg.callings.map((c) => c.id);
+  let chron = emptyChronicle();
+  for (let night = 1; night <= VETERAN_NIGHTS; night++) {
+    const won = VETERAN_WINS[night] && callings.includes(VETERAN_WINS[night]) ? VETERAN_WINS[night] : null;
+    const death = LAST_DEATHS.find((d) => d.night === night);
+    const calling = won || death?.calling || callings[night % callings.length];
+    const deepest = won ? 15 : death ? death.depth : 2 + (night % 11);
+    const summary = {
+      seed: `veteran-${night}`, kit: calling, calling, ancestry: null, name: death?.name || `Night ${night}`,
+      potions: 3, scrolls: 2, won: !!won, depth: won ? 0 : deepest, deepest, level: 4 + (deepest >> 1), turn: 3000 + 300 * deepest,
+      kills: 25 + deepest * 3, gold: 200 + 40 * deepest, deathBy: won ? null : death ? deathRec(reg, death).deathBy : 'a cave rat', score: 0,
+      uniques: [], relics: [], date: Date.UTC(2026, 10, night),
+    };
+    const events = [];
+    // Lore and landmarks come in a few a night, all found by night 20.
+    for (let i = night - 1; i < lore.length; i += 20) events.push({ t: 'lore', id: lore[i] });
+    for (let i = night - 1; i < landmarks.length; i += 20) events.push({ t: 'landmark', id: landmarks[i], depth: 3 });
+    for (let i = 0; i < LAMPS_A_NIGHT; i++) events.push({ t: 'lampLit', depth: 2 + i });
+    if (won) events.push({ t: 'win', calling: won });
+    else if (death) events.push({ t: 'death', rec: deathRec(reg, death) });
+    chron = advanceChronicle(chron, summary, events).chron;
+  }
+  return chron;
+}
+
+// 'empty', 'veteran', or a path to a JSON Chronicle.
+export function chronicleFor(name, reg) {
+  if (!name || name === 'empty') return emptyChronicle();
+  if (name === 'veteran') return veteranChronicle(reg);
+  return normaliseChronicle(JSON.parse(readFileSync(name, 'utf8')));
+}
+
+export { WARDEN_MEMORY_MAX };
