@@ -172,8 +172,10 @@ await test('the flame flickers within bounds, more when oil is low', async () =>
 await test('Reduce motion survives a change to the system setting', async () => {
   const { installSoundUi, META_KEY } = await import('../src/audio.js');
   const fs = await import('node:fs');
-  const ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
-  assert.ok(ui.includes(`const META_KEY = '${META_KEY}'`), 'audio.js and ui.js save meta under the same key');
+  const store = await import('../src/store.js');
+  assert.equal(META_KEY, store.META_KEY, 'audio.js saves settings under the store\'s key');
+  const audioSrc = fs.readFileSync(new URL('../src/audio.js', import.meta.url), 'utf8');
+  assert.ok(!/localStorage/.test(audioSrc), 'audio.js writes nothing to storage itself');
   const listeners = [];
   let sys = false;
   const saved = { matchMedia: globalThis.matchMedia, addEventListener: globalThis.addEventListener };

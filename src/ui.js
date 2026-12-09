@@ -29,27 +29,17 @@ import { installGuideUi } from './ui-guide.js';
 import { installPaceUi } from './ui-pace.js';
 import { installWhatsNewUi } from './ui-whatsnew.js';
 
-const SAVE_KEY = 'lanternfall.save.v1';
-// A save from another version of the game can't be continued; boot() moves it
-// here, as it was, instead of deleting it. One copy: a newer one replaces it.
-export const OLD_SAVE_KEY = 'lanternfall.save.old';
+// Every lasting key, and the one way to them (src/store.js).
+import { store, SAVE_KEY, OLD_SAVE_KEY, META_KEY } from './store.js';
+export { OLD_SAVE_KEY };
 // The title's note on a save that can't be continued: which = 'older' or
 // 'newer' (than this game), kept = whether the copy under OLD_SAVE_KEY was written.
 export const oldSaveNote = (which, kept) => which === 'newer'
   ? `Your last descent was saved by a newer version of Lanternfall than this one (your browser may be showing an old copy of the game) and can’t be continued here${kept ? ', so it has been set aside in this browser, not deleted' : ''}. Start a new one.`
   : `Your last descent was saved by an older version of Lanternfall and can’t be continued${kept ? ', so it has been set aside in this browser, not deleted' : ''}. Start a new one: some of the city now exists only in the dark, the monsters have opinions about your light, Bellwater has flooded, and the old city lamps are waiting for oil.`;
-const META_KEY = 'lanternfall.meta.v1';
-const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
-  // Returns false when the write failed (storage full, or unavailable).
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
-  raw(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
-};
-// Store a string as it is (no JSON round trip). False when the write failed.
-const setRaw = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
+const setRaw = (k, v) => store.setRaw(k, v);
 // Can this page keep a save at all? (Not in some sandboxed frames.)
-const storageWorks = (() => { try { const k = 'lanternfall.probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch { return false; } })();
+const storageWorks = store.works();
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => document.getElementById(id);
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -1415,15 +1405,15 @@ export class UI {
     const g = this.game;
     if (g.s.over && this.legendRecorded !== g) {
       this.legendRecorded = g;
-      const L = g.legend(), rec = (this.meta.legends ||= { met: {}, slain: {}, relics: {} });
+      const L = g.legend(), rec = this.chronicle().legends; // lifetime legends live in the Chronicle (schema v2)
       for (const [k, ids] of [['met', L.seen], ['slain', L.slain], ['relics', L.relics]]) for (const id of Object.keys(ids)) rec[k][id] = (rec[k][id] || 0) + 1;
-      this.persist(META_KEY, this.meta);
+      this.storeChronicle();
     }
   }
 
   // The game-over screen: which uniques and relics this run met, and over all runs.
   addLegendsTable() {
-    const g = this.game, L = g.legend(), rec = this.meta.legends || { met: {}, slain: {}, relics: {} };
+    const g = this.game, L = g.legend(), rec = this.chronicle().legends;
     const uniques = this.reg.monsters.filter((d) => d.unique), relics = this.reg.items.filter((d) => d.relic);
     if (!uniques.length && !relics.length) return;
     const no = '<span class="no">-</span>';

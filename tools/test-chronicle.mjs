@@ -62,7 +62,7 @@ const stepOn = (g, gl) => {
 
 test('chronicle: empty chronicle has the reserved keys and survives a JSON round trip', () => {
   const c = emptyChronicle();
-  for (const k of ['v', 'night', 'totals', 'records', 'line', 'gutters', 'lore', 'codex', 'wardenMemory', 'hints', 'flags', 'mods']) assert.ok(k in c, k);
+  for (const k of ['v', 'night', 'totals', 'records', 'line', 'gutters', 'lore', 'codex', 'wardenMemory', 'hints', 'flags', 'mods', 'legends']) assert.ok(k in c, k);
   const { chron } = advanceChronicle(c, SUM(), [death(REC())]);
   const back = normaliseChronicle(JSON.parse(JSON.stringify(chron)));
   assert.deepEqual(back, chron);

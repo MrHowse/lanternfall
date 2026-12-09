@@ -4,6 +4,7 @@
 // on the map. Installed onto the UI (and the Renderer) by installChronicleUi(UI)
 // at the bottom of ui.js. The engine side is src/chronicle.js and src/flame.js.
 import { Renderer } from './render.js';
+import { store, META_KEY } from './store.js';
 import { CHRONICLE_KEY, backupChronicleText, readChronicleText, advanceChronicle, chronicleFromMeta, CHRONICLE_VERSION } from './chronicle.js';
 import { memoryFor, memoriesFor, aName } from './data/memories.js';
 import { GUTTER_NIGHTS } from './flame.js';
@@ -144,32 +145,44 @@ export function installChronicleUi(UI) {
   // ---------- the store ----------
   P.chronicle = function chronicle() {
     if (!this.chron) {
-      let stored = null;
-      try { stored = localStorage.getItem(CHRONICLE_KEY); } catch { stored = null; }
+      const stored = store.raw(CHRONICLE_KEY);
+      // What older games kept in the settings instead (totals and runs before
+      // wave 1, legends before Chronicle v2) comes across through the chain.
+      const ctx = { legacyMeta: this.meta };
+      let upgraded = false, unkept = false;
       if (stored == null && (this.meta?.totals || this.meta?.runs?.length)) {
         // First load since the Chronicle arrived: bring the old lifetime totals and runs across, once.
         this.chron = chronicleFromMeta(this.meta);
-        this.storeChronicle();
+        upgraded = true;
       } else {
-        const { chron, unreadable, from } = readChronicleText(stored);
+        const { chron, unreadable, from } = readChronicleText(stored, ctx);
         this.chron = chron;
-        // Stored by an older game: keep the upgraded one, so the chain runs once.
-        if (from != null && from < CHRONICLE_VERSION) this.storeChronicle();
+        // Stored by an older game (or not at all, with legends in the settings):
+        // keep the upgraded one, so the chain runs once.
+        upgraded = from == null ? !!this.meta?.legends : from < CHRONICLE_VERSION;
         if (unreadable) {
           // Keep the damaged text before the next save overwrites it, and say so on
           // the title screen. Older backups are never overwritten; each new break
           // gets its own key. `key` is null if the copy could not be made, and the
           // title screen then says so instead of promising a copy.
           let key = null;
-          try { key = backupChronicleText(localStorage, stored); } catch { key = null; }
+          try { key = backupChronicleText(store, stored); } catch { key = null; }
           this.chronUnreadable = { key };
+          unkept = !key; // no spare copy: writing now would destroy the only one
         }
+      }
+      // Legends now live in the Chronicle: once it is stored with them, the
+      // settings' old copy goes (never before, so a failed write loses nothing).
+      if (upgraded && !unkept && this.storeChronicle() && this.meta?.legends) {
+        delete this.meta.legends;
+        if (this.persist) this.persist(META_KEY, this.meta); else store.set(META_KEY, this.meta);
       }
     }
     return this.chron;
   };
+  // Store the Chronicle. Returns false when the write failed.
   P.storeChronicle = function storeChronicle() {
-    try { localStorage.setItem(CHRONICLE_KEY, JSON.stringify(this.chronicle())); } catch { /* storage unavailable */ }
+    return store.set(CHRONICLE_KEY, this.chronicle());
   };
   // A finished run joins the Chronicle (once).
   P.advanceChronicle = function advance(game) {

@@ -18,6 +18,7 @@ import { attrEffects, ATTRS, ATTR_NAMES, MAX_DEPTH, xpNeed } from './game.js';
 import { T } from './tiles.js';
 import { idx, inside, tileAt } from './mapgen.js';
 import { DIAL } from './lantern.js';
+import { META_KEY } from './store.js';
 import { OIL_FLASK } from './data/items.js';
 import { diceRange } from './rng.js';
 
@@ -140,7 +141,7 @@ export function installGuideUi(UI) {
   // Sound and motion's Reduce motion toggle: keep the guide's class in step at once.
   const applyMotion = P.applyMotion;
   P.applyMotion = function (...a) { const r = applyMotion?.apply(this, a); this.applyFontSize(); return r; };
-  P.saveMeta = function () { this.persist ? this.persist('lanternfall.meta.v1', this.meta) : null; };
+  P.saveMeta = function () { this.persist ? this.persist(META_KEY, this.meta) : null; };
   P.guideOff = function () { return !!this.chronicle?.().hints?.guideOff; };
   P.setGuideOff = function (off) {
     const c = this.chronicle?.(); if (!c) return;

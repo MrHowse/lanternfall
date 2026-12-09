@@ -15,6 +15,11 @@
 //   lore         { loreId: night }       codex    { pageId: night }
 //   wardenMemory [callingId, max 3]      hints    { id: true }
 //   flags        { ... }                 mods     { modName: anything }
+//   legends      { met: { uniqueId: n }, slain: { uniqueId: n }, relics: { relicId: n } }
+//                (from v2: before that they lived in the settings, meta.legends)
+//
+// Versions: 1 the first Chronicle (wave 1); 2 adds `legends`, carried over
+// from lanternfall.meta.v1 so nobody loses the uniques and relics they found.
 
 // The storage key keeps its '.v1' for good: the schema version lives inside the
 // Chronicle, in `v`, so an upgrade never has to move it to a new key.
@@ -22,7 +27,7 @@ export const CHRONICLE_KEY = 'lanternfall.chronicle.v1';
 // The schema version this game writes. Raise it by one whenever a new Chronicle
 // key needs filling in or an old one changes shape, and add the step that gets
 // there to CHRONICLE_MIGRATIONS.
-export const CHRONICLE_VERSION = 1;
+export const CHRONICLE_VERSION = 2;
 export const RECORDS_MAX = 100;
 export const LINE_MAX = 12;
 export const GUTTERS_MAX = 6;
@@ -33,7 +38,22 @@ export function emptyChronicle() {
     totals: { runs: 0, kills: 0, deepest: 0, wins: 0, gold: 0, potions: 0, scrolls: 0, turns: 0 },
     records: [], line: [], gutters: [],
     lore: {}, codex: {}, wardenMemory: [], hints: {}, flags: {}, mods: {},
+    legends: emptyLegends(),
   };
+}
+
+// Lifetime legends: how many runs met and slew each unique, and found each relic.
+export const emptyLegends = () => ({ met: {}, slain: {}, relics: {} });
+
+// Add legend counts `from` into `into` (both { met, slain, relics }); anything
+// that is not a finite count is skipped. Returns `into`.
+export function addLegends(into, from) {
+  for (const k of ['met', 'slain', 'relics']) {
+    const src = from && typeof from === 'object' ? from[k] : null;
+    if (!src || typeof src !== 'object') continue;
+    for (const [id, n] of Object.entries(src)) if (typeof n === 'number' && Number.isFinite(n) && n > 0) into[k][id] = (into[k][id] || 0) + n;
+  }
+  return into;
 }
 
 // Where an unreadable Chronicle is copied before a fresh one replaces it, so the
@@ -81,11 +101,14 @@ export function unreadableNote(key) {
 // Returns { chron, unreadable, from }: `from` is the version the stored text had
 // (null when there was none, or it was unreadable).
 export function readChronicleText(text, ctx = {}) {
-  if (text == null || text === '') return { chron: emptyChronicle(), unreadable: false, from: null };
+  // With nothing readable stored, a fresh Chronicle still takes in what older
+  // games kept outside it (ctx.legacyMeta), as if it were a bare version 1.
+  const fresh = (unreadable) => ({ chron: migrateChronicle({ v: 1 }, ctx).chron, unreadable, from: null });
+  if (text == null || text === '') return fresh(false);
   let raw;
-  try { raw = JSON.parse(text); } catch { return { chron: emptyChronicle(), unreadable: true, from: null }; }
-  if (raw === null) return { chron: emptyChronicle(), unreadable: false, from: null };
-  if (typeof raw !== 'object' || Array.isArray(raw)) return { chron: emptyChronicle(), unreadable: true, from: null };
+  try { raw = JSON.parse(text); } catch { return fresh(true); }
+  if (raw === null) return fresh(false);
+  if (typeof raw !== 'object' || Array.isArray(raw)) return fresh(true);
   const { chron, from } = migrateChronicle(raw, ctx);
   return { chron, unreadable: false, from };
 }
@@ -98,7 +121,15 @@ export function readChronicleText(text, ctx = {}) {
 // by a step (ctx.legacyMeta: the old settings object, lanternfall.meta.v1).
 // A step must keep the meaning of everything already there: lifetime totals
 // (they unlock callings and ancestries), records, lore, the line and so on.
-export const CHRONICLE_MIGRATIONS = {};
+export const CHRONICLE_MIGRATIONS = {
+  // 1 -> 2: legends (uniques met and slain, relics found) move in from the
+  // settings, where older games kept them (meta.legends). Counts already under
+  // a stray `legends` key are kept and added to.
+  1(c, ctx) {
+    const had = c.legends && typeof c.legends === 'object' && !Array.isArray(c.legends) ? c.legends : null;
+    c.legends = addLegends(addLegends(emptyLegends(), had), ctx?.legacyMeta?.legends);
+  },
+};
 
 // The schema version a stored Chronicle says it has. Chronicles from before
 // versioning, and hand-made ones without `v`, are version 1.
@@ -140,6 +171,9 @@ function fillChronicle(c) {
   out.totals = { ...e.totals, ...(out.totals && typeof out.totals === 'object' ? out.totals : {}) };
   for (const k of ['records', 'line', 'gutters', 'wardenMemory']) if (!Array.isArray(out[k])) out[k] = [];
   for (const k of ['lore', 'codex', 'hints', 'flags', 'mods']) if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {};
+  const L = out.legends && typeof out.legends === 'object' && !Array.isArray(out.legends) ? out.legends : {};
+  out.legends = { ...L };
+  for (const k of ['met', 'slain', 'relics']) if (!L[k] || typeof L[k] !== 'object' || Array.isArray(L[k])) out.legends[k] = {};
   out.v = Math.max(CHRONICLE_VERSION, chronicleVersion(c));
   out.night = Number(out.night) || 0;
   return out;
@@ -150,8 +184,11 @@ function fillChronicle(c) {
 // so unlocked callings and ancestries stay unlocked. meta.totals wins; without it
 // the totals are added up from meta.runs, as the old ui.totals() did.
 export function chronicleFromMeta(meta) {
-  const c = emptyChronicle();
-  if (!meta || typeof meta !== 'object') return c;
+  // Built as a version 1 Chronicle, then sent up the chain like any other (so
+  // meta.legends comes across by the same step).
+  const c = { ...emptyChronicle(), v: 1 };
+  delete c.legends;
+  if (!meta || typeof meta !== 'object') return migrateChronicle(c).chron;
   const runs = Array.isArray(meta.runs) ? meta.runs.filter((r) => r && typeof r === 'object') : [];
   let t = meta.totals && typeof meta.totals === 'object' ? meta.totals : null;
   if (!t) {
@@ -161,7 +198,7 @@ export function chronicleFromMeta(meta) {
   for (const [k, v] of Object.entries(t)) if (typeof v === 'number' && Number.isFinite(v)) c.totals[k] = v;
   c.night = Math.max(c.totals.runs || 0, runs.length);
   c.records = runs.slice(0, RECORDS_MAX).map((r, i) => ({ ...structuredClone(r), night: r.night ?? Math.max(1, c.night - i) }));
-  return c;
+  return migrateChronicle(c, { legacyMeta: meta }).chron;
 }
 
 // Reducers: fn(chron, event, summary) changes chron (a private copy) for one

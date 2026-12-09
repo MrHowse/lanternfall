@@ -11,7 +11,7 @@
 // that are available. A mod can push its own: WHATS_NEW.push({ id, title, text }).
 import { Game } from './game.js';
 import { T } from './tiles.js';
-import { META_KEY } from './audio.js';
+import { META_KEY } from './store.js';
 
 // Bump this when the card says something new: everyone sees it once more.
 export const WHATS_NEW_ID = 'city-of-light-2';

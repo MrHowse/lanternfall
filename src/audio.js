@@ -11,6 +11,7 @@
 // is safe: nothing reaches for `window` until a sound is first needed.
 import { SOUNDS, FX_SOUNDS, EVENT_SOUNDS, NOISE_SOUNDS, EVERYWHERE_FX } from './data/sounds.js';
 import { T } from './tiles.js';
+import { META_KEY } from './store.js';
 
 // ---------- tunable numbers ----------
 export const AUDIO = {
@@ -625,8 +626,8 @@ export class Audio {
 }
 
 // ---------- the Sound settings (installed into the UI) ----------
-// Must match META_KEY in ui.js (tools/test-sounds.mjs checks they agree).
-export const META_KEY = 'lanternfall.meta.v1';
+// Settings are kept through the one store (src/store.js), like every lasting key.
+export { META_KEY };
 // Adds the Sound and motion sheet to the UI, a button for it on the title
 // screen, title music, and an AudioContext made on the first click or key.
 export function installSoundUi(UI) {
@@ -646,7 +647,7 @@ export function installSoundUi(UI) {
   };
   P.saveAudioMeta = function () {
     this.meta.audio = { ...this.sfx.vol };
-    try { localStorage.setItem(META_KEY, JSON.stringify(this.meta)); } catch { /* no storage here */ }
+    this.persist(META_KEY, this.meta); // src/ui.js: through the store, and says so if it fails
   };
   P.applyMotion = function () {
     const reduce = !!this.meta.reduceMotion;
