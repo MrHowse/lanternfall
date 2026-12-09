@@ -341,6 +341,7 @@ test('first light reads the light-readers: the blind are seared but not dazzled;
   assert.ok(!hound.status.staggered, 'and does not reel: it never saw the flash');
   assert.ok(lost(shade) >= lo * L.FIRST_LIGHT_DARK, `a plain thing of the dark is still doubled: ${lost(shade)}`);
   assert.ok(shade.status.staggered, 'and reels');
+  assert.ok(logHas(g, /the thing standing in it reels\. 2 more only feel the heat\./), 'the log says who reels and who only feels it');
   assert.equal(g.dazzledByFirstLight(g.mdef(hound)), false);
   assert.equal(g.dazzledByFirstLight({ noDazzle: true }), false);
   assert.equal(g.dazzledByFirstLight(g.mdef(shade)), true);
@@ -376,6 +377,8 @@ test('first light caught out of your sight: hurt, but heard not seen', () => {
   assert.ok(done, 'found a spot the lamp sees and you do not');
   assert.equal(L.LAMP_TEXT.firstLight(2, 1), 'It catches all at once. Its first light floods the street, and the 2 things standing in it reel. Out of your sight, something yelps.');
   assert.equal(L.LAMP_TEXT.firstLight(1), 'It catches all at once. Its first light floods the street, and the thing standing in it reels.');
+  assert.equal(L.LAMP_TEXT.firstLight(1, 0, 1), 'It catches all at once. Its first light floods the street, and the thing standing in it reels. Another only feels the heat.');
+  assert.equal(L.LAMP_TEXT.firstLight(0, 0, 2), 'It catches all at once. Its first light floods the street. The 2 things standing in it only feel the heat.');
 });
 
 test('the heat survives a save and load mid-kindle', () => {
@@ -447,6 +450,8 @@ test('a fresh player gets both lamp hints on the first lamp: the kindling one sk
   // Something else new this turn must still wait out the gap...
   assert.equal(pickHint(g, [], { chron }), null, 'nothing else straight after');
   giveFlask(g); g.interact(); g.choose(0);
+  assert.equal(pickHint(g, [], { chron }), null, 'never two hints in the same turn');
+  g.wait();
   assert.ok(g.s.turn - g.s.hints.last < HINT_GAP, 'well inside the gap');
   const next = pickHint(g, [], { chron });
   assert.equal(next?.id, 'kindling', 'but the kindling hint arrives while you kindle');

@@ -329,7 +329,8 @@ export const lampMethods = {
     if (hit.length) {
       // lightLamp has just rebuilt your sight with the ring lit, so canSee is fresh.
       const seen = hit.filter((m) => !m.disguised && this.canSee(m));
-      this.msg(L.LAMP_TEXT.firstLight(seen.length, hit.length - seen.length), 'good');
+      const reel = seen.filter((m) => this.dazzledByFirstLight(this.mdef(m))).length;
+      this.msg(L.LAMP_TEXT.firstLight(reel, hit.length - seen.length, seen.length - reel), 'good');
       for (const m of hit) {
         const d = this.mdef(m), shown = seen.includes(m), mark = this.fx.length;
         let n = this.rng.roll(L.FIRST_LIGHT_DICE) + L.FIRST_LIGHT_PER_DEPTH * depth;

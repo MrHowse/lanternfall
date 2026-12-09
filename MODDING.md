@@ -1414,8 +1414,9 @@ A hint is `{ id, when(game, event), text, key?, gap? }`:
 - `key`: optional; the key the hint teaches, shown beside it.
 - `gap`: optional; how many turns this hint waits after the last one, when that
   should be fewer than `HINT_GAP`. Use it for a moment that will not come round
-  again soon: the base `'kindling'` hint has `gap: 0`, because the `'dead-lamp'`
-  hint usually fires only a few turns before you start kindling.
+  again soon: the base `'kindling'` hint has `gap: 1` (never two toasts in one
+  turn), because the `'dead-lamp'` hint usually fires only a few turns before you
+  start kindling.
 
 The base list is `HINTS` in `src/data/hints.js`, tried in order (urgent ones
 first). Mods add theirs through the `'hints'` filter. `facts(game)` from the same
