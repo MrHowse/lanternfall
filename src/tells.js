@@ -125,6 +125,7 @@ export const tellMethods = {
   tellAct(done, m, info) {
     if (done) return done;
     if (m.status.staggered || m.tell) return this.tellHold(m);
+    if (m.status.dazzled) return false; // dazzled by a Flash (src/lanternarts.js): it can't line up a big blow
     for (const tell of this.tellsOf(m)) {
       if (!this.tellReady(m, tell, info)) continue;
       if (!this.rng.chance(tell.chance ?? 0.25)) continue;

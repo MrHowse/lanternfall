@@ -24,6 +24,7 @@ import { tellMethods } from './tells.js';
 import { loreMethods, addLoreFilter } from './lore.js';
 import { addSection } from './tooltip.js';
 import { SURFACES } from './data/surfaces.js';
+import { DAZZLE_ACC, MARK_ACC } from './data/lanternarts.js';
 const FIRE_SURF = SURFACES.fire.code, SMOKE_SURF = SURFACES.smoke.code; // lv.surf codes (src/surfaces.js)
 
 export const MAX_DEPTH = 15;
@@ -31,7 +32,8 @@ export const MAX_DEPTH = 15;
 // 4: the lantern dial, named districts, the Chronicle and gutterlights (wave 1).
 // 5: umbral ground, photic habits, tells, canals and glass (wave 2).
 // 6: city lamps and landmarks (wave 3). 7: surfaces, lv.surf and lv.surfT (group 4).
-export const SAVE_VERSION = 7;
+// 8: lantern arts (group 6): lv.lance (tiles a Lance lights), m.status.dazzled / marked, p.flashAt.
+export const SAVE_VERSION = 8;
 export const INV_MAX = 18;
 // How far a wand reaches unless its definition says otherwise, and the most
 // charges a wand can hold after recharging.
@@ -578,13 +580,15 @@ export class Game {
     }
     const d = this.mdef(a);
     const confused = a.status.confused ? 15 : 0;
-    return { acc: d.acc - confused, dodge: d.dodge - confused, ac: d.armour || 0, dice: d.atk, bonus: 0, crit: 0.03 };
+    const dazzled = a.status.dazzled ? DAZZLE_ACC : 0; // a Flash (src/lanternarts.js): it hits less, dodges as well as ever
+    return { acc: d.acc - confused - dazzled, dodge: d.dodge - confused, ac: d.armour || 0, dice: d.atk, bonus: 0, crit: 0.03 };
   }
 
   hitChance(att, def) {
     if (def !== this.player && def.asleep) return 1;
     const a = this.combatOf(att), d = this.combatOf(def);
-    return Math.max(0.1, Math.min(0.95, 0.35 + (a.acc - d.dodge) / 100));
+    const mark = att === this.player && def.status?.marked ? MARK_ACC : 0; // a Lance's mark (src/lanternarts.js)
+    return Math.max(0.1, Math.min(0.95, 0.35 + (a.acc + mark - d.dodge) / 100));
   }
 
   canSee(m) {
@@ -592,6 +596,8 @@ export class Game {
     if (p.status.mind) return true;
     if (!this.vis) return false;
     const i = idx(this.level, m.x, m.y);
+    // Marked by a Lance (src/lanternarts.js): seen anywhere in your line of sight, lit or not.
+    if (m.status?.marked && this.los?.[i]) return true;
     if (!this.vis[i]) return false;
     if (this.mdef(m).shadow) return dist(m.x, m.y, p.x, p.y) <= 1 || !!this.level.lit[i];
     return true;
@@ -1110,7 +1116,7 @@ export class Game {
       // comes on like the rest instead of plugging the way for ever.
     }
 
-    if (d.ranged && seesPlayer && dd > 1 && dd <= d.ranged.range && rng.chance(d.ranged.chance) && this.clearShot(m, p)) {
+    if (d.ranged && !m.status.dazzled && seesPlayer && dd > 1 && dd <= d.ranged.range && rng.chance(d.ranged.chance) && this.clearShot(m, p)) {
       this.shoot(m, p, d.ranged);
       return;
     }
@@ -1945,6 +1951,8 @@ export class Game {
     if (d.townsfolk) traits.unshift('harmless');
     let state = d.townsfolk ? 'going about their day' : m.asleep ? 'asleep' : m.status.rallied ? 'rallied' : m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee) ? 'fleeing' : m.status.confused ? 'confused' : m.hunting ? 'hunting you' : m.investigate ? 'looking about' : 'wandering';
     if (m.status.slow) state += ', slowed';
+    if (m.status.dazzled) state += ', dazzled'; // src/lanternarts.js
+    if (m.status.marked) state += ', marked';
     const info = { name: d.name, glyph: d.glyph, colour: d.colour, hp: m.hp, maxHp: m.maxHp, dmg: `${lo}-${hi}`, armour: d.armour, traits, state, desc: d.desc, hit: Math.round(this.hitChance(this.player, m) * 100), boss: !!d.boss, unique: !!d.unique, sections: [], ...this.photicInfo?.(m) };
     // A unique that killed one of your line carries their lantern (src/flame.js).
     if (m.grudge) {
@@ -2074,3 +2082,6 @@ Object.assign(Game.prototype, worksMethods); installWorks(Game.prototype);
 // Rootward: root walls that burn, hanging roots, sealed hollows, regrowth (src/roots.js).
 import { rootMethods, installRoots } from './roots.js';
 Object.assign(Game.prototype, rootMethods); installRoots(Game.prototype);
+// Lantern arts: Flash and Lance (src/lanternarts.js).
+import { lanternArtMethods } from './lanternarts.js';
+Object.assign(Game.prototype, lanternArtMethods);

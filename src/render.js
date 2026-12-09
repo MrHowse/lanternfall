@@ -183,6 +183,9 @@ export class Renderer {
           if (e.jag) this.shake = Math.max(this.shake, 3);
           break;
         }
+        // Lantern arts (src/lanternarts.js): a white bloom over your light, and a pale beam.
+        case 'flash': this.flashes.push({ x: e.x, y: e.y, r: e.r + 0.5, colour: '#ffffff', t0: now, dur: 450 }); this.burst(e.x, e.y, '#fffbe8', 16, now, 1.4); break;
+        case 'lance': this.beams.push({ ...e, t0: now, dur: 520 }); { const end = e.path[e.path.length - 1]; if (end) this.burst(end[0], end[1], e.colour, 6, now, 0.7); } break;
         case 'dust': for (const [x, y] of e.cells) this.burst(x, y, '#a08a6a', 5, now + 60, 0.6); this.shake = Math.max(this.shake, 4); break;
         case 'win': this.flashes.push({ x: e.x, y: e.y, r: 12, colour: '#fff1a8', t0: now, dur: 2500 }); break;
         // A new map: drop effects still queued for the old one (a fall's damage number, say).
@@ -379,6 +382,9 @@ export class Renderer {
       ctx.fillStyle = m.status.afraid ? '#e0e0ff' : colour;
       ctx.fillText(glyph, px, py + 1);
       photicMark(this, g, m, d, px, py, cs, now); // circling, feeding, grudge, carrying your lantern
+      // Lantern arts (src/lanternarts.js): a pale ring round what a Lance marked, white rays over the dazzled.
+      if (m.status.marked) { ctx.strokeStyle = 'rgba(255,244,200,.8)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(px, py, cs * 0.46, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+      if (m.status.dazzled) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; const sx = X(q.x) + cs * 0.16, sy = Y(q.y) + cs * 0.16, r = cs * 0.12; ctx.beginPath(); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4; ctx.moveTo(sx - Math.cos(a) * r, sy - Math.sin(a) * r); ctx.lineTo(sx + Math.cos(a) * r, sy + Math.sin(a) * r); } ctx.stroke(); }
       if (!m.disguised && m.hp < m.maxHp) {
         const w = cs * 0.8, f = Math.max(0, m.hp / m.maxHp);
         ctx.fillStyle = 'rgba(0,0,0,.7)';

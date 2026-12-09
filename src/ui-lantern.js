@@ -10,6 +10,7 @@
 //   to show nothing.
 import { DIAL, LANTERN_GLYPH, LANTERN_COLOUR } from './lantern.js';
 import { idx, inside } from './mapgen.js';
+import { FLASH, LANCE } from './data/lanternarts.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => document.getElementById(id);
@@ -61,7 +62,10 @@ export function gaugeHtml(g) {
     else line = `~${fmtTurns(est(dial))} turns at ${DIAL[dial].name}.`;
   }
   const sight = set || dial === 0 || dry ? 'dark sight' : `sight ${Math.floor(st.light)}`;
-  const facts = p.noLantern ? '' : `<span>${sight}</span><span>seen from ${st.notice}</span>`;
+  // Flash (e): ready, or how long the wick still needs (src/lanternarts.js).
+  const cool = g.flashReadyIn?.() || 0;
+  const flash = p.noLantern || town ? '' : `<span title="${esc(`Flash (e): ${FLASH.oil} oil, dazzles everything in your light; then the wick needs ${FLASH.cooldown} turns. Lance (a): ${LANCE.oil} oil, a beam that lights its line for ${LANCE.lightTurns} turns and marks what it touches.`)}">${cool ? `flash in ${cool}` : 'flash ready'}</span>`;
+  const facts = p.noLantern ? '' : `<span>${sight}</span><span>seen from ${st.notice}</span>${flash}`;
   const pct = Math.max(0, Math.min(100, (p.oil / p.maxOil) * 100)).toFixed(1);
   return `<div class="lantern-gauge${set ? ' set' : ''}${dry ? ' dry' : ''}" title="${esc(title)}">
     <div class="lg-top"><div class="lg-notches" role="group" aria-label="Lantern dial">${notches}</div>
