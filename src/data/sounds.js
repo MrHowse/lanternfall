@@ -155,6 +155,13 @@ export const SOUNDS = {
   // Warm oil glugging from a kiln's trough into your lantern.
   kilnOil: { type: 'noise', color: 'brown', filter: 'bandpass', freq: 380, to: 220, q: 4, dur: 0.6, attack: 0.03, gain: 0.07, stutter: 5,
     also: [{ type: 'pluck', freqs: [523, 659], step: 0.1, dur: 0.6, gain: 0.025, bright: 2200, rev: 0.3, delay: 0.35 }] },
+  // Rootward (src/roots.js). Roots catching: a dry, popping crackle with a soft
+  // whoosh under it, like green wood going up.
+  rootBurn: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 2200, to: 900, q: 2, dur: 0.7, attack: 0.02, gain: 0.06, stutter: 7, vary: 0.12,
+    also: [{ type: 'noise', color: 'brown', filter: 'lowpass', freq: 300, to: 900, dur: 0.6, attack: 0.1, gain: 0.06 }] },
+  // Burnt roots grown back while you were away: a slow creak of wood under strain.
+  regrow: { type: 'tone', wave: 'sawtooth', freq: 70, to: 95, dur: 1.2, attack: 0.4, gain: 0.03, lp: 420, vary: 0.06,
+    also: [{ type: 'noise', color: 'brown', filter: 'bandpass', freq: 500, to: 300, q: 5, dur: 1.0, attack: 0.3, gain: 0.04, stutter: 3, delay: 0.2 }] },
   // A goblin's tallow torch dropping into grease or oil (src/surfaces.js): a wooden
   // clatter on stone and a short gutter of flame (the 'ignite' whump follows).
   torch: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 1400, to: 700, q: 3, dur: 0.18, attack: 0.005, gain: 0.06, stutter: 3, vary: 0.12,
@@ -232,6 +239,8 @@ export const FX_SOUNDS = {
   torch: 'torch',
   // The Wickworks (src/works.js): the bellows drawing breath, the blast up through the vents, a kiln's oil.
   bellowsDraw: 'bellowsDraw', bellows: 'bellows', kilnOil: 'kilnOil',
+  // Rootward (src/roots.js): roots catching fire, and burnt roots grown back.
+  rootBurn: 'rootBurn', regrow: 'regrow',
   // A foe shoved back (into a wall, another monster, a chasm), and the lamphook pulling one in (src/arts.js).
   shove: 'shove', hook: 'hook',
   // Water freezing under a drake's breath, and the ice giving way again (src/ice.js).

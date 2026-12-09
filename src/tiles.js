@@ -55,6 +55,12 @@ export const T = {
   CASK: 41,
   // The Chandlers' Ward (src/gen/chandlers.js).
   FOUNTAIN: 42,
+  // Rootward (src/gen/rootward.js, src/roots.js): root walls that burn, hanging
+  // roots you cannot see through, burnt roots that grow back, a hollow's floor.
+  ROOTS: 43,
+  HANGING_ROOTS: 44,
+  ROOT_ASH: 45,
+  ROOT_BED: 46,
 };
 
 export const TILE = {
@@ -103,6 +109,10 @@ export const TILE = {
   [T.GRATE]: { name: 'bellows vent', walk: true, see: true, glyph: '≋', colour: '#c86a3a', bg: '#241612', desc: 'A grate in the floor, black with old fire. The foundry’s bellows still breathe through it on their own beat: when the grates glow and the bellows wheeze, flame comes up through them. Hover to see when.' },
   [T.CELLAR_ARCH]: { name: 'cellar arch', walk: true, see: true, glyph: '∩', colour: '#8a7258', bg: '#2a221b', bold: true, desc: 'A low brick arch. Mind your head.' },
   [T.FOUNTAIN]: { name: 'dry fountain', walk: false, see: true, glyph: '◊', colour: '#b8a070', bg: '#3a3020', bold: true, desc: 'The ward’s fountain, dry for a hundred years. The chandlers’ saint on top has a candle stub glued to each hand.' },
+  [T.ROOTS]: { name: 'root wall', walk: false, see: false, glyph: '§', colour: '#7a9a48', bg: '#1e2414', bold: true, desc: 'Roots as thick as your arm, and patient, grown into a wall. They burn: hold your lantern to them (g), or let fire on the floor beside them find them.' },
+  [T.HANGING_ROOTS]: { name: 'hanging roots', walk: true, see: false, glyph: '¦', colour: '#8aa860', bg: '#1c2216', desc: 'A curtain of roots hanging from the roof. You can push through, but you cannot see through, and nothing more than a step away can see what stands in them. Fire takes them in a breath.' },
+  [T.ROOT_ASH]: { name: 'burnt roots', walk: true, see: true, glyph: ',', colour: '#6a5a48', bg: '#1a1612', desc: 'Charred root stumps, still warm. Roots grow back: leave this level for long enough and they will be as they were.' },
+  [T.ROOT_BED]: { name: 'root-matted floor', walk: true, see: true, glyph: '~', colour: '#5a6a3a', bg: '#1c2014', desc: 'The floor of a hollow the roots sealed off, matted with fine roots. They brought things in here.' },
   [T.CASK]: { name: 'great cask', walk: false, see: false, glyph: 'Θ', colour: '#9a6a3a', bg: '#2a1e14', bold: true, desc: 'A great cask, long since drunk or turned to vinegar. Either way, not for you.' },
 };
 

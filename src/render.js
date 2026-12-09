@@ -198,6 +198,12 @@ export class Renderer {
         case 'shove': this.burst(e.x, e.y, e.kind === 'drop' ? '#aa8cff' : '#b9a58a', e.kind === 'knock' ? 6 : 12, now + delay, e.kind === 'knock' ? 0.6 : 1); if (e.kind === 'slam' || e.kind === 'collide') this.shake = Math.max(this.shake, 3); break;
         case 'hook': this.burst(e.x, e.y, '#e0b870', 8, now, 0.7); break;
         case 'bellows': case 'bellowsDraw': case 'kilnOil': this.worksFx(e, now); break; // group 5 (src/render-works.js)
+        // Rootward (src/roots.js): roots catching throw up sparks; burnt roots grown back shed a little green dust. Only cells in sight.
+        case 'rootBurn': case 'regrow': for (const [x, y] of e.cells || [[e.x, e.y]]) {
+          if (!this.g?.vis?.[idx(this.g.level, x, y)]) continue;
+          if (e.t === 'rootBurn') { this.flashes.push({ x, y, r: 0.8, colour: '#ff9a4a', t0: now, dur: 500 }); this.burst(x, y, '#ffc060', 6, now, 0.7); }
+          else this.burst(x, y, '#8ac060', 5, now, 0.5);
+        } break;
         default: this.legendFx(e, now);
       }
     }

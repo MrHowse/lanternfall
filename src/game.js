@@ -2071,3 +2071,6 @@ Object.assign(Game.prototype, iceMethods); installIce(Game.prototype);
 // The Wickworks: bellows vents on a beat and lamp kilns (src/works.js).
 import { worksMethods, installWorks } from './works.js';
 Object.assign(Game.prototype, worksMethods); installWorks(Game.prototype);
+// Rootward: root walls that burn, hanging roots, sealed hollows, regrowth (src/roots.js).
+import { rootMethods, installRoots } from './roots.js';
+Object.assign(Game.prototype, rootMethods); installRoots(Game.prototype);

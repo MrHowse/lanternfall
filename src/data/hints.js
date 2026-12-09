@@ -20,6 +20,7 @@
 import { T, TILE } from '../tiles.js';
 import { INV_MAX } from '../game.js';
 import { SPILL, SURFACES } from './surfaces.js';
+import { ROOTS } from './roots.js';
 
 export const HINT_GAP = 40; // turns between two hints, at least
 export const HINT_TOAST_MS = 7000; // how long a hint stays on screen
@@ -150,6 +151,11 @@ export const HINTS = [
     text: 'The vents are glowing: that line blasts flame when the number runs out. Stay off it till it has, then cross. Hover a vent to see its beat.' },
   { id: 'kiln', when: (g, e) => tick(e) && T.KILN != null && seesTile(g, T.KILN) && (P(g).oil ?? 0) < (P(g).maxOil ?? 0) - 100,
     text: 'A lamp kiln with a trough of warm oil. Walk into it, or press g beside it, to fill your lantern. Each one fills it once.', key: 'g' },
+  // Rootward (src/roots.js): a root wall in view, and hanging roots in view.
+  { id: 'roots', when: (g, e) => tick(e) && T.ROOTS != null && !!g?.level?.rootward && seesTile(g, T.ROOTS),
+    text: `Root walls burn: g beside one holds your lantern to it (${ROOTS.kindleOil} oil, a turn), or let fire find it. Leave the level long and they grow back.`, key: 'g' },
+  { id: 'hanging-roots', when: (g, e) => tick(e) && T.HANGING_ROOTS != null && !!g?.level?.rootward && seesTile(g, T.HANGING_ROOTS),
+    text: 'You can walk through hanging roots but not see through them, and nothing over a step away sees what stands in them. Fire takes them at once.' },
   { id: 'umbral', when: (g, e) => tick(e) && facts(g).umbral,
     text: 'A dotted outline: something that exists only in the dark. Shutter your lantern to cross.', key: 'f' },
   { id: 'chasm', when: (g, e) => tick(e) && seesTile(g, T.CHASM),

@@ -95,7 +95,8 @@ function arena(seed = 'arena') {
 }
 const allReachable = (g) => {
   const lv = g.level, d = distanceMap(lv, g.player.x, g.player.y);
-  for (let i = 0; i < lv.tiles.length; i++) if (walkable(lv.tiles[i]) && d[i] < 0) return `${i % lv.w},${(i / lv.w) | 0}`;
+  // (Rootward's hollows, root-matted floor, are sealed with root on purpose: you burn your way in.)
+  for (let i = 0; i < lv.tiles.length; i++) if (walkable(lv.tiles[i]) && d[i] < 0 && lv.tiles[i] !== T.ROOT_BED) return `${i % lv.w},${(i / lv.w) | 0}`;
   return null;
 };
 
@@ -162,7 +163,8 @@ test('game levels: every depth of a real run is connected and populated sanely',
       if (depth > 1) g.enterLevel(depth);
       const lv = g.level, d = distanceMap(lv, g.player.x, g.player.y);
       for (const m of g.s.monsters) assert.ok(d[idx(lv, m.x, m.y)] >= 0, `monster ${m.type} unreachable`);
-      for (const it of g.s.items) assert.ok(d[idx(lv, it.x, it.y)] >= 0, `item ${it.type} unreachable`);
+      // (Items in a sealed Rootward hollow are behind root on purpose: burn in to reach them.)
+      for (const it of g.s.items) assert.ok(d[idx(lv, it.x, it.y)] >= 0 || lv.tiles[idx(lv, it.x, it.y)] === T.ROOT_BED, `item ${it.type} unreachable`);
       if (depth === MAX_DEPTH) assert.ok(g.s.monsters.some((m) => m.type === 'warden'), 'warden spawned');
       checkInvariants(g);
     }

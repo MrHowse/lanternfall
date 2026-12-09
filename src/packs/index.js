@@ -14,5 +14,6 @@ import surfaces from './surfaces.js';
 import ice from './ice.js';
 import arts from './arts.js';
 import works from './works.js';
+import roots from './roots.js';
 
-export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice, works];
+export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice, works, roots];
