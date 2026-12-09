@@ -18,6 +18,7 @@ import { testFiles, runFile } from './test-all.mjs';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join as pjoin } from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error(`FAIL ${name}\n`, e); process.exitCode = 1; } };
@@ -160,7 +161,7 @@ test('A/B: same seeds are paired, and the line says which side won the seeds the
   const unpaired = abCompare(A, runsOf([0], 100, 'other'));
   assert.equal(unpaired.paired, 0);
   assert.match(abLine(unpaired, 'a', 'b', 'x'), /no shared seeds/);
-  assert.deepEqual(BEHAVIOUR_FLAGS, ['--landmarks']);
+  assert.deepEqual(BEHAVIOUR_FLAGS, ['--landmarks', '--swim']);
 });
 test('long-game budget line: the verdict comes from an interval for the gap, not a test against zero', () => {
   const seq = (from, to) => Array.from({ length: to - from }, (_, i) => from + i);
@@ -290,6 +291,45 @@ test('--landmarks: the bot does not leave a lamp it is kindling for a landmark',
   assert.deepEqual([p.x, p.y, g.level.landmark.state.drawn || false], [p.x, p.y, false]);
   g.s.kindle = null;
   assert.ok(stepUntil(bot, () => g.level.landmark.state.drawn), 'and the cask once the lamp is done');
+});
+// ---------- the --swim bot ----------
+// A canal level from the bot's own seeds, with spare flasks and everything seen.
+function canalLevel(reg) {
+  for (let k = 0; k < 12; k++) {
+    const seed = `swim-${k}`, g = new Game(reg);
+    g.newRun(seed, botBuild(reg, seed, {}));
+    g.enterLevel(7);
+    if (!g.level.canals || !g.level.tiles.some((t) => t === T.CANAL)) continue;
+    const oil = g.player.inv.find((it) => it.type === 'oil');
+    if (oil) oil.qty = 5; else g.player.inv.push(g.makeItem('oil', { qty: 5 }));
+    g.level.seen.fill(1);
+    return g;
+  }
+  return null;
+}
+test('--swim: the default bot keeps dry with spare flasks; the --swim bot treats canals as ground', () => {
+  const reg = makeRegistry(true);
+  const g = canalLevel(reg);
+  assert.ok(g, 'found a canal level');
+  const toWater = (bot) => bot.bfs((x, y, j) => g.level.tiles[j] === T.CANAL, false);
+  const plain = new Bot(g, {});
+  assert.equal(plain.swim, false);
+  plain.step();
+  assert.ok(!g.s.over && g.s.depth === 7 && !g.inCanal(), 'still dry on the canal level');
+  assert.equal(g.avoidWater, true, 'the default bot keeps out of the water while it has a spare flask');
+  assert.equal(toWater(plain), null, 'so its search never ends in a canal');
+  const h = canalLevel(reg);
+  const swim = new Bot(h, { swim: true });
+  assert.equal(swim.swim, true);
+  swim.step();
+  assert.equal(h.avoidWater, false, '--swim never keeps dry');
+  const path = toWater(swim);
+  assert.ok(path && path.length, 'its search reaches the water');
+  assert.equal(h.level.tiles[idx(h.level, ...path[path.length - 1])], T.CANAL);
+});
+test('--swim: the sim plays the same seeds with both bots and prints the swim A/B line', () => {
+  const out = execFileSync(process.execPath, [new URL('./sim.mjs', import.meta.url).pathname, '2', '--swim', '--max-turns', '300'], { encoding: 'utf8' });
+  assert.match(out, /^A\/B swim: default bot [\d.]+% \(\d+\/2,.*\| --swim [\d.]+% \(\d+\/2/m);
 });
 test('the bot stops waiting for a hunter that never arrives (the sim-625 canal standoff)', () => {
   const reg = makeRegistry(true);

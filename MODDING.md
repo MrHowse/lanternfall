@@ -796,7 +796,7 @@ by more than chance. `node tools/balance-guard.mjs 400 --jobs 4` checks the whol
 standing rule: win rate inside 8-12% with every calling, no stuck runs, turns fast enough.
 
 If your mod is something a player chooses to use (a lever, a landmark, a new action),
-the default bot will not use it. The bot's behaviour flags (`--landmarks` so far) play
+the default bot will not use it. The bot's behaviour flags (`--landmarks` and `--swim` so far) play
 the same seeds with and without the behaviour and print one A/B line; adding a flag for
 your own system means a rule in `tools/sim.mjs` (see `Bot.useLandmarks`) and its name
 in `BEHAVIOUR_FLAGS`.
@@ -1751,7 +1751,8 @@ Auto-explore and travel take a dry way when there is one.
 
 Anything that would rather not swim can set `game.avoidWater = true`: the player
 then treats canals as walls unless already in the water (the sim bot does this
-while it carries spare oil).
+while it carries spare oil; `node tools/sim.mjs --swim` plays the same seeds with a
+bot that never does, and prints the A/B line).
 
 ## City lamps and the lamp line
 

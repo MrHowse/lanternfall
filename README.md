@@ -333,6 +333,7 @@ it can tell a real 1-2 point change from luck sooner than the intervals can).
 
 ```bash
 node tools/sim.mjs 400 --calling all --landmarks --jobs 4   # the bot uses landmarks
+node tools/sim.mjs 400 --calling all --swim --jobs 4        # the bot swims the canals
 ```
 
 `--landmarks`: the bot pours at the Great Kiln, sits the Root Throne when hurt,
@@ -342,6 +343,13 @@ braziers onto foes and throws fire at foes beside oil barrels from outside the
 blast. It never rings the Drowned Belfry, uses the well bucket, jumps at Saint
 Ivo's Steps or shoves barrels, and it never leaves a lamp it is kindling for a
 landmark. Without the flag the bot ignores landmarks, as before. A big gap between the two is a tuning signal: humans use them.
+
+`--swim`: the bot swims a canal whenever that is the shorter way. The default
+bot keeps out of the water while it carries a spare oil flask (a canal step is
+a double step, the lantern is shuttered in the water and each canal step may
+cost a flask from the pack), and swims only when there is no dry way on. The A/B line says what that
+caution is worth; the bot totals count `swimTurns`, the bot's moves taken in a
+canal (both bots count them).
 
 **The long-game budget.** `--chronicle empty|veteran|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty

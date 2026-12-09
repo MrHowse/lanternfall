@@ -5,7 +5,7 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
-//                     [--landmarks] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
+//                     [--landmarks] [--swim] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
 //                     [--unlocks] [--campaign N] [--campaigns K]
 //
 // --tune changes a balance number for this run only (repeat it for more), e.g.
@@ -20,7 +20,9 @@
 // way: default ancestry, 10 in every attribute.
 //
 // Behaviour flags (BEHAVIOUR_FLAGS): --landmarks lets the bot use landmarks
-// (Bot.useLandmarks, landmarkFight). With one, the same seeds are played with the
+// (Bot.useLandmarks, landmarkFight); --swim lets it swim the canals whenever that
+// is the shorter way (the default bot keeps dry while it carries a spare flask:
+// Bot.step, avoidWater). With one, the same seeds are played with the
 // default bot too and the report ends with the A/B line (abLine); --no-ab skips that.
 //
 // --chronicle starts every run from that Chronicle (tools/chronicle-fixtures.mjs).
@@ -124,6 +126,8 @@ export class Bot {
     this.strict = !!opts.strict;
     // landmarks (--landmarks): use landmarks where it pays (see useLandmarks, landmarkFight).
     this.useLm = !!opts.landmarks;
+    // swim (--swim): never keep out of the canals; the default bot keeps dry while it carries spare oil.
+    this.swim = !!opts.swim;
     this.resting = false;
     this.notes = { trips: 0, recalls: 0, bought: 0, sold: 0, spent: 0, earned: 0, oilOut: 0, oilOutTurns: 0, mapsRead: 0, thrown: 0, quaffedUnknown: 0, readUnknown: 0, rests: 0, fled: 0, forcedExplore: 0, zapped: 0, banished: 0 };
     this.lastReason = '';
@@ -153,7 +157,11 @@ export class Bot {
     if (p.oil <= 0) this.notes.oilOutTurns++;
     if (!this.resting) this.tendDial();
     // --- w2-waterglass: keep out of the canals while carrying spare oil, unless there is no dry way on ---
-    if (g.level.canals) { if (/^(travel:|no-stairs)/.test(this.lastReason)) this.swimDepth = g.s.depth; g.avoidWater = this.countOil() > 1 && this.swimDepth !== g.s.depth; } else g.avoidWater = false;
+    if (g.level.canals) {
+      if (/^(travel:|no-stairs)/.test(this.lastReason)) this.swimDepth = g.s.depth;
+      g.avoidWater = !this.swim && this.countOil() > 1 && this.swimDepth !== g.s.depth; // group 5: --swim takes the shortest way, wet or dry
+      if (g.inCanal?.()) this.notes.swimTurns = (this.notes.swimTurns || 0) + 1; // decisions taken in a canal, either bot
+    } else g.avoidWater = false;
     // --- end w2-waterglass ---
 
     // On the last level, the Dawnstone is the only thing that matters once it is on the floor.
@@ -1278,8 +1286,8 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
 // Behaviour flags: each makes the bot do something the default bot does not.
 // Given one, the sim plays the same seeds with the default bot as well and
 // prints the A/B line (--no-ab plays the flagged bot only). Later flags
-// (--swim, --ride) join this list.
-export const BEHAVIOUR_FLAGS = ['--landmarks'];
+// (--ride) join this list.
+export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim'];
 // The long-game budget (roadmap.md): a veteran may win at most this much more often.
 export const BUDGET_PTS = 2;
 export const BAND = [0.08, 0.12];
@@ -1426,7 +1434,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      landmarks: f('--landmarks'), unlocks: f('--unlocks'), chronicle: o('--chronicle', null),
+      landmarks: f('--landmarks'), swim: f('--swim'), unlocks: f('--unlocks'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).
@@ -1475,7 +1483,7 @@ if (isMain) {
     process.stdout.write(JSON.stringify(results.map((r) => ({ ...r, error: r.error ? { message: r.error.message, stack: r.error.stack } : null }))) + '\n');
   } else {
     // What to play: once, or twice for an A/B. --band: the same seeds from an
-    // empty and from the veteran Chronicle. A behaviour flag (--landmarks): the
+    // empty and from the veteran Chronicle. A behaviour flag (--landmarks, --swim): the
     // same seeds with the default bot and the flagged one (--no-ab: flagged only).
     const behaviour = BEHAVIOUR_FLAGS.filter((f) => flag(f));
     const without = (list, drop) => list.filter((a, k) => !drop.includes(a) && !(list[k - 1] === '--chronicle' && drop.includes('--chronicle')));
