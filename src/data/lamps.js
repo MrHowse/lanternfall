@@ -77,7 +77,8 @@ export const LAMP_TEXT = {
   hand: 'Your lantern is not feeding it, so you coax it by hand. Slowly.',
   cancel: 'You step away and the wick gutters out. Your oil stays in the lamp, but the heat is gone: come back and coax it again.',
   lit: 'The lamp catches. For the first time in a long time, this street has light.',
-  firstLight: (n) => `It catches all at once. Its first light floods the street, and ${n === 1 ? 'the thing standing in it reels' : `the ${n} things standing in it reel`}.`,
+  // seen: things in its ring you can see; unseen: ones it caught round a corner.
+  firstLight: (seen, unseen = 0) => `It catches all at once. Its first light floods the street${seen ? `, and ${seen === 1 ? 'the thing standing in it reels' : `the ${seen} things standing in it reel`}` : ''}.${unseen ? ` Out of your sight, ${unseen === 1 ? 'something yelps' : 'more than one thing yelps'}.` : ''}`,
   bell: 'Far above, a bell in Emberwell rings once.',
   litDesc: 'A city lamp, burning again. Press g beside it to ride the line home.',
   homeTitle: 'The lamp line',

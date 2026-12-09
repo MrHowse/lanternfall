@@ -1400,7 +1400,7 @@ and at most one shows every 40 turns (`HINT_GAP`), so they never pile up. They
 appear as a toast at the bottom of the map and as a line in the log with a small
 lamp in front. Players can switch them off under *Text and hints*.
 
-A hint is `{ id, when(game, event), text, key? }`:
+A hint is `{ id, when(game, event), text, key?, gap? }`:
 
 - `id`: unique. Prefix it with your mod's name (`'mymod-spores'`).
 - `when(game, event)`: return true to show the hint. After every action it is
@@ -1412,6 +1412,10 @@ A hint is `{ id, when(game, event), text, key? }`:
   (`game.level?.`, `game.player?.`).
 - `text`: one or two short sentences, second person, British spelling.
 - `key`: optional; the key the hint teaches, shown beside it.
+- `gap`: optional; how many turns this hint waits after the last one, when that
+  should be fewer than `HINT_GAP`. Use it for a moment that will not come round
+  again soon: the base `'kindling'` hint has `gap: 0`, because the `'dead-lamp'`
+  hint usually fires only a few turns before you start kindling.
 
 The base list is `HINTS` in `src/data/hints.js`, tried in order (urgent ones
 first). Mods add theirs through the `'hints'` filter. `facts(game)` from the same
@@ -1570,9 +1574,14 @@ hostile monster in the ring that the lamp can see (`game.firstLightTargets(x,
 y)`; never townsfolk, the peaceful or a boss): `FIRST_LIGHT_DICE` (2d6) plus 1 a
 depth of `'light'` damage, doubled for things of the dark (`game.darkThing(def)`:
 `shadow`, `umbral`, or the `shy` and `eater` temperaments), and `FIRST_LIGHT_DAZE`
-(2) lost turns, reeling. The kill is yours. It emits **`firstLight`** `(depth,
-lamp, monsters)` (monsters may be empty) and pushes a `firstLight` fx (sound
-`firstLight`).
+(2) lost turns, reeling (its tell broken). Monsters that read the light are
+read back (`game.dazzledByFirstLight(def)`): a `'blind'` temperament takes the
+sear but is not dazzled, and a def with `noDazzle: true` (the Lampless Abbess)
+is neither dazzled nor doubled. The kill is yours. The lamp sees round corners
+you can't: what it catches out of your sight is hurt all the same, but with no
+damage numbers over the dark, and the log only hears it ("something yelps").
+It emits **`firstLight`** `(depth, lamp, monsters)` (every monster it caught,
+seen or not; perhaps none) and pushes a `firstLight` fx (sound `firstLight`).
 
 A lit lamp (`T.LAMP_LIT`) is permanent:
 

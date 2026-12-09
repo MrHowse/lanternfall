@@ -126,10 +126,10 @@ export const SOUNDS = {
     also: [{ type: 'tone', wave: 'square', freq: 110, to: 104, dur: 0.18, gain: 0.03, lp: 900 }] },
   // Iron dragged on stone: a shoved barrel, a rope hauled up a shaft.
   scrape: { type: 'noise', color: 'white', filter: 'bandpass', freq: 520, to: 380, q: 3, dur: 0.35, attack: 0.04, gain: 0.06, stutter: 6 },
-  // The lamp line taking you: a rising hum along the wire.
   // A city lamp catching all at once: a soft whump of air, then a bright, rising chord.
   firstLight: { type: 'noise', color: 'pink', filter: 'lowpass', freq: 220, to: 2600, dur: 0.6, attack: 0.03, gain: 0.08,
     also: [{ type: 'chord', wave: 'sine', freqs: [392, 494, 587, 784], step: 0.05, dur: 1.8, attack: 0.08, gain: 0.04, rev: 0.6, delay: 0.08 }] },
+  // The lamp line taking you: a rising hum along the wire.
   lineHum: { type: 'tone', wave: 'triangle', freq: 110, to: 440, dur: 1.4, attack: 0.4, gain: 0.05, lp: 1600, wobble: 6, depth: 0.03, rev: 0.4 },
 };
 

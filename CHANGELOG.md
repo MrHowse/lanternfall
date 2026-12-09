@@ -17,8 +17,17 @@ What changed, newest first, written for players. Each entry ends with a short
   the wick shuttered and open up when they are in the ring. A new Lore of Ruin
   entry, a once-only hint, a sound and a side-panel block (Hold / Let it catch)
   teach it. The sim bot holds at the last breath and opens up for company.
+- **The light-readers read it back.** Blind things (the hollow hound, the
+  lamp-deaf ogre) feel the heat of first light but are not dazzled by it, and the
+  Lampless Abbess is neither dazzled nor hurt the worse for it. What the lamp
+  catches round a corner you can't see is hurt all the same, but you only hear
+  it. "Let it catch" after a Blaze opens at Open when the oil has dropped too low
+  for a Blaze, as `f` does, and the kindling hint now comes with your first lamp
+  rather than a later one.
 - *For modders:* a `firstLight` event `(depth, lamp, monsters)`; `game.kindleFeed()`,
-  `game.firstLightTargets(x, y)`, `game.darkThing(def)`; the numbers are
+  `game.firstLightTargets(x, y)`, `game.darkThing(def)`, `game.dazzledByFirstLight(def)`
+  (honours `noDazzle` and the `'blind'` temperament); a hint may carry its own
+  `gap`; the numbers are
   `KINDLE_HEAT`, `KINDLE_FEED`, `KINDLE_HAND`, `KINDLE_GLOW` and `FIRST_LIGHT_*` in
   `src/data/lamps.js` (`KINDLE_TURNS` is gone). `s.kindle` holds `heat`, not `left`.
 

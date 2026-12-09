@@ -315,29 +315,45 @@ export const lampMethods = {
   },
   // The lamp has just caught: its first light dazzles and sears every hostile
   // thing in the ring it can see. Returns how many it caught.
+  // Monsters that read the light are read back: a 'blind' thing feels the heat
+  // but cannot be dazzled, and one marked noDazzle (the Lampless Abbess) is
+  // neither dazzled nor hurt the worse for being of the dark.
+  // The lamp sees round corners you can't. What it catches out of your sight
+  // is seared all the same, but quietly: no numbers over the dark, and the log
+  // only hears it.
   firstLight(l = this.level?.lamp) {
     if (!l) return 0;
     const depth = this.s.depth;
     const hit = this.firstLightTargets(l.x, l.y);
     this.fx.push({ t: 'firstLight', x: l.x, y: l.y, r: L.LAMP_RADIUS, n: hit.length });
     if (hit.length) {
-      this.msg(L.LAMP_TEXT.firstLight(hit.length), 'good');
+      // lightLamp has just rebuilt your sight with the ring lit, so canSee is fresh.
+      const seen = hit.filter((m) => !m.disguised && this.canSee(m));
+      this.msg(L.LAMP_TEXT.firstLight(seen.length, hit.length - seen.length), 'good');
       for (const m of hit) {
+        const d = this.mdef(m), shown = seen.includes(m), mark = this.fx.length;
         let n = this.rng.roll(L.FIRST_LIGHT_DICE) + L.FIRST_LIGHT_PER_DEPTH * depth;
-        if (this.darkThing(this.mdef(m))) n *= L.FIRST_LIGHT_DARK;
-        this.cancelTell?.(m);
+        if (this.darkThing(d) && !d.noDazzle) n *= L.FIRST_LIGHT_DARK;
+        const dazzled = this.dazzledByFirstLight(d);
+        if (dazzled) this.cancelTell?.(m);
         this.damage(m, n, 'light', this.player);
-        if (m.hp > 0) m.status.staggered = Math.max(m.status.staggered || 0, L.FIRST_LIGHT_DAZE + 1);
+        if (!shown) this.fx.splice(mark, this.fx.length - mark, ...this.fx.slice(mark).filter((f) => f.t !== 'dmg' && f.t !== 'death'));
+        if (m.hp > 0 && dazzled) m.status.staggered = Math.max(m.status.staggered || 0, L.FIRST_LIGHT_DAZE + 1);
       }
-      // One word over the lamp, not two: the catch becomes the first light.
-      const c = this.fx.findLast?.((f) => f.t === 'callout' && f.text === 'LAMP LIT' && f.x === l.x && f.y === l.y);
-      if (c) Object.assign(c, { text: 'FIRST LIGHT', colour: '#fff0a0', tier: 3 });
-      else this.callout?.(l.x, l.y, 'First light', '#fff0a0', 3);
+      if (seen.length) {
+        // One word over the lamp, not two: the catch becomes the first light.
+        const c = this.fx.findLast?.((f) => f.t === 'callout' && f.text === 'LAMP LIT' && f.x === l.x && f.y === l.y);
+        if (c) Object.assign(c, { text: 'FIRST LIGHT', colour: '#fff0a0', tier: 3 });
+        else this.callout?.(l.x, l.y, 'First light', '#fff0a0', 3);
+      }
       this.discover?.('first-light');
     }
     this.emit('firstLight', depth, l, hit);
     return hit.length;
   },
+  // Does first light dazzle this kind of thing (stagger it, break its tell)?
+  // Not what cannot see light, nor what is marked never to be dazzled.
+  dazzledByFirstLight(d) { return !!d && !d.noDazzle && d.photic !== 'blind'; },
   // 'moved': stepping away from the lamp lets the wick go out.
   kindleMoved(who) {
     const k = this.s.kindle, p = this.player;

@@ -157,6 +157,23 @@ test('a mod adds a hint through the "hints" filter', () => {
   assert.equal(pickHint(g, [{ t: 'modthing' }])?.id, 'mod-test');
 });
 
+test('a hint with its own gap waits only that long; the rest still wait HINT_GAP', () => {
+  const r = makeRegistry();
+  (r.filters.hints ||= []).push((g, list) => [
+    { id: 'mod-slow', when: (game, e) => e?.t === 'modthing', text: 'Slow.' },
+    { id: 'mod-quick', gap: 3, when: (game, e) => e?.t === 'modthing', text: 'Quick.' },
+    ...list]);
+  const g = new Game(r).newRun('modgap', 'wanderer', { chronicle: emptyChronicle() });
+  g.enterLevel(1);
+  showHint(g, { id: 'whatever', text: 'x' });
+  const t0 = g.s.turn;
+  assert.equal(pickHint(g, [{ t: 'modthing' }]), null, 'not at once');
+  g.s.turn = t0 + 3;
+  assert.equal(pickHint(g, [{ t: 'modthing' }])?.id, 'mod-quick', 'the quick one after its own 3, ahead of the slow one listed first');
+  g.s.turn = t0 + HINT_GAP;
+  assert.equal(pickHint(g, [{ t: 'modthing' }])?.id, 'mod-slow', 'list order again once the full gap has gone');
+});
+
 test('the Keys tab is generated from the keymap and covers every mapped action', () => {
   const actions = [...new Set(Object.values(KEYMAP))];
   const rows = keyRows(KEYMAP);

@@ -6,7 +6,7 @@ import { T } from './tiles.js';
 import { inside, tileAt } from './mapgen.js';
 import { SHAFT_MARKERS } from './ui-chronicle.js';
 import { KINDLE_HEAT, LAMP_OIL, LAMP_DEPTHS, STARVE_AT, RIDE_TURNS } from './data/lamps.js';
-import { DIAL } from './lantern.js';
+import { DIAL, BLAZE_MIN_OIL } from './lantern.js';
 import { MAX_DEPTH } from './game.js';
 
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
@@ -67,8 +67,11 @@ export function lampsHtml(g) {
     const ring = l ? (g.firstLightTargets?.(l.x, l.y) || []).filter((m) => g.canSee?.(m)) : [];
     if (ring.length) lines.push(`<b class="fl">${ring.length} in the ring.</b> When it catches, its first light takes ${ring.length === 1 ? 'it' : 'them'}.`);
     else lines.push('<span class="dimx">When it catches, its first light takes whatever stands in the ring.</span>');
+    // Opening up goes back to the last lit setting, as f does: Open if that was a
+    // Blaze and there is no longer oil enough for one.
+    const open = p.dialLit === 3 && p.oil < BLAZE_MIN_OIL ? 2 : p.dialLit || 2;
     const hold = own && feed ? '<button data-dial="0" title="Shutter the lantern: the wick keeps its heat (f). No time passes.">Hold</button>'
-      : own && !feed ? `<button data-dial="${p.dialLit || 2}" title="Open the lantern again (f): the wick takes your flame. No time passes.">Let it catch</button>` : '';
+      : own && !feed ? `<button data-dial="${open}" title="Open the lantern again (f): the wick takes your flame. No time passes.">Let it catch</button>` : '';
     button = `${hold}${feed ? '<button data-lact="wait" title="Wait a turn beside the lamp (. or space)">Wait</button>' : ''}<span>Step away and it goes out.</span>`;
   } else if (s.depth === 0) {
     if (besideTile(lv, p.x, p.y, T.LAMP) && n) {

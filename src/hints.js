@@ -5,7 +5,8 @@
 // The rules:
 //   - each hint shows at most once per lifetime: chron.hints[id] (kept by the
 //     reducer below, from a { t: 'hint', id } event) or this run's s.hints.seen
-//   - at most one hint every HINT_GAP turns (s.hints.last)
+//   - at most one hint every HINT_GAP turns (s.hints.last); a hint with its own
+//     gap (gap: 0, say) waits only that long after the last one
 //   - hints are tried in list order, so the first one that matches wins
 // Run state (saved with the run): s.hints = { seen: { id: turn }, last: turn | null }.
 import { registerChronicleReducer } from './chronicle.js';
@@ -39,11 +40,12 @@ export function hintSeen(game, id, chron = game?.s?.chron) {
 export function pickHint(game, events = [], opts = {}) {
   if (!game?.s || !game.player || opts.off || game.s.over) return null;
   const st = hintState(game), gap = opts.gap ?? HINT_GAP;
-  if (st.last != null && game.s.turn - st.last < gap) return null;
+  const since = st.last == null ? Infinity : game.s.turn - st.last;
   const chron = opts.chron || game.s.chron;
   const evs = [...(events || []), { t: 'tick' }];
   for (const h of hintList(game)) {
     if (hintSeen(game, h.id, chron)) continue;
+    if (since < (typeof h.gap === 'number' ? Math.min(h.gap, gap) : gap)) continue;
     for (const e of evs) {
       let ok = false;
       try { ok = !!h.when(game, e); } catch { ok = false; }
