@@ -144,7 +144,7 @@ export const HINTS = [
   { id: 'grease', when: (g, e) => tick(e) && seesGrease(g) && seesMon(g, (m, d) => !!d.tallow),
     text: 'Tallow grease never dries and burns like oil. A goblin dying on or beside it may drop its torch in: kill them away from it, and away from you.' },
   { id: 'ward', when: (g, e) => tick(e) && g?.level?.kind === 'ward' && seesMon(g, (m) => !!m.hunting),
-    text: 'The ward’s streets are three wide and its doors hide what is behind them. Back into a doorway and only one thing at a time can reach you.' },
+    text: 'In the ward, stand just inside a shop door, not in the doorway: what hunts you must come through the door, so it usually reaches you one at a time.' },
   // The Wickworks (src/works.js): a line of bellows vents glowing in view (it
   // has a gap: the moment is two turns long), and a lamp kiln with oil in it.
   { id: 'bellows', gap: 1, when: (g, e) => tick(e) && !!g?.level?.works && seesCharged(g),

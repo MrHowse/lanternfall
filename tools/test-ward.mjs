@@ -228,9 +228,53 @@ test('the bot gets through ward levels (no stuck runs on depths 3-5)', () => {
   assert.equal(levels, 6);
 });
 
+// What the hint teaches, checked: three hunting goblins in the street. Standing
+// in the doorway, more than one reaches you; standing just inside, they have
+// to come through the door, so it is usually one (other ways into the
+// shop, or one slipping past, can still make two).
+test('the doorway lesson holds: just inside a shop door, usually no more than one foe at you; in the doorway, several', () => {
+  const run = (inside) => {
+    let trials = 0, multi = 0;
+    for (let k = 0; k < 40; k++) {
+      const g = new Game(reg);
+      g.newRun(`door-${k}`, 'wanderer');
+      g.enterLevel(4, { arrive: 'down' });
+      const lv = g.level, W = lv.w;
+      if (lv.kind !== 'ward') continue;
+      let door = null;
+      for (let i = 0; i < lv.tiles.length && !door; i++) {
+        if (lv.tiles[i] !== T.DOOR) continue;
+        const x = i % W, y = (i / W) | 0;
+        for (const dy of [-1, 1]) {
+          const street = [1, 2].every((r) => [-1, 0, 1].every((dx) => TILE[lv.tiles[(y + r * dy) * W + x + dx]]?.walk));
+          if (street && TILE[lv.tiles[(y - dy) * W + x]]?.walk) { door = { x, y, dy }; break; }
+        }
+      }
+      if (!door) continue;
+      g.s.monsters = []; g.s.wanderers = 1e9; lv.traps = [];
+      lv.tiles[door.y * W + door.x] = T.OPEN;
+      const p = g.player;
+      p.x = door.x; p.y = inside ? door.y - door.dy : door.y;
+      p.hp = p.maxHp = 999;
+      for (const dx of [-1, 0, 1]) { const m = g.spawn('goblin', door.x + dx, door.y + 3 * door.dy, { asleep: false }); if (m) m.hunting = true; }
+      g.lightDirty(); g.afterMove();
+      for (let t = 0; t < 10; t++) {
+        g.wait();
+        if (g.s.monsters.filter((m) => m.hp > 0 && Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y)) === 1).length > 1) { multi++; break; }
+      }
+      trials++;
+    }
+    return { trials, multi };
+  };
+  const inDoor = run(false), inside = run(true);
+  assert.ok(inDoor.trials >= 10 && inside.trials >= 10, JSON.stringify({ inDoor, inside }));
+  assert.ok(inDoor.multi / inDoor.trials > 0.7, `in the doorway several reach you (${inDoor.multi}/${inDoor.trials})`);
+  assert.ok(inside.multi / inside.trials < 0.3, `just inside, usually no more than one (${inside.multi}/${inside.trials})`);
+});
+
 test('teaching: the ward hint fires with a hunter in view on a ward level only; help and What’s new say it', () => {
   const hint = HINTS.find((h) => h.id === 'ward');
-  assert.ok(hint && /doorway/.test(hint.text));
+  assert.ok(hint && /just inside/.test(hint.text) && !/only one thing/.test(hint.text));
   const g = new Game(reg);
   let k = 0;
   do { g.newRun(`ward-hint-${k++}`, 'wanderer'); g.enterLevel(3, { arrive: 'down' }); } while (g.level.kind !== 'ward' && k < 20);
@@ -246,7 +290,7 @@ test('teaching: the ward hint fires with a hunter in view on a ward level only; 
   assert.equal(hint.when(g, { t: 'tick' }), false, 'not off the ward');
   g.level.kind = 'ward';
   const city = HELP_TABS.find((t) => t.id === 'city');
-  assert.ok(/Chandlers’ Ward, a <b>doorway<\/b>/.test(city.html({})));
+  assert.ok(/Chandlers’ Ward, fight just inside a shop’s <b>door<\/b>, not in it/.test(city.html({})));
   const line = WHATS_NEW.find((b) => b.id === 'districts');
   assert.ok(/Chandlers’ Ward/.test(line.text) && whatsNewLines().includes(line));
 });
