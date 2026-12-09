@@ -5,7 +5,7 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
-//                     [--landmarks] [--swim] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
+//                     [--landmarks] [--swim] [--no-flash] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
 //                     [--unlocks] [--campaign N] [--campaigns K]
 //
 // --tune changes a balance number for this run only (repeat it for more), e.g.
@@ -22,7 +22,8 @@
 // Behaviour flags (BEHAVIOUR_FLAGS): --landmarks lets the bot use landmarks
 // (Bot.useLandmarks, landmarkFight); --swim lets it swim the canals whenever that
 // is the shorter way (the default bot keeps dry while it carries a spare flask:
-// Bot.step, avoidWater). With one, the same seeds are played with the
+// Bot.step, avoidWater); --no-flash stops it flashing shy or shadow packs
+// (Bot.flashPack, which the default bot does). With one, the same seeds are played with the
 // default bot too and the report ends with the A/B line (abLine); --no-ab skips that.
 //
 // --chronicle starts every run from that Chronicle (tools/chronicle-fixtures.mjs).
@@ -61,6 +62,7 @@ import { idx } from '../src/mapgen.js';
 import { BARREL_BLAST } from '../src/data/landmarks.js';
 import { FIRE_CODE } from '../src/surfaces.js';
 import { ICE } from '../src/data/ice.js';
+import { FLASH } from '../src/data/lanternarts.js';
 import mods from '../mods/index.js';
 // What blockedBy() says when a known monster stands in the way (asleep or awake).
 const BLOCKED = / is asleep across your path\.| is in your way\./;
@@ -106,6 +108,9 @@ const avgDice = (d) => {
 // r0-merge: turns the bot waits for a hunter two steps away before it goes to it.
 export const WAIT_FOR_MAX = 8;
 const LAMP_HOLD_MAX = 8;
+// group 6: the bot flashes (src/lanternarts.js) only with more oil than this,
+// at FLASH_PACK or more shy or shadow things within FLASH_NEAR tiles.
+export const FLASH_BOT_OIL = 400, FLASH_PACK = 2, FLASH_NEAR = 3;
 const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'a_might', 'nimble', 'a_agility', 'a_grit', 'crit', 'lamp', 'a_wits', 'blood', 'alch', 'fury', 'quiet'];
 // Relic charms first: the bot plays with its lantern open, so the oil ones pay every turn.
 // Shopping: how many potions of healing to carry, gold kept back for them when
@@ -128,6 +133,8 @@ export class Bot {
     this.useLm = !!opts.landmarks;
     // swim (--swim): never keep out of the canals; the default bot keeps dry while it carries spare oil.
     this.swim = !!opts.swim;
+    // noFlash (--no-flash): never flash; the default bot flashes shy or shadow packs (flashPack).
+    this.noFlash = !!opts.noFlash;
     this.resting = false;
     this.notes = { trips: 0, recalls: 0, bought: 0, sold: 0, spent: 0, earned: 0, oilOut: 0, oilOutTurns: 0, mapsRead: 0, thrown: 0, quaffedUnknown: 0, readUnknown: 0, rests: 0, fled: 0, forcedExplore: 0, zapped: 0, banished: 0 };
     this.lastReason = '';
@@ -202,6 +209,23 @@ export class Bot {
     if (this.housekeeping()) return true;
     return this.explore();
   }
+
+  // --- group 6: lantern arts. Flash when FLASH_PACK or more shy or shadow
+  // things it can see stand within FLASH_NEAR tiles and in the flash's reach,
+  // none of them already fleeing, with more than FLASH_BOT_OIL oil and the wick
+  // ready. It never lances (Lance only lights and marks). ---
+  flashPack(threats) {
+    const g = this.g, p = g.player;
+    if (this.noFlash || !g.flash || p.oil <= FLASH_BOT_OIL || g.flashReadyIn() > 0 || g.artBlock('A flash', FLASH.oil)) return false;
+    const reach = g.flashTargets();
+    const pack = threats.filter((m) => cheb(m.x, m.y, p.x, p.y) <= FLASH_NEAR && g.flashBurns(g.mdef(m)) && !m.status.afraid && reach.includes(m));
+    if (pack.length < FLASH_PACK) return false;
+    if (!g.flash()) return false;
+    this.notes.flashed = (this.notes.flashed || 0) + 1;
+    this.log('flash', pack.length);
+    return true;
+  }
+  // --- end group 6 ---
 
   // --- w3-lamps: relight a dead lamp it has seen, with a flask to spare (more than 2) and nothing in sight; never rides the line ---
   lampChoice() {
@@ -468,6 +492,8 @@ export class Bot {
       const unks = p.inv.find((it) => g.idef(it).kind === 'scroll' && !g.isKnown(it));
       if (unks && adjacent.length) { this.notes.readUnknown++; return g.useItem(unks.id); }
     }
+
+    if (this.flashPack(threats)) return true; // group 6: lantern arts
 
     // Big fights: buffs and area attacks. The bell scatters a crowd.
     if ((totalDanger > 350 || adjacent.length >= 3) && hpFrac < 0.7 && this.ringBell()) return true;
@@ -1287,7 +1313,7 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
 // Given one, the sim plays the same seeds with the default bot as well and
 // prints the A/B line (--no-ab plays the flagged bot only). Later flags
 // (--ride) join this list.
-export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim'];
+export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash'];
 // The long-game budget (roadmap.md): a veteran may win at most this much more often.
 export const BUDGET_PTS = 2;
 export const BAND = [0.08, 0.12];
@@ -1434,7 +1460,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      landmarks: f('--landmarks'), swim: f('--swim'), unlocks: f('--unlocks'), chronicle: o('--chronicle', null),
+      landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), unlocks: f('--unlocks'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).
