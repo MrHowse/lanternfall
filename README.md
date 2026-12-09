@@ -242,8 +242,10 @@ instead: `wanderEvery`, `oilBurnMult`, and the Warden's health,
 `wardenBaseHp`, `wardenPerLamp` and `wardenMinHp` (the balance lever in
 `roadmap.md`). `--compare` says whether a change in win rate is more than chance.
 
-A run counts as a win, a death or stuck. A step where nothing happened (a
-level-up waiting in the middle of a step) no longer ends a run uncounted.
+A run counts as a win, a death, stuck or an error. A step where nothing
+happened (a level-up waiting in the middle of a step) no longer ends a run
+uncounted, and a run that uses up its step allowance before its turn limit is
+stuck (`step limit`). The balance guard fails if any run is none of these.
 
 **The balance guard** checks the standing rules in one go: the win rate over
 1000 runs with every calling must be inside 8-12% (it fails outside, or when
@@ -256,6 +258,9 @@ node tools/balance-guard.mjs                  # 1000 runs, 4 jobs: about 15-20 m
 node tools/balance-guard.mjs 200 --jobs 2     # a quicker, rougher look
 node tools/balance-guard.mjs --tune wardenBaseHp=280   # would this number pass?
 ```
+
+GitHub Actions runs the full guard every Monday and whenever you press *Run
+workflow* on the `balance guard` workflow (`.github/workflows/balance.yml`).
 
 **A/B lines.** A behaviour flag makes the bot do something the default bot
 does not. Given one, the sim plays the same seeds twice, default bot and
@@ -282,7 +287,10 @@ nights in: every Lore of Ruin entry and landmark found, 160 lamps lit, three
 wins (the Warden remembers three callings) and three deaths since (a line of
 the flame and gutterlights). `--band` plays the same seeds from an empty and
 from the veteran Chronicle and prints the A/B line and the budget: a veteran
-may win at most 2 points more often. `--unlocks` makes `--calling all` (and the
+may win at most 2 points more often. The budget only says OVER when the A/B
+line says the gap is more than chance; on a small run it says so and waits. The
+full report above the A/B line (deaths by cause and so on) is for the veteran
+half only, and says so. `--unlocks` makes `--calling all` (and the
 ancestry) pick only from what that Chronicle has unlocked, as the character
 screen does; from an empty Chronicle that is the Wanderer alone.
 

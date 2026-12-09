@@ -9,7 +9,8 @@
 //              rate, so the second rule only matters for a rate on the edge;
 //              when the interval pokes out of the band the guard says how sure
 //              it is, so a 100-run check is not read as proof.)
-//   stuck      any run that got stuck or threw an error.
+//   stuck      any run that got stuck or threw an error, or that is not
+//              counted as a win, a death or stuck.
 //   speed      tools/bench.mjs at depth 13: over 2 ms a player turn fails.
 //
 // It also reports how many runs had the lantern run dry at least once (oilOut).
@@ -44,8 +45,11 @@ export function judge(H, bench = null, band = BAND) {
   else if (!sure) line += ': inside the band (the interval reaches past it, so more runs would make this surer)';
   else line += ': inside the band';
   checks.push({ name: 'win rate', pass: inBand && !allOut, line });
-  const bad = (H.stuck || 0) + (H.errors || 0);
-  checks.push({ name: 'stuck', pass: bad === 0, line: `stuck runs ${H.stuck || 0}, errors ${H.errors || 0}` });
+  // Every run must be a win, a death, stuck or an error; anything else is a sim bug.
+  const counted = (H.wins || 0) + (H.deaths || 0) + (H.stuck || 0) + (H.errors || 0);
+  const uncounted = Math.max(H.uncounted || 0, H.runs - counted);
+  const bad = (H.stuck || 0) + (H.errors || 0) + uncounted;
+  checks.push({ name: 'stuck', pass: bad === 0, line: `stuck runs ${H.stuck || 0}, errors ${H.errors || 0}${uncounted ? `, uncounted ${uncounted} (neither win, death nor stuck)` : ''}` });
   if (bench) checks.push({ name: 'speed', pass: bench.turn <= BENCH_MAX_MS, line: `${bench.turn} ms a player turn at depth ${bench.depth} (budget ${BENCH_MAX_MS} ms)` });
   return { pass: checks.every((c) => c.pass), checks };
 }

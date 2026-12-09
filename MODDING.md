@@ -737,7 +737,7 @@ next one, and so on, in the order they were registered (the game's own packs in
 | `notice` | `range`, `monster` (always a real monster; the side panel shows the range before this filter) | a monster checks whether your light gives you away |
 | `oilBurn` | oil burned per turn | the lantern burns |
 | `wanderEvery` | turns between wandering monsters (on average) | each turn |
-| `wardenHp` | the Warden's starting health, `lampsLit` | the Warden wakes in its hall, before what it remembers adds to it. The sim's `--tune wardenBaseHp=...` works through this filter. |
+| `wardenHp` | the Warden's starting health, `lampsLit` | the Warden wakes in its hall, before what it remembers adds to it. The sim's `--tune wardenBaseHp=...` (and `wardenPerLamp`, `wardenMinHp`) works through this filter: it adds the difference between the tuned and the shipped numbers to whatever earlier filters gave, so a mod's own change still counts. |
 | `monsterAct` | `false`, `monster, { dd, seesPlayer, inLos }` | a monster's turn, after its own `act`. Return `true` if you used its turn. |
 | `playerDamage` | `n`, `target, kind, source` | the player is about to take damage |
 | `meleeDamage` | `n`, `attacker, defender, crit` | a melee hit has rolled its damage, before armour |

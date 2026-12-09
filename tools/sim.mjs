@@ -951,6 +951,9 @@ export function playRun(reg, seed, opts = {}) {
       else if (s.turn - progressTurn > stuckTurns) { stuck = { kind: 'no progress', reason: bot.lastReason }; break; }
       if (s.turn > maxTurns) { stuck = { kind: 'turn limit', reason: bot.lastReason }; break; }
     }
+    // The loop cap can come before the turn limit when the bot takes many
+    // no-turn steps (town, choices): that run is stuck too, never uncounted.
+    if (!g.s.over && !stuck) stuck = { kind: 'step limit', reason: bot.lastReason };
   } catch (e) {
     error = e;
   }
@@ -998,6 +1001,8 @@ export function headline(results) {
   return {
     runs: n, wins, winRate: n ? wins / n : 0, winLow: lo, winHigh: hi,
     deaths: deaths.length, stuck: results.filter((r) => r.stuck).length, errors: results.filter((r) => r.error).length,
+    // Runs that are none of win, death, stuck or error: should always be 0.
+    uncounted: results.filter((r) => !r.over && !r.stuck && !r.error).length,
     deepestQ1: quantile(deepest, 0.25), deepestMedian: quantile(deepest, 0.5), deepestQ3: quantile(deepest, 0.75),
     avgTurns: n ? Math.round(results.reduce((a, r) => a + r.turn, 0) / n) : 0,
     oilStarved: deaths.filter((r) => r.oilAtEnd <= 0).length,
@@ -1166,7 +1171,9 @@ export function budgetLine(ab) {
   const pc = (x) => `${(100 * x).toFixed(1)}%`;
   const inBand = (s) => s.rate >= BAND[0] && s.rate <= BAND[1];
   const d = 100 * ab.change;
-  return `Long-game budget: the veteran wins ${d >= 0 ? '+' : ''}${d.toFixed(1)} pts more than a new player (budget +${BUDGET_PTS}): ${d <= BUDGET_PTS ? 'within budget' : 'OVER budget'}`
+  // Like the balance guard, a change the sign test calls chance is not a verdict.
+  const verdict = d <= BUDGET_PTS ? 'within budget' : ab.beyondChance ? 'OVER budget' : 'over budget on these runs, but within chance, so not a verdict yet: more runs would settle it';
+  return `Long-game budget: the veteran wins ${d >= 0 ? '+' : ''}${d.toFixed(1)} pts more than a new player (budget +${BUDGET_PTS}): ${verdict}`
     + `. Empty ${pc(ab.a.rate)} ${inBand(ab.a) ? 'inside' : 'OUTSIDE'} the ${pc(BAND[0])}-${pc(BAND[1])} band; veteran ${pc(ab.b.rate)} ${inBand(ab.b) ? 'inside' : 'outside'} it.`;
 }
 // Campaign results (r.campaign, r.night) pooled into windows of `size` nights.
@@ -1299,6 +1306,7 @@ if (isMain) {
       console.log(JSON.stringify(out, null, 1));
     } else {
       if (campaign > 0) console.log(campaignReport(results, campaigns));
+      if (halves) console.log(`Report for the ${halves[1].name} runs only (the ${halves[0].name} runs are summed up in the A/B line below):`);
       console.log(report(results));
       if (abText) console.log(abText);
       if (budget) console.log(budget);

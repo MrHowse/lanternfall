@@ -113,7 +113,12 @@ function wardenTune(reg, k, v) {
   if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`Warden health wants a number, not ${JSON.stringify(v)}`);
   if (!reg.wardenTune) {
     const t = reg.wardenTune = {};
-    addFilter(reg, 'wardenHp', (g, hp, n) => Math.max(t.min ?? lamps.WARDEN_MIN_HP, (t.base ?? lamps.WARDEN_BASE_HP) - (t.per ?? lamps.WARDEN_PER_LAMP) * n));
+    // Adds the difference between the tuned and the shipped formula to the
+    // incoming value, so a mod's own 'wardenHp' filter still counts.
+    const hpOf = (base, per, min, n) => Math.max(min, base - per * n);
+    addFilter(reg, 'wardenHp', (g, hp, n) => hp
+      + hpOf(t.base ?? lamps.WARDEN_BASE_HP, t.per ?? lamps.WARDEN_PER_LAMP, t.min ?? lamps.WARDEN_MIN_HP, n)
+      - hpOf(lamps.WARDEN_BASE_HP, lamps.WARDEN_PER_LAMP, lamps.WARDEN_MIN_HP, n));
   }
   reg.wardenTune[k] = v;
 }

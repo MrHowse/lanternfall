@@ -7,13 +7,14 @@ What changed, newest first, written for players. Each entry ends with a short
 
 - **Nothing changes in play.** This one is for whoever keeps the game fair: the tests
   run on every push (GitHub Actions) and run side by side, a balance guard checks the
-  win rate, stuck runs and turn speed in one go (`tools/balance-guard.mjs`), the bot
-  can use landmarks (`--landmarks`, with an A/B line against the plain bot), and
-  `--band` checks what forty nights of progress are worth against a first night.
-  Runs that stopped mid-step used to go uncounted; now every run is a win, a death or
-  stuck. *For modders:* `--tune wardenBaseHp=280` (and `wardenPerLamp`,
-  `wardenMinHp`) tries the Warden's health without editing source; `--chronicle
-  file.json` starts runs from your own Chronicle.
+  win rate, stuck runs and turn speed in one go (`tools/balance-guard.mjs`, weekly on
+  GitHub Actions too), the bot can use landmarks (`--landmarks`, with an A/B line
+  against the plain bot), and `--band` checks what forty nights of progress are worth
+  against a first night. Runs that stopped mid-step used to go uncounted; now every run
+  is a win, a death, stuck or an error, and the guard fails if one is not. *For
+  modders:* `--tune wardenBaseHp=280` (and `wardenPerLamp`, `wardenMinHp`) tries the
+  Warden's health without editing source; `--chronicle file.json` starts runs from your
+  own Chronicle.
 
 ## Wave 3: relight the city, draw it in ASCII (December 2026)
 

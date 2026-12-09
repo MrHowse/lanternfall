@@ -44,6 +44,21 @@ test('a bot that only ever returns false is caught as stuck, not dropped', () =>
     assert.equal(r.stuck?.kind, 'no-op loop');
   } finally { Bot.prototype.step = step; }
 });
+test('a run that hits the loop cap before the turn limit is stuck (step limit), never uncounted', () => {
+  // 4 of every 5 steps do nothing: the no-op detector (200 in a row) never
+  // fires, and maxTurns * 4 steps run out before maxTurns turns do.
+  const reg = makeRegistry(true);
+  const step = Bot.prototype.step;
+  let k = 0;
+  Bot.prototype.step = function () { if (k++ % 5) return false; return step.call(this); };
+  try {
+    const r = playRun(reg, 'cap-1', { maxTurns: 400 });
+    if (!r.over) assert.equal(r.stuck?.kind, 'step limit');
+    const H = headline([r]);
+    assert.equal(H.uncounted, 0);
+    assert.equal(H.wins + H.deaths + H.stuck + H.errors, H.runs, 'every run is a win, a death, stuck or an error');
+  } finally { Bot.prototype.step = step; }
+});
 test('headline counts runs whose lantern ran dry at least once (oilOut)', () => {
   const base = { won: false, over: true, depth: 3, turn: 10, deathBy: 'rat', oilAtEnd: 5, summary: { deepest: 3 } };
   const H = headline([{ ...base, seed: 'a', oilOut: true }, { ...base, seed: 'b', oilOut: false }, { ...base, seed: 'c' }]);
@@ -80,6 +95,14 @@ test('untuned, the Warden keeps its health; tuned, it takes the new numbers', ()
   const w = hall(reg, 1);
   assert.equal(w.hp, w.maxHp);
 });
+test('a --tune of the Warden adds to a mod\'s own wardenHp filter instead of replacing it', () => {
+  const reg = makeRegistry(true);
+  ((reg.filters ||= {}).wardenHp ||= []).push((g, hp) => hp + 40); // a mod: +40
+  const shipped = Math.max(WARDEN_MIN_HP, WARDEN_BASE_HP - WARDEN_PER_LAMP * 2);
+  assert.equal(hall(reg, 2).maxHp, shipped + 40);
+  applyTune(`wardenBaseHp=${WARDEN_BASE_HP + 30}`, reg);
+  assert.equal(hall(reg, 2).maxHp, shipped + 40 + 30, 'the mod\'s +40 and the tune\'s +30 both count');
+});
 
 // ---------- the parallel test runner ----------
 test('test-all finds every test file once, test.mjs first, and filters by name', () => {
@@ -102,6 +125,10 @@ test('balance guard: the band rule, stuck runs and the speed budget', () => {
   assert.match(judge(H(10, 100)).checks[0].line, /more runs would make this surer/, '100 runs: in band but not sure');
   assert.equal(judge(H(90, 1000, { stuck: 1 })).pass, false, 'a stuck run fails');
   assert.equal(judge(H(90, 1000, { errors: 1 })).pass, false, 'an error fails');
+  const un = judge({ ...H(90, 1000), deaths: 909 });
+  assert.equal(un.pass, false, 'a run that is neither win, death nor stuck fails');
+  assert.match(un.checks[1].line, /uncounted 1/);
+  assert.equal(judge({ ...H(90, 1000), uncounted: 1 }).pass, false, 'so does headline\'s own uncounted count');
   assert.equal(judge(H(90, 1000), { depth: 13, turn: 1.4 }).pass, true);
   assert.equal(judge(H(90, 1000), { depth: 13, turn: 2.3 }).pass, false, 'over 2 ms a turn fails');
 });
@@ -133,7 +160,11 @@ test('A/B: same seeds are paired, and the line says which side won the seeds the
 });
 test('long-game budget line', () => {
   assert.match(budgetLine(abCompare(runsOf(Array.from({ length: 9 }, (_, i) => i), 100), runsOf(Array.from({ length: 10 }, (_, i) => i), 100))), /\+1\.0 pts .* within budget\. Empty 9\.0% inside/);
-  assert.match(budgetLine(abCompare(runsOf(Array.from({ length: 9 }, (_, i) => i), 100), runsOf(Array.from({ length: 14 }, (_, i) => i), 100))), /\+5\.0 pts .* OVER budget/);
+  assert.match(budgetLine(abCompare(runsOf(Array.from({ length: 90 }, (_, i) => i), 1000), runsOf(Array.from({ length: 140 }, (_, i) => i), 1000))), /\+5\.0 pts .* OVER budget/, '50 seeds to 0: more than chance');
+  // Same +5 pts on 4 runs a side is within chance: no hard verdict.
+  const small = budgetLine(abCompare(runsOf([], 4), runsOf([0], 4)));
+  assert.match(small, /within chance, so not a verdict/);
+  assert.doesNotMatch(small, /OVER budget/);
 });
 test('campaign windows pool every campaign by night', () => {
   const rs = [];
@@ -180,6 +211,15 @@ test('--unlocks: from an empty Chronicle --calling all plays the Wanderer only; 
 const stepUntil = (bot, done, n = 80) => { for (let i = 0; i < n && !done(); i++) bot.step(); return done(); };
 test('--landmarks: the default bot leaves landmarks alone; playRun sets ignoreLandmarks from the flag', () => {
   const reg = makeRegistry(true);
+  // playRun itself: catch the Game it makes and read the flag it set.
+  const newRun = Game.prototype.newRun;
+  const seen = [];
+  Game.prototype.newRun = function (...a) { seen.push(this); return newRun.apply(this, a); };
+  try {
+    playRun(reg, 'lm-flag', { maxTurns: 5 });
+    playRun(reg, 'lm-flag', { maxTurns: 5, landmarks: true });
+  } finally { Game.prototype.newRun = newRun; }
+  assert.deepEqual(seen.map((g) => g.ignoreLandmarks), [true, false], 'default bot ignores landmarks; --landmarks does not');
   assert.equal(new Bot(new Game(reg).newRun('x'), {}).useLm, false);
   const g = landmarkArena(reg, 'last_cask');
   const bot = new Bot(g, {});
