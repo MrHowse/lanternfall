@@ -80,6 +80,7 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `;` | The Chronicle: the Shaft, the Wall of Names and the Line of the Flame |
 | `q` | Knock on the lantern: the echo maps the walls and rings hollow on umbral ground (loud, one turn) |
 | `p` | Spill 60 lantern oil onto your tile and the one beside you (takes a turn); a thrown tinderstick or flask lights it |
+| `w` | Lightview on or off (no time passes): every tile in sight shaded by its light (0 dark, 1 lasting light, 2 lit), a dashed square for how far off you can be noticed, and the rules in words; hover a tile for why |
 | `m` | Sound on or off (volumes: *Sound and motion* on the title screen) |
 | `+` `-` | Zoom |
 | `?` `esc` | Help, menu |
@@ -121,7 +122,8 @@ you more and shows *you* to more; the side-panel gauge says how long your oil
 lasts at each setting. Set it down (`d`) as bait and watch from the dark while
 monsters go to look at it; strike one that hasn't spotted you for double
 damage. Doors, rubble, water and fighting make noise, and a `z`, `?` or `!`
-over each monster says whether it sleeps, searches or hunts.
+over each monster says whether it sleeps, searches or hunts. Press `w` for **Lightview** to see all of it on the map: the light on every
+tile, how far off you can be noticed, and why.
 
 **A city, not a stack of levels.** The fifteen depths are six districts, always
 in the same order: the Cellarways, the Chandlers' Ward, Bellwater, the

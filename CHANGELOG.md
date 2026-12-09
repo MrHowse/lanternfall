@@ -3,6 +3,22 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Light against dark (December 2026)
+
+- **Lightview (`w`).** Press `w` to see the light as the dark sees it: every
+  tile in sight shaded and numbered by its light (0 dark, 1 lasting light such
+  as moss or a relit lamp, 2 lit), a dashed square for how far off you can be
+  noticed (4, 8, 13 or 22 by the dial, 7 on moss at Wick or shuttered), found
+  umbral ground outlined, a relit lamp's shelter and, with the lantern set
+  down, how far it lures. A panel says each rule in words, and hovering a tile
+  says why it is lit and whether something there would notice you. It costs no
+  time and stays on until you press `w` again. A soft glassy click when it
+  turns on, a lower one when it turns off.
+  *For modders:* `src/lightview.js` has the pure functions (`lightview`,
+  `noticeRule`, `explainTile`, `lightviewRules`, `sourceAt`) and
+  `SOURCE_NAMES`, where a mod names its own light sources; see MODDING.md,
+  "Lightview".
+
 ## Finish the city's maps (December 2026)
 
 - **Small fixes from a review of the new maps.** Drawing a lamp kiln's oil

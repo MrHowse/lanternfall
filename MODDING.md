@@ -40,6 +40,7 @@ You can change the game in two ways:
 - [Testing your mod](#testing-your-mod)
 - [Filters and events](#filters-and-events)
 - [The lantern dial](#the-lantern-dial)
+- [Lightview](#lightview)
 - [Umbral architecture](#umbral-architecture)
 - [The knock](#the-knock)
 - [The Chronicle](#the-chronicle)
@@ -935,6 +936,51 @@ api.filter('lightSources', (game, list) => {
 Side panel blocks: a UI installer (see `src/ui-lantern.js`) can push
 `{ id, order, html(game) }` onto `UI.sideBlocks`; they are drawn in order under
 the health bar. The lantern gauge is order 0.
+
+## Lightview
+
+`w` turns Lightview on or off (no turn passes). Every tile in sight is washed by
+its light level and numbered when the tiles are big enough: **0** dark, **1**
+lasting light (moss, glowcaps, a relit lamp: `level.lit`), **2** lit by a source
+(`game.lightMap()`). Tiles you remember but cannot see are washed faintly from
+what you saw (`level.lit` only, never the live map). A dashed square round you is
+your notice ring, `game.stats().notice` (a shard's dark lowers it further): the
+square shape is honest, because noticing counts king moves (`dist()` in
+`src/fov.js`). With the lantern set down, a second square shows how far it lures
+(`DIAL[set.dial].notice`). Found umbral ground is outlined, solid where it holds
+you and crossed where light touches it; unfound ground is not shown. A relit
+lamp's shelter is a pale circle (`LAMP_RADIUS`). A panel over the map's corner
+says each rule in words, and the hover tooltip adds why a tile is lit and whether
+something standing there would notice you.
+
+Every number comes from the live tables (`DIAL`, `UNLIT_NOTICE`, `MOSS_NOTICE`,
+`SHROUD_WICK` in `src/lantern.js`, `LAMP_RADIUS`, `SHARD_NOTICE`, `BLIND_NOTICE`),
+so a mod or `--tune` that changes them changes the overlay too.
+
+The pure part is `src/lightview.js` (no DOM; it changes nothing and draws no
+random numbers):
+
+| Function | Returns |
+|---|---|
+| `lightview(game)` | `{ cells, memory, ring: { x, y, r, lines, hidden }, bait, lamp, umbral: [{ x, y, holds }] }` |
+| `noticeRule(game)` | `{ r, lines, hidden }`: your notice radius and each rule behind it, in words |
+| `lightviewRules(game)` | `[{ title, text }]`: the panel's rules |
+| `explainTile(game, x, y)` | the tooltip lines for one tile |
+| `sourceAt(game, x, y)` | the light source (`{ x, y, r, kind }`) that lights the tile, or null |
+
+A mod that adds a light source with a new `kind` (see the glow-worm jar above)
+can name it for the tooltip, or it reads "a light":
+
+```js
+import { SOURCE_NAMES } from '../src/lightview.js';
+SOURCE_NAMES.glowworm = 'your jar of glow-worms';
+```
+
+Drawing is `src/render-lightview.js` (`Renderer.prototype.drawLightview`, called
+from `frame()`); the key, panel, tooltip and the `lightview` sound are
+`src/ui-lightview.js`. The choice is kept in the settings (`meta.lightview`). The
+test bot never uses it: it reads the game directly, so the overlay cannot change
+the win rate.
 
 ## Umbral architecture
 
