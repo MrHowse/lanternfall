@@ -1,7 +1,7 @@
 // Export, import and Undo import, from the title screen (roadmap group 3).
 // One JSON file holds the run in progress, the settings and the Chronicle
-// (src/transfer.js reads and writes the format). Importing replaces everything
-// here, but only after a confirm that shows both sides, and only once what is
+// (src/transfer.js reads and writes the format). Importing replaces those
+// three here, but only after a confirm that shows both sides, and only once what is
 // here has been copied to lanternfall.backup, which Undo import puts back.
 // Everything goes through the one store (src/store.js). No network: the file
 // is downloaded from a Blob link and read from an <input type=file>.
@@ -18,10 +18,12 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const $ = (id) => document.getElementById(id);
 const parse = (t) => { try { return t ? JSON.parse(t) : null; } catch { return null; } };
 
-// Put raw texts back under their keys (null removes the key); removals first, so
-// they make room. Returns false if any write failed.
+// Put raw texts back under their keys (null removes the key). Every key in
+// `keys` is cleared first, so a larger text still stored under one of them
+// never stands in the way of a smaller one going back under another. Returns
+// false if any write failed.
 function writeKeys(keys) {
-  for (const [k, v] of Object.entries(keys)) if (v == null) store.del(k);
+  for (const k of Object.keys(keys)) store.del(k);
   let ok = true;
   for (const [k, v] of Object.entries(keys)) if (v != null && !store.setRaw(k, v)) ok = false;
   return ok;
@@ -49,12 +51,20 @@ export function installSavesUi(UI) {
   P.readImportText = function (text) {
     return readExport(text, { saveVersion: SAVE_VERSION, checkSave: (s) => new Game(this.reg, s) });
   };
-  // Replace everything here with `data` (from readImportText). Returns { ok, note }.
+  // Replace the Chronicle, settings and descent here with `data` (from
+  // readImportText). Returns { ok, note }. If it fails, what was here is put
+  // back, and so is the earlier Undo import copy (or none, if there was none).
   P.importData = function (data) {
     // The descent in progress is stored first, so the backup has the latest of it.
     if (this.game && !this.game.s.over) this.persist(SAVE_KEY, this.game.toJSON());
-    const backup = { format: EXPORT_FORMAT, version: EXPORT_VERSION, kind: 'backup', taken: Date.now(), keys: Object.fromEntries(REPLACED_KEYS.map((k) => [k, store.raw(k)])) };
-    if (!store.set(BACKUP_KEY, backup)) return { ok: false, note: 'The browser had no room to keep a copy of what is here, so nothing was changed.' };
+    const before = Object.fromEntries(REPLACED_KEYS.map((k) => [k, store.raw(k)]));
+    const backup = { format: EXPORT_FORMAT, version: EXPORT_VERSION, kind: 'backup', taken: Date.now(), keys: before };
+    const prevBackup = store.raw(BACKUP_KEY);
+    if (!store.set(BACKUP_KEY, backup)) {
+      return { ok: false, note: store.works()
+        ? 'The browser had no room to keep a copy of what is here, so nothing was changed.'
+        : 'This browser is not letting the page keep anything (a private or locked-down window?), so nothing was changed.' };
+    }
     const keys = {
       [META_KEY]: JSON.stringify(data.settings),
       [CHRONICLE_KEY]: JSON.stringify(data.chronicle),
@@ -63,20 +73,38 @@ export function installSavesUi(UI) {
     // A descent from another version follows the usual rule: set aside, not deleted.
     if (data.aside) keys[OLD_SAVE_KEY] = JSON.stringify(data.aside);
     if (!writeKeys(keys)) {
-      writeKeys(backup.keys);
+      // Clear everything the import wrote, then put back what was here.
+      if (!writeKeys(before)) {
+        // The copy just taken is the only full one now: keep it, and say so.
+        // What is in memory (the Chronicle, settings and any descent) is still
+        // what was here, and is stored again as play goes on.
+        return { ok: false, note: 'The browser would not hold the imported data, and then would not take back everything that was here either. A full copy of what was here is kept: free some browser storage, then press Undo import to put it all back.' };
+      }
+      // No import happened, so the Undo import copy is the one there was before.
+      if (prevBackup == null) store.del(BACKUP_KEY);
+      else if (!store.setRaw(BACKUP_KEY, prevBackup)) {
+        store.del(BACKUP_KEY);
+        return { ok: false, note: 'The browser would not hold the imported data, so what was here has been put back as it was. The copy an earlier import kept for Undo import would not fit back, so that import can no longer be undone.' };
+      }
       return { ok: false, note: 'The browser would not hold the imported data, so what was here has been put back as it was.' };
     }
     this.reloadFromStore();
-    if (data.aside) { this.oldSave = data.asideWhich; this.oldSaveKept = true; }
     const s = sideSummary(data.chronicle, data.save);
-    return { ok: true, note: `Imported: ${s.nights} ${s.nights === 1 ? 'night' : 'nights'} in the Chronicle${s.run ? ', and a descent to continue' : ''}. Undo import puts back what was here before.` };
+    const aside = data.aside ? ` The file’s descent was saved by ${data.asideWhich === 'newer' ? 'a newer' : 'an older'} version of Lanternfall and can’t be continued here, so it has been set aside in this browser, not deleted.` : '';
+    return { ok: true, note: `Imported: ${s.nights} ${s.nights === 1 ? 'night' : 'nights'} in the Chronicle${s.run ? ', and a descent to continue' : ''}.${aside} Undo import puts back what was here before.` };
   };
-  // Put back what the last import replaced. Returns { ok, note }.
+  // Put back what the last import replaced. Everything here now goes: what the
+  // import brought, and anything played since. Returns { ok, note }.
   P.undoImport = function () {
     const b = readBackup();
     if (!b) return { ok: false, note: 'There is no import to undo.' };
     const keys = Object.fromEntries(REPLACED_KEYS.map((k) => [k, typeof b.keys[k] === 'string' ? b.keys[k] : null]));
-    if (!writeKeys(keys)) return { ok: false, note: `The browser would not take it all back. The copy is still kept under ${BACKUP_KEY}; free some storage and try again.` };
+    if (!writeKeys(keys)) {
+      // Storage now holds some of each. Take it from storage, so nothing in
+      // memory writes over what did go back; the copy stays for another try.
+      this.reloadFromStore();
+      return { ok: false, note: `The browser would not take it all back. The copy is still kept under ${BACKUP_KEY}; free some storage and press Undo import again.` };
+    }
     store.del(BACKUP_KEY);
     this.reloadFromStore();
     return { ok: true, note: 'The import is undone: everything is as it was before it.' };
@@ -95,7 +123,14 @@ export function installSavesUi(UI) {
     }
     if (this.r) this.r.zoom = this.meta.zoom || 26;
     this.applyMotion?.(); this.applyFontSize?.();
-    if (typeof document !== 'undefined') this.soundLabel?.();
+    if (typeof document !== 'undefined') { this.soundLabel?.(); this.clearPanels(); }
+  };
+  // Empty the header, log and side panel, which showed the descent just dropped.
+  P.clearPanels = function () {
+    for (const id of ['where', 'vitals', 'statuses', 'sight', 'gear', 'pack', 'pack-count', 'log', 'sr-log']) { const el = $(id); if (el) el.textContent = ''; }
+    $('side-blocks')?.remove();
+    const mini = $('mini');
+    mini?.getContext?.('2d')?.clearRect(0, 0, mini.width, mini.height);
   };
 
   // ---------- the file ----------
@@ -109,7 +144,10 @@ export function installSavesUi(UI) {
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     const s = sideSummary(data.chronicle, data.save);
-    this.saveNote = { text: `Exported to ${name} (look in your downloads): the Chronicle (${s.nights} ${s.nights === 1 ? 'night' : 'nights'}), your settings${s.run ? ' and the descent in progress' : ''}. If no file appeared, this page may not be allowed to download.` };
+    // An unreadable stored Chronicle was copied aside at load; the fresh one is
+    // what went into the file, and the player should know.
+    const damaged = this.chronUnreadable ? ` The Chronicle stored here could not be read, so the file holds a fresh one; the damaged copy stays in this browser${this.chronUnreadable.key ? ` under ${this.chronUnreadable.key}` : ''} and is not in the file.` : '';
+    this.saveNote = { bad: !!damaged, text: `Exported to ${name} (look in your downloads): the Chronicle (${s.nights} ${s.nights === 1 ? 'night' : 'nights'}), your settings${s.run ? ' and the descent in progress' : ''}.${damaged} If no file appeared, this page may not be allowed to download.` };
     this.showTitle();
   };
   P.pickImport = function () {
@@ -151,13 +189,16 @@ export function installSavesUi(UI) {
     const b = readBackup();
     if (!b) { this.saveNote = { bad: true, text: 'There is no import to undo.' }; this.showTitle(); return; }
     const save = parse(b.keys[SAVE_KEY]);
+    const saveAside = !!(save && !save.over && save.v !== SAVE_VERSION); // goes back, but boot sets it aside
     this.confirmReplace({
       title: 'Undo the import?',
       here: this.sideHere(), hereLabel: 'Here now',
-      there: sideSummary(readChronicleText(b.keys[CHRONICLE_KEY]).chron, save && save.v === SAVE_VERSION ? save : null), thereLabel: 'Before the import',
+      there: sideSummary(readChronicleText(b.keys[CHRONICLE_KEY]).chron, save), thereLabel: 'Before the import',
+      thereAside: saveAside,
       notes: [
         b.taken ? `The copy was kept on ${new Date(b.taken).toLocaleString()}.` : '',
-        'Undoing puts back the Chronicle, settings and descent that were here before the import, and drops what the import brought (export it first if you want to keep it).',
+        saveAside ? 'The descent from before the import was saved by another version of Lanternfall, so it can’t be continued; it will be set aside in this browser, not deleted.' : '',
+        'Undoing puts back the Chronicle, settings and descent that were here before the import, and drops <b>everything here now</b>: what the import brought, and any nights, lore, legends and unlocks earned since, and the descent in progress. Export first if you want to keep any of it.',
       ],
       yes: 'Put back what was here',
       go: () => this.finishReplace(this.undoImport()),

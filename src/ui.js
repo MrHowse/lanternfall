@@ -593,6 +593,10 @@ export class UI {
   persist(key, value) {
     const ok = store.set(key, value);
     if (ok) { this.saveWarned = false; return true; }
+    this.warnSaveFailed();
+    return false;
+  }
+  warnSaveFailed() {
     if (storageWorks && !this.saveWarned) {
       this.saveWarned = true;
       const text = 'Your save would not fit. Free some browser storage, or you will lose progress.';
@@ -600,7 +604,6 @@ export class UI {
       this.banner(text);
       setTimeout(() => { if ($('banner').textContent === text && !this.targeting && !this.auto) this.banner(''); }, 6000);
     }
-    return false;
   }
 
   recordRun() {
@@ -1408,7 +1411,7 @@ export class UI {
       this.legendRecorded = g;
       const L = g.legend(), rec = this.chronicle().legends; // lifetime legends live in the Chronicle (schema v2)
       for (const [k, ids] of [['met', L.seen], ['slain', L.slain], ['relics', L.relics]]) for (const id of Object.keys(ids)) rec[k][id] = (rec[k][id] || 0) + 1;
-      this.storeChronicle();
+      if (!this.storeChronicle()) this.warnSaveFailed(); // as persist() does: say so, once
     }
   }
 

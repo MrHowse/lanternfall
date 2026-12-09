@@ -34,12 +34,17 @@ sets the tuning ignores most of what carries over between nights.
 
 **Moving to another computer, or keeping a copy.** Everything Lanternfall keeps
 lives in your own browser. On the title screen, **Export** downloads one file
-(`lanternfall-YYYY-MM-DD.json`) with your Chronicle (every night, lore, legend,
-unlock), your settings and the descent in progress, if there is one. **Import**
-takes such a file and, after a confirm that shows both sides (nights, wins, lore
-found and any descent in progress, here and in the file), replaces everything in
-this browser with it. What was here is kept first, and **Undo import** (on the
-title screen until you use it) puts it back. A file from an older version of the
+(`lanternfall-YYYY-MM-DD.json`) with your Chronicle (its night count, totals,
+lore, legends, unlocks and the records of your last 100 nights), your settings
+and the descent in progress, if there is one. (If the Chronicle stored here was
+damaged and copied aside, the file holds the fresh one, and the export note says
+so.) **Import** takes such a file and, after a confirm that shows both sides
+(nights, wins, lore found and any descent in progress, here and in the file),
+replaces the Chronicle, the settings and any descent in progress in this browser
+with the file's. What was here is kept first, and **Undo import** (on the title
+screen until you use it) puts it back. Undo puts back the state from just before
+the import, so it also drops anything played since the import: export first if
+you want to keep that. A file from an older version of the
 game is brought up to date; a descent in it saved by another version can't be
 continued, so it is set aside, not deleted. A file that isn't a Lanternfall
 export, or is damaged, is refused and nothing changes. Nothing is sent anywhere.

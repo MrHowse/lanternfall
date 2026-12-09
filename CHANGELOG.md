@@ -9,8 +9,9 @@ What changed, newest first, written for players. Each entry ends with a short
   Chronicle, your settings and the descent in progress, to keep or to take to
   another computer. **Import** reads such a file and shows both sides first
   (nights, wins, lore found, any descent in progress: here, and in the file);
-  only when you say so does it replace everything here. What was here is kept,
-  and **Undo import** puts it back. Files from older versions are brought up to
+  only when you say so does it replace the Chronicle, settings and descent here.
+  What was here is kept, and **Undo import** puts it back (dropping whatever was
+  played since the import, so export first if you want to keep that). Files from older versions are brought up to
   date; a descent saved by another version is set aside, not deleted. A file
   that isn't an export, or is damaged, changes nothing and says why.
 - **Your legends live in the Chronicle.** The uniques you have met and slain and

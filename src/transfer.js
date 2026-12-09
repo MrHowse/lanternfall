@@ -70,7 +70,8 @@ export function readExport(text, { saveVersion, checkSave = null } = {}) {
   const v = raw.version;
   if (!Number.isInteger(v) || v < 1) return bad('That export is damaged: it has no version.');
   if (v > EXPORT_VERSION) return bad('That export was made by a newer version of Lanternfall than this one, so this one cannot read it.');
-  if (!plain(raw.chronicle)) return bad('That export is damaged: its Chronicle is missing.');
+  if (raw.chronicle == null) return bad('That export is damaged: its Chronicle is missing.');
+  if (!plain(raw.chronicle)) return bad('That export is damaged: its Chronicle is not readable.');
   if (raw.settings != null && !plain(raw.settings)) return bad('That export is damaged: its settings are not readable.');
   if (raw.save != null && !plain(raw.save)) return bad('That export is damaged: its descent is not readable.');
   const cv = chronicleVersion(raw.chronicle);

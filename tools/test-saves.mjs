@@ -162,6 +162,9 @@ await test('legends: a finished run counts into the Chronicle, not the settings'
   L.seen.grubnak = 3; L.slain.grubnak = 3; L.relics['dawn-sliver'] = 2;
   g.s.over = true;
   ui.game = g;
+  // Loaded first, as boot does: a v2 Chronicle does not migrate again, so
+  // counts written to the settings would never reach it.
+  ui.chronicle();
   ui.legendHook();
   ui.legendHook(); // once a run
   const c = JSON.parse(mem.get(CHRONICLE_KEY));
@@ -173,7 +176,7 @@ await test('legends: a finished run counts into the Chronicle, not the settings'
 
 // ---------- export and import ----------
 const { EXPORT_FORMAT, EXPORT_VERSION, makeExport, readExport, sideSummary, settingsForExport, exportFileName } = await import('../src/transfer.js');
-const { REPLACED_KEYS, readBackup } = await import('../src/ui-saves.js');
+const { REPLACED_KEYS, readBackup, installSavesUi } = await import('../src/ui-saves.js');
 const { SAVE_VERSION } = await import('../src/game.js');
 const { Bot, botBuild } = await import('./sim.mjs');
 const { veteranChronicle } = await import('./chronicle-fixtures.mjs');
@@ -301,8 +304,107 @@ await test('import: a full browser changes nothing (no backup) or puts everythin
     fakeStorage.setItem = (k, v) => { if (k === CHRONICLE_KEY && JSON.parse(v).night === 9) throw new Error('QuotaExceededError'); return set(k, v); };
     const res2 = headlessUi().importData(r.data);
     assert.ok(!res2.ok && /put back/.test(res2.note));
-    for (const [k, v] of snap) assert.equal(mem.get(k), v, k);
+    assert.deepEqual(new Map(mem), snap, 'no backup is left behind, so no Undo import is offered');
+    assert.equal(readBackup(), null);
+    // An earlier import's undo copy survives a later failed import.
+    fakeStorage.setItem = set;
+    const earlier = JSON.stringify({ format: EXPORT_FORMAT, version: EXPORT_VERSION, kind: 'backup', taken: 1, keys: { [CHRONICLE_KEY]: '{"night":2}' } });
+    mem.set(BACKUP_KEY, earlier);
+    const snap2 = new Map(mem);
+    fakeStorage.setItem = (k, v) => { if (k === CHRONICLE_KEY && JSON.parse(v).night === 9) throw new Error('QuotaExceededError'); return set(k, v); };
+    assert.equal(headlessUi().importData(r.data).ok, false);
+    assert.deepEqual(new Map(mem), snap2, 'the earlier undo copy is as it was');
   } finally { fakeStorage.setItem = set; }
+});
+
+await test('import: storage that keeps nothing gets its own reason', () => {
+  mem.clear();
+  const r = headlessUi().readImportText(JSON.stringify(makeExport({ chronicle: emptyChronicle(), settings: {} })));
+  const was = globalThis.localStorage;
+  try {
+    globalThis.localStorage = { getItem: () => null, setItem: () => { throw new Error('SecurityError'); }, removeItem() {} };
+    const res = headlessUi().importData(r.data);
+    assert.ok(!res.ok);
+    assert.match(res.note, /not letting the page keep anything/);
+  } finally { globalThis.localStorage = was; }
+});
+
+// A localStorage with a size limit (in characters), as browsers have.
+function limitedStorage(limit) {
+  const m = new Map();
+  const used = () => [...m].reduce((n, [k, v]) => n + k.length + v.length, 0);
+  return {
+    m,
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem(k, v) { v = String(v); const old = m.has(k) ? k.length + m.get(k).length : 0; if (used() - old + k.length + v.length > limit) throw new Error('QuotaExceededError'); m.set(k, v); },
+    removeItem: (k) => m.delete(k),
+  };
+}
+
+await test('import: near the storage limit the rollback clears the import first, and says so if it still fails', () => {
+  const was = globalThis.localStorage;
+  try {
+    const g = playedRun('quota', 40);
+    const runText = JSON.stringify(g.toJSON());
+    const big = { ...emptyChronicle(), night: 7, lore: Object.fromEntries(Array.from({ length: Math.ceil(runText.length / 12) }, (_, i) => [`l${i}`, 1])) };
+    const fileText = JSON.stringify(makeExport({ chronicle: big, settings: {}, save: { ...g.toJSON(), v: SAVE_VERSION - 1 } }));
+    const fill = (L) => {
+      L.setItem(SAVE_KEY, runText);
+      L.setItem(CHRONICLE_KEY, JSON.stringify({ ...emptyChronicle(), night: 3 }));
+      L.setItem(META_KEY, '{}');
+    };
+    // Room for what is here, its backup, and a little: the import fails partway.
+    const probe = limitedStorage(Infinity); fill(probe);
+    const here = [...probe.m].reduce((n, [k, v]) => n + k.length + v.length, 0);
+    const copy = BACKUP_KEY.length + JSON.stringify({ format: EXPORT_FORMAT, version: EXPORT_VERSION, kind: 'backup', taken: Date.now(), keys: Object.fromEntries(REPLACED_KEYS.map((k) => [k, probe.getItem(k)])) }).length;
+    const limit = here + copy + 200;
+    const L = limitedStorage(limit); fill(L);
+    globalThis.localStorage = L;
+    const snap = new Map(L.m);
+    const ui = headlessUi();
+    const r = ui.readImportText(fileText);
+    assert.ok(r.ok, r.error);
+    const res = ui.importData(r.data);
+    assert.equal(res.ok, false);
+    assert.match(res.note, /put back as it was/);
+    assert.deepEqual(new Map(L.m), snap, 'the run save is back, and no backup is left');
+    // When even the rollback cannot fit, the player is told, and the copy is kept for Undo import.
+    const L2 = limitedStorage(limit); fill(L2);
+    globalThis.localStorage = L2;
+    const ui2 = headlessUi();
+    const set2 = L2.setItem.bind(L2);
+    let rollingBack = false;
+    L2.setItem = (k, v) => { if (k === CHRONICLE_KEY && JSON.parse(v).night === 7) rollingBack = true; else if (rollingBack && k === SAVE_KEY) throw new Error('QuotaExceededError'); return set2(k, v); };
+    const res2 = ui2.importData(r.data);
+    assert.equal(res2.ok, false);
+    assert.match(res2.note, /would not take back everything/);
+    assert.ok(readBackup(), 'the copy is kept');
+    L2.setItem = set2;
+    assert.ok(ui2.undoImport().ok);
+    for (const [k, v] of snap) assert.equal(L2.m.get(k), v, k);
+  } finally { globalThis.localStorage = was; }
+});
+
+await test('undo: a failed undo takes what is in storage, so memory never writes over what went back', () => {
+  mem.clear();
+  mem.set(CHRONICLE_KEY, JSON.stringify({ ...emptyChronicle(), night: 5 }));
+  mem.set(META_KEY, '{"zoom":22}');
+  const ui = headlessUi();
+  const r = ui.readImportText(JSON.stringify(makeExport({ chronicle: { ...emptyChronicle(), night: 9 }, settings: { zoom: 40 } })));
+  assert.ok(ui.importData(r.data).ok);
+  ui.chronicle();
+  const set = fakeStorage.setItem;
+  try {
+    fakeStorage.setItem = (k, v) => { if (k === CHRONICLE_KEY) throw new Error('QuotaExceededError'); return set(k, v); };
+    const res = ui.undoImport();
+    assert.equal(res.ok, false);
+    assert.match(res.note, /Undo import again/);
+  } finally { fakeStorage.setItem = set; }
+  assert.equal(ui.chron, null, 'the imported Chronicle is no longer in memory');
+  assert.equal(ui.meta.zoom, 22, 'settings come from storage, as they were put back');
+  assert.ok(readBackup(), 'the copy stays for another try');
+  assert.ok(ui.undoImport().ok);
+  assert.equal(JSON.parse(mem.get(CHRONICLE_KEY)).night, 5);
 });
 
 await test('import: malformed and foreign files are refused with a reason, and nothing is written', () => {
@@ -320,7 +422,8 @@ await test('import: malformed and foreign files are refused with a reason, and n
     [JSON.stringify({ ...good, version: 'one' }), /no version/],
     [JSON.stringify({ ...good, version: EXPORT_VERSION + 1 }), /newer version/],
     [JSON.stringify({ ...good, chronicle: null }), /Chronicle is missing/],
-    [JSON.stringify({ ...good, chronicle: [1] }), /Chronicle is missing/],
+    [JSON.stringify({ ...good, chronicle: [1] }), /Chronicle is not readable/],
+    [JSON.stringify({ ...good, chronicle: 'x' }), /Chronicle is not readable/],
     [JSON.stringify({ ...good, chronicle: { ...emptyChronicle(), v: CHRONICLE_VERSION + 1 } }), /newer version/],
     [JSON.stringify({ ...good, settings: 'loud' }), /settings/],
     [JSON.stringify({ ...good, save: [3] }), /descent/],
@@ -348,11 +451,12 @@ await test('import: an older file walks the Chronicle chain; an older descent is
   assert.deepEqual(r.data.chronicle.legends, LEGENDS, 'legends in an old file\'s settings come across too');
   assert.deepEqual(r.data.settings, { zoom: 30 }, 'settings keep only settings');
   for (const k of Object.keys(v1)) if (k !== 'v') assert.deepEqual(r.data.chronicle[k], v1[k], k);
-  assert.ok(ui.importData(r.data).ok);
+  const res = ui.importData(r.data);
+  assert.ok(res.ok);
   assert.deepEqual(JSON.parse(mem.get(OLD_SAVE_KEY)), oldSave, 'set aside under lanternfall.save.old');
   assert.equal(mem.get(SAVE_KEY), undefined, 'not offered to Continue');
-  assert.equal(ui.oldSave, 'older');
-  assert.ok(ui.oldSaveKept, 'the title says so');
+  assert.match(res.note, /file’s descent was saved by an older version.*set aside/, 'the import note says so');
+  assert.equal(ui.oldSave, null, 'not the this-browser upgrade note');
   assert.equal(JSON.parse(mem.get(CHRONICLE_KEY)).v, CHRONICLE_VERSION);
 });
 
@@ -374,6 +478,52 @@ await test('title screen: Export, Import and Undo import are buttons, the file c
   for (const id of ['t-export', 't-import', 't-undo']) assert.ok(src.includes(`'${id}'`), id);
   // The confirm's keys: Escape keeps what is here.
   assert.match(src, /e\.key === 'Escape'\) \{ e\.preventDefault\(\); back\(\); \}/);
+});
+
+await test('title screen: Import asks first; Undo import shows only while a copy is kept, and its confirm counts a descent that comes back', () => {
+  mem.clear();
+  mem.set(CHRONICLE_KEY, JSON.stringify({ ...emptyChronicle(), night: 5 }));
+  const ui = headlessUi();
+  let asked = null;
+  ui.confirmReplace = (o) => { asked = o; };
+  ui.showTitle = () => {};
+  const snap = new Map(mem);
+  ui.offerImport(JSON.stringify(makeExport({ chronicle: { ...emptyChronicle(), night: 9 }, settings: {} })));
+  assert.ok(asked, 'a confirm is shown');
+  assert.deepEqual([asked.here.nights, asked.there.nights], [5, 9], 'both sides');
+  assert.deepEqual(new Map(mem), snap, 'nothing changes until the player says yes');
+  asked.go();
+  assert.equal(JSON.parse(mem.get(CHRONICLE_KEY)).night, 9);
+  // Undo's confirm: a descent from another version in the copy is shown, set aside.
+  const b = readBackup();
+  b.keys[SAVE_KEY] = JSON.stringify({ v: SAVE_VERSION - 1, depth: 3, player: { name: 'Wren', level: 2 } });
+  store.set(BACKUP_KEY, b);
+  asked = null;
+  ui.offerUndo();
+  assert.equal(asked.there.run?.name, 'Wren');
+  assert.ok(asked.thereAside);
+  assert.match(asked.notes.join(' '), /everything here now/);
+  assert.deepEqual(new Map(mem), new Map([...mem]), 'still nothing changed');
+
+  // The buttons, with a small stand-in for the page.
+  const els = new Map();
+  const btns = { kids: [], appendChild(b) { this.kids.push(b); els.set(b.id, b); }, before() {} };
+  const was = globalThis.document;
+  globalThis.document = {
+    getElementById: (id) => els.get(id) || null,
+    querySelector: (q) => (q === '#sheet .btns' ? btns : null),
+    createElement: () => ({ setAttribute() {} }),
+  };
+  try {
+    class Title { showTitle() { btns.kids = []; for (const id of ['t-export', 't-import', 't-undo']) els.delete(id); els.set('t-new', {}); } }
+    installSavesUi(Title);
+    const t = new Title();
+    t.showTitle();
+    assert.deepEqual(btns.kids.map((k) => k.id), ['t-export', 't-import', 't-undo'], 'a copy is kept: Undo import is offered');
+    store.del(BACKUP_KEY);
+    t.showTitle();
+    assert.deepEqual(btns.kids.map((k) => k.id), ['t-export', 't-import'], 'no copy: no Undo import');
+  } finally { globalThis.document = was; }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
