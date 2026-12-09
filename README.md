@@ -369,6 +369,13 @@ cost a flask from the pack), and swims only when there is no dry way on. The A/B
 caution is worth; the bot totals count `swimTurns`, the bot's moves taken in a
 canal (both bots count them).
 
+Three flags take a group 6 feature away, so the A/B line says what it is
+worth to the bot: `--no-flash` (the bot never flashes; by default it flashes
+a close pack of shy or shadow things when it has over 400 oil), `--no-lens`
+(it never buys the verdant lens) and `--no-ink` (no night wells, so no
+Inkdark). Keep `--no-ink` within a point of the default: the Inkdark is meant
+to cost about what the slower wanderers give back.
+
 **The long-game budget.** `--chronicle empty|veteran|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty
 nights in: every Lore of Ruin entry you can find today (not the ones still to
