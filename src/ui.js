@@ -465,6 +465,9 @@ export class UI {
     // Oil, fire or smoke on this cell (src/surfaces.js), whatever else is here.
     const sl = vis && g.surfaceLook?.(c.x, c.y);
     if (sl) html += `<p class="k"><span class="g" style="color:${sl.colour}">${esc(sl.glyph)}</span> <b>${esc(sl.name[0].toUpperCase() + sl.name.slice(1))}.</b> ${esc(sl.desc)}${sl.turns && sl.kind !== 'oil' ? ` ${sl.kind === 'fire' ? 'It burns' : 'It clears in'} ${sl.turns} more turn${sl.turns === 1 ? '' : 's'}.` : ''}</p>`;
+    // Ice (src/ice.js): what is under it, and how long it will hold.
+    const il = vis && g.iceLook?.(c.x, c.y);
+    if (il) html += `<p class="k"><b>${il.thin ? 'Thin ice' : 'Frozen'} over ${esc(il.under)}.</b> ${il.turns <= 1 ? 'It gives way next turn.' : `It thaws in ${il.turns} turns.`}${il.canal ? (il.thin ? ' Anyone on it then goes into the water.' : ' Things that cannot swim can cross it until then.') : ''} Fire melts it at once.</p>`;
     html += this.tellTip?.(c) || ''; // a telegraphed blow here (src/ui-lore.js)
     tip.innerHTML = html;
     tip.hidden = false;

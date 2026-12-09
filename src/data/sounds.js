@@ -153,6 +153,11 @@ export const SOUNDS = {
     also: [{ type: 'tone', wave: 'sine', freq: 90, to: 50, dur: 0.18, gain: 0.04 }] },
   hook: { type: 'tone', wave: 'triangle', freq: 1320, to: 990, dur: 0.12, gain: 0.03, vary: 0.06,
     also: [{ type: 'noise', color: 'pink', filter: 'bandpass', freq: 700, to: 400, q: 1.5, dur: 0.3, delay: 0.06, gain: 0.04 }] },
+  // Ice (src/ice.js): water freezing with a glassy crackle; ice giving way with a crack and a slop.
+  freeze: { type: 'noise', color: 'white', filter: 'highpass', freq: 3200, to: 6000, dur: 0.6, attack: 0.02, gain: 0.04, stutter: 7, vary: 0.1,
+    also: [{ type: 'tone', wave: 'sine', freq: 1760, to: 2349, dur: 0.35, gain: 0.025, rev: 0.5 }] },
+  thaw: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 900, to: 300, q: 1.8, dur: 0.35, attack: 0.005, gain: 0.06, vary: 0.12,
+    also: [{ type: 'noise', color: 'brown', filter: 'lowpass', freq: 500, to: 200, dur: 0.4, delay: 0.1, gain: 0.04 }] },
   bump: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 260, to: 140, dur: 0.05, gain: 0.035, vary: 0.14 },
   // Something thrown or shot past you: a short swish of air.
   proj: { type: 'noise', color: 'white', filter: 'bandpass', freq: 2600, to: 900, q: 1.6, dur: 0.11, attack: 0.03, gain: 0.025, vary: 0.12 },
@@ -210,6 +215,8 @@ export const FX_SOUNDS = {
   spill: 'spill', conduct: 'conduct',
   // A foe shoved back (into a wall, another monster, a chasm), and the lamphook pulling one in (src/arts.js).
   shove: 'shove', hook: 'hook',
+  // Water freezing under a drake's breath, and the ice giving way again (src/ice.js).
+  freeze: 'freeze', thaw: 'thaw',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes

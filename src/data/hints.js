@@ -30,7 +30,7 @@ const cache = new WeakMap();
 export function facts(g) {
   const lv = g?.level, s = g?.s;
   if (!lv || !s || !g.player) return { tiles: new Set(), mons: [], items: [], umbral: false, at: () => false };
-  const key = `${s.turn}:${s.depth}:${g.player.x},${g.player.y}:${s.monsters?.length}:${g.player.dial}`;
+  const key = `${s.turn}:${s.depth}:${lv.version ?? 0}:${g.player.x},${g.player.y}:${s.monsters?.length}:${g.player.dial}`;
   const old = cache.get(g);
   if (old && old.key === key && old.lv === lv) return old.f;
   const vis = g.vis, tiles = new Set();
@@ -131,6 +131,8 @@ export const HINTS = [
     text: 'A landmark. Every district has a few. Hover over it to learn what it was.' },
   { id: 'canal', when: (g, e) => tick(e) && seesTile(g, T.CANAL),
     text: 'A canal. You can swim it, slowly, with the lantern held up and shuttered. Most hunters will not follow.' },
+  { id: 'ice', when: (g, e) => tick(e) && T.ICE != null && seesTile(g, T.ICE),
+    text: 'Ice: frost breath froze the water. Anything can walk on it, swimmer or not, until it thaws. Cracks mean soon; fire means now.' },
   { id: 'glass', when: (g, e) => tick(e) && seesTile(g, T.GLASS),
     text: 'Glass walls let sight and light through, but not you, and not arrows.' },
   { id: 'trap', when: (g, e) => e?.t === 'spot',

@@ -7,6 +7,7 @@
 // Only cells in sight are drawn: a surface you cannot see may have changed.
 import { idx } from './mapgen.js';
 import { SURFACES } from './data/surfaces.js';
+import { ICE } from './data/ice.js';
 
 const FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
 const OIL = SURFACES.oil.code, FIRE = SURFACES.fire.code, SMOKE = SURFACES.smoke.code;
@@ -65,6 +66,32 @@ export function installSurfacesRender(R) {
       }
     }
   };
+  // Ice (src/ice.js): the tile draws itself (T.ICE in src/tiles.js); in its last
+  // ICE.thin turns, cracks run across it, more of them the nearer it is to going.
+  P.drawIce = function (g, lv, X, Y, cs, now, view) {
+    const ice = lv.ice;
+    if (!ice || !g.vis) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.lineWidth = Math.max(1, cs * 0.06);
+    for (let y = view.y0; y <= view.y1; y++) for (let x = view.x0; x <= view.x1; x++) {
+      const i = idx(lv, x, y);
+      if (!ice[i] || !g.vis[i] || lv.iceT[i] > ICE.thin) continue;
+      const px = X(x), py = Y(y), left = lv.iceT[i];
+      const a = this.reduced ? 0.8 : 0.65 + 0.25 * Math.sin(now / 260 + x + y);
+      ctx.strokeStyle = `rgba(20,40,60,${a})`;
+      ctx.beginPath();
+      // One crack at ICE.thin turns left, up to three on the last turn.
+      for (let k = 0; k <= ICE.thin - left && k < 3; k++) {
+        const o = ((x * 7 + y * 13 + k * 5) % 10) / 10;
+        ctx.moveTo(px + cs * (0.1 + 0.2 * o), py + cs * (0.15 + 0.25 * k));
+        ctx.lineTo(px + cs * 0.5, py + cs * (0.45 + 0.1 * o));
+        ctx.lineTo(px + cs * (0.9 - 0.2 * o), py + cs * (0.85 - 0.25 * k));
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
   // 'ignite' (oil catching), 'smoke' (fire burning out), 'spill' (oil tipped from
   // the lantern) and 'conduct' (lightning running through water) effects.
   P.surfaceFx = function (e, now) {
@@ -79,6 +106,12 @@ export function installSurfacesRender(R) {
     } else if (e.t === 'conduct') {
       // Lightning running through water: a cold flicker on every wet cell it reached.
       for (const [x, y] of cells) this.flashes.push({ x, y, r: 0.7, colour: '#bfe6ff', t0: now, dur: 380 });
+    } else if (e.t === 'freeze') {
+      // Water freezing: a pale flash and a scatter of frost on every cell.
+      for (const [x, y] of cells) { this.flashes.push({ x, y, r: 0.7, colour: '#d8f2ff', t0: now, dur: 700 }); this.burst(x, y, '#e8f8ff', 4, now, 0.5); }
+    } else if (e.t === 'thaw') {
+      // Ice giving way: chips of ice and a splash (steam if fire melted it).
+      for (const [x, y] of cells) this.burst(x, y, e.melt ? '#d8d4cc' : '#9fd0e8', 5, now, 0.6);
     } else for (const [x, y] of cells) this.burst(x, y, '#9a948a', 4, now, 0.4);
   };
 }

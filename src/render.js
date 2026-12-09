@@ -192,7 +192,7 @@ export class Renderer {
         case 'callout': case 'tell': case 'tellHit': this.tellFx(e, now); break; // src/render-tells.js
         case 'boon': this.flashes.push({ x: e.x, y: e.y, r: 4, colour: '#ffe9a8', t0: now, dur: 1200 }); this.burst(e.x, e.y, '#ffb860', 24, now, 1.2); break;
         case 'ripple': case 'unweave': this.umbralFx(e, now); break; // w2-umbral
-        case 'ignite': case 'smoke': case 'spill': case 'conduct': this.surfaceFx(e, now); break; // group 4 (src/render-surfaces.js)
+        case 'ignite': case 'smoke': case 'spill': case 'conduct': case 'freeze': case 'thaw': this.surfaceFx(e, now); break; // group 4 (src/render-surfaces.js)
         // Weapon arts (src/arts.js): a shove kicks up grit, harder against a wall or a body; the hook glints.
         case 'shove': this.burst(e.x, e.y, e.kind === 'drop' ? '#aa8cff' : '#b9a58a', e.kind === 'knock' ? 6 : 12, now + delay, e.kind === 'knock' ? 0.6 : 1); if (e.kind === 'slam' || e.kind === 'collide') this.shake = Math.max(this.shake, 3); break;
         case 'hook': this.burst(e.x, e.y, '#e0b870', 8, now, 0.7); break;
@@ -317,6 +317,7 @@ export class Renderer {
     this.drawTells(g, X, Y, cs, now); // telegraphed blows: hatched cells (src/render-tells.js)
     this.drawLandmarks?.(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // w3-landmarks: props, brazier glow (src/render-landmarks.js)
     this.drawSurfaces?.(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // group 4: oil and burning ground (src/render-surfaces.js)
+    this.drawIce?.(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // group 4: cracks in thin ice (src/render-surfaces.js)
 
     // Items
     ctx.font = fontB;
@@ -770,8 +771,8 @@ export class Renderer {
       const i = idx(lv, x, y); if (!lv.seen[i]) continue;
       const t = lv.tiles[i];
       const town = { [T.PAVE]: g.vis[i] ? '#7a6448' : '#4a3d2e', [T.HOUSE]: '#6a4a36', [T.SHOP]: this.shopHere(g, lv, x, y)?.colour || '#ffb860', [T.LAMP]: '#ffe2a0', [T.LAMP_LIT]: '#ffd27a', [T.LAMP_DEAD]: '#5a6a7a', [T.UPSTAIRS]: '#a8f0d0' }[t];
-      c.fillStyle = town || (t === T.WALL || t === T.PILLAR ? '#4a4239' : t === T.SHELF ? '#5a4630' : t === T.ALTAR ? '#ffb860' : TRAP_FX[TRAP_KIND[t]] || (t === T.WATER ? '#24546a' : t === T.STAIRS ? '#ffe08a' : t === T.DOOR || t === T.OPEN ? '#a06a3a' : g.vis[i] ? (lv.lit[i] ? '#3f7a6c' : '#6d5f4c') : lv.lit[i] ? '#24443d' : '#2e2924'));
-      if (lv.warm && !town && t !== T.WALL && t !== T.WATER && t !== T.STAIRS && t !== T.PILLAR) c.fillStyle = '#5e4c38';
+      c.fillStyle = town || (t === T.WALL || t === T.PILLAR ? '#4a4239' : t === T.SHELF ? '#5a4630' : t === T.ALTAR ? '#ffb860' : TRAP_FX[TRAP_KIND[t]] || (t === T.WATER ? '#24546a' : t === T.ICE ? '#9fd0e8' : t === T.STAIRS ? '#ffe08a' : t === T.DOOR || t === T.OPEN ? '#a06a3a' : g.vis[i] ? (lv.lit[i] ? '#3f7a6c' : '#6d5f4c') : lv.lit[i] ? '#24443d' : '#2e2924'));
+      if (lv.warm && !town && t !== T.WALL && t !== T.WATER && t !== T.ICE && t !== T.STAIRS && t !== T.PILLAR) c.fillStyle = '#5e4c38';
       c.fillRect(x * s, y * s, s, s);
     }
     if (lv.stairs && lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)]) { c.fillStyle = '#ffe08a'; c.fillRect(lv.stairs.x * s - 1, lv.stairs.y * s - 1, s + 2, s + 2); }
