@@ -18,7 +18,7 @@
 //
 // Lamp kilns (T.KILN) in the hall's walls each hold one filling of oil: walk
 // into one, or press g beside it, and its trough fills your lantern by up to
-// WORKS.kilnOil. It becomes a drawn kiln (T.KILN_COLD), a tile change saved with
+// WORKS.kilnOil. Either way the draw takes a turn. It becomes a drawn kiln (T.KILN_COLD), a tile change saved with
 // the level like any other.
 import { T } from './tiles.js';
 import { idx, inside, tileAt } from './mapgen.js';
@@ -139,11 +139,17 @@ export const worksMethods = {
     if (t === T.KILN_COLD) { this.msg(WORKS_WORDS.kilnCold, 'dim'); return false; }
     return false;
   },
-  // The 'interact' filter: g beside a kiln with oil in it.
+  // The 'interact' filter: g beside a kiln with oil in it. The draw takes a
+  // turn (through act(), as walking into the kiln does); a refusal (lantern
+  // full, no lantern) says why and costs no time. True when handled.
   kilnInteract(done, x, y) {
     if (done) return done;
     const lv = this.level;
-    for (const [dx, dy] of N8) if (tileAt(lv, x + dx, y + dy) === T.KILN) return this.drawKiln(x + dx, y + dy);
+    for (const [dx, dy] of N8) {
+      if (tileAt(lv, x + dx, y + dy) !== T.KILN) continue;
+      this.act(() => this.drawKiln(x + dx, y + dy));
+      return true;
+    }
     return false;
   },
   // How much oil this kiln would give you now.

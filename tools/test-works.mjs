@@ -4,6 +4,7 @@
 // vents that blast on a beat you can read, lamp kilns that fill your lantern
 // once each, and catwalks over chasm. Run with: node tools/test-works.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Game, MAX_DEPTH } from '../src/game.js';
 import { generateLevel, distanceMap, idx } from '../src/mapgen.js';
 import { T, TILE, walkable } from '../src/tiles.js';
@@ -273,6 +274,67 @@ test('warned before stepping onto a vent about to blast; travel and auto-explore
   assert.equal(p2.x, f2.x, 'the blast has passed: on it goes');
 });
 
+test('pathTo goes round a vent due to blast next turn when there is another way, and through it when the blast is far off', () => {
+  let tried = 0;
+  for (let k = 0; k < 10 && tried < 3; k++) {
+    const { g, lv, run, x, y } = foundry(`path-${k}`, 5);
+    const p = g.player;
+    // Open a gap at one end of the line, so there is another way.
+    const gap = run.cells[0];
+    lv.tiles[idx(lv, gap[0], gap[1])] = T.FLOOR;
+    if (!g.walkableAt(x + 1, y) || !g.walkableAt(p.x, p.y)) continue;
+    const goal = (gx, gy) => gx === x + 1 && gy === y;
+    const grates = (path) => path.filter(([a, b]) => lv.tiles[idx(lv, a, b)] === T.GRATE).length;
+    setDue(g, run, 5);
+    const quiet = g.pathTo(goal);
+    assert.ok(quiet && quiet.length === 2 && grates(quiet) === 1, 'quiet: straight over the grate');
+    setDue(g, run, 1);
+    const due = g.pathTo(goal);
+    assert.ok(due, 'a way round');
+    assert.equal(grates(due), 0, 'due next turn: round by the gap, over no grate of the line');
+    assert.ok(due.length > 2);
+    tried++;
+  }
+  assert.ok(tried >= 2, `${tried} levels tried`);
+});
+
+test('chasms: no trap beside one, and the pathTo fallback never steps across one', () => {
+  // Traps: 300 foundry levels, none next to a chasm (stepping round it would be a jump).
+  let traps = 0, near = 0;
+  for (let s = 0; s < 300; s++) {
+    const depth = 9 + (s % 2);
+    const lv = generateLevel(new Rng(hashSeed(`trapchasm-${s}`)), depth, MAX_DEPTH, reg, districtAt(depth));
+    if (lv.kind !== 'works') continue;
+    for (const tr of lv.traps) {
+      traps++;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (lv.tiles[idx(lv, tr.x + dx, tr.y + dy)] === T.CHASM) near++;
+    }
+  }
+  assert.ok(traps > 100, `${traps} traps looked at`);
+  assert.equal(near, 0, 'no trap beside a chasm');
+  // The fallback: every catwalk blocked by a known trap, so the first search
+  // (which walks round traps) finds nothing; the second must still use a
+  // catwalk, not the chasm.
+  let fell = 0;
+  for (let k = 0; k < 20 && fell < 3; k++) {
+    const { g, lv } = foundry(`fallback-${k}`, 5);
+    const c = lv.works.chasms[0], p = g.player;
+    const row = [c.y0, c.y1].find((r) => !c.catwalks.includes(r));
+    if (row == null) continue;
+    p.x = c.x0 - 1; p.y = row;
+    if (!g.walkableAt(p.x, p.y) || !g.walkableAt(c.x1 + 1, row)) continue;
+    for (const r of c.catwalks) lv.tiles[idx(lv, c.x0, r)] = T.PLATE;
+    const goal = (gx, gy) => gx === c.x1 + 1 && gy === row;
+    if (g.findPath(goal, false, (t) => !!TILE[t].trap)) continue; // another way round: not the case under test
+    const path = g.pathTo(goal);
+    assert.ok(path, 'a path, over a trap');
+    assert.ok(!path.some(([a, b]) => lv.tiles[idx(lv, a, b)] === T.CHASM), 'never across the chasm');
+    assert.ok(path.some(([a, b]) => lv.tiles[idx(lv, a, b)] === T.PLATE), 'over the catwalk and its trap');
+    fell++;
+  }
+  assert.ok(fell >= 2, `${fell} fallbacks tried`);
+});
+
 test('monsters keep off a vent about to blast (but may stand where they are)', () => {
   const { g, run, x, y } = foundry('mon', 2);
   const m = foe(g, 'rat', x - 1, y - 1);
@@ -296,11 +358,15 @@ test('lamp kilns: walk into one (or g beside it) for its oil, once; a full lante
   assert.equal(g.s.turn, t0);
   assert.equal(g.s.log.at(-1).text, WORKS_WORDS.kilnFull);
   p.oil = 100;
+  g.fx.length = 0;
   assert.equal(g.move(0, ky - front), true, 'a turn');
-  assert.equal(p.oil, 100 + WORKS.kilnOil - (p.oil - 100 - WORKS.kilnOil) * 0 - (100 + WORKS.kilnOil - p.oil));
+  assert.equal(g.s.turn, t0 + 1, 'walking into it takes a turn');
+  assert.ok(p.oil <= 100 + WORKS.kilnOil, 'never more than kilnOil');
   assert.ok(p.oil > 100 + WORKS.kilnOil - 5, 'about kilnOil more (less a turn of burning)');
   assert.equal(lv.tiles[idx(lv, kx, ky)], T.KILN_COLD);
-  assert.ok(g.fx.some((f) => f.t === 'kilnOil') || true);
+  const fx = g.fx.find((f) => f.t === 'kilnOil');
+  assert.ok(fx, 'the kilnOil effect (and its sound)');
+  assert.deepEqual([fx.x, fx.y, fx.n], [kx, ky, WORKS.kilnOil]);
   const t1 = g.s.turn;
   assert.equal(g.move(0, ky - front), false, 'drawn: no turn');
   assert.equal(g.s.turn, t1);
@@ -308,10 +374,21 @@ test('lamp kilns: walk into one (or g beside it) for its oil, once; a full lante
   // g beside the next one.
   const [k2x, k2y] = lv.works.kilns[1];
   p.x = k2x + 1; p.y = k2y < lv.works.hall.y ? k2y + 1 : k2y - 1;
+  // g with a full lantern: refused, free.
+  p.oil = p.maxOil;
+  const t2 = g.s.turn;
+  assert.equal(g.pickup(), true, 'handled (it says why)');
+  assert.equal(g.s.turn, t2, 'a refusal costs no time');
+  assert.equal(g.s.log.at(-1).text, WORKS_WORDS.kilnFull);
+  assert.equal(lv.tiles[idx(lv, k2x, k2y)], T.KILN);
+  // g with room: the draw takes a turn, as walking into it does.
   p.oil = 200;
-  assert.equal(g.interact(), true);
+  const e0 = p.energy;
+  assert.equal(g.pickup(), true);
+  assert.equal(g.s.turn, t2 + 1, 'g at a kiln takes a turn');
+  assert.ok(p.energy <= e0, 'the turn was spent');
   assert.equal(lv.tiles[idx(lv, k2x, k2y)], T.KILN_COLD);
-  assert.equal(p.oil, 200 + WORKS.kilnOil);
+  assert.ok(p.oil < 200 + WORKS.kilnOil && p.oil > 200 + WORKS.kilnOil - 5, 'kilnOil, less a turn of burning');
 });
 
 test('save and load: the foundry, its drawn kilns and its beat come back the same', () => {
@@ -377,6 +454,9 @@ test('teaching: hints, help, What’s new, tooltip and a sound for every effect'
   assert.ok(/Wickworks is one long foundry hall/.test(WHATS_NEW.find((b) => b.id === 'districts').text));
   for (const t of ['bellows', 'bellowsDraw', 'kilnOil']) assert.ok(SOUNDS[FX_SOUNDS[t]], `${t} has a sound`);
   assert.ok(/Hover/.test(TILE[T.GRATE].desc) && /one filling/.test(TILE[T.KILN].desc));
+  // The vent tooltip (src/ui.js, DOM side) names its unit: 'the last 2 turns'.
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(/glows for the last \$\{WORKS\.warn\} turns before it does/.test(ui), 'the vent tooltip says turns');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -471,7 +471,7 @@ export class UI {
     if (il) html += `<p class="k"><b>${il.thin ? 'Thin ice' : 'Frozen'} over ${esc(il.under)}.</b> ${il.turns <= 1 ? 'It gives way next turn.' : `It thaws in ${il.turns} turns.`}${il.canal ? (il.thin ? ' Anyone on it then goes into the water.' : ' Things that cannot swim can cross it until then.') : ''} Fire melts it at once.</p>`;
     // A Wickworks bellows vent (src/works.js): its beat, and when it next blasts.
     const vl = vis && g.ventLook?.(c.x, c.y);
-    if (vl) html += `<p class="k"><b>${vl.due === 1 ? 'Blasts after your next move.' : `Blasts in ${vl.due} turns.`}</b> This line of vents blasts every ${vl.period} turns; it glows for the last ${WORKS.warn} before it does.</p>`;
+    if (vl) html += `<p class="k"><b>${vl.due === 1 ? 'Blasts after your next move.' : `Blasts in ${vl.due} turns.`}</b> This line of vents blasts every ${vl.period} turns; it glows for the last ${WORKS.warn} turns before it does.</p>`;
     html += this.tellTip?.(c) || ''; // a telegraphed blow here (src/ui-lore.js)
     tip.innerHTML = html;
     tip.hidden = false;
