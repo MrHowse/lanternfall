@@ -32,6 +32,18 @@ all time. The game is tuned so about one descent in ten wins (8-12%); if your la
 20 win more than 12%, it says so. That is a note, not a gate: the balance bot that
 sets the tuning ignores most of what carries over between nights.
 
+**Moving to another computer, or keeping a copy.** Everything Lanternfall keeps
+lives in your own browser. On the title screen, **Export** downloads one file
+(`lanternfall-YYYY-MM-DD.json`) with your Chronicle (every night, lore, legend,
+unlock), your settings and the descent in progress, if there is one. **Import**
+takes such a file and, after a confirm that shows both sides (nights, wins, lore
+found and any descent in progress, here and in the file), replaces everything in
+this browser with it. What was here is kept first, and **Undo import** (on the
+title screen until you use it) puts it back. A file from an older version of the
+game is brought up to date; a descent in it saved by another version can't be
+continued, so it is set aside, not deleted. A file that isn't a Lanternfall
+export, or is damaged, is refused and nothing changes. Nothing is sent anywhere.
+
 ## Play
 
 **Play online:** https://mrhowse.github.io/lanternfall/ (saves stay in your own browser).
@@ -206,6 +218,7 @@ in Node too (the tests and the bot use it there).
 | `src/render.js`, `src/atmos.js` | Canvas renderer: lighting, animation, effects; dust, flicker, shimmer and fog. |
 | `src/render-umbral.js`, `src/render-photic.js`, `src/render-tells.js`, `src/render-landmarks.js` | Render add-ons: umbral outlines, ripples and echo shapes; photic marks and glows; tell hatching, callouts and hitstop; landmark props and stained glass. |
 | `src/ui.js`, `src/main.js` | Input, panels, dialogs, saving. |
+| `src/store.js`, `src/transfer.js`, `src/ui-saves.js` | The one way to browser storage (every lasting key is listed there); the export file format; Export, Import and Undo import on the title screen. |
 | `src/ui-lantern.js`, `src/ui-districts.js`, `src/ui-chronicle.js` | The lantern gauge and side blocks; arrival cards; the Chronicle panel and the Night card. |
 | `src/ui-umbral.js`, `src/ui-waterglass.js`, `src/ui-lore.js` | Side blocks for umbral ground and swimming; the Lore of Ruin tab, its toast and tell tooltips. |
 | `src/ui-lamps.js`, `src/ui-landmarks.js` | The lamp side block, kindling and riding the line, lamp marks in the Shaft; landmark choices, side line and Shaft marks. |
@@ -298,7 +311,7 @@ blast. It never rings the Drowned Belfry, uses the well bucket, jumps at Saint
 Ivo's Steps or shoves barrels, and it never leaves a lamp it is kindling for a
 landmark. Without the flag the bot ignores landmarks, as before. A big gap between the two is a tuning signal: humans use them.
 
-**The long-game budget.** `--chronicle empty|veteran|file.json` starts every
+**The long-game budget.** `--chronicle empty|veteran|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty
 nights in: every Lore of Ruin entry you can find today (not the ones still to
 come) and every landmark found, 160 lamps lit, three

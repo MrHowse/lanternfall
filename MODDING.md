@@ -1022,13 +1022,14 @@ JSON in the backup and put it back under the main key.
 
 ```js
 {
-  v: 1, night: 13,
+  v: 2, night: 13,  // v: the schema version (CHRONICLE_VERSION); see "Versions and migrations" below
   totals: { runs, kills, deepest, wins, gold, potions, scrolls, turns },  // unlocks read these
   records: [ /* run summaries, newest first, at most 100 */ ],
   line: [ /* the Line of the Flame: death records, newest first, at most 12 */ ],
   gutters: [ /* gutterlights still burning, at most 6 */ ],
   lore: {}, codex: {}, wardenMemory: [], hints: {}, flags: {},
   mods: {},  // yours: keep anything here, under your mod's name
+  legends: { met: {}, slain: {}, relics: {} },  // uniques met and slain, relics found: { id: runs }
 }
 ```
 
@@ -1096,6 +1097,57 @@ Other things to know:
   if your Chronicle key makes a veteran stronger, this is where it shows. Add your
   key to the veteran there (fold an event through `advanceChronicle`, as it does)
   so the check sees it.
+
+### Versions and migrations
+
+The Chronicle carries its own schema version in `v` (`CHRONICLE_VERSION` in
+`src/chronicle.js`, now 2). The storage key keeps its `.v1` for good; only `v`
+inside changes. Every way a Chronicle comes in (storage, an imported file, the
+sim's `--chronicle file.json`) goes through `migrateChronicle(c, ctx)`, which runs
+the steps in `CHRONICLE_MIGRATIONS` one version at a time: `CHRONICLE_MIGRATIONS[1]`
+turns a version 1 Chronicle into version 2, and so on. Version 2 added `legends`,
+which older games kept in the settings (`meta.legends`): step 1 carries them over
+(from `ctx.legacyMeta`), and the settings' copy is dropped only once the upgraded
+Chronicle is stored. A Chronicle from a newer game keeps its version and every key
+in it. `tools/fixtures/chronicle-v1-veteran.json` is a frozen version 1 veteran;
+`tools/test-chronicle.mjs` checks it loads unchanged in meaning, and
+`--chronicle veteran-v1` plays from it.
+
+A new key for the game itself means: raise `CHRONICLE_VERSION`, add the step that
+fills the key in (and keeps everything else as it was), add the key to
+`emptyChronicle()`, and test it against the v1 fixture. A mod does not need a
+version of its own: anything under `chron.mods.yourMod` is kept as it is, so check
+for what is missing when you read it (`chron.mods.goblinTally?.kills ?? 0`).
+
+### Where lasting data lives, and what an export carries
+
+Everything the game keeps in the browser goes through one module,
+`src/store.js`, and every key is listed there in `LASTING_KEYS`
+(`tools/test-saves.mjs` fails if the source names any other `lanternfall.` key, or
+touches `localStorage` outside that module):
+
+| Key | What | In an export |
+| --- | --- | --- |
+| `lanternfall.save.v1` | the descent in progress | yes |
+| `lanternfall.meta.v1` | settings (sound, zoom, motion, text size, hints, pace, last character) | yes |
+| `lanternfall.chronicle.v1` | the Chronicle, `chron.mods` and `legends` included | yes |
+| `lanternfall.save.old` | a save from another version, set aside | no |
+| `lanternfall.chronicle.v1.unreadable` (`.2` to `.9`) | copies of an unreadable Chronicle | no |
+| `lanternfall.backup` | what the last import replaced, for *Undo import* | no |
+| `lanternfall.probe` | a moment's test that storage works, removed at once | no |
+
+*Export* on the title screen writes one JSON file (`format: 'lanternfall-export'`,
+`version: 1`, then `chronicle`, `settings` and `save`; `src/transfer.js`). So a
+mod's lasting data travels with the player **if it lives in `chron.mods`**: that
+is the place for it. A mod's code does not travel: the other browser needs the
+same mods in `mods/index.js`. Without them the Chronicle still imports (your
+`chron.mods` entry waits there, untouched), and the run in the file loads with
+that mod's monsters and items dropped, as when a mod is removed
+(`Game.dropUnknown`); a run that will not load at all is refused and nothing
+changes. A mod that writes its own `localStorage`
+keys is on its own: they are not in the export, not replaced by an import and not
+put back by *Undo import*. Don't; use `chron.mods`. A run's own state for your mod
+belongs in `game.s` (saved with the run, so it travels too).
 
 ## Flame memories
 

@@ -3,6 +3,29 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Saves you can carry (December 2026)
+
+- **Export and import.** The title screen has **Export**: one file with your
+  Chronicle, your settings and the descent in progress, to keep or to take to
+  another computer. **Import** reads such a file and shows both sides first
+  (nights, wins, lore found, any descent in progress: here, and in the file);
+  only when you say so does it replace everything here. What was here is kept,
+  and **Undo import** puts it back. Files from older versions are brought up to
+  date; a descent saved by another version is set aside, not deleted. A file
+  that isn't an export, or is damaged, changes nothing and says why.
+- **Your legends live in the Chronicle.** The uniques you have met and slain and
+  the relics you have found used to sit with the settings. They move into the
+  Chronicle the first time this version loads, counts and all, so they travel
+  with an export. Nothing is lost.
+- **The Chronicle has a version.** It now says which shape it is in and is
+  brought up to date one step at a time, so later updates can add to it without
+  risking what you have. A damaged Chronicle is still copied aside, as before.
+- *For modders:* `src/store.js` is the only way to browser storage and lists
+  every key (`LASTING_KEYS`); `CHRONICLE_VERSION`, `CHRONICLE_MIGRATIONS` and
+  `migrateChronicle` in `src/chronicle.js`; `chron.legends`. Keep lasting mod
+  data in `chron.mods`: it is exported with the Chronicle. Anything a mod writes
+  to storage itself is not. See MODDING.md, *The Chronicle*.
+
 ## Keeping the game's promises (December 2026)
 
 - **The Gloamcloak says what it does.** It hides you whenever your lantern is
