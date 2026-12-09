@@ -16,7 +16,7 @@
 //
 // Systems from later waves (ink, flash and lance) add their numbers here when
 // they arrive. Surfaces (group 4) are in: FIRE, SURFACES, SPILL, FLASK, TINDER and CONDUCT;
-// the weapon arts add SHOVE and HOOK.
+// the weapon arts add SHOVE and HOOK; ice adds ICE.
 import * as lantern from '../lantern.js';
 import * as game from '../game.js';
 import * as tells from './tells.js';
@@ -30,6 +30,7 @@ import * as bounties from '../bounties.js';
 import * as lamps from './lamps.js';
 import * as surfaces from './surfaces.js';
 import * as arts from './arts.js';
+import * as ice from './ice.js';
 import { WATER } from '../waterways.js';
 import { CELLARS } from '../gen/cellarways.js';
 import { BELLWATER } from '../gen/bellwater.js';
@@ -77,6 +78,11 @@ export const TUNING = {
   // art.chance in src/data/items.js. Try: --tune SHOVE.wall=1d4
   SHOVE: arts.SHOVE,
   HOOK: arts.HOOK,
+  // src/data/ice.js: water frozen by a drake's breath. chill (dice of cold for a
+  // swimmer caught in it), push (steps it can be forced out), thin (its last turns:
+  // cracks show, travel keeps off). How long it lasts is FREEZE_TURNS (fixed).
+  // Try: --tune ICE.push=1
+  ICE: ice.ICE,
 };
 
 // name: [value, where it lives, what it does]
@@ -95,6 +101,7 @@ export const FIXED = {
   TELL_COOLDOWN: [tells.TELL_COOLDOWN, 'src/data/tells.js', 'turns between one monster\'s tells'],
   STAGGER_FRAC: [tells.STAGGER_FRAC, 'src/data/tells.js', 'one hit of this share of max health staggers'],
   STAGGER_FRAC_BOSS: [tells.STAGGER_FRAC_BOSS, 'src/data/tells.js', 'the same for bosses'],
+  FREEZE_TURNS: [tells.FREEZE_TURNS, 'src/data/tells.js', 'turns water frozen by a drake\'s breath stays ice'],
   DRAKE_RANGED_KEEP: [tells.DRAKE_RANGED_KEEP, 'src/data/tells.js', 'how often the drake still uses its old breath'],
   MOTH_DMG_MULT: [photic.MOTH_DMG_MULT, 'src/data/photic.js', 'your blows on a circling moth'],
   SHY_PATIENCE: [photic.SHY_PATIENCE, 'src/data/photic.js', 'turns a shy thing waits at the edge of your light'],

@@ -11,6 +11,7 @@ import waterglass from './waterglass.js';
 import lamps from './lamps.js';
 import landmarks from './landmarks.js';
 import surfaces from './surfaces.js';
+import ice from './ice.js';
 import arts from './arts.js';
 
-export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts];
+export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice];

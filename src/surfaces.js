@@ -22,7 +22,7 @@
 import { T, TILE, walkable } from './tiles.js';
 import { idx, inside, LAYERS } from './mapgen.js';
 import { dist } from './fov.js';
-import { SURFACES, SURFACE_BY_CODE, REACTIONS, WET_TILES, BARE_TILES, FIRE, SPILL, FLASK, TINDER, CONDUCT } from './data/surfaces.js';
+import { SURFACES, SURFACE_BY_CODE, REACTIONS, WET_TILES, BARE_TILES, COLD_TILES, FIRE, SPILL, FLASK, TINDER, CONDUCT } from './data/surfaces.js';
 import { FIRE_SPLASH } from './landmarks.js';
 
 export const OIL = SURFACES.oil.code, FIRE_CODE = SURFACES.fire.code, SMOKE = SURFACES.smoke.code;
@@ -31,9 +31,10 @@ const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]
 // The two layers travel with the level when it is saved or kept.
 for (const k of ['surf', 'surfT']) if (!LAYERS.includes(k)) LAYERS.push(k);
 
-const wet = new Set(), bare = new Set();
+const wet = new Set(), bare = new Set(), cold = new Set();
 const tileSets = () => {
   if (!wet.size) for (const n of WET_TILES) if (T[n] != null) wet.add(T[n]);
+  if (!cold.size) for (const n of COLD_TILES) if (T[n] != null) cold.add(T[n]);
   if (!bare.size) for (const n of BARE_TILES) if (T[n] != null) bare.add(T[n]);
 };
 
@@ -53,7 +54,7 @@ export const surfaceMethods = {
     tileSets();
     const t = lv.tiles[idx(lv, x, y)];
     if (!TILE[t] || !walkable(t) || bare.has(t)) return false;
-    if (kind !== 'smoke' && wet.has(t)) return false;
+    if (kind !== 'smoke' && (wet.has(t) || cold.has(t))) return false;
     return true;
   },
   // How many cells of this kind the level holds now.

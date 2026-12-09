@@ -1788,9 +1788,10 @@ export class Game {
   // Known traps and unused altars are walked around when possible.
   pathTo(isGoal, maxLen = 400, ignoreMonsters = false) {
     const lv = this.level;
-    // Altars, known traps and burning ground (src/surfaces.js), when there is another way.
-    const sf = lv.surf;
-    const avoid = (t, j) => t === T.ALTAR || !!trapKind(t) || (sf != null && sf[j] === FIRE_SURF);
+    // Altars, known traps, burning ground (src/surfaces.js) and thin ice over a
+    // canal (src/ice.js), when there is another way.
+    const sf = lv.surf, ice = lv.ice;
+    const avoid = (t, j) => t === T.ALTAR || !!trapKind(t) || (sf != null && sf[j] === FIRE_SURF) || (ice != null && this.thinIce(j));
     const path = this.findPath(isGoal, ignoreMonsters, avoid);
     if (path || !lv.tiles.some(avoid)) return path;
     return this.findPath(isGoal, ignoreMonsters, null);
@@ -2060,3 +2061,6 @@ Object.assign(Game.prototype, surfaceMethods); installSurfaces(Game.prototype);
 // Weapon arts: the shove and the hook (src/arts.js).
 import { artMethods } from './arts.js';
 Object.assign(Game.prototype, artMethods);
+// Ice: water frozen by a drake's breath, and its thaw (src/ice.js).
+import { iceMethods, installIce } from './ice.js';
+Object.assign(Game.prototype, iceMethods); installIce(Game.prototype);

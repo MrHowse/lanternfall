@@ -40,6 +40,9 @@ export const REACTIONS = {
 // Tiles that take no oil and no fire: water puts flames out and carries oil off.
 // (Smoke still drifts over them.) Names from T in src/tiles.js.
 export const WET_TILES = ['WATER', 'CANAL'];
+// Tiles that take smoke but no oil and no fire, and carry no lightning: ice
+// (src/ice.js). A fire splash melts it instead.
+export const COLD_TILES = ['ICE'];
 // Tiles that take no surface at all (besides walls and anything you cannot walk on).
 export const BARE_TILES = ['DOOR', 'CHASM', 'UMBRAL_BRIDGE', 'UMBRAL_DOOR', 'UMBRAL_STAIR'];
 
