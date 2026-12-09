@@ -18,7 +18,7 @@
 //   start, verb   "The deep ogre <start>." when it begins; "The deep ogre <verb>." when it lands
 //   colour        the colour of the warning hatch on the floor
 //   effect        a built-in extra: 'rubble' (rubble in the cells is flattened), 'freeze'
-//                 (water in the cells freezes: emits 'freeze'), 'leap' (the monster jumps first),
+//                 (water in the cells freezes: emits 'freeze', see src/ice.js), 'leap' (the monster jumps first),
 //                 'guard' (armour and a counter until its next turn), 'cage' (bone pillars)
 //   minPhase      (optional) a boss only uses it from this phase on (m.phase, src/legends.js)
 //   cooldown      (optional) turns before the same monster starts another tell (default TELL_COOLDOWN)
@@ -35,7 +35,7 @@ export const GUARD_ARMOUR = 6;
 export const GUARD_COUNTER = '1d6';
 // The priest's bone cage: how long the pillars stand.
 export const CAGE_TURNS = 3;
-// The drake's breath: how long water it crosses stays frozen (read by whoever handles 'freeze').
+// The drake's breath: how long water it crosses stays frozen (the ice pack, src/ice.js, handles 'freeze').
 export const FREEZE_TURNS = 10;
 // Half the angle of a cone, in degrees. 35 makes a wedge you can step out of sideways.
 export const CONE_HALF_ANGLE = 35;

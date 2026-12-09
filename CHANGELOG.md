@@ -5,6 +5,25 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Living floors (December 2026)
 
+- **Frost breath freezes water.** When a gloom drake's breath crosses water
+  or a canal, that water turns to **ice** for 10 turns. Anything can walk on
+  it, including things that cannot swim. Anything swimming in a canal as it
+  freezes takes 1d6 cold and is forced out, you included. When the ice thaws,
+  you go into the canal if you are standing on it, and monsters that cannot
+  swim scramble ashore. Cracks show for its last 3 turns, and travel and
+  auto-explore keep off cracked ice over a canal. Fire melts ice at once (a
+  flask, a fireball or a tinderstick), ice takes no oil or fire, and lightning
+  does not run through it. You get a hint the first time you see ice, a new
+  Lore of Ruin entry, *Frozen water*, the hover tooltip shows how long ice will
+  hold, and freezing and thawing have their own sounds. The bot walks off ice
+  that is about to thaw and keeps off canal ice while it is keeping dry.
+- *For modders:* tile `T.ICE` (35); `game.freezeWater(cells, turns)`,
+  `game.iceAt(x, y)`, `game.iceUnder(x, y)`, `game.iceLook(x, y)` and
+  `game.thawCells(list)`; the `'freeze'` event now has a listener (the ice pack);
+  the numbers are `ICE` in `src/data/ice.js` (on `--tune`). The new level layers
+  `ice` and `iceT` are saved; saves stay at version 7, the version this release
+  already brings. New effects `freeze` and `thaw`. See MODDING.md, *Ice: frozen
+  water*.
 - **Weapon arts.** A **mace** (35% of the blows that land) and a **great
   hammer** (60%) knock the foe a step straight back. Behind it is where the fun
   is: a wall (or a door, a pillar, a barrel) hurts it for 2d4, another monster

@@ -56,6 +56,7 @@ You can change the game in two ways:
 - [Landmarks: draw a room in ASCII](#landmarks-draw-a-room-in-ascii)
 - [Surfaces: oil, fire and smoke](#surfaces-oil-fire-and-smoke)
 - [Weapon arts: shove and hook](#weapon-arts-shove-and-hook)
+- [Ice: frozen water](#ice-frozen-water)
 
 ## Lessons
 
@@ -800,7 +801,7 @@ New events (the older ones are in the Events table above):
 | `knock` | (you knocked on the lantern; see The knock) |
 | `fell` | `who, depth` (the player or a monster dropped through to `depth + 1`) |
 | `discover` | `id` (a Lore of Ruin entry was learnt for the first time ever) |
-| `freeze` | `cells, turns` (a cold blow landed on water or canal tiles; nothing uses it yet) |
+| `freeze` | `cells, turns` (a cold blow landed on water or canal tiles; the ice pack freezes them, see [Ice](#ice-frozen-water)) |
 | `lampLit` | `depth, lamp` (a city lamp caught; see City lamps) |
 | `firstLight` | `depth, lamp, monsters` (a city lamp's first light, just after `lampLit`; the monsters it caught, perhaps none) |
 | `lampLine` | `depth` (you rode the lamp line; 0 is home) |
@@ -1492,7 +1493,8 @@ title *Student of Ruin*. The count is the `lore` total for unlocks:
 built yet (six of the base list today: echoes, inkburn, flash, lance, the tide
 and parley; ignition, smoke, spilt oil and conduction went live with
 [surfaces](#surfaces-oil-fire-and-smoke), and slammed, collided, dropped and
-hooked with the [weapon arts](#weapon-arts-shove-and-hook)). The tab lists them by name under *Still to come*, they never
+hooked with the [weapon arts](#weapon-arts-shove-and-hook); the ice pack adds a
+whole new entry, frozen, with [ice](#ice-frozen-water)). The tab lists them by name under *Still to come*, they never
 count towards the total or a milestone, and `discover()` refuses them. `later`
 holds the words player text must not use until then: `tools/test-hints.mjs` and
 `tools/test-lore.mjs` build their banned-word lists from it. When the system
@@ -2171,3 +2173,89 @@ hints (`shove`, `hook`) come up the first time you wield such a weapon below.
 or a hammer shoves for it as for you. With a lamphook it hooks a monster two
 tiles off instead of waiting for it (`notes.hooked`). It does not try to fight
 with a wall or a chasm behind its foe.
+
+## Ice: frozen water
+
+The gloom drake's breath is a tell with `effect: 'freeze'` (`src/data/tells.js`).
+When it lands, `src/tells.js` emits `'freeze'(cells, turns)` with the water and
+canal cells it crossed and `FREEZE_TURNS` (10). The ice pack
+(`src/packs/ice.js`) answers with `game.freezeWater(cells, turns)` and ticks the
+ice on every `'turn'`. The engine is `src/ice.js`; the numbers are in
+`src/data/ice.js`.
+
+A frozen cell becomes tile `T.ICE` (35), which anything can walk on, swimmer or
+not. The level remembers what was under it in two layers saved with the level
+(`LAYERS` in `src/mapgen.js`): `lv.ice[i]` holds the tile under the ice
+(`T.WATER` or `T.CANAL`, 0 for none) and `lv.iceT[i]` holds the turns left. Like
+the surface layers, they are made on first use and dropped once the last ice is
+gone. `lv.iceTurn` lets a kept level thaw while you are away.
+
+| Name | Default | What it is |
+|---|---|---|
+| `FREEZE_TURNS` | `10` (in `src/data/tells.js`, fixed) | How long the breath's ice lasts. A mod that emits `'freeze'` itself passes its own `turns`. |
+| `ICE.chill` | `'1d6'` | Cold damage to anything swimming in a canal cell when it freezes. |
+| `ICE.push` | `2` | How far (in steps over walkable ground) the ice can force that swimmer out. With nothing free that near, it is left standing on the ice. |
+| `ICE.thin` | `3` | Its last turns: cracks show, and travel and auto-explore keep off thin ice over a canal when there is another way. |
+| `FREEZABLE` | `['WATER', 'CANAL']` | Tile names that freeze. |
+
+`ICE` is on `--tune` (`--tune ICE.push=1`).
+
+**What happens.**
+
+- Freezing: cells that are not in `FREEZABLE` are skipped, and ice already
+  there has its turns topped up. You see a `{ t: 'freeze', x, y, cells }` effect
+  (sound `freeze`) and a log line, but only for cells you can see. The first
+  time, you find the Lore entry `frozen` ("Frozen water"). Anything swimming in a
+  canal cell that froze, you included, takes `ICE.chill` cold and is forced out
+  (`game.iceForceOut(m)`, `game.iceExit(m)`). Standing in shallow water is not
+  swimming, so only the canal does this.
+- Thawing: each turn `game.tickIce()` counts down, and at 0
+  `game.thawCells(list, why)` puts the old tile back. You see
+  `{ t: 'thaw', x, y, cells, melt }` (sound `thaw`). If you stand on ice over a
+  canal when it goes, you go into the water. A monster that cannot swim
+  scrambles out to the nearest free cell if one is near.
+- Fire melts ice: a fire-coloured `splash` (an oil flask, a fireball, a barrel)
+  thaws the ice it reaches (`game.meltArea(x, y, r)`), and so does a tinderstick
+  landing on ice.
+- Ice takes smoke but no oil and no fire (`COLD_TILES` in
+  `src/data/surfaces.js`), and it carries no lightning: it is not in
+  `WET_TILES`.
+
+**Reading it.** `game.iceAt(x, y)` gives the turns left (0 for none).
+`game.iceUnder(x, y)` gives the tile underneath (0 for none).
+`game.thinIce(i)` says whether cell index `i` is thin ice over a canal.
+`game.iceLook(x, y)` gives `{ under, turns, thin, canal }`, which the tile tooltip
+uses.
+
+**A worked mod: a cold vent.** Any mod can freeze water. In this one, a gas
+vent you set off also freezes the water within two steps of it, for six turns:
+
+```js
+export default {
+  name: 'cold-vent',
+  setup(api) {
+    api.on('trap', (g, tr) => {
+      if (tr.kind !== 'gas') return;
+      const cells = [];
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) cells.push([tr.x + dx, tr.y + dy]);
+      g.freezeWater(cells, 6); // only the water among them freezes; the rest is skipped
+    });
+  },
+};
+```
+
+A mod can also emit the event itself, `g.emit('freeze', cells, turns)`, so that
+any other listener hears it too.
+
+**Teaching.** There is a once-only `ice` hint the first time you see ice, a
+sentence on the City help tab, the tells line in What's new, the tooltip line,
+and the Lore entry.
+
+**The bot** (`tools/sim.mjs`). When it stands on canal ice with two turns or
+fewer left, it walks to the nearest dry cell that is not ice (`leaveIce`,
+`notes.leftIce`). Its own pathing keeps off canal ice while it is keeping out of
+the water (`avoidWater`), keeps off thin ice always, and allows ice only when it
+is already standing on some. `notes.iceSteps` counts its steps on canal ice, and
+`notes.dunked` counts the times a thaw dropped it into the water anyway. Drakes
+live at depths 12-15 and the canals are at 6-8, so in ordinary runs the bot
+mostly meets frozen puddles of shallow water.
