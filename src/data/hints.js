@@ -93,6 +93,8 @@ export const HINTS = [
     text: 'A chasm. Walk into it twice and you drop to the next depth: the quick way down, not the gentle one.' },
   { id: 'dead-lamp', when: (g, e) => tick(e) && T.LAMP_DEAD != null && seesTile(g, T.LAMP_DEAD),
     text: 'A city lamp. Feed it oil and it lights this street for good.' },
+  { id: 'kindling', when: (g, e) => tick(e) && !!S(g).kindle && S(g).kindle.depth === S(g).depth,
+    text: 'The wick takes your flame: brighter catches sooner, and shuttered it holds. When it catches, whatever stands in its ring reels, so you might wait for company.', key: 'f' },
   { id: 'landmark', when: (g, e) => tick(e) && (g.level?.landmarks || []).some((l) => l && facts(g).at(l.x, l.y)),
     text: 'A landmark. Every district has a few. Hover over it to learn what it was.' },
   { id: 'canal', when: (g, e) => tick(e) && seesTile(g, T.CANAL),

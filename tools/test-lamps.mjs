@@ -16,7 +16,8 @@ import { Rng } from '../src/rng.js';
 import { edist } from '../src/fov.js';
 import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
 import { makeRegistry } from './sim.mjs';
-import { lampMarker } from '../src/ui-lamps.js';
+import { lampMarker, lampsHtml } from '../src/ui-lamps.js';
+import { HINTS } from '../src/data/hints.js';
 import * as L from '../src/data/lamps.js';
 import { WANDERER_HP, LAMPLIGHTER_DRAIN, SELLSWORD_ARMOUR } from '../src/data/warden-memory.js';
 
@@ -285,6 +286,37 @@ test('the heat survives a save and load mid-kindle', () => {
   g2.toggleShutter();
   g2.wait(); g2.wait();
   assert.ok(g2.level.lamp.lit);
+});
+
+test('the side block: heat, what the dial gives, Hold and Let it catch, who is in the ring', () => {
+  const g = kindling(7, 2, 'block-1');
+  g.s.monsters = [];
+  g.wait();
+  let h = lampsHtml(g);
+  assert.match(h, /2 of 6 heat/);
+  assert.match(h, /at Open feeds it 2 a turn: it catches in 2 turns/);
+  assert.match(h, /data-dial="0"[^>]*>Hold</);
+  assert.match(h, /data-lact="wait"/);
+  const m = spawnAt(g, 'rat', 2);
+  m.hp = m.maxHp = 99;
+  g.afterMove();
+  if (g.canSee(m)) assert.match(lampsHtml(g), /1 in the ring/);
+  g.setDial(0);
+  h = lampsHtml(g);
+  assert.match(h, /Shuttered: the wick holds its heat/);
+  assert.match(h, /data-dial="2"[^>]*>Let it catch</);
+  assert.ok(!/data-lact="wait"/.test(h), 'no Wait while shuttered: it would only wait');
+});
+
+test('the kindling hint shows while you kindle, and only then', () => {
+  const hint = HINTS.find((x) => x.id === 'kindling');
+  assert.ok(hint && hint.key === 'f');
+  const g = onDepth(4);
+  besideLamp(g);
+  assert.ok(!hint.when(g, { t: 'tick' }));
+  giveFlask(g); g.interact(); g.choose(0);
+  assert.ok(hint.when(g, { t: 'tick' }));
+  assert.ok(!hint.when(g, { t: 'move' }));
 });
 
 test('kindling rouses the street (once), and noise carries', () => {

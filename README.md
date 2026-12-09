@@ -135,8 +135,11 @@ shuttered, a lens that shines through doors. The Hollow Warden fights in phases.
 Lift the Dawnstone and the light comes back.
 
 **Relight the city.** Every depth from 2 to 14 has a dead city lamp `Ψ`.
-Kindle it with oil and hold the square for six loud turns, and it burns for
-good: a ring where no wanderer comes, a free ride home on the lamp line (and back
+Pour in oil and kindle it from your own lantern: the brighter the dial, the
+sooner it catches, and shuttered it holds its heat. The work is loud and the
+street comes to look, so pick your moment: when the lamp catches, its first light
+makes everything standing in its ring reel and sears it, and things of the dark
+worst of all. Then it burns for good: a ring where no wanderer comes, a free ride home on the lamp line (and back
 down from any lamp post in Emberwell, for a fare), and a thinner Warden. Light
 eight and it cannot drink its hall dark. And the Warden remembers the callings
 that beat it: the next delver meets something that has learnt.

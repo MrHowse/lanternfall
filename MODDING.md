@@ -752,6 +752,7 @@ New events (the older ones are in the Events table above):
 | `discover` | `id` (a Lore of Ruin entry was learnt for the first time ever) |
 | `freeze` | `cells, turns` (a cold blow landed on water or canal tiles; nothing uses it yet) |
 | `lampLit` | `depth, lamp` (a city lamp caught; see City lamps) |
+| `firstLight` | `depth, lamp, monsters` (a city lamp's first light, just after `lampLit`; the monsters it caught, perhaps none) |
 | `lampLine` | `depth` (you rode the lamp line; 0 is home) |
 
 A `walkable` filter runs for every tile of every path search, so give it a
@@ -1555,10 +1556,23 @@ Every depth from 2 to 14 has one **dead city lamp** (`T.LAMP_DEAD`, `Ψ`), place
 when you first arrive (src/lamps.js, `placeLamp`): in the room farthest from the
 stairs up, on floor with at least five open tiles round it, and never where it
 would cut the level in two. Press `g` beside it (or walk into it) to kindle it
-with 40 lantern oil or a flask. Kindling takes six turns beside the lamp; the
-first one rouses everything within 12 tiles, so the lamp's square becomes a short
-fight. Step away and the wick goes out, but the oil stays in, so coming back only
-costs the coaxing.
+with 40 lantern oil or a flask. Then the wick takes its flame from your lantern:
+each turn beside it adds heat by the dial (`KINDLE_FEED`: Shuttered 0, Wick 1,
+Open 2, Blaze 3; `KINDLE_HAND`, 1, when the lantern is set down, dry or missing),
+and at `KINDLE_HEAT` (6) it catches. Shuttered, it holds its heat for as long as
+you stay. The first turn of work rouses everything within 12 tiles. While it
+takes, the lamp is a light source of radius heat (kind `'kindling'`), so you can
+see what is coming. Step away and the wick goes out with its heat, but the oil
+stays in, so coming back only costs the coaxing.
+
+When it catches, its **first light** (`game.firstLight(lamp)`) hits every
+hostile monster in the ring that the lamp can see (`game.firstLightTargets(x,
+y)`; never townsfolk, the peaceful or a boss): `FIRST_LIGHT_DICE` (2d6) plus 1 a
+depth of `'light'` damage, doubled for things of the dark (`game.darkThing(def)`:
+`shadow`, `umbral`, or the `shy` and `eater` temperaments), and `FIRST_LIGHT_DAZE`
+(2) lost turns, reeling. The kill is yours. It emits **`firstLight`** `(depth,
+lamp, monsters)` (monsters may be empty) and pushes a `firstLight` fx (sound
+`firstLight`).
 
 A lit lamp (`T.LAMP_LIT`) is permanent:
 
@@ -1575,7 +1589,7 @@ A lit lamp (`T.LAMP_LIT`) is permanent:
   8 lit it can no longer drink the hall's light, and for every 4 a pool of light
   stays round each of the hall's pillars when it does.
 
-Run state: `s.lamps = { depth: true }`, `s.kindle` while you coax, `s.lampRide`
+Run state: `s.lamps = { depth: true }`, `s.kindle = { depth, x, y, heat }` while you coax, `s.lampRide`
 while you hold a lit lamp's post, and
 `level.lamp = { x, y, lit, paid, roused }`. Every number is a named constant in
 `src/data/lamps.js`.
@@ -1583,7 +1597,8 @@ while you hold a lit lamp's post, and
 Events and filters it uses: `levelStart` (placing, the hall, arriving by the
 line), `turn` and `moved` (coaxing, holding the post, stepping away), `enterTown` (the square
 hears of it), `'interact'`, `'lightSources'`. It emits **`lampLit`** `(depth,
-lamp)` when a lamp catches, **`lampLine`** `(depth)` when you ride the line
+lamp)` when a lamp catches, **`firstLight`** `(depth, lamp, monsters)` straight
+after, **`lampLine`** `(depth)` when you ride the line
 (0 is home), and a `{ t: 'lampLit', depth }` Chronicle event.
 
 A worked example: a mod that pays you for every lamp you light, and makes the

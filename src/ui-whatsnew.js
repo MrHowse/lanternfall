@@ -35,7 +35,7 @@ export const WHATS_NEW = [
   { id: 'districts', title: 'Six districts, always in the same order.', text: 'Cellars, chandleries, canals, forges, a glass cathedral, roots. Each has its own streets, monsters and noises, and every depth a name from your seed.' },
   { id: 'tells', title: 'Big blows are wound up in plain sight.', text: 'The floor about to be hit is hatched in the monster’s colour. Step out of it. Hit hard enough first and it staggers.', needs: () => has('tellHold') },
   { id: 'chronicle', title: 'The city remembers you.', text: 'Every descent is a night (<kbd>;</kbd>). Your flame is lit from the last delver to fall and remembers how they went, and their lantern burns on where they dropped it.' },
-  { id: 'lamps', title: 'Dead lamps can be lit again.', text: 'Spend your oil on the city’s old lamps. A lit one is somewhere to rest, and every one you light leaves the Warden a little weaker.', needs: () => T.LAMP_DEAD != null },
+  { id: 'lamps', title: 'Dead lamps can be lit again.', text: 'Spend your oil and your flame on the city’s old lamps, and pick the moment one catches: whatever stands in its ring reels. A lit one is somewhere to rest, and every one leaves the Warden a little weaker.', needs: () => T.LAMP_DEAD != null },
   { id: 'fire', title: 'Oil burns.', text: 'Spill it, light it, and stand well back. So does most of the Chandlers’ Ward.', needs: () => T.BARREL != null || has('spillOil') },
   { id: 'dawn', title: 'Carry it home.', text: 'Lift the Dawnstone and you can take the long way back, up the road you lit. Optional. Not short.', needs: hasDawnRoad },
   // Taken when one of the above isn't in this build.

@@ -3,6 +3,25 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Kindling, with a moment in it (December 2026)
+
+- **Your flame kindles the lamp.** A dead city lamp no longer wants six turns of
+  waiting. After the oil, the wick takes its flame from your lantern: 1 heat a
+  turn at Wick, 2 at Open, 3 at Blaze, and it catches at 6. Shuttered, it holds
+  its heat for as long as you stay beside it. The lamp glows wider as it takes,
+  and a dashed ring on the map shows how far its light will reach.
+- **First light.** The moment a lamp catches, everything hostile standing in its
+  ring that it can see takes 2d6 plus the depth (double for shades and other
+  things of the dark) and reels for two turns. The street still wakes when you
+  start, so the choice is yours: blaze it quickly and meet them after, or hold
+  the wick shuttered and open up when they are in the ring. A new Lore of Ruin
+  entry, a once-only hint, a sound and a side-panel block (Hold / Let it catch)
+  teach it. The sim bot holds at the last breath and opens up for company.
+- *For modders:* a `firstLight` event `(depth, lamp, monsters)`; `game.kindleFeed()`,
+  `game.firstLightTargets(x, y)`, `game.darkThing(def)`; the numbers are
+  `KINDLE_HEAT`, `KINDLE_FEED`, `KINDLE_HAND`, `KINDLE_GLOW` and `FIRST_LIGHT_*` in
+  `src/data/lamps.js` (`KINDLE_TURNS` is gone). `s.kindle` holds `heat`, not `left`.
+
 ## Wave 3: relight the city, draw it in ASCII (December 2026)
 
 - **City lamps.** Every depth from 2 to 14 has a dead city lamp `Ψ`. Kindle it with a
