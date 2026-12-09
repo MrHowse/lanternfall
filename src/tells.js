@@ -268,6 +268,9 @@ export const tellMethods = {
       const i = idx(lv, x, y);
       if (!CAGEABLE.has(lv.tiles[i]) || (x === p.x && y === p.y) || this.monsterAt(x, y)) continue;
       if (lv.stairs && lv.stairs.x === x && lv.stairs.y === y) continue;
+      // Nothing is buried: items, a set-down lantern and a gutterlight keep their cell.
+      const l = p.lantern;
+      if (this.itemsAt(x, y).length || (l && !l.carriedBy && l.x === x && l.y === y && (l.depth ?? s.depth) === s.depth) || this.gutterAt?.(x, y)) continue;
       cage.cells.push([i, lv.tiles[i]]);
       lv.tiles[i] = T.PILLAR;
     }

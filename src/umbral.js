@@ -380,6 +380,14 @@ export const umbralMethods = {
     }
   },
 
+  // Does an umbral arch or stair at (x, y) stop a thrown thing or a shot? It is rock
+  // while light touches it (as it is for your feet), and an arch you haven't found
+  // is just a wall to you, so a throw can't be used to feel for hidden caches.
+  umbralBlocksShot(x, y) {
+    const lv = this.level, t = tileAt(lv, x, y);
+    if (!TILE[t]?.umbral || TILE[t].see) return false;
+    return !this.hollowKnown(idx(lv, x, y)) || this.umbralLitAt(x, y, this.player);
+  },
   // Ordinary ground anyone can reach: not umbral, not a chasm, not inside an umbral room.
   umbralSolid(x, y) {
     const lv = this.level, t = tileAt(lv, x, y);

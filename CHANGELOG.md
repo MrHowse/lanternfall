@@ -26,8 +26,8 @@
   follow. The Glass Nave is a mirrored cathedral with walls of coloured glass you can see
   through but not cross, and that stop arrows too.
 - **Working together.** Every new find teaches its Lore entry; canal ripples splash while
-  the knock rings; telegraphed blows stop at glass and freeze canal water; falls are
-  counted in the Chronicle; `api.addLore` works in any pack or mod.
+  the knock rings; telegraphed blows stop at glass (a cold breath over water emits a
+  `freeze` event for mods; nothing freezes yet); falls are counted in the Chronicle; `api.addLore` works in any pack or mod.
 - **Balance.** The new systems together made the sim bot win one run in five, so: moths circle for
   4 turns and take a quarter more, shy things lose patience after 10 turns, blind hounds notice
   you from 5 tiles, grudges last 5 turns; tells are rarer but heavier (the ogre's smash 4d8) and

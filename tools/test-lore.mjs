@@ -29,7 +29,7 @@ test('the data: about two dozen entries, unique ids, one-sentence texts, hints, 
   assert.ok(LORE.length >= 24, `${LORE.length}`);
   const ids = new Set(LORE.map((e) => e.id));
   assert.equal(ids.size, LORE.length);
-  for (const id of ['ambush', 'staggered', 'grudge', 'echo', 'unweave', 'fell', 'distracted', 'shy-wait', 'magpie-lantern', 'ignition', 'conduction', 'slammed', 'collided', 'dropped', 'hooked', 'spill', 'smoke', 'lamp-lit', 'warden-starved', 'ink-burnt', 'flash', 'lance', 'tide', 'parley']) assert.ok(ids.has(id), id);
+  for (const id of ['ambush', 'staggered', 'grudge', 'knock', 'echo', 'unweave', 'fell', 'distracted', 'shy-wait', 'magpie-lantern', 'ignition', 'conduction', 'slammed', 'collided', 'dropped', 'hooked', 'spill', 'smoke', 'lamp-lit', 'warden-starved', 'ink-burnt', 'flash', 'lance', 'tide', 'parley']) assert.ok(ids.has(id), id);
   for (const e of LORE) {
     assert.ok(e.name && e.text && e.hint, e.id);
     assert.ok(!/!/.test(e.text + e.hint), `no exclamations: ${e.id}`);

@@ -32,8 +32,11 @@ function gaugeHtml(g) {
   const set = p.lantern, here = g.setLanternHere();
   const dial = set ? set.dial : st.dial;
   const dry = p.oil <= 0 || !!set?.out, town = g.s.depth === 0 && !set;
+  // Held up in a canal the 'oilBurn' filter makes every setting burn nothing; the
+  // estimate is about after you climb out, so it uses the plain rate there.
+  const swim = !set && !!g.inCanal?.();
   const est = (n) => {
-    const b = g.burnAt(n, st.oilSave);
+    const b = swim ? DIAL[n].burn * (1 - st.oilSave) : g.burnAt(n, st.oilSave);
     return b > 0 ? p.oil / b : Infinity;
   };
   const title = `How long your ${Math.ceil(p.oil)} oil lasts: ${[1, 2, 3].map((n) => `${DIAL[n].name} ~${fmtTurns(est(n))} turns`).join(', ')}. Shuttered burns nothing.`;
@@ -53,6 +56,7 @@ function gaugeHtml(g) {
     name = DIAL[dial].name;
     if (town) line = 'The street lamps do the work: no oil burns in town.';
     else if (dry) line = 'No oil. Find a flask, or buy one in town.';
+    else if (swim) line = `Held up in the water, it burns nothing. ~${fmtTurns(est(p.dialLit || 2))} turns at ${DIAL[p.dialLit || 2].name} once you climb out.`;
     else if (dial === 0) line = `Burns nothing. ~${fmtTurns(est(p.dialLit || 2))} turns at ${DIAL[p.dialLit || 2].name}.`;
     else line = `~${fmtTurns(est(dial))} turns at ${DIAL[dial].name}.`;
   }

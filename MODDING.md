@@ -908,7 +908,11 @@ large, huge), not as themselves, and sleepers wake half the time. It makes noise
 radius 7 and noise 5.
 
 The ripple fx is `{ t: 'ripple', x, y, cells, r, quiet }`; the event is
-`'knock'` (`(game, x, y, r)`). The knock needs a lantern in
+`'knock'` (`(game, x, y, r)`), and the first knock ever teaches the Lore entry
+`knock` (the id `echo` is kept for the echoes of the dead). Thrown things and
+shots stop at an umbral arch or stair you haven't found, or that light touches
+(`game.umbralBlocksShot(x, y)`): to them it is rock, as it is to your feet.
+The knock needs a lantern in
 your hand: with it set down or lost, or in Emberwell, it does nothing and costs
 no turn. The numbers live at the top of
 `src/data/umbral.js`.
@@ -1299,7 +1303,9 @@ another entry. The base list is `LORE` in `src/data/lore.js`. Any code finds one
 with `game.discover(id)`: the first time ever, it records a `{ t: 'lore', id,
 name }` Chronicle event, pops `NEW: <name>` over you, logs `You have learnt
 something: <name>.`, shows a toast, and emits `'discover'(id)`. It returns true
-only that first time, so call it as often as you like. Systems that may not be
+only that first time, so call it as often as you like. On the Night card all
+of a descent's finds share one line (`foldNightLines` in `src/lore.js`), after
+the lines about your death and your lantern. Systems that may not be
 loaded call it defensively: `game.discover?.('ignition')`.
 
 `api.addLore(entry)` works in any pack or mod. Underneath it is the `'lore'`

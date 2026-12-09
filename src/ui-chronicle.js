@@ -8,6 +8,7 @@ import { CHRONICLE_KEY, normaliseChronicle, advanceChronicle, chronicleFromMeta 
 import { memoryFor, memoriesFor, aName } from './data/memories.js';
 import { GUTTER_NIGHTS } from './flame.js';
 import { MAX_DEPTH } from './game.js';
+import { foldNightLines } from './lore.js';
 import { TOWN_NAME } from './data/shops.js';
 import { idx, inside } from './mapgen.js';
 
@@ -187,7 +188,7 @@ export function installChronicleUi(UI) {
   // ---------- the Night card ----------
   P.showNightCard = function showNightCard(then) {
     const c = this.chronicle();
-    const lines = (this.nightChanges || []).slice(0, NIGHT_LINES);
+    const lines = foldNightLines(this.nightChanges || []).slice(0, NIGHT_LINES);
     if (!lines.length) lines.push('The chapel bell counts another night. Nobody below is listening.');
     let done = false;
     const go = () => { if (done) return; done = true; then(); };

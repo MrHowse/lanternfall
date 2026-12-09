@@ -50,7 +50,7 @@ export const archeryMethods = {
     if (!range || (tx === p.x && ty === p.y)) return pts;
     for (const [x, y] of line(p.x, p.y, tx, ty)) {
       const t = tileAt(this.level, x, y);
-      if (dist(x, y, p.x, p.y) > range || !walkable(t) || t === T.DOOR) break;
+      if (dist(x, y, p.x, p.y) > range || !walkable(t) || t === T.DOOR || this.umbralBlocksShot?.(x, y)) break;
       pts.push([x, y]);
       if (this.monsterAt(x, y)) break;
     }

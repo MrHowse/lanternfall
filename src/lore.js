@@ -47,8 +47,25 @@ registerChronicleReducer('lore', (c, e) => {
   if (!e.id || c.lore[e.id] != null) return null;
   c.lore[e.id] = c.night;
   const name = e.name || LORE.find((x) => x.id === e.id)?.name || e.id;
-  return `Written into the Lore of Ruin: ${name}.`;
+  return `${LORE_LINE}${name}.`;
 });
+
+// The Night card has room for a few lines only. Lore finds come one line each
+// from the reducer above; fold them into one line, put after the rest, so a
+// death or a gutterlight line is never pushed off the card by them.
+// "Written into the Lore of Ruin: Echoes, Distracted and 3 more."
+export const LORE_LINE = 'Written into the Lore of Ruin: ';
+export function foldNightLines(lines = []) {
+  const names = [], rest = [];
+  for (const l of lines) {
+    if (typeof l === 'string' && l.startsWith(LORE_LINE)) names.push(l.slice(LORE_LINE.length).replace(/\.$/, ''));
+    else rest.push(l);
+  }
+  if (!names.length) return rest;
+  const list = names.length <= 3 ? names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+    : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
+  return [...rest, `${LORE_LINE}${list}.`];
+}
 
 // Lifetime totals with the lore count added, for unlock checks ({ stat: 'lore', n }).
 export function withLoreTotal(totals, chron) {

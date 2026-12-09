@@ -810,6 +810,7 @@ export class Game {
   addStatus(a, k, turns) {
     if (a === this.player && k === 'poison' && this.stats().poisonImmune) return false;
     if (a === this.player) turns = this.statusTurns(k, turns);
+    else if (k === 'burning') turns += this.player?.bonus?.fireTurns || 0; // the Sapper's Kindler
     a.status[k] = Math.max(a.status[k] || 0, turns);
     if (a === this.player) this.interrupt = 'status';
     return true;
@@ -1355,7 +1356,7 @@ export class Game {
   throwPath(tx, ty) {
     const p = this.player, pts = [];
     for (const [x, y] of line(p.x, p.y, tx, ty)) {
-      if (dist(x, y, p.x, p.y) > this.throwRange() || !walkable(tileAt(this.level, x, y)) || tileAt(this.level, x, y) === T.DOOR) break;
+      if (dist(x, y, p.x, p.y) > this.throwRange() || !walkable(tileAt(this.level, x, y)) || tileAt(this.level, x, y) === T.DOOR || this.umbralBlocksShot?.(x, y)) break;
       pts.push([x, y]);
       if (this.monsterAt(x, y)) break;
     }

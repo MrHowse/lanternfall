@@ -108,7 +108,7 @@ export const echoMethods = {
       this.noise(p.x, p.y, reach.noise, 'knock');
       if (this.fx[k]?.t === 'noise') this.fx.splice(k, 1);
       this.emit('knock', p.x, p.y, reach.r);
-      this.discover?.('echo');
+      this.discover?.('knock'); // ('echo' is kept for the echoes of the dead, a later wave)
       return true;
     });
   },
