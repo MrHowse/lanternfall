@@ -196,5 +196,46 @@ test('a far-off monster that is fleeing does not stop auto-explore; a hunting on
   assert.equal(g.restStep(), r);
 });
 
+// boot() with a save from another version: the save moves to OLD_SAVE_KEY, as
+// it was, replacing any older copy; a broken save of this version is cleared.
+const { UI, OLD_SAVE_KEY } = await import('../src/ui.js');
+const { SAVE_VERSION } = await import('../src/game.js');
+function bootWith(raw) {
+  mem.clear();
+  if (raw != null) mem.set('lanternfall.save.v1', raw);
+  const ui = Object.create(UI.prototype);
+  ui.reg = reg; ui.r = { setGame() {} }; ui.showTitle = () => { ui.titled = true; };
+  const warn = console.warn; console.warn = () => {};
+  try { ui.boot(null); } finally { console.warn = warn; }
+  return ui;
+}
+
+test('an older save is set aside under lanternfall.save.old, not deleted', () => {
+  assert.equal(OLD_SAVE_KEY, 'lanternfall.save.old');
+  const old = JSON.stringify({ v: SAVE_VERSION - 1, seed: 'old-one', depth: 7, player: { name: 'Brannoc' } });
+  mem.set(OLD_SAVE_KEY, '{"v":1,"from":"before"}');
+  const ui = bootWith(old);
+  assert.ok(ui.titled && ui.oldSave && ui.oldSaveKept && !ui.loadFailed);
+  assert.equal(mem.get('lanternfall.save.v1'), undefined, 'no longer offered to Continue');
+  assert.equal(mem.get(OLD_SAVE_KEY), old, 'kept byte for byte, replacing the older copy');
+  mem.set(OLD_SAVE_KEY, '{"v":1,"from":"before"}');
+  const ui2 = Object.create(UI.prototype);
+  ui2.reg = reg; ui2.r = { setGame() {} }; ui2.showTitle = () => {};
+  const warn = console.warn; console.warn = () => {};
+  try { ui2.boot(JSON.parse(old)); } finally { console.warn = warn; }
+  assert.equal(mem.get(OLD_SAVE_KEY), old, 'a save handed in directly is set aside too');
+});
+
+test('a broken save of this version is cleared, and nothing is set aside', () => {
+  const bad = JSON.stringify({ v: SAVE_VERSION, seed: 'broken' });
+  const ui = bootWith(bad);
+  assert.ok(ui.titled && ui.loadFailed && !ui.oldSave && !ui.oldSaveKept);
+  assert.equal(mem.get('lanternfall.save.v1'), undefined);
+  assert.equal(mem.get(OLD_SAVE_KEY), undefined);
+  const ui2 = bootWith('not json');
+  assert.ok(ui2.loadFailed);
+  assert.equal(mem.get(OLD_SAVE_KEY), undefined);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

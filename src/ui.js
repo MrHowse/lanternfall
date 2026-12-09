@@ -30,6 +30,9 @@ import { installPaceUi } from './ui-pace.js';
 import { installWhatsNewUi } from './ui-whatsnew.js';
 
 const SAVE_KEY = 'lanternfall.save.v1';
+// A save from another version of the game can't be continued; boot() moves it
+// here, as it was, instead of deleting it. One copy: a newer one replaces it.
+export const OLD_SAVE_KEY = 'lanternfall.save.old';
 const META_KEY = 'lanternfall.meta.v1';
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -38,6 +41,8 @@ const store = {
   raw(k) { try { return localStorage.getItem(k); } catch { return null; } },
   del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
 };
+// Store a string as it is (no JSON round trip). False when the write failed.
+const setRaw = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
 // Can this page keep a save at all? (Not in some sandboxed frames.)
 const storageWorks = (() => { try { const k = 'lanternfall.probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch { return false; } })();
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -93,12 +98,17 @@ export class UI {
         this.setGame(g); g.msg('Welcome back. Your descent continues.', 'story'); this.after(); return;
       }
       catch (e) {
-        // A save from an older version can't be continued.
-        console.warn('Could not load save', e); store.del(SAVE_KEY);
+        console.warn('Could not load save', e);
         // Don't leave a half-loaded game behind for 'Continue' to pick up.
         this.game = null; this.r.setGame(null); this.targeting = null;
         this.oldSave = (s.v ?? 1) !== SAVE_VERSION;
         this.loadFailed = !this.oldSave;
+        // A save from another version can't be continued: set it aside under
+        // OLD_SAVE_KEY, as it was (replacing any older copy). A broken save of
+        // this version is cleared. Removed first, so a full storage has room.
+        const raw = !this.oldSave ? null : save ? JSON.stringify(save) : store.raw(SAVE_KEY);
+        store.del(SAVE_KEY);
+        if (raw) this.oldSaveKept = setRaw(OLD_SAVE_KEY, raw);
       }
     }
     this.showTitle();
@@ -757,7 +767,7 @@ export class UI {
       <h2>Lanternfall</h2>
       <div class="title-art">${art}</div>
       <p>The city above sank into the earth long ago, and took its light with it. Only ${TOWN_NAME}, at the top of the Undercroft, still keeps its lamps burning. Fifteen depths down, the Hollow Warden guards the Dawnstone. Your lantern has oil for now.</p>
-      ${this.oldSave ? '<p class="unlock">Your last descent was saved by an older version of Lanternfall and can’t be continued. Start a new one: some of the city now exists only in the dark, the monsters have opinions about your light, Bellwater has flooded, and the old city lamps are waiting for oil.</p>' : ''}
+      ${this.oldSave ? `<p class="unlock">Your last descent was saved by an older version of Lanternfall and can’t be continued${this.oldSaveKept ? ', so it has been set aside in this browser, not deleted' : ''}. Start a new one: some of the city now exists only in the dark, the monsters have opinions about your light, Bellwater has flooded, and the old city lamps are waiting for oil.</p>` : ''}
       ${this.chronUnreadable ? ((n) => `<p class="unlock">${n.head} ${n.tail} <code>${n.key}</code>, ${n.end}</p>`)(unreadableNote(this.chronUnreadable.key)) : ''}
       ${this.loadFailed ? '<p class="unlock">Your last descent could not be loaded. Something in the save was broken beyond mending. Start a new one.</p>' : ''}
       <div class="btns">
