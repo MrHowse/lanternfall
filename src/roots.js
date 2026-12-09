@@ -101,7 +101,10 @@ export const rootMethods = {
     const lv = this.level, seen = got.filter(([x, y]) => this.vis?.[idx(lv, x, y)]);
     this.fx.push({ t: 'rootBurn', x: got[0][0], y: got[0][1], cells: got });
     if (seen.length) {
-      if (!this._kindling) this.msg(ROOT_WORDS.catch, 'warn');
+      // Said once for a fire, not every turn it spreads (s.rootSaid: the turn it was last said).
+      const s = this.s;
+      if (!this._kindling && !(s.rootSaid != null && s.turn - s.rootSaid <= 3)) this.msg(ROOT_WORDS.catch, 'warn');
+      s.rootSaid = s.turn;
       this.discover?.('root-fire');
     }
   },
