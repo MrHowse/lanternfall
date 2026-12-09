@@ -11,9 +11,9 @@
 // Numbers you might want to tune are named here, not buried in the code.
 
 export const SURFACES = {
-  oil: { code: 1, name: 'oil slick', turns: 400, glyph: '≈', colour: '#c8a050', bg: '#2a2214',
+  oil: { code: 1, name: 'oil slick', turns: 400, glyph: '∽', colour: '#c8a050', bg: '#2a2214',
     desc: 'Lamp oil soaking into the flagstones. Any flame will find it, and it will burn for a while.' },
-  fire: { code: 2, name: 'burning ground', turns: [3, 5], glyph: '^', colour: '#ff8a3a', bg: '#4a1c0c',
+  fire: { code: 2, name: 'burning ground', turns: [3, 5], glyph: '∧', colour: '#ff8a3a', bg: '#4a1c0c',
     desc: 'The floor is on fire. Anything that stands in it catches. Walk into it twice to cross anyway.' },
   smoke: { code: 3, name: 'smoke', turns: [4, 7], glyph: '░', colour: '#9a948a', bg: '#26241f',
     desc: 'Thick smoke. Nothing sees through it, and nothing more than a step away sees what is in it.' },

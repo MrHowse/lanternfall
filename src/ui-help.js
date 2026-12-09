@@ -120,7 +120,7 @@ export const HELP_TABS = [
         <li><b>Sleepers</b> take double damage from your first blow. So does anything awake that hasn’t spotted you while you stand in the dark, at Wick or shuttered: an ambush.</li>
         <li><b>Tells.</b> Heavy blows are wound up in plain sight. A countdown sits over the monster and the tiles it will hit are hatched in its colour. Step out of them.</li>
         <li><b>Stagger.</b> Hit a monster for a fifth of its health (${Math.round(STAGGER_FRAC * 100)}%) while it winds up and it loses the blow and its next turn.</li>
-        <li><b>Fire</b> keeps burning for a few turns after it catches. Water puts flames out, yours included.</li>
+        <li><b>Fire</b> keeps burning for a few turns after it catches. Water puts flames out, yours included. <b>Burning ground</b> sets alight whatever stands in it and runs along oil on the floor; walk into it twice to cross. It often leaves <b>smoke</b>: nothing sees into it or through it, you included.</li>
         <li><b>Throwing:</b> ${k('t')}. A potion that would hurt you is a fine thing to throw at someone else.</li>
         <li><b>Shooting:</b> wield a sling, bow or crossbow and press ${k('v')}. Some shots can be picked up again.</li>
         <li><b>Running away</b> is allowed. Hunters give up if they lose you for long enough.</li>

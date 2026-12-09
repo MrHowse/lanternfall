@@ -114,7 +114,7 @@ test('What\'s new: the fire line says only what barrels and braziers do today', 
   assert.ok(whatsNewLines().some((b) => b.id === 'fire'), 'barrels and braziers are in this build');
   // There is no spill key and no tallow hazard across the Chandlers' Ward (roadmap, Now).
   assert.ok(!/spill|chandler|ward/i.test(fire.text), fire.text);
-  for (const word of ['Shove', 'brazier', 'neighbours']) assert.ok(fire.text.includes(word), `mentions ${word}`);
+  for (const word of ['Shove', 'brazier', 'neighbours', 'floor', 'smoke']) assert.ok(fire.text.includes(word), `mentions ${word}`);
 });
 test('What\'s new: the Dawn Road line shows once the engine has a dawn method, whatever W5-A calls it', () => {
   // This base has dawn() (the win) and carriesDawnstone() but no road: no line.

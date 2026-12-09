@@ -60,6 +60,13 @@ const idef = (g, it) => g?.reg?.item?.[it?.type] || {};
 const seesMon = (g, fn) => facts(g).mons.some((m) => !def(g, m).townsfolk && fn(m, def(g, m)));
 const seesTile = (g, id) => id != null && facts(g).tiles.has(id);
 const tick = (e) => e?.t === 'tick';
+// Burning ground in view (src/surfaces.js: lv.surf code 2).
+const seesFire = (g) => {
+  const sf = g?.level?.surf, vis = g?.vis;
+  if (!sf || !vis) return false;
+  for (let i = 0; i < sf.length; i++) if (sf[i] === 2 && vis[i]) return true;
+  return false;
+};
 const has = (g, fn) => (g?.player?.inv || []).some((it) => fn(idef(g, it), it));
 
 export const HINTS = [
@@ -74,6 +81,8 @@ export const HINTS = [
     text: 'Oil runs low. Flasks fill the lantern; use them from the pack.', key: 'i' },
   { id: 'burning', when: (g, e) => tick(e) && !!P(g).status?.burning,
     text: 'You are on fire. Water puts it out. So does waiting, painfully.' },
+  { id: 'burning-ground', when: (g, e) => tick(e) && seesFire(g),
+    text: 'Burning ground sets alight whatever stands in it, and runs along any oil. It dies down in a few turns, often to smoke that nothing sees through.' },
   { id: 'poison', when: (g, e) => tick(e) && !!P(g).status?.poison,
     text: 'Poison takes a point of health a turn until it wears off. Grit makes it shorter.' },
   { id: 'stagger', when: (g, e) => e?.t === 'callout' && /STAGGER/.test(e.text || ''),

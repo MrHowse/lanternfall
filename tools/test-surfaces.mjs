@@ -10,6 +10,8 @@ import { SURFACES, SURFACE_BY_CODE, REACTIONS, FIRE } from '../src/data/surfaces
 import { OIL, FIRE_CODE, SMOKE } from '../src/surfaces.js';
 import { FX_SOUNDS, SOUNDS } from '../src/data/sounds.js';
 import { makeRegistry, Bot } from './sim.mjs';
+import { HINTS } from '../src/data/hints.js';
+import { whatsNewLines } from '../src/ui-whatsnew.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -318,6 +320,17 @@ test('wave 3 callers are on: a brazier spills fire, fear of fire acts', () => {
   g.tipBrazier(40, 20, 1, 0);
   assert.equal(g.surfaceAt(41, 20), 'fire');
   assert.equal(g.nearFire(42, 21), true, 'fear of fire sees it');
+});
+
+test('teaching: a hint when burning ground is in view, and the What\'s new fire line', () => {
+  const g = hall();
+  const h = HINTS.find((x) => x.id === 'burning-ground');
+  assert.ok(h && h.text);
+  assert.equal(h.when(g, { t: 'tick' }), false);
+  g.addSurface(32, 20, 'fire', 9); g.afterMove();
+  assert.equal(h.when(g, { t: 'tick' }), true);
+  assert.equal(h.when(g, { t: 'spot' }), false, 'only on the tick');
+  assert.ok(whatsNewLines().some((b) => b.id === 'fire' && /smoke/.test(b.text)));
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

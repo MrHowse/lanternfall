@@ -459,6 +459,9 @@ export class UI {
       const lit = lv.lit[i] && lv.tiles[i] !== T.WALL ? (lv.warm ? '<p class="k">Lit by the town’s lamps.</p>' : '<p class="k">Lit by glowing moss.</p>') : '';
       html = `<h4>${esc(t.name[0].toUpperCase() + t.name.slice(1))}</h4><p>${esc(t.desc)}</p>${lit}${vis ? '' : '<p class="k">Remembered, not currently seen.</p>'}`;
     }
+    // Oil, fire or smoke on this cell (src/surfaces.js), whatever else is here.
+    const sl = vis && g.surfaceLook?.(c.x, c.y);
+    if (sl) html += `<p class="k"><span class="g" style="color:${sl.colour}">${esc(sl.glyph)}</span> <b>${esc(sl.name[0].toUpperCase() + sl.name.slice(1))}.</b> ${esc(sl.desc)}${sl.turns && sl.kind !== 'oil' ? ` ${sl.kind === 'fire' ? 'It burns' : 'It clears in'} ${sl.turns} more turn${sl.turns === 1 ? '' : 's'}.` : ''}</p>`;
     html += this.tellTip?.(c) || ''; // a telegraphed blow here (src/ui-lore.js)
     tip.innerHTML = html;
     tip.hidden = false;

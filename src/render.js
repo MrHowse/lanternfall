@@ -11,6 +11,7 @@ import { photicGlow, photicMark } from './render-photic.js';
 import { installTellsRender } from './render-tells.js';
 import { installLandmarksRender } from './render-landmarks.js';
 import { installLampsRender } from './render-lamps.js';
+import { installSurfacesRender } from './render-surfaces.js';
 import { DMG_COLOURS } from './data/tells.js';
 
 const GLYPH_FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
@@ -191,6 +192,7 @@ export class Renderer {
         case 'callout': case 'tell': case 'tellHit': this.tellFx(e, now); break; // src/render-tells.js
         case 'boon': this.flashes.push({ x: e.x, y: e.y, r: 4, colour: '#ffe9a8', t0: now, dur: 1200 }); this.burst(e.x, e.y, '#ffb860', 24, now, 1.2); break;
         case 'ripple': case 'unweave': this.umbralFx(e, now); break; // w2-umbral
+        case 'ignite': case 'smoke': this.surfaceFx(e, now); break; // group 4 (src/render-surfaces.js)
         default: this.legendFx(e, now);
       }
     }
@@ -311,6 +313,7 @@ export class Renderer {
     this.drawUmbral(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // w2-umbral: umbral ground, chasms, gloamglass
     this.drawTells(g, X, Y, cs, now); // telegraphed blows: hatched cells (src/render-tells.js)
     this.drawLandmarks?.(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // w3-landmarks: props, brazier glow (src/render-landmarks.js)
+    this.drawSurfaces?.(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // group 4: oil and burning ground (src/render-surfaces.js)
 
     // Items
     ctx.font = fontB;
@@ -395,6 +398,7 @@ export class Renderer {
       ctx.fillStyle = p.hp > 0 ? (p.status.haste ? '#bff6ff' : '#fff1d6') : '#7a2a2a';
       ctx.fillText('@', px, py + 1);
     }
+    this.drawSmoke?.(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // group 4: smoke over whatever stands in it (src/render-surfaces.js)
 
     // Hover path / throw line
     if (this.hoverPath) {
@@ -782,3 +786,5 @@ installTellsRender(Renderer);
 installLandmarksRender(Renderer);
 // A lamp being kindled, and its first light (src/render-lamps.js).
 installLampsRender(Renderer);
+// Oil, fire and smoke on the floor (src/render-surfaces.js).
+installSurfacesRender(Renderer);
