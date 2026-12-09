@@ -1151,6 +1151,12 @@ and `EVENT_SOUNDS` when it emits an event. A noise (`game.noise`) is silent unle
 `kind` is in `NOISE_SOUNDS`: that is how an exploding barrel booms and the Drowned Belfry
 rings without new effect types. Map each thing in only one table, or it plays twice.
 
+No effect is silent. `node tools/test-sounds.mjs` reads every `fx.push({ t: '...' })`
+in `src/` and `mods/` and fails on a type that is neither in `FX_SOUNDS` nor on the
+`SILENT_FX` list (empty in the game itself; put a type there only if silence is the
+point). Effects in `EVERYWHERE_FX` (a unique arriving, a boss's phase, Old Tollan's
+bell, a relic, the dawn, a Lore find) are announcements: heard at any distance, unpanned.
+
 ### Recipe fields
 
 Every recipe has a `type`, a `dur` (seconds, at most 3) and a `gain` (peak loudness, at most
@@ -1164,7 +1170,9 @@ Every recipe has a `type`, a `dur` (seconds, at most 3) and a `gain` (peak loudn
 | `pluck` | plucked string notes | `freq` or `freqs`, `step`, `bright` (how bright the attack is, Hz) |
 
 All types also take `attack` (fade-in seconds), `delay` (seconds), `rev` (0-1, how much
-goes into the shared echo) and `pan` (-1 left to 1 right). `also: [recipe, ...]` stacks
+goes into the shared echo), `pan` (-1 left to 1 right) and `vary` (up to 0.5: each play
+shifts the pitch by up to that fraction either way and plays a touch softer; the game uses
+it for sounds heard every turn, such as `bump` and `proj`). `also: [recipe, ...]` stacks
 more recipes on top: the game's door is a bandpassed noise knock *also* a short low sine.
 
 Sounds that happen somewhere on the map are panned left or right by where they happened and

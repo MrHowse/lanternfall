@@ -24,6 +24,12 @@ What changed, newest first, written for players. Each entry ends with a short
   name under *Still to come*, and the count, the Sapper and *Student of Ruin* reckon
   only with the 21 entries you can find today. Two hints that pointed at them now
   point at entries you can find.
+- **Nothing happens in silence.** Every effect now has a sound: a soft scuff under
+  each blow, a swish for anything thrown or shot, a glassy ping when a bolt is turned
+  back, a goblin chief's war-horn, a pen-scratch and two notes for a Lore find. The
+  frequent ones are short, quiet and never quite the same twice. A unique's arrival,
+  a boss's turn, Old Tollan's bell, a relic and the dawn moved into the sound tables,
+  so the volume sliders and the mute cover them like everything else.
 
 ### For modders
 
@@ -36,6 +42,9 @@ What changed, newest first, written for players. Each entry ends with a short
   by calling (`DESCENTS_LAST`, `DESCENTS_WARN`).
 - A Lore of Ruin entry with `later: [words]` is still to come. A pack makes it live
   with `api.addLore({ id })`, which now lays an entry over one with the same id.
+- New sounds `bump`, `proj`, `mirror`, `rally`, `lore`, `unique`, `phase`, `toll`,
+  `relic`, `dawn`; a recipe's `vary` field; `SILENT_FX` and `EVERYWHERE_FX` in
+  `src/data/sounds.js`. `tools/test-sounds.mjs` fails on any effect with no sound.
 
 ## Wave 3: relight the city, draw it in ASCII (December 2026)
 

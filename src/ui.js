@@ -1383,22 +1383,10 @@ export class UI {
     if (g.s.over && $('o-new') && !$('sheet').querySelector('.legends')) this.addLegendsTable();
   }
 
-  // Called at the start of every after(): sounds for legend effects, and the
-  // lifetime record once a run ends.
+  // Called at the start of every after(): the lifetime record once a run ends.
+  // (Legend effects sound through the tables in src/data/sounds.js now.)
   legendHook() {
-    const g = this.game, sfx = this.sfx;
-    if (sfx.on && g.fx.some((e) => ['unique', 'phase', 'toll', 'relic', 'dawn'].includes(e.t))) {
-      sfx.ensure();
-      if (sfx.ctx) {
-        for (const e of g.fx) {
-          if (e.t === 'unique') { sfx.tone(196, 98, 0.7, 'sawtooth', 0.05); sfx.tone(147, 73, 0.9, 'triangle', 0.05, 0.15); }
-          else if (e.t === 'phase') sfx.tone(110, 40, 1.4, 'sawtooth', 0.09);
-          else if (e.t === 'toll') [0, 0.5].forEach((d) => { sfx.tone(262, 255, 1.6, 'sine', 0.08, d); sfx.tone(523, 510, 1.2, 'sine', 0.03, d); });
-          else if (e.t === 'relic') [784, 988, 1175, 1568].forEach((f, i) => sfx.tone(f, f, 0.3, 'sine', 0.04, i * 0.07));
-          else if (e.t === 'dawn') [262, 330, 392, 523].forEach((f, i) => sfx.tone(f, f * 1.01, 2.2, 'sine', 0.04, i * 0.25));
-        }
-      }
-    }
+    const g = this.game;
     if (g.s.over && this.legendRecorded !== g) {
       this.legendRecorded = g;
       const L = g.legend(), rec = (this.meta.legends ||= { met: {}, slain: {}, relics: {} });
