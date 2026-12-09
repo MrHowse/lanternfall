@@ -278,7 +278,7 @@ function addSpecials(lv, rng, depth, rooms, theme) {
       room = digAnnex(lv, rng, rng.int(w0, w1) | (def.odd ? 1 : 0), rng.int(h0, h1) | (def.odd ? 1 : 0));
     } else {
       const [mw, mh] = def.minSize || [4, 4];
-      const pool = lv.rooms.slice(1).filter((r) => r.w >= mw && r.h >= mh && !lv.specials.some((s) => s.x < r.x + r.w + 1 && s.x + s.w + 1 > r.x && s.y < r.y + r.h + 1 && s.y + s.h + 1 > r.y));
+      const pool = lv.rooms.slice(1).filter((r) => !r.keep && r.w >= mw && r.h >= mh && !lv.specials.some((s) => s.x < r.x + r.w + 1 && s.x + s.w + 1 > r.x && s.y < r.y + r.h + 1 && s.y + s.h + 1 > r.y));
       const r = pool.length ? rng.pick(pool) : null;
       if (r) room = { x: r.x, y: r.y, w: r.w, h: r.h, door: null };
     }

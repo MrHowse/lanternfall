@@ -48,6 +48,8 @@ export const T = {
   // The Cellarways (src/gen/cellarways.js).
   CELLAR_ARCH: 40,
   CASK: 41,
+  // The Chandlers' Ward (src/gen/chandlers.js).
+  FOUNTAIN: 42,
 };
 
 export const TILE = {
@@ -91,6 +93,7 @@ export const TILE = {
   [T.CHANDELIER_FLOOR]: { name: 'floor under a chandelier', walk: true, see: true, glyph: '¥', colour: '#8a7a48', bg: '#24201c', desc: 'High above, a chandelier of black iron hangs by one tired chain. Anything thrown through it would be the last straw.' },
   [T.ICE]: { name: 'ice', walk: true, see: true, glyph: '≡', colour: '#d8f2ff', bg: '#2c4a5e', bold: true, desc: 'Water frozen hard by a drake’s breath. Anything can walk on it, swimmer or not, until it thaws back to water.' },
   [T.CELLAR_ARCH]: { name: 'cellar arch', walk: true, see: true, glyph: '∩', colour: '#8a7258', bg: '#2a221b', bold: true, desc: 'A low brick arch. Mind your head.' },
+  [T.FOUNTAIN]: { name: 'dry fountain', walk: false, see: true, glyph: '◊', colour: '#b8a070', bg: '#3a3020', bold: true, desc: 'The ward’s fountain, dry for a hundred years. The chandlers’ saint on top has a candle stub glued to each hand.' },
   [T.CASK]: { name: 'great cask', walk: false, see: false, glyph: 'Θ', colour: '#9a6a3a', bg: '#2a1e14', bold: true, desc: 'A great cask, long since drunk or turned to vinegar. Either way, not for you.' },
 };
 

@@ -336,7 +336,10 @@ test('a confused monster that stumbles into another attacks it', () => {
   for (const o of others) o.maxHp = o.hp = 99;
   a.status.confused = 5;
   assert.ok(g.confusedBump(a));
-  assert.ok(others.some((o) => o.hp < 99) || g.s.log.some((l) => /misses/.test(l.text)), 'it swung at a neighbour');
+  // Hemmed in, every stumble is a swing; a swing can miss (unseen, without a log line), so allow a few.
+  for (let k = 0; k < 20 && !others.some((o) => o.hp < 99); k++) assert.ok(g.confusedBump(a));
+  assert.deepEqual([a.x, a.y], [40, 19], 'it never moved: every stumble was a swing');
+  assert.ok(others.some((o) => o.hp < 99), 'it swung at a neighbour');
 });
 
 test('a monster that fears fire will not step onto or beside a burning tile', () => {

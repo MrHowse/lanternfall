@@ -42,7 +42,7 @@ export const DISTRICTS = [
   {
     id: 'chandlers', name: 'The Chandlers’ Ward', depths: [3, 5], ambience: 'tallow',
     palette: { floor: '#6a5a40', wall: '#40352a', tint: 'rgba(200,150,60,0.10)' },
-    gen: null, cavesChance: 0.1,
+    gen: 'chandlers', cavesChance: 0.1, // src/gen/chandlers.js (it honours cavesChance itself)
     ecology: { goblin: 2, slinger: 1.6, hexer: 1.4, lampback: 1.5, snuffer: 1.5 },
     conditions: ['ruined'],
     lore: 'Narrow streets of tallow works. The goblins moved in after the people moved out, and kept the candles.',
