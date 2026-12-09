@@ -14,6 +14,8 @@ import { HINTS } from '../src/data/hints.js';
 import { makeRegistry, Bot } from './sim.mjs';
 import { KEY_TEXT } from '../src/ui-help.js';
 import { diceRange } from '../src/rng.js';
+import { whatsNewLines } from '../src/ui-whatsnew.js';
+import { TUNING } from '../src/data/tuning.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -244,6 +246,9 @@ test('teaching: the Keys tab says v reaches with a lamphook; a once-only hint fo
   wield(g, 'lamphook');
   assert.equal(hook.when(g, { t: 'tick' }), true);
   assert.equal(hook.key, 'v');
+  assert.ok(whatsNewLines().some((b) => b.id === 'arts' && /lamphook/.test(b.text)), 'a What\'s new line');
+  assert.equal(TUNING.SHOVE, SHOVE, 'on --tune');
+  assert.equal(TUNING.HOOK, HOOK);
   const h = hall('dagger');
   wield(h, 'dagger');
   assert.equal(shove.when(h, { t: 'tick' }), false);

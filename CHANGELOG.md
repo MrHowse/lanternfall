@@ -5,6 +5,22 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Living floors (December 2026)
 
+- **Weapon arts.** A **mace** (35% of the blows that land) and a **great
+  hammer** (60%) knock the foe a step straight back. Behind it is where the fun
+  is: a wall (or a door, a pillar, a barrel) hurts it for 2d4, another monster
+  hurts both for 1d6, a chasm drops it to the next depth, burning ground or a
+  brazier sets it alight, and oil sends it sliding a step further. A
+  **lamphook** reaches two tiles: press `v` to strike something two steps off
+  over open ground, and a hit drags it a step closer (across a fire, if one lies
+  between). The Warden does not budge. A weapon's art is shown in your pack, at
+  the shop and in its tooltip. Four more Lore of Ruin entries can be found:
+  *Slammed*, *Collided*, *Dropped* and *Hooked*. The bot hooks hunters two tiles
+  off with a lamphook, and fights with whatever its weapon does.
+- *For modders:* item field `art` (`{ kind: 'shove', chance }` or
+  `{ kind: 'hook', reach }`), monster field `steady`; `game.shove(m, dx, dy)`,
+  `game.hookAt(x, y)`, `game.hookPath(x, y)`, `game.weaponArt()`; the numbers
+  `SHOVE` and `HOOK` in `src/data/arts.js` (on `--tune`). New effects `shove`
+  and `hook`. See MODDING.md, *Weapon arts: shove and hook*.
 - **Lay your own fire.** Press `p` to spill 60 oil from your lantern onto
   your tile and the one beside you nearest the closest monster you can see. It
   costs no time, and it waits for a spark. The new **tinderstick** (Wenna sells

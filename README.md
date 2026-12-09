@@ -75,7 +75,7 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `[` `]` | Turn the lantern down or up: Shuttered, Wick, Open, Blaze |
 | `d` | Set the lantern down, or pick it up |
 | `g` `,` | Pick up, or use what is here or beside you (a gutterlight, your lantern, a city lamp, a lamp post, a landmark's lever, bell or kiln); beside a dark city lamp it goes to the lamp even with your lantern at your feet, so you can kindle by hand (`d` picks the lantern up) |
-| `i` `t` `z` `v` | Pack, throw, zap a wand, shoot |
+| `i` `t` `z` `v` | Pack, throw, zap a wand, shoot (or, with a lamphook, strike two tiles off and pull it in) |
 | `c` | Character sheet; `→` (or `r`) opens the Lore of Ruin tab |
 | `;` | The Chronicle: the Shaft, the Wall of Names and the Line of the Flame |
 | `q` | Knock on the lantern: the echo maps the walls and rings hollow on umbral ground (loud, one turn) |
@@ -184,7 +184,9 @@ through. You can lay your own: spill oil from your lantern (`p`, 60 oil, no
 time), step back, and throw a tinderstick (Wenna sells them) or a flask of oil,
 whose 3x3 burst now leaves the floor burning for a few turns. Lightning that
 strikes something standing in water runs on through the water to everything in
-it, at half strength, you included.
+it, at half strength, you included. Some weapons have an **art**: a mace or a
+great hammer knocks a foe back a step, into a wall, another monster, a chasm or
+the fire, and a lamphook strikes two tiles off (`v`) and drags its catch closer.
 
 **The Chronicle and the Line of the Flame.** Every descent is a night, and the
 game keeps them all (`;`). Your flame is lit from the last delver who died and
@@ -226,6 +228,7 @@ in Node too (the tests and the bot use it there).
 | `src/lamps.js` | Dead city lamps, kindling, the lamp line, the starved Warden and the Warden who remembers. |
 | `src/landmarks.js` | Landmarks: stamping the hand-drawn set pieces, first sight, and the props (barrels, braziers, levers, chandeliers). |
 | `src/surfaces.js`, `src/data/surfaces.js` | Surfaces: oil, fire and smoke on the floor (a saved layer over the tiles), the reaction table, the fire cap, smoke that blocks sight; spilling lantern oil (`p`), the flask's burning oil, the tinderstick, lightning running through water. |
+| `src/arts.js`, `src/data/arts.js` | Weapon arts on the `hit` event: the mace's and great hammer's shove (walls, other monsters, chasms, fire, oil) and the lamphook's reach and pull (`v`). |
 | `src/chronicle.js`, `src/flame.js` | The Chronicle (the lifetime store, pure) and the Line of the Flame: memories and gutterlights. |
 | `src/gen/` | District map generators: `cellarways.js`, `bellwater.js` (canals), `nave.js` (the Glass Nave). |
 | `src/packs/` | The game's own content packs (`index.js` lists them), set up through the mod api before any mods: `lantern`, `districts`, `flame`, `umbral`, `photic`, `tells`, `waterglass`, `lamps`, `landmarks`, `surfaces`. |

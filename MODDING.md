@@ -55,6 +55,7 @@ You can change the game in two ways:
 - [The Warden remembers](#the-warden-remembers)
 - [Landmarks: draw a room in ASCII](#landmarks-draw-a-room-in-ascii)
 - [Surfaces: oil, fire and smoke](#surfaces-oil-fire-and-smoke)
+- [Weapon arts: shove and hook](#weapon-arts-shove-and-hook)
 
 ## Lessons
 
@@ -206,6 +207,7 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 | `noLoot` | Never drops a random item when it dies. |
 | `steal`, `leech`, `burst`, `blink`, `snuff`, `deathLight`, `ranged.drainOil` | Abilities; see Monster abilities below. |
 | `unique`, `act`, `onHitPlayer`, `onDeath`, `phases`, ... | See Uniques and Boss phases below. |
+| `steady` | No weapon art moves it: a shove or a hook leaves it where it stands (every boss is steady already). See *Weapon arts*. |
 
 ## Item fields
 
@@ -252,6 +254,7 @@ More optional item fields:
 | `lands` | The log line when a `thrown` item lands, instead of "The X shatters!"; such an item also makes no shatter noise (the tinderstick). |
 | `stack: true` | Copies share one pack slot, whatever the kind (potions, scrolls, oil and ammunition always stack). |
 | `bundle: [min, max]` | With `stack`, how many are found together (ammunition uses it too). A shop's standing `shopQty` sets the count on its shelves. |
+| `art` | A weapon's art: `{ kind: 'shove', chance }` knocks back a foe a blow lands on, `chance` of the time; `{ kind: 'hook', reach }` strikes up to `reach` (default 2) tiles off with `v` and pulls what it hits a step closer. See *Weapon arts*. |
 | `shock: true` | It deals lightning. Only a flag for the zap preview and the bot: lightning that strikes something in water runs on through it whoever deals it (see *Surfaces*). |
 
 ### Wands
@@ -315,6 +318,8 @@ which the UI uses for its targeting preview. `game.zapWand(itemId, x, y)` zaps f
 | `buy`, `sell` | `item, price, shopId` |
 | `service` | `service, cost, shopId` |
 | `turn` | (once per player turn) |
+| `hit` | `attacker, defender, damage, crit`: a melee blow landed (by you or a monster; damage may be 0 when armour took it all). The weapon arts hang on it. |
+| `miss` | `attacker, defender` |
 | `kill` | `monster, source` |
 | `pickup` | `item` |
 | `trap` | `trap` (`{ x, y, kind }`, just sprung by the player) |
@@ -1484,16 +1489,17 @@ title *Student of Ruin*. The count is the `lore` total for unlocks:
 `unlock: { stat: 'lore', n: 8, text: '...' }`.
 
 **Still to come.** An entry with `later: [words]` belongs to a system that is not
-built yet (ten of the base list today: echoes, slammed, collided, dropped,
-hooked, inkburn, flash, lance, the tide and parley; ignition, smoke, spilt oil
-and conduction went live with [surfaces](#surfaces-oil-fire-and-smoke)). The tab lists them by name under *Still to come*, they never
+built yet (six of the base list today: echoes, inkburn, flash, lance, the tide
+and parley; ignition, smoke, spilt oil and conduction went live with
+[surfaces](#surfaces-oil-fire-and-smoke), and slammed, collided, dropped and
+hooked with the [weapon arts](#weapon-arts-shove-and-hook)). The tab lists them by name under *Still to come*, they never
 count towards the total or a milestone, and `discover()` refuses them. `later`
 holds the words player text must not use until then: `tools/test-hints.mjs` and
 `tools/test-lore.mjs` build their banned-word lists from it. When the system
 arrives, its pack makes the entry live by registering its id:
 
 ```js
-api.addLore({ id: 'hooked' });  // live, with its base name, text and hint
+api.addLore({ id: 'echo' });  // live, with its base name, text and hint
 api.addLore({ id: 'flash', text: 'New words.' });  // live, with new text
 ```
 
@@ -2098,3 +2104,70 @@ go round fire the same way, and a step into fire is warned once, like a trap. It
 still throws flasks of oil as before (now leaving their 3x3 burning), holds a
 shock wand or a storm scroll when the lightning would come back through its
 water (`notes.shockHeld`), and ignores spilling and tindersticks.
+
+## Weapon arts: shove and hook
+
+A weapon can do more than hit. Its `art` field (in `src/data/items.js`) names
+what, and `src/arts.js` does it on the `hit` event (wired up in
+`src/packs/arts.js`), after the blow has landed. Three weapons have one:
+
+| Weapon | `art` | What it does |
+|---|---|---|
+| mace | `{ kind: 'shove', chance: 0.35 }` | 35% of the blows that do damage knock the foe one step straight back. |
+| great hammer | `{ kind: 'shove', chance: 0.6 }` | The same, 60% of the time. |
+| lamphook | `{ kind: 'hook' }` | Reaches two tiles with `v`; a hit there pulls the foe one step closer. |
+
+**Shove** (`game.shove(m, dx, dy)`, returns what happened). What lies behind the
+foe decides the rest:
+
+| Behind it | Result | Lore |
+|---|---|---|
+| a wall, a closed door, or anything you cannot walk on | `SHOVE.wall` damage (`'slammed'`); a brazier also sets it burning | Slammed |
+| another monster | both take `SHOVE.collide` (`'collided'`); neither moves | Collided |
+| a chasm | it steps in and takes the normal one-depth fall, `game.fallTo(m, 'shove')` (`'dropped'`): it turns up on the next depth with its wounds, and gives no experience | Dropped |
+| burning ground | it moves in and catches (`FIRE.burning` turns) | |
+| oil | it moves in and slides `SHOVE.slide` steps further the same way | |
+| open floor | it moves back a step (`'moved'`) | |
+| ground it will not stand on (water it cannot swim) | it keeps its feet (`'held'`) | |
+
+A boss, or a monster with `steady: true`, does not budge (`'steady'`). Damage
+from a shove counts as yours (it gives experience if it kills).
+
+**Hook.** `game.hookReach()` is how far the wielded weapon reaches (0 without a
+hook). `game.hookPath(x, y)` returns `{ path, target }` when a visible monster
+two tiles off (up to the reach) can be struck over open, empty, see-through
+ground, or `{ path, why }` saying why not. `game.hookAt(x, y)` strikes (a normal
+melee blow, a turn) and, on a hit, `game.hookPull(m)` drags the foe one step
+towards you, into the cell between: if that cell is burning, it catches. In the
+game, `v` (shoot) aims the hook when you wield one and no launcher.
+
+The numbers are in `src/data/arts.js`, on `--tune`:
+
+| Name | Default | What it is |
+|---|---|---|
+| `SHOVE` | `{ wall: '2d4', collide: '1d6', slide: 1 }` | Slam damage, collision damage (each), extra steps on oil. |
+| `HOOK` | `{ reach: 2 }` | Default reach of a hook (a weapon's `art.reach` overrides it). |
+
+A mod can give any weapon an art:
+
+```js
+export default {
+  name: 'mighty-club',
+  setup(api) {
+    api.addItem({ id: 'club', kind: 'weapon', name: 'knotted club', glyph: ')', colour: '#a08060',
+      dmg: '1d7', acc: 0, depth: [1, 6], freq: 3, art: { kind: 'shove', chance: 0.25 },
+      desc: 'A root with ideas.' });
+  },
+};
+```
+
+The text on the pack panel, the shop and the tooltip comes from `ARTS[kind].text`
+(`game.artText(def)`), so a new weapon explains itself. New effects:
+`{ t: 'shove', kind: 'knock' | 'slam' | 'collide' | 'drop', x, y }` and
+`{ t: 'hook', x, y, from }`, with the sounds `shove` and `hook`. Two once-only
+hints (`shove`, `hook`) come up the first time you wield such a weapon below.
+
+**The bot** (`tools/sim.mjs`) fights with whatever weapon scores best, so a mace
+or a hammer shoves for it as for you. With a lamphook it hooks a monster two
+tiles off instead of waiting for it (`notes.hooked`). It does not try to fight
+with a wall or a chasm behind its foe.

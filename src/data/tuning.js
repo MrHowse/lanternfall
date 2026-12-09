@@ -15,7 +15,8 @@
 //               and wardenBaseHp, wardenPerLamp and wardenMinHp through 'wardenHp'.
 //
 // Systems from later waves (ink, flash and lance) add their numbers here when
-// they arrive. Surfaces (group 4) are in: FIRE, SURFACES, SPILL, FLASK, TINDER and CONDUCT.
+// they arrive. Surfaces (group 4) are in: FIRE, SURFACES, SPILL, FLASK, TINDER and CONDUCT;
+// the weapon arts add SHOVE and HOOK.
 import * as lantern from '../lantern.js';
 import * as game from '../game.js';
 import * as tells from './tells.js';
@@ -28,6 +29,7 @@ import * as items from './items.js';
 import * as bounties from '../bounties.js';
 import * as lamps from './lamps.js';
 import * as surfaces from './surfaces.js';
+import * as arts from './arts.js';
 import { WATER } from '../waterways.js';
 import { CELLARS } from '../gen/cellarways.js';
 import { BELLWATER } from '../gen/bellwater.js';
@@ -70,6 +72,11 @@ export const TUNING = {
   FLASK: surfaces.FLASK,
   TINDER: surfaces.TINDER,
   CONDUCT: surfaces.CONDUCT,
+  // src/data/arts.js: weapon arts. SHOVE (wall and collide damage dice, slide:
+  // extra steps on oil), HOOK (reach). The shove chances are the weapons' own
+  // art.chance in src/data/items.js. Try: --tune SHOVE.wall=1d4
+  SHOVE: arts.SHOVE,
+  HOOK: arts.HOOK,
 };
 
 // name: [value, where it lives, what it does]
