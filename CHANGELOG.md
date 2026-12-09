@@ -3,6 +3,15 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Truth pass: the game keeps its word (December 2026)
+
+- **The sleeper hint waits for quiet.** "It's asleep" no longer shows while something
+  in view is hunting you, or for a monster sent to sleep mid-chase.
+
+### For modders
+
+- Nothing new yet.
+
 ## Wave 3: relight the city, draw it in ASCII (December 2026)
 
 - **City lamps.** Every depth from 2 to 14 has a dead city lamp `Ψ`. Kindle it with a

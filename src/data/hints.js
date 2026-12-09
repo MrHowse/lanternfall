@@ -77,7 +77,11 @@ export const HINTS = [
     text: 'A red ! means it has seen you. A yellow ? means it heard something and has come to look.' },
 
   // ---- the lantern ----
-  { id: 'sleeper', when: (g, e) => tick(e) && below(g) && seesMon(g, (m) => m.asleep || m.status?.asleep),
+  // Only when it is quiet: a monster put to sleep by a status effect can still be
+  // hunting you, and a hint that shows once must not be wasted mid-fight.
+  { id: 'sleeper', when: (g, e) => tick(e) && below(g)
+      && seesMon(g, (m) => (m.asleep || m.status?.asleep) && !m.hunting)
+      && !seesMon(g, (m) => m.hunting),
     text: 'It’s asleep. Shutter your lantern and you may slip past, or open with an ambush from the dark.', key: 'f' },
   { id: 'blaze', when: (g, e) => tick(e) && below(g) && P(g).dial === 3,
     text: 'Blaze shows you a great deal, and shows you to everything. It drinks oil three times as fast as Open.' },

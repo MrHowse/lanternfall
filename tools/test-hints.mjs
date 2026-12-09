@@ -300,5 +300,15 @@ test('no hint in the turn the lamplighter speaks', () => {
   assert.ok(g.s.log.some((l) => l.cls === 'hint'), 'and comes a turn later');
 });
 
+test('the sleeper hint waits while anything in view hunts you', () => {
+  const sleeper = HINTS.find((h) => h.id === 'sleeper');
+  const stub = (mons) => ({ reg, s: { turn: 7, depth: 3, monsters: mons, items: [] }, player: { x: 1, y: 1, dial: 2, inv: [] },
+    level: { w: 4, h: 4, tiles: new Array(16).fill(0) }, vis: new Uint8Array(16), visibleMonsters: () => mons });
+  const rat = (o) => ({ type: 'rat', x: 2, y: 2, status: {}, asleep: false, hunting: false, ...o });
+  assert.equal(sleeper.when(stub([rat({ asleep: true })]), { t: 'tick' }), true, 'a plain sleeper, nothing hunting');
+  assert.equal(sleeper.when(stub([rat({ status: { asleep: 5 }, hunting: true })]), { t: 'tick' }), false, 'slept by a spell but still hunting you');
+  assert.equal(sleeper.when(stub([rat({ asleep: true }), rat({ x: 3, hunting: true })]), { t: 'tick' }), false, 'a sleeper beside a hunter');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;
