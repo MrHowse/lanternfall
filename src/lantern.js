@@ -357,12 +357,14 @@ export const lanternMethods = {
     }
   },
   // Does light (or sight) pass from (ax, ay) to (bx, by)? The end tile may be opaque (a lit wall).
+  // Smoke (lv.surf code 3, src/surfaces.js) stops it as a wall does.
   clearLine(ax, ay, bx, by) {
-    const lv = this.level;
+    const lv = this.level, sf = lv.surf;
     for (const [x, y] of line(ax, ay, bx, by)) {
       if (x === bx && y === by) return true;
       if (x === ax && y === ay) continue;
       if (!transparent(tileAt(lv, x, y))) return false;
+      if (sf && sf[y * lv.w + x] === 3) return false;
     }
     return true;
   },

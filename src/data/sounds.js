@@ -137,6 +137,10 @@ export const SOUNDS = {
   // Small and constant: these come every turn of a fight, so they stay short,
   // quiet and a little different each time.
   // A body meeting a body: the scuff under every melee blow (the hit or miss rings on top).
+  // Surfaces (src/surfaces.js): oil catching with a soft whump, fire dying to a hiss of smoke.
+  ignite: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 180, to: 1600, dur: 0.55, attack: 0.04, gain: 0.09, vary: 0.1,
+    also: [{ type: 'noise', color: 'pink', filter: 'bandpass', freq: 2400, q: 1.2, dur: 0.4, delay: 0.12, gain: 0.025, stutter: 5 }] },
+  smoke: { type: 'noise', color: 'pink', filter: 'highpass', freq: 1800, to: 900, dur: 0.7, attack: 0.2, gain: 0.025, vary: 0.12 },
   bump: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 260, to: 140, dur: 0.05, gain: 0.035, vary: 0.14 },
   // Something thrown or shot past you: a short swish of air.
   proj: { type: 'noise', color: 'white', filter: 'bandpass', freq: 2600, to: 900, q: 1.6, dur: 0.11, attack: 0.03, gain: 0.025, vary: 0.12 },
@@ -188,6 +192,8 @@ export const FX_SOUNDS = {
   // Every effect has a sound (tools/test-sounds.mjs checks the source for new ones).
   bump: 'bump', proj: 'proj', mirror: 'mirror', rally: 'rally', lore: 'lore',
   unique: 'unique', phase: 'phase', toll: 'toll', relic: 'relic', dawn: 'dawn',
+  // Oil catching, and fire burning out to smoke (src/surfaces.js).
+  ignite: 'ignite', smoke: 'smoke',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes

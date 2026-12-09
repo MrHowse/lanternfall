@@ -116,8 +116,9 @@ test('identical log lines in a row merge with a count', () => {
   assert.equal(out[0].turn, 9);
 });
 
-// The fourteen entries whose systems are not built yet (roadmap group 2).
-const STILL_TO_COME = ['echo', 'ignition', 'conduction', 'slammed', 'collided', 'dropped', 'hooked', 'spill', 'smoke', 'ink-burnt', 'flash', 'lance', 'tide', 'parley'];
+// The entries whose systems are not built yet (roadmap group 2: fourteen;
+// ignition and smoke went live with the surfaces pack, group 4).
+const STILL_TO_COME = ['echo', 'conduction', 'slammed', 'collided', 'dropped', 'hooked', 'spill', 'ink-burnt', 'flash', 'lance', 'tide', 'parley'];
 
 test('still to come: exactly the entries nothing can discover yet, each with the words to keep out of player text', () => {
   const g = run('later-1');
@@ -141,7 +142,7 @@ test('still to come: never found, never counted, and the milestones are reachabl
   for (const id of STILL_TO_COME) assert.equal(g.discover(id), false, id);
   assert.equal(g.loreCount(), 0);
   const live = g.loreLiveList().length;
-  assert.equal(live, 22); // 21 base entries plus the lamps pack's first-light
+  assert.equal(live, 24); // 21 base entries, the lamps pack's first-light, the surfaces pack's ignition and smoke
   assert.ok(LORE_SAPPER <= live && LORE_TITLE <= live, `${LORE_SAPPER} and ${LORE_TITLE} need at most ${live}`);
   // Even with no packs at all, the base list alone reaches the title.
   const bare = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES }, []);
@@ -158,7 +159,7 @@ test('still to come: a system flips its entry live by registering the id', () =>
   assert.equal(spill.name, 'Spilt oil', 'keeps its base name and text');
   assert.equal(spill.text, LORE.find((e) => e.id === 'spill').text);
   assert.equal(g.loreEntry('flash').text, 'New words.');
-  assert.equal(g.loreLiveList().length, 24);
+  assert.equal(g.loreLiveList().length, 26);
   assert.equal(g.discover('spill'), true);
   assert.equal(g.loreLaterList().length, STILL_TO_COME.length - 2);
 });
@@ -179,8 +180,8 @@ test('the Lore tab: found of live entries, ??? only for live ones, and a labelle
   g.discover('grudge');
   const ui = new Fake(g);
   const html = ui.loreHtml();
-  assert.ok(html.includes('1 of 22 found'), 'counted against live entries only');
-  assert.equal((html.match(/<span>\?\?\?<\/span>/g) || []).length, 21, 'twenty-one live entries left to find');
+  assert.ok(html.includes('1 of 24 found'), 'counted against live entries only');
+  assert.equal((html.match(/<span>\?\?\?<\/span>/g) || []).length, 23, 'twenty-three live entries left to find');
   assert.ok(html.includes('Still to come') && html.includes('not counted against you'));
   for (const e of g.loreLaterList()) assert.ok(html.includes(`<li>${e.name.replace(/’/g, '’')}</li>`), e.id);
   assert.ok(!/Spilt oil<\/b>/.test(html), 'no entry still to come shows its text');

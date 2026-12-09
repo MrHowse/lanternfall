@@ -57,6 +57,7 @@ import { CALLINGS } from '../src/data/callings.js';
 import { T, trapKind } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import { BARREL_BLAST } from '../src/data/landmarks.js';
+import { FIRE_CODE } from '../src/surfaces.js';
 import mods from '../mods/index.js';
 // What blockedBy() says when a known monster stands in the way (asleep or awake).
 const BLOCKED = / is asleep across your path\.| is in your way\./;
@@ -170,6 +171,7 @@ export class Bot {
     if (threats.length && !adj) { this.chase = (this.chase || 0) + 1; this.calm = 0; }
     else if (adj || ++this.calm > 20) this.chase = 0;
     if (this.dodgeTell()) return true; // w2-tells: out of a telegraphed blow first, even when giving up a chase
+    if (this.leaveFire()) return true; // group 4: out of burning ground (src/surfaces.js)
     if (this.kindleHold(threats)) return true; // r0-lamp: time a lamp's first light
     if (threats.length && this.chase > 30 && p.hp > p.maxHp * 0.5) {
       if (this.chase > 80) this.chase = 0;
@@ -498,6 +500,7 @@ export class Bot {
     for (const { m } of near) {
       const path = g.pathTo((x, y) => cheb(x, y, m.x, m.y) <= 1);
       if (path && this.tellCells?.has(idx(g.level, path[0][0], path[0][1]))) return g.wait(); // w2-tells: don't walk into a blow
+      if (path && g.surfaceAt(path[0][0], path[0][1]) === 'fire' && g.surfaceAt(p.x, p.y) !== 'fire') return g.wait(); // group 4: let it come through the fire
       if (path && g.stepAlong(path)) return true;
     }
     return this.explore(true);
@@ -885,6 +888,26 @@ export class Bot {
     return g.move(best[0], best[1]);
   }
   // --- end w2-tells ---
+  // --- group 4: burning ground. Standing in fire, step to the free neighbour
+  // that is not burning, with the fewest awake monsters next to it. (Pathing
+  // above goes round fire when it can; the engine warns before a step into it,
+  // and explore() steps on after the warning when that is the only way.) ---
+  leaveFire() {
+    const g = this.g, p = g.player, lv = g.level;
+    if (!lv.surf || g.surfaceAt(p.x, p.y) !== 'fire') return false;
+    let best = null, bestScore = -Infinity;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = p.x + dx, y = p.y + dy;
+      if ((!dx && !dy) || !g.isFree(x, y) || g.surfaceAt(x, y) === 'fire' || trapKind(lv.tiles[idx(lv, x, y)])) continue;
+      const score = -g.s.monsters.filter((m) => m.hp > 0 && !m.asleep && cheb(m.x, m.y, x, y) <= 1).length - (this.tellCells?.has(idx(lv, x, y)) ? 5 : 0);
+      if (score > bestScore) { bestScore = score; best = [dx, dy]; }
+    }
+    if (!best) return false;
+    this.notes.leftFire = (this.notes.leftFire || 0) + 1;
+    this.log('out of the fire');
+    return g.move(best[0], best[1]);
+  }
+  // --- end group 4 ---
 
   // --- w1-lantern: the dial. Open, except Blaze beside the Warden with oil to spare. ---
   // (The bot never sets the lantern down. Pathing above uses game.walkableAt and
@@ -922,7 +945,7 @@ export class Bot {
   }
 
   bfs(isGoal, avoidTraps) {
-    const g = this.g, lv = g.level, p = g.player;
+    const g = this.g, lv = g.level, p = g.player, fire = lv.surf;
     const n = lv.w * lv.h, prev = new Int32Array(n).fill(-1);
     const start = idx(lv, p.x, p.y); prev[start] = start;
     const q = [start];
@@ -940,6 +963,7 @@ export class Bot {
         const t = lv.tiles[j];
         if (prev[j] >= 0 || !lv.seen[j] || !g.walkableAt(nx, ny)) continue;
         if (avoidTraps && (trapKind(t) || t === T.ALTAR)) continue;
+        if (avoidTraps && fire && fire[j] === FIRE_CODE && !isGoal(nx, ny, j)) continue; // group 4: round burning ground when there is a way
         if (this.tellCells?.has(j) && !isGoal(nx, ny, j)) continue; // w2-tells
         prev[j] = i; q.push(j);
       }

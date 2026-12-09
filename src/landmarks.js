@@ -33,7 +33,7 @@ const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]
 // Floor a landmark may be drawn over when it sits inside a room or an open cave.
 const OPEN_OK = new Set([T.FLOOR, T.RUBBLE, T.WATER, T.FUNGUS]);
 // Splash colours that mean fire (fire potions, oil flasks, fireballs, my own blasts).
-const FIRE_SPLASH = new Set(['#ff8a3d', '#ffb347', '#ff7a2a', '#ff6a2a', '#ff9a4a']);
+export const FIRE_SPLASH = new Set(['#ff8a3d', '#ffb347', '#ff7a2a', '#ff6a2a', '#ff9a4a']);
 const FIRE_KINDS = new Set(['fire', 'burning']);
 const HALL_DEPTH = 15;
 const NUMBER_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
@@ -426,7 +426,11 @@ export const landmarkMethods = {
       if (m.hp > 0) this.addStatus(m, 'burning', 3);
     }, '#ff7a2a');
     const S = BARREL_BLAST.slick;
-    if (this.addSurface) for (let yy = y - S; yy <= y + S; yy++) for (let xx = x - S; xx <= x + S; xx++) if (inside(lv, xx, yy) && WALK(lv.tiles[idx(lv, xx, yy)])) this.addSurface(xx, yy, 'oil');
+    if (this.addSurface) {
+      for (let yy = y - S; yy <= y + S; yy++) for (let xx = x - S; xx <= x + S; xx++) if (inside(lv, xx, yy) && WALK(lv.tiles[idx(lv, xx, yy)])) this.addSurface(xx, yy, 'oil');
+      // The slick is alight where the barrel stood; the fire runs out across it over the next turns (src/surfaces.js).
+      this.addSurface(x, y, 'fire');
+    }
     this.noise(x, y, 9, 'burst');
     let caught = 0;
     for (const [xx, yy] of cells) {
@@ -911,8 +915,7 @@ export const landmarkMethods = {
     for (const [x, y] of wet) {
       const t = lv.tiles[idx(lv, x, y)];
       if (t === T.FLOOR || t === T.RUBBLE) this.setTile(x, y, T.WATER);
-      // Water puts fire out.
-      if (lv.surf) { const i = idx(lv, x, y); if (lv.surf[i] === 2) { lv.surf[i] = 0; if (lv.surfT) lv.surfT[i] = 0; } }
+      // Water puts fire out, and carries oil and smoke off (src/surfaces.js).
       this.clearSurface?.(x, y);
     }
     for (const [x, y] of dry) if (lv.tiles[idx(lv, x, y)] === T.WATER) this.setTile(x, y, T.FLOOR);

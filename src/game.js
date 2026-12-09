@@ -23,12 +23,15 @@ import { photicMethods } from './photic.js';
 import { tellMethods } from './tells.js';
 import { loreMethods, addLoreFilter } from './lore.js';
 import { addSection } from './tooltip.js';
+import { SURFACES } from './data/surfaces.js';
+const FIRE_SURF = SURFACES.fire.code, SMOKE_SURF = SURFACES.smoke.code; // lv.surf codes (src/surfaces.js)
 
 export const MAX_DEPTH = 15;
 // 2: characters (attributes, ancestry, calling). 3: the town, kept levels, spendable gold.
 // 4: the lantern dial, named districts, the Chronicle and gutterlights (wave 1).
 // 5: umbral ground, photic habits, tells, canals and glass (wave 2).
-export const SAVE_VERSION = 6;
+// 6: city lamps and landmarks (wave 3). 7: surfaces, lv.surf and lv.surfT (group 4).
+export const SAVE_VERSION = 7;
 export const INV_MAX = 18;
 // How far a wand reaches unless its definition says otherwise, and the most
 // charges a wand can hold after recharging.
@@ -639,7 +642,9 @@ export class Game {
     this.vis = new Uint8Array(n);
     const st = this.stats(), light = st.light;
     // A doorLight relic lets the lantern's light (and so your sight) pass closed doors within its radius.
-    const opaque = (x, y) => !inside(lv, x, y) || (!transparent(lv.tiles[idx(lv, x, y)]) && !(st.doorLight && lv.tiles[idx(lv, x, y)] === T.DOOR && edist(x, y, p.x, p.y) <= light));
+    // Smoke (src/surfaces.js) blocks sight as a wall does.
+    const sf = lv.surf;
+    const opaque = (x, y) => !inside(lv, x, y) || (!transparent(lv.tiles[idx(lv, x, y)]) && !(st.doorLight && lv.tiles[idx(lv, x, y)] === T.DOOR && edist(x, y, p.x, p.y) <= light)) || (sf != null && sf[idx(lv, x, y)] === SMOKE_SURF);
     const reach2 = light + 0.5 < 0 ? -1 : (light + 0.5) * (light + 0.5), los = this.los, vis = this.vis, w = lv.w, h = lv.h, px = p.x, py = p.y; // perf: squared distance, no closures over idx
     computeFov(p.x, p.y, 22, opaque, (x, y) => {
       if (x < 0 || y < 0 || x >= w || y >= h) return;
@@ -1118,9 +1123,11 @@ export class Game {
   }
 
   clearShot(a, b) {
+    const sf = this.level.surf; // smoke spoils the aim (src/surfaces.js)
     for (const [x, y] of line(a.x, a.y, b.x, b.y)) {
       if (x === b.x && y === b.y) return true;
       if (!transparent(tileAt(this.level, x, y)) || this.monsterAt(x, y)) return false;
+      if (sf && sf[idx(this.level, x, y)] === SMOKE_SURF) return false;
     }
     return true;
   }
@@ -1781,7 +1788,9 @@ export class Game {
   // Known traps and unused altars are walked around when possible.
   pathTo(isGoal, maxLen = 400, ignoreMonsters = false) {
     const lv = this.level;
-    const avoid = (t) => t === T.ALTAR || !!trapKind(t);
+    // Altars, known traps and burning ground (src/surfaces.js), when there is another way.
+    const sf = lv.surf;
+    const avoid = (t, j) => t === T.ALTAR || !!trapKind(t) || (sf != null && sf[j] === FIRE_SURF);
     const path = this.findPath(isGoal, ignoreMonsters, avoid);
     if (path || !lv.tiles.some(avoid)) return path;
     return this.findPath(isGoal, ignoreMonsters, null);
@@ -1812,7 +1821,7 @@ export class Game {
         if (wk[j] === 0) wk[j] = this.walkableAt(nx, ny) ? 1 : 2;
         if (wk[j] === 2) continue;
         if (!ignoreMonsters && blocked.has(j)) continue;
-        if (avoid && avoid(lv.tiles[j])) continue;
+        if (avoid && avoid(lv.tiles[j], j)) continue;
         prev[j] = i;
         q.push(j);
       }
@@ -2045,3 +2054,6 @@ Object.assign(Game.prototype, lampMethods); guardLamps(Game.prototype);
 // Landmarks and their props: barrels, braziers, levers, chandeliers (src/landmarks.js).
 import { landmarkMethods, installLandmarks } from './landmarks.js';
 Object.assign(Game.prototype, landmarkMethods); installLandmarks(Game.prototype);
+// Oil, fire and smoke on the floor (src/surfaces.js).
+import { surfaceMethods, installSurfaces } from './surfaces.js';
+Object.assign(Game.prototype, surfaceMethods); installSurfaces(Game.prototype);

@@ -448,7 +448,7 @@ test('the kiln will not melt a relic, and says so', () => {
   assert.ok(g.s.log.some((e) => e.text === WORDS.kilnRelic));
 });
 
-test('a barrel three tiles from a blast survives it: the chain runs on fuses only', () => {
+test('a barrel three tiles from a blast survives the blast; its burning slick reaches it later', () => {
   const g = landmarkArena(reg, 'last_cask');
   const lv = g.level, p = g.player;
   g.s.monsters = []; p.hp = p.maxHp = 500;
@@ -465,8 +465,15 @@ test('a barrel three tiles from a blast survives it: the chain runs on fuses onl
   lv.tiles[idx(lv, x, y)] = T.BARREL; lv.tiles[idx(lv, x + BARREL_BLAST.r + 1, y)] = T.BARREL;
   g.explodeBarrel(x, y);
   assert.deepEqual(lv.fuses, [], 'out of the blast radius: no fuse');
-  g.wait(); g.wait(); g.wait();
+  g.wait(); g.wait();
   assert.equal(lv.tiles[idx(lv, x + BARREL_BLAST.r + 1, y)], T.BARREL, 'the far barrel is still there');
+  // The slick burns outward a ring a turn (src/surfaces.js); once its edge is alight, the barrel beside it goes.
+  assert.equal(g.surfaceAt(x + BARREL_BLAST.r, y), 'fire', 'the edge of the slick is burning');
+  g.wait();
+  assert.equal(lv.tiles[idx(lv, x + BARREL_BLAST.r + 1, y)], T.RUBBLE, 'the burning slick set it off');
+  for (let i = 0; i < 40; i++) g.wait();
+  assert.equal(g.surfaceCount('fire'), 0, 'burnt out');
+  for (let i = 0; i < lv.tiles.length; i++) if (lv.tiles[i] === T.BARREL) lv.tiles[i] = T.FLOOR;
   // One inside the radius still catches, on a fuse, and goes the turn after.
   lv.tiles[idx(lv, x + 1, y + 1)] = T.BARREL; lv.tiles[idx(lv, x - 1, y)] = T.BARREL;
   g.explodeBarrel(x + 1, y + 1);
