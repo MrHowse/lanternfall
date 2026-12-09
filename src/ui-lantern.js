@@ -27,7 +27,7 @@ const FEEL = ['Dark. Burns nothing.', 'A bead of flame.', 'Everyday light.', 'Ev
 
 const fmtTurns = (n) => (n >= 10000 ? '10000+' : String(Math.round(n)));
 
-function gaugeHtml(g) {
+export function gaugeHtml(g) {
   const p = g.player, st = g.stats();
   const set = p.lantern, here = g.setLanternHere();
   const dial = set ? set.dial : st.dial;
@@ -51,7 +51,7 @@ function gaugeHtml(g) {
   else if (set) {
     name = `Set down · ${DIAL[dial].name}`;
     const where = g.lanternWhere();
-    line = here && where === 'at your feet' ? 'At your feet. Press <kbd>d</kbd> or <kbd>g</kbd> to pick it up.' : `${where.startsWith('in ') ? 'Left' : 'Set down'} ${esc(where)}.${dry ? ' It has gone out.' : ' It still burns your oil.'}`;
+    line = here && where === 'at your feet' ? (g.besideDarkLamp?.() ? 'At your feet. Press <kbd>d</kbd> to pick it up (<kbd>g</kbd> is for the lamp).' : 'At your feet. Press <kbd>d</kbd> or <kbd>g</kbd> to pick it up.') : `${where.startsWith('in ') ? 'Left' : 'Set down'} ${esc(where)}.${dry ? ' It has gone out.' : ' It still burns your oil.'}`;
   } else {
     name = DIAL[dial].name;
     if (town) line = 'The street lamps do the work: no oil burns in town.';
@@ -78,7 +78,7 @@ function setButton(g, here, town, dry) {
   if (p.noLantern) return '';
   if (p.lantern) {
     const atFeet = here && here.x === p.x && here.y === p.y;
-    return atFeet ? '<button class="lg-set" data-lact="setdown" title="Pick the lantern up (d or g). Takes a turn.">Pick up</button>' : '<kbd>d</kbd>';
+    return atFeet ? `<button class="lg-set" data-lact="setdown" title="Pick the lantern up (${g.besideDarkLamp?.() ? 'd' : 'd or g'}). Takes a turn.">Pick up</button>` : '<kbd>d</kbd>';
   }
   if (town || dry || !(p.dial > 0)) return '<kbd>d</kbd>';
   return '<button class="lg-set" data-lact="setdown" title="Set the lantern down here (d). Takes a turn.">Set down</button>';

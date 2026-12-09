@@ -68,6 +68,7 @@ export const LAMP_TEXT = {
   paidDesc: 'Stay beside it while it catches.',
   leave: 'You leave the lamp dark, for now.',
   start: 'You hold your lantern to the wick. It drinks from your flame.',
+  startHand: 'Your lantern is not feeding it, so you coax the wick by hand. It will be slow.',
   rouse: 'The glass rings as you work. Somewhere in the dark, things lift their heads.',
   keep: 'You go back to coaxing the wick.',
   // Said as the heat climbs past each sixth of the way (the last one never: it catches).

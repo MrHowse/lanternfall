@@ -17,6 +17,7 @@ import { edist, line } from '../src/fov.js';
 import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
 import { makeRegistry } from './sim.mjs';
 import { lampMarker, lampsHtml } from '../src/ui-lamps.js';
+import { gaugeHtml } from '../src/ui-lantern.js';
 import { HINTS, HINT_GAP } from '../src/data/hints.js';
 import { pickHint, showHint } from '../src/hints.js';
 import * as L from '../src/data/lamps.js';
@@ -405,6 +406,7 @@ test('lantern set down beside a dark lamp: g and the panel button go to the lamp
   assert.ok(g.setLantern(), 'set it down');
   assert.ok(g.player.lantern);
   assert.match(lampsHtml(g), /data-lact="lamp"[^>]*>Kindle it</, 'the panel button is the lamp\'s own, not pickup');
+  assert.match(gaugeHtml(g), /Press <kbd>d<\/kbd> to pick it up \(<kbd>g<\/kbd> is for the lamp\)/, 'the lantern panel says what g does here');
   assert.ok(g.pickup(), 'g does something');
   assert.equal(g.s.pendingChoice?.kind, 'lamp', 'g opens the lamp choice');
   assert.ok(g.player.lantern, 'and leaves the lantern on the floor');
@@ -414,6 +416,7 @@ test('lantern set down beside a dark lamp: g and the panel button go to the lamp
   assert.equal(g.s.pendingChoice?.kind, 'lamp');
   g.choose(0);
   assert.ok(g.s.kindle && g.kindleByHand(), 'kindling by hand');
+  assert.ok(logHas(g, /coax the wick by hand/) && !logHas(g, /You hold your lantern to the wick/), 'and it says so from the start');
   g.cancelKindle(true);
   assert.ok(g.lanternKey(), 'd picks the lantern up');
   assert.ok(!g.player.lantern);
@@ -424,6 +427,7 @@ test('lantern set down beside a dark lamp: g and the panel button go to the lamp
   for (let y = 1; y < h.level.h - 1 && !spot; y++) for (let x = 1; x < h.level.w - 1; x++) if (h.walkableAt(x, y) && !h.monsterAt(x, y) && Math.max(Math.abs(x - l.x), Math.abs(y - l.y)) > 3) { spot = { x, y }; break; }
   h.player.x = spot.x; h.player.y = spot.y; h.player.oil = 800; h.setDial(2, true); h.afterMove();
   h.setLantern();
+  assert.match(gaugeHtml(h), /Press <kbd>d<\/kbd> or <kbd>g<\/kbd> to pick it up/);
   assert.ok(h.pickup() && !h.player.lantern, 'away from the lamp, g takes the lantern');
   assert.equal(h.touchLamp(), false, 'and the lamp button does nothing from afar');
 });

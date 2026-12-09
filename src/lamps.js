@@ -229,8 +229,9 @@ export const lampMethods = {
   // are in src/data/lamps.js.
   startKindle(l) {
     const s = this.s;
-    s.kindle = { depth: s.depth, x: l.x, y: l.y, heat: 0, auto: true };
-    this.msg(L.LAMP_TEXT.start, 'info');
+    const hand = this.kindleByHand();
+    s.kindle = { depth: s.depth, x: l.x, y: l.y, heat: 0, auto: true, ...(hand ? { hand: true } : {}) };
+    this.msg(hand ? L.LAMP_TEXT.startHand : L.LAMP_TEXT.start, 'info');
     this.fx.push({ t: 'kindle', x: l.x, y: l.y });
     if (!l.roused) {
       l.roused = true;
