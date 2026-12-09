@@ -173,6 +173,7 @@ export function installChronicleUi(UI) {
     this.chronRecorded = game;
     const { chron, changes } = advanceChronicle(this.chronicle(), game.summary(), game.s.chronOut || []);
     this.chron = chron;
+    this.chronUnreadable = false; // the fresh Chronicle has a night in it now: the title-screen note has said its piece
     this.nightChanges = changes;
     this.storeChronicle();
     return changes;
