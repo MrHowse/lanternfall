@@ -244,7 +244,7 @@ export const tellMethods = {
     def.guard.countered = true;
     const n = this.rng.roll(GUARD_COUNTER);
     this.msg(`${this.name(def, true)} catches your blow on its shield and drives the rim into you.`, 'hurt');
-    this.fx.push({ t: 'bump', id: def.id, dx: Math.sign(p.x - def.x), dy: Math.sign(p.y - def.y) });
+    this.fx.push({ t: 'bump', id: def.id, x: def.x, y: def.y, dx: Math.sign(p.x - def.x), dy: Math.sign(p.y - def.y) });
     this.callout(p.x, p.y, 'COUNTERED', '#d8c8a8', 1);
     this.damage(p, n, 'shove', def);
   },

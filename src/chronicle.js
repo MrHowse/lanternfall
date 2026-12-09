@@ -33,6 +33,40 @@ export function emptyChronicle() {
 // Where an unreadable Chronicle is copied before a fresh one replaces it, so the
 // lifetime it held is not lost for good (it can be mended by hand and put back).
 export const CHRONICLE_BACKUP_KEY = 'lanternfall.chronicle.v1.unreadable';
+// How many damaged copies are kept: the first under CHRONICLE_BACKUP_KEY, later
+// ones under CHRONICLE_BACKUP_KEY + '.2', '.3' and so on.
+export const CHRONICLE_BACKUPS_MAX = 9;
+
+// The key the n-th backup lives under (n from 1).
+export function chronicleBackupKey(n) { return n <= 1 ? CHRONICLE_BACKUP_KEY : `${CHRONICLE_BACKUP_KEY}.${n}`; }
+
+// Copy unreadable Chronicle text into the first free backup key, never over an
+// older copy. If the same text is already kept (the page was reloaded before the
+// fresh Chronicle was saved), that key is reused. `store` is anything with
+// getItem/setItem (localStorage, or a fake in tests). Returns the key the text
+// is kept under, or null if it could not be kept (storage full, every slot used,
+// or storage unavailable): the caller must not claim a copy exists then.
+export function backupChronicleText(store, text) {
+  try {
+    for (let n = 1; n <= CHRONICLE_BACKUPS_MAX; n++) {
+      const key = chronicleBackupKey(n);
+      const held = store.getItem(key);
+      if (held === text) return key;
+      if (held == null) { store.setItem(key, text); return store.getItem(key) === text ? key : null; }
+    }
+  } catch { /* storage unavailable or full */ }
+  return null;
+}
+
+// The title-screen note for an unreadable Chronicle. `key` is where
+// backupChronicleText kept the damaged copy, or null if it could not keep one:
+// the note only promises a copy that exists. Plain text; the UI adds markup.
+export function unreadableNote(key) {
+  const head = 'Your Chronicle could not be read, so the city remembers nothing of you and starts afresh.';
+  return key
+    ? { head, tail: 'The damaged copy is kept in this browser’s storage as', key, end: 'in case someone patient can mend it.' }
+    : { head, tail: 'The browser would not hold a spare copy, so the next save writes over the damaged one. If it matters, copy it out of this browser’s storage now, from', key: CHRONICLE_KEY, end: 'before you play on.' };
+}
 
 // Read the stored text of a Chronicle. null or '' means there is none yet.
 // Text that is not JSON, or JSON that is not a plain object, is unreadable: the

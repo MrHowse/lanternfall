@@ -980,9 +980,12 @@ The Chronicle is everything Lanternfall remembers between descents. It is one
 plain JSON object, kept in the browser under `lanternfall.chronicle.v1`. Each
 finished descent is a **night**. If that text cannot be read (not JSON, or not an
 object), `readChronicleText` in `src/chronicle.js` says so, the game copies it to
-`lanternfall.chronicle.v1.unreadable` (an older copy there is kept), starts a fresh
-Chronicle and says so on the title screen. To mend it, fix the JSON in the backup
-and put it back under the main key.
+`lanternfall.chronicle.v1.unreadable`, starts a fresh Chronicle and says so on the
+title screen. A later break never overwrites an older copy: it goes under
+`lanternfall.chronicle.v1.unreadable.2`, `.3` and so on, up to nine
+(`backupChronicleText`, `CHRONICLE_BACKUPS_MAX`). If no copy can be kept (storage
+full), the title screen says that instead of promising one. To mend it, fix the
+JSON in the backup and put it back under the main key.
 
 ```js
 {

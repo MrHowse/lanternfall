@@ -4,7 +4,7 @@
 // Run with: node tools/test-chronicle.mjs
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
-import { emptyChronicle, advanceChronicle, registerChronicleReducer, normaliseChronicle, LINE_MAX, GUTTERS_MAX, readChronicleText, CHRONICLE_KEY, CHRONICLE_BACKUP_KEY, descentRates, DESCENTS_LAST } from '../src/chronicle.js';
+import { emptyChronicle, advanceChronicle, registerChronicleReducer, normaliseChronicle, LINE_MAX, GUTTERS_MAX, readChronicleText, CHRONICLE_KEY, CHRONICLE_BACKUP_KEY, backupChronicleText, chronicleBackupKey, CHRONICLE_BACKUPS_MAX, unreadableNote, descentRates, DESCENTS_LAST } from '../src/chronicle.js';
 import { installChronicleUi } from '../src/ui-chronicle.js';
 import { MEMORIES, memoryFor, memoriesFor, aName, theName, FALL_WINDOW } from '../src/data/memories.js';
 import { TEND_OIL, GUTTER_MIN_OIL } from '../src/flame.js';
@@ -503,21 +503,57 @@ test('chronicle UI: a corrupt store is copied to the backup key before anything 
     mem.set(CHRONICLE_KEY, broken);
     const ui = new Fake();
     assert.equal(ui.chronicle().night, 0, 'starts afresh');
-    assert.equal(ui.chronUnreadable, true, 'the title screen is told');
+    assert.deepEqual(ui.chronUnreadable, { key: CHRONICLE_BACKUP_KEY }, 'the title screen is told where the copy is');
     assert.equal(mem.get(CHRONICLE_BACKUP_KEY), broken, 'the damaged text is kept');
     ui.storeChronicle();
     assert.equal(mem.get(CHRONICLE_BACKUP_KEY), broken, 'saving the fresh one leaves the backup alone');
-    // A second break later does not overwrite the first backup.
+    // Reloading before the fresh one is saved: the same text, the same key, no second copy.
+    mem.set(CHRONICLE_KEY, broken);
+    const ui1 = new Fake();
+    ui1.chronicle();
+    assert.deepEqual(ui1.chronUnreadable, { key: CHRONICLE_BACKUP_KEY });
+    assert.ok(!mem.has(chronicleBackupKey(2)), 'no duplicate copy');
+    // A second, different break later is kept too, under its own key, and the first stays.
     mem.set(CHRONICLE_KEY, 'junk');
     const ui2 = new Fake();
     ui2.chronicle();
-    assert.equal(ui2.chronUnreadable, true);
-    assert.equal(mem.get(CHRONICLE_BACKUP_KEY), broken);
+    assert.deepEqual(ui2.chronUnreadable, { key: chronicleBackupKey(2) }, 'the note names the new copy');
+    assert.equal(mem.get(CHRONICLE_BACKUP_KEY), broken, 'the first backup is untouched');
+    assert.equal(mem.get(chronicleBackupKey(2)), 'junk', 'the second break is kept');
     // A healthy store says nothing.
     mem.set(CHRONICLE_KEY, JSON.stringify({ ...emptyChronicle(), night: 5 }));
     const ui3 = new Fake();
     assert.equal(ui3.chronicle().night, 5);
     assert.ok(!ui3.chronUnreadable);
+  } finally { globalThis.localStorage = old; }
+});
+
+test('chronicle: a backup that cannot be made is not promised', () => {
+  // Storage that refuses writes (a full quota throws in real browsers).
+  const full = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } };
+  assert.equal(backupChronicleText(full, 'junk'), null);
+  // Every slot already holds a different copy.
+  const mem = new Map(Array.from({ length: CHRONICLE_BACKUPS_MAX }, (_, i) => [chronicleBackupKey(i + 1), `old ${i}`]));
+  const store = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, v) };
+  assert.equal(backupChronicleText(store, 'new junk'), null, 'no slot is overwritten');
+  assert.equal(mem.get(CHRONICLE_BACKUP_KEY), 'old 0');
+  // The note matches: a kept copy is named; a lost one is not claimed.
+  const kept = unreadableNote(CHRONICLE_BACKUP_KEY);
+  assert.equal(kept.key, CHRONICLE_BACKUP_KEY);
+  assert.match(kept.tail, /kept/);
+  const lost = unreadableNote(null);
+  assert.equal(lost.key, CHRONICLE_KEY, 'it points at the damaged text itself');
+  assert.doesNotMatch(`${lost.head} ${lost.tail} ${lost.end}`, /is kept/);
+  // And through the UI: the title-screen state says there is no copy.
+  const old = globalThis.localStorage;
+  const m2 = new Map([[CHRONICLE_KEY, 'not json']]);
+  globalThis.localStorage = { getItem: (k) => (m2.has(k) ? m2.get(k) : null), setItem: () => { throw new Error('QuotaExceededError'); } };
+  try {
+    class Fake { constructor() { this.meta = {}; } }
+    installChronicleUi(Fake);
+    const ui = new Fake();
+    ui.chronicle();
+    assert.deepEqual(ui.chronUnreadable, { key: null });
   } finally { globalThis.localStorage = old; }
 });
 

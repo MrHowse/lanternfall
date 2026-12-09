@@ -864,7 +864,7 @@ export class Game {
     const rng = this.rng;
     if (def.disguised) this.revealMimic(def);
     const sleeping = def !== this.player && def.asleep;
-    this.fx.push({ t: 'bump', id: att.id, dx: Math.sign(def.x - att.x), dy: Math.sign(def.y - att.y) });
+    this.fx.push({ t: 'bump', id: att.id, x: att.x, y: att.y, dx: Math.sign(def.x - att.x), dy: Math.sign(def.y - att.y) });
     if (!rng.chance(this.hitChance(att, def))) {
       this.fx.push({ t: 'miss', x: def.x, y: def.y });
       if (att === this.player) this.msg(`You miss ${this.name(def)}.`, 'dim');

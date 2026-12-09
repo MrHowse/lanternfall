@@ -16,7 +16,7 @@ Object.assign(KEYMAP, { ';': 'chronicle' }); // w1-chronicle
 Object.assign(KEYMAP, { q: 'knock' }); // w2-umbral
 import { installDistrictsUi } from './ui-districts.js';
 import { installChronicleUi } from './ui-chronicle.js';
-import { CHRONICLE_BACKUP_KEY, descentRates, DESCENTS_LAST } from './chronicle.js';
+import { unreadableNote, descentRates, DESCENTS_LAST } from './chronicle.js';
 import { installUmbralUi } from './ui-umbral.js';
 import { installLoreUi, mergeLog } from './ui-lore.js';
 import { installWaterglassUi } from './ui-waterglass.js';
@@ -756,7 +756,7 @@ export class UI {
       <div class="title-art">${art}</div>
       <p>The city above sank into the earth long ago, and took its light with it. Only ${TOWN_NAME}, at the top of the Undercroft, still keeps its lamps burning. Fifteen depths down, the Hollow Warden guards the Dawnstone. Your lantern has oil for now.</p>
       ${this.oldSave ? '<p class="unlock">Your last descent was saved by an older version of Lanternfall and can’t be continued. Start a new one: some of the city now exists only in the dark, the monsters have opinions about your light, Bellwater has flooded, and the old city lamps are waiting for oil.</p>' : ''}
-      ${this.chronUnreadable ? `<p class="unlock">Your Chronicle could not be read, so the city remembers nothing of you and starts afresh. The damaged copy is kept in this browser’s storage as <code>${CHRONICLE_BACKUP_KEY}</code>, in case someone patient can mend it.</p>` : ''}
+      ${this.chronUnreadable ? ((n) => `<p class="unlock">${n.head} ${n.tail} <code>${n.key}</code>, ${n.end}</p>`)(unreadableNote(this.chronUnreadable.key)) : ''}
       ${this.loadFailed ? '<p class="unlock">Your last descent could not be loaded. Something in the save was broken beyond mending. Start a new one.</p>' : ''}
       <div class="btns">
         ${hasSave ? '<button class="btn main" id="t-cont">Continue descent</button>' : ''}

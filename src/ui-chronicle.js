@@ -4,7 +4,7 @@
 // on the map. Installed onto the UI (and the Renderer) by installChronicleUi(UI)
 // at the bottom of ui.js. The engine side is src/chronicle.js and src/flame.js.
 import { Renderer } from './render.js';
-import { CHRONICLE_KEY, CHRONICLE_BACKUP_KEY, readChronicleText, advanceChronicle, chronicleFromMeta } from './chronicle.js';
+import { CHRONICLE_KEY, backupChronicleText, readChronicleText, advanceChronicle, chronicleFromMeta } from './chronicle.js';
 import { memoryFor, memoriesFor, aName } from './data/memories.js';
 import { GUTTER_NIGHTS } from './flame.js';
 import { MAX_DEPTH } from './game.js';
@@ -155,10 +155,12 @@ export function installChronicleUi(UI) {
         this.chron = chron;
         if (unreadable) {
           // Keep the damaged text before the next save overwrites it, and say so on
-          // the title screen. An older backup is kept: it is the one most likely to
-          // hold a long lifetime.
-          this.chronUnreadable = true;
-          try { if (!localStorage.getItem(CHRONICLE_BACKUP_KEY)) localStorage.setItem(CHRONICLE_BACKUP_KEY, stored); } catch { /* storage unavailable */ }
+          // the title screen. Older backups are never overwritten; each new break
+          // gets its own key. `key` is null if the copy could not be made, and the
+          // title screen then says so instead of promising a copy.
+          let key = null;
+          try { key = backupChronicleText(localStorage, stored); } catch { key = null; }
+          this.chronUnreadable = { key };
         }
       }
     }

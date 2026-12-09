@@ -246,16 +246,45 @@ await test('legend sounds play through forward(), not hard-coded tones in ui.js'
   a._on = true;
   const g = { s: { depth: 3 }, player: { x: 0, y: 0, oil: 500, dial: 2, lanternOn: true, gold: 0 }, reg: { hooks: {} }, level: { w: 1, h: 1, tiles: [0] },
     fx: [{ t: 'unique', x: 60, y: 40 }, { t: 'phase', x: 2, y: 0 }, { t: 'toll', x: 1, y: 1 }, { t: 'relic', x: 0, y: 0 }, { t: 'dawn', x: 0, y: 0 }, { t: 'lore', id: 'grudge' },
-      { t: 'bump', id: 0, x: 1, y: 0 }, { t: 'proj', from: [0, 0], to: [3, 0] }, { t: 'mirror', x: 2, y: 0 }, { t: 'rally', x: 4, y: 0 }] };
+      { t: 'bump', id: 0, x: 0, y: 0, dx: 1, dy: 0 }, { t: 'proj', from: [0, 0], to: [3, 0] }, { t: 'mirror', x: 2, y: 0 }, { t: 'rally', x: 4, y: 0 }] };
   a.forward(g);
   const keys = played.map(([k]) => k);
   for (const k of ['unique', 'phase', 'toll', 'relic', 'dawn', 'lore', 'bump', 'proj', 'mirror', 'rally']) assert.ok(keys.includes(k), `${k} plays`);
   assert.deepEqual(played.find(([k]) => k === 'unique')[1].pan, undefined, 'a unique far off is still heard, unpanned');
   // At most three of one sound per action, however many blows land.
   played.length = 0;
-  g.fx = Array.from({ length: 9 }, () => ({ t: 'bump', id: 0, x: 1, y: 0 }));
+  g.fx = Array.from({ length: 9 }, () => ({ t: 'bump', id: 0, x: 0, y: 0, dx: 1, dy: 0 }));
   a.forward(g);
   assert.equal(played.filter(([k]) => k === 'bump').length, 3);
+});
+
+await test('a blow is heard where it lands: the engine places its bump, and a far one is silent', async () => {
+  const { Game } = await import('../src/game.js');
+  const { makeRegistry } = await import('./sim.mjs');
+  const { Audio } = await import('../src/audio.js');
+  const g = new Game(makeRegistry()).newRun('bump-place', 'wanderer');
+  const m = g.s.monsters.find((x) => x.hp > 0);
+  assert.ok(m, 'the first level has a monster');
+  const victim = g.s.monsters.find((x) => x !== m && x.hp > 0) || g.player;
+  g.fx = [];
+  g.attack(m, victim);
+  const bump = g.fx.find((e) => e.t === 'bump');
+  assert.ok(bump, 'attack() pushes a bump');
+  assert.equal(bump.x, m.x, 'the bump carries the attacker\'s x');
+  assert.equal(bump.y, m.y, 'the bump carries the attacker\'s y');
+  const a = new Audio(false);
+  a._on = true;
+  // Far: move the attacker's recorded spot well out of earshot of the player.
+  const far = { ...bump, x: g.player.x + 60, y: g.player.y };
+  assert.equal(a.place(far, g), null, 'a blow 60 tiles off is out of earshot');
+  const near = { ...bump, x: g.player.x + 6, y: g.player.y };
+  const pl = a.place(near, g);
+  assert.ok(pl && pl.gain < 1 && pl.pan > 0, 'a blow 6 tiles east is softer and panned right');
+  const played = [];
+  a.play = (k, o) => played.push([k, o]);
+  g.fx = [far, { t: 'dmg', x: far.x, y: far.y }];
+  a.forward(g);
+  assert.ok(!played.some(([k]) => k === 'bump'), 'forward() plays no scuff for a far blow');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
