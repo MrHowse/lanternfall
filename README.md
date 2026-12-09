@@ -184,6 +184,7 @@ in Node too (the tests and the bot use it there).
 | `src/main.js` | Entry point: builds the registry (data, packs, mods) and starts the UI. |
 | `src/game.js` | The engine: turns, combat, items, vision, pathing, saving. No DOM. |
 | `src/rng.js`, `src/fov.js`, `src/tiles.js` | Seeded randomness; field of view; terrain types. |
+| `src/tooltip.js` | Tooltip sections: the extra paragraphs on a monster's tooltip (a carried lantern, what the Warden remembers). |
 | `src/mapgen.js` | Level generation: rooms and corridors, caves, the hall, the town; level layers for saving. |
 | `src/lantern.js` | The dial, the set-down lantern, the light map, noise and awareness; `walkableAt` and filters. |
 | `src/town.js` | Emberwell: shops, the stash, recall, levels kept as you left them. |

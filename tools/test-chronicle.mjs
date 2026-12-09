@@ -4,6 +4,7 @@
 // Run with: node tools/test-chronicle.mjs
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
+import { addSection, getSection, sectionsHtml } from '../src/tooltip.js';
 import { emptyChronicle, advanceChronicle, registerChronicleReducer, normaliseChronicle, LINE_MAX, GUTTERS_MAX, readChronicleText, CHRONICLE_KEY, CHRONICLE_BACKUP_KEY, backupChronicleText, chronicleBackupKey, CHRONICLE_BACKUPS_MAX, unreadableNote, descentRates, DESCENTS_LAST } from '../src/chronicle.js';
 import { installChronicleUi } from '../src/ui-chronicle.js';
 import { MEMORIES, memoryFor, memoriesFor, aName, theName, FALL_WINDOW } from '../src/data/memories.js';
@@ -342,6 +343,12 @@ test('grudge: a unique that took a lantern carries it, is tougher, lights up, an
   g.flameArrive({ revisit: true });
   assert.equal(m.maxHp, Math.round(base * 1.25));
   assert.ok(g.ask('lightSources', []).some((l) => l.x === m.x && l.y === m.y && l.r === 3));
+  // Its tooltip says so, heirloom and all.
+  const sec = g.describeMonster(m).sections.find((x) => x.id === 'lantern');
+  assert.equal(sec?.title, 'Carries a lantern');
+  assert.match(sec.text, /^Brannoc Peat's, taken when they fell\./);
+  assert.match(sec.text, /Kill it to bring the lantern home, and Brannoc Peat's \w+ with it\.$/);
+  assert.match(sectionsHtml(g.describeMonster(m), (t) => String(t)), /<b>Carries a lantern\.<\/b> Brannoc Peat's/);
   g.wait();
   assert.ok(g.s.log.some((l) => l.text === 'Grisk Lampjaw wears Brannoc Peat\'s lantern. It burns brighter for it.'));
   const items = g.s.items.length;
@@ -352,6 +359,22 @@ test('grudge: a unique that took a lantern carries it, is tougher, lights up, an
   const r = advanceChronicle(g.s.chron, g.summary(), g.s.chronOut);
   assert.equal(r.chron.gutters.length, 0);
   assert.equal(memoriesFor(r.chron.line)[0]?.id !== 'grudge-unique', true, 'the grudge is settled');
+});
+
+test('tooltip sections: replaced by id, kept in order, escaped; an ordinary monster has none', () => {
+  const info = {};
+  addSection(info, { id: 'b', text: 'second' });
+  addSection(info, { id: 'a', text: 'first', order: 10, title: 'A' });
+  addSection(info, { id: 'b', text: 'second, again' });
+  addSection(info, { id: 'c', text: '' });
+  assert.deepEqual(info.sections.map((x) => x.id), ['a', 'b']);
+  assert.equal(getSection(info, 'b').text, 'second, again');
+  const esc = (t) => String(t).replace(/</g, '&lt;');
+  assert.equal(sectionsHtml({ sections: [{ id: 'x', text: '<i>' }] }, esc), '<p class="tipsec" data-sec="x">&lt;i></p>');
+  const g = new Game(reg).newRun('tip-1', 'wanderer');
+  g.enterLevel(2);
+  const at = g.freeNear(g.player.x, g.player.y, 3);
+  assert.deepEqual(g.describeMonster(g.spawn('rat', at.x, at.y, {})).sections, []);
 });
 
 test('mire: bloats and gas vents within 8 tiles are marked', () => {

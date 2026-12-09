@@ -64,6 +64,8 @@ button.row:hover,button.row:focus-visible{background:var(--panel2);border-color:
 #tip h4 .g{font:800 18px var(--glyph)}
 #tip p{margin:2px 0;color:#c9c2b4}
 #tip .k{color:var(--dim);font-size:13px}
+#tip .tipsec{color:#ffcf8a;font-size:13px}
+#tip .tipsec b{color:#ffe0a8}
 #banner{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#0d1012ee;border:1px solid var(--amber);color:var(--amber);border-radius:8px;padding:6px 14px;font-size:15px;z-index:4;white-space:nowrap}
 #modal{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:10;padding:16px}
 #modal[hidden],#tip[hidden],#banner[hidden]{display:none}

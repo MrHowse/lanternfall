@@ -19,6 +19,7 @@ import { idx, inside, tileAt, distanceMap, inSpecial, randomFloor } from './mapg
 import { dist, edist } from './fov.js';
 import { registerChronicleReducer } from './chronicle.js';
 import { DIAL, DIAL_DEFAULT } from './lantern.js';
+import { addSection } from './tooltip.js';
 import * as L from './data/lamps.js';
 import { WARDEN_ADAPT, DEFAULT_ADAPT, HALL_GREETING, WARDEN_MEMORY_MAX, learnLine } from './data/warden-memory.js';
 
@@ -820,7 +821,10 @@ export function guardLamps(proto) {
   proto.describeMonster = function describeWarden(m) {
     const d = describe.call(this, m);
     if (m.memory?.armour) d.armour += m.memory.armour;
-    if (m.remembers?.length) d.traits = [...d.traits, `It remembers: ${m.remembers.join(', ')}`];
+    if (m.remembers?.length) {
+      const t = m.remembers.join(', ');
+      addSection(d, { id: 'remembers', order: 20, title: 'It remembers', text: `${t[0].toUpperCase()}${t.slice(1)}.` });
+    }
     return d;
   };
 }

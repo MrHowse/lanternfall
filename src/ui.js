@@ -6,6 +6,7 @@ import { Renderer } from './render.js';
 import { TILE, T, walkable } from './tiles.js';
 import { idx, inside, tileAt } from './mapgen.js';
 import { diceRange } from './rng.js';
+import { sectionsHtml } from './tooltip.js';
 import { installLanternUi } from './ui-lantern.js';
 import { AMMO_NAMES } from './archery.js';
 
@@ -423,7 +424,7 @@ export class UI {
         <p class="k">${esc(d.stateLong || d.state)} · ${d.hp}/${d.maxHp} health · hits ${d.dmg} · armour ${d.armour}</p>
         ${d.traits.length ? `<p class="k">${esc(d.traits.join(', '))}</p>` : ''}
         ${d.habits ? `<p class="k">${d.photicIcon ? `<span title="${esc(d.photicLabel)}" style="color:${d.photicColour};font:800 15px var(--glyph);margin-right:5px">${esc(d.photicIcon)}</span>` : ''}${esc(d.habits)}</p>` : ''}
-        <p>${esc(d.desc)}</p><p class="k">Your chance to hit: ${d.hit}%</p>`;
+        ${sectionsHtml(d, esc)}<p>${esc(d.desc)}</p><p class="k">Your chance to hit: ${d.hit}%</p>`;
     }
     const items = g.itemsAt(c.x, c.y).filter((it) => vis || it.seen);
     if (m && m.disguised && g.canSee(m)) items.unshift(null);

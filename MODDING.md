@@ -430,6 +430,14 @@ What the game tracks, in `game.s.legend` (plain JSON, saved with the run):
 `unique: true` and puts "unique" first in its traits; the UI marks uniques and relics
 and keeps a lifetime tally on the game-over screen.
 
+**Tooltip sections.** `describeMonster()` also returns `sections`: short paragraphs
+about this one monster, shown under its traits. A unique carrying a lantern from
+your line gets `lantern` ("Carries a lantern. Brannoc Peat's, taken when they
+fell..."), and the Warden gets `remembers`. Add your own with `addSection(info,
+{ id, title, text, order })` from `src/tooltip.js`, for example by wrapping
+`describeMonster` the way `src/lamps.js` does; the same id replaces, lower `order`
+comes first (default 50), and the UI escapes the text.
+
 ## Boss phases
 
 Any monster can have `phases`: things that happen once each as its health drops. The

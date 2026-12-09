@@ -855,7 +855,9 @@ test('each adaptation applies', () => {
   let { g, w } = hallWith(['wanderer']);
   assert.equal(w.maxHp, 300 + WANDERER_HP);
   assert.ok(logHas(g, /turns its empty face towards your lantern\. It has learnt patience\./));
-  assert.ok(g.describeMonster(w).traits.some((t) => /It remembers: a wanderer/.test(t)));
+  const wd = g.describeMonster(w);
+  assert.equal(wd.sections.find((x) => x.id === 'remembers')?.text, 'A wanderer.', 'its tooltip says what it remembers');
+  assert.ok(!wd.traits.some((t) => /remembers/.test(t)), 'as a section, not a trait');
   // Lamplighter: its moss drain drinks lantern oil too.
   ({ g, w } = hallWith(['lamplighter']));
   g.player.oil = 1000;
