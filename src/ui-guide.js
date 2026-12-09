@@ -221,6 +221,13 @@ export function installGuideUi(UI) {
   P.guidedNext = function () {
     return !!this.wantGuide || ((this.chronicle?.().totals?.runs || 0) === 0 && !this.guideOff());
   };
+  // Start a guided descent from anywhere (the What's new card calls this): back to the
+  // title screen, then New descent with the guide switched on.
+  P.startGuided = function () {
+    this.wantGuide = true;
+    if (!$('t-new')) this.showTitle();
+    $('t-new')?.click();
+  };
   // The recommended first character, if it is there to be had.
   P.firstBuild = function () {
     const reg = this.reg, a = reg.ancestry?.[FIRST_BUILD.ancestry], c = reg.calling?.[FIRST_BUILD.calling];

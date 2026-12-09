@@ -22,6 +22,8 @@ import { installWaterglassUi } from './ui-waterglass.js';
 import { Audio as Sfx, installSoundUi } from './audio.js';
 import { installHelpUi } from './ui-help.js';
 import { installGuideUi } from './ui-guide.js';
+import { installPaceUi } from './ui-pace.js';
+import { installWhatsNewUi } from './ui-whatsnew.js';
 
 const SAVE_KEY = 'lanternfall.save.v1';
 const META_KEY = 'lanternfall.meta.v1';
@@ -312,7 +314,7 @@ export class UI {
         this.stopAuto();
         return;
       }
-      this.auto.timer = setTimeout(tick, this.r.reduced ? 10 : 45);
+      this.auto.timer = setTimeout(tick, this.autoDelay ? this.autoDelay() : this.r.reduced ? 10 : 45); // pace: src/ui-pace.js
     };
     tick();
   }
@@ -520,10 +522,11 @@ export class UI {
     // Shift moves the aim five tiles at a time.
     if (dir) { const k = e.shiftKey ? 5 : 1; this.setTarget(t.x + dir[0] * k, t.y + dir[1] * k); return; }
     // Any other command key: help, sound, zoom and the character sheet keep the
-    // aim; anything else puts it away and does that instead (see command()).
+    // aim; anything else only puts the aim away (no turn spent, press it again).
     if (e.altKey || e.repeat && !['+', '=', '-'].includes(e.key)) return;
     const act = KEYMAP[e.key];
-    if (act) this.command(act);
+    // Keys that would act (wait, explore, pick up...) only put the aim away; looking keys keep it.
+    if (act) { if (['help', 'sound', 'zoomin', 'zoomout', 'char'].includes(act)) this.command(act); else this.endTarget(); }
   }
 
   fire() {
@@ -1262,7 +1265,8 @@ export class UI {
     };
     this.openModal('', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); this.closeModal(); return; }
-      if (e.key === 'Enter') { e.preventDefault(); did(() => g.claimBounties()); return; }
+      // Enter while a Give up is armed confirms that (even if focus has wandered off the button).
+      if (e.key === 'Enter') { e.preventDefault(); const armed = [...this.boardArmed][0]; if (armed) { $('sheet').querySelector(`[data-drop="${CSS.escape(armed)}"]`)?.click(); return; } did(() => g.claimBounties()); return; }
       const n = Number(e.key);
       if (n >= 1 && n <= g.bounties().offers.length) did(() => g.acceptBounty(n - 1));
     });
@@ -1426,3 +1430,7 @@ installWaterglassUi(UI);
 installHelpUi(UI, KEYMAP);
 installGuideUi(UI);
 export { KEYMAP };
+// Auto-explore pace and the Ctrl+Shift+P performance meter (src/ui-pace.js).
+installPaceUi(UI);
+// The "Lanternfall has changed" card and the title screen's What's new button (src/ui-whatsnew.js).
+installWhatsNewUi(UI);

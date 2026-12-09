@@ -1,0 +1,128 @@
+// The balance numbers, all in one place to read. Nothing is defined here: each
+// number still lives in the module that uses it, and this file only gathers
+// them up (re-exports them) with a line on what each one does. To change one for
+// good, edit it where it lives (the comment says where).
+//
+// Two kinds:
+//   TUNING      objects and arrays. Code reads them every time, so changing a
+//               field (DIAL[2].burn = 1.2) changes the game at once. The sim can
+//               do this for an experiment: node tools/sim.mjs 200 --tune DIAL.2.burn=1.2
+//   FIXED       plain numbers (export const X = 5). An ES module cannot change
+//               another module's plain constant, so these are listed for
+//               reading only: not tunable from the sim. Edit the source file.
+//   FILTER_TUNES  a few plain numbers that a filter can stand in for (see
+//               applyTune): --tune wanderEvery=300 works through the 'wanderEvery' filter.
+//
+// Systems from later waves (lamps, ink, surfaces, flash and lance) add their
+// numbers here when they arrive.
+import * as lantern from '../lantern.js';
+import * as game from '../game.js';
+import * as tells from './tells.js';
+import * as photic from './photic.js';
+import * as umbral from './umbral.js';
+import * as memories from './memories.js';
+import * as flame from '../flame.js';
+import * as shops from './shops.js';
+import * as items from './items.js';
+import * as bounties from '../bounties.js';
+import { WATER } from '../waterways.js';
+import { CELLARS } from '../gen/cellarways.js';
+import { BELLWATER } from '../gen/bellwater.js';
+import { NAVE } from '../gen/nave.js';
+
+export const TUNING = {
+  // src/lantern.js: the four dial settings, Shuttered to Blaze: light radius,
+  // oil a turn, how far monsters notice you, how strongly the light draws wanderers.
+  DIAL: lantern.DIAL,
+  // src/lantern.js: how easily sleepers wake at each dial setting (a multiplier).
+  WAKE_MULT: lantern.WAKE_MULT,
+  // src/lantern.js: how far each kind of noise carries, in tiles.
+  NOISE: lantern.NOISE,
+  // src/data/tells.js: every telegraphed blow: chance a turn, wind-up, shape, range, damage dice.
+  TELLS: tells.TELLS,
+  // src/data/tells.js: which monsters wind up which blows.
+  MONSTER_TELLS: tells.MONSTER_TELLS,
+  // src/waterways.js: swimming: step cost, oil flasks lost, lurkers, the Nave's hush.
+  WATER,
+  // src/gen/cellarways.js: the Cellarways map: cellar grid, vault, casks.
+  CELLARS,
+  // src/gen/bellwater.js: Bellwater's canals, bridges and islands.
+  BELLWATER,
+  // src/gen/nave.js: the Glass Nave: pillars, glass, chapels, dawn shafts.
+  NAVE,
+  // src/data/umbral.js: the knock's echo sizes (cells, word, loudness).
+  ECHO_SIZES: umbral.ECHO_SIZES,
+  // src/data/umbral.js: umbral room plans (bridges, caches, shadow stairs).
+  UMBRAL_ROOMS: umbral.UMBRAL_ROOMS,
+};
+
+// name: [value, where it lives, what it does]
+export const FIXED = {
+  WANDER_EVERY: [game.WANDER_EVERY, 'src/game.js', 'turns between wandering monsters (Open lantern); tunable as wanderEvery'],
+  WANDER_MAX: [game.WANDER_MAX, 'src/game.js', 'most wanderers a level'],
+  INV_MAX: [game.INV_MAX, 'src/game.js', 'pack slots'],
+  BLAZE_MIN_OIL: [lantern.BLAZE_MIN_OIL, 'src/lantern.js', 'below this much oil Blaze drops to Open'],
+  UNLIT_NOTICE: [lantern.UNLIT_NOTICE, 'src/lantern.js', 'how far monsters notice you unlit'],
+  MOSS_NOTICE: [lantern.MOSS_NOTICE, 'src/lantern.js', 'and standing in moss light'],
+  AMBUSH_MULT: [lantern.AMBUSH_MULT, 'src/lantern.js', 'damage striking an unsuspecting monster from the dark'],
+  INVESTIGATE_TURNS: [lantern.INVESTIGATE_TURNS, 'src/lantern.js', 'turns a monster looks round a noise'],
+  OIL_FLASK: [items.OIL_FLASK, 'src/data/items.js', 'oil in one flask'],
+  START_GOLD: [shops.START_GOLD, 'src/data/shops.js', 'gold at the start of a descent'],
+  BOUNTY_OFFERS: [bounties.BOUNTY_OFFERS, 'src/bounties.js', 'contracts on the Wick Ledger each trip'],
+  TELL_COOLDOWN: [tells.TELL_COOLDOWN, 'src/data/tells.js', 'turns between one monster\'s tells'],
+  STAGGER_FRAC: [tells.STAGGER_FRAC, 'src/data/tells.js', 'one hit of this share of max health staggers'],
+  STAGGER_FRAC_BOSS: [tells.STAGGER_FRAC_BOSS, 'src/data/tells.js', 'the same for bosses'],
+  DRAKE_RANGED_KEEP: [tells.DRAKE_RANGED_KEEP, 'src/data/tells.js', 'how often the drake still uses its old breath'],
+  MOTH_DMG_MULT: [photic.MOTH_DMG_MULT, 'src/data/photic.js', 'your blows on a circling moth'],
+  SHY_PATIENCE: [photic.SHY_PATIENCE, 'src/data/photic.js', 'turns a shy thing waits at the edge of your light'],
+  EATER_DRAIN: [photic.EATER_DRAIN, 'src/data/photic.js', 'oil a turn a light-eater drinks from a set-down lantern'],
+  BLIND_NOTICE: [photic.BLIND_NOTICE, 'src/data/photic.js', 'how far blind hunters notice you'],
+  MAGPIE_STEAL: [photic.MAGPIE_STEAL, 'src/data/photic.js', 'chance a turn a magpie takes your unwatched lantern'],
+  GRUDGE_TURNS: [photic.GRUDGE_TURNS, 'src/data/photic.js', 'turns a monster fights whatever hurt it'],
+  UMBRAL_LEVEL_CHANCE: [umbral.UMBRAL_LEVEL_CHANCE, 'src/data/umbral.js', 'chance a level (depths 3-13) has umbral ground'],
+  FALL_DICE: [umbral.FALL_DICE, 'src/data/umbral.js', 'damage from a fall'],
+  KNOCK_RADIUS: [umbral.KNOCK_RADIUS, 'src/data/umbral.js', 'how far the knock maps'],
+  GUTTER_NIGHTS: [flame.GUTTER_NIGHTS, 'src/flame.js', 'nights a fallen lantern burns'],
+  GUTTER_MIN_OIL: [flame.GUTTER_MIN_OIL, 'src/flame.js', 'the least oil a gutterlight holds'],
+  MEMORY_COUNT: [memories.MEMORY_COUNT, 'src/data/memories.js', 'how many recent deaths give a flame memory'],
+};
+
+// Plain numbers a filter can stand in for: name -> (game reg, value) installs it.
+export const FILTER_TUNES = {
+  // Turns between wanderers at Open. The dial still scales it.
+  wanderEvery: (reg, v) => addFilter(reg, 'wanderEvery', (g, every) => every * (v / game.WANDER_EVERY)),
+  // Multiplies all oil burn.
+  oilBurnMult: (reg, v) => addFilter(reg, 'oilBurn', (g, n) => n * v),
+};
+
+function addFilter(reg, name, fn) { ((reg.filters ||= {})[name] ||= []).push(fn); }
+
+// Apply one 'path=value' setting. Paths use dots: DIAL.2.burn, WATER.spoil,
+// TELLS.smash.dmg. The value is read as JSON when it can be (numbers, true,
+// [1,2]), otherwise kept as text ('3d6'). Returns a line saying what changed.
+// Throws, with the reason, for a name it doesn't know or a plain constant.
+export function applyTune(setting, reg = null) {
+  const eq = setting.indexOf('=');
+  if (eq < 0) throw new Error(`--tune wants name=value, not "${setting}"`);
+  const path = setting.slice(0, eq).trim(), raw = setting.slice(eq + 1).trim();
+  let value;
+  try { value = JSON.parse(raw); } catch { value = raw; }
+  if (FILTER_TUNES[path]) {
+    if (!reg) throw new Error(`${path} is tuned through a filter and needs the registry`);
+    FILTER_TUNES[path](reg, value);
+    return `${path} = ${JSON.stringify(value)} (through a filter)`;
+  }
+  const keys = path.split('.');
+  if (FIXED[keys[0]]) throw new Error(`${keys[0]} is a plain constant in ${FIXED[keys[0]][1]}: not tunable from the sim. Edit it there.`);
+  let obj = TUNING;
+  for (let i = 0; i < keys.length - 1; i++) {
+    obj = obj?.[keys[i]];
+    if (obj == null || typeof obj !== 'object') throw new Error(`No tunable ${keys.slice(0, i + 1).join('.')} (see src/data/tuning.js)`);
+  }
+  const last = keys[keys.length - 1];
+  if (!(last in obj)) throw new Error(`No tunable ${path} (see src/data/tuning.js)`);
+  const before = obj[last];
+  if (before !== null && typeof before === 'object') throw new Error(`${path} is a table; tune one of its fields`);
+  obj[last] = value;
+  return `${path}: ${JSON.stringify(before)} -> ${JSON.stringify(value)}`;
+}
