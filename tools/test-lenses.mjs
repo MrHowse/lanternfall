@@ -154,7 +154,7 @@ test('one lens at a time: fitting another swaps it; taking it off; a sound and a
 });
 
 test('old saves: a save without the lens slot loads, gets the slot, and a lens fits; a fitted lens saves and loads', () => {
-  assert.equal(SAVE_VERSION, 8, 'no bump: the slot is player state, not per-level state, and old saves are mended on load');
+  assert.equal(SAVE_VERSION, 9, 'no bump for lenses (player state, mended on load); 9 is the Inkdark');
   const g = arena('lens-old');
   const save = JSON.parse(JSON.stringify(g.toJSON()));
   delete save.player.equip.lens;

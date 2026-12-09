@@ -14,8 +14,7 @@
 //               applyTune): --tune wanderEvery=300 works through the 'wanderEvery' filter,
 //               and wardenBaseHp, wardenPerLamp and wardenMinHp through 'wardenHp'.
 //
-// Systems from later waves (ink) add their numbers here when they arrive.
-// Flash and Lance (group 6) are in: FLASH and LANCE.
+// Flash and Lance (group 6) are in: FLASH and LANCE; the Inkdark (group 6): INK.
 // Surfaces (group 4) are in: FIRE, SURFACES, SPILL, FLASK, TINDER and CONDUCT
 // (and GREASE, group 5);
 // the weapon arts add SHOVE and HOOK; ice adds ICE; the Wickworks adds WORKS;
@@ -37,6 +36,7 @@ import * as surfaces from './surfaces.js';
 import * as arts from './arts.js';
 import * as ice from './ice.js';
 import * as lanternarts from './lanternarts.js';
+import * as inkdark from './inkdark.js';
 import { WATER } from '../waterways.js';
 import { CELLARS } from '../gen/cellarways.js';
 import { BELLWATER } from '../gen/bellwater.js';
@@ -108,6 +108,10 @@ export const TUNING = {
   // daze / bossDaze (turns dazzled), burn (dice on shy and shadow things), fear
   // (turns they flee), noise. Try: --tune FLASH.oil=80 --tune FLASH.cooldown=30
   FLASH: lanternarts.FLASH,
+  // src/data/inkdark.js: the Inkdark: night well depths, when they leak, how fast
+  // the ink grows, its cap, how much your lantern pushes back, oil burn in it,
+  // inklings, and the wanderer clock on ink levels (e.g. --tune INK.growBy=2).
+  INK: inkdark.INK,
   // Lance (key a): oil, range, lightTurns (how long its line stays lit), mark (turns marked).
   LANCE: lanternarts.LANCE,
 };
@@ -144,6 +148,7 @@ export const FIXED = {
   MEMORY_COUNT: [memories.MEMORY_COUNT, 'src/data/memories.js', 'how many recent deaths give a flame memory'],
   WARDEN_BASE_HP: [lamps.WARDEN_BASE_HP, 'src/data/lamps.js', 'the Warden\'s health with no lamps lit; tunable as wardenBaseHp'],
   WARDEN_PER_LAMP: [lamps.WARDEN_PER_LAMP, 'src/data/lamps.js', 'health the Warden loses for each lamp lit; tunable as wardenPerLamp'],
+  INK_ENABLED: [inkdark.INK_ENABLED, 'src/data/inkdark.js', 'the Inkdark on or off (the sim has --no-ink for one run)'],
   DAZZLE_ACC: [lanternarts.DAZZLE_ACC, 'src/data/lanternarts.js', 'accuracy a dazzled monster loses'],
   MARK_ACC: [lanternarts.MARK_ACC, 'src/data/lanternarts.js', 'accuracy you gain against a marked monster'],
   WARDEN_MIN_HP: [lamps.WARDEN_MIN_HP, 'src/data/lamps.js', 'the least health lamps can take it down to; tunable as wardenMinHp'],

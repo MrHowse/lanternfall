@@ -132,6 +132,13 @@ The Glimmerglass Apothecary in town grinds **lenses** that fit over the glass,
 one at a time: verdant (you are noticed from nearer), amber (a cheaper, quicker
 Flash) or pale (a longer Lance). Fit one from your pack (`i`).
 
+**The Inkdark.** The dark comes back for its city. From depth 4, linger on a
+level and its night well (`◍`) starts to leak ink. Ink spreads only into the
+dark, doubles your lantern's oil burn while you stand in it, stops you resting
+and gives up small biting inklings. Your lantern at Open or brighter pushes it
+back as you walk at it, fire burns it off the floor, and a scroll of radiance
+clears it for good. Leave the level and it draws back while you are away.
+
 **A city, not a stack of levels.** The fifteen depths are six districts, always
 in the same order: the Cellarways, the Chandlers' Ward, Bellwater, the
 Wickworks, the Glass Nave and Rootward, then the Warden's Hall. Each has its

@@ -211,19 +211,22 @@ export const inkMethods = {
     for (const i of [...front]) {
       if (lv.ink?.[i] !== 1 && lv.tiles[i] !== T.NIGHT_WELL) { front.delete(i); continue; }
       const x = i % w, y = (i / w) | 0;
-      let open = false;
+      let inner = true;
       for (const [dx, dy] of N8) {
         const xx = x + dx, yy = y + dy;
         if (!inside(lv, xx, yy)) continue;
         const j = yy * w + xx;
-        if (lv.ink?.[j] === 1 || !inkableTile(lv.tiles[j])) continue;
-        open = true;
+        if (lv.ink?.[j] === 1) continue;
+        inner = false;
         if (!seen.has(j) && this.inkCanTake(j, map)) { seen.add(j); cand.push(j); }
       }
-      // Nothing round it but ink and walls: it can never grow again (until the ink beside it goes).
-      if (!open && lv.tiles[i] !== T.NIGHT_WELL) front.delete(i);
+      // Ink all round it: it cannot grow until some of that ink goes (inkSet adds it back then).
+      if (inner && lv.tiles[i] !== T.NIGHT_WELL) front.delete(i);
     }
     if (!cand.length) return 0;
+    // By cell, not by the order the frontier was built in: a loaded game (which
+    // rebuilds the frontier from the layer) grows exactly as the one never saved.
+    cand.sort((a, b) => a - b);
     const { r, done } = this.inkRngOf(lv);
     const n = Math.min(room, cand.length, INK.growBy * lv.inkWells.length);
     for (let k = 0; k < n; k++) {

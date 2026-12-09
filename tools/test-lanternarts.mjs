@@ -183,7 +183,7 @@ test('lance: what it touches is marked: seen in the dark anywhere in your line o
 });
 
 test('save and load: lance light, dazzled, marked and the flash cooldown come back, and play goes on the same', () => {
-  assert.equal(SAVE_VERSION, 8);
+  assert.ok(SAVE_VERSION >= 8, 'lantern arts need 8 or later (9: the Inkdark)');
   const mk = () => {
     const g = arena('arts-save');
     put(g, 'gaunt', 25, 19); put(g, 'rat', 28, 18);

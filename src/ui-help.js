@@ -8,6 +8,7 @@
 // The tab texts are plain functions of a small context, so tools/test-hints.mjs
 // can check them in Node (length, spelling, keys coverage).
 import { DIAL } from './lantern.js';
+import { INK, INK_ENABLED } from './data/inkdark.js';
 import { DISTRICTS } from './data/districts.js';
 import { TOWN_NAME } from './data/shops.js';
 import { T } from './tiles.js';
@@ -124,6 +125,7 @@ export const HELP_TABS = [
       <p>In the Wickworks, glowing <b>vents</b> count down, then blast flame; <b>kilns</b> refill your lantern once each.</p>
       <p>In Rootward, <b>root walls</b> burn (g beside one); <b>hanging roots</b> hide whoever stands in them; burnt roots regrow while you are away.</p>
       <p><b>Canals</b> can be swum, slowly; frost breath freezes them to <b>ice</b> for ${FREEZE_TURNS} turns. <b>Glass</b> lets light through, not you.${T.LAMP_DEAD != null ? ' <b>Dead city lamps</b> take oil, then your flame; their first light staggers what stands near.' : ''}</p>
+      ${INK_ENABLED ? `<p><b>Night wells</b> (◍) from depth ${INK.depth[0]} leak <b>ink</b> if you linger: in it your oil burns ${INK.burn}x, you cannot rest, and inklings crawl out. It spreads only into the dark; Open or brighter pushes it back, fire burns it.</p>` : ''}
       ${hasLandmarks(ctx) ? '<p><b>Landmarks.</b> At most one set piece of the old city a level: hover to learn what it was; walk into its odd parts.</p>' : ''}`,
   },
   {

@@ -11,6 +11,7 @@ import { sectionsHtml } from './tooltip.js';
 import { installLanternUi } from './ui-lantern.js';
 import { AMMO_NAMES } from './archery.js';
 import { EQUIP_SLOTS, lensFacts } from './data/lenses.js';
+import { INK_WORDS } from './data/inkdark.js';
 
 // Keys for commands (directions are handled separately).
 const KEYMAP = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', '<': 'upstairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', v: 'fire', f: 'lantern', c: 'char', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
@@ -474,6 +475,10 @@ export class UI {
     // Oil, grease, fire or smoke on this cell (src/surfaces.js), whatever else is here.
     const sl = vis && g.surfaceLook?.(c.x, c.y);
     if (sl) html += `<p class="k"><span class="g" style="color:${sl.colour}">${esc(sl.glyph)}</span> <b>${esc(sl.name[0].toUpperCase() + sl.name.slice(1))}.</b> ${esc(sl.desc)}${sl.turns && !sl.lasting && sl.kind !== 'oil' ? ` ${sl.kind === 'fire' ? 'It burns' : 'It clears in'} ${sl.turns} more turn${sl.turns === 1 ? '' : 's'}.` : ''}</p>`;
+    // Ink and night wells (src/inkdark.js): seen or remembered, the ink is on the map.
+    const kl = lv.seen[i] && g.inkLook?.(c.x, c.y);
+    if (kl?.ink) html += `<p class="k"><b>Ink.</b> ${esc(INK_WORDS.tile)}</p>`;
+    if (kl?.well) html += `<p class="k">${kl.leakIn > 0 ? `<b>It starts to leak in ${kl.leakIn} turns.</b>` : '<b>It is leaking.</b>'} Ink spreads from it into dark floor.</p>`;
     // Ice (src/ice.js): what is under it, and how long it will hold.
     const il = vis && g.iceLook?.(c.x, c.y);
     if (il) html += `<p class="k"><b>${il.thin ? 'Thin ice' : 'Frozen'} over ${esc(il.under)}.</b> ${il.turns <= 1 ? 'It gives way next turn.' : `It thaws in ${il.turns} turns.`}${il.canal ? (il.thin ? ' Anyone on it then goes into the water.' : ' Things that cannot swim can cross it until then.') : ''} Fire melts it at once.</p>`;

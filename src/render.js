@@ -14,6 +14,7 @@ import { installLampsRender } from './render-lamps.js';
 import { installSurfacesRender } from './render-surfaces.js';
 import { installWorksRender } from './render-works.js';
 import { installLightviewRender } from './render-lightview.js';
+import { installInkRender } from './render-inkdark.js';
 import { DMG_COLOURS } from './data/tells.js';
 
 const GLYPH_FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
@@ -201,6 +202,10 @@ export class Renderer {
         // Weapon arts (src/arts.js): a shove kicks up grit, harder against a wall or a body; the hook glints.
         case 'shove': this.burst(e.x, e.y, e.kind === 'drop' ? '#aa8cff' : '#b9a58a', e.kind === 'knock' ? 6 : 12, now + delay, e.kind === 'knock' ? 0.6 : 1); if (e.kind === 'slam' || e.kind === 'collide') this.shake = Math.max(this.shake, 3); break;
         case 'hook': this.burst(e.x, e.y, '#e0b870', 8, now, 0.7); break;
+        // The Inkdark (src/inkdark.js): ink welling up in sight, drawing back from your light, burnt away.
+        case 'ink': this.flashes.push({ x: e.x, y: e.y, r: 1.2, colour: '#3a2466', t0: now, dur: 900 }); break;
+        case 'inkBack': this.burst(e.x, e.y, '#8f78d8', 6, now, 0.5); break;
+        case 'inkBurn': this.flashes.push({ x: e.x, y: e.y, r: 1.4, colour: '#ffb070', t0: now, dur: 600 }); this.burst(e.x, e.y, '#6a4aa8', 10, now, 0.8); break;
         case 'bellows': case 'bellowsDraw': case 'kilnOil': this.worksFx(e, now); break; // group 5 (src/render-works.js)
         // Rootward (src/roots.js): roots catching throw up sparks; burnt roots grown back shed a little green dust. Only cells in sight.
         case 'rootBurn': case 'regrow': for (const [x, y] of e.cells || [[e.x, e.y]]) {
@@ -328,6 +333,7 @@ export class Renderer {
     this.drawUmbral(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // w2-umbral: umbral ground, chasms, gloamglass
     this.drawTells(g, X, Y, cs, now); // telegraphed blows: hatched cells (src/render-tells.js)
     this.drawLandmarks?.(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // w3-landmarks: props, brazier glow (src/render-landmarks.js)
+    this.drawInk?.(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // group 6: the Inkdark's spreading ink (src/render-inkdark.js)
     this.drawSurfaces?.(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // group 4: oil and burning ground (src/render-surfaces.js)
     this.drawIce?.(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // group 4: cracks in thin ice (src/render-surfaces.js)
     this.drawWorks?.(g, lv, X, Y, cs, now, { x0, x1, y0, y1 }); // group 5: Wickworks vents about to blast, kilns (src/render-works.js)
@@ -813,3 +819,5 @@ installSurfacesRender(Renderer);
 installWorksRender(Renderer);
 // Lightview (key w): light levels, umbral ground and your notice ring (src/render-lightview.js).
 installLightviewRender(Renderer);
+// The Inkdark's ink, and on the minimap (src/render-inkdark.js).
+installInkRender(Renderer);

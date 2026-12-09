@@ -5,6 +5,24 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Light against dark (December 2026)
 
+- **The Inkdark: the dark creeps back.** From depth 4 to 14 every level has a
+  night well (sometimes two) on the floor farthest from the stairs. Linger
+  there (about 350 turns at depth 4, 250 at depth 14) and it starts to
+  overflow with ink, which spreads a few cells at a time into dark floor.
+  Light stops it: lit floor never takes ink, and your lantern at Open or
+  brighter pushes it back as you walk at it. Fire burns it away; a scroll of
+  radiance or a wand of dawn clears it for good. Standing in it, your lantern
+  drinks oil twice as fast and you cannot rest, and every so often it gives up
+  an inkling (a small, fast biter that keeps to the ink and burns in your
+  light). While you are away it draws back. To make up for it, wandering
+  monsters turn up more slowly on a level with a well. Ink shows on every tile
+  you have seen and on the minimap, so you can watch it come. The Lore entry
+  Inkburn is now findable; there is a hint, a City help line, a What's new
+  line, tooltip and Lightview lines, and three sounds (leaking, drawing back,
+  burning). Saves from before the Inkdark cannot be loaded (`SAVE_VERSION` 9).
+  *For modders:* `src/data/inkdark.js` (`INK`, on `--tune`; `INK_ENABLED`),
+  tile 47 `T.NIGHT_WELL`, the `ink` level layer, the `inkling` monster, and
+  `game.noInk`; see MODDING.md, 'Inkdark'. The sim has `--no-ink`.
 - **Lenses: a fourth equipment slot.** Pellam Rook's Glimmerglass Apothecary
   now grinds lenses that fit over your lantern glass, one at a time (fit or
   remove one from your pack; it takes a turn and clicks). The verdant lens

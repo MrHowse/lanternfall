@@ -22,6 +22,7 @@ import { INV_MAX } from '../game.js';
 import { SPILL, SURFACES } from './surfaces.js';
 import { ROOTS } from './roots.js';
 import { FLASH, LANCE } from './lanternarts.js';
+import { INK } from './inkdark.js';
 
 export const HINT_GAP = 40; // turns between two hints, at least
 export const HINT_TOAST_MS = 7000; // how long a hint stays on screen
@@ -68,6 +69,13 @@ const seesGrease = (g) => {
   const sf = g?.level?.surf, vis = g?.vis, code = SURFACES.grease?.code;
   if (!sf || !vis || !code) return false;
   for (let i = 0; i < sf.length; i++) if (sf[i] === code && vis[i]) return true;
+  return false;
+};
+// Ink in view (src/inkdark.js).
+const seesInk = (g) => {
+  const ink = g?.level?.ink, vis = g?.vis;
+  if (!ink || !vis) return false;
+  for (let i = 0; i < ink.length; i++) if (ink[i] === 1 && vis[i]) return true;
   return false;
 };
 // A Wickworks vent about to blast, in view (src/works.js).
@@ -213,6 +221,9 @@ export const HINTS = [
     text: 'An unknown potion is a gamble. Drink it when you are safe, or throw it at something you dislike.', key: 'i' },
   { id: 'wand', when: (g, e) => tick(e) && has(g, (d) => d.kind === 'wand'),
     text: 'A wand. Zap it at something to learn what it does.', key: 'z' },
+  // The Inkdark (src/inkdark.js): ink in sight, or you standing in it.
+  { id: 'ink', when: (g, e) => tick(e) && !!g.inkLevel?.() && !!g.level?.inkN && (!!g.inInk?.() || seesInk(g)),
+    get text() { return `Ink from a night well: in it your oil burns ${INK.burn} times as fast and you cannot rest. It spreads only into the dark. Turn the lantern to Open or brighter and walk at it: it draws back. Fire burns it away.`; }, key: ']' },
   // Lenses (src/data/lenses.js): in the Glimmerglass Apothecary, where they are sold, or carrying one not fitted.
   { id: 'lens', when: (g, e) => tick(e) && (S(g).shop === 'alchemist' || has(g, (d, it) => d.kind === 'lens' && !g.isEquipped?.(it))),
     text: 'A lens fits over your lantern glass, one at a time: verdant, seen from nearer; amber, a cheaper flash; pale, a longer lance. Fit it from your pack.', key: 'i' },

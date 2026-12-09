@@ -19,6 +19,7 @@ import { LAMP_RADIUS } from './data/lamps.js';
 import { SHARD_NOTICE } from './data/umbral.js';
 import { BLIND_NOTICE } from './data/photic.js';
 import { lensFacts } from './data/lenses.js';
+import { INK } from './data/inkdark.js';
 
 // The three light levels, as lightMap() keeps them.
 export const LIGHT_DARK = 0, LIGHT_AMBIENT = 1, LIGHT_LIT = 2;
@@ -132,6 +133,11 @@ export function lightviewRules(g, view = lightview(g)) {
   const lens = g.equipped?.('lens'), facts = lens && lensFacts(g.idef(lens));
   if (facts) out.push({ title: `Your ${g.itemName(lens)}`, text: `Fitted over the glass: ${facts}.` });
   if (view.umbral.length) out.push({ title: 'Umbral ground', text: 'It holds you only while no light touches it, your own lantern included.' });
+  // The Inkdark (src/inkdark.js): only on a level with a night well.
+  if (g.inkLevel?.()) {
+    const left = g.inkLeakIn();
+    out.push({ title: 'The ink', text: `${left > 0 ? `This level’s night well leaks in ${left} turns. ` : ''}Ink spreads only into dark floor: any light stops it. Your lantern at ${DIAL[INK.recedeDial].name} or brighter pushes back ${INK.recede} cells a turn; fire burns it away. In it your oil burns ${INK.burn} times as fast.` });
+  }
   out.push({ title: 'From the dark', text: `Strike something awake that is not hunting you, from a tile no other light reaches, at Wick or shuttered: ${AMBUSH_MULT} times the damage.` });
   return out;
 }
@@ -155,6 +161,10 @@ export function explainTile(g, x, y) {
   } else {
     lines.push(g.inGloam?.(x, y) ? 'Dark (0): a shard’s dark drinks the light here.' : 'Dark (0): no light reaches it.');
   }
+  // Ink and night wells (src/inkdark.js), whatever the light.
+  const il = g.inkLook?.(x, y);
+  if (il?.well) lines.push(il.leakIn > 0 ? `A night well: it starts to leak ink in ${il.leakIn} turns.` : 'A night well, leaking ink.');
+  else if (il?.ink) lines.push(level > 0 && g.vis?.[i] ? 'Ink, in light: it cannot spread from here, and your lantern at Open or brighter is pushing it back.' : 'Ink, in the dark: it spreads into the dark floor beside it.');
   if (x === p.x && y === p.y) return lines.concat(noticeRule(g).lines);
   if (t?.umbral && g.vis?.[i] && (!g.hollowKnown || g.hollowKnown(i))) {
     lines.push(g.umbralLitAt(x, y, p) ? 'Umbral ground, and light touches it: it will not hold you.' : 'Umbral ground in the dark: it holds.');

@@ -101,6 +101,11 @@ export const SOUNDS = {
   // glassy click and a short bright ring. src/audio.js plays it lower when it comes off.
   lens: { type: 'chord', wave: 'triangle', freqs: [1760, 2640], gains: [1, 0.4], step: 0.03, dur: 0.25, gain: 0.035, rev: 0.25,
     also: [{ type: 'noise', color: 'white', filter: 'bandpass', freq: 4200, q: 3, dur: 0.02, gain: 0.04 }] },
+  // The Inkdark (src/inkdark.js): ink drawing back from your light (a soft hiss
+  // falling away), and ink burning off the floor (a dry crackle over a sigh).
+  inkBack: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 1400, to: 500, q: 2, dur: 0.45, attack: 0.05, gain: 0.035 },
+  inkBurn: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 1800, to: 300, dur: 0.6, attack: 0.01, gain: 0.07,
+    also: [{ type: 'tone', wave: 'sine', freq: 140, to: 60, dur: 0.5, gain: 0.03 }] },
   // A noise the engine makes on purpose (contracts: 'noise' fx). Silent by default:
   // the shapes on screen are enough. Give it a gain to hear it.
   noise: { type: 'noise', color: 'white', filter: 'lowpass', freq: 800, dur: 0.01, gain: 0 },
@@ -255,6 +260,9 @@ export const FX_SOUNDS = {
   freeze: 'freeze', thaw: 'thaw',
   // A lens clicked over the lantern glass, or off it (src/game.js toggleEquip).
   lens: 'lens',
+  // The Inkdark (src/inkdark.js; 'ink' above is the well leaking and the ink growing in sight):
+  // ink drawing back from your lantern, and ink burnt away by fire or lasting light.
+  inkBack: 'inkBack', inkBurn: 'inkBurn',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes

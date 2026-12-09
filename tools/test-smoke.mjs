@@ -205,6 +205,24 @@ const SETUPS = {
     assert.ok(g.level.lance?.length, 'a lit line');
     assert.ok(g.flash(), 'flashed');
   },
+  // 'ink' (group 6, src/inkdark.js): the level's night well is a turn from
+  // leaking, a pool of ink lies a few steps off (some of it in the lantern's
+  // reach, so it is pushed back) and an inkling sits in it, so the layer, the
+  // frontier, the spread, inklings and the ink rng are saved and loaded
+  // mid-way (SAVE_VERSION 9).
+  ink(g) {
+    const lv = g.level, p = g.player;
+    assert.ok(lv.inkWells?.length, 'a level with a night well');
+    lv.inkTurns = g.leakTurns() - 2;
+    for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
+      const x = p.x + dx, y = p.y + dy;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 3 || x < 1 || y < 1 || x >= lv.w - 1 || y >= lv.h - 1) continue;
+      const i = idx(lv, x, y);
+      if (lv.tiles[i] === T.FLOOR && !lv.lit[i]) g.inkSet(i, 1);
+    }
+    assert.ok(lv.inkN > 0, 'ink laid');
+    for (let i = 0; i < lv.ink.length; i++) if (lv.ink[i] === 1 && g.isFree(i % lv.w, (i / lv.w) | 0)) { g.spawn('inkling', i % lv.w, (i / lv.w) | 0, { hunting: false }); break; }
+  },
   // 'ice' digs a canal ring round the delver and freezes most of it (src/ice.js),
   // some to thaw within the replay and some to outlast it.
   ice(g) {
@@ -220,7 +238,7 @@ const SETUPS = {
     assert.ok(lv.ice, 'ice laid');
   },
 };
-const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease'], ['every-works-2', 'wanderer', 9, 'works'], ['every-roots', 'wanderer', 13, 'roots'], ['every-arts', 'wanderer', 9, 'arts']]; // every-arts: a lance's lit line, marks, dazzle and the flash cooldown (group 6) // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn; every-works-2: a Wickworks vent line about to blast; every-roots: Rootward's roots catching fire (group 5)
+const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease'], ['every-works-2', 'wanderer', 9, 'works'], ['every-roots', 'wanderer', 13, 'roots'], ['every-arts', 'wanderer', 9, 'arts'], ['every-ink', 'wanderer', 7, 'ink']]; // every-ink: a night well leaking, ink pushed back, an inkling (group 6) // every-arts: a lance's lit line, marks, dazzle and the flash cooldown (group 6) // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn; every-works-2: a Wickworks vent line about to blast; every-roots: Rootward's roots catching fire (group 5)
 const EVERY_STEPS = Number(process.env.SMOKE_EVERY_STEPS || 120);
 let everyChecks = 0;
 const firstDiff = (x, y, path = '') => {

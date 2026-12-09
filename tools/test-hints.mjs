@@ -205,7 +205,8 @@ test('no American spellings, and nothing from systems that do not exist yet', ()
   // of Ruin entry still to come (src/data/lore.js, `later`). When a system arrives
   // and registers its entry live, its words drop out of this list by themselves.
   const comingWords = run('banned').loreLaterList().flatMap((e) => e.later);
-  assert.ok(comingWords.includes('tide') && comingWords.includes('inkdark'), 'the Lore still-to-come words are read');
+  assert.ok(comingWords.includes('tide'), 'the Lore still-to-come words are read');
+  assert.ok(!comingWords.includes('inkdark'), 'the Inkdark is live (group 6)');
   assert.ok(!comingWords.includes('flash') && !comingWords.includes('lance'), 'flash and lance are live (group 6)');
   assert.ok(!comingWords.includes('spill') && !comingWords.includes('lightning'), 'spill and conduction are live (group 4)');
   const later = new RegExp(`\\b(${['remnants?', 'codex', ...comingWords].join('|')})\\b`, 'i');

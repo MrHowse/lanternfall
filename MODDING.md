@@ -62,6 +62,7 @@ You can change the game in two ways:
 - [Ice: frozen water](#ice-frozen-water)
 - [The Wickworks: bellows vents and lamp kilns](#the-wickworks-bellows-vents-and-lamp-kilns)
 - [Rootward: root walls, hanging roots and regrowth](#rootward-root-walls-hanging-roots-and-regrowth)
+- [Inkdark: night wells and creeping ink](#inkdark-night-wells-and-creeping-ink)
 
 ## Lessons
 
@@ -2796,3 +2797,102 @@ the throne's own words for its roots.
 opens hollows. It routes round root walls, which is always possible, walks
 through hanging roots, and steps out of fire as before. `test-roots.mjs` checks
 that it gets through depths 13-14 without getting stuck.
+
+## Inkdark: night wells and creeping ink
+
+The dark comes back for its city. The engine is `src/inkdark.js` (a Game
+mixin), the numbers and words `src/data/inkdark.js`, the wiring
+`src/packs/inkdark.js`, the drawing `src/render-inkdark.js`.
+
+**Night wells.** On your first arrival on a level of depth `INK.depth` (4-14)
+one night well (`T.NIGHT_WELL`, tile 47: `walk: false`, `see: true`, glyph
+`◍`) is set on the floor farthest from both stairs, and a second one at least
+`INK.wellGap` away `INK.secondWell` of the time. A well only goes where all
+eight cells round it can be walked, so it never cuts a way off. Placement and
+spreading draw from the level's own rng (`lv.inkRng`, seeded from the run seed
+and the depth), never `game.rng`, so the rest of the level plays out the same.
+
+**The ink.** `lv.inkTurns` counts turns you spend on the level. After
+`game.leakTurns(depth)` (`INK.leakAt` 350 at depth 4, `INK.leakPerDepth` fewer
+each depth deeper, never below `INK.leakMin` 250) the wells leak: every
+`INK.growEvery` turns each well's ink grows by up to `INK.growBy` cells into
+floor beside it that has no light at all (light level 0, no lasting light, no
+fire, not inside a relit lamp's ring), of the kinds in `INKABLE`, up to
+`INK.cap` of the level's floor. The cells it grows from are a frontier set
+kept on the game and rebuilt from the layer when needed, so a turn never scans
+the whole map.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `depth` | `[4, 14]` | depths with wells |
+| `secondWell`, `wellGap` | 0.5, 14 | chance of a second well, and how far apart |
+| `leakAt`, `leakPerDepth`, `leakMin` | 350, 10, 250 | turns on a level before the wells leak |
+| `growEvery`, `growBy` | 6, 3 | growth: up to `growBy` cells a well every `growEvery` turns |
+| `cap` | 0.35 | the most of the level's floor it covers |
+| `recedeDial`, `recede` | 2, 3 | your carried lantern at this dial or brighter (2: Open) pushes back this many lit ink cells a turn, nearest first |
+| `awayEvery` | 6 | while you are away, one cell from the outer edge recedes per this many turns |
+| `burn` | 2 | oil burn multiplier while you stand in ink with the lantern in hand |
+| `spawnEvery`, `spawnPer`, `spawnMax`, `lightBite` | 50, 80, 6, 2 | inklings: one per `spawnPer` ink cells every `spawnEvery` turns, at most `spawnMax` alive; `lightBite` damage a turn in full light |
+| `wanderEvery` | 400 | the wanderer clock on a level with a well (`WANDER_EVERY` is 260) |
+| `nearWarn` | 8 | the first time ink is this near you (and in sight), you are told |
+
+`INK` is on `--tune` (`node tools/sim.mjs 400 --tune INK.growBy=2`).
+
+**Light, fire and lasting light.** Any light stops the ink spreading. Fire
+laid on an ink cell burns it away (a wrapper on `surfSet`, so every fire
+counts: a flask, a fireball, spreading oil, a barrel). Lasting light
+(`lightArea`, a scroll of radiance; `lightPath`, a wand of dawn) clears what
+it lands on. Both push an `'inkBurn'` fx; pushing ink back with your lantern
+pushes `'inkBack'`; the well leaking and ink growing in sight push `'ink'`.
+Each has a sound.
+
+**What it does.** Standing in ink with your lantern in hand burns `INK.burn`
+times the oil (the `'oilBurn'` filter), and `restStep()` refuses
+(`INK_WORDS.noRest`). Inklings (monster `inkling`, `freq: 0`, added by the
+pack) keep to the ink unless they are hunting (their `act`), and burn in full
+light. A level with a well draws wanderers more slowly (the `'wanderEvery'`
+filter, x `INK.wanderEvery / WANDER_EVERY`).
+
+**Saved state** (`SAVE_VERSION` 9), all plain data on the level: `lv.ink`
+(a per-cell layer in `LAYERS`, 1 = ink, made at the first leak),
+`lv.inkWells` (`[[x, y], ...]`), `lv.inkRng`, `lv.inkTurns`, `lv.inkCap`,
+`lv.inkN` (cells of ink), `lv.inkLeft` (the turn you left), `lv.inkSaid` (lines
+already said) and `lv.inkPlaced`.
+
+**Methods.** `inkOn()`, `inkLevel()`, `inkAt(x, y)`, `inInk()`,
+`leakTurns(depth)`, `inkLeakIn()`, `inkSet(i, on)` (keeps `inkN` and the
+frontier right), `inkClear(cells, why)`, `inkLook(x, y)` (for the tooltip and
+Lightview), `placeWells()`.
+
+**Switching it off.** `INK_ENABLED` (`src/data/inkdark.js`) is the switch for
+the whole game; `game.noInk = true` (or `reg.noInk`) switches it off for one
+game, which is what the sim's `--no-ink` does. A mod can keep a level ink-free
+by clearing its wells on arrival:
+
+```js
+export default {
+  name: 'no-ink-in-bellwater',
+  setup(api) {
+    api.on('levelStart', (g) => {
+      const lv = g.level;
+      if (!lv?.inkWells || g.district()?.id !== 'bellwater') return;
+      for (const [x, y] of lv.inkWells) lv.tiles[y * lv.w + x] = api.T.FLOOR;
+      delete lv.inkWells;
+    });
+  },
+};
+```
+
+(Packs run before mods, so the wells are already set when a mod's
+`levelStart` runs.)
+
+**Teaching.** A once-only hint `ink` (ink in sight or underfoot), a City help
+line, the What's new umbral line, the Lore entry `ink-burnt` (Inkburn, found
+the first time your light pushes ink back or fire burns it), tooltip lines for
+ink and wells, and a Lightview rule and tile lines.
+
+**The bot** (`tools/sim.mjs`) does not rest in ink: wanting a rest while in
+it, it steps to the nearest cell with no ink within `INK_BOT_REACH`
+(`Bot.leaveInk`). It plays at Open, so it pushes ink back as it walks.
+`--no-ink` switches the Inkdark off for the run and plays the paired A/B
+against the default.
