@@ -8,6 +8,8 @@
 // game is saved, played on 50 bot steps, then the save is loaded and the same
 // 50 steps are played again; both must agree turn by turn (turn, place, health,
 // oil, the monsters and the random number generator).
+// Then a few runs are saved and loaded before every step and compared, field for
+// field, with the same runs never saved.
 //
 //   node tools/test-smoke.mjs [runs] [first]   (default 30 runs from smoke-0)
 import assert from 'node:assert/strict';
@@ -120,6 +122,40 @@ for (let r = FROM; r < FROM + RUNS; r++) {
     failures.push(`${e.message.split('\n').slice(0, 3).join(' / ')}${e.code === 'ERR_ASSERTION' ? '' : ' | ' + e.stack.split('\n').slice(1, 3).join(' | ')}`);
   }
 }
+// Every step: a run saved and loaded before every single bot step must stay
+// identical, field for field, to the same run never saved. (Loading used to
+// notice monsters again: lastSeen, seenAt and the order of "You see..." lines
+// drifted. The constructor now loads quietly; see Game.afterMove.)
+const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3]];
+const EVERY_STEPS = Number(process.env.SMOKE_EVERY_STEPS || 120);
+let everyChecks = 0;
+const firstDiff = (x, y, path = '') => {
+  if (x === y) return null;
+  if (typeof x !== 'object' || typeof y !== 'object' || x === null || y === null) return `${path}: ${JSON.stringify(x)?.slice(0, 80)} vs ${JSON.stringify(y)?.slice(0, 80)}`;
+  for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) { const d = firstDiff(x[k], y[k], `${path}.${k}`); if (d) return d; }
+  return null;
+};
+for (const [seed, calling, depth] of EVERY) {
+  if (!reg.calling[calling]) continue;
+  const mk = () => { const g = new Game(reg); g.newRun(seed, botBuild(reg, seed, { calling })); if (depth) g.enterLevel(depth); return g; };
+  const a = mk();
+  let b = mk();
+  try {
+    for (let k = 0; k < EVERY_STEPS && !a.s.over; k++) {
+      b = new Game(reg, JSON.parse(JSON.stringify(b)));
+      // A fresh bot for both each step: a bot's own notes are not part of a save.
+      new Bot(a).step(); new Bot(b).step();
+      for (const g of [a, b]) if (!g.s.over && g.player.hp > 0 && g.player.hp < g.player.maxHp / 3) g.player.hp = g.player.maxHp;
+      const d = firstDiff(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
+      assert.equal(d, null, `every-step save/load, seed ${seed} (${calling}, depth ${depth}) step ${k}: ${d}`);
+      everyChecks++;
+    }
+  } catch (e) {
+    failures.push(`${e.message.split('\n').slice(0, 3).join(' / ')}${e.code === 'ERR_ASSERTION' ? '' : ' | ' + e.stack.split('\n').slice(1, 3).join(' | ')}`);
+  }
+}
+if (!failures.length && everyChecks < EVERY.length * 20) failures.push(`only ${everyChecks} every-step save/load checks ran`);
+
 const secs = (Date.now() - t0) / 1000;
 // Coverage floor: if most runs stop reaching their save points, the test is
 // quietly checking less, and that should fail rather than pass.
@@ -129,4 +165,4 @@ if (failures.length) {
   console.log(`test-smoke: ${failures.length} of ${RUNS} runs failed`);
   for (const f of failures) console.log('  ' + f);
   process.exitCode = 1;
-} else console.log(`test-smoke: ${RUNS} runs over ${callings.length} callings, ${checks} save/load checks, ${turns} turns, all clean (${secs.toFixed(1)}s; ${short} runs ended before their last save point)`);
+} else console.log(`test-smoke: ${RUNS} runs over ${callings.length} callings, ${checks} save/load checks, ${everyChecks} every-step loads, ${turns} turns, all clean (${secs.toFixed(1)}s; ${short} runs ended before their last save point)`);

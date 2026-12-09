@@ -201,7 +201,7 @@ in Node too (the tests and the bot use it there).
 | `src/audio.js` | Generated sound: effects, district ambience, the title tune, the Sound and motion sheet. |
 | `tools/landmark-kit.mjs` | Check your landmark defs, see placement rates, and test one in an open arena. |
 | `mods/` | Mods (`index.js` lists them; `example.js` is a worked example). See [MODDING.md](MODDING.md). |
-| `tools/test.mjs`, `tools/test-*.mjs` | The checks: one file per feature, plus `test-smoke.mjs` (seeded bot runs with save/load replays) and `test-tools.mjs`. |
+| `tools/test.mjs`, `tools/test-*.mjs` | The checks: one file per feature, plus `test-smoke.mjs` (seeded bot runs with save/load replays, and a few runs saved and loaded before every step) and `test-tools.mjs`. |
 | `tools/test-all.mjs` | Runs every test file, each in its own process. |
 | `tools/sim.mjs` | A bot plays many games and reports balance numbers. |
 | `tools/bench.mjs` | Times the engine: milliseconds per turn and where they go. |
@@ -210,7 +210,7 @@ in Node too (the tests and the bot use it there).
 
 ```bash
 node tools/test-all.mjs          # every test file
-node tools/test-smoke.mjs        # just the smoke test: 30 seeded runs, save/load replays
+node tools/test-smoke.mjs        # just the smoke test: 30 seeded runs, save/load replays, every-step loads
 ```
 
 The sim plays whole descents with a bot and reports what happened: the win rate

@@ -10,11 +10,17 @@ What changed, newest first, written for players. Each entry ends with a short
 - **A broken Chronicle is no longer lost in silence.** If your Chronicle cannot be
   read, the damaged copy is kept in the browser and the title screen tells you,
   instead of the next save quietly overwriting every unlock.
+- **Loading a save changes nothing.** A loaded descent no longer re-notices the
+  monsters already in view, so the "You see..." lines and a unique's greeting come
+  exactly when they would have without the save.
 
 ### For modders
 
 - `readChronicleText(text)` in `src/chronicle.js` reads a stored Chronicle and
   reports `unreadable`; the backup key is `CHRONICLE_BACKUP_KEY`.
+- `afterMove({ quiet: true })` works out sight without noticing anything; saves carry
+  `seen` (the monsters already in view). `tools/test-smoke.mjs` now also saves and
+  loads before every step and compares the whole game.
 
 ## Wave 3: relight the city, draw it in ASCII (December 2026)
 
