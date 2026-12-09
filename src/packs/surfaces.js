@@ -7,9 +7,11 @@ export default {
     api.on('turn', (g) => g.tickSurfaces?.());
     // Burning cells give a little light (and so can be seen from the dark).
     api.filter('lightSources', (g, list) => (g.surfaceLights ? g.surfaceLights(list) : list));
-    // The two Lore of Ruin entries this system makes findable. Ignition's old
-    // hint pointed at lightning in water, which is not built yet: it points at smoke now.
-    api.addLore?.({ id: 'ignition', hint: 'Burning things make smoke, and smoke makes everyone a little blind.' });
+    // The Lore of Ruin entries this system makes findable: oil catching, smoke,
+    // oil spilt from your lantern (key p) and lightning running through water.
+    api.addLore?.({ id: 'ignition' });
     api.addLore?.({ id: 'smoke' });
+    api.addLore?.({ id: 'spill' });
+    api.addLore?.({ id: 'conduction' });
   },
 };

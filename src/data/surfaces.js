@@ -51,3 +51,26 @@ export const FIRE = {
   smoke: 0.6,         // chance a cell of fire leaves smoke when it burns out
   light: 1,           // radius of the light a burning cell gives
 };
+
+// ---- the player's side (roadmap group 4, item 2: spill, tinderstick, conduction) ----
+
+// Spill (key p, costs no time): tip lantern oil onto the floor. `oil` makes
+// `tiles` cells of slick: your own and the one beside you nearest the closest
+// monster you can see (or the first open one, with nothing in sight). Each cell
+// costs oil / tiles, so a spill with room for only one cell costs half.
+export const SPILL = { oil: 60, tiles: 2 };
+
+// A thrown flask of oil: after its burst (2d4 fire and 3 turns of burning, in
+// src/data/items.js) the oil it splashed burns on, `turns` on every cell of its
+// `r` (1 = the 3x3) that takes fire.
+export const FLASK = { r: 1, turns: [3, 4] };
+
+// A tinderstick lights the one tile it lands on: oil catches as oil does, and
+// bare floor burns for `bare` turns.
+export const TINDER = { bare: 2 };
+
+// Lightning in water: any lightning damage to a creature standing in water
+// (WET_TILES) runs through the water joined to it, up to `reach` steps, and
+// hurts every other creature standing in that water (you too) for `frac` of the
+// blow. A creature takes it at most once a turn.
+export const CONDUCT = { reach: 6, frac: 0.5 };

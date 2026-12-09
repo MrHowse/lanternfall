@@ -205,7 +205,8 @@ test('no American spellings, and nothing from systems that do not exist yet', ()
   // of Ruin entry still to come (src/data/lore.js, `later`). When a system arrives
   // and registers its entry live, its words drop out of this list by themselves.
   const comingWords = run('banned').loreLaterList().flatMap((e) => e.later);
-  assert.ok(comingWords.includes('flash') && comingWords.includes('spill'), 'the Lore still-to-come words are read');
+  assert.ok(comingWords.includes('flash') && comingWords.includes('lance'), 'the Lore still-to-come words are read');
+  assert.ok(!comingWords.includes('spill') && !comingWords.includes('lightning'), 'spill and conduction are live (group 4)');
   const later = new RegExp(`\\b(${['lightview', 'remnants?', 'codex', ...comingWords].join('|')})\\b`, 'i');
   for (const text of playerTexts()) {
     assert.ok(!banned.test(text), `American spelling in: ${text.slice(0, 80)}`);
@@ -270,9 +271,12 @@ test('the half-health hint does not promise a potion colour', () => {
   assert.match(h.text, /potion of healing/);
 });
 
-test('help says nothing about lightning, and landmarks only once they exist', () => {
+test('help teaches lightning in water and the spill key, and landmarks only once they exist', () => {
   const fight = tabText(HELP_TABS.find((t) => t.id === 'fighting'), {});
-  assert.ok(!/lightning|conduct/i.test(fight), 'no lightning-and-water line without that system');
+  assert.ok(/Lightning that strikes something standing in water/.test(fight), 'the lightning-and-water line (group 4)');
+  assert.ok(/tinderstick/.test(fight), 'the tinderstick');
+  const lantern = tabText(HELP_TABS.find((t) => t.id === 'lantern'), {});
+  assert.ok(/spills 60 oil/.test(lantern), 'the spill key in the lantern tab');
   const city = HELP_TABS.find((t) => t.id === 'city');
   assert.equal(/Landmarks\./.test(tabText(city, {})), hasLandmarks({}), 'no landmarks line unless they exist');
   assert.ok(/Landmarks\./.test(tabText(city, { reg: { landmarks: { belfry: {} } } })), 'a landmarks line once the registry has some');

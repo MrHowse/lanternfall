@@ -141,6 +141,12 @@ export const SOUNDS = {
   ignite: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 180, to: 1600, dur: 0.55, attack: 0.04, gain: 0.09, vary: 0.1,
     also: [{ type: 'noise', color: 'pink', filter: 'bandpass', freq: 2400, q: 1.2, dur: 0.4, delay: 0.12, gain: 0.025, stutter: 5 }] },
   smoke: { type: 'noise', color: 'pink', filter: 'highpass', freq: 1800, to: 900, dur: 0.7, attack: 0.2, gain: 0.025, vary: 0.12 },
+  // Oil tipped out of the lantern (key p): a short glug onto stone.
+  spill: { type: 'noise', color: 'brown', filter: 'bandpass', freq: 520, to: 260, q: 2.5, dur: 0.4, attack: 0.02, gain: 0.07, stutter: 4, vary: 0.1,
+    also: [{ type: 'tone', wave: 'sine', freq: 320, to: 180, dur: 0.12, gain: 0.02, delay: 0.05 }] },
+  // Lightning running out through water: a wet, buzzing crackle.
+  conduct: { type: 'noise', color: 'white', filter: 'highpass', freq: 2200, to: 5200, dur: 0.5, attack: 0.01, gain: 0.06, stutter: 9, vary: 0.1,
+    also: [{ type: 'tone', wave: 'sawtooth', freq: 120, to: 90, dur: 0.4, gain: 0.03, lp: 1800 }] },
   bump: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 260, to: 140, dur: 0.05, gain: 0.035, vary: 0.14 },
   // Something thrown or shot past you: a short swish of air.
   proj: { type: 'noise', color: 'white', filter: 'bandpass', freq: 2600, to: 900, q: 1.6, dur: 0.11, attack: 0.03, gain: 0.025, vary: 0.12 },
@@ -194,6 +200,8 @@ export const FX_SOUNDS = {
   unique: 'unique', phase: 'phase', toll: 'toll', relic: 'relic', dawn: 'dawn',
   // Oil catching, and fire burning out to smoke (src/surfaces.js).
   ignite: 'ignite', smoke: 'smoke',
+  // Oil spilt from the lantern, and lightning running through water (src/surfaces.js).
+  spill: 'spill', conduct: 'conduct',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes

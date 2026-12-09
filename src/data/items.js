@@ -136,8 +136,8 @@ export const ITEMS = [
   { id: 's_fear', kind: 'scroll', value: 60, name: 'scroll of dread', glyph: '?', freq: 3, depth: [2, 15],
     desc: 'Every monster in sight flees in terror.',
     use(g) { for (const m of g.visibleMonsters()) if (!g.mdef(m).boss) g.addStatus(m, 'afraid', 15); g.msg('A terrible shriek echoes from the page.', 'magic'); } },
-  { id: 's_lightning', kind: 'scroll', value: 90, name: 'scroll of storms', glyph: '?', freq: 3, depth: [3, 15],
-    desc: 'Lightning strikes every monster in sight.',
+  { id: 's_lightning', kind: 'scroll', shock: true, value: 90, name: 'scroll of storms', glyph: '?', freq: 3, depth: [3, 15],
+    desc: 'Lightning strikes every monster in sight. Anything standing in water passes it on through the water, to you as well if you are in it.',
     use(g) { const ms = g.visibleMonsters(); if (!ms.length) g.msg('Lightning crackles harmlessly around you.', 'magic'); for (const m of ms) { g.fx.push({ t: 'bolt', x: m.x, y: m.y }); g.damage(m, g.rng.roll('3d6'), 'lightning', g.player); } } },
   { id: 's_radiance', kind: 'scroll', value: 35, name: 'scroll of radiance', glyph: '?', freq: 3, depth: [2, 15],
     desc: 'Lights up the area around you for good.',
@@ -168,16 +168,16 @@ export const ITEMS = [
     use(g) { const kinds = g.unknownKinds().filter((id) => id !== 's_naming'); for (const id of kinds) g.identify(id); g.msg(kinds.length ? `The page whispers names: ${kinds.map((id) => g.reg.item[id].name).join('; ')}.` : 'The page whispers, but you already know everything you carry.', 'magic'); } },
 
   // ---- wands: zapped at a target, a turn per charge ----
-  { id: 'w_sparks', kind: 'wand', value: 120, name: 'wand of sparks', glyph: '¦', shape: 'bolt', bolt: '*', colour: '#ffe27a', charges: [4, 8], freq: 1, depth: [1, 15],
-    desc: 'A crackling bolt that strikes the first creature in its path for 2-12 damage.',
+  { id: 'w_sparks', kind: 'wand', shock: true, value: 120, name: 'wand of sparks', glyph: '¦', shape: 'bolt', bolt: '*', colour: '#ffe27a', charges: [4, 8], freq: 1, depth: [1, 15],
+    desc: 'A crackling bolt that strikes the first creature in its path for 2-12 damage. If that creature stands in water, the water carries half of it to everything else in it, you included.',
     zap(g, z) {
       if (!z.target) { g.msg('Sparks crackle away into the dark.', 'magic'); return; }
       g.msg(`Sparks burst over ${g.name(z.target)}!`, 'hit');
       g.damage(z.target, g.rng.roll('2d6'), 'lightning', g.player);
     },
     reflected(g, m) { g.damage(g.player, g.rng.roll('2d6'), 'lightning', m); } },
-  { id: 'w_lightning', kind: 'wand', value: 260, name: 'wand of lightning', glyph: '¦', shape: 'beam', jag: true, colour: '#bfe6ff', charges: [3, 6], freq: 1, depth: [6, 15],
-    desc: 'A bolt of lightning that tears through every creature in a line for 3-18 damage each.',
+  { id: 'w_lightning', kind: 'wand', shock: true, value: 260, name: 'wand of lightning', glyph: '¦', shape: 'beam', jag: true, colour: '#bfe6ff', charges: [3, 6], freq: 1, depth: [6, 15],
+    desc: 'A bolt of lightning that tears through every creature in a line for 3-18 damage each. Water carries half of it on to everything else standing in it, you included.',
     zap(g, z) {
       if (!z.monsters.length) { g.msg('Lightning splits the dark, then is gone.', 'magic'); return; }
       g.msg('Lightning arcs from the wand!', 'hit');
@@ -323,7 +323,13 @@ export const ITEMS = [
   { id: 'oil', kind: 'oil', value: 12, name: 'flask of oil', glyph: '¡', colour: '#ffb347', freq: 5, depth: [1, 15], stack: true, known: true,
     desc: 'Refills your lantern. Or throw it to set things on fire.',
     use(g) { const p = g.player; if (p.oil >= p.maxOil - 20) { g.msg('Your lantern is already full.'); return false; } p.oil = Math.min(p.maxOil, p.oil + Math.round(OIL_FLASK * (g.trait?.('oilGain') || 1))); p.lanternOn = true; g.msg('You refill your lantern. The light swells.', 'good'); },
-    thrown(g, x, y) { g.splash(x, y, 1, (m) => { g.damage(m, g.rng.roll('2d4'), 'fire', g.player); if (m.hp > 0) g.addStatus(m, 'burning', 3); }, '#ffb347'); } },
+    // The burst (2d4 fire and 3 turns of burning on the 3x3), then the splashed oil burns on for a few turns (FLASK in src/data/surfaces.js).
+    thrown(g, x, y) { g.splash(x, y, 1, (m) => { g.damage(m, g.rng.roll('2d4'), 'fire', g.player); if (m.hp > 0) g.addStatus(m, 'burning', 3); }, '#ffb347'); g.flaskFire?.(x, y); } },
+  { id: 'tinder', kind: 'tool', value: 4, name: 'tinderstick', glyph: '−', colour: '#ffcf7a', freq: 2, depth: [1, 15], stack: true, bundle: [2, 4], known: true, shop: 'general', shopQty: 6,
+    lands: 'The tinderstick flares as it lands.',
+    desc: 'A sliver of resin-soaked pine that catches as you throw it. Throw it (t) and it lights the tile it lands on: oil there catches and burns, bare floor burns for a moment. Pair it with oil spilt from your lantern (p).',
+    use(g) { g.msg('Throw it (t) at the tile you want lit. Oil spilt from your lantern (p) burns best.', 'dim'); return false; },
+    thrown(g, x, y) { g.lightTile?.(x, y); } },
   { id: 'gold', kind: 'gold', value: 1, name: 'gold', glyph: '$', colour: '#ffd34d', freq: 12, depth: [1, 15], known: true, desc: 'Old city coins. Spend them in Emberwell; every coin you find also counts towards your score.' },
   { id: 'dawnstone', kind: 'quest', value: 0, name: 'the Dawnstone', glyph: '✹', colour: '#fff1a8', freq: 0, depth: [99, 99], known: true, desc: 'The lost light of the city. Take it, and the descent is won.' },
 ];

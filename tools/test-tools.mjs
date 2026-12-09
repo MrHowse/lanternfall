@@ -109,12 +109,12 @@ test('What\'s new: eight lines, skipping systems this build lacks, once per id, 
   assert.equal(shouldShowWhatsNew({ build: { calling: 'wanderer' } }, 0), true);
   assert.equal(shouldShowWhatsNew({ whatsNew: WHATS_NEW_ID }, 9), false);
 });
-test('What\'s new: the fire line says only what barrels and braziers do today', () => {
+test('What\'s new: the fire line says only what fire does today', () => {
   const fire = WHATS_NEW.find((b) => b.id === 'fire');
   assert.ok(whatsNewLines().some((b) => b.id === 'fire'), 'barrels and braziers are in this build');
-  // There is no spill key and no tallow hazard across the Chandlers' Ward (roadmap, Now).
-  assert.ok(!/spill|chandler|ward/i.test(fire.text), fire.text);
-  for (const word of ['Shove', 'brazier', 'neighbours', 'floor', 'smoke']) assert.ok(fire.text.includes(word), `mentions ${word}`);
+  // No tallow hazard across the Chandlers' Ward yet (roadmap group 5).
+  assert.ok(!/chandler|ward/i.test(fire.text), fire.text);
+  for (const word of ['Shove', 'brazier', 'neighbours', 'floor', 'smoke', 'Spill', '<kbd>p</kbd>', 'tinderstick', 'Lightning']) assert.ok(fire.text.includes(word), `mentions ${word}`);
 });
 test('What\'s new: the Dawn Road line shows once the engine has a dawn method, whatever W5-A calls it', () => {
   // This base has dawn() (the win) and carriesDawnstone() but no road: no line.

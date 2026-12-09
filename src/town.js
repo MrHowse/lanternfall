@@ -17,6 +17,7 @@ import { TOWN_NAME, STASH_MAX } from './data/shops.js';
 import { WANDER_MAX } from './game.js';
 
 const STACKS = ['potion', 'scroll', 'oil', 'ammo'];
+const stacks = (d) => !!d?.stack || STACKS.includes(d?.kind);
 // What a shop pays for something you haven't identified: one price per kind, so
 // prices can't be used to tell potions apart.
 const UNKNOWN_SELL = { potion: 6, scroll: 8, wand: 25 };
@@ -104,7 +105,8 @@ export const townMethods = {
       if (!this.reg.item[a.id]) continue;
       const have = stock.find((it) => it.type === a.id);
       if (have) have.qty = Math.max(have.qty, a.qty);
-      else stock.push(this.makeItem(a.id, { ...this.shopExtras(this.reg.item[a.id]), qty: a.qty }));
+      // (A stacking item's extras are only its count, which a.qty sets, so it rolls nothing.)
+      else stock.push(this.makeItem(a.id, { ...(this.reg.item[a.id].stack ? {} : this.shopExtras(this.reg.item[a.id])), qty: a.qty }));
     }
     const depth = this.stockDepth();
     const pool = this.reg.items.filter((d) => d.freq > 0 && !d.relic && d.kind !== 'gold' && d.kind !== 'quest' && shop.sells(d) && (!shop.pool || shop.pool(d)) && d.depth[0] <= depth);
@@ -113,7 +115,7 @@ export const townMethods = {
       const d = this.rng.weighted(pool, (x) => x.freq);
       if (!d) break;
       const same = stock.find((x) => x.type === d.id);
-      if (same && STACKS.includes(d.kind)) { same.qty++; continue; }
+      if (same && stacks(d)) { same.qty++; continue; }
       if (same && k < 30) continue; // a varied shelf: one of each, mostly
       stock.push(this.makeItem(d.id, this.shopExtras(d, depth)));
     }
@@ -227,7 +229,7 @@ export const townMethods = {
     }
     const stock = this.shopStock(shopId);
     if (!this.isKnown(one)) one.fromYou = true;
-    const same = STACKS.includes(this.idef(one).kind) && stock.find((x) => x.type === one.type && !!x.fromYou === !!one.fromYou);
+    const same = stacks(this.idef(one)) && stock.find((x) => x.type === one.type && !!x.fromYou === !!one.fromYou);
     if (same) same.qty++; else stock.push(one);
     p.gold = (p.gold || 0) + price;
     this.msg(`You sell ${this.aName({ ...one, qty: 1 })} for ${price} gold.`, 'loot');
@@ -257,7 +259,7 @@ export const townMethods = {
     if (!home || !this.inShop(home.id)) return false;
     const p = this.player, it = p.inv.find((x) => x.id === invId), st = this.s.town.stash;
     if (!it) return false;
-    const same = STACKS.includes(this.idef(it).kind) && st.find((x) => x.type === it.type);
+    const same = stacks(this.idef(it)) && st.find((x) => x.type === it.type);
     if (!same && st.length >= STASH_MAX) { this.msg('Your chest is full.', 'warn'); return false; }
     for (const k of Object.keys(p.equip)) if (p.equip[k] === it.id) p.equip[k] = null;
     p.inv.splice(p.inv.indexOf(it), 1);

@@ -33,6 +33,7 @@ export const KEY_TEXT = {
   dialdown: 'Turn the lantern down a setting. Costs no time.',
   dialup: 'Turn the lantern up a setting. Costs no time.',
   setdown: 'Set the lantern down here, or pick it up again.',
+  spill: 'Spill 60 oil from the lantern onto your tile and the one beside you. Costs no time.',
   knock: 'Knock on the lantern’s tin. The sound maps the walls round you, and rings hollow on umbral ground. Loud.',
   char: 'Your character sheet, and the Lore of Ruin.',
   chronicle: 'The Chronicle: past nights, the fallen and the flame.',
@@ -100,6 +101,7 @@ export const HELP_TABS = [
         <li>${k('d')} sets it down. It keeps burning your oil, you can watch its pool of light from the dark, and whatever comes to look finds the lantern, not you.</li>
         <li>${k('q')} knocks on the tin. You hear the shape of the walls round you, and umbral ground rings hollow. Everything near hears it too.</li>
         <li>Flasks of oil fill it from the pack. Wenna in ${TOWN_NAME} sells them.</li>
+        <li>${k('p')} spills 60 oil onto the floor, costing no time: a slick on your tile and the one beside you nearest the closest monster in sight. It burns when a flame finds it: a thrown tinderstick or flask, a fireball, anything on fire.</li>
         <li>Monsters care about light. Some are drawn to it, some wait at its edge, some drink it, and some cannot see it at all.</li>
       </ul>`,
   },
@@ -121,6 +123,7 @@ export const HELP_TABS = [
         <li><b>Tells.</b> Heavy blows are wound up in plain sight. A countdown sits over the monster and the tiles it will hit are hatched in its colour. Step out of them.</li>
         <li><b>Stagger.</b> Hit a monster for a fifth of its health (${Math.round(STAGGER_FRAC * 100)}%) while it winds up and it loses the blow and its next turn.</li>
         <li><b>Fire</b> keeps burning for a few turns after it catches. Water puts flames out, yours included. <b>Burning ground</b> sets alight whatever stands in it and runs along oil on the floor; walk into it twice to cross. It often leaves <b>smoke</b>: nothing sees into it or through it, you included.</li>
+        <li><b>Oil and lightning.</b> A thrown flask of oil bursts over a 3x3 and leaves it burning for a few turns. A tinderstick lights the one tile it lands on. Lightning that strikes something standing in water runs on through the water joined to it, at half strength, to everything standing in it, you included.</li>
         <li><b>Throwing:</b> ${k('t')}. A potion that would hurt you is a fine thing to throw at someone else.</li>
         <li><b>Shooting:</b> wield a sling, bow or crossbow and press ${k('v')}. Some shots can be picked up again.</li>
         <li><b>Running away</b> is allowed. Hunters give up if they lose you for long enough.</li>

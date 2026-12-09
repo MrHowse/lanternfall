@@ -240,7 +240,7 @@ export class Game {
     // Starting items stack like picked-up ones (two random potions of the same kind share a slot).
     const give = (type, extra = {}) => {
       const it = this.makeItem(type, extra), inv = this.player.inv;
-      const same = ['potion', 'scroll', 'oil', 'ammo'].includes(this.idef(it).kind) && inv.find((x) => x.type === type);
+      const same = (this.idef(it).stack || ['potion', 'scroll', 'oil', 'ammo'].includes(this.idef(it).kind)) && inv.find((x) => x.type === type);
       if (same) { same.qty += it.qty; return same; }
       inv.push(it);
       return it;
@@ -491,7 +491,7 @@ export class Game {
     const rng = this.rng;
     if (d.kind === 'gold') return { qty: rng.int(5, 15) + depth * rng.int(3, 8) };
     if (d.kind === 'wand') { const [lo, hi] = d.charges || [3, 8]; return { charges: rng.int(lo, hi) }; }
-    if (d.kind === 'ammo') { const [lo, hi] = d.bundle || [5, 10]; return { qty: rng.int(lo, hi) }; }
+    if (d.kind === 'ammo' || (d.stack && d.bundle)) { const [lo, hi] = d.bundle || [5, 10]; return { qty: rng.int(lo, hi) }; }
     if (d.kind === 'weapon' || d.kind === 'armour') {
       const r = rng.float();
       if (r < 0.1) return { ench: -1 };
@@ -1318,7 +1318,7 @@ export class Game {
 
   addToInventory(it) {
     const inv = this.player.inv, d = this.idef(it);
-    const stacks = ['potion', 'scroll', 'oil', 'ammo'].includes(d.kind);
+    const stacks = !!d.stack || ['potion', 'scroll', 'oil', 'ammo'].includes(d.kind);
     if (stacks) {
       const same = inv.find((x) => x.type === it.type);
       if (same) { same.qty += it.qty; return true; }
@@ -1434,10 +1434,10 @@ export class Game {
       const one = { ...it, qty: 1, id: it.qty > 1 ? this.s.nextId++ : it.id };
       if (this.isEquipped(it) && it.qty <= 1) for (const k of Object.keys(p.equip)) if (p.equip[k] === it.id) p.equip[k] = null;
       this.consume(it);
-      if (d.thrown || d.kind === 'potion') this.noise(lx, ly, NOISE.shatter, 'shatter');
+      if ((d.thrown && !d.lands) || d.kind === 'potion') this.noise(lx, ly, NOISE.shatter, 'shatter');
       if (d.thrown) {
         const wasKnown = this.isKnown(one);
-        this.msg(`The ${this.itemName(one, false)} shatters!`, 'info');
+        this.msg(d.lands || `The ${this.itemName(one, false)} shatters!`, 'info');
         d.thrown(this, lx, ly);
         if (!wasKnown && d.kind === 'potion') { this.identify(d.id); this.msg(`It was a ${d.name}.`, 'info'); }
         return true;

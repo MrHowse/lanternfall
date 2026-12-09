@@ -192,7 +192,7 @@ export class Renderer {
         case 'callout': case 'tell': case 'tellHit': this.tellFx(e, now); break; // src/render-tells.js
         case 'boon': this.flashes.push({ x: e.x, y: e.y, r: 4, colour: '#ffe9a8', t0: now, dur: 1200 }); this.burst(e.x, e.y, '#ffb860', 24, now, 1.2); break;
         case 'ripple': case 'unweave': this.umbralFx(e, now); break; // w2-umbral
-        case 'ignite': case 'smoke': this.surfaceFx(e, now); break; // group 4 (src/render-surfaces.js)
+        case 'ignite': case 'smoke': case 'spill': case 'conduct': this.surfaceFx(e, now); break; // group 4 (src/render-surfaces.js)
         default: this.legendFx(e, now);
       }
     }

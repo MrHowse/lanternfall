@@ -22,7 +22,7 @@
 import { T, TILE, walkable } from './tiles.js';
 import { idx, inside, LAYERS } from './mapgen.js';
 import { dist } from './fov.js';
-import { SURFACES, SURFACE_BY_CODE, REACTIONS, WET_TILES, BARE_TILES, FIRE } from './data/surfaces.js';
+import { SURFACES, SURFACE_BY_CODE, REACTIONS, WET_TILES, BARE_TILES, FIRE, SPILL, FLASK, TINDER, CONDUCT } from './data/surfaces.js';
 import { FIRE_SPLASH } from './landmarks.js';
 
 export const OIL = SURFACES.oil.code, FIRE_CODE = SURFACES.fire.code, SMOKE = SURFACES.smoke.code;
@@ -241,6 +241,156 @@ export const surfaceMethods = {
     return lv.surf[idx(lv, a.x, a.y)] === SMOKE || lv.surf[idx(lv, b.x, b.y)] === SMOKE;
   },
 
+  // ---------- the player's side: spill, flask, tinderstick (group 4, item 2) ----------
+  // Why a spill would be refused right now, or null when it can go ahead.
+  spillRefusal() {
+    const p = this.player, s = this.s;
+    if (s.over || s.pendingPerks) return 'Not now.';
+    if (s.depth === 0) return 'Not in Emberwell. Wenna would never let you hear the end of it.';
+    if (p.lantern || p.noLantern) return 'You need your lantern in your hand to spill its oil.';
+    if (p.status?.burning) return 'Not while you are on fire.';
+    if (p.oil <= SPILL.oil / SPILL.tiles) return 'There is not enough oil in your lantern to spill.';
+    return null;
+  },
+  // The cells a spill would soak, best first: your own, then the cell beside you
+  // nearest the closest monster you can see (or the first open one). Cells that
+  // already hold oil or fire, or that cannot take oil, are skipped.
+  spillCells() {
+    const p = this.player, lv = this.level, out = [];
+    const ok = (x, y) => { const k = this.surfaceAt(x, y); return k !== 'oil' && k !== 'fire' && this.surfaceFits(x, y, 'oil'); };
+    if (ok(p.x, p.y)) out.push([p.x, p.y]);
+    const seen = (this.visibleMonsters?.() || []).filter((m) => !this.mdef(m).townsfolk);
+    let foe = null, fd = Infinity;
+    for (const m of seen) { const d = dist(m.x, m.y, p.x, p.y); if (d < fd) { fd = d; foe = m; } }
+    const near = N8.map(([dx, dy]) => [p.x + dx, p.y + dy]).filter(([x, y]) => inside(lv, x, y) && ok(x, y));
+    if (foe) near.sort((a, b) => dist(a[0], a[1], foe.x, foe.y) - dist(b[0], b[1], foe.x, foe.y));
+    out.push(...near);
+    return out;
+  },
+  // Spill (key p): SPILL.oil from your lantern makes SPILL.tiles cells of oil.
+  // Costs no time. Returns the number of cells soaked (0 when refused).
+  spillOil() {
+    const no = this.spillRefusal();
+    if (no) { this.msg(no, 'dim'); return 0; }
+    const p = this.player, per = SPILL.oil / SPILL.tiles;
+    const can = Math.min(SPILL.tiles, Math.floor((p.oil - 1) / per));
+    const cells = [];
+    for (const [x, y] of this.spillCells()) {
+      if (cells.length >= can) break;
+      if (this.addSurface(x, y, 'oil') === 'oil') cells.push([x, y]);
+    }
+    if (!cells.length) { this.msg('There is nowhere here for the oil to lie.', 'dim'); return 0; }
+    const cost = per * cells.length;
+    p.oil = Math.max(0, p.oil - cost);
+    this.fx.push({ t: 'spill', x: cells[0][0], y: cells[0][1], cells });
+    this.msg(`You tip ${cost} oil out of your lantern. It spreads across the floor${cells.length > 1 ? ' in a slick two tiles wide' : ''}, waiting for a spark.`, 'info');
+    this.discover?.('spill');
+    return cells.length;
+  },
+  // A thrown flask's oil burns on where it splashed (after the burst in
+  // src/data/items.js): fire on every cell of the FLASK.r square it reaches.
+  flaskFire(x, y) {
+    const lv = this.level;
+    if (!lv) return 0;
+    let n = 0;
+    this.surfBatch(() => {
+      for (let yy = y - FLASK.r; yy <= y + FLASK.r; yy++) for (let xx = x - FLASK.r; xx <= x + FLASK.r; xx++) {
+        if (!inside(lv, xx, yy) || !this.blastReaches(x, y, xx, yy)) continue;
+        const was = this.surfaceAt(xx, yy);
+        const turns = was === 'oil' ? undefined : this.rng.int(FLASK.turns[0], FLASK.turns[1]);
+        if (this.addSurface(xx, yy, 'fire', turns) === 'fire') n++;
+      }
+    });
+    this.surfFx();
+    return n;
+  },
+  // A tinderstick landing on (x, y): oil there catches; bare floor burns for
+  // TINDER.bare turns; water puts it out. Returns what lies there afterwards.
+  lightTile(x, y) {
+    const lv = this.level;
+    if (!lv || !inside(lv, x, y)) return null;
+    const was = this.surfaceAt(x, y), seen = !!this.vis?.[idx(lv, x, y)];
+    if (was === 'fire') { if (seen) this.msg('The tinderstick drops into the flames.', 'dim'); this.fx.push({ t: 'ignite', x, y, cells: [[x, y]] }); return 'fire'; }
+    const got = this.addSurface(x, y, 'fire', was === 'oil' ? undefined : TINDER.bare);
+    if (got === 'fire') {
+      if (was !== 'oil') { this.fx.push({ t: 'ignite', x, y, cells: [[x, y]] }); if (seen) this.msg('The tinderstick flares and the floor under it burns.', 'info'); }
+      return 'fire';
+    }
+    // Water (or the fire cap): it goes out with a hiss.
+    this.fx.push({ t: 'smoke', x, y, cells: [[x, y]] });
+    if (seen) this.msg(this.surfaceFits(x, y, 'fire') ? 'The tinderstick sputters out. There is too much burning already.' : 'The tinderstick hisses out.', 'dim');
+    return was;
+  },
+
+  // ---------- lightning in water (conduction) ----------
+  // Is (x, y) water that carries lightning?
+  wetAt(x, y) {
+    const lv = this.level;
+    if (!lv || !inside(lv, x, y)) return false;
+    tileSets();
+    return wet.has(lv.tiles[idx(lv, x, y)]);
+  },
+  // The water joined to (x, y), up to CONDUCT.reach steps (8 ways): a Set of
+  // cell indices, or null when (x, y) is dry.
+  conductCells(x, y) {
+    if (!this.wetAt(x, y)) return null;
+    const lv = this.level, w = lv.w, start = idx(lv, x, y);
+    const out = new Set([start]);
+    let ring = [start];
+    for (let step = 0; step < CONDUCT.reach && ring.length; step++) {
+      const next = [];
+      for (const i of ring) {
+        const cx = i % w, cy = (i / w) | 0;
+        for (const [dx, dy] of N8) {
+          const xx = cx + dx, yy = cy + dy;
+          if (!inside(lv, xx, yy)) continue;
+          const j = yy * w + xx;
+          if (out.has(j) || !wet.has(lv.tiles[j])) continue;
+          out.add(j); next.push(j);
+        }
+      }
+      ring = next;
+    }
+    return out;
+  },
+  // Would lightning striking any of these creatures run through water to you?
+  // (The targeting warning and the bot ask this.)
+  shockReachesYou(targets) {
+    const p = this.player, lv = this.level;
+    if (!lv || !this.wetAt(p.x, p.y)) return false;
+    const me = idx(lv, p.x, p.y);
+    return (targets || []).some((m) => m && m !== p && this.conductCells(m.x, m.y)?.has(me));
+  },
+  // Lightning (n damage) has struck `target`: if it stands in water, the water
+  // carries CONDUCT.frac of it to every other creature standing in the water
+  // joined to it. Called by the damage() wrapper below.
+  conduct(target, x, y, n, source) {
+    const cells = this.conductCells(x, y);
+    if (!cells) return 0;
+    const lv = this.level, s = this.s, p = this.player;
+    if (!this._shocked || this._shocked.turn !== s.turn) this._shocked = { turn: s.turn, who: new Set() };
+    const who = this._shocked.who;
+    who.add(target);
+    const hurt = [p, ...s.monsters].filter((m) => m.hp > 0 && m !== target && !who.has(m) && cells.has(idx(lv, m.x, m.y)) && (m === p || !this.mdef(m).townsfolk));
+    // The effect shows only the water you can see (a flash out of sight would give it away).
+    const shown = [...cells].filter((i) => this.vis?.[i]).map((i) => [i % lv.w, (i / lv.w) | 0]);
+    const inSight = shown.length > 0;
+    this.fx.push({ t: 'conduct', x, y, cells: shown });
+    if (!hurt.length) return 0;
+    const dmg = Math.max(1, Math.round(n * CONDUCT.frac));
+    if (inSight) this.msg('The lightning runs out through the water!', 'hit');
+    this._conducting = true;
+    try {
+      for (const m of hurt) {
+        who.add(m);
+        if (m === p) this.msg('The water carries the shock to you!', 'bad');
+        this.damage(m, dmg, 'lightning', source);
+      }
+    } finally { this._conducting = false; }
+    if (inSight) this.discover?.('conduction');
+    return hurt.length;
+  },
+
   // ---------- the tooltip ----------
   // { name, desc } for the surface at (x, y), or null.
   surfaceLook(x, y) {
@@ -280,6 +430,15 @@ export function installSurfaces(proto) {
       }
     }
     return move.call(this, dx, dy);
+  };
+  // Lightning that strikes something standing in water runs on through it.
+  const damage = proto.damage;
+  proto.damage = function damageSurf(target, n, kind, source, crit) {
+    if (kind !== 'lightning' || this._conducting || !target || target.hp <= 0 || !this.wetAt(target.x, target.y)) return damage.call(this, target, n, kind, source, crit);
+    const x = target.x, y = target.y;
+    const out = damage.call(this, target, n, kind, source, crit);
+    this.conduct(target, x, y, n, source);
+    return out;
   };
   const canSee = proto.canSee;
   proto.canSee = function canSeeSurf(m) {

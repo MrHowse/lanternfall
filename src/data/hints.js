@@ -83,6 +83,9 @@ export const HINTS = [
     text: 'You are on fire. Water puts it out. So does waiting, painfully.' },
   { id: 'burning-ground', when: (g, e) => tick(e) && seesFire(g),
     text: 'Burning ground sets alight whatever stands in it, and runs along any oil. It dies down in a few turns, often to smoke that nothing sees through.' },
+  // Lightning comes back through the water you stand in (src/surfaces.js).
+  { id: 'conduct', when: (g, e) => tick(e) && below(g) && !!g.wetAt?.(P(g).x, P(g).y) && seesMon(g, (m) => !!m.hunting) && has(g, (d, it) => !!d?.shock && !!g.isKnown?.(it)),
+    text: 'You stand in water. Lightning that strikes anything in the same water runs through it to you as well.' },
   { id: 'poison', when: (g, e) => tick(e) && !!P(g).status?.poison,
     text: 'Poison takes a point of health a turn until it wears off. Grit makes it shorter.' },
   { id: 'stagger', when: (g, e) => e?.t === 'callout' && /STAGGER/.test(e.text || ''),
@@ -93,6 +96,9 @@ export const HINTS = [
   // ---- the lantern ----
   // Only when it is quiet: a monster put to sleep by a status effect can still be
   // hunting you, and a hint that shows once must not be wasted mid-fight.
+  // Spilt oil and a tinderstick: a trap you lay yourself.
+  { id: 'spill', when: (g, e) => tick(e) && below(g) && has(g, (d) => d?.id === 'tinder') && P(g).oil > 200 && !seesMon(g, (m) => !!m.hunting),
+    text: 'Press p to spill 60 oil where something will walk (it costs no time), step back, and throw a tinderstick (t) at it.', key: 'p' },
   { id: 'sleeper', when: (g, e) => tick(e) && below(g)
       && seesMon(g, (m) => (m.asleep || m.status?.asleep) && !m.hunting)
       && !seesMon(g, (m) => m.hunting),

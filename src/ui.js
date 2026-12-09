@@ -15,6 +15,7 @@ const KEYMAP = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'exp
 Object.assign(KEYMAP, { '[': 'dialdown', ']': 'dialup', d: 'setdown' }); // w1-lantern
 Object.assign(KEYMAP, { ';': 'chronicle' }); // w1-chronicle
 Object.assign(KEYMAP, { q: 'knock' }); // w2-umbral
+Object.assign(KEYMAP, { p: 'spill' }); // group 4: spill lantern oil (src/surfaces.js)
 import { installDistrictsUi } from './ui-districts.js';
 import { installChronicleUi } from './ui-chronicle.js';
 import { unreadableNote, descentRates, DESCENTS_LAST } from './chronicle.js';
@@ -244,6 +245,7 @@ export class UI {
       case 'dialdown': g.dialDown(); this.after(); break;
       case 'dialup': g.dialUp(); this.after(); break;
       case 'setdown': this.do(() => g.lanternKey()); break;
+      case 'spill': g.spillOil(); this.after(); break; // costs no time (src/surfaces.js)
       case 'char': this.showCharacter(); break;
       case 'chronicle': this.showChronicle(); break;
       case 'knock': this.do(() => g.knock()); break; // w2-umbral
@@ -517,8 +519,10 @@ export class UI {
       const it = p.inv.find((q) => q.id === t.itemId), d = it && g.idef(it);
       const z = g.zapPath(x, y, t.shape, d?.range ?? 8, d?.radius ?? 1);
       const danger = hurtsYou(z.end, z.radius);
-      this.r.target = { path: z.path, radius: z.radius, id, danger };
-      this.banner(danger ? 'Careful: the blast will reach you! Enter to zap anyway, Esc cancels' : t.label);
+      // Lightning into water you are standing in comes back to you (src/surfaces.js).
+      const shock = !danger && d?.shock && it && g.isKnown(it) && g.shockReachesYou?.(z.monsters?.length ? z.monsters : [z.target]);
+      this.r.target = { path: z.path, radius: z.radius, id, danger: danger || !!shock };
+      this.banner(danger ? 'Careful: the blast will reach you! Enter to zap anyway, Esc cancels' : shock ? 'Careful: you stand in the same water, and the lightning will run through it to you! Enter to zap anyway, Esc cancels' : t.label);
     } else if (t.mode === 'fire') {
       this.r.target = { path: g.shotPath(x, y), radius: 0, id, danger: false };
       this.banner(t.label);

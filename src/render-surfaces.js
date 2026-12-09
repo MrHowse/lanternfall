@@ -65,7 +65,8 @@ export function installSurfacesRender(R) {
       }
     }
   };
-  // 'ignite' (oil catching) and 'smoke' (fire burning out) effects.
+  // 'ignite' (oil catching), 'smoke' (fire burning out), 'spill' (oil tipped from
+  // the lantern) and 'conduct' (lightning running through water) effects.
   P.surfaceFx = function (e, now) {
     const cells = e.cells || [[e.x, e.y]];
     if (e.t === 'ignite') {
@@ -73,6 +74,11 @@ export function installSurfacesRender(R) {
         this.flashes.push({ x, y, r: 0.8, colour: '#ff8a3a', t0: now, dur: 600 });
         this.burst(x, y, '#ffb347', 6, now, 0.9);
       }
+    } else if (e.t === 'spill') {
+      for (const [x, y] of cells) this.burst(x, y, '#c8a050', 5, now, 0.5);
+    } else if (e.t === 'conduct') {
+      // Lightning running through water: a cold flicker on every wet cell it reached.
+      for (const [x, y] of cells) this.flashes.push({ x, y, r: 0.7, colour: '#bfe6ff', t0: now, dur: 380 });
     } else for (const [x, y] of cells) this.burst(x, y, '#9a948a', 4, now, 0.4);
   };
 }

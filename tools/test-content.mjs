@@ -259,7 +259,9 @@ test('items: new potions, scrolls and the wand of drowsing do what they say', ()
   const o = g.spawn('ogre', p.x + 3, p.y, { hunting: true });
   const w = g.makeItem('w_drowse', { charges: 3 }); p.inv.push(w); g.identify('w_drowse');
   assert.ok(g.zapWand(w.id, o.x, o.y));
-  assert.ok(o.asleep);
+  // It falls asleep at once; a sleeper may still wake in the monsters' turn that
+  // follows (a wake roll, so it depends on the seed), so the log is the check.
+  assert.ok(o.asleep || g.s.log.some((l) => /deep ogre sags and falls asleep/.test(l.text)), 'drowsed');
 });
 
 test('bounties: the Wick Ledger posts three offers, you hold two, finish one and get paid', () => {
