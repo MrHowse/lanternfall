@@ -119,8 +119,8 @@ test('identical log lines in a row merge with a count', () => {
 // The entries whose systems are not built yet (roadmap group 2: fourteen;
 // ignition and smoke went live with the surfaces pack, group 4; spill and
 // conduction with group 4's item 2; slammed, collided, dropped and hooked with
-// the weapon arts, item 3).
-const STILL_TO_COME = ['echo', 'ink-burnt', 'flash', 'lance', 'tide', 'parley'];
+// the weapon arts, item 3; flash and lance with the lantern arts, group 6).
+const STILL_TO_COME = ['echo', 'ink-burnt', 'tide', 'parley'];
 
 test('still to come: exactly the entries nothing can discover yet, each with the words to keep out of player text', () => {
   const g = run('later-1');
@@ -144,7 +144,7 @@ test('still to come: never found, never counted, and the milestones are reachabl
   for (const id of STILL_TO_COME) assert.equal(g.discover(id), false, id);
   assert.equal(g.loreCount(), 0);
   const live = g.loreLiveList().length;
-  assert.equal(live, 35); // 21 base entries, the roots pack's root-fire and regrowth (group 5), the lamps pack's first-light, the surfaces pack's ignition, smoke, spill, conduction and tallow (group 5), the arts pack's slammed, collided, dropped and hooked, the ice pack's frozen, the photic pack's at-bay
+  assert.equal(live, 37); // 21 base entries, the lantern arts pack's flash and lance (group 6), the roots pack's root-fire and regrowth (group 5), the lamps pack's first-light, the surfaces pack's ignition, smoke, spill, conduction and tallow (group 5), the arts pack's slammed, collided, dropped and hooked, the ice pack's frozen, the photic pack's at-bay
   assert.ok(LORE_SAPPER <= live && LORE_TITLE <= live, `${LORE_SAPPER} and ${LORE_TITLE} need at most ${live}`);
   // Even with no packs at all, the base list alone reaches the title.
   const bare = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES }, []);
@@ -153,15 +153,15 @@ test('still to come: never found, never counted, and the milestones are reachabl
 });
 
 test('still to come: a system flips its entry live by registering the id', () => {
-  const pack = { name: 'echo-pack', setup(api) { api.addLore({ id: 'echo' }); api.addLore({ id: 'flash', name: 'Flash', text: 'New words.', hint: 'Try it.' }); } };
+  const pack = { name: 'echo-pack', setup(api) { api.addLore({ id: 'echo' }); api.addLore({ id: 'tide', name: 'The tide', text: 'New words.', hint: 'Try it.' }); } };
   const r = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES }, [pack]);
   const g = run('later-3', undefined, r);
   const echo = g.loreEntry('echo');
   assert.equal(echo.later, undefined, 'live now');
   assert.equal(echo.name, LORE.find((e) => e.id === 'echo').name, 'keeps its base name and text');
   assert.equal(echo.text, LORE.find((e) => e.id === 'echo').text);
-  assert.equal(g.loreEntry('flash').text, 'New words.');
-  assert.equal(g.loreLiveList().length, 37);
+  assert.equal(g.loreEntry('tide').text, 'New words.');
+  assert.equal(g.loreLiveList().length, 39);
   assert.equal(g.discover('echo'), true);
   assert.equal(g.loreLaterList().length, STILL_TO_COME.length - 2);
 });
@@ -182,8 +182,8 @@ test('the Lore tab: found of live entries, ??? only for live ones, and a labelle
   g.discover('grudge');
   const ui = new Fake(g);
   const html = ui.loreHtml();
-  assert.ok(html.includes('1 of 35 found'), 'counted against live entries only');
-  assert.equal((html.match(/<span>\?\?\?<\/span>/g) || []).length, 34, 'thirty-four live entries left to find');
+  assert.ok(html.includes('1 of 37 found'), 'counted against live entries only');
+  assert.equal((html.match(/<span>\?\?\?<\/span>/g) || []).length, 36, 'thirty-six live entries left to find');
   assert.ok(html.includes('Still to come') && html.includes('not counted against you'));
   for (const e of g.loreLaterList()) assert.ok(html.includes(`<li>${e.name.replace(/’/g, '’')}</li>`), e.id);
   assert.ok(!/Inkburn<\/b>/.test(html), 'no entry still to come shows its text');

@@ -14,8 +14,9 @@
 //               applyTune): --tune wanderEvery=300 works through the 'wanderEvery' filter,
 //               and wardenBaseHp, wardenPerLamp and wardenMinHp through 'wardenHp'.
 //
-// Systems from later waves (ink, flash and lance) add their numbers here when
-// they arrive. Surfaces (group 4) are in: FIRE, SURFACES, SPILL, FLASK, TINDER and CONDUCT
+// Systems from later waves (ink) add their numbers here when they arrive.
+// Flash and Lance (group 6) are in: FLASH and LANCE.
+// Surfaces (group 4) are in: FIRE, SURFACES, SPILL, FLASK, TINDER and CONDUCT
 // (and GREASE, group 5);
 // the weapon arts add SHOVE and HOOK; ice adds ICE; the Wickworks adds WORKS;
 // Rootward adds ROOTS.
@@ -35,6 +36,7 @@ import * as lamps from './lamps.js';
 import * as surfaces from './surfaces.js';
 import * as arts from './arts.js';
 import * as ice from './ice.js';
+import * as lanternarts from './lanternarts.js';
 import { WATER } from '../waterways.js';
 import { CELLARS } from '../gen/cellarways.js';
 import { BELLWATER } from '../gen/bellwater.js';
@@ -102,6 +104,12 @@ export const TUNING = {
   // a root wall), regrow (turns away before burnt roots grow back).
   // Try: --tune ROOTS.regrow=60
   ROOTS: roots.ROOTS,
+  // src/data/lanternarts.js: Flash (key e): oil, cooldown (turns), minRadius,
+  // daze / bossDaze (turns dazzled), burn (dice on shy and shadow things), fear
+  // (turns they flee), noise. Try: --tune FLASH.oil=80 --tune FLASH.cooldown=30
+  FLASH: lanternarts.FLASH,
+  // Lance (key a): oil, range, lightTurns (how long its line stays lit), mark (turns marked).
+  LANCE: lanternarts.LANCE,
 };
 
 // name: [value, where it lives, what it does]
@@ -136,6 +144,8 @@ export const FIXED = {
   MEMORY_COUNT: [memories.MEMORY_COUNT, 'src/data/memories.js', 'how many recent deaths give a flame memory'],
   WARDEN_BASE_HP: [lamps.WARDEN_BASE_HP, 'src/data/lamps.js', 'the Warden\'s health with no lamps lit; tunable as wardenBaseHp'],
   WARDEN_PER_LAMP: [lamps.WARDEN_PER_LAMP, 'src/data/lamps.js', 'health the Warden loses for each lamp lit; tunable as wardenPerLamp'],
+  DAZZLE_ACC: [lanternarts.DAZZLE_ACC, 'src/data/lanternarts.js', 'accuracy a dazzled monster loses'],
+  MARK_ACC: [lanternarts.MARK_ACC, 'src/data/lanternarts.js', 'accuracy you gain against a marked monster'],
   WARDEN_MIN_HP: [lamps.WARDEN_MIN_HP, 'src/data/lamps.js', 'the least health lamps can take it down to; tunable as wardenMinHp'],
 };
 

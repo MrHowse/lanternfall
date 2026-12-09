@@ -21,6 +21,7 @@ import { T, TILE } from '../tiles.js';
 import { INV_MAX } from '../game.js';
 import { SPILL, SURFACES } from './surfaces.js';
 import { ROOTS } from './roots.js';
+import { FLASH, LANCE } from './lanternarts.js';
 
 export const HINT_GAP = 40; // turns between two hints, at least
 export const HINT_TOAST_MS = 7000; // how long a hint stays on screen
@@ -138,6 +139,14 @@ export const HINTS = [
   // Lightview (src/ui-lightview.js): the first time something awake is in view that has not found you yet.
   { id: 'lightview', when: (g, e) => tick(e) && below(g) && seesMon(g, (m) => !m.asleep && !m.status?.asleep && !m.hunting && !m.disguised),
     text: 'Will it see you? Press w for Lightview: every tile shaded by its light, and a dashed square for how far off you can be noticed.', key: 'w' },
+  // Lantern arts (src/lanternarts.js): Flash when a shy or shadow thing hunts you
+  // and you could throw one now; Lance when something hunts you from the dark.
+  { id: 'flash', when: (g, e) => tick(e) && below(g) && !P(g).lantern && !P(g).noLantern && (P(g).oil ?? 0) >= FLASH.oil + 100 && !(g.flashReadyIn?.() > 0)
+      && seesMon(g, (m, d) => !!m.hunting && (!!d.shadow || d.photic === 'shy') && !d.noDazzle),
+    get text() { return `Press e to flash (${FLASH.oil} oil): everything in your light is dazzled for a few turns, and shy and shadow things burn and flee. The wick then needs ${FLASH.cooldown} turns.`; }, key: 'e' },
+  { id: 'lance', when: (g, e) => tick(e) && below(g) && (S(g).depth || 0) >= 2 && !P(g).lantern && !P(g).noLantern && (P(g).oil ?? 0) >= LANCE.oil + 200
+      && seesMon(g, (m) => !!m.hunting && Math.max(Math.abs(m.x - P(g).x), Math.abs(m.y - P(g).y)) >= 4),
+    get text() { return `Press a to aim a lance (${LANCE.oil} oil): a beam that lights its line for ${LANCE.lightTurns} turns and marks what it touches. You see a marked thing in the dark, and hit it more often.`; }, key: 'a' },
   { id: 'set-down', when: (g, e) => tick(e) && !!P(g).lantern,
     text: 'Your lantern burns on where you left it. Whatever comes to look finds the lantern, not you. Stand on it and press d to take it back.', key: 'd' },
 

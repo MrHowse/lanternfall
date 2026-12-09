@@ -1819,9 +1819,9 @@ test('save/load with several kept levels round-trips and continues identically',
   const old = JSON.parse(JSON.stringify(new Game(reg).newRun('v1').toJSON()));
   old.v = 1;
   assert.throws(() => new Game(reg, old));
-  // ...and so are saves from before wave 1 (version 3), wave 2 (version 4), wave 3 (version 5) and surfaces (version 6).
-  assert.equal(SAVE_VERSION, 7);
-  for (const v of [3, 4, 5, 6]) { old.v = v; assert.throws(() => new Game(reg, old)); }
+  // ...and so are saves from before wave 1 (version 3), wave 2 (version 4), wave 3 (version 5), surfaces (version 6) and the lantern arts (version 7).
+  assert.equal(SAVE_VERSION, 8);
+  for (const v of [3, 4, 5, 6, 7]) { old.v = v; assert.throws(() => new Game(reg, old)); }
 });
 
 test('save size: all fifteen depths visited and fully mapped stays small', () => {

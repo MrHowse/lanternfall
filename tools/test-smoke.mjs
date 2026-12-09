@@ -182,6 +182,26 @@ const SETUPS = {
     for (const [x, y] of spots.slice(0, 4)) g.addSurface(x, y, 'fire', 6);
     assert.ok(lv.fireN > 0, 'fire laid');
   },
+  // 'arts' (group 6, src/lanternarts.js): a gaunt and a rat beside the delver,
+  // a lance down the longest clear line (lit tiles on the level, marks) and a
+  // flash (dazzled, a burnt gaunt fleeing, the wick's cooldown), so all of
+  // that is saved and loaded mid-way (SAVE_VERSION 8).
+  arts(g) {
+    const p = g.player, spots = [];
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if ((dx || dy) && g.walkableAt(p.x + dx, p.y + dy) && !g.monsterAt(p.x + dx, p.y + dy)) spots.push([p.x + dx, p.y + dy]);
+    assert.ok(spots.length >= 2, 'room beside the delver');
+    g.spawn('gaunt', ...spots[0], { asleep: false }); g.spawn('rat', ...spots[spots.length - 1], { asleep: false });
+    g.afterMove();
+    let best = null;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const z = g.lancePath(p.x + dx * 8, p.y + dy * 8);
+      if (!best || z.path.length > best[2]) best = [p.x + dx * 8, p.y + dy * 8, z.path.length];
+    }
+    p.oil = Math.max(p.oil, 600);
+    assert.ok(g.lance(best[0], best[1]), 'lanced');
+    assert.ok(g.level.lance?.length, 'a lit line');
+    assert.ok(g.flash(), 'flashed');
+  },
   // 'ice' digs a canal ring round the delver and freezes most of it (src/ice.js),
   // some to thaw within the replay and some to outlast it.
   ice(g) {
@@ -197,7 +217,7 @@ const SETUPS = {
     assert.ok(lv.ice, 'ice laid');
   },
 };
-const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease'], ['every-works-2', 'wanderer', 9, 'works'], ['every-roots', 'wanderer', 13, 'roots']]; // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn; every-works-2: a Wickworks vent line about to blast; every-roots: Rootward's roots catching fire (group 5)
+const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease'], ['every-works-2', 'wanderer', 9, 'works'], ['every-roots', 'wanderer', 13, 'roots'], ['every-arts', 'wanderer', 9, 'arts']]; // every-arts: a lance's lit line, marks, dazzle and the flash cooldown (group 6) // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn; every-works-2: a Wickworks vent line about to blast; every-roots: Rootward's roots catching fire (group 5)
 const EVERY_STEPS = Number(process.env.SMOKE_EVERY_STEPS || 120);
 let everyChecks = 0;
 const firstDiff = (x, y, path = '') => {

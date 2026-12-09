@@ -5,6 +5,21 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Light against dark (December 2026)
 
+- **Flash (`e`) and Lance (`a`): the lantern is a weapon.** Flash throws
+  the shutter wide for 60 oil and a turn: everything standing in your light
+  is dazzled for 3 turns (a boss or a unique for 1), so it misses more, cannot
+  shoot and cannot wind up a big blow, and shy and shadow things burn in it
+  and flee. The wick then needs 20 turns; the lantern gauge counts them down.
+  The blind and the Lampless Abbess do not care. Lance pinches the flame to
+  one beam for 30 oil: the line it draws stays lit for 50 turns, and whatever
+  it touches is marked for 12, seen anywhere in your line of sight even in
+  the dark, and easier to hit. A white bang and a falling, cutting whine; the
+  Lore entries Flash and Lance can now be found. Saves from before this can't
+  be continued (they are set aside, not deleted).
+  *For modders:* `game.flash()`, `game.lance(x, y)`, the `dazzled` and
+  `marked` statuses, `level.lance`, the `'flash'` and `'lance'` events, and
+  `FLASH`/`LANCE` on `--tune`; see MODDING.md, "Lantern arts: Flash and Lance".
+
 - **Lightview (`w`).** Press `w` to see the light as the dark sees it: every
   tile in sight shaded and numbered by its light (0 dark, 1 lasting light such
   as moss or a relit lamp, 2 lit), a dashed square for how far off you can be

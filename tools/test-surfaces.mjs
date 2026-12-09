@@ -57,9 +57,9 @@ test('four surfaces with distinct codes, and a reaction for every pair', () => {
   for (const k of names) assert.ok(SURFACES[k].name && SURFACES[k].desc && SURFACES[k].glyph && SURFACES[k].colour, k);
 });
 
-test('the layers are saved with the level, and SAVE_VERSION is 7', () => {
+test('the layers are saved with the level, and SAVE_VERSION is 7 or later (8: lantern arts, group 6)', () => {
   assert.ok(LAYERS.includes('surf') && LAYERS.includes('surfT'));
-  assert.equal(SAVE_VERSION, 7);
+  assert.ok(SAVE_VERSION >= 7);
   const g = hall();
   g.addSurface(31, 20, 'oil'); g.addSurface(32, 20, 'fire'); g.addSurface(33, 20, 'smoke');
   const packed = packLevel(g.level);

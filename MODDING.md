@@ -41,6 +41,7 @@ You can change the game in two ways:
 - [Filters and events](#filters-and-events)
 - [The lantern dial](#the-lantern-dial)
 - [Lightview](#lightview)
+- [Lantern arts: Flash and Lance](#lantern-arts-flash-and-lance)
 - [Umbral architecture](#umbral-architecture)
 - [The knock](#the-knock)
 - [The Chronicle](#the-chronicle)
@@ -981,6 +982,72 @@ from `frame()`); the key, panel, tooltip and the `lightview` sound are
 `src/ui-lightview.js`. The choice is kept in the settings (`meta.lightview`). The
 test bot never uses it: it reads the game directly, so the overlay cannot change
 the win rate.
+
+## Lantern arts: Flash and Lance
+
+Two things the lantern does besides light the way. The behaviour is
+`src/lanternarts.js` (a `Game` mixin, no DOM), the numbers and words
+`src/data/lanternarts.js`, the wiring `src/packs/lanternarts.js`, the keys
+`src/ui-lanternarts.js`.
+
+| Key | Art | Cost | What it does |
+|---|---|---|---|
+| `e` | Flash | `FLASH.oil` (60) and a turn; then `FLASH.cooldown` (20) turns before the next | Every hostile monster within your light radius (at least `FLASH.minRadius`, 3) along a clear line is **dazzled** for `FLASH.daze` (3) turns, a boss or unique for `FLASH.bossDaze` (1). Shy and shadow things also take `FLASH.burn` (2d6) light damage and flee for `FLASH.fear` (5) turns. A noise of `FLASH.noise` (6). |
+| `a` | Lance | `LANCE.oil` (30) and a turn | A beam `LANCE.range` (8) tiles long, aimed like a wand (`zapPath`'s `'beam'`: through monsters, stopped by walls). Each tile it crosses stays lit for `LANCE.lightTurns` (50) turns; each monster it touches is **marked** for `LANCE.mark` (12) turns. |
+
+Neither works without the lantern in your hand, in town, while swimming, or
+with less oil than it costs; a refusal costs no turn.
+
+**Statuses** (counters in `m.status`, saved with the monster):
+
+- `dazzled`: accuracy down `DAZZLE_ACC` (30), no ranged attacks, and no new
+  tell (wind-up). A tell already winding up is broken.
+- `marked`: `canSee(m)` is true anywhere in your line of sight (`game.los`),
+  lit or not, shadows too; your accuracy against it is up `MARK_ACC` (15).
+
+Who is dazzled and burnt reads the monster's data:
+
+| Field | Effect |
+|---|---|
+| `noDazzle: true` | neither dazzled nor burnt (the Lampless Abbess) |
+| `photic: 'blind'` | not dazzled (it never saw the light) |
+| `shadow: true` or `photic: 'shy'` | burnt and sent fleeing |
+| `boss` or `unique` | dazzled only `FLASH.bossDaze` turns |
+
+**Methods.** `game.flash()`, `game.lance(x, y)` (both return whether a turn
+was used), `game.flashReadyIn()` (turns left on the cooldown),
+`game.flashRadius()`, `game.flashTargets()`, `game.flashBurns(def)`,
+`game.flashDaze(def)`, `game.lancePath(x, y)` and `game.artBlock(what, cost)`
+(why not, as a log line, or null).
+
+**Events.** `'flash'` (monsters caught) and `'lance'` (the path, the monsters
+marked). A mod can react, for example to make a moth love a flash:
+
+```js
+export default {
+  name: 'moth-flash',
+  setup(api) {
+    api.on('flash', (g, caught) => {
+      for (const m of caught) if (g.mdef(m).photic === 'moth' && m.hp > 0) m.status.afraid = 4;
+    });
+  },
+};
+```
+
+**The lance's light** is per-level state: `level.lance = [[x, y, untilTurn], ...]`,
+plain JSON, saved with the level (`SAVE_VERSION` 8) and kept while you are away
+(it is timed by the run's turn). The pack adds each live tile as a radius-0
+light of kind `'lance'` through the `'lightSources'` filter, and drops spent
+tiles on `'turn'`. Lightview calls it "the line your lance lit".
+
+**Tuning.** `FLASH` and `LANCE` are objects, so the sim can try other numbers:
+`node tools/sim.mjs 400 --calling all --jobs 4 --tune FLASH.oil=80 --tune FLASH.cooldown=30`.
+
+**The bot** (`tools/sim.mjs`, `Bot.flashPack`) flashes when two or more shy or
+shadow things it can see stand within three tiles, in the flash's reach, none
+already fleeing, with more than 400 oil (`FLASH_BOT_OIL`) and the wick ready.
+It never lances. `--no-flash` turns the flash off and plays the same seeds
+with the default bot for an A/B line.
 
 ## Umbral architecture
 

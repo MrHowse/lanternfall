@@ -13,6 +13,7 @@ import { TOWN_NAME } from './data/shops.js';
 import { T } from './tiles.js';
 import { STAGGER_FRAC, FREEZE_TURNS } from './data/tells.js';
 import { SPILL } from './data/surfaces.js';
+import { FLASH, LANCE } from './data/lanternarts.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const k = (s) => `<kbd>${esc(s)}</kbd>`;
@@ -36,6 +37,8 @@ export const KEY_TEXT = {
   setdown: 'Set the lantern down here, or pick it up again.',
   // A getter, so --tune and mods that change SPILL are read when the Keys tab is drawn.
   get spill() { return `Spill ${SPILL.oil} oil from the lantern onto your tile${SPILL.tiles > 1 ? ' and the floor beside you' : ''}. Takes a turn.`; },
+  get flash() { return `Flash: throw the shutter wide (${FLASH.oil} oil, a turn). Everything in your light is dazzled; shy and shadow things burn and flee. The wick then needs ${FLASH.cooldown} turns.`; },
+  get lance() { return `Lance: aim a beam (${LANCE.oil} oil, a turn). Its line stays lit for ${LANCE.lightTurns} turns, and what it touches is marked: seen in the dark, easier to hit.`; },
   lightview: 'Lightview: shade every tile by its light and show how far off you can be noticed. Press again to hide it. Costs no time.',
   knock: 'Knock on the lantern’s tin. The sound maps the walls round you, and rings hollow on umbral ground. Loud.',
   char: 'Your character sheet, and the Lore of Ruin.',
@@ -106,6 +109,7 @@ export const HELP_TABS = [
         <li>Flasks of oil fill it from the pack. Wenna in ${TOWN_NAME} sells them.</li>
         <li>${k('p')} spills ${SPILL.oil} oil onto the floor, which takes a turn: a slick on your tile${SPILL.tiles > 1 ? ' and the floor beside you nearest the closest monster in sight' : ''}. It burns when a flame finds it: a thrown tinderstick or flask, a fireball, anything on fire.</li>
         <li>Monsters care about light. Some are drawn to it, some wait at its edge, some drink it, and some cannot see it at all.</li>
+        <li>${k('e')} flashes (${FLASH.oil} oil): all in your light is dazzled; shy and shadow things burn. ${k('a')} lances (${LANCE.oil} oil): a lit line that marks what it touches.</li>
         <li>${k('w')} turns Lightview on or off, which costs no time: every tile in sight shaded 0 dark, 1 lasting light, 2 lit, a dashed square for how far off you can be noticed, and the rules in words. Hover a tile to see why.</li>
       </ul>`,
   },
