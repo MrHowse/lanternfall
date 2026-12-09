@@ -24,7 +24,7 @@ const STYLE = `
 .lamps-block .count{color:var(--dim);font-size:12.5px}
 .lamps-block .count .g{font:800 14px var(--glyph);color:#ffd27a;margin-right:3px}
 .shaft .mk .lampmk{font:800 12px var(--glyph);margin-left:3px}
-.shaft .mk .lampmk.lit{color:#ffd27a;text-shadow:0 0 6px #ffb860aa}
+.shaft .mk .lampmk.lit{color:#ffd27a;font-size:16px;line-height:1;text-shadow:0 0 6px #ffb860,0 0 12px #ffb860aa}
 .shaft .mk .lampmk.dark{color:#4a5260}
 `;
 
@@ -78,6 +78,8 @@ export function lampsHtml(g) {
 export function lampMarker(g, d) {
   if (!g || d < LAMP_DEPTHS[0] || d > LAMP_DEPTHS[1] || d >= MAX_DEPTH) return '';
   const lit = !!g.s?.lamps?.[d];
+  // Only depths you have reached this descent: a mark on 'not yet' only reads as noise.
+  if (!lit && d > (g.s?.stats?.deepest || 0)) return '';
   return `<span class="lampmk ${lit ? 'lit' : 'dark'}" title="${lit ? 'Its city lamp burns again' : 'Its city lamp is dark'}">Ψ</span>`;
 }
 

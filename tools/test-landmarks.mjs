@@ -68,7 +68,8 @@ test('prop tiles are 31-34 with the right walk and sight', () => {
   assert.equal(T.BARREL, 31); assert.equal(T.BRAZIER, 32); assert.equal(T.LEVER, 33); assert.equal(T.CHANDELIER_FLOOR, 34);
   for (const t of [31, 32, 33]) { assert.equal(TILE[t].walk, false); assert.equal(TILE[t].see, true); }
   assert.equal(TILE[34].walk, true);
-  assert.equal(TILE[31].glyph, 'ö'); // drawn as ö so it is not taken for a great cask (Θ); maps still use '0' assert.equal(TILE[32].glyph, 'ш'); assert.equal(TILE[33].glyph, '⌐');
+  assert.equal(TILE[31].glyph, 'ö'); // drawn as ö so it is not taken for a great cask (Θ); maps still use '0'
+  assert.equal(TILE[32].glyph, 'ш'); assert.equal(TILE[33].glyph, '⌐');
 });
 
 // ---------- stamping ----------
@@ -517,6 +518,108 @@ test('walking into a prop goes through the bump filter, which a mod can use too'
   assert.equal(g.move(1, 0), false, 'the brazier still rocks first');
   lv.tiles[idx(lv, p.x, p.y + 1)] = T.PILLAR;
   assert.ok(g.move(0, 1)); assert.equal(bumped, 1);
+});
+
+// ---------- integration fixes (w3-merge) ----------
+test('every Tallow Exchange brazier can be tipped from inside the room', () => {
+  for (let k = 0; k < 4; k++) {
+    const g = landmarkArena(reg, 'tallow_exchange');
+    const lv = g.level;
+    g.s.monsters = [];
+    const [bx, by] = cellsOf(g, 'ш')[k];
+    // Stand on the room side of it, pushing diagonally into the corner it faces.
+    const lm = lv.landmark, inX = bx < lm.x + (lm.w >> 1) ? 1 : -1, inY = by < lm.y + (lm.h >> 1) ? 1 : -1;
+    place(g, bx + inX, by + inY);
+    assert.equal(g.move(-inX, -inY), false, 'it rocks first');
+    assert.ok(g.s.log.some((e) => e.text === WORDS.brazierRock), 'with the warning');
+    assert.ok(g.move(-inX, -inY), `brazier ${k} at ${bx},${by} goes over`);
+    assert.equal(lv.tiles[idx(lv, bx, by)], T.RUBBLE);
+  }
+});
+
+test('a brazier set in a wall topples the open way when pushed into the wall', () => {
+  const g = landmarkArena(reg, 'bellows_gallery');
+  const lv = g.level, p = g.player;
+  g.s.monsters = [];
+  // A top-row brazier: below it is the gallery floor, above it rock.
+  const [bx, by] = cellsOf(g, 'ш').find(([x, y]) => walkable(lv.tiles[idx(lv, x, y + 1)]));
+  place(g, bx, by + 1);
+  assert.equal(g.move(0, -1), false);
+  assert.ok(g.move(0, -1), 'over it goes');
+  assert.equal(lv.tiles[idx(lv, bx, by)], T.RUBBLE);
+  assert.equal(p.x, bx); assert.equal(p.y, by + 1);
+});
+
+test('a brazier with nowhere to fall says so at once, without promising to go over', () => {
+  const g = landmarkArena(reg, 'great_kiln');
+  const lv = g.level;
+  g.s.monsters = [];
+  const [bx, by] = cellsOf(g, 'ш')[0];
+  place(g, bx - 1, by);
+  for (const [dx, dy] of [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, -1], [0, -1], [1, -1]]) lv.tiles[idx(lv, bx + dx, by + dy)] = T.WALL;
+  const n = g.s.log.length;
+  assert.equal(g.move(1, 0), false);
+  const said = g.s.log.slice(n).map((e) => e.text);
+  assert.ok(said.includes(WORDS.brazierWedged) && !said.includes(WORDS.brazierRock), said.join(' | '));
+  assert.equal(lv.tiles[idx(lv, bx, by)], T.BRAZIER);
+});
+
+test('the well bucket pages through a full pack: later things can be sent too', () => {
+  const g = landmarkArena(reg, 'well_shaft');
+  const [bx, by] = cellsOf(g, 'U')[0];
+  place(g, ...besideOf(g, bx, by));
+  const p = g.player;
+  p.inv = p.inv.filter((it) => Object.values(p.equip).includes(it.id));
+  for (let k = 0; k < 12; k++) p.inv.push(g.makeItem('dagger'));
+  const last = g.makeItem('p_heal'); p.inv.push(last);
+  assert.ok(g.interact());
+  let c = g.s.pendingChoice;
+  assert.ok(c.options.length <= 9, 'number keys reach every option');
+  assert.ok(c.options.some((o) => o.id === 'more'));
+  assert.ok(!c.options.some((o) => o.id === last.id), 'the last thing is on a later page');
+  for (let k = 0; k < 5 && !g.s.pendingChoice.options.some((o) => o.id === last.id); k++) g.choose(g.s.pendingChoice.options.findIndex((o) => o.id === 'more'));
+  c = g.s.pendingChoice;
+  const i = c.options.findIndex((o) => o.id === last.id);
+  assert.ok(i >= 0, 'paging reaches it');
+  assert.ok(g.choose(i));
+  assert.ok(!p.inv.includes(last));
+  assert.ok(g.s.town.stash.includes(last));
+});
+
+test('barrels that go up out of sight still get a line in the log', () => {
+  const g = landmarkArena(reg, 'last_cask');
+  const lv = g.level;
+  g.s.monsters = [];
+  const barrels = cellsOf(g, '0').filter(([x, y]) => lv.tiles[idx(lv, x, y)] === T.BARREL).slice(0, 2);
+  lv.fuses = barrels.map(([x, y]) => [x, y, g.s.turn]);
+  g.vis = new Uint8Array(lv.w * lv.h);
+  const n = g.s.log.length;
+  g.burnFuses();
+  const said = g.s.log.slice(n).map((e) => e.text);
+  assert.ok(said.some((t) => /out of sight/i.test(t)), said.join(' | '));
+  for (const [x, y] of barrels) assert.notEqual(lv.tiles[idx(lv, x, y)], T.BARREL);
+});
+
+test('no umbral tile is ever generated inside a landmark brazier or light', () => {
+  const r2 = makeRegistry();
+  for (const d of r2.landmarks) d.chance = 1;
+  let both = 0;
+  for (let s = 0; s < 60; s++) {
+    const g = new Game(r2).newRun('lmu' + s);
+    for (const d of [3, 4, 5, 9, 10]) {
+      g.enterLevel(d);
+      const lv = g.level, lights = [...(lv.landmark?.lights || [])];
+      for (let i = 0; i < lv.tiles.length; i++) if (lv.tiles[i] === T.BRAZIER) lights.push({ x: i % lv.w, y: (i / lv.w) | 0, r: 3 });
+      if (!lights.length) continue;
+      for (let i = 0; i < lv.tiles.length; i++) {
+        if (!TILE[lv.tiles[i]]?.umbral) continue;
+        both++;
+        const x = i % lv.w, y = (i / lv.w) | 0;
+        assert.ok(!lights.some((q) => Math.hypot(q.x - x, q.y - y) <= q.r + 0.5), `lmu${s} depth ${d}: umbral at ${x},${y}`);
+      }
+    }
+  }
+  assert.ok(both > 0, 'some levels had both');
 });
 
 test('the bot ignores props and landmark interacts', () => {

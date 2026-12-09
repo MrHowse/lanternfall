@@ -28,6 +28,14 @@ What changed, newest first, written for players. Each entry ends with a short
   the Chronicle counts lamps relit and landmarks found, and the Shaft shows both;
   a `bump` filter for mods. Saves are now version 6; older ones are set aside with a
   note on the title screen.
+- **Fixes from playtesting the merge.** A lit lamp is never placed where its ring would
+  reach an umbral arch, bridge or stair (it used to seal night-door rooms for the rest
+  of the run), and umbral rooms keep clear of landmark braziers. Braziers against a
+  wall topple the open way, the Tallow Exchange braziers stand clear of the corners,
+  and a brazier with nowhere to fall says so straight away. The well bucket pages
+  through your whole pack. Barrels that go up out of sight get a line in the log. The
+  run summary lists lamps relit and landmarks found; the Shaft marks dark lamps only
+  on depths you have reached, and lit ones larger.
 
 ### For modders
 

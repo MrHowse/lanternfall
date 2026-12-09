@@ -15,6 +15,7 @@
 // if anything that could be walked to before now needs an umbral tile to reach,
 // the room is undone. Umbral tiles never sit on the way to the stairs.
 import { T, TILE } from '../tiles.js';
+import { BRAZIER_LIGHT } from './landmarks.js';
 
 // From this depth on, this share of levels get umbral features (1 or 2 of the
 // weighted ones; the ones with their own `chance` are rolled separately).
@@ -167,12 +168,29 @@ export function placeUmbral(lv, rng, depth, maxDepth, rooms, tools) {
       const after = tools.distanceMap(lv, lv.start.x, lv.start.y, (t) => WALK(t));
       for (let i = 0; i < before.length; i++) if (before[i] >= 0 && after[i] < 0) { room = null; break; }
     }
+    // A landmark's braziers and lights (stamped first) would hold an arch or bridge lit from the start.
+    if (room && fixedLights(lv).length) {
+      const lights = fixedLights(lv);
+      for (let i = 0; i < lv.tiles.length && room; i++) {
+        if (!TILE[lv.tiles[i]]?.umbral) continue;
+        const x = i % lv.w, y = (i / lv.w) | 0;
+        if (lights.some((q) => Math.hypot(q.x - x, q.y - y) <= q.r + 0.5)) room = null;
+      }
+    }
     if (!room || !tools.connected(lv)) { lv.tiles = tiles; lv.lit = lit; continue; }
     delete room.at;
     Object.assign(room, { id: def.id, found: false, umbral: true });
     lv.specials.push(room);
   }
   lv.umbral = umbralCells(lv);
+}
+
+// Lights a landmark brings with it, known at generation time: its braziers
+// (src/landmarks.js lights them with BRAZIER_LIGHT) and its own light entries.
+function fixedLights(lv) {
+  const out = (lv.landmark?.lights || []).map((q) => ({ x: q.x, y: q.y, r: q.r }));
+  for (let i = 0; i < lv.tiles.length; i++) if (lv.tiles[i] === T.BRAZIER) out.push({ x: i % lv.w, y: (i / lv.w) | 0, r: BRAZIER_LIGHT });
+  return out;
 }
 
 // Every umbral tile on a level, as tile indices.

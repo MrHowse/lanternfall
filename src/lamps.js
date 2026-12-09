@@ -69,10 +69,18 @@ export const lampMethods = {
     const open = (x, y) => { let n = 0; for (const [dx, dy] of N8) { const t = tileAt(lv, x + dx, y + dy); if (solidGround(t) && t !== T.DOOR && t !== T.OPEN) n++; } return n; };
     const nearStairs = (x, y) => [lv.start, lv.stairs].some((s) => s && cheb(s.x, s.y, x, y) <= 1);
     const p = this.player;
+    // A lit lamp never goes out, so its ring must not reach an umbral tile: that
+    // arch or bridge would stay lit, and shut, for the rest of the run.
+    const R = L.LAMP_RADIUS + 0.5, Rc = Math.ceil(R);
+    const umbral = [];
+    for (let i = 0; i < lv.tiles.length; i++) if (TILE[lv.tiles[i]]?.umbral) umbral.push([i % lv.w, (i / lv.w) | 0]);
+    const lightsUmbral = (x, y) => umbral.some(([ux, uy]) => Math.abs(ux - x) <= Rc && Math.abs(uy - y) <= Rc
+      && edist(ux, uy, x, y) <= R && (!this.clearLine || this.clearLine(x, y, ux, uy)));
     const ok = (x, y) => {
       const i = idx(lv, x, y);
       return lv.tiles[i] === T.FLOOR && from[i] > 0 && !inSpecial(lv, x, y) && !nearStairs(x, y) && !(p.x === x && p.y === y)
-        && !this.monsterAt(x, y) && !this.itemsAt(x, y).length && !this.trapAt?.(x, y) && open(x, y) >= L.LAMP_MIN_OPEN;
+        && !this.monsterAt(x, y) && !this.itemsAt(x, y).length && !this.trapAt?.(x, y) && open(x, y) >= L.LAMP_MIN_OPEN
+        && !lightsUmbral(x, y);
     };
     // Every tile reachable now must stay reachable with the lamp in place.
     let reach = 0;

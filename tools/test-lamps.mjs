@@ -15,6 +15,7 @@ import { Rng } from '../src/rng.js';
 import { edist } from '../src/fov.js';
 import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
 import { makeRegistry } from './sim.mjs';
+import { lampMarker } from '../src/ui-lamps.js';
 import * as L from '../src/data/lamps.js';
 import { WANDERER_HP, LAMPLIGHTER_DRAIN, SELLSWORD_ARMOUR } from '../src/data/warden-memory.js';
 
@@ -535,6 +536,37 @@ test('wave 3 together: the Chronicle counts lamps relit and landmarks found', ()
   const again = advanceChronicle(out, {}, [{ t: 'landmark', id: 'great_kiln', depth: 9 }]).chron;
   assert.equal(again.totals.landmarks, 3);
   assert.equal(again.flags.landmarks.great_kiln, out.night, 'the first night is kept');
+});
+
+// ---------- integration fixes (w3-merge) ----------
+test('a lamp is never placed where its ring would light an umbral arch, bridge or stair', () => {
+  let withBoth = 0;
+  for (let s = 0; s < 80; s++) {
+    const g = new Game(reg).newRun('ul' + s);
+    for (let d = 3; d <= 13; d++) {
+      g.enterLevel(d);
+      const lv = g.level, l = lv.lamp;
+      if (!l) continue;
+      const um = [];
+      for (let i = 0; i < lv.tiles.length; i++) if (TILE[lv.tiles[i]]?.umbral) um.push(i);
+      if (!um.length) continue;
+      withBoth++;
+      for (const i of um) {
+        const x = i % lv.w, y = (i / lv.w) | 0;
+        assert.ok(!(edist(x, y, l.x, l.y) <= L.LAMP_RADIUS + 0.5 && g.clearLine(l.x, l.y, x, y)), `ul${s} depth ${d}: lamp ${l.x},${l.y} reaches ${TILE[lv.tiles[i]].name} at ${x},${y}`);
+      }
+    }
+  }
+  assert.ok(withBoth > 100, `levels with a lamp and umbral tiles: ${withBoth}`);
+});
+
+test('the Shaft shows a dark lamp mark only on depths reached this descent', () => {
+  const g = onDepth(4);
+  g.s.stats.deepest = 4;
+  assert.match(lampMarker(g, 3), /lampmk dark/);
+  assert.equal(lampMarker(g, 9), '', 'not yet reached');
+  g.s.lamps = { 9: true };
+  assert.match(lampMarker(g, 9), /lampmk lit/, 'a lit lamp always shows');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

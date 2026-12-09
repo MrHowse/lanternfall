@@ -23,7 +23,7 @@ import { Rng, hashSeed } from './rng.js';
 import { registerChronicleReducer } from './chronicle.js';
 import {
   STANDARD, PROPS, WORDS, LANDMARK_TRIES, TUNNEL_MAX, BARREL_BLAST, BRAZIER_LIGHT, BRAZIER_SPILL,
-  CHANDELIER, BUCKET_LOADS, CASK_VINEGAR, BELL_TURNS, BELL_RADIUS, LOCK_DRAIN_TURNS, LOCK_BED_ITEMS,
+  CHANDELIER, BUCKET_LOADS, BUCKET_PAGE, CASK_VINEGAR, BELL_TURNS, BELL_RADIUS, LOCK_DRAIN_TURNS, LOCK_BED_ITEMS,
   GALLERY_BLAST, WINDOW_TURNS, THRONE_HOLD, CISTERN_TURNS, IVO_DROP, KILN_POURS, LAIR_BAND,
 } from './data/landmarks.js';
 
@@ -36,6 +36,7 @@ const OPEN_OK = new Set([T.FLOOR, T.RUBBLE, T.WATER, T.FUNGUS]);
 const FIRE_SPLASH = new Set(['#ff8a3d', '#ffb347', '#ff7a2a', '#ff6a2a', '#ff9a4a']);
 const FIRE_KINDS = new Set(['fire', 'burning']);
 const HALL_DEPTH = 15;
+const NUMBER_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 
 // ---------- reading a def ----------
 // One legend entry, normalised: { tile (id or null to leave alone), prop, item, monster, asleep, lit, zone, lair, light }.
@@ -448,7 +449,18 @@ export const landmarkMethods = {
     const lv = this.level;
     if (!lv.fuses?.length) return;
     const due = lv.fuses.filter((f) => f[2] <= this.s.turn);
-    for (const [x, y] of due) { if (this.s.over) return; this.explodeBarrel(x, y); }
+    // Barrels you cannot see still go up loud: one line for those, so a chain
+    // off in the dark does not just make barrels vanish.
+    let unseen = 0, at = null;
+    for (const [x, y] of due) {
+      if (this.s.over) return;
+      const hidden = !this.vis?.[idx(lv, x, y)];
+      if (this.explodeBarrel(x, y) && hidden) { unseen++; at ||= [x, y]; }
+    }
+    if (unseen && !this.s.over) {
+      this.msg(unseen === 1 ? WORDS.barrelUnseen : WORDS.barrelsUnseen.replace('{n}', NUMBER_WORDS[unseen] || String(unseen)), 'warn');
+      if (lv.seen?.[idx(lv, at[0], at[1])]) this.callout?.(at[0], at[1], 'BOOM', '#ff9a4a', 3);
+    }
     lv.fuses = lv.fuses.filter((f) => lv.tiles[idx(lv, f[0], f[1])] === T.BARREL);
   },
   // Fire at these cells (or right next to them) sets off barrels.
@@ -465,18 +477,37 @@ export const landmarkMethods = {
   // ---- braziers ----
   bumpBrazier(x, y, dx, dy) {
     const s = this.s, i = idx(this.level, x, y);
+    // No way for it to fall: say so now, not after a promise that it will.
+    if (!this.brazierSpill(x, y, dx, dy).length) { s.brazierWarn = null; this.msg(WORDS.brazierWedged, 'dim'); return false; }
     if (s.brazierWarn !== i) { s.brazierWarn = i; this.msg(WORDS.brazierRock, 'warn'); this.interrupt = 'trap'; return false; }
     s.brazierWarn = null;
     return this.tipBrazier(x, y, dx, dy);
   },
-  tipBrazier(x, y, dx, dy) {
+  // Where the coals land if the brazier at (x, y) is pushed along (dx, dy): that
+  // way if it is open, else the open way nearest to it (a brazier against a wall
+  // topples along it, or back into the room). Never onto you. [] if wedged in.
+  brazierSpill(x, y, dx, dy) {
     const lv = this.level, p = this.player;
-    const cells = [];
-    for (let k = 1; k <= BRAZIER_SPILL.len; k++) {
-      const cx = x + dx * k, cy = y + dy * k;
-      if (!inside(lv, cx, cy) || !WALK(lv.tiles[idx(lv, cx, cy)]) || (cx === p.x && cy === p.y)) break;
-      cells.push([cx, cy]);
-    }
+    const run = (ex, ey) => {
+      const cells = [];
+      for (let k = 1; k <= BRAZIER_SPILL.len; k++) {
+        const cx = x + ex * k, cy = y + ey * k;
+        if (!inside(lv, cx, cy) || !WALK(lv.tiles[idx(lv, cx, cy)]) || (cx === p.x && cy === p.y)) break;
+        cells.push([cx, cy]);
+      }
+      return cells;
+    };
+    const first = run(dx, dy);
+    if (first.length) return first;
+    const dirs = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]]
+      .filter(([ex, ey]) => ex !== dx || ey !== dy)
+      .map(([ex, ey]) => ({ ex, ey, dot: (ex * dx + ey * dy) / Math.hypot(ex, ey) }))
+      .sort((a, b) => b.dot - a.dot);
+    for (const { ex, ey } of dirs) { const c = run(ex, ey); if (c.length) return c; }
+    return [];
+  },
+  tipBrazier(x, y, dx, dy) {
+    const cells = this.brazierSpill(x, y, dx, dy);
     if (!cells.length) { this.msg(WORDS.brazierWedged, 'dim'); return false; }
     this.setTile(x, y, T.RUBBLE);
     this.lmChanged();
@@ -608,17 +639,29 @@ export const landmarkMethods = {
     this.interrupt = 'choice';
     return false;
   },
+  // Number keys reach 9 options: a page of BUCKET_PAGE things, then 'More' when
+  // there are more, then 'Haul it up' once something is in. A stack goes in whole,
+  // as one load.
   lmBucketOptions(lm) {
     const p = this.player, eq = new Set(Object.values(p.equip));
     const left = BUCKET_LOADS - (lm.state.loaded || 0);
-    const items = p.inv.filter((it) => !eq.has(it.id) && this.idef(it).kind !== 'quest').slice(0, 8);
-    const opts = items.map((it) => ({ id: it.id, name: this.itemName(it), desc: `Into the bucket with it. Room for ${left} more.` }));
+    const all = p.inv.filter((it) => !eq.has(it.id) && this.idef(it).kind !== 'quest');
+    const pages = Math.max(1, Math.ceil(all.length / BUCKET_PAGE));
+    const page = (lm.state.page || 0) % pages;
+    const items = all.slice(page * BUCKET_PAGE, (page + 1) * BUCKET_PAGE);
+    const opts = items.map((it) => ({ id: it.id, name: this.itemName(it), desc: `Into the bucket with it${(it.qty || 1) > 1 ? ' (the whole stack, as one load)' : ''}. Room for ${left} more.` }));
+    if (pages > 1) opts.push({ id: 'more', name: 'Other things in your pack', desc: `Page ${page + 1} of ${pages}. ${page + 1 < pages ? 'Show the next few.' : 'Back to the first page.'}` });
     if (lm.state.loaded) opts.push({ id: 'haul', name: 'Haul it up', desc: 'Send the bucket up with what is in it now.' });
     return opts;
   },
   lmBucketPick(lm, id) {
     const p = this.player, s = this.s;
     if (id === 'haul') return this.lmBucketHaul(lm);
+    if (id === 'more') {
+      lm.state.page = (lm.state.page || 0) + 1;
+      s.pendingChoice = { ...s.pendingChoice, options: this.lmBucketOptions(lm), rev: (s.pendingChoice?.rev || 0) + 1 };
+      return true;
+    }
     const it = p.inv.find((x) => x.id === id);
     if (!it) { s.pendingChoice = null; return false; }
     s.town ||= { stock: {}, stash: [], trips: 0 };

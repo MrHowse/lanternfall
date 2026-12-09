@@ -1302,6 +1302,8 @@ export class UI {
           <tr><td>Monsters slain</td><td class="n">${s.kills}</td></tr>
           <tr><td>Gold found</td><td class="n">${s.gold}</td></tr>
           <tr><td>Damage dealt / taken</td><td class="n">${g.s.stats.dmgDealt} / ${g.s.stats.dmgTaken}</td></tr>
+          ${g.lampsLit ? `<tr><td>City lamps relit</td><td class="n">${g.lampsLit()}</td></tr>` : ''}
+          ${g.s.landmarks ? `<tr><td>Landmarks found</td><td class="n">${g.s.landmarks.length}</td></tr>` : ''}
           <tr><td><b>Score</b></td><td class="n"><b>${s.score}</b></td></tr>
         </tbody></table>
         <table><thead><tr><th>Slain</th><th></th></tr></thead><tbody>${kills || '<tr><td>Nothing.</td><td></td></tr>'}</tbody></table>

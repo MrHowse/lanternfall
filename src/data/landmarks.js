@@ -24,6 +24,7 @@ export const LAIR_BAND = 4;             // a unique's escort within this many ti
 export const KILN_POURS = 1;            // pours the Great Kiln gives a run before it cools
 export const CHANDELIER = { dice: '4d6', noise: 8 };
 export const BUCKET_LOADS = 3;           // items the well bucket hauls up, once per run
+export const BUCKET_PAGE = 7;            // pack items the bucket lists at a time (number keys stop at 9)
 export const CASK_VINEGAR = 3;           // turns confused by the vinegar
 export const BELL_TURNS = 30;            // how long everything on the level comes to look
 export const BELL_RADIUS = 40;           // a bell carries across the whole level
@@ -108,13 +109,13 @@ export const LANDMARKS = [
     id: 'tallow_exchange', name: 'The Tallow Exchange', district: 'chandlers', chance: 0.4,
     map: [
       '###############',
-      '#ш...........ш#',
+      '#.ш.........ш.#',
       '#..0.......0..#',
       '#...--...--...#',
       '+......G......+',
       '#...--...--...#',
       '#..0..g.g..0..#',
-      '#ш...........ш#',
+      '#.ш.........ш.#',
       '#######+#######',
     ],
     legend: {
@@ -314,11 +315,13 @@ export const WORDS = {
   ivo: 'You take Saint Ivo’s Steps the quick way.',
   chandelier: 'The chandelier comes down with a sound like the end of the world.',
   barrel: 'The barrel goes up with a roar.',
+  barrelUnseen: 'Somewhere out of sight a barrel goes up with a roar.',
+  barrelsUnseen: 'Out of sight, {n} barrels go up one after another.',
   shove: 'You shove the barrel. It sloshes along.',
   shoveStuck: 'The barrel will not go that way.',
   brazierRock: 'The brazier rocks on its feet. Push it again and it goes over.',
   brazierTip: 'The brazier goes over with a crash, and burning coals skitter across the floor.',
-  brazierWedged: 'The brazier is wedged in. It will not go over that way.',
+  brazierWedged: 'The brazier is wedged in. It will not go over.',
   lever: 'The lever moves. Somewhere, nothing happens.',
   hereName,
 };
