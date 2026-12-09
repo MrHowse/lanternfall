@@ -13,6 +13,8 @@ What changed, newest first, written for players. Each entry ends with a short
 - **Loading a save changes nothing.** A loaded descent no longer re-notices the
   monsters already in view, so the "You see..." lines and a unique's greeting come
   exactly when they would have without the save.
+- **What's new tells the truth about fire.** The fire line no longer promises spilt
+  oil or a burning Chandlers' Ward; it says what barrels and braziers really do.
 
 ### For modders
 
