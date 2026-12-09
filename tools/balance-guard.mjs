@@ -39,7 +39,7 @@ export function judge(H, bench = null, band = BAND) {
   const inBand = H.winRate >= lo && H.winRate <= hi;
   const allOut = H.winHigh < lo || H.winLow > hi;
   const sure = H.winLow >= lo && H.winHigh <= hi;
-  let line = `win rate ${pc(H.winRate)} over ${H.runs} runs (95% interval ${pc(H.winLow)}-${pc(H.winHigh)}), band ${pc(lo)}-${pc(hi)}`;
+  let line = `${pc(H.winRate)} over ${H.runs} runs (95% interval ${pc(H.winLow)}-${pc(H.winHigh)}), band ${pc(lo)}-${pc(hi)}`;
   if (!inBand) line += `: ${H.winRate < lo ? 'below' : 'above'} the band${allOut ? ', and the whole interval is outside it' : ''}`;
   else if (!sure) line += ': inside the band (the interval reaches past it, so more runs would make this surer)';
   else line += ': inside the band';
