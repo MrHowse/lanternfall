@@ -30,6 +30,23 @@ export function emptyChronicle() {
   };
 }
 
+// Where an unreadable Chronicle is copied before a fresh one replaces it, so the
+// lifetime it held is not lost for good (it can be mended by hand and put back).
+export const CHRONICLE_BACKUP_KEY = 'lanternfall.chronicle.v1.unreadable';
+
+// Read the stored text of a Chronicle. null or '' means there is none yet.
+// Text that is not JSON, or JSON that is not a plain object, is unreadable: the
+// caller backs it up and tells the player rather than wiping it in silence.
+// Returns { chron, unreadable }.
+export function readChronicleText(text) {
+  if (text == null || text === '') return { chron: emptyChronicle(), unreadable: false };
+  let raw;
+  try { raw = JSON.parse(text); } catch { return { chron: emptyChronicle(), unreadable: true }; }
+  if (raw === null) return { chron: emptyChronicle(), unreadable: false };
+  if (typeof raw !== 'object' || Array.isArray(raw)) return { chron: emptyChronicle(), unreadable: true };
+  return { chron: normaliseChronicle(raw), unreadable: false };
+}
+
 // Fill in anything missing (a chronicle from storage, or one a test made by hand).
 // Returns a new object; the input is not changed.
 export function normaliseChronicle(c) {

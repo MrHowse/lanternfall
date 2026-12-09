@@ -4,7 +4,8 @@
 // Run with: node tools/test-chronicle.mjs
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
-import { emptyChronicle, advanceChronicle, registerChronicleReducer, normaliseChronicle, LINE_MAX, GUTTERS_MAX } from '../src/chronicle.js';
+import { emptyChronicle, advanceChronicle, registerChronicleReducer, normaliseChronicle, LINE_MAX, GUTTERS_MAX, readChronicleText, CHRONICLE_KEY, CHRONICLE_BACKUP_KEY } from '../src/chronicle.js';
+import { installChronicleUi } from '../src/ui-chronicle.js';
 import { MEMORIES, memoryFor, memoriesFor, aName, theName, FALL_WINDOW } from '../src/data/memories.js';
 import { TEND_OIL, GUTTER_MIN_OIL } from '../src/flame.js';
 import { T } from '../src/tiles.js';
@@ -475,6 +476,49 @@ test('gutters: taking the oil does not relight a lantern you shuttered', () => {
   g.choose(g.s.pendingChoice.options.findIndex((o) => o.id === 'oil'));
   assert.ok(g.player.oil > 100);
   assert.equal(g.player.lanternOn, false);
+});
+
+test('chronicle: unreadable text is reported, not silently wiped', () => {
+  assert.deepEqual(readChronicleText(null), { chron: emptyChronicle(), unreadable: false }, 'nothing stored yet');
+  assert.equal(readChronicleText('').unreadable, false);
+  assert.equal(readChronicleText('null').unreadable, false);
+  for (const bad of ['{"v":1,"night":4,', 'not json', '42', '"text"', '[1,2]']) {
+    const r = readChronicleText(bad);
+    assert.equal(r.unreadable, true, bad);
+    assert.deepEqual(r.chron, emptyChronicle(), bad);
+  }
+  const good = readChronicleText(JSON.stringify({ ...emptyChronicle(), night: 9 }));
+  assert.equal(good.unreadable, false);
+  assert.equal(good.chron.night, 9);
+});
+
+test('chronicle UI: a corrupt store is copied to the backup key before anything overwrites it', () => {
+  const mem = new Map();
+  const old = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  try {
+    class Fake { constructor() { this.meta = {}; } }
+    installChronicleUi(Fake);
+    const broken = '{"v":1,"night":40,"totals":{"wins":3'; // cut off mid-write
+    mem.set(CHRONICLE_KEY, broken);
+    const ui = new Fake();
+    assert.equal(ui.chronicle().night, 0, 'starts afresh');
+    assert.equal(ui.chronUnreadable, true, 'the title screen is told');
+    assert.equal(mem.get(CHRONICLE_BACKUP_KEY), broken, 'the damaged text is kept');
+    ui.storeChronicle();
+    assert.equal(mem.get(CHRONICLE_BACKUP_KEY), broken, 'saving the fresh one leaves the backup alone');
+    // A second break later does not overwrite the first backup.
+    mem.set(CHRONICLE_KEY, 'junk');
+    const ui2 = new Fake();
+    ui2.chronicle();
+    assert.equal(ui2.chronUnreadable, true);
+    assert.equal(mem.get(CHRONICLE_BACKUP_KEY), broken);
+    // A healthy store says nothing.
+    mem.set(CHRONICLE_KEY, JSON.stringify({ ...emptyChronicle(), night: 5 }));
+    const ui3 = new Fake();
+    assert.equal(ui3.chronicle().night, 5);
+    assert.ok(!ui3.chronUnreadable);
+  } finally { globalThis.localStorage = old; }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

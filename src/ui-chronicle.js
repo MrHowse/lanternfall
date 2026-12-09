@@ -4,7 +4,7 @@
 // on the map. Installed onto the UI (and the Renderer) by installChronicleUi(UI)
 // at the bottom of ui.js. The engine side is src/chronicle.js and src/flame.js.
 import { Renderer } from './render.js';
-import { CHRONICLE_KEY, normaliseChronicle, advanceChronicle, chronicleFromMeta } from './chronicle.js';
+import { CHRONICLE_KEY, CHRONICLE_BACKUP_KEY, readChronicleText, advanceChronicle, chronicleFromMeta } from './chronicle.js';
 import { memoryFor, memoriesFor, aName } from './data/memories.js';
 import { GUTTER_NIGHTS } from './flame.js';
 import { MAX_DEPTH } from './game.js';
@@ -144,14 +144,23 @@ export function installChronicleUi(UI) {
   // ---------- the store ----------
   P.chronicle = function chronicle() {
     if (!this.chron) {
-      let raw = null;
       let stored = null;
-      try { stored = localStorage.getItem(CHRONICLE_KEY); raw = JSON.parse(stored || 'null'); } catch { raw = null; }
+      try { stored = localStorage.getItem(CHRONICLE_KEY); } catch { stored = null; }
       if (stored == null && (this.meta?.totals || this.meta?.runs?.length)) {
         // First load since the Chronicle arrived: bring the old lifetime totals and runs across, once.
         this.chron = chronicleFromMeta(this.meta);
         this.storeChronicle();
-      } else this.chron = normaliseChronicle(raw);
+      } else {
+        const { chron, unreadable } = readChronicleText(stored);
+        this.chron = chron;
+        if (unreadable) {
+          // Keep the damaged text before the next save overwrites it, and say so on
+          // the title screen. An older backup is kept: it is the one most likely to
+          // hold a long lifetime.
+          this.chronUnreadable = true;
+          try { if (!localStorage.getItem(CHRONICLE_BACKUP_KEY)) localStorage.setItem(CHRONICLE_BACKUP_KEY, stored); } catch { /* storage unavailable */ }
+        }
+      }
     }
     return this.chron;
   };

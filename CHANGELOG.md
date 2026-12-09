@@ -7,10 +7,14 @@ What changed, newest first, written for players. Each entry ends with a short
 
 - **The sleeper hint waits for quiet.** "It's asleep" no longer shows while something
   in view is hunting you, or for a monster sent to sleep mid-chase.
+- **A broken Chronicle is no longer lost in silence.** If your Chronicle cannot be
+  read, the damaged copy is kept in the browser and the title screen tells you,
+  instead of the next save quietly overwriting every unlock.
 
 ### For modders
 
-- Nothing new yet.
+- `readChronicleText(text)` in `src/chronicle.js` reads a stored Chronicle and
+  reports `unreadable`; the backup key is `CHRONICLE_BACKUP_KEY`.
 
 ## Wave 3: relight the city, draw it in ASCII (December 2026)
 
