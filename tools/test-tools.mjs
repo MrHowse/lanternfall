@@ -10,7 +10,7 @@ import { TELLS } from '../src/data/tells.js';
 import { WATER } from '../src/waterways.js';
 import { makeRegistry, botBuild, playRun, wilson, quantile, headline, compareResults, districtOf } from './sim.mjs';
 import { paceDelay, PACE } from '../src/ui-pace.js';
-import { whatsNewLines, shouldShowWhatsNew, WHATS_NEW, WHATS_NEW_ID, WHATS_NEW_SHOWN, DAWN_METHOD } from '../src/ui-whatsnew.js';
+import { whatsNewLines, shouldShowWhatsNew, WHATS_NEW, WHATS_NEW_ID, WHATS_NEW_SHOWN, hasDawnRoad } from '../src/ui-whatsnew.js';
 
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error(`FAIL ${name}\n`, e); process.exitCode = 1; } };
@@ -109,9 +109,10 @@ test('What\'s new: eight lines, skipping systems this build lacks, once per id, 
   assert.equal(shouldShowWhatsNew({ whatsNew: WHATS_NEW_ID }, 9), false);
 });
 test('What\'s new: the Dawn Road line shows once the engine has a dawn method, whatever W5-A calls it', () => {
-  const real = Object.getOwnPropertyNames(Game.prototype).filter((k) => DAWN_METHOD.test(k));
-  if (!real.length) assert.ok(!whatsNewLines().some((b) => b.id === 'dawn'), 'no dawn method, no dawn line');
-  for (const name of ['carryDawnHome', 'dawnstoneRun', 'startDawnRoad']) {
+  // This base has dawn() (the win) and carriesDawnstone() but no road: no line.
+  // (After W5-A merges, hasDawnRoad() is true and the line must show.)
+  assert.equal(whatsNewLines().some((b) => b.id === 'dawn'), hasDawnRoad(), 'the Dawn Road line follows hasDawnRoad()');
+  for (const name of ['carryDawnHome', 'dawnstoneRun', 'startDawnRoad', 'roadHome', 'walkHomeward']) {
     const had = Object.prototype.hasOwnProperty.call(Game.prototype, name);
     if (!had) Game.prototype[name] = function () {};
     try {
