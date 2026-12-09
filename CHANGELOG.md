@@ -3,6 +3,14 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Finish the city's maps (December 2026)
+
+- **Spilling oil takes a turn.** Pressing `p` now costs a turn like any other
+  action, so whatever is coming gets its step while you pour, and you can no
+  longer lay slick after slick in a single breath. A spill that is refused
+  (no lantern in hand, too little oil, nowhere dry) still costs nothing.
+  *For modders:* `game.spillOil()` now runs through `game.act`.
+
 ## Living floors (December 2026)
 
 - **Living floors, tidied.** Fire and oil laid on a level where the last fire

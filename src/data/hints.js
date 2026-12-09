@@ -111,7 +111,7 @@ export const HINTS = [
   // Spilt oil and a tinderstick: a trap you lay yourself.
   { id: 'spill', when: (g, e) => tick(e) && below(g) && has(g, (d) => d?.id === 'tinder') && P(g).oil > 200 && !seesMon(g, (m) => !!m.hunting)
       && !g.loreKnown?.('spill'), // once you have spilt oil, you know
-    get text() { return `Press p to spill ${SPILL.oil} oil where something will walk (it costs no time), step back, and throw a tinderstick (t) at it.`; }, key: 'p' },
+    get text() { return `Press p to spill ${SPILL.oil} oil where something will walk (it takes a turn), step back, and throw a tinderstick (t) at it.`; }, key: 'p' },
   { id: 'sleeper', when: (g, e) => tick(e) && below(g)
       && seesMon(g, (m) => (m.asleep || m.status?.asleep) && !m.hunting)
       && !seesMon(g, (m) => m.hunting),

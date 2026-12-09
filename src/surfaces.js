@@ -271,24 +271,31 @@ export const surfaceMethods = {
     return out;
   },
   // Spill (key p): SPILL.oil from your lantern makes SPILL.tiles cells of oil.
-  // Costs no time. Returns the number of cells soaked (0 when refused).
+  // Takes a turn (monsters act), so one spill a turn. Returns the number of
+  // cells soaked (0 when refused; a refusal costs no time).
   spillOil() {
     const no = this.spillRefusal();
     if (no) { this.msg(no, 'dim'); return 0; }
     const p = this.player, per = SPILL.oil / SPILL.tiles;
     const can = Math.min(SPILL.tiles, Math.floor((p.oil - 1) / per));
-    const cells = [];
-    for (const [x, y] of this.spillCells()) {
-      if (cells.length >= can) break;
-      if (this.addSurface(x, y, 'oil') === 'oil') cells.push([x, y]);
-    }
-    if (!cells.length) { this.msg('There is nowhere here for the oil to lie.', 'dim'); return 0; }
-    const cost = per * cells.length;
-    p.oil = Math.max(0, p.oil - cost);
-    this.fx.push({ t: 'spill', x: cells[0][0], y: cells[0][1], cells });
-    this.msg(`You tip ${cost} oil out of your lantern. It spreads across the floor${cells.length > 1 ? ` in a slick ${cells.length} tiles wide` : ''}, waiting for a spark.`, 'info');
-    this.discover?.('spill');
-    return cells.length;
+    if (!this.spillCells().length) { this.msg('There is nowhere here for the oil to lie.', 'dim'); return 0; }
+    let laid = 0;
+    this.act(() => {
+      const wet = [];
+      for (const [x, y] of this.spillCells()) {
+        if (wet.length >= can) break;
+        if (this.addSurface(x, y, 'oil') === 'oil') wet.push([x, y]);
+      }
+      if (!wet.length) { this.msg('There is nowhere here for the oil to lie.', 'dim'); return false; }
+      const cost = per * wet.length;
+      p.oil = Math.max(0, p.oil - cost);
+      this.fx.push({ t: 'spill', x: wet[0][0], y: wet[0][1], cells: wet });
+      this.msg(`You tip ${cost} oil out of your lantern. It spreads across the floor${wet.length > 1 ? ` in a slick ${wet.length} tiles wide` : ''}, waiting for a spark.`, 'info');
+      this.discover?.('spill');
+      laid = wet.length;
+      return true;
+    });
+    return laid;
   },
   // A thrown flask's oil burns on where it splashed (after the burst in
   // src/data/items.js): fire on every cell of the FLASK.r square it reaches.

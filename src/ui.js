@@ -245,7 +245,7 @@ export class UI {
       case 'dialdown': g.dialDown(); this.after(); break;
       case 'dialup': g.dialUp(); this.after(); break;
       case 'setdown': this.do(() => g.lanternKey()); break;
-      case 'spill': g.spillOil(); this.after(); break; // costs no time (src/surfaces.js)
+      case 'spill': g.spillOil(); this.after(); break; // takes a turn; a refusal costs none (src/surfaces.js)
       case 'char': this.showCharacter(); break;
       case 'chronicle': this.showChronicle(); break;
       case 'knock': this.do(() => g.knock()); break; // w2-umbral

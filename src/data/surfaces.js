@@ -57,7 +57,7 @@ export const FIRE = {
 
 // ---- the player's side (roadmap group 4, item 2: spill, tinderstick, conduction) ----
 
-// Spill (key p, costs no time): tip lantern oil onto the floor. `oil` makes
+// Spill (key p, takes a turn): tip lantern oil onto the floor. `oil` makes
 // `tiles` cells of slick: your own and the one beside you nearest the closest
 // monster you can see (or the first open one, with nothing in sight). Each cell
 // costs oil / tiles, so a spill with room for only one cell costs half.

@@ -79,7 +79,7 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `c` | Character sheet; `→` (or `r`) opens the Lore of Ruin tab |
 | `;` | The Chronicle: the Shaft, the Wall of Names and the Line of the Flame |
 | `q` | Knock on the lantern: the echo maps the walls and rings hollow on umbral ground (loud, one turn) |
-| `p` | Spill 60 lantern oil onto your tile and the one beside you (no time); a thrown tinderstick or flask lights it |
+| `p` | Spill 60 lantern oil onto your tile and the one beside you (takes a turn); a thrown tinderstick or flask lights it |
 | `m` | Sound on or off (volumes: *Sound and motion* on the title screen) |
 | `+` `-` | Zoom |
 | `?` `esc` | Help, menu |

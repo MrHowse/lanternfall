@@ -45,14 +45,16 @@ const water = (g, x0, y0, x1, y1) => { const lv = g.level; for (let y = y0; y <=
 const give = (g, type, extra = {}) => { const it = g.makeItem(type, extra); g.addToInventory(it); return g.player.inv.find((x) => x.type === type); };
 
 // ---------- spill ----------
-test('spill: 60 oil makes 2 oil tiles, costs no time, and teaches Spilt oil', () => {
+// What a turn of waiting leaves in the lantern, so the spill's own cost can be read.
+const oilAfterWait = (seed) => { const t = hall(seed); t.wait(); return t.player.oil; };
+
+test('spill: 60 oil makes 2 oil tiles, takes a turn, and teaches Spilt oil', () => {
   const g = hall(), p = g.player;
   assert.deepEqual(SPILL, { oil: 60, tiles: 2 });
-  const oil = p.oil, turn = g.s.turn, rng = g.rng.s;
+  const turn = g.s.turn;
   assert.equal(g.spillOil(), 2);
-  assert.equal(p.oil, oil - 60);
-  assert.equal(g.s.turn, turn, 'no time passes');
-  assert.equal(g.rng.s, rng, 'nothing rolled: monsters get no move');
+  assert.equal(p.oil, oilAfterWait() - 60, '60 oil, on top of a turn of burning');
+  assert.equal(g.s.turn, turn + 1, 'a turn passes');
   assert.equal(g.surfaceAt(p.x, p.y), 'oil', 'your own tile');
   assert.equal(g.surfaceCount('oil'), 2);
   const fx = g.fx.find((e) => e.t === 'spill');
@@ -73,6 +75,25 @@ test('spill: the second tile is the one nearest the closest monster in sight', (
   assert.equal(g.surfaceCount('oil'), 4);
 });
 
+test('spill takes a turn: a monster awake beside you gets its move, so one spill a turn', () => {
+  const g = hall(), p = g.player;
+  const m = quiet(g, 'goblin', p.x + 4, p.y);
+  m.hunting = true;
+  g.afterMove();
+  const before = [m.x, m.y], turn = g.s.turn;
+  assert.equal(g.spillOil(), 2);
+  assert.equal(g.s.turn, turn + 1);
+  assert.notDeepEqual([m.x, m.y], before, 'the goblin moved while you poured');
+});
+
+test('a refused spill costs no time', () => {
+  const g = hall(), p = g.player;
+  p.status.burning = 3;
+  const turn = g.s.turn, rng = g.rng.s;
+  assert.equal(g.spillOil(), 0);
+  assert.equal(g.s.turn, turn); assert.equal(g.rng.s, rng);
+});
+
 test('spill: refused with no lantern in hand, on fire, low on oil, in Emberwell; nothing is spent', () => {
   const g = hall(), p = g.player;
   const tryIt = () => { const o = p.oil; const n = g.spillOil(); assert.equal(n, 0); assert.equal(p.oil, o, 'no oil spent'); assert.equal(g.surfaceCount('oil'), 0); };
@@ -91,9 +112,10 @@ test('spill: refused with no lantern in hand, on fire, low on oil, in Emberwell;
 test('spill: with room for one cell it lays one and costs half', () => {
   const g = hall(), p = g.player, lv = g.level;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) lv.tiles[idx(lv, p.x + dx, p.y + dy)] = T.WALL;
-  const o = p.oil;
+  const t = hall(); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) t.level.tiles[idx(t.level, t.player.x + dx, t.player.y + dy)] = T.WALL;
+  t.wait();
   assert.equal(g.spillOil(), 1);
-  assert.equal(p.oil, o - SPILL.oil / SPILL.tiles);
+  assert.equal(p.oil, t.player.oil - SPILL.oil / SPILL.tiles);
 });
 
 test('spill: a monster walking through it alight sets it burning (it waits for a spark)', () => {
@@ -266,9 +288,11 @@ test('lightning: the storm scroll and the wands carry the shock flag; the zap wa
 // ---------- teaching, the bot ----------
 test('teaching: p is in the keymap words, and the spill and conduct hints fire when they should', () => {
   assert.match(KEY_TEXT.spill, /60 oil/);
+  assert.match(KEY_TEXT.spill, /Takes a turn/, 'the keys tab says it takes a turn (group 5)');
   const g = hall(), p = g.player;
   const spill = HINTS.find((h) => h.id === 'spill'), conduct = HINTS.find((h) => h.id === 'conduct');
   assert.equal(spill.key, 'p');
+  assert.match(spill.text, /takes a turn/); assert.doesNotMatch(spill.text, /no time/);
   assert.equal(spill.when(g, { t: 'tick' }), false, 'no tinderstick yet');
   give(g, 'tinder', { qty: 1 });
   assert.equal(spill.when(g, { t: 'tick' }), true);

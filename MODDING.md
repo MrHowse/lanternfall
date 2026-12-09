@@ -2079,7 +2079,7 @@ The numbers are in `src/data/surfaces.js` (and on `--tune`):
 
 | Name | Default | What it is |
 |---|---|---|
-| `SPILL` | `{ oil: 60, tiles: 2 }` | Key `p` (`game.spillOil()`, no time): `oil` from the lantern makes `tiles` cells of oil, yours first, then the cell beside you nearest the closest monster you can see (the first open one with nothing in sight). Cells already oil or fire are skipped; each cell costs `oil / tiles`. Refused (nothing spent) in Emberwell, with the lantern set down, while you burn, with too little oil, or with nowhere dry. Returns the cells laid. |
+| `SPILL` | `{ oil: 60, tiles: 2 }` | Key `p` (`game.spillOil()`, takes a turn through `game.act`, so monsters move and it cannot be repeated in one turn; a refusal costs no time): `oil` from the lantern makes `tiles` cells of oil, yours first, then the cell beside you nearest the closest monster you can see (the first open one with nothing in sight). Cells already oil or fire are skipped; each cell costs `oil / tiles`. Refused (nothing spent) in Emberwell, with the lantern set down, while you burn, with too little oil, or with nowhere dry. Returns the cells laid. |
 | `FLASK` | `{ r: 1, turns: [3, 4] }` | A thrown flask of oil: its burst is unchanged (2d4 fire and 3 turns of burning on the 3x3, in `src/data/items.js`), then `game.flaskFire(x, y)` sets every cell of the square that a blast reaches burning for `turns` (oil there burns its own `FIRE.onOil`). |
 | `TINDER` | `{ bare: 2 }` | A tinderstick (item `tinder`, a stacking `tool`) calls `game.lightTile(x, y)` where it lands: oil catches, bare floor burns `bare` turns, water puts it out with a hiss. |
 | `CONDUCT` | `{ reach: 6, frac: 0.5 }` | Lightning in water: see below. |
