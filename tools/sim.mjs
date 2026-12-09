@@ -58,6 +58,7 @@ import { T, trapKind } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import { BARREL_BLAST } from '../src/data/landmarks.js';
 import { FIRE_CODE } from '../src/surfaces.js';
+import { ICE } from '../src/data/ice.js';
 import mods from '../mods/index.js';
 // What blockedBy() says when a known monster stands in the way (asleep or awake).
 const BLOCKED = / is asleep across your path\.| is in your way\./;
@@ -172,6 +173,7 @@ export class Bot {
     else if (adj || ++this.calm > 20) this.chase = 0;
     if (this.dodgeTell()) return true; // w2-tells: out of a telegraphed blow first, even when giving up a chase
     if (this.leaveFire()) return true; // group 4: out of burning ground (src/surfaces.js)
+    if (this.leaveIce()) return true; // group 4: off ice over a canal that is about to thaw (src/ice.js)
     if (this.kindleHold(threats)) return true; // r0-lamp: time a lamp's first light
     if (threats.length && this.chase > 30 && p.hp > p.maxHp * 0.5) {
       if (this.chase > 80) this.chase = 0;
@@ -921,6 +923,24 @@ export class Bot {
     this.log('out of the fire');
     return g.move(best[0], best[1]);
   }
+  // Ice over a canal (src/ice.js) about to thaw: step off it onto anything that
+  // is not ice, so the thaw does not drop us into the water. Counts every step
+  // taken on canal ice (iceSteps), and every time a thaw dropped us in (dunked).
+  leaveIce() {
+    const g = this.g, p = g.player, lv = g.level;
+    if (this.iceWas != null && this.iceWas === idx(lv, p.x, p.y) && g.inCanal?.()) this.notes.dunked = (this.notes.dunked || 0) + 1;
+    this.iceWas = null;
+    if (!lv.ice || lv.ice[idx(lv, p.x, p.y)] !== T.CANAL) return false;
+    this.notes.iceSteps = (this.notes.iceSteps || 0) + 1;
+    this.iceWas = idx(lv, p.x, p.y);
+    if (lv.iceT[idx(lv, p.x, p.y)] > 2) return false;
+    // The nearest dry cell that is not ice (bfs lets us over ice while we stand on it).
+    const path = this.bfs((x, y, j) => lv.tiles[j] !== T.ICE && !g.inCanal(x, y) && g.isFree(x, y) && !trapKind(lv.tiles[j]), true);
+    if (!path || !path.length || path.length > 4) return false;
+    this.notes.leftIce = (this.notes.leftIce || 0) + 1;
+    this.log('off the thawing ice');
+    return g.move(path[0][0] - p.x, path[0][1] - p.y);
+  }
   // --- end group 4 ---
 
   // --- w1-lantern: the dial. Open, except Blaze beside the Warden with oil to spare. ---
@@ -962,6 +982,9 @@ export class Bot {
     const g = this.g, lv = g.level, p = g.player, fire = lv.surf;
     const n = lv.w * lv.h, prev = new Int32Array(n).fill(-1);
     const start = idx(lv, p.x, p.y); prev[start] = start;
+    // group 4: ice over a canal (src/ice.js) is the canal in waiting. Keep off it
+    // while keeping out of the water, and off thin ice always, unless already on ice.
+    const ice = lv.ice && lv.ice[start] !== T.CANAL ? lv.ice : null, iceT = lv.iceT;
     const q = [start];
     for (let h = 0; h < q.length; h++) {
       const i = q[h], x = i % lv.w, y = (i / lv.w) | 0;
@@ -978,6 +1001,7 @@ export class Bot {
         if (prev[j] >= 0 || !lv.seen[j] || !g.walkableAt(nx, ny)) continue;
         if (avoidTraps && (trapKind(t) || t === T.ALTAR)) continue;
         if (avoidTraps && fire && fire[j] === FIRE_CODE && !isGoal(nx, ny, j)) continue; // group 4: round burning ground when there is a way
+        if (ice && ice[j] === T.CANAL && (g.avoidWater || iceT[j] <= ICE.thin + 1) && !isGoal(nx, ny, j)) continue;
         if (this.tellCells?.has(j) && !isGoal(nx, ny, j)) continue; // w2-tells
         prev[j] = i; q.push(j);
       }

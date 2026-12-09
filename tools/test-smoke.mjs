@@ -14,7 +14,8 @@
 //   node tools/test-smoke.mjs [runs] [first]   (default 30 runs from smoke-0)
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
-import { TILE } from '../src/tiles.js';
+import { TILE, T } from '../src/tiles.js';
+import { idx } from '../src/mapgen.js';
 import { Rng, hashSeed } from '../src/rng.js';
 import { makeRegistry, botBuild, Bot } from './sim.mjs';
 
@@ -33,7 +34,9 @@ function fingerprint(g) {
   return JSON.stringify([g.s.turn, g.s.depth, p.x, p.y, p.hp, Math.round(p.oil * 1000), p.dial, p.xp, p.gold, g.rng.s,
     g.s.monsters.filter((m) => m.hp > 0).map((m) => [m.id, m.type, m.x, m.y, m.hp]), g.s.items.length, g.s.over,
     // Oil, fire and smoke on the floor (src/surfaces.js): which and how long, cell by cell.
-    g.level.surf ? g.level.surf.reduce((a, c, i) => (a * 31 + c * 7 + (g.level.surfT[i] || 0)) % 1000000007, 0) : 0]);
+    g.level.surf ? g.level.surf.reduce((a, c, i) => (a * 31 + c * 7 + (g.level.surfT[i] || 0)) % 1000000007, 0) : 0,
+    // Ice (src/ice.js): what is frozen and how long it holds.
+    g.level.ice ? g.level.ice.reduce((a, c, i) => (a * 31 + c * 7 + (g.level.iceT[i] || 0)) % 1000000007, 0) : 0]);
 }
 
 function numbersOk(g, where) {
@@ -130,15 +133,30 @@ for (let r = FROM; r < FROM + RUNS; r++) {
 // drifted. The constructor now loads quietly; see Game.afterMove.)
 // A setup (the fourth field) changes both copies before the first step: 'surf'
 // lays a pool of oil round the delver and sets one corner alight, so oil, fire
-// and smoke (src/surfaces.js) are saved and loaded mid-burn (SAVE_VERSION 7).
+// and smoke (src/surfaces.js) are saved and loaded mid-burn (SAVE_VERSION 7);
+// 'ice' below does the same for frozen water (src/ice.js).
 const SETUPS = {
   surf(g) {
     const lv = g.level, p = g.player;
     for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) >= 2) g.addSurface(p.x + dx, p.y + dy, 'oil');
     for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (g.surfaceAt(p.x + dx, p.y + dy) === 'oil') { g.addSurface(p.x + dx, p.y + dy, 'fire'); return assert.ok(lv.surf, 'surfaces laid'); }
   },
+  // 'ice' digs a canal ring round the delver and freezes most of it (src/ice.js),
+  // some to thaw within the replay and some to outlast it.
+  ice(g) {
+    const lv = g.level, p = g.player, cells = [];
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      const x = p.x + dx, y = p.y + dy, i = idx(lv, x, y);
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 2 || x < 1 || y < 1 || x >= lv.w - 1 || y >= lv.h - 1 || lv.tiles[i] !== T.FLOOR) continue;
+      lv.tiles[i] = T.CANAL; cells.push([x, y]);
+    }
+    lv.version = (lv.version || 0) + 1;
+    g.freezeWater(cells.filter((c, k) => k % 3 === 0), 5);
+    g.freezeWater(cells.filter((c, k) => k % 3 === 1), 30);
+    assert.ok(lv.ice, 'ice laid');
+  },
 };
-const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf']];
+const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice']];
 const EVERY_STEPS = Number(process.env.SMOKE_EVERY_STEPS || 120);
 let everyChecks = 0;
 const firstDiff = (x, y, path = '') => {
