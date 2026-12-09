@@ -244,6 +244,16 @@ api.addItem({
 
 Return `false` from `use` to cancel without spending a turn.
 
+More optional item fields:
+
+| Field | Meaning |
+|---|---|
+| `thrown(game, x, y)` | What happens where it lands when thrown (`t`). Without it a thrown item just lands (and hits whoever is there). |
+| `lands` | The log line when a `thrown` item lands, instead of "The X shatters!"; such an item also makes no shatter noise (the tinderstick). |
+| `stack: true` | Copies share one pack slot, whatever the kind (potions, scrolls, oil and ammunition always stack). |
+| `bundle: [min, max]` | With `stack`, how many are found together (ammunition uses it too). A shop's standing `shopQty` sets the count on its shelves. |
+| `shock: true` | It deals lightning. Only a flag for the zap preview and the bot: lightning that strikes something in water runs on through it whoever deals it (see *Surfaces*). |
+
 ### Wands
 
 Wands (kind `wand`, glyph `¦`) hold charges and are zapped at a target with `z`.
@@ -1474,16 +1484,16 @@ title *Student of Ruin*. The count is the `lore` total for unlocks:
 `unlock: { stat: 'lore', n: 8, text: '...' }`.
 
 **Still to come.** An entry with `later: [words]` belongs to a system that is not
-built yet (twelve of the base list today: echoes, conduction, slammed,
-collided, dropped, hooked, spilt oil, inkburn, flash, lance, the tide and
-parley; ignition and smoke went live with [surfaces](#surfaces-oil-fire-and-smoke)). The tab lists them by name under *Still to come*, they never
+built yet (ten of the base list today: echoes, slammed, collided, dropped,
+hooked, inkburn, flash, lance, the tide and parley; ignition, smoke, spilt oil
+and conduction went live with [surfaces](#surfaces-oil-fire-and-smoke)). The tab lists them by name under *Still to come*, they never
 count towards the total or a milestone, and `discover()` refuses them. `later`
 holds the words player text must not use until then: `tools/test-hints.mjs` and
 `tools/test-lore.mjs` build their banned-word lists from it. When the system
 arrives, its pack makes the entry live by registering its id:
 
 ```js
-api.addLore({ id: 'spill' });  // live, with its base name, text and hint
+api.addLore({ id: 'hooked' });  // live, with its base name, text and hint
 api.addLore({ id: 'flash', text: 'New words.' });  // live, with new text
 ```
 
@@ -2015,7 +2025,9 @@ that smothers flames). It changes it for every run on the page.
 
 **Fire from elsewhere.** A `game.splash(...)` in a fire colour (a thrown oil
 flask, a fireball, a scroll of kindling, a barrel going up) lights any oil it
-reaches. So does anything with the `burning` status standing in oil.
+reaches. So does anything with the `burning` status standing in oil. A thrown flask
+also leaves its own 3x3 burning, and a tinderstick lights the tile it lands on
+(below).
 
 **Saving.** The layer is two arrays on the level, `lv.surf` (the code of each
 cell: 0 bare, 1 oil, 2 fire, 3 smoke) and `lv.surfT` (turns left). They are
@@ -2052,7 +2064,37 @@ export default {
 To test it, lay a surface and wait: `game.wait()` ticks the layer once
 (`tools/test-surfaces.mjs` has an open hall to try things in).
 
+### The player's side: spill, tinderstick, flask, lightning in water
+
+The numbers are in `src/data/surfaces.js` (and on `--tune`):
+
+| Name | Default | What it is |
+|---|---|---|
+| `SPILL` | `{ oil: 60, tiles: 2 }` | Key `p` (`game.spillOil()`, no time): `oil` from the lantern makes `tiles` cells of oil, yours first, then the cell beside you nearest the closest monster you can see (the first open one with nothing in sight). Cells already oil or fire are skipped; each cell costs `oil / tiles`. Refused (nothing spent) in Emberwell, with the lantern set down, while you burn, with too little oil, or with nowhere dry. Returns the cells laid. |
+| `FLASK` | `{ r: 1, turns: [3, 4] }` | A thrown flask of oil: its burst is unchanged (2d4 fire and 3 turns of burning on the 3x3, in `src/data/items.js`), then `game.flaskFire(x, y)` sets every cell of the square that a blast reaches burning for `turns` (oil there burns its own `FIRE.onOil`). |
+| `TINDER` | `{ bare: 2 }` | A tinderstick (item `tinder`, a stacking `tool`) calls `game.lightTile(x, y)` where it lands: oil catches, bare floor burns `bare` turns, water puts it out with a hiss. |
+| `CONDUCT` | `{ reach: 6, frac: 0.5 }` | Lightning in water: see below. |
+
+**Lightning in water.** Any `game.damage(target, n, 'lightning', source)` to a
+creature standing in water (`WET_TILES`) runs through the water joined to it, up
+to `reach` steps (8 ways), and hurts every other creature standing in that water,
+you included, for `frac` of `n`. A creature takes it at most once a turn, and
+conducted damage does not conduct again. `game.conductCells(x, y)` gives the
+water it would reach (a Set of cell indices, or null on dry ground) and
+`game.shockReachesYou(targets)` says whether lightning at any of them would come
+back to you; the zap preview warns with it for an item with `shock: true`, and
+the bot will not zap or read one then. A mod's own lightning conducts as long as
+it deals damage of kind `'lightning'`.
+
+New effects: `{ t: 'spill', x, y, cells }` and `{ t: 'conduct', x, y, cells }`
+(only the water you can see), with the sounds `spill` and `conduct`. The Lore of
+Ruin entries `spill` (your first spill) and `conduction` (lightning running
+through water you can see, and hurting something) are found here.
+
 **The bot** (`tools/sim.mjs`) steps out of fire first thing (`leaveFire`), paths
 round burning cells when there is another way, and waits for a monster to come
 through fire rather than walk in after it. The player's auto-explore and travel
-go round fire the same way, and a step into fire is warned once, like a trap.
+go round fire the same way, and a step into fire is warned once, like a trap. It
+still throws flasks of oil as before (now leaving their 3x3 burning), holds a
+shock wand or a storm scroll when the lightning would come back through its
+water (`notes.shockHeld`), and ignores spilling and tindersticks.

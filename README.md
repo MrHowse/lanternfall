@@ -79,6 +79,7 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `c` | Character sheet; `→` (or `r`) opens the Lore of Ruin tab |
 | `;` | The Chronicle: the Shaft, the Wall of Names and the Line of the Flame |
 | `q` | Knock on the lantern: the echo maps the walls and rings hollow on umbral ground (loud, one turn) |
+| `p` | Spill 60 lantern oil onto your tile and the one beside you (no time); a thrown tinderstick or flask lights it |
 | `m` | Sound on or off (volumes: *Sound and motion* on the title screen) |
 | `+` `-` | Zoom |
 | `?` `esc` | Help, menu |
@@ -177,6 +178,14 @@ over a sleeping knight and a tired chandelier, a throne of roots that mends you
 and will not let go. Barrels shove and explode, braziers tip, levers pull.
 Modders can draw their own in ASCII (MODDING.md, "Landmarks").
 
+**Living floors.** Oil, fire and smoke lie on the floor. Fire runs along oil,
+sets alight whatever stands in it and dies down to smoke that nothing sees
+through. You can lay your own: spill oil from your lantern (`p`, 60 oil, no
+time), step back, and throw a tinderstick (Wenna sells them) or a flask of oil,
+whose 3x3 burst now leaves the floor burning for a few turns. Lightning that
+strikes something standing in water runs on through the water to everything in
+it, at half strength, you included.
+
 **The Chronicle and the Line of the Flame.** Every descent is a night, and the
 game keeps them all (`;`). Your flame is lit from the last delver who died and
 remembers how they went: dread of their killer, the way down they found, the
@@ -216,7 +225,7 @@ in Node too (the tests and the bot use it there).
 | `src/waterways.js` | Swimming, canal hunters, glass that stops shots. |
 | `src/lamps.js` | Dead city lamps, kindling, the lamp line, the starved Warden and the Warden who remembers. |
 | `src/landmarks.js` | Landmarks: stamping the hand-drawn set pieces, first sight, and the props (barrels, braziers, levers, chandeliers). |
-| `src/surfaces.js`, `src/data/surfaces.js` | Surfaces: oil, fire and smoke on the floor (a saved layer over the tiles), the reaction table, the fire cap, smoke that blocks sight. |
+| `src/surfaces.js`, `src/data/surfaces.js` | Surfaces: oil, fire and smoke on the floor (a saved layer over the tiles), the reaction table, the fire cap, smoke that blocks sight; spilling lantern oil (`p`), the flask's burning oil, the tinderstick, lightning running through water. |
 | `src/chronicle.js`, `src/flame.js` | The Chronicle (the lifetime store, pure) and the Line of the Flame: memories and gutterlights. |
 | `src/gen/` | District map generators: `cellarways.js`, `bellwater.js` (canals), `nave.js` (the Glass Nave). |
 | `src/packs/` | The game's own content packs (`index.js` lists them), set up through the mod api before any mods: `lantern`, `districts`, `flame`, `umbral`, `photic`, `tells`, `waterglass`, `lamps`, `landmarks`, `surfaces`. |

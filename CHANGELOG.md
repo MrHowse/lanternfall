@@ -5,6 +5,24 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Living floors (December 2026)
 
+- **Lay your own fire.** Press `p` to spill 60 oil from your lantern onto
+  your tile and the one beside you nearest the closest monster you can see. It
+  costs no time, and it waits for a spark. The new **tinderstick** (Wenna sells
+  six at a time, and they turn up below) lights the one tile it lands on: oil
+  catches, bare floor burns for a moment. A thrown **flask of oil** still bursts
+  over a 3x3 for 2d4 and sets what it hits burning for 3 turns, and now its oil
+  goes on burning on that 3x3 for 3-4 turns. **Lightning runs through water:**
+  strike something standing in water with a storm scroll or a wand of sparks or
+  lightning and everything else in the water joined to it (up to 6 steps) takes
+  half, you included; the zap preview warns you when you stand in it. Two more
+  Lore of Ruin entries, *Spilt oil* and *Conduction*, can be found. The bot
+  still throws flasks, never spills, and holds its lightning when it would come
+  back through the water.
+- *For modders:* `game.spillOil()`, `game.flaskFire(x, y)`,
+  `game.lightTile(x, y)`, `game.conductCells(x, y)`,
+  `game.shockReachesYou(targets)`; the numbers `SPILL`, `FLASK`, `TINDER` and
+  `CONDUCT` in `src/data/surfaces.js` (all on `--tune`); item fields `stack`
+  (with `bundle`), `lands` and `shock`. New effects `spill` and `conduct`.
 - **The floor can burn.** Oil, fire and smoke now lie on the floor. A barrel
   that goes up leaves its oil burning outward from where it stood, a tipped
   brazier's coals and the Bellows Gallery's breath leave burning ground, and
