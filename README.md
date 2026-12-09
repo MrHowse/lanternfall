@@ -191,7 +191,7 @@ A gloom drake's frost breath freezes the water it crosses: for ten turns that
 ice is a bridge for anything, swimmer or not, and then it cracks and thaws.
 Fire melts it sooner.
 Hollow hounds and deep ogres fear fire: they will not step onto or beside
-burning ground or a brazier, so a thrown flask between you holds them back.
+burning ground or a brazier, so a thrown flask between you in a corridor holds them back (in the open they walk round it).
 
 **The Chronicle and the Line of the Flame.** Every descent is a night, and the
 game keeps them all (`;`). Your flame is lit from the last delver who died and
@@ -237,7 +237,7 @@ in Node too (the tests and the bot use it there).
 | `src/arts.js`, `src/data/arts.js` | Weapon arts on the `hit` event: the mace's and great hammer's shove (walls, other monsters, chasms, fire, oil) and the lamphook's reach and pull (`v`). |
 | `src/chronicle.js`, `src/flame.js` | The Chronicle (the lifetime store, pure) and the Line of the Flame: memories and gutterlights. |
 | `src/gen/` | District map generators: `cellarways.js`, `bellwater.js` (canals), `nave.js` (the Glass Nave). |
-| `src/packs/` | The game's own content packs (`index.js` lists them), set up through the mod api before any mods: `lantern`, `districts`, `flame`, `umbral`, `photic`, `tells`, `waterglass`, `lamps`, `landmarks`, `surfaces`. |
+| `src/packs/` | The game's own content packs (`index.js` lists them), set up through the mod api before any mods: `lantern`, `districts`, `flame`, `umbral`, `photic`, `tells`, `waterglass`, `lamps`, `landmarks`, `surfaces`, `arts`, `ice`. |
 | `src/data/` | Plain data: monsters, items, perks, ancestries, callings, rooms, shops, districts, memories, sounds, umbral rooms, photic numbers, tells, lore, lamps, the Warden's memory, landmarks (their ASCII maps), and `tuning.js` (the main balance numbers, gathered in one place). |
 | `src/render.js`, `src/atmos.js` | Canvas renderer: lighting, animation, effects; dust, flicker, shimmer and fog. |
 | `src/render-umbral.js`, `src/render-photic.js`, `src/render-tells.js`, `src/render-landmarks.js`, `src/render-surfaces.js` | Render add-ons: umbral outlines, ripples and echo shapes; photic marks and glows; tell hatching, callouts and hitstop; landmark props and stained glass; oil, burning ground and smoke, and cracks in thin ice. |

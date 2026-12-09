@@ -43,6 +43,7 @@ export const GRUDGE_TURNS = 5;        // turns a monster fights whatever hurt it
 export const RALLY_RANGE = 9;         // a unique's kin this close drop their grudges
 export const FIRE_FEAR = 'fire';
 export const FIRE_FEAR_RANGE = 3;   // fire this close makes a monster that fears it pick its own steps
+export const FIRE_ROUTE_MAX = 600;  // cells a hunter that fears fire searches for a way round it to you
 export const FEARS_FIRE_TEXT = 'Fears fire: will not step onto or beside burning ground or a brazier.';
 // ---- the Lampless Abbess ----
 export const ABBESS_RANGE = 4;        // within this many tiles of her...

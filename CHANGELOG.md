@@ -5,17 +5,31 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Living floors (December 2026)
 
+- **Living floors, tidied.** Fire and oil laid on a level where the last fire
+  had long gone out no longer vanish on their first turn (this hit about a
+  quarter of thrown flasks, and spills and barrels too). Townsfolk in Emberwell
+  step round burning ground instead of catching fire. A priest's bone cage puts
+  out the oil and fire on the cells it fills. The lamphook pulls a foe into the
+  cell its aim checked, on a knight's move too. A spill with just over a cell's
+  oil left now says there is too little oil. A tinderstick no longer "flares"
+  twice in the log, and the spill hint no longer shows once you have spilt oil.
+  Hounds and ogres that fear fire now walk round a brazier at your side instead
+  of standing still, and only balk when the fire really blocks or turns them.
+  *For modders:* the spill words read `SPILL`, so `--tune SPILL.oil=...` and
+  mods change them too.
 - **Some things fear fire.** Hollow hounds and deep ogres will not step onto
   or beside burning ground, or beside a brazier's coals. A flask thrown between
-  you holds them back for as long as it burns; one caught in the fire walks out
+  you in a corridor holds them back for as long as it burns (in the open they
+  walk round it); one caught in the fire walks out
   of it rather than through to you; stand by a brazier and they will not close
-  in on that side. Their descriptions and the Habits line in the tooltip say so,
+  in on that side (they walk round to another side if there is one). Their descriptions and the Habits line in the tooltip say so,
   the log tells you when one balks, a hint names it the first time one hunts
   you while you carry a flask or a tinderstick, and finding it out is a new Lore
   of Ruin entry, *At bay*. The What's new card mentions it and shows again once
   for returning players.
 - *For modders:* `game.burningAt(x, y)` (burning ground or a brazier);
-  `habits.fears: ['fire']` now counts braziers; `FIRE_FEAR_RANGE` and
+  `habits.fears: ['fire']` now counts braziers; `game.fireRoute(m)`;
+  `FIRE_FEAR_RANGE`, `FIRE_ROUTE_MAX` and
   `FEARS_FIRE_TEXT` in `src/data/photic.js`; runtime field `m.fireBalk`. See
   MODDING.md, *Photic temperaments and habits*.
 - **Frost breath freezes water.** When a gloom drake's breath crosses water

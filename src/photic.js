@@ -125,6 +125,35 @@ export const photicMethods = {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (this.burningAt(x + dx, y + dy)) return true;
     return false;
   },
+  // The first step of the shortest walk for m to a cell beside you, keeping
+  // off and away from fire the whole way (other monsters only block the first
+  // step). null: no such walk; undefined: the search gave up (too far to say).
+  fireRoute(m) {
+    const lv = this.level, p = this.player, w = lv.w;
+    const start = idx(lv, m.x, m.y), prev = new Map([[start, -1]]), q = [start];
+    const near = new Map();
+    const cool = (x, y, j) => { let v = near.get(j); if (v === undefined) { v = !this.nearFire(x, y); near.set(j, v); } return v; };
+    for (let h = 0; h < q.length; h++) {
+      if (h > P.FIRE_ROUTE_MAX) return undefined;
+      const i = q[h], x = i % w, y = (i / w) | 0;
+      if (i !== start && Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) === 1) {
+        let c = i;
+        while (prev.get(c) !== start) c = prev.get(c);
+        return [c % w, (c / w) | 0];
+      }
+      for (const [dx, dy] of N8) {
+        const nx = x + dx, ny = y + dy;
+        if (!inside(lv, nx, ny)) continue;
+        const j = ny * w + nx;
+        if (prev.has(j) || (nx === p.x && ny === p.y)) continue;
+        if (i === start ? !this.canStep(m, nx, ny) : !this.walkableAt(nx, ny, m)) continue;
+        if (!cool(nx, ny, j)) continue;
+        prev.set(j, i);
+        q.push(j);
+      }
+    }
+    return null;
+  },
   // With fire about, a monster that fears it picks its own steps: never onto or
   // next to fire. Returns false when there is no fire nearby (or it can just
   // hit you), so it acts as usual. The first time a hunter you can see is held
@@ -158,17 +187,36 @@ export const photicMethods = {
       this.moveMonster(m, best[0], best[1]);
       return true;
     }
-    if (m.hunting && !m.fireBalk && this.canSee(m)) {
+    // A hunter walks round the fire to you if it can; it balks (says so once)
+    // only when the fire really stops it: the step it would take is beside fire,
+    // or there is no way to you that keeps clear of it.
+    let pick = null, balk = false;
+    if (m.hunting) {
+      const route = this.fireRoute(m);
+      const mi = idx(lv, m.x, m.y), reachable = pm && pm[mi] >= 0;
+      if (route) {
+        pick = route;
+        if (reachable) {
+          let bestV = pm[mi], best = null;
+          for (const [dx, dy] of N8) {
+            const x = m.x + dx, y = m.y + dy;
+            if (!inside(lv, x, y) || !this.canStep(m, x, y)) continue;
+            const v = pm[idx(lv, x, y)];
+            if (v >= 0 && v < bestV) { bestV = v; best = [x, y]; }
+          }
+          if (best && this.nearFire(best[0], best[1])) balk = true;
+        }
+      } else if (route === null) balk = !!reachable;
+      else if (pm) pick = steps.filter((s) => s[2] >= 0 && s[2] < pm[mi]).sort((a, b) => a[2] - b[2])[0]; // too far to plan: edge closer
+      if (!pick && here && steps.length) pick = steps.filter((s) => s[2] >= 0).sort((a, b) => a[2] - b[2])[0] || steps[0];
+    } else if (here) pick = steps.sort((a, b) => b[2] - a[2])[0]; // get clear of it
+    else if (this.rng.chance(0.25)) pick = this.rng.pick(steps);
+    if (balk && !m.fireBalk && this.canSee(m)) {
       m.fireBalk = true;
       this.msg(P.PHOTIC_MSG.fireBalk(this.name(m, true)), 'info');
       this.callout?.(m.x, m.y, 'BALKS', '#ff9a4a', 1);
       this.discover?.('at-bay');
     }
-    if (!steps.length) return true; // hemmed in by flames: it cowers
-    let pick;
-    if (here) pick = steps.sort((a, b) => b[2] - a[2])[0]; // get clear of it
-    else if (m.hunting && pm) pick = steps.filter((s) => s[2] >= 0 && s[2] < pm[idx(lv, m.x, m.y)]).sort((a, b) => a[2] - b[2])[0];
-    else if (this.rng.chance(0.25)) pick = this.rng.pick(steps);
     if (pick) this.moveMonster(m, pick[0], pick[1]);
     return true;
   },

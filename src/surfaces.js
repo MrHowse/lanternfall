@@ -73,7 +73,7 @@ export const surfaceMethods = {
   // Write one cell (code 0 clears it). Keeps lv.fireN and lv.surfV right.
   surfSet(i, code, turns) {
     const lv = this.level;
-    if (!lv.surf) { const n = lv.w * lv.h; lv.surf = new Array(n).fill(0); lv.surfT = new Array(n).fill(0); lv.fireN = 0; }
+    if (!lv.surf) { const n = lv.w * lv.h; lv.surf = new Array(n).fill(0); lv.surfT = new Array(n).fill(0); lv.fireN = 0; delete lv.surfTurn; }
     const was = lv.surf[i];
     if (was === FIRE_CODE) lv.fireN = Math.max(0, (lv.fireN || 0) - 1);
     if (code === FIRE_CODE) lv.fireN = (lv.fireN || 0) + 1;
@@ -153,7 +153,7 @@ export const surfaceMethods = {
     const sf = lv.surf;
     let any = false;
     for (let i = 0; i < sf.length && !any; i++) if (sf[i]) any = true;
-    if (!any) { delete lv.surf; delete lv.surfT; lv.fireN = 0; lv.surfV = (lv.surfV || 0) + 1; }
+    if (!any) { delete lv.surf; delete lv.surfT; delete lv.surfTurn; lv.fireN = 0; lv.surfV = (lv.surfV || 0) + 1; }
   },
   // One turn of the layer (see the header). Returns the cells that turned to smoke.
   surfTick(lv, s) {
@@ -198,6 +198,7 @@ export const surfaceMethods = {
     const p = this.player;
     for (const m of [p, ...s.monsters]) {
       if (m.hp <= 0 || sf[idx(lv, m.x, m.y)] !== FIRE_CODE) continue;
+      if (m !== p && this.mdef(m).townsfolk) continue; // townsfolk step round it, as they do a splash
       const was = !!m.status.burning;
       if (!this.addStatus(m, 'burning', FIRE.burning)) continue;
       if (m === p && !was) this.msg('The burning ground sets you alight.', 'bad');
@@ -250,7 +251,8 @@ export const surfaceMethods = {
     if (s.depth === 0) return 'Not in Emberwell. Wenna would never let you hear the end of it.';
     if (p.lantern || p.noLantern) return 'You need your lantern in your hand to spill its oil.';
     if (p.status?.burning) return 'Not while you are on fire.';
-    if (p.oil <= SPILL.oil / SPILL.tiles) return 'There is not enough oil in your lantern to spill.';
+    // Spilling never empties the lantern: at least one cell's worth, plus 1 to keep.
+    if (Math.floor((p.oil - 1) / (SPILL.oil / SPILL.tiles)) < 1) return 'There is not enough oil in your lantern to spill.';
     return null;
   },
   // The cells a spill would soak, best first: your own, then the cell beside you
@@ -284,7 +286,7 @@ export const surfaceMethods = {
     const cost = per * cells.length;
     p.oil = Math.max(0, p.oil - cost);
     this.fx.push({ t: 'spill', x: cells[0][0], y: cells[0][1], cells });
-    this.msg(`You tip ${cost} oil out of your lantern. It spreads across the floor${cells.length > 1 ? ' in a slick two tiles wide' : ''}, waiting for a spark.`, 'info');
+    this.msg(`You tip ${cost} oil out of your lantern. It spreads across the floor${cells.length > 1 ? ` in a slick ${cells.length} tiles wide` : ''}, waiting for a spark.`, 'info');
     this.discover?.('spill');
     return cells.length;
   },
@@ -314,7 +316,7 @@ export const surfaceMethods = {
     if (was === 'fire') { if (seen) this.msg('The tinderstick drops into the flames.', 'dim'); this.fx.push({ t: 'ignite', x, y, cells: [[x, y]] }); return 'fire'; }
     const got = this.addSurface(x, y, 'fire', was === 'oil' ? undefined : TINDER.bare);
     if (got === 'fire') {
-      if (was !== 'oil') { this.fx.push({ t: 'ignite', x, y, cells: [[x, y]] }); if (seen) this.msg('The tinderstick flares and the floor under it burns.', 'info'); }
+      if (was !== 'oil') { this.fx.push({ t: 'ignite', x, y, cells: [[x, y]] }); if (seen) this.msg('The floor under it catches and burns.', 'info'); }
       return 'fire';
     }
     // Water (or the fire cap): it goes out with a hiss.

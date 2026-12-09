@@ -356,11 +356,13 @@ test('a monster that fears fire will not step onto or beside a burning tile', ()
 });
 
 // Roadmap group 4, item 5: hounds and ogres fear fire, and braziers count.
-// The arena with nothing outside the hall, and a column of braziers at x = bx.
+// The arena with nothing outside the hall, and a column of braziers at x = bx,
+// one on every other row: the gaps let a monster through, but every gap is
+// beside a brazier, so one that fears fire has no clean way across.
 function braziers(seed, bx) {
   const g = arena(seed, 8), lv = g.level;
   for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) if (x < 8 || x > 60 || y < 12 || y > 26) lv.tiles[idx(lv, x, y)] = T.WALL;
-  if (bx != null) for (let y = 12; y <= 26; y++) lv.tiles[idx(lv, bx, y)] = T.BRAZIER;
+  if (bx != null) for (let y = 12; y <= 26; y += 2) lv.tiles[idx(lv, bx, y)] = T.BRAZIER;
   lv.landmarks = [];
   lv.version = (lv.version || 0) + 1; g.lightDirty(); g.afterMove();
   return g;
@@ -379,7 +381,7 @@ test('hounds and ogres fear fire, and say so in their tooltip and description', 
 
 test('a brazier counts as fire: a hunting ogre will not step beside one, says so once, and comes on when it is gone', () => {
   const g = braziers('fear-brazier', 28), lv = g.level;
-  assert.ok(g.burningAt(28, 19) && g.nearFire(29, 19) && !g.nearFire(30, 19));
+  assert.ok(g.burningAt(28, 18) && !g.burningAt(28, 19) && g.nearFire(28, 19) && g.nearFire(29, 19) && !g.nearFire(30, 19));
   const m = put(g, 'ogre', 33, 19, { hunting: true });
   m.hp = m.maxHp = 999;
   g.s.log.length = 0;
@@ -626,6 +628,39 @@ test('200 seeded levels with 50 turns each run with no exceptions and no stuck m
   }
   assert.ok(moved / total > 0.5, `most monsters moved (${moved}/${total})`);
   console.log(`     (${moved}/${total} moved, ${Date.now() - t0}ms)`);
+});
+
+// ---------- review fixes (r4) ----------
+test('in open ground a hunting ogre walks round a brazier at your side and fights you', () => {
+  const g = braziers('fear-round');
+  const lv = g.level, p = g.player;
+  lv.tiles[idx(lv, p.x + 1, p.y)] = T.BRAZIER;
+  lv.version++; g.lightDirty(); g.afterMove();
+  const m = put(g, 'ogre', p.x + 4, p.y, { hunting: true });
+  m.hp = m.maxHp = 999;
+  let hurt = false, close = false;
+  for (let i = 0; i < 16 && !g.s.over; i++) {
+    p.hp = p.maxHp; g.wait();
+    if (p.hp < p.maxHp) hurt = true;
+    if (cheb(m, p) <= 1) close = true;
+  }
+  assert.ok(close, `it came round to you (${m.x},${m.y})`);
+  assert.ok(!g.nearFire(m.x, m.y), 'and kept clear of the brazier');
+  assert.ok(hurt, 'and fought');
+});
+
+test('no balk when the fire is not in its way: a hunter with a brazier behind it says nothing', () => {
+  const g = braziers('fear-behind');
+  const lv = g.level, p = g.player;
+  lv.tiles[idx(lv, 40, 19)] = T.BRAZIER;
+  lv.version++; g.lightDirty(); g.afterMove();
+  const m = put(g, 'ogre', 37, 19, { hunting: true });
+  m.hp = m.maxHp = 999;
+  g.s.log.length = 0;
+  turns(g, 4);
+  assert.ok(m.x < 36, `it came on (${m.x},${m.y})`);
+  assert.ok(!g.s.log.some((l) => /balks/.test(l.text)), 'no balk line');
+  assert.ok(!m.fireBalk && !g.loreKnown('at-bay'));
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

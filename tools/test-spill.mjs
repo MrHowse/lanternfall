@@ -302,5 +302,91 @@ test('the bot still throws flasks, and does not zap lightning into the water it 
   assert.ok(hb.zapWith('w_lightning', o2), 'from dry ground it zaps');
 });
 
+// ---------- review fixes (r4) ----------
+test('fire laid long after the last surfaces went is not wiped by a stale clock (flask, spill)', () => {
+  const g = hall('stale'), p = g.player, lv = g.level;
+  g.addSurface(p.x + 6, p.y, 'fire', 2);
+  for (let i = 0; i < 40 && lv.surf; i++) g.wait(); // the fire, then any smoke it left
+  assert.equal(lv.surf, undefined, 'the layers dropped');
+  assert.equal(lv.surfTurn, undefined, 'and the clock with them');
+  for (let i = 0; i < 30; i++) g.wait();
+  const flask = give(g, 'oil', { qty: 1 });
+  assert.ok(g.throwItem(flask.id, p.x + 4, p.y));
+  assert.equal(g.surfaceCount('fire'), 9, 'the whole 3x3 still burns after the throw');
+  for (let i = 0; i < 40 && lv.surf; i++) g.wait();
+  assert.equal(lv.surf, undefined);
+  for (let i = 0; i < 50; i++) g.wait();
+  assert.equal(g.spillOil(), 2);
+  g.wait();
+  assert.equal(g.surfaceAt(p.x, p.y), 'oil', 'the spilt oil is still there a turn later');
+});
+
+test('townsfolk never catch fire from burning ground (as they step out of a splash)', () => {
+  const g = new Game(reg).newRun('town-fire', 'wanderer');
+  assert.equal(g.s.depth, 0);
+  const folk = g.s.monsters.filter((m) => m.hp > 0 && g.mdef(m).townsfolk);
+  assert.ok(folk.length, 'townsfolk about');
+  let lit = 0;
+  for (const m of folk) if (g.addSurface(m.x, m.y, 'fire', 5) === 'fire') lit++;
+  assert.ok(lit, 'fire under them');
+  g.tickSurfaces();
+  for (const m of folk) assert.ok(!m.status.burning, `${m.type} is not alight`);
+  for (let i = 0; i < 6; i++) g.wait();
+  for (const m of folk) assert.ok(m.hp > 0, `${m.type} lives`);
+});
+
+test('a bone cage clears the oil and fire on the cells it fills', () => {
+  const g = hall('cage'), p = g.player;
+  g.addSurface(p.x + 3, p.y, 'oil'); g.addSurface(p.x + 3, p.y + 1, 'fire');
+  const cage = g.raiseCage(null, [[p.x + 3, p.y], [p.x + 3, p.y + 1]]);
+  assert.ok(cage && cage.cells.length === 2);
+  assert.equal(g.level.tiles[idx(g.level, p.x + 3, p.y)], T.PILLAR);
+  assert.equal(g.surfaceAt(p.x + 3, p.y), null);
+  assert.equal(g.surfaceAt(p.x + 3, p.y + 1), null);
+  assert.equal(g.level.fireN || 0, 0, 'the fire count goes down too');
+});
+
+test('spill with a fraction of a cell\'s oil over the line says there is too little oil', () => {
+  const g = hall(), p = g.player;
+  p.oil = SPILL.oil / SPILL.tiles + 0.6;
+  assert.ok(g.spillRefusal(), 'refused up front');
+  assert.equal(g.spillOil(), 0);
+  assert.match(g.s.log.at(-1).text, /not enough oil/);
+  assert.equal(p.oil, SPILL.oil / SPILL.tiles + 0.6);
+  p.oil = SPILL.oil / SPILL.tiles + 1;
+  assert.equal(g.spillOil(), 1, 'one cell\'s worth and 1 to keep: one cell');
+});
+
+test('the spill words read SPILL, and the spill hint stays quiet once you have spilt oil', () => {
+  const was = SPILL.oil;
+  try { SPILL.oil = 90; assert.match(KEY_TEXT.spill, /90 oil/); assert.match(HINTS.find((h) => h.id === 'spill').text, /90 oil/); } finally { SPILL.oil = was; }
+  const g = hall(), spill = HINTS.find((h) => h.id === 'spill');
+  give(g, 'tinder', { qty: 1 });
+  assert.equal(spill.when(g, { t: 'tick' }), true);
+  g.spillOil();
+  assert.ok(g.loreKnown('spill'));
+  assert.equal(spill.when(g, { t: 'tick' }), false, 'you know it now');
+});
+
+test('a tinderstick on bare floor says "flares" once', () => {
+  const g = hall(), p = g.player;
+  const it = give(g, 'tinder', { qty: 1 });
+  g.s.log.length = 0;
+  g.throwItem(it.id, p.x + 3, p.y);
+  assert.equal(g.s.log.filter((l) => /flares/.test(l.text)).length, 1);
+  assert.ok(g.s.log.some((l) => /floor under it catches/.test(l.text)));
+});
+
+test('lightning: a creature struck directly is not shocked again through the water that turn', () => {
+  const g = hall(), p = g.player;
+  water(g, 32, 18, 37, 22);
+  const a = quiet(g, 'goblin', 33, 20), b = quiet(g, 'goblin', 35, 21);
+  g.afterMove();
+  g.damage(a, 10, 'lightning', p); // a 490, b 495
+  g.damage(b, 10, 'lightning', p); // b struck: a was the first target this turn
+  assert.equal(a.hp, 490, 'a takes nothing back from b');
+  assert.equal(b.hp, 485);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

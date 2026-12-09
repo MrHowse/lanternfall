@@ -165,7 +165,10 @@ export const artMethods = {
   // A hooked hit at reach: pull the foe one step towards you.
   hookPull(m) {
     const p = this.player, seen = this.canSee(m), who = this.cap(this.name(m, true));
-    const [x, y] = line(m.x, m.y, p.x, p.y)[0] || [];
+    // The cell before m on the line from you: the same cells hookPath checked
+    // (lines are not symmetric, so walking it back from m could pick another).
+    const ln = line(p.x, p.y, m.x, m.y);
+    const [x, y] = ln.length >= 2 ? ln[ln.length - 2] : [];
     this.fx.push({ t: 'hook', x: m.x, y: m.y, from: [p.x, p.y] });
     if (this.artSteady(m)) { if (seen) this.msg(`The hook bites, but ${this.name(m)} does not budge.`, 'dim'); return false; }
     if (x == null || (x === p.x && y === p.y) || this.monsterAt(x, y) || !this.walkableAt(x, y, m) || tileAt(this.level, x, y) === T.DOOR || tileAt(this.level, x, y) === T.CHASM) {

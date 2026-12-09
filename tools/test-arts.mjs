@@ -278,5 +278,47 @@ test('the bot hooks a hunter two tiles off when it wields a lamphook, and never 
   assert.ok((bot.notes.hooked || 0) >= 1, 'it used the hook');
 });
 
+// ---------- review fixes (r4) ----------
+test('only a blow that does damage can shove', () => {
+  const g = hall(), p = g.player;
+  wield(g, 'mace');
+  const m = foe(g, 'goblin', p.x + 1, p.y);
+  sure(g, () => g.artHit(p, m, 0));
+  assert.deepEqual([m.x, m.y], [p.x + 1, p.y], 'no damage, no shove');
+  sure(g, () => g.artHit(p, m, 3));
+  assert.deepEqual([m.x, m.y], [p.x + 2, p.y], 'damage: shoved');
+});
+
+test('the hook pulls into the cell it checked, even on a knight\'s move', () => {
+  const g = hall(), p = g.player;
+  wield(g, 'lamphook');
+  const m = foe(g, 'goblin', p.x + 2, p.y + 1);
+  foe(g, 'rat', p.x + 1, p.y); // beside the line the hook checks, not on it
+  const h = g.hookPath(m.x, m.y);
+  assert.equal(h.target, m);
+  const mid = h.path[0];
+  sure(g, () => assert.ok(g.hookAt(m.x, m.y)));
+  assert.deepEqual([m.x, m.y], mid, 'pulled into the checked cell');
+  assert.ok(!g.s.log.some((l) => /will not come/.test(l.text)));
+  // And mirrored: with the checked cell taken, the hook cannot reach at all.
+  const g2 = hall(), p2 = g2.player;
+  wield(g2, 'lamphook');
+  const m2 = foe(g2, 'goblin', p2.x + 2, p2.y + 1);
+  const mid2 = g2.hookPath(m2.x, m2.y).path[0];
+  foe(g2, 'rat', mid2[0], mid2[1]);
+  assert.ok(!g2.hookPath(m2.x, m2.y).target, 'blocked where it would land');
+});
+
+test('hooked across fire, the foe catches at once (not only at the end of the turn)', () => {
+  const g = hall(), p = g.player;
+  wield(g, 'lamphook');
+  const m = foe(g, 'goblin', p.x - 2, p.y);
+  g.addSurface(p.x - 1, p.y, 'fire');
+  g.afterMove();
+  g.s.log.length = 0;
+  sure(g, () => g.hookAt(m.x, m.y));
+  assert.ok(g.s.log.some((l) => /lands in the flames and catches/.test(l.text)), 'the landing line');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

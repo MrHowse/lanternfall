@@ -19,6 +19,7 @@
 // every HINT_GAP turns. Mods add their own through the 'hints' filter (MODDING.md, "Hints").
 import { T, TILE } from '../tiles.js';
 import { INV_MAX } from '../game.js';
+import { SPILL } from './surfaces.js';
 
 export const HINT_GAP = 40; // turns between two hints, at least
 export const HINT_TOAST_MS = 7000; // how long a hint stays on screen
@@ -108,8 +109,9 @@ export const HINTS = [
   { id: 'hook', when: (g, e) => tick(e) && below(g) && wields(g)?.art?.kind === 'hook',
     text: 'A lamphook reaches two tiles. Press v to strike something two steps off and drag it a step closer: out of a pack, or across a fire.', key: 'v' },
   // Spilt oil and a tinderstick: a trap you lay yourself.
-  { id: 'spill', when: (g, e) => tick(e) && below(g) && has(g, (d) => d?.id === 'tinder') && P(g).oil > 200 && !seesMon(g, (m) => !!m.hunting),
-    text: 'Press p to spill 60 oil where something will walk (it costs no time), step back, and throw a tinderstick (t) at it.', key: 'p' },
+  { id: 'spill', when: (g, e) => tick(e) && below(g) && has(g, (d) => d?.id === 'tinder') && P(g).oil > 200 && !seesMon(g, (m) => !!m.hunting)
+      && !g.loreKnown?.('spill'), // once you have spilt oil, you know
+    get text() { return `Press p to spill ${SPILL.oil} oil where something will walk (it costs no time), step back, and throw a tinderstick (t) at it.`; }, key: 'p' },
   { id: 'sleeper', when: (g, e) => tick(e) && below(g)
       && seesMon(g, (m) => (m.asleep || m.status?.asleep) && !m.hunting)
       && !seesMon(g, (m) => m.hunting),

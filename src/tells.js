@@ -274,6 +274,7 @@ export const tellMethods = {
       if (this.itemsAt(x, y).length || (l && !l.carriedBy && l.x === x && l.y === y && (l.depth ?? s.depth) === s.depth) || this.gutterAt?.(x, y)) continue;
       cage.cells.push([i, lv.tiles[i]]);
       lv.tiles[i] = T.PILLAR;
+      this.clearSurface?.(x, y); // no oil or fire inside a pillar
     }
     if (!cage.cells.length) return null;
     (s.tellCages ||= []).push(cage);
