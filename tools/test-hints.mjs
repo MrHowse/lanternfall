@@ -207,7 +207,7 @@ test('no American spellings, and nothing from systems that do not exist yet', ()
   const comingWords = run('banned').loreLaterList().flatMap((e) => e.later);
   assert.ok(comingWords.includes('flash') && comingWords.includes('lance'), 'the Lore still-to-come words are read');
   assert.ok(!comingWords.includes('spill') && !comingWords.includes('lightning'), 'spill and conduction are live (group 4)');
-  const later = new RegExp(`\\b(${['lightview', 'remnants?', 'codex', ...comingWords].join('|')})\\b`, 'i');
+  const later = new RegExp(`\\b(${['remnants?', 'codex', ...comingWords].join('|')})\\b`, 'i');
   for (const text of playerTexts()) {
     assert.ok(!banned.test(text), `American spelling in: ${text.slice(0, 80)}`);
     assert.ok(!later.test(text), `mentions a later system: ${text.slice(0, 80)}`);

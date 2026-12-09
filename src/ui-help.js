@@ -36,6 +36,7 @@ export const KEY_TEXT = {
   setdown: 'Set the lantern down here, or pick it up again.',
   // A getter, so --tune and mods that change SPILL are read when the Keys tab is drawn.
   get spill() { return `Spill ${SPILL.oil} oil from the lantern onto your tile${SPILL.tiles > 1 ? ' and the floor beside you' : ''}. Takes a turn.`; },
+  lightview: 'Lightview: shade every tile by its light and show how far off you can be noticed. Press again to hide it. Costs no time.',
   knock: 'Knock on the lantern’s tin. The sound maps the walls round you, and rings hollow on umbral ground. Loud.',
   char: 'Your character sheet, and the Lore of Ruin.',
   chronicle: 'The Chronicle: past nights, the fallen and the flame.',
@@ -105,6 +106,7 @@ export const HELP_TABS = [
         <li>Flasks of oil fill it from the pack. Wenna in ${TOWN_NAME} sells them.</li>
         <li>${k('p')} spills ${SPILL.oil} oil onto the floor, which takes a turn: a slick on your tile${SPILL.tiles > 1 ? ' and the floor beside you nearest the closest monster in sight' : ''}. It burns when a flame finds it: a thrown tinderstick or flask, a fireball, anything on fire.</li>
         <li>Monsters care about light. Some are drawn to it, some wait at its edge, some drink it, and some cannot see it at all.</li>
+        <li>${k('w')} turns Lightview on or off, which costs no time: every tile in sight shaded 0 dark, 1 lasting light, 2 lit, a dashed square for how far off you can be noticed, and the rules in words. Hover a tile to see why.</li>
       </ul>`,
   },
   {

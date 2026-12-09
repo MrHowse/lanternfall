@@ -14,7 +14,7 @@ import { T } from './tiles.js';
 import { META_KEY } from './store.js';
 
 // Bump this when the card says something new: everyone sees it once more.
-export const WHATS_NEW_ID = 'city-maps-4'; // group 5: the Chandlers' Ward map, its grease, the Wickworks, then Rootward
+export const WHATS_NEW_ID = 'light-dark-1'; // group 6: Lightview (w) in the dial line. Group 5 was 'city-maps-4'
 export const WHATS_NEW_SHOWN = 8;
 
 const has = (name) => typeof Game.prototype[name] === 'function';
@@ -30,7 +30,7 @@ export const DAWN_BEFORE = ['dawn', 'carriesDawnstone'];
 export const hasDawnRoad = () => Object.getOwnPropertyNames(Game.prototype).some((k) => DAWN_METHOD.test(k) && !DAWN_BEFORE.includes(k));
 
 export const WHATS_NEW = [
-  { id: 'dial', title: 'Your lantern is a dial.', text: 'Shuttered, Wick, Open, Blaze (<kbd>[</kbd> <kbd>]</kbd>). Brighter shows you more, and shows you to more. Set it down (<kbd>d</kbd>) and it turns into bait.' },
+  { id: 'dial', title: 'Your lantern is a dial.', text: 'Shuttered, Wick, Open, Blaze (<kbd>[</kbd> <kbd>]</kbd>). Brighter shows you more, and shows you to more. Set it down (<kbd>d</kbd>) and it turns into bait. Press <kbd>w</kbd> for Lightview: the light on every tile, and how far off you can be noticed.' },
   { id: 'umbral', title: 'Some of the city only exists in the dark.', text: 'Shutter the lantern, knock on it (<kbd>q</kbd>) to hear the shape of things, and cross bridges your own light would unmake.', needs: () => T.UMBRAL_BRIDGE != null },
   { id: 'districts', title: 'Six districts, always in the same order.', text: 'Cellars, chandleries, canals, forges, a glass cathedral, roots. Each has its own streets, monsters and noises, and every depth a name from your seed. New: the Chandlers’ Ward is crooked lanes three wide, shut doors and a dry fountain; stand just inside a shop door and what hunts you must come through it, not from all sides. Its floors are greased with old tallow, and its goblins carry torches. The Wickworks is one long foundry hall: its vents blast flame on a beat you can read, its kilns refill your lantern, and catwalks cross where the floor fell in. Rootward is overgrown: its root walls burn, its hanging roots hide whoever stands in them, and what you burn grows back while you are away.' },
   { id: 'tells', title: 'Big blows are wound up in plain sight.', text: 'The floor about to be hit is hatched in the monster’s colour. Step out of it. Hit hard enough first and it staggers. A drake’s frost breath freezes the water it crosses, and you can walk on that for a while.', needs: () => has('tellHold') },

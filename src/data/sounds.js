@@ -93,6 +93,10 @@ export const SOUNDS = {
   // Your flame shudders when something it remembers is near: a low, trembling breath.
   shudder: { type: 'tone', wave: 'triangle', freq: 98, to: 82, dur: 0.9, attack: 0.15, gain: 0.06, lp: 500, wobble: 11, depth: 0.08,
     also: [{ type: 'noise', color: 'brown', filter: 'lowpass', freq: 380, dur: 0.6, attack: 0.1, gain: 0.04, stutter: 9 }] },
+  // Lightview (key w, src/ui-lightview.js): a lens clicked over the lantern glass and a
+  // soft glassy ring. The UI plays it a little lower when Lightview goes off.
+  lightview: { type: 'chord', wave: 'sine', freqs: [1320, 1980], gains: [1, 0.5], step: 0.04, dur: 0.35, gain: 0.03, rev: 0.3,
+    also: [{ type: 'noise', color: 'white', filter: 'highpass', freq: 3200, dur: 0.015, gain: 0.03 }] },
   // A noise the engine makes on purpose (contracts: 'noise' fx). Silent by default:
   // the shapes on screen are enough. Give it a gain to hear it.
   noise: { type: 'noise', color: 'white', filter: 'lowpass', freq: 800, dur: 0.01, gain: 0 },

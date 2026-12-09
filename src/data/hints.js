@@ -135,6 +135,9 @@ export const HINTS = [
     text: 'Blaze shows you a great deal, and shows you to everything. It drinks oil three times as fast as Open.' },
   { id: 'shuttered', when: (g, e) => tick(e) && below(g) && P(g).dial === 0 && !P(g).lantern,
     text: 'Shuttered, you see almost nothing, and almost nothing sees you. Strike from the dark and you hit twice as hard.' },
+  // Lightview (src/ui-lightview.js): the first time something awake is in view that has not found you yet.
+  { id: 'lightview', when: (g, e) => tick(e) && below(g) && seesMon(g, (m) => !m.asleep && !m.status?.asleep && !m.hunting && !m.disguised),
+    text: 'Will it see you? Press w for Lightview: every tile shaded by its light, and a dashed square for how far off you can be noticed.', key: 'w' },
   { id: 'set-down', when: (g, e) => tick(e) && !!P(g).lantern,
     text: 'Your lantern burns on where you left it. Whatever comes to look finds the lantern, not you. Stand on it and press d to take it back.', key: 'd' },
 

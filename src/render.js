@@ -13,6 +13,7 @@ import { installLandmarksRender } from './render-landmarks.js';
 import { installLampsRender } from './render-lamps.js';
 import { installSurfacesRender } from './render-surfaces.js';
 import { installWorksRender } from './render-works.js';
+import { installLightviewRender } from './render-lightview.js';
 import { DMG_COLOURS } from './data/tells.js';
 
 const GLYPH_FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
@@ -515,6 +516,7 @@ export class Renderer {
     (this.atmos ||= new Atmos()).draw(ctx, g, { X, Y, cs, pp, light, now, dt, x0, x1, y0, y1, W: this.W, H: this.H, reduced: this.reduced });
     this.drawLegendFx(X, Y, now);
     this.drawUmbralFx(g, X, Y, now, dt); // w2-umbral: the knock, echo shapes, unweaving
+    this.drawLightview?.(g, lv, X, Y, cs, { x0, x1, y0, y1 }); // group 6: Lightview, key w (src/render-lightview.js)
 
     // Vignette (and a pulsing red edge when badly hurt). Full-screen gradients
     // are slow to fill on some machines, so each is drawn once per canvas size.
@@ -803,3 +805,5 @@ installLampsRender(Renderer);
 installSurfacesRender(Renderer);
 // The Wickworks' vents and kilns (src/render-works.js).
 installWorksRender(Renderer);
+// Lightview (key w): light levels, umbral ground and your notice ring (src/render-lightview.js).
+installLightviewRender(Renderer);

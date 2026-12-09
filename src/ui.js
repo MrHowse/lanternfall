@@ -17,6 +17,7 @@ Object.assign(KEYMAP, { '[': 'dialdown', ']': 'dialup', d: 'setdown' }); // w1-l
 Object.assign(KEYMAP, { ';': 'chronicle' }); // w1-chronicle
 Object.assign(KEYMAP, { q: 'knock' }); // w2-umbral
 Object.assign(KEYMAP, { p: 'spill' }); // group 4: spill lantern oil (src/surfaces.js)
+Object.assign(KEYMAP, { w: 'lightview' }); // group 6: Lightview overlay, costs no turn (src/ui-lightview.js)
 import { installDistrictsUi } from './ui-districts.js';
 import { installChronicleUi } from './ui-chronicle.js';
 import { unreadableNote, descentRates, DESCENTS_LAST } from './chronicle.js';
@@ -31,6 +32,7 @@ import { installGuideUi } from './ui-guide.js';
 import { installPaceUi } from './ui-pace.js';
 import { installWhatsNewUi } from './ui-whatsnew.js';
 import { installSavesUi } from './ui-saves.js';
+import { installLightviewUi } from './ui-lightview.js';
 
 // Every lasting key, and the one way to them (src/store.js).
 import { store, SAVE_KEY, OLD_SAVE_KEY, META_KEY } from './store.js';
@@ -223,8 +225,8 @@ export class UI {
     const g = this.game; if (!g) return;
     if (this.auto) this.stopAuto();
     // Doing something else puts away a wand or throw you were aiming.
-    if (this.targeting && !['help', 'sound', 'zoomin', 'zoomout', 'menu', 'char'].includes(act)) this.endTarget();
-    if (g.s.over && !['help', 'sound', 'menu', 'char'].includes(act)) return;
+    if (this.targeting && !['help', 'sound', 'zoomin', 'zoomout', 'menu', 'char', 'lightview'].includes(act)) this.endTarget();
+    if (g.s.over && !['help', 'sound', 'menu', 'char', 'lightview'].includes(act)) return;
     switch (act) {
       case 'wait': this.do(() => g.wait()); break;
       case 'explore': this.runAuto(() => g.exploreStep(), 'Exploring'); break;
@@ -250,6 +252,7 @@ export class UI {
       case 'char': this.showCharacter(); break;
       case 'chronicle': this.showChronicle(); break;
       case 'knock': this.do(() => g.knock()); break; // w2-umbral
+      case 'lightview': this.toggleLightview(); break; // no turn passes (src/ui-lightview.js)
       case 'help': this.showHelp(); break;
       case 'sound': this.toggleSound(); break;
       case 'zoomin': this.zoomBy(2); break;
@@ -568,7 +571,7 @@ export class UI {
     if (e.altKey || e.repeat && !['+', '=', '-'].includes(e.key)) return;
     const act = KEYMAP[e.key];
     // Keys that would act (wait, explore, pick up...) only put the aim away; looking keys keep it.
-    if (act) { if (['help', 'sound', 'zoomin', 'zoomout', 'char'].includes(act)) this.command(act); else this.endTarget(); }
+    if (act) { if (['help', 'sound', 'zoomin', 'zoomout', 'char', 'lightview'].includes(act)) this.command(act); else this.endTarget(); }
   }
 
   fire() {
@@ -1479,6 +1482,8 @@ installLampsUi(UI);
 // Landmark choices, the landmark side line (src/ui-landmarks.js).
 installLandmarksUi(UI);
 // Help in tabs, built from the keymap (src/ui-help.js); the guide, hints and stat tooltips (src/ui-guide.js).
+// Lightview, key w: the light on every tile and your notice ring (src/ui-lightview.js).
+installLightviewUi(UI);
 installHelpUi(UI, KEYMAP);
 installGuideUi(UI);
 export { KEYMAP };

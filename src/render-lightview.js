@@ -1,0 +1,82 @@
+// Lightview on the map (key w, src/ui-lightview.js): each tile in view washed
+// by its light level, with the level's number in the corner when the tiles are
+// big enough to read it; found umbral ground outlined; a relit lamp's shelter;
+// and your notice ring, a dashed square (noticing counts king moves) labelled
+// with its number. Render-only: reads lightview() from src/lightview.js, never
+// changes the game. Nothing moves, so it reads the same in a screenshot.
+//
+// installLightviewRender(Renderer) is called once at the bottom of src/render.js.
+// Renderer.lightview (true/false) turns it on; drawLightview is called from frame().
+import { idx } from './mapgen.js';
+import { lightview } from './lightview.js';
+
+// Wash per light level (0 dark, 1 ambient, 2 lit), and the number's colour.
+export const LV_WASH = ['rgba(40,60,170,0.42)', 'rgba(70,200,140,0.30)', 'rgba(255,196,80,0.30)'];
+export const LV_INK = ['#9fb4ff', '#8ff0bf', '#ffd98a'];
+const RING = '#ff8a6a', BAIT = '#ffd27a', LAMP = '#fff0a0', UMBRAL = '#c8b0ff';
+
+export function installLightviewRender(R) {
+  const P = R.prototype;
+  if (P.drawLightview) return;
+  // The view is worked out once per game state, not once per frame.
+  P.lightviewData = function (g) {
+    const p = g.player, lv = g.level;
+    const key = `${g.s.turn}|${g.s.depth}|${lv.version ?? 0}|${p.x},${p.y}|${p.dial}|${p.oil > 0}|${!!p.lantern}`;
+    if (this._lvView && this._lvView.g === g && this._lvView.lv === lv && this._lvView.key === key) return this._lvView.view;
+    const view = lightview(g);
+    this._lvView = { g, lv, key, view };
+    return view;
+  };
+  P.drawLightview = function (g, lv, X, Y, cs, b) {
+    if (!this.lightview || !g?.level || !g.player) return;
+    const view = this.lightviewData(g);
+    if (!view) return;
+    const ctx = this.ctx;
+    ctx.save();
+    // Washes, then the numbers.
+    const digits = cs >= 18;
+    ctx.font = `800 ${Math.max(9, Math.round(cs * 0.32))}px ui-monospace, monospace`;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    for (let y = b.y0; y <= b.y1; y++) {
+      for (let x = b.x0; x <= b.x1; x++) {
+        const i = idx(lv, x, y);
+        if (!g.vis[i]) continue;
+        const v = view.cells[i];
+        ctx.fillStyle = LV_WASH[v];
+        ctx.fillRect(X(x), Y(y), cs, cs);
+        if (digits) { ctx.fillStyle = LV_INK[v]; ctx.fillText(String(v), X(x) + 2, Y(y) + 1); }
+      }
+    }
+    // Found umbral ground: solid when it holds, crossed when light touches it.
+    ctx.lineWidth = 2;
+    for (const u of view.umbral) {
+      if (!g.vis[idx(lv, u.x, u.y)] && !lv.seen[idx(lv, u.x, u.y)]) continue;
+      ctx.strokeStyle = UMBRAL;
+      ctx.setLineDash(u.holds ? [] : [cs * 0.15, cs * 0.12]);
+      ctx.strokeRect(X(u.x) + 2, Y(u.y) + 2, cs - 4, cs - 4);
+      if (!u.holds) { ctx.beginPath(); ctx.moveTo(X(u.x) + 4, Y(u.y) + 4); ctx.lineTo(X(u.x) + cs - 4, Y(u.y) + cs - 4); ctx.stroke(); }
+    }
+    // A relit lamp's shelter: a pale circle (its light is cast in a circle).
+    if (view.lamp) {
+      ctx.setLineDash([cs * 0.2, cs * 0.2]); ctx.strokeStyle = LAMP; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(X(view.lamp.x) + cs / 2, Y(view.lamp.y) + cs / 2, cs * (view.lamp.r + 0.5), 0, Math.PI * 2); ctx.stroke();
+    }
+    // Rings counted in king moves are squares.
+    const square = (q, colour, label, width) => {
+      const x0 = X(q.x - q.r), y0 = Y(q.y - q.r), w = cs * (2 * q.r + 1);
+      ctx.setLineDash([cs * 0.45, cs * 0.3]);
+      ctx.lineWidth = width + 2; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeRect(x0, y0, w, w);
+      ctx.lineWidth = width; ctx.strokeStyle = colour; ctx.strokeRect(x0, y0, w, w);
+      ctx.setLineDash([]);
+      const fs = Math.max(12, Math.round(cs * 0.5));
+      ctx.font = `800 ${fs}px ui-monospace, monospace`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(label).width + 10, lx = x0 + w / 2, ly = y0;
+      ctx.fillStyle = 'rgba(8,10,12,.85)'; ctx.fillRect(lx - tw / 2, ly - fs * 0.7, tw, fs * 1.4);
+      ctx.fillStyle = colour; ctx.fillText(label, lx, ly + 1);
+    };
+    if (view.bait) square(view.bait, BAIT, `lantern draws from ${view.bait.r}`, 2);
+    square(view.ring.hidden ? { ...view.ring, r: 1 } : view.ring, RING, view.ring.hidden ? 'unseen past 1' : `seen from ${view.ring.r}`, 2.5);
+    ctx.restore();
+  };
+}
