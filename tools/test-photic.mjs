@@ -13,6 +13,32 @@ import { HINTS } from '../src/data/hints.js';
 import { HELP_TABS } from '../src/ui-help.js';
 import { WHATS_NEW } from '../src/ui-whatsnew.js';
 import { makeRegistry } from './sim.mjs';
+import { legendMethods } from '../src/legends.js';
+import { townMethods } from '../src/town.js';
+import { bestiaryMethods } from '../src/bestiary.js';
+import { archeryMethods } from '../src/archery.js';
+import { bountyMethods } from '../src/bounties.js';
+import { lanternMethods } from '../src/lantern.js';
+import { flameMethods } from '../src/flame.js';
+import { waterwaysMethods } from '../src/waterways.js';
+import { districtMethods } from '../src/districts.js';
+import { photicMethods } from '../src/photic.js';
+import { tellMethods } from '../src/tells.js';
+import { loreMethods } from '../src/lore.js';
+import { umbralMethods } from '../src/umbral.js';
+import { echoMethods } from '../src/echo.js';
+import { lampMethods } from '../src/lamps.js';
+import { landmarkMethods } from '../src/landmarks.js';
+import { surfaceMethods } from '../src/surfaces.js';
+import { artMethods } from '../src/arts.js';
+import { iceMethods } from '../src/ice.js';
+// Every engine mixin, as src/game.js assigns them to Game.prototype.
+const MIXINS = {
+  legends: legendMethods, town: townMethods, bestiary: bestiaryMethods, archery: archeryMethods, bounties: bountyMethods,
+  lantern: lanternMethods, flame: flameMethods, waterways: waterwaysMethods, districts: districtMethods, photic: photicMethods,
+  tells: tellMethods, lore: loreMethods, umbral: umbralMethods, echo: echoMethods, lamps: lampMethods,
+  landmarks: landmarkMethods, surfaces: surfaceMethods, arts: artMethods, ice: iceMethods,
+};
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -353,7 +379,7 @@ test('hounds and ogres fear fire, and say so in their tooltip and description', 
 
 test('a brazier counts as fire: a hunting ogre will not step beside one, says so once, and comes on when it is gone', () => {
   const g = braziers('fear-brazier', 28), lv = g.level;
-  assert.ok(g.fireAt(28, 19) && g.nearFire(29, 19) && !g.nearFire(30, 19));
+  assert.ok(g.burningAt(28, 19) && g.nearFire(29, 19) && !g.nearFire(30, 19));
   const m = put(g, 'ogre', 33, 19, { hunting: true });
   m.hp = m.maxHp = 999;
   g.s.log.length = 0;
@@ -430,6 +456,17 @@ test('an ogre that balked saves and loads the same', () => {
   assert.equal(hm.fireBalk, m.fireBalk);
   turns(g, 5); turns(h, 5);
   assert.deepEqual([hm.x, hm.y], [m.x, m.y], 'the same steps after loading');
+});
+
+test('no mixin method name is defined twice (fear of fire once shadowed archery\'s fireAt)', () => {
+  const owner = new Map();
+  for (const [file, obj] of Object.entries(MIXINS)) {
+    for (const k of Object.keys(obj)) {
+      assert.ok(!owner.has(k), `${k} is defined in both ${owner.get(k)}.js and ${file}.js`);
+      owner.set(k, file);
+    }
+  }
+  assert.equal(Game.prototype.fireAt, MIXINS.archery.fireAt, 'v still shoots');
 });
 
 // ---------- the Abbess ----------

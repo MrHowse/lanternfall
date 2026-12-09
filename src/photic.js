@@ -115,14 +115,14 @@ export const photicMethods = {
   // ---------- habits: fear of fire ----------
   // Is there fire at (x, y)? Burning ground (surfaceAt() says 'fire', when the
   // surfaces module is in) or the coals of a standing brazier.
-  fireAt(x, y) {
+  burningAt(x, y) {
     if (this.surfaceAt?.(x, y) === P.FIRE_FEAR) return true;
     const lv = this.level;
     return !!lv && inside(lv, x, y) && lv.tiles[idx(lv, x, y)] === T.BRAZIER;
   },
   // Is (x, y) on or beside fire?
   nearFire(x, y) {
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (this.fireAt(x + dx, y + dy)) return true;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (this.burningAt(x + dx, y + dy)) return true;
     return false;
   },
   // With fire about, a monster that fears it picks its own steps: never onto or
@@ -131,7 +131,7 @@ export const photicMethods = {
   // back, the log says so (m.fireBalk, cleared once it is clear of fire).
   fearAct(m, info) {
     let fire = false;
-    for (let dy = -P.FIRE_FEAR_RANGE; dy <= P.FIRE_FEAR_RANGE && !fire; dy++) for (let dx = -P.FIRE_FEAR_RANGE; dx <= P.FIRE_FEAR_RANGE; dx++) if (this.fireAt(m.x + dx, m.y + dy)) { fire = true; break; }
+    for (let dy = -P.FIRE_FEAR_RANGE; dy <= P.FIRE_FEAR_RANGE && !fire; dy++) for (let dx = -P.FIRE_FEAR_RANGE; dx <= P.FIRE_FEAR_RANGE; dx++) if (this.burningAt(m.x + dx, m.y + dy)) { fire = true; break; }
     if (!fire) { delete m.fireBalk; return false; }
     if (info.dd === 1 && m.hunting && !this.nearFire(m.x, m.y)) return false; // it can hit you from where it stands
     const lv = this.level, pm = this.playerMap, here = this.nearFire(m.x, m.y);
@@ -150,7 +150,7 @@ export const photicMethods = {
     if (!steps.length && here) {
       // Deep in it, with no clean step: head for the side with the least fire
       // about it (a burning tile counts heavily, so it leaves those first).
-      const heat = (x, y) => { let n = this.fireAt(x, y) ? 9 : 0; for (let ey = -1; ey <= 1; ey++) for (let ex = -1; ex <= 1; ex++) if (this.fireAt(x + ex, y + ey)) n++; return n; };
+      const heat = (x, y) => { let n = this.burningAt(x, y) ? 9 : 0; for (let ey = -1; ey <= 1; ey++) for (let ex = -1; ex <= 1; ex++) if (this.burningAt(x + ex, y + ey)) n++; return n; };
       let best = null, bh = heat(m.x, m.y);
       for (const [dx, dy] of N8) {
         const x = m.x + dx, y = m.y + dy;

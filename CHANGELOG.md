@@ -14,7 +14,7 @@ What changed, newest first, written for players. Each entry ends with a short
   you while you carry a flask or a tinderstick, and finding it out is a new Lore
   of Ruin entry, *At bay*. The What's new card mentions it and shows again once
   for returning players.
-- *For modders:* `game.fireAt(x, y)` (burning ground or a brazier);
+- *For modders:* `game.burningAt(x, y)` (burning ground or a brazier);
   `habits.fears: ['fire']` now counts braziers; `FIRE_FEAR_RANGE` and
   `FEARS_FIRE_TEXT` in `src/data/photic.js`; runtime field `m.fireBalk`. See
   MODDING.md, *Photic temperaments and habits*.
