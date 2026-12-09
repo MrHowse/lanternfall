@@ -442,8 +442,8 @@ test('teaching: a hint when a hunter that fears fire is in sight and you carry f
   assert.equal(hint.when(g, { t: 'tick' }), true);
   m.hunting = false; g.s.turn++;
   assert.equal(hint.when(g, { t: 'tick' }), false, 'only while it hunts you');
-  assert.match(HELP_TABS.find((t) => t.id === 'fighting').html(), /Hounds and ogres fear fire/);
-  assert.match(WHATS_NEW.find((b) => b.id === 'fire').text, /Hounds and ogres/);
+  assert.match(HELP_TABS.find((t) => t.id === 'fighting').html(), /Hollow hounds and deep ogres fear fire/);
+  assert.match(WHATS_NEW.find((b) => b.id === 'fire').text, /Hollow hounds and deep ogres/);
 });
 
 test('an ogre that balked saves and loads the same', () => {
