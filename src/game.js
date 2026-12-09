@@ -1788,13 +1788,17 @@ export class Game {
   // Known traps and unused altars are walked around when possible.
   pathTo(isGoal, maxLen = 400, ignoreMonsters = false) {
     const lv = this.level;
-    // Altars, known traps, burning ground (src/surfaces.js) and thin ice over a
-    // canal (src/ice.js), when there is another way.
+    // Altars, known traps, burning ground (src/surfaces.js), thin ice over a
+    // canal (src/ice.js) and a Wickworks vent about to blast (src/works.js), when
+    // there is another way.
     const sf = lv.surf, ice = lv.ice;
-    const avoid = (t, j) => t === T.ALTAR || !!trapKind(t) || (sf != null && sf[j] === FIRE_SURF) || (ice != null && this.thinIce(j));
+    const avoid = (t, j) => t === T.ALTAR || !!trapKind(t) || (sf != null && sf[j] === FIRE_SURF) || (ice != null && this.thinIce(j))
+      || (t === T.GRATE && this.ventDue?.(j % lv.w, (j / lv.w) | 0) === 1);
     const path = this.findPath(isGoal, ignoreMonsters, avoid);
     if (path || !lv.tiles.some(avoid)) return path;
-    return this.findPath(isGoal, ignoreMonsters, null);
+    // Never through a chasm, though: one beside you counts as walkable (you may
+    // jump), and a path must not use it as a stepping stone (group 5: catwalks).
+    return this.findPath(isGoal, ignoreMonsters, T.CHASM != null ? (t) => t === T.CHASM : null);
   }
 
   findPath(isGoal, ignoreMonsters, avoid) {
@@ -2064,3 +2068,6 @@ Object.assign(Game.prototype, artMethods);
 // Ice: water frozen by a drake's breath, and its thaw (src/ice.js).
 import { iceMethods, installIce } from './ice.js';
 Object.assign(Game.prototype, iceMethods); installIce(Game.prototype);
+// The Wickworks: bellows vents on a beat and lamp kilns (src/works.js).
+import { worksMethods, installWorks } from './works.js';
+Object.assign(Game.prototype, worksMethods); installWorks(Game.prototype);

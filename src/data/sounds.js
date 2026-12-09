@@ -144,6 +144,17 @@ export const SOUNDS = {
   // Oil tipped out of the lantern (key p): a short glug onto stone.
   spill: { type: 'noise', color: 'brown', filter: 'bandpass', freq: 520, to: 260, q: 2.5, dur: 0.4, attack: 0.02, gain: 0.07, stutter: 4, vary: 0.1,
     also: [{ type: 'tone', wave: 'sine', freq: 320, to: 180, dur: 0.12, gain: 0.02, delay: 0.05 }] },
+  // The Wickworks (src/works.js). The bellows drawing breath before a blast: a
+  // slow, rising wheeze of air through the grates.
+  bellowsDraw: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 260, to: 900, q: 1.6, dur: 1.1, attack: 0.7, gain: 0.06, vary: 0.08,
+    also: [{ type: 'tone', wave: 'sawtooth', freq: 55, to: 70, dur: 1.0, attack: 0.6, gain: 0.03, lp: 260 }] },
+  // The blast: a hard roar of flame up through the floor that sinks away.
+  bellows: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 400, to: 2400, dur: 0.9, attack: 0.02, gain: 0.12, vary: 0.08,
+    also: [{ type: 'noise', color: 'pink', filter: 'bandpass', freq: 1800, to: 500, q: 0.9, dur: 0.8, attack: 0.05, gain: 0.05, delay: 0.05 },
+      { type: 'tone', wave: 'sine', freq: 62, to: 40, dur: 0.6, gain: 0.08 }] },
+  // Warm oil glugging from a kiln's trough into your lantern.
+  kilnOil: { type: 'noise', color: 'brown', filter: 'bandpass', freq: 380, to: 220, q: 4, dur: 0.6, attack: 0.03, gain: 0.07, stutter: 5,
+    also: [{ type: 'pluck', freqs: [523, 659], step: 0.1, dur: 0.6, gain: 0.025, bright: 2200, rev: 0.3, delay: 0.35 }] },
   // A goblin's tallow torch dropping into grease or oil (src/surfaces.js): a wooden
   // clatter on stone and a short gutter of flame (the 'ignite' whump follows).
   torch: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 1400, to: 700, q: 3, dur: 0.18, attack: 0.005, gain: 0.06, stutter: 3, vary: 0.12,
@@ -219,6 +230,8 @@ export const FX_SOUNDS = {
   spill: 'spill', conduct: 'conduct',
   // A goblin's tallow torch dropping into the Chandlers' Ward's grease (src/surfaces.js).
   torch: 'torch',
+  // The Wickworks (src/works.js): the bellows drawing breath, the blast up through the vents, a kiln's oil.
+  bellowsDraw: 'bellowsDraw', bellows: 'bellows', kilnOil: 'kilnOil',
   // A foe shoved back (into a wall, another monster, a chasm), and the lamphook pulling one in (src/arts.js).
   shove: 'shove', hook: 'hook',
   // Water freezing under a drake's breath, and the ice giving way again (src/ice.js).

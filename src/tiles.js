@@ -45,6 +45,11 @@ export const T = {
   CHANDELIER_FLOOR: 34,
   // Water frozen by a gloom drake's breath (src/ice.js); it thaws back to what it was.
   ICE: 35,
+  // The Wickworks (src/gen/wickworks.js, src/works.js): the foundry hall.
+  CATWALK: 36,
+  KILN: 37,
+  KILN_COLD: 38,
+  GRATE: 39,
   // The Cellarways (src/gen/cellarways.js).
   CELLAR_ARCH: 40,
   CASK: 41,
@@ -92,6 +97,10 @@ export const TILE = {
   [T.LEVER]: { name: 'lever', walk: false, see: true, glyph: '⌐', colour: '#c0c0c0', bg: '#24201c', bold: true, desc: 'An iron lever, rusted but not past it. Walk into it to pull it.' },
   [T.CHANDELIER_FLOOR]: { name: 'floor under a chandelier', walk: true, see: true, glyph: '¥', colour: '#8a7a48', bg: '#24201c', desc: 'High above, a chandelier of black iron hangs by one tired chain. Anything thrown through it would be the last straw.' },
   [T.ICE]: { name: 'ice', walk: true, see: true, glyph: '≡', colour: '#d8f2ff', bg: '#2c4a5e', bold: true, desc: 'Water frozen hard by a drake’s breath. Anything can walk on it, swimmer or not, until it thaws back to water.' },
+  [T.CATWALK]: { name: 'catwalk', walk: true, see: true, glyph: '═', colour: '#8a7a6a', bg: '#141016', desc: 'An iron catwalk, one step wide, over a drop into the dark. It rings underfoot. Mind the edge: there is no rail.' },
+  [T.KILN]: { name: 'lamp kiln', walk: false, see: false, glyph: '∩', colour: '#ff9a4a', bg: '#3a1c10', bold: true, desc: 'One of the foundry’s lamp kilns, still roaring, with a trough of warm oil at its mouth. Walk into it, or press g beside it, to fill your lantern from the trough. There is one filling in it.' },
+  [T.KILN_COLD]: { name: 'drawn kiln', walk: false, see: false, glyph: '∩', colour: '#8a5a40', bg: '#2a1a14', bold: true, desc: 'A lamp kiln with its oil trough drawn dry. The fire inside it is still going; the oil is in your lantern.' },
+  [T.GRATE]: { name: 'bellows vent', walk: true, see: true, glyph: '≋', colour: '#c86a3a', bg: '#241612', desc: 'A grate in the floor, black with old fire. The foundry’s bellows still breathe through it on their own beat: when the grates glow and the bellows wheeze, flame comes up through them. Hover to see when.' },
   [T.CELLAR_ARCH]: { name: 'cellar arch', walk: true, see: true, glyph: '∩', colour: '#8a7258', bg: '#2a221b', bold: true, desc: 'A low brick arch. Mind your head.' },
   [T.FOUNTAIN]: { name: 'dry fountain', walk: false, see: true, glyph: '◊', colour: '#b8a070', bg: '#3a3020', bold: true, desc: 'The ward’s fountain, dry for a hundred years. The chandlers’ saint on top has a candle stub glued to each hand.' },
   [T.CASK]: { name: 'great cask', walk: false, see: false, glyph: 'Θ', colour: '#9a6a3a', bg: '#2a1e14', bold: true, desc: 'A great cask, long since drunk or turned to vinegar. Either way, not for you.' },

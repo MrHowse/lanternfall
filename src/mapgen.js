@@ -307,7 +307,7 @@ function addTraps(lv, rng, depth, maxDepth, theme) {
     if (fromStart[idx(lv, x, y)] < 8 || inSpecial(lv, x, y)) return false;
     for (const [dx, dy] of N8) {
       const t = tileAt(lv, x + dx, y + dy);
-      if (!WALK[t] || t === T.DOOR || t === T.STAIRS || t === T.UPSTAIRS) return false;
+      if (!WALK[t] || t === T.DOOR || t === T.STAIRS || t === T.UPSTAIRS || t === T.CHASM) return false; // (never on a chasm's edge: stepping round it would be a jump)
       if (lv.traps.some((tr) => Math.abs(tr.x - x - dx) <= 1 && Math.abs(tr.y - y - dy) <= 1)) return false;
     }
     return true;

@@ -142,7 +142,7 @@ export class Bot {
   step() {
     const g = this.g, p = g.player;
     if (g.s.over) return false;
-    this.tellCells = g.tellCellSet ? g.tellCellSet() : null; // w2-tells: fresh every step, before any early return
+    this.tellCells = this.dangerCells(); // w2-tells: fresh every step, before any early return (group 5: and vents about to blast)
     if (g.s.pendingPerks) { this.pickPerk(); return true; }
     if (g.s.pendingChoice?.kind === 'gutter') { this.pickGutter(); return true; }
     if (this.lampChoice()) return true; // w3-lamps
@@ -190,6 +190,7 @@ export class Bot {
     }
     if (this.useLm && this.useLandmarks()) return true; // r0-tools: --landmarks
     if (this.relight()) return true; // w3-lamps
+    if (this.drawKiln()) return true; // group 5: a Wickworks lamp kiln's oil
     if (this.housekeeping()) return true;
     return this.explore();
   }
@@ -875,13 +876,52 @@ export class Bot {
     return g.s.depth !== depth;
   }
   // --- end w2-umbral ---
+  // --- group 5: the Wickworks' bellows vents (src/works.js). Grates that blast
+  // within WORKS.warn turns join the cells under tells, so the approach in
+  // fight() waits rather than step onto one and dodgeTell steps off one we
+  // stand on. bfs keeps to the tells alone (this.tellOnly) and times the vents
+  // itself, by the turn it would stand on each. ---
+  dangerCells() {
+    const g = this.g;
+    const tells = g.tellCellSet ? g.tellCellSet() : null;
+    this.tellOnly = tells; // what bfs keeps off (it times vents itself)
+    this.ventCells = g.level?.works && g.ventDanger ? g.ventDanger(1) : null; // blasting at the start of our next turn
+    if (!this.ventCells?.size) return tells;
+    if (!tells?.size) return new Set(this.ventCells);
+    const out = new Set(tells);
+    for (const i of this.ventCells) out.add(i);
+    return out;
+  }
+  // A lamp kiln with oil in it that we have seen: draw it when the lantern has
+  // room for most of it (kilnsDrawn counts them). step() calls this only with no
+  // threat in sight; a sleeper or a passer-by does not put it off, or it would
+  // walk up to the kiln, see one, walk away and come back for ever (sim-19).
+  drawKiln() {
+    const g = this.g, p = g.player, lv = g.level, works = lv.works;
+    if (!works?.kilns?.length || p.noLantern || this.kilnSkip === g.s.depth) return false;
+    if (g.kilnGain() < 100) return false; // (step() only gets here with no threat in sight)
+    const kilns = works.kilns.filter(([x, y]) => lv.tiles[idx(lv, x, y)] === T.KILN && lv.seen[idx(lv, x, y)]);
+    if (!kilns.length) return false;
+    const next = kilns.find(([x, y]) => cheb(p.x, p.y, x, y) === 1);
+    if (next) {
+      const ok = g.move(next[0] - p.x, next[1] - p.y);
+      if (ok) this.notes.kilnsDrawn = (this.notes.kilnsDrawn || 0) + 1;
+      else this.kilnSkip = g.s.depth;
+      return ok;
+    }
+    const path = this.pathIgnoringMonsters((x, y) => kilns.some(([kx, ky]) => cheb(x, y, kx, ky) === 1));
+    if (!path || !path.length || path.length > 60) return false;
+    this.log('to kiln');
+    return g.stepAlong(path) || ((this.kilnSkip = g.s.depth), false);
+  }
+  // --- end group 5 ---
   // --- w2-tells: step out of telegraphed blows, and path around them ---
   // Cells under any tell we can see are kept in this.tellCells for this turn
   // (bfs and the approach in fight() avoid them). Standing in one, step to the
   // free neighbour outside it with the fewest awake monsters next to it.
   dodgeTell() {
     const g = this.g, p = g.player, lv = g.level;
-    this.tellCells = g.tellCellSet ? g.tellCellSet() : null;
+    this.tellCells = this.dangerCells();
     const cells = this.tellCells;
     if (!cells || !cells.size || !cells.has(idx(lv, p.x, p.y))) return false;
     let best = null, bestScore = -Infinity;
@@ -985,6 +1025,10 @@ export class Bot {
     // group 4: ice over a canal (src/ice.js) is the canal in waiting. Keep off it
     // while keeping out of the water, and off thin ice always, unless already on ice.
     const ice = lv.ice && lv.ice[start] !== T.CANAL ? lv.ice : null, iceT = lv.iceT;
+    // group 5: Wickworks vents (src/works.js) by when we would stand on them: a
+    // step d turns from now onto a grate whose line blasts d-1, d or d+1 turns
+    // from now is skipped, goal or not (the bfs depth is the turn we get there).
+    const vents = lv.works?.runs?.length && g.ventDue ? lv.works : null, depth = vents ? new Int16Array(n) : null;
     const q = [start];
     for (let h = 0; h < q.length; h++) {
       const i = q[h], x = i % lv.w, y = (i / lv.w) | 0;
@@ -1002,8 +1046,13 @@ export class Bot {
         if (avoidTraps && (trapKind(t) || t === T.ALTAR)) continue;
         if (avoidTraps && fire && fire[j] === FIRE_CODE && !isGoal(nx, ny, j)) continue; // group 4: round burning ground when there is a way
         if (ice && ice[j] === T.CANAL && (g.avoidWater || iceT[j] <= ICE.thin + 1) && !isGoal(nx, ny, j)) continue;
-        if (this.tellCells?.has(j) && !isGoal(nx, ny, j)) continue; // w2-tells
+        if ((this.tellOnly !== undefined ? this.tellOnly : this.tellCells)?.has(j) && !isGoal(nx, ny, j)) continue; // w2-tells
+        if (vents && t === T.GRATE) {
+          const due = g.ventDue(nx, ny), d = depth[i] + 1;
+          if (due != null) { const per = g.ventRun(nx, ny).period, off = (((due - d) % per) + per) % per; if (off <= 1 || off === per - 1) continue; }
+        }
         prev[j] = i; q.push(j);
+        if (depth) depth[j] = depth[i] + 1;
       }
     }
     return null;
