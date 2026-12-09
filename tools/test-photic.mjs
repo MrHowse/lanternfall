@@ -9,6 +9,9 @@ import { idx } from '../src/mapgen.js';
 import { dist } from '../src/fov.js';
 import * as P from '../src/data/photic.js';
 import { FX_SOUNDS, SOUNDS } from '../src/data/sounds.js';
+import { HINTS } from '../src/data/hints.js';
+import { HELP_TABS } from '../src/ui-help.js';
+import { WHATS_NEW } from '../src/ui-whatsnew.js';
 import { makeRegistry } from './sim.mjs';
 
 const reg = makeRegistry();
@@ -398,6 +401,23 @@ test('a thrown flask drives an ogre out of its fire and holds it back until it b
   turns(g, 15);
   assert.equal(g.surfaceCount('fire'), 0, 'burnt out');
   assert.ok(cheb(m, p) <= 2, 'then it comes on');
+});
+
+test('teaching: a hint when a hunter that fears fire is in sight and you carry fire, Help and What\'s new', () => {
+  const g = braziers('fear-hint');
+  const hint = HINTS.find((h) => h.id === 'fears-fire');
+  const m = put(g, 'hound', 26, 19, { hunting: true });
+  g.lightDirty(); g.afterMove();
+  assert.ok(g.canSee(m));
+  g.player.inv = g.player.inv.filter((it) => it.type !== 'oil' && it.type !== 'tinder');
+  assert.equal(hint.when(g, { t: 'tick' }), false, 'nothing to burn: no hint');
+  g.addToInventory(g.makeItem('oil', { qty: 1 }));
+  g.s.turn++;
+  assert.equal(hint.when(g, { t: 'tick' }), true);
+  m.hunting = false; g.s.turn++;
+  assert.equal(hint.when(g, { t: 'tick' }), false, 'only while it hunts you');
+  assert.match(HELP_TABS.find((t) => t.id === 'fighting').html(), /Hounds and ogres fear fire/);
+  assert.match(WHATS_NEW.find((b) => b.id === 'fire').text, /Hounds and ogres/);
 });
 
 test('an ogre that balked saves and loads the same', () => {

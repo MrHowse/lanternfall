@@ -88,6 +88,10 @@ export const HINTS = [
   // Lightning comes back through the water you stand in (src/surfaces.js).
   { id: 'conduct', when: (g, e) => tick(e) && below(g) && !!g.wetAt?.(P(g).x, P(g).y) && seesMon(g, (m) => !!m.hunting) && has(g, (d, it) => !!d?.shock && !!g.isKnown?.(it)),
     text: 'You stand in water. Lightning that strikes anything in the same water runs through it to you as well.' },
+  // Fear of fire (src/photic.js): a hunter that fears it, and a way to make some.
+  { id: 'fears-fire', when: (g, e) => tick(e) && below(g) && seesMon(g, (m, d) => !!m.hunting && (d.habits?.fears || []).includes('fire'))
+      && has(g, (d) => d?.id === 'oil' || d?.id === 'tinder'),
+    text: 'That one fears fire. It will not step onto or beside burning ground or a brazier: a thrown flask between you holds it back for a few turns.', key: 't' },
   { id: 'poison', when: (g, e) => tick(e) && !!P(g).status?.poison,
     text: 'Poison takes a point of health a turn until it wears off. Grit makes it shorter.' },
   { id: 'stagger', when: (g, e) => e?.t === 'callout' && /STAGGER/.test(e.text || ''),

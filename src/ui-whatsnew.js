@@ -14,7 +14,7 @@ import { T } from './tiles.js';
 import { META_KEY } from './store.js';
 
 // Bump this when the card says something new: everyone sees it once more.
-export const WHATS_NEW_ID = 'city-of-light-2';
+export const WHATS_NEW_ID = 'living-floors-1';
 export const WHATS_NEW_SHOWN = 8;
 
 const has = (name) => typeof Game.prototype[name] === 'function';
@@ -36,7 +36,7 @@ export const WHATS_NEW = [
   { id: 'tells', title: 'Big blows are wound up in plain sight.', text: 'The floor about to be hit is hatched in the monster’s colour. Step out of it. Hit hard enough first and it staggers. A drake’s frost breath freezes the water it crosses, and you can walk on that for a while.', needs: () => has('tellHold') },
   { id: 'chronicle', title: 'The city remembers you.', text: 'Every descent is a night (<kbd>;</kbd>). Your flame is lit from the last delver to fall and remembers how they went, and their lantern burns on where they dropped it.' },
   { id: 'lamps', title: 'Dead lamps can be lit again.', text: 'Spend your oil and your flame on the city’s old lamps, and pick the moment one catches: whatever stands in its ring reels. Every one you light leaves the Warden weaker.', needs: () => T.LAMP_DEAD != null },
-  { id: 'fire', title: 'Oil barrels burn, and so does the floor.', text: 'Shove one where you want it, then let fire find it: something burning, a fireball, or the coals of a tipped brazier. Its neighbours go up a moment later, its oil burns across the floor, and dying fire leaves smoke that nothing sees through. Spill your own oil (<kbd>p</kbd>) and light it with a thrown tinderstick or flask. Lightning runs on through water, to you too.', needs: () => T.BARREL != null && T.BRAZIER != null },
+  { id: 'fire', title: 'Oil barrels burn, and so does the floor.', text: 'Shove one where you want it, then let fire find it: something burning, a fireball, or the coals of a tipped brazier. Its neighbours go up a moment later, its oil burns across the floor, and dying fire leaves smoke that nothing sees through. Spill your own oil (<kbd>p</kbd>) and light it with a thrown tinderstick or flask. Hounds and ogres will not come near a fire. Lightning runs on through water, to you too.', needs: () => T.BARREL != null && T.BRAZIER != null },
   { id: 'dawn', title: 'Carry it home.', text: 'Lift the Dawnstone and you can take the long way back, up the road you lit. Optional. Not short.', needs: hasDawnRoad },
   { id: 'arts', title: 'Some weapons do more than hit.', text: 'A mace or a great hammer knocks foes back: into walls, into each other, over the edge of a chasm or into the fire. A lamphook strikes two tiles off (<kbd>v</kbd>) and drags its catch a step closer.', needs: () => has('artHit') },
   // Taken when one of the above isn't in this build.

@@ -190,6 +190,8 @@ the fire, and a lamphook strikes two tiles off (`v`) and drags its catch closer.
 A gloom drake's frost breath freezes the water it crosses: for ten turns that
 ice is a bridge for anything, swimmer or not, and then it cracks and thaws.
 Fire melts it sooner.
+Hollow hounds and deep ogres fear fire: they will not step onto or beside
+burning ground or a brazier, so a thrown flask between you holds them back.
 
 **The Chronicle and the Line of the Flame.** Every descent is a night, and the
 game keeps them all (`;`). Your flame is lit from the last delver who died and

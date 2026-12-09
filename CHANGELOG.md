@@ -5,6 +5,19 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Living floors (December 2026)
 
+- **Some things fear fire.** Hollow hounds and deep ogres will not step onto
+  or beside burning ground, or beside a brazier's coals. A flask thrown between
+  you holds them back for as long as it burns; one caught in the fire walks out
+  of it rather than through to you; stand by a brazier and they will not close
+  in on that side. Their descriptions and the Habits line in the tooltip say so,
+  the log tells you when one balks, a hint names it the first time one hunts
+  you while you carry a flask or a tinderstick, and finding it out is a new Lore
+  of Ruin entry, *At bay*. The What's new card mentions it and shows again once
+  for returning players.
+- *For modders:* `game.fireAt(x, y)` (burning ground or a brazier);
+  `habits.fears: ['fire']` now counts braziers; `FIRE_FEAR_RANGE` and
+  `FEARS_FIRE_TEXT` in `src/data/photic.js`; runtime field `m.fireBalk`. See
+  MODDING.md, *Photic temperaments and habits*.
 - **Frost breath freezes water.** When a gloom drake's breath crosses water
   or a canal, that water turns to **ice** for 10 turns. Anything can walk on
   it, including things that cannot swim. Anything swimming in a canal as it
