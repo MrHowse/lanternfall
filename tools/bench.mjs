@@ -45,7 +45,7 @@ function time(name, bucket = name) {
     try { return orig.apply(this, a); } finally { buckets[bucket] += performance.now() - t0; depth--; }
   };
 }
-for (const [name, bucket] of [['advance'], ['monsterTurn', 'monster'], ['afterMove', 'view'], ['lightMap', 'light'], ['stats'], ['findPath', 'path'], ['tickSurfaces', 'surfaces'], ['tickInk', 'ink']]) time(name, bucket || name);
+for (const [name, bucket] of [['advance'], ['monsterTurn', 'monster'], ['afterMove', 'view'], ['lightMap', 'light'], ['stats'], ['findPath', 'path'], ['tickSurfaces', 'surfaces'], ['inkTurn', 'ink']]) time(name, bucket || name);
 
 const reg = makeRegistry(true);
 
