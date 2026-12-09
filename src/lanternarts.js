@@ -98,7 +98,7 @@ export const lanternArtMethods = {
         if (rolls[i]) burnt++;
         else if (this.flashDaze(d)) reel++;
       });
-      this.msg(ARTS_TEXT.flashResult(reel, burnt, unseen && !reel && !burnt ? unseen : 0), reel || burnt ? 'good' : 'dim');
+      this.msg(ARTS_TEXT.flashResult(reel, burnt, unseen), reel || burnt ? 'good' : 'dim');
       let dazzled = 0;
       hit.forEach((m, i) => {
         const d = this.mdef(m), shown = this.canSee(m), daze = this.flashDaze(d);

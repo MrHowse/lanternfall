@@ -15,6 +15,7 @@ import { KEY_TEXT, HELP_TABS } from '../src/ui-help.js';
 import { WHATS_NEW } from '../src/ui-whatsnew.js';
 import { TUNING, FIXED } from '../src/data/tuning.js';
 import { SOURCE_NAMES } from '../src/lightview.js';
+import { lanceDefaultAim } from '../src/ui-lanternarts.js';
 import { makeRegistry, Bot, FLASH_BOT_OIL, BEHAVIOUR_FLAGS } from './sim.mjs';
 
 const reg = makeRegistry();
@@ -132,6 +133,50 @@ test('dazzled: it hits less often, cannot shoot and cannot wind up a big blow', 
   assert.match(g.describeMonster(ogre).state, /dazzled/);
 });
 
+test('flash breaks a tell already winding up', () => {
+  const g = arena('arts-tell');
+  g.setDial(2, true);
+  const ogre = put(g, 'ogre', 23, 19, { hunting: true });
+  const tell = g.tellsOf(ogre)[0];
+  assert.ok(tell, 'an ogre has a tell');
+  assert.ok(g.startTell(ogre, tell) && ogre.tell, 'winding up');
+  g.flash();
+  assert.ok(ogre.status.dazzled > 0, 'dazzled');
+  assert.ok(!ogre.tell, 'the wind-up is broken');
+});
+
+test('flash: things out of your sight are heard, not named, and the log counts them as well as what you see', () => {
+  const g = arena('arts-hush');
+  g.setDial(2, true);
+  const rat = put(g, 'rat', 24, 19);
+  const shades = [put(g, 'shade', 22, 21), put(g, 'shade', 20, 21)];
+  g.lightDirty(); g.afterMove();
+  assert.ok(g.canSee(rat));
+  const unseen = shades.filter((m) => !g.canSee(m));
+  assert.ok(unseen.length >= 1, 'at least one shade is out of sight');
+  for (const m of unseen) m.hp = 1; // the flash kills it out of sight
+  const n0 = g.s.log.length;
+  g.flash();
+  const text = g.s.log.slice(n0).map((l) => l.text).join(' | ');
+  for (const m of unseen) assert.ok(m.hp <= 0, 'burnt to death');
+  assert.ok(!/shade/i.test(text), `no shade named: ${text}`);
+  assert.match(text, /out of your sight/, 'the unseen ones are heard');
+  assert.match(text, /reels, dazzled/, 'the rat is told too');
+});
+
+test('lance aim with nothing in view starts down the longest clear line, not into a wall', () => {
+  const g = arena('arts-aim'), lv = g.level, p = g.player;
+  // A corridor running south from (22, 19): walls east, west and north.
+  for (let y = 14; y <= 24; y++) for (let x = 8; x <= 50; x++) lv.tiles[idx(lv, x, y)] = T.WALL;
+  for (let y = 19; y <= 40 && y < lv.h - 1; y++) lv.tiles[idx(lv, 22, y)] = T.FLOOR;
+  lv.version++; g.lightDirty(); g.afterMove();
+  assert.deepEqual(lanceDefaultAim(g), { x: 22, y: 20 }, 'down the corridor');
+  // In the open hall it is east, as before.
+  const h = arena('arts-aim-2');
+  assert.deepEqual(lanceDefaultAim(h), { x: h.player.x + 1, y: h.player.y });
+  void p;
+});
+
 test('lance: costs LANCE.oil and a turn; its line stays lit LANCE.lightTurns turns, then goes dark', () => {
   const g = arena(), p = g.player, lv = g.level;
   g.setDial(0, true); // shuttered: the hall is dark past a step
@@ -173,8 +218,14 @@ test('lance: what it touches is marked: seen in the dark anywhere in your line o
   assert.equal(g.lightMap()[idx(lv, 27, 19)], 0);
   assert.equal(g.canSee(shade), true, 'a marked shadow is seen in the dark');
   rat.asleep = false;
+  // A rat is already at the 0.95 cap: give it a dodge that keeps both chances off the caps.
+  const co = g.combatOf.bind(g);
+  g.combatOf = (x) => (x === rat ? { ...co(x), dodge: co(x).dodge + 60 } : co(x));
   const a = g.hitChance(p, rat); delete rat.status.marked; const b = g.hitChance(p, rat);
-  assert.ok(Math.abs(a - b - MARK_ACC / 100) < 1e-9 || a === 0.95, `+${MARK_ACC} to hit: ${a} vs ${b}`);
+  g.combatOf = co;
+  assert.ok(a < 0.95 && b > 0.1, `off the caps: ${a} vs ${b}`);
+  assert.ok(Math.abs(a - b - MARK_ACC / 100) < 1e-9, `+${MARK_ACC} to hit: ${a} vs ${b}`);
+  rat.status.marked = LANCE.mark;
   void hit0;
   // Out of your line of sight it is not seen, marked or not.
   lv.tiles[idx(lv, 25, 19)] = T.WALL; lv.version++; g.afterMove();

@@ -198,6 +198,66 @@ test('fire burns ink away; a scroll of radiance clears it', () => {
   invariants(g);
 });
 
+test('every other writer of lasting light or tiles leaves no ink behind: a relit lamp, glowcaps, regrown roots, a spotted trap, a fire splash', () => {
+  // Ink spread from the well at (44, 19) over the east of the hall.
+  const g = arena('tidy', 13, 0);
+  g.player.x = 10; g.afterMove();
+  turns(g, 160);
+  const lv = g.level, at = (x, y) => idx(lv, x, y);
+  assert.ok(lv.inkN > 40, `ink spread: ${lv.inkN}`);
+  const inked = (x0, x1) => inkCells(lv).filter((i) => (i % lv.w) >= x0 && (i % lv.w) <= x1);
+  // A relit lamp's ring: no ink stays inside it (a shelter is a shelter).
+  const near = inked(38, 50);
+  assert.ok(near.length > 5);
+  const li = near[0], lx = li % lv.w, ly = (li / lv.w) | 0;
+  lv.lamp = { x: lx, y: ly, lit: false };
+  g.lightLamp(lv.lamp);
+  invariants(g);
+  for (const i of inkCells(lv)) assert.ok(!g.lampSheltered(i % lv.w, (i / lv.w) | 0), 'no ink in a relit lamp’s ring');
+  turns(g, 20); invariants(g);
+  lv.lamp = null;
+  // Velvetcap's glowcaps: lit fungus never keeps ink.
+  const vi = inkCells(lv).find((i) => { const x = i % lv.w, y = (i / lv.w) | 0; return x > 12 && x < 49 && y > 15 && y < 23; });
+  assert.ok(vi != null, 'ink left for the glowcaps');
+  const vx = vi % lv.w, vy = (vi / lv.w) | 0;
+  lv.ink[vi] = 0; lv.inkN--; g._inkFront = null; // she stands on it
+  const vc = g.spawn('velvetcap', vx, vy, { asleep: false, hunting: true });
+  const inkRound = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]].filter(([dx, dy]) => lv.ink[at(vx + dx, vy + dy)] === 1).length;
+  assert.ok(inkRound > 0, 'ink round her');
+  assert.equal(reg.monster.velvetcap.act(g, vc, { inLos: true, dd: 3 }), true, 'she sheds a spore');
+  invariants(g);
+  g.s.monsters = g.s.monsters.filter((m) => m !== vc && m.type !== 'sporeling');
+  // A spotted trap: the trap tile never keeps ink.
+  const ti = inkCells(lv).find((i) => lv.tiles[i] === T.FLOOR);
+  const tx = ti % lv.w, ty = (ti / lv.w) | 0;
+  lv.traps = [{ x: tx, y: ty, kind: 'dart', found: false }];
+  g.player.x = tx - 1; g.player.y = ty; g.afterMove();
+  g.spotTraps();
+  assert.ok(lv.traps[0].found, 'spotted');
+  assert.notEqual(lv.ink[ti], 1, 'the spotted trap is clear of ink');
+  invariants(g);
+  lv.traps = [];
+  // Regrown roots: a root grown back over ink takes the ink with it.
+  const ri = inkCells(lv).find((i) => lv.tiles[i] === T.FLOOR && Math.abs((i % lv.w) - g.player.x) > 2);
+  lv.tiles[ri] = T.ROOT_ASH;
+  lv.rootward = { hollows: [] }; lv.rootBurnt = [[ri, T.HANGING_ROOTS]]; lv.rootLeft = g.s.turn - 100000;
+  const grown = g.regrowRoots();
+  assert.equal(grown.length, 1, 'the roots grew back');
+  assert.equal(lv.tiles[ri], T.HANGING_ROOTS);
+  assert.notEqual(lv.ink[ri], 1, 'no ink on regrown roots');
+  invariants(g);
+  delete lv.rootward;
+  // A thrown potion of fire burns the ink it splashes, though it lays no fire.
+  const fi = inkCells(lv).find((i) => { const x = i % lv.w, y = (i / lv.w) | 0; return y > 15 && y < 23 && x > 12 && x < 49; });
+  const fx = fi % lv.w, fy = (fi / lv.w) | 0, n0 = lv.inkN, log0 = g.s.log.length;
+  g.vis[fi] = 1;
+  reg.item.p_fire.thrown(g, fx, fy);
+  assert.notEqual(lv.ink[fi], 1, 'the splash burnt the ink');
+  assert.ok(lv.inkN < n0);
+  assert.ok(g.s.log.slice(log0).some((l) => l.text === INK_WORDS.burnt), 'and says so');
+  invariants(g);
+});
+
 test('away: it draws back from its outer edge, one cell per awayEvery turns', () => {
   const g = arena('away', 6, 0);
   g.player.x = 10; g.afterMove();
@@ -284,6 +344,30 @@ test('Lightview and the tooltip explain ink and wells', () => {
   assert.ok(explainTile(g, 44, 19).some((l) => /night well/.test(l)));
   assert.ok(g.inkLook(44, 19).well && g.inkLook(i % lv.w, (i / lv.w) | 0).ink);
   assert.ok(/inkLook/.test(src('ui.js')), 'the hover tooltip reads inkLook');
+  assert.ok(!/<b>Ink\.<\/b> \$\{esc\(INK_WORDS\.tile\)\}/.test(src('ui.js')), 'the tooltip does not say Ink twice');
+});
+
+test('Lightview says what lit ink really does: it still spreads, and only your lantern at Open or brighter pushes it back', () => {
+  const g = arena('lv-lit', 6, 1); // Wick: no push-back
+  const lv = g.level, p = g.player;
+  g.inkSet(idx(lv, p.x + 2, p.y), 1);
+  g.lightDirty(); g.afterMove();
+  assert.equal(g.lightMap()[idx(lv, p.x + 2, p.y)], 2, 'lit by your Wick');
+  assert.equal(g.inkPushedAt(p.x + 2, p.y), false);
+  let lines = explainTile(g, p.x + 2, p.y).join(' ');
+  assert.match(lines, /still spreads into dark floor/);
+  assert.ok(!/pushing it back/.test(lines), `not pushed at Wick: ${lines}`);
+  assert.ok(!/cannot spread/.test(lines));
+  // And it does spread from there, lit or not: shutter and grow.
+  const before = lv.inkN;
+  g.setDial(1, true); g.inkGrow();
+  assert.ok(lv.inkN > before, 'a lit ink cell still grows into dark floor beside it');
+  // At Open, inside your light: pushed back, and said so.
+  const h = arena('lv-open', 6, 2), hl = h.level, hp = h.player;
+  h.inkSet(idx(hl, hp.x + 2, hp.y), 1);
+  h.lightDirty(); h.afterMove();
+  assert.equal(h.inkPushedAt(hp.x + 2, hp.y), true);
+  assert.match(explainTile(h, hp.x + 2, hp.y).join(' '), /is pushing it back/);
 });
 
 test('the bot steps out of ink to rest, and never gets stuck on ink levels', () => {

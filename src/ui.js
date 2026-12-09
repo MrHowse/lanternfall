@@ -477,7 +477,7 @@ export class UI {
     if (sl) html += `<p class="k"><span class="g" style="color:${sl.colour}">${esc(sl.glyph)}</span> <b>${esc(sl.name[0].toUpperCase() + sl.name.slice(1))}.</b> ${esc(sl.desc)}${sl.turns && !sl.lasting && sl.kind !== 'oil' ? ` ${sl.kind === 'fire' ? 'It burns' : 'It clears in'} ${sl.turns} more turn${sl.turns === 1 ? '' : 's'}.` : ''}</p>`;
     // Ink and night wells (src/inkdark.js): seen or remembered, the ink is on the map.
     const kl = lv.seen[i] && g.inkLook?.(c.x, c.y);
-    if (kl?.ink) html += `<p class="k"><b>Ink.</b> ${esc(INK_WORDS.tile)}</p>`;
+    if (kl?.ink) html += `<p class="k"><b>Ink:</b> ${esc(INK_WORDS.tile.replace(/^Ink:\s*/, ''))}</p>`;
     if (kl?.well) html += `<p class="k">${kl.leakIn > 0 ? `<b>It starts to leak in ${kl.leakIn} turns.</b>` : '<b>It is leaking.</b>'} Ink spreads from it into dark floor.</p>`;
     // Ice (src/ice.js): what is under it, and how long it will hold.
     const il = vis && g.iceLook?.(c.x, c.y);

@@ -164,7 +164,17 @@ export function explainTile(g, x, y) {
   // Ink and night wells (src/inkdark.js), whatever the light.
   const il = g.inkLook?.(x, y);
   if (il?.well) lines.push(il.leakIn > 0 ? `A night well: it starts to leak ink in ${il.leakIn} turns.` : 'A night well, leaking ink.');
-  else if (il?.ink) lines.push(level > 0 && g.vis?.[i] ? 'Ink, in light: it cannot spread from here, and your lantern at Open or brighter is pushing it back.' : 'Ink, in the dark: it spreads into the dark floor beside it.');
+  else if (il?.ink) {
+    // As the engine has it (src/inkdark.js): ink grows from any ink cell into dark
+    // floor beside it, lit or not; only your own lantern at Open or brighter, in
+    // hand and reaching the cell, pushes it back (inkPushedAt, the inkRecede test).
+    const open = DIAL[INK.recedeDial].name;
+    if (level > 0 && g.vis?.[i]) {
+      lines.push(g.inkPushedAt?.(x, y)
+        ? `Ink, in your light: your lantern at ${open} or brighter is pushing it back. Until it goes, it still spreads into dark floor beside it.`
+        : `Ink, in light: light stops new ink, but this still spreads into dark floor beside it. Only your own lantern at ${open} or brighter pushes it back; fire burns it away.`);
+    } else lines.push('Ink, in the dark: it spreads into the dark floor beside it.');
+  }
   if (x === p.x && y === p.y) return lines.concat(noticeRule(g).lines);
   if (t?.umbral && g.vis?.[i] && (!g.hollowKnown || g.hollowKnown(i))) {
     lines.push(g.umbralLitAt(x, y, p) ? 'Umbral ground, and light touches it: it will not hold you.' : 'Umbral ground in the dark: it holds.');

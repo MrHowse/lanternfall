@@ -265,6 +265,7 @@ export const MONSTERS = [
         if (lv.tiles[i] === T.FLOOR) lv.tiles[i] = T.FUNGUS;
         lv.lit[i] = 1;
       }
+      if (lv.inkN) g.inkTidy?.(); // glowcap light and fungus never keep ink (src/inkdark.js)
       if (g.canSee(m)) g.msg('Velvetcap shudders, and a puffball drifts loose.', 'warn');
       g.fx.push({ t: 'summon', x: spot.x, y: spot.y });
       return true;

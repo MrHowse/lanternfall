@@ -41,6 +41,7 @@ import { dist, edist } from './fov.js';
 import { Rng, hashSeed } from './rng.js';
 import { INK, INK_ENABLED, INKABLE, INK_WORDS } from './data/inkdark.js';
 import { SURFACES } from './data/surfaces.js';
+import { FIRE_SPLASH } from './landmarks.js';
 
 // The ink layer travels with the level when it is saved or kept.
 if (!LAYERS.includes('ink')) LAYERS.push('ink');
@@ -287,6 +288,37 @@ export const inkMethods = {
     for (let i = 0; i < lv.ink.length; i++) if (lv.ink[i] === 1 && lv.lit[i]) list.push(i);
     return list.length ? this.inkClear(list, 'light') : 0;
   },
+  // Tidy the ink after something changed the level under it without going
+  // through lightArea/lightPath (a relit lamp's ring, Velvetcap's glowcaps,
+  // regrown roots, a trap you spot): ink never lies on lasting light (cleared,
+  // with the radiance line when you see it), nor inside a relit lamp's ring
+  // (the same), and never on a tile it could not spread onto (cleared
+  // quietly). Only cells in list if given, else the whole layer. Returns the
+  // cells cleared.
+  inkTidy(list = null) {
+    const lv = this.level;
+    if (!lv?.ink || !lv.inkN) return 0;
+    const lit = [], off = [];
+    const look = (i) => {
+      if (lv.ink[i] !== 1) return;
+      if (!inkableTile(lv.tiles[i])) off.push(i);
+      else if (lv.lit[i] || this.lampSheltered?.(i % lv.w, (i / lv.w) | 0)) lit.push(i);
+    };
+    if (list) for (const i of list) look(i);
+    else for (let i = 0; i < lv.ink.length; i++) look(i);
+    for (const i of off) this.inkSet(i, 0);
+    return off.length + (lit.length ? this.inkClear(lit, 'light') : 0);
+  },
+  // Would your lantern push back the ink on (x, y) this turn? The same test as
+  // inkRecede: carried, lit, oil in it, at Open or brighter, (x, y) fully lit
+  // and inside your own light's radius. (Lightview reads it.)
+  inkPushedAt(x, y) {
+    const lv = this.level, p = this.player;
+    if (!lv || !p || !this.carried() || !(p.oil > 0)) return false;
+    const st = this.stats();
+    if (!st.lit || !(st.dial >= INK.recedeDial) || !(st.light > 0)) return false;
+    return this.lightMap()[idx(lv, x, y)] === 2 && edist(x, y, p.x, p.y) <= st.light + 0.5;
+  },
   // A return to the level: the ink drew back while you were away, from its outer edge.
   inkAway() {
     const lv = this.level, s = this.s;
@@ -419,6 +451,43 @@ export function installInk(proto) {
   if (surfSet) proto.surfSet = function surfSetInk(i, code, turns) {
     const out = surfSet.call(this, i, code, turns);
     if (code === FIRE_CODE && this.level?.ink?.[i] === 1) this.inkClear([i], 'fire');
+    return out;
+  };
+  // Fire splashed on ink (a thrown potion of fire, a fireball, a barrel going
+  // up: the FIRE_SPLASH colours) burns it away too, though it lays no fire.
+  const splash = proto.splash;
+  if (splash) proto.splash = function splashInk(x, y, r, fn, colour) {
+    const out = splash.call(this, x, y, r, fn, colour);
+    const lv = this.level;
+    if (FIRE_SPLASH.has(colour) && lv?.ink && lv.inkN) {
+      const R = Math.max(0, r | 0), list = [];
+      for (let yy = y - R; yy <= y + R; yy++) for (let xx = x - R; xx <= x + R; xx++) {
+        if (!inside(lv, xx, yy) || lv.ink[idx(lv, xx, yy)] !== 1) continue;
+        if (dist(xx, yy, x, y) <= R && this.blastReaches(x, y, xx, yy)) list.push(idx(lv, xx, yy));
+      }
+      if (list.length) this.inkClear(list, 'fire');
+    }
+    return out;
+  };
+  // Other writers of lasting light or of the tiles: tidy what they leave.
+  const lightLamp = proto.lightLamp;
+  if (lightLamp) proto.lightLamp = function lightLampInk(...args) {
+    const out = lightLamp.apply(this, args);
+    if (this.level?.inkN) this.inkTidy();
+    return out;
+  };
+  const regrowRoots = proto.regrowRoots;
+  if (regrowRoots) proto.regrowRoots = function regrowRootsInk(...args) {
+    const out = regrowRoots.apply(this, args);
+    const lv = this.level;
+    if (out?.length && lv?.inkN) this.inkTidy(out.map(([x, y]) => idx(lv, x, y)));
+    return out;
+  };
+  const spotTraps = proto.spotTraps;
+  if (spotTraps) proto.spotTraps = function spotTrapsInk(...args) {
+    const out = spotTraps.apply(this, args);
+    const lv = this.level;
+    if (lv?.inkN && lv.traps?.length) this.inkTidy(lv.traps.filter((tr) => tr.found).map((tr) => idx(lv, tr.x, tr.y)));
     return out;
   };
   for (const name of ['lightArea', 'lightPath']) {

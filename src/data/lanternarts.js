@@ -39,7 +39,7 @@ export const ARTS_TEXT = {
     const parts = [];
     if (n) parts.push(n === 1 ? 'One thing reels, dazzled.' : `${n} things reel, dazzled.`);
     if (burnt) parts.push(burnt === 1 ? 'Something of the dark burns in it and flees.' : `${burnt} things of the dark burn in it and flee.`);
-    if (unseen) parts.push('Something out of your sight cries out.');
+    if (unseen) parts.push(n || burnt ? (unseen === 1 ? 'Something more, out of your sight, cries out.' : `${unseen} more, out of your sight, cry out.`) : (unseen === 1 ? 'Something out of your sight cries out.' : `${unseen} things out of your sight cry out.`));
     return parts.join(' ') || 'Nothing stands in your light to be dazzled.';
   },
   cooling: (n) => `The wick is still recovering from the last flash: ${n} more turn${n === 1 ? '' : 's'}.`,

@@ -5,6 +5,20 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Light against dark (December 2026)
 
+- **Small fixes from a review of this group.** Ink no longer stays inside a
+  relit lamp's ring, on Velvetcap's glowcaps, on roots that grow back or on a
+  trap you have just spotted: the lamp's shelter is now safe to rest in. A
+  thrown potion of fire (or anything else that splashes fire) burns the ink it
+  lands on, as the tile text always said. Lightview's line for lit ink now
+  says what it does: it still spreads into dark floor beside it, and only your
+  own lantern at Open or brighter pushes it back. The ink tooltip no longer
+  says "Ink" twice. A Flash that hits things you can see and things you
+  cannot now says both. Aiming a Lance with nothing in view starts down the
+  longest clear line instead of always to the east.
+  *For modders:* `game.inkTidy(list?)` clears ink from cells a mod has lit or
+  changed by hand; `game.inkPushedAt(x, y)` says whether your lantern pushes
+  ink back there.
+
 - **The Inkdark: the dark creeps back.** From depth 4 to 14 every level has a
   night well (sometimes two) on the floor farthest from the stairs. Linger
   there (about 350 turns at depth 4, 250 at depth 14) and it starts to
@@ -18,7 +32,7 @@ What changed, newest first, written for players. Each entry ends with a short
   for it, wandering monsters turn up more slowly on a level with a well (every
   300 turns or so instead of 260). Ink shows on every tile
   you have seen and on the minimap, so you can watch it come. The Lore entry
-  Inkburn is now findable; there is a hint, a City help line, a What's new
+  Inkburn is now findable; there is a hint, a Basics help line, a What's new
   line, tooltip and Lightview lines, and three sounds (leaking, drawing back,
   burning). Saves from before the Inkdark cannot be loaded (`SAVE_VERSION` 9).
   *For modders:* `src/data/inkdark.js` (`INK`, on `--tune`; `INK_ENABLED`),
@@ -32,8 +46,8 @@ What changed, newest first, written for players. Each entry ends with a short
   the wick ready after 14 turns. The pale lens (180) makes a Lance reach 12
   tiles and its line stay lit for 100 turns. The side panel has a lens row,
   Lightview's ring and panel show what a worn lens does, and a hint points
-  them out in the Apothecary. Saves from before lenses load with the slot
-  empty.
+  them out in the Apothecary. (Saves from before this group cannot be loaded
+  anyway: see `SAVE_VERSION` 9 above.)
   *For modders:* item kind `lens`, `EQUIP_SLOTS`, and the worn fields
   `notice`, `flashOil`, `flashCooldown`, `lanceRange` and `lanceTurns` (any
   worn item may carry them); the bot buys the verdant lens (`--no-lens` for an
@@ -57,7 +71,7 @@ What changed, newest first, written for players. Each entry ends with a short
 - **Lightview (`w`).** Press `w` to see the light as the dark sees it: every
   tile in sight shaded and numbered by its light (0 dark, 1 lasting light such
   as moss or a relit lamp, 2 lit), a dashed square for how far off you can be
-  noticed (4, 8, 13 or 22 by the dial, 7 on moss at Wick or shuttered), found
+  noticed (4, 8, 13 or 22 by the dial; 7 on moss when shuttered or unlit), found
   umbral ground outlined, a relit lamp's shelter and, with the lantern set
   down, how far it lures. A panel says each rule in words, and hovering a tile
   says why it is lit and whether something there would notice you. It costs no

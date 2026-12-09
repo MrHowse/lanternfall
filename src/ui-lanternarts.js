@@ -6,6 +6,20 @@ import { LANCE } from './data/lanternarts.js';
 
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
+// With nothing to aim at, where the aim starts: the tile beside you towards the
+// longest clear beam (east first on a tie), never a wall, so a lance down a
+// corridor needs no fixing first. Reads zapPath only; changes nothing.
+const DIRS8 = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
+export function lanceDefaultAim(g) {
+  const p = g.player, R = g.lanceRange?.() ?? LANCE.range;
+  let best = null, len = -1;
+  for (const [dx, dy] of DIRS8) {
+    const n = g.lancePath(p.x + dx * R, p.y + dy * R).path.length;
+    if (n > len) { len = n; best = { x: p.x + dx, y: p.y + dy }; }
+  }
+  return best;
+}
+
 export function installLanternArtsUi(UI) {
   const P = UI.prototype;
   if (P.startLance) return;
@@ -23,6 +37,7 @@ export function installLanternArtsUi(UI) {
     this.targeting = { mode: 'lance', list, i: 0, radius: 0,
       label: `Lance (${LANCE.oil} oil): aim with mouse or arrows, Tab cycles targets, Enter or a casts the beam, Esc cancels` };
     const first = list[0];
-    this.setTarget(first ? first.x : p.x + 1, first ? first.y : p.y);
+    const at = first || lanceDefaultAim(g);
+    this.setTarget(at.x, at.y);
   };
 }

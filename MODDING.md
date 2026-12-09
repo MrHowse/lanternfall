@@ -1093,8 +1093,10 @@ export default {
 
 **The slots.** `EQUIP_SLOTS` (`src/data/lenses.js`) is the one list of slots,
 `['weapon', 'armour', 'charm', 'lens']`; `newRun`, `useItem`, `gearLight()`
-and the side panel walk it. A save from before the lens slot gets it, empty, on
-load (no `SAVE_VERSION` bump: it is player state, not per-level state).
+and the side panel walk it. A game whose `equip` has no `lens` key gets the
+slot, empty, in the Game constructor; this is a guard for hand-made or modded
+state, not a migration: every real save from before lenses is version 7 or 8,
+and `SAVE_VERSION` 9 (the Inkdark) refuses those.
 `HEIR_SLOTS` (`src/flame.js`) leaves `lens` out on purpose: a lens has no plus
 for the handing down to wear, and every lens is on the shelf anyway.
 
@@ -2838,11 +2840,20 @@ the whole map.
 
 `INK` is on `--tune` (`node tools/sim.mjs 400 --tune INK.growBy=2`).
 
-**Light, fire and lasting light.** Any light stops the ink spreading. Fire
-laid on an ink cell burns it away (a wrapper on `surfSet`, so every fire
-counts: a flask, a fireball, spreading oil, a barrel). Lasting light
+**Light, fire and lasting light.** Any light stops new ink landing on a cell,
+but ink already there still spreads from it into dark floor beside it; only
+your own carried lantern at Open or brighter pushes ink back
+(`inkPushedAt(x, y)` asks whether it would there). Fire laid on an ink cell
+burns it away (a wrapper on `surfSet`, so every fire counts: a flask,
+spreading oil, a tinderstick), and so does a fire splash (a wrapper on
+`splash` for the `FIRE_SPLASH` colours: a thrown potion of fire, a fireball, a
+barrel going up), even where it lays no fire. Lasting light
 (`lightArea`, a scroll of radiance; `lightPath`, a wand of dawn) clears what
-it lands on. Both push an `'inkBurn'` fx; pushing ink back with your lantern
+it lands on. The other writers of lasting light or of tiles are tidied after
+they run with `inkTidy(cells?)`: `lightLamp` (no ink stays inside a relit
+lamp's ring), Velvetcap's glowcaps, `regrowRoots` and `spotTraps` (ink never
+lies on a tile outside `INKABLE`). A mod that writes `lv.lit` or `lv.tiles`
+by hand on an ink level should call `game.inkTidy()` after it. Both push an `'inkBurn'` fx; pushing ink back with your lantern
 pushes `'inkBack'`; the well leaking and ink growing in sight push `'ink'`.
 Each has a sound.
 
@@ -2862,8 +2873,10 @@ already said) and `lv.inkPlaced`.
 
 **Methods.** `inkOn()`, `inkLevel()`, `inkAt(x, y)`, `inInk()`,
 `leakTurns(depth)`, `inkLeakIn()`, `inkSet(i, on)` (keeps `inkN` and the
-frontier right), `inkClear(cells, why)`, `inkLook(x, y)` (for the tooltip and
-Lightview), `placeWells()`.
+frontier right), `inkClear(cells, why)`, `inkTidy(cells?)` (clears ink on
+lasting light, in a relit lamp's ring or on a tile outside `INKABLE`; the whole
+layer when no list is given), `inkPushedAt(x, y)`, `inkLook(x, y)` (for the
+tooltip and Lightview), `placeWells()`.
 
 **Switching it off.** `INK_ENABLED` (`src/data/inkdark.js`) is the switch for
 the whole game; `game.noInk = true` (or `reg.noInk`) switches it off for one
@@ -2887,7 +2900,7 @@ export default {
 (Packs run before mods, so the wells are already set when a mod's
 `levelStart` runs.)
 
-**Teaching.** A once-only hint `ink` (ink in sight or underfoot), a City help
+**Teaching.** A once-only hint `ink` (ink in sight or underfoot), a Basics help
 line, the What's new umbral line, the Lore entry `ink-burnt` (Inkburn, found
 the first time your light pushes ink back or fire burns it), tooltip lines for
 ink and wells, and a Lightview rule and tile lines.
