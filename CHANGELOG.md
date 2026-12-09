@@ -5,6 +5,16 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Finish the city's maps (December 2026)
 
+- **The test bot can swim.** Nothing changes in the game. The bot that
+  measures the win rate keeps out of the canals while it carries a spare oil
+  flask; `node tools/sim.mjs --swim` plays the same seeds with a bot that swims
+  whenever that is the shorter way, and prints one A/B line. Over 400 runs the
+  swimming bot won 37 against 35 (9.3% against 8.8%), within chance: the canals'
+  cost (double steps, a shuttered lantern, flasks slipping away) roughly evens
+  out with the shorter routes.
+  *For modders:* `--swim` is in `BEHAVIOUR_FLAGS` in `tools/sim.mjs`; the bot
+  totals count `swimTurns`.
+
 - **Rootward is overgrown.** Depths 13 and 14 are still old caves or rooms,
   but now the roots have them. Root walls (`§`) plug some passages and grow out
   of the rock; there is always a way round, but they burn. Press `g` beside one
