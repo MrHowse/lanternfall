@@ -11,10 +11,11 @@
 //               another module's plain constant, so these are listed for
 //               reading only: not tunable from the sim. Edit the source file.
 //   FILTER_TUNES  a few plain numbers that a filter can stand in for (see
-//               applyTune): --tune wanderEvery=300 works through the 'wanderEvery' filter.
+//               applyTune): --tune wanderEvery=300 works through the 'wanderEvery' filter,
+//               and wardenBaseHp, wardenPerLamp and wardenMinHp through 'wardenHp'.
 //
-// Systems from later waves (lamps, ink, surfaces, flash and lance) add their
-// numbers here when they arrive.
+// Systems from later waves (ink, surfaces, flash and lance) add their numbers
+// here when they arrive.
 import * as lantern from '../lantern.js';
 import * as game from '../game.js';
 import * as tells from './tells.js';
@@ -25,6 +26,7 @@ import * as flame from '../flame.js';
 import * as shops from './shops.js';
 import * as items from './items.js';
 import * as bounties from '../bounties.js';
+import * as lamps from './lamps.js';
 import { WATER } from '../waterways.js';
 import { CELLARS } from '../gen/cellarways.js';
 import { BELLWATER } from '../gen/bellwater.js';
@@ -85,6 +87,9 @@ export const FIXED = {
   GUTTER_NIGHTS: [flame.GUTTER_NIGHTS, 'src/flame.js', 'nights a fallen lantern burns'],
   GUTTER_MIN_OIL: [flame.GUTTER_MIN_OIL, 'src/flame.js', 'the least oil a gutterlight holds'],
   MEMORY_COUNT: [memories.MEMORY_COUNT, 'src/data/memories.js', 'how many recent deaths give a flame memory'],
+  WARDEN_BASE_HP: [lamps.WARDEN_BASE_HP, 'src/data/lamps.js', 'the Warden\'s health with no lamps lit; tunable as wardenBaseHp'],
+  WARDEN_PER_LAMP: [lamps.WARDEN_PER_LAMP, 'src/data/lamps.js', 'health the Warden loses for each lamp lit; tunable as wardenPerLamp'],
+  WARDEN_MIN_HP: [lamps.WARDEN_MIN_HP, 'src/data/lamps.js', 'the least health lamps can take it down to; tunable as wardenMinHp'],
 };
 
 // Plain numbers a filter can stand in for: name -> (game reg, value) installs it.
@@ -93,9 +98,25 @@ export const FILTER_TUNES = {
   wanderEvery: (reg, v) => addFilter(reg, 'wanderEvery', (g, every) => every * (v / game.WANDER_EVERY)),
   // Multiplies all oil burn.
   oilBurnMult: (reg, v) => addFilter(reg, 'oilBurn', (g, n) => n * v),
+  // The Warden's starting health (the balance lever, see roadmap.md): base,
+  // minus so much a lamp lit, never below the floor. The three share one
+  // 'wardenHp' filter, so tuning one keeps the other two at their values.
+  wardenBaseHp: (reg, v) => wardenTune(reg, 'base', v),
+  wardenPerLamp: (reg, v) => wardenTune(reg, 'per', v),
+  wardenMinHp: (reg, v) => wardenTune(reg, 'min', v),
 };
 
 function addFilter(reg, name, fn) { ((reg.filters ||= {})[name] ||= []).push(fn); }
+
+// The Warden's health from the three numbers, any of them tuned (lamps.js wardenHpFor, with overrides).
+function wardenTune(reg, k, v) {
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`Warden health wants a number, not ${JSON.stringify(v)}`);
+  if (!reg.wardenTune) {
+    const t = reg.wardenTune = {};
+    addFilter(reg, 'wardenHp', (g, hp, n) => Math.max(t.min ?? lamps.WARDEN_MIN_HP, (t.base ?? lamps.WARDEN_BASE_HP) - (t.per ?? lamps.WARDEN_PER_LAMP) * n));
+  }
+  reg.wardenTune[k] = v;
+}
 
 // Apply one 'path=value' setting. Paths use dots: DIAL.2.burn, WATER.spoil,
 // TELLS.smash.dmg. The value is read as JSON when it can be (numbers, true,

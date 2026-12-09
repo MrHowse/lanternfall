@@ -39,7 +39,7 @@ import mods from '../mods/index.js';
 const BLOCKED = / is asleep across your path\.| is in your way\./;
 import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
 import { DISTRICTS } from '../src/data/districts.js';
-import { applyTune } from '../src/data/tuning.js';
+import { applyTune, FILTER_TUNES } from '../src/data/tuning.js';
 import { readFileSync } from 'node:fs';
 
 export function makeRegistry(useMods = true) {
@@ -781,7 +781,11 @@ export function playRun(reg, seed, opts = {}) {
   let oilOutEver = false;
   try {
     for (let iter = 0; iter < maxTurns * 4; iter++) {
-      if (!bot.step()) break;
+      // A step that did nothing (a level-up or a choice pending mid-step makes
+      // actions return false) is not the end of the run: only the game being
+      // over is. The no-op and no-progress detectors below catch the rest.
+      bot.step();
+      if (g.s.over) break;
       const s = g.s, p = g.player;
       if (p.oil <= 0 && !oilOutEver) { oilOutEver = true; }
       depthTurns[s.depth] = (depthTurns[s.depth] || 0) + (s.turn !== lastTurn ? 1 : 0);
@@ -844,6 +848,7 @@ export function headline(results) {
     deepestQ1: quantile(deepest, 0.25), deepestMedian: quantile(deepest, 0.5), deepestQ3: quantile(deepest, 0.75),
     avgTurns: n ? Math.round(results.reduce((a, r) => a + r.turn, 0) / n) : 0,
     oilStarved: deaths.filter((r) => r.oilAtEnd <= 0).length,
+    oilOut: results.filter((r) => r.oilOut).length, // runs whose lantern ran dry at least once
     lampsPerRun: lamps.length ? lamps.reduce((a, r) => a + r.lampsLit, 0) / lamps.length : null,
     deathsByCause: tally(deaths, (r) => r.deathBy || 'unknown'),
     deathsByDistrict: tally(deaths, (r) => r.district || 'unknown'),
@@ -930,7 +935,7 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
   const f = (v, k) => (v == null ? '-' : /Rate|Low|High/.test(k) ? `${(100 * v).toFixed(1)}%` : typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(2) : String(v));
   const delta = (x, y, k) => (typeof x === 'number' && typeof y === 'number' ? ((d) => (d > 0 ? '+' : '') + (/Rate|Low|High/.test(k) ? `${(100 * d).toFixed(1)} pts` : Number.isInteger(d) ? d : d.toFixed(2)))(y - x) : '');
   out.push(`${''.padEnd(16)}${nameA.slice(-24).padStart(26)}${nameB.slice(-24).padStart(26)}   change`);
-  for (const k of ['runs', 'wins', 'winRate', 'winLow', 'winHigh', 'deaths', 'stuck', 'errors', 'deepestQ1', 'deepestMedian', 'deepestQ3', 'avgTurns', 'oilStarved', 'lampsPerRun']) {
+  for (const k of ['runs', 'wins', 'winRate', 'winLow', 'winHigh', 'deaths', 'stuck', 'errors', 'deepestQ1', 'deepestMedian', 'deepestQ3', 'avgTurns', 'oilStarved', 'oilOut', 'lampsPerRun']) {
     out.push(`${k.padEnd(16)}${f(a[k], k).padStart(26)}${f(b[k], k).padStart(26)}   ${delta(a[k], b[k], k)}`);
   }
   // Win rates whose 95% intervals don't overlap are worth believing.
@@ -963,7 +968,7 @@ if (isMain) {
   if (flag('--compare')) { const i = args.indexOf('--compare'); console.log(compareResults(JSON.parse(readFileSync(args[i + 1], 'utf8')), JSON.parse(readFileSync(args[i + 2], 'utf8')), args[i + 1].split('/').pop(), args[i + 2].split('/').pop())); process.exit(0); }
   const tunes = args.flatMap((a, i) => (a === '--tune' ? [args[i + 1]] : []));
   const tuned = [], later = [];
-  for (const t of tunes) { try { if (/^(wanderEvery|oilBurnMult)=/.test(t)) later.push(t); else tuned.push(applyTune(t)); } catch (e) { console.error(e.message); process.exit(2); } }
+  for (const t of tunes) { try { if (FILTER_TUNES[t.split('=')[0].trim()]) later.push(t); else tuned.push(applyTune(t)); } catch (e) { console.error(e.message); process.exit(2); } }
   const reg = makeRegistry(!flag('--no-mods'));
   for (const t of later) tuned.push(applyTune(t, reg));
   if (tuned.length && !flag('--json') && !flag('--slice')) console.log('Tuned: ' + tuned.join('; '));
@@ -1015,7 +1020,7 @@ if (isMain) {
     console.log(`Chronicle after ${chron.night} nights: line ${chron.line.length}, gutters ${chron.gutters.length}, freed lines ${chron.flags.freedLines || 0}`);
   }
   if (flag('--json')) { // --- w5-polish ---
-    const runsOut = results.map((r) => ({ seed: r.seed, calling: r.calling, ancestry: r.ancestry, won: !!r.won, depth: r.depth, deepest: r.summary?.deepest, district: r.district, turn: r.turn, level: r.level, deathBy: r.deathBy || null, oilAtEnd: Math.round(r.oilAtEnd * 10) / 10, lampsLit: r.lampsLit, stuck: r.stuck ? `${r.stuck.kind}: ${r.stuck.reason}` : null, error: r.error ? String(r.error.message) : null }));
+    const runsOut = results.map((r) => ({ seed: r.seed, calling: r.calling, ancestry: r.ancestry, won: !!r.won, depth: r.depth, deepest: r.summary?.deepest, district: r.district, turn: r.turn, level: r.level, deathBy: r.deathBy || null, oilAtEnd: Math.round(r.oilAtEnd * 10) / 10, oilOut: !!r.oilOut, lampsLit: r.lampsLit, stuck: r.stuck ? `${r.stuck.kind}: ${r.stuck.reason}` : null, error: r.error ? String(r.error.message) : null }));
     console.log(JSON.stringify({ args: args.filter((a) => a !== '--json'), tuned, seconds: (Date.now() - t0) / 1000, headline: headline(results), runs: runsOut }, null, 1));
   } else {
     console.log(report(results));

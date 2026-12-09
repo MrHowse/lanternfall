@@ -469,7 +469,7 @@ export const lampMethods = {
     const n = this.lampsLit();
     lv.hallPool = Math.floor(n / L.HALL_POOL_EVERY);
     if (!m || m.memory) return;
-    m.maxHp = m.hp = this.wardenHpFor(n);
+    m.maxHp = m.hp = Math.round(this.ask('wardenHp', this.wardenHpFor(n), n)); // 'wardenHp' filter: --tune wardenBaseHp etc.
     m.memory = {}; m.remembers = []; m.shrugged = {};
     if (n === 1) this.lampSay('Somewhere above you, one of the city\'s lamps is burning. The Warden is a little thinner for it.', 'story');
     else if (n > 1) this.lampSay(`Somewhere above you, ${n} of the city's lamps are burning. The Warden is thinner for every one.`, 'story');
