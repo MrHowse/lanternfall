@@ -48,7 +48,7 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `>` `<` | Take the stairs down or up (or walk to them) |
 | `r` | Rest until healed |
 | `.` `space` `5` | Wait a turn |
-| `f` | Shutter or open the lantern (it reopens at the last setting) |
+| `f` | Shutter or open the lantern (it reopens at the last setting); beside a lamp you are kindling, shuttered holds the wick's heat and opening lets it catch |
 | `[` `]` | Turn the lantern down or up: Shuttered, Wick, Open, Blaze |
 | `d` | Set the lantern down, or pick it up |
 | `g` `,` | Pick up, or use what is here or beside you (a gutterlight, your lantern, a city lamp, a lamp post, a landmark's lever, bell or kiln) |
