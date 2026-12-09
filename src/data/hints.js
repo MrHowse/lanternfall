@@ -104,7 +104,7 @@ export const HINTS = [
     text: 'A city lamp. Feed it oil and it lights this street for good.' },
   { id: 'kindling', when: (g, e) => tick(e) && !!S(g).kindle && S(g).kindle.depth === S(g).depth, gap: 1,
     until: (g) => !S(g).kindle || S(g).kindle.depth !== S(g).depth,
-    text: 'The wick takes your lantern\'s flame: brighter catches sooner, and shuttered it holds (by hand it only creeps). When it catches, whatever stands in its ring reels, so you might wait for company.', key: 'f' },
+    text: 'Your flame feeds the wick: brighter is sooner, shuttered holds, by hand it creeps. When it catches, whatever stands in its ring reels. Wait for company?', key: 'f' },
   { id: 'landmark', when: (g, e) => tick(e) && (g.level?.landmarks || []).some((l) => l && facts(g).at(l.x, l.y)),
     text: 'A landmark. Every district has a few. Hover over it to learn what it was.' },
   { id: 'canal', when: (g, e) => tick(e) && seesTile(g, T.CANAL),
