@@ -2,7 +2,7 @@
 // you learn something new, the lore count for unlocks (the Sapper), and the
 // tooltip lines for telegraphed blows. Installed into the UI class with one
 // line at the bottom of src/ui.js.
-import { LORE_SAPPER, LORE_TITLE, LORE_TITLE_TEXT } from './data/lore.js';
+import { LORE_SAPPER, LORE_TITLE, LORE_TITLE_TEXT, loreLive } from './data/lore.js';
 import { withLoreTotal } from './lore.js';
 import { idx, inside } from './mapgen.js';
 
@@ -29,6 +29,11 @@ const CSS = `
 #sheet .lore .unknowns span{font:700 13px var(--glyph);letter-spacing:.18em;color:var(--dim);background:var(--panel2);border:1px dashed var(--line);border-radius:6px;padding:3px 8px;opacity:.7}
 #sheet .lore li.fresh{border-color:var(--amber);box-shadow:0 0 12px #ffb86022}
 #sheet .lore .miles{color:var(--dim);font-size:14px;margin:12px 0 0}
+#sheet .lore .later{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line)}
+#sheet .lore .later h4{margin:0 0 2px;font:700 12px var(--glyph);letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+#sheet .lore .later p{margin:0 0 8px;color:var(--dim);font-size:14px;font-style:italic}
+#sheet .lore .later ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+#sheet .lore .later li{font-size:13px;color:#a59c8c;background:none;border:1px dotted #ffffff22;border-radius:6px;padding:2px 8px}
 #lore-toast{position:absolute;left:50%;top:14px;transform:translate(-50%,-8px);z-index:6;pointer-events:none;max-width:min(440px,80%);
   background:#0d1012f2;border:1px solid var(--amber);border-radius:10px;padding:8px 14px 9px;box-shadow:0 6px 24px #000a,0 0 18px #ffb86026;
   opacity:0;transition:opacity .35s ease-out,transform .35s ease-out;text-align:center}
@@ -111,11 +116,14 @@ export function installLoreUi(UI) {
       const rank = f.now ? 1e9 + (f.turn || 0) : f.night;
       if (!latest || rank >= latest.rank) latest = { id, rank };
     }
-    return { list, found, latest: latest && list.find((e) => e.id === latest.id), count: Object.keys(found).length };
+    // Entries still to come (their systems are not built) are listed apart and
+    // never counted: `list` is what you can find today, `later` the rest.
+    const live = list.filter(loreLive), later = list.filter((e) => !loreLive(e));
+    return { list: live, later, found, latest: latest && live.find((e) => e.id === latest.id), count: Object.keys(found).length };
   };
 
   P.loreHtml = function () {
-    const { list, found, latest, count } = this.loreState();
+    const { list, later, found, latest, count } = this.loreState();
     const items = list.filter((e) => found[e.id]).map((e) => {
       const f = found[e.id];
       const when = f.now ? 'tonight' : `night ${f.night}`;
@@ -124,11 +132,13 @@ export function installLoreUi(UI) {
     const unknown = list.filter((e) => !found[e.id]).length;
     const chips = unknown ? `<div class="unknowns" aria-label="${unknown} still to learn">${'<span>???</span>'.repeat(unknown)}</div>` : '';
     const hint = latest && unknown ? `<p class="hint">${esc(latest.hint)}</p>` : '';
+    const soon = later.length ? `<div class="later"><h4>Still to come</h4><p>Delvers swear to these, but nobody has lived through them yet. The city has not got round to them. They are not counted against you.</p>
+      <ul aria-label="${later.length} still to come">${later.map((e) => `<li>${esc(e.name)}</li>`).join('')}</ul></div>` : '';
     const miles = count < LORE_SAPPER ? `At ${LORE_SAPPER}, the Sapper will remember you. At ${LORE_TITLE}, a title.`
       : count < LORE_TITLE ? `The Sapper is yours to choose. At ${LORE_TITLE}, a title.` : `You are a ${LORE_TITLE_TEXT}.`;
     return `<div class="lore">
       <p class="lead">${count ? `${count} of ${list.length} found. What the city has taught you, one way or another.` : 'Nothing yet. The city teaches by example, mostly painful ones.'}</p>
-      ${hint}${items ? `<ol>${items}</ol>` : ''}${chips}<p class="miles">${esc(miles)}</p></div>`;
+      ${hint}${items ? `<ol>${items}</ol>` : ''}${chips}<p class="miles">${esc(miles)}</p>${soon}</div>`;
   };
 
   // Called by showCharacter once the sheet is open: adds the tabs and the title line.

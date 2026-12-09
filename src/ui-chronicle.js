@@ -4,7 +4,7 @@
 // on the map. Installed onto the UI (and the Renderer) by installChronicleUi(UI)
 // at the bottom of ui.js. The engine side is src/chronicle.js and src/flame.js.
 import { Renderer } from './render.js';
-import { CHRONICLE_KEY, normaliseChronicle, advanceChronicle, chronicleFromMeta } from './chronicle.js';
+import { CHRONICLE_KEY, backupChronicleText, readChronicleText, advanceChronicle, chronicleFromMeta } from './chronicle.js';
 import { memoryFor, memoriesFor, aName } from './data/memories.js';
 import { GUTTER_NIGHTS } from './flame.js';
 import { MAX_DEPTH } from './game.js';
@@ -144,14 +144,25 @@ export function installChronicleUi(UI) {
   // ---------- the store ----------
   P.chronicle = function chronicle() {
     if (!this.chron) {
-      let raw = null;
       let stored = null;
-      try { stored = localStorage.getItem(CHRONICLE_KEY); raw = JSON.parse(stored || 'null'); } catch { raw = null; }
+      try { stored = localStorage.getItem(CHRONICLE_KEY); } catch { stored = null; }
       if (stored == null && (this.meta?.totals || this.meta?.runs?.length)) {
         // First load since the Chronicle arrived: bring the old lifetime totals and runs across, once.
         this.chron = chronicleFromMeta(this.meta);
         this.storeChronicle();
-      } else this.chron = normaliseChronicle(raw);
+      } else {
+        const { chron, unreadable } = readChronicleText(stored);
+        this.chron = chron;
+        if (unreadable) {
+          // Keep the damaged text before the next save overwrites it, and say so on
+          // the title screen. Older backups are never overwritten; each new break
+          // gets its own key. `key` is null if the copy could not be made, and the
+          // title screen then says so instead of promising a copy.
+          let key = null;
+          try { key = backupChronicleText(localStorage, stored); } catch { key = null; }
+          this.chronUnreadable = { key };
+        }
+      }
     }
     return this.chron;
   };
@@ -164,6 +175,7 @@ export function installChronicleUi(UI) {
     this.chronRecorded = game;
     const { chron, changes } = advanceChronicle(this.chronicle(), game.summary(), game.s.chronOut || []);
     this.chron = chron;
+    this.chronUnreadable = false; // the fresh Chronicle has a night in it now: the title-screen note has said its piece
     this.nightChanges = changes;
     this.storeChronicle();
     return changes;

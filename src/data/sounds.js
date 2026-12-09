@@ -14,7 +14,9 @@
 //          darkens as it dies. `bright` is the starting filter cutoff.
 // Shared params: dur (seconds, at most 3), gain (peak, at most 0.2; the shipped
 // sounds stay under 0.15), attack (seconds), delay (seconds), rev (reverb send,
-// 0-1), pan (-1..1). `also: [recipe, ...]` layers more recipes on top.
+// 0-1), pan (-1..1), vary (0-0.5: each play picks a pitch up to this fraction
+// either way, and a touch softer, so a sound heard a hundred times a descent
+// never repeats exactly). `also: [recipe, ...]` layers more recipes on top.
 //
 // FX_SOUNDS maps a game effect (an entry the engine pushes to game.fx, by its
 // `t`) to a sound key; EVENT_SOUNDS maps a game event (game.emit) to one. Later
@@ -131,6 +133,39 @@ export const SOUNDS = {
     also: [{ type: 'chord', wave: 'sine', freqs: [392, 494, 587, 784], step: 0.05, dur: 1.8, attack: 0.08, gain: 0.04, rev: 0.6, delay: 0.08 }] },
   // The lamp line taking you: a rising hum along the wire.
   lineHum: { type: 'tone', wave: 'triangle', freq: 110, to: 440, dur: 1.4, attack: 0.4, gain: 0.05, lp: 1600, wobble: 6, depth: 0.03, rev: 0.4 },
+
+  // Small and constant: these come every turn of a fight, so they stay short,
+  // quiet and a little different each time.
+  // A body meeting a body: the scuff under every melee blow (the hit or miss rings on top).
+  bump: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 260, to: 140, dur: 0.05, gain: 0.035, vary: 0.14 },
+  // Something thrown or shot past you: a short swish of air.
+  proj: { type: 'noise', color: 'white', filter: 'bandpass', freq: 2600, to: 900, q: 1.6, dur: 0.11, attack: 0.03, gain: 0.025, vary: 0.12 },
+  // A bolt or a shot turned back: a glassy ping as it changes its mind.
+  mirror: { type: 'tone', wave: 'sine', freq: 2093, to: 2637, dur: 0.22, gain: 0.03, rev: 0.4, vary: 0.04,
+    also: [{ type: 'tone', wave: 'sine', freq: 3136, to: 3951, dur: 0.16, gain: 0.015, delay: 0.03 }] },
+  // A goblin chief's war-cry: a rough horn and a stamp.
+  rally: { type: 'tone', wave: 'sawtooth', freq: 147, to: 196, dur: 0.6, attack: 0.08, gain: 0.05, lp: 900, wobble: 5, depth: 0.02, rev: 0.3,
+    also: [{ type: 'tone', wave: 'square', freq: 98, to: 98, dur: 0.5, gain: 0.025, lp: 600, delay: 0.05 },
+      { type: 'noise', color: 'brown', filter: 'lowpass', freq: 220, dur: 0.12, gain: 0.06 }] },
+  // Something written into the Lore of Ruin: a scratch of the pen, two soft notes.
+  lore: { type: 'pluck', freqs: [587, 880], step: 0.11, dur: 0.7, gain: 0.035, bright: 2600, rev: 0.45,
+    also: [{ type: 'noise', color: 'white', filter: 'bandpass', freq: 4200, q: 2.5, dur: 0.09, gain: 0.012, stutter: 3 }] },
+
+  // Legends (src/legends.js). These used to be hard-coded tones in src/ui.js.
+  // A unique arrives: two falling growls, one under the other.
+  unique: { type: 'tone', wave: 'sawtooth', freq: 196, to: 98, dur: 0.7, gain: 0.05, lp: 3000, rev: 0.2,
+    also: [{ type: 'tone', wave: 'triangle', freq: 147, to: 73, dur: 0.9, gain: 0.05, delay: 0.15, rev: 0.2 }] },
+  // A boss changes phase: one long drop.
+  phase: { type: 'tone', wave: 'sawtooth', freq: 110, to: 40, dur: 1.4, gain: 0.09, lp: 3000, rev: 0.2 },
+  // Old Tollan's bell (or his bell in your hand): two strokes, half a second apart.
+  toll: { type: 'tone', wave: 'sine', freq: 262, to: 255, dur: 1.6, gain: 0.08, rev: 0.2,
+    also: [{ type: 'tone', wave: 'sine', freq: 523, to: 510, dur: 1.2, gain: 0.03, rev: 0.2 },
+      { type: 'tone', wave: 'sine', freq: 262, to: 255, dur: 1.6, gain: 0.08, delay: 0.5, rev: 0.2 },
+      { type: 'tone', wave: 'sine', freq: 523, to: 510, dur: 1.2, gain: 0.03, delay: 0.5, rev: 0.2 }] },
+  // A relic in your hands: four quick rising notes.
+  relic: { type: 'chord', wave: 'sine', freqs: [784, 988, 1175, 1568], step: 0.07, dur: 0.3, gain: 0.08, rev: 0.2 },
+  // The Dawnstone lifted and the level flooded with light: a slow rising chord.
+  dawn: { type: 'chord', wave: 'sine', freqs: [262, 330, 392, 523], step: 0.25, dur: 2.2, gain: 0.08, rev: 0.2 },
 };
 
 // game.fx entry type -> sound key. A few types pick a variant in src/audio.js
@@ -150,7 +185,19 @@ export const FX_SOUNDS = {
   gutter: 'gutter', shudder: 'shudder', ember: 'kindle',
   // A city lamp catching (src/lamps.js).
   firstLight: 'firstLight',
+  // Every effect has a sound (tools/test-sounds.mjs checks the source for new ones).
+  bump: 'bump', proj: 'proj', mirror: 'mirror', rally: 'rally', lore: 'lore',
+  unique: 'unique', phase: 'phase', toll: 'toll', relic: 'relic', dawn: 'dawn',
 };
+
+// Effects that are meant to make no sound. Empty: every effect the game makes
+// is heard. An effect type pushed anywhere in src/ or mods/ must be in
+// FX_SOUNDS or here, or tools/test-sounds.mjs fails. A mod may push its own.
+export const SILENT_FX = [];
+
+// Effects heard wherever they happen, unpanned: announcements, not noises in
+// a place (a unique arriving far off, a boss's turn, the dawn).
+export const EVERYWHERE_FX = ['unique', 'phase', 'toll', 'relic', 'dawn', 'lore'];
 
 // game event -> sound key. Only events with no sounding fx of their own are
 // listed, so nothing plays twice (setting the lantern down pushes a kindle fx

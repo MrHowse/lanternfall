@@ -201,7 +201,12 @@ test('six help tabs, each short, in the game’s spelling', () => {
 
 test('no American spellings, and nothing from systems that do not exist yet', () => {
   const banned = /\b(color|colors|colored|armor|armored|gray|grey-?ish|center|centered|favorite|honor|theater)\b/i;
-  const later = /\b(flash|lance|spill|lightview|ink|inkdark|remnants?|echoes|codex)\b/i;
+  // Systems not built yet: a few with no Lore entry, plus the words of every Lore
+  // of Ruin entry still to come (src/data/lore.js, `later`). When a system arrives
+  // and registers its entry live, its words drop out of this list by themselves.
+  const comingWords = run('banned').loreLaterList().flatMap((e) => e.later);
+  assert.ok(comingWords.includes('flash') && comingWords.includes('spill'), 'the Lore still-to-come words are read');
+  const later = new RegExp(`\\b(${['lightview', 'remnants?', 'codex', ...comingWords].join('|')})\\b`, 'i');
   for (const text of playerTexts()) {
     assert.ok(!banned.test(text), `American spelling in: ${text.slice(0, 80)}`);
     assert.ok(!later.test(text), `mentions a later system: ${text.slice(0, 80)}`);
@@ -315,6 +320,16 @@ test('no hint in the turn the lamplighter speaks', () => {
   assert.ok(!g.s.log.some((l) => l.cls === 'hint'), 'the hint waits');
   g.s.turn += 1; ui.after();
   assert.ok(g.s.log.some((l) => l.cls === 'hint'), 'and comes a turn later');
+});
+
+test('the sleeper hint waits while anything in view hunts you', () => {
+  const sleeper = HINTS.find((h) => h.id === 'sleeper');
+  const stub = (mons) => ({ reg, s: { turn: 7, depth: 3, monsters: mons, items: [] }, player: { x: 1, y: 1, dial: 2, inv: [] },
+    level: { w: 4, h: 4, tiles: new Array(16).fill(0) }, vis: new Uint8Array(16), visibleMonsters: () => mons });
+  const rat = (o) => ({ type: 'rat', x: 2, y: 2, status: {}, asleep: false, hunting: false, ...o });
+  assert.equal(sleeper.when(stub([rat({ asleep: true })]), { t: 'tick' }), true, 'a plain sleeper, nothing hunting');
+  assert.equal(sleeper.when(stub([rat({ status: { asleep: 5 }, hunting: true })]), { t: 'tick' }), false, 'slept by a spell but still hunting you');
+  assert.equal(sleeper.when(stub([rat({ asleep: true }), rat({ x: 3, hunting: true })]), { t: 'tick' }), false, 'a sleeper beside a hunter');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

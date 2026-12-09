@@ -8,9 +8,11 @@ import { ITEMS } from '../src/data/items.js';
 import { PERKS } from '../src/data/perks.js';
 import { CALLINGS } from '../src/data/callings.js';
 import { ANCESTRIES } from '../src/data/ancestries.js';
-import { LORE, LORE_SAPPER, LORE_TITLE } from '../src/data/lore.js';
+import { LORE, LORE_SAPPER, LORE_TITLE, loreLive } from '../src/data/lore.js';
+import { readFileSync, readdirSync } from 'node:fs';
 import { withLoreTotal } from '../src/lore.js';
-import { mergeLog } from '../src/ui-lore.js';
+import { mergeLog, installLoreUi } from '../src/ui-lore.js';
+import { whatsNewLines } from '../src/ui-whatsnew.js';
 import { emptyChronicle, advanceChronicle } from '../src/chronicle.js';
 import { makeRegistry } from './sim.mjs';
 
@@ -43,30 +45,30 @@ test('discover() writes once, emits once, and says so', () => {
   const r = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES }, [counter]);
   const g = run('lore-1', undefined, r);
   g.fx.length = 0;
-  assert.equal(g.discover('ignition'), true);
-  assert.equal(g.discover('ignition'), false);
+  assert.equal(g.discover('grudge'), true);
+  assert.equal(g.discover('grudge'), false);
   assert.equal(g.discover('no-such-thing'), false);
-  assert.deepEqual(g.heard, ['ignition']);
+  assert.deepEqual(g.heard, ['grudge']);
   assert.equal(g.s.chronOut.filter((e) => e.t === 'lore').length, 1);
-  assert.deepEqual(g.s.chronOut.find((e) => e.t === 'lore'), { t: 'lore', id: 'ignition', name: 'Ignition' });
-  assert.ok(g.s.log.some((l) => l.text === 'You have learnt something: Ignition.'));
-  assert.ok(g.fx.some((e) => e.t === 'callout' && e.text === 'NEW: IGNITION' && e.tier === 1));
-  assert.ok(g.fx.some((e) => e.t === 'lore' && e.id === 'ignition'));
+  assert.deepEqual(g.s.chronOut.find((e) => e.t === 'lore'), { t: 'lore', id: 'grudge', name: 'Grudge' });
+  assert.ok(g.s.log.some((l) => l.text === 'You have learnt something: Grudge.'));
+  assert.ok(g.fx.some((e) => e.t === 'callout' && e.text === 'NEW: GRUDGE' && e.tier === 1));
+  assert.ok(g.fx.some((e) => e.t === 'lore' && e.id === 'grudge'));
   assert.equal(g.loreCount(), 1);
 });
 
 test('the reducer stores the night, once; an entry known from an earlier night is not found again', () => {
   const g = run('lore-2');
-  g.discover('flash'); g.discover('lance');
+  g.discover('knock'); g.discover('umbral');
   const { chron, changes } = advanceChronicle(emptyChronicle(), g.summary(), g.s.chronOut);
-  assert.deepEqual(chron.lore, { flash: 1, lance: 1 });
-  assert.ok(changes.includes('Written into the Lore of Ruin: Flash.'));
+  assert.deepEqual(chron.lore, { knock: 1, umbral: 1 });
+  assert.ok(changes.includes('Written into the Lore of Ruin: The knock.'));
   const g2 = run('lore-3', chron);
-  assert.equal(g2.loreKnown('flash'), true);
-  assert.equal(g2.discover('flash'), false);
-  assert.equal(g2.discover('tide'), true);
-  const next = advanceChronicle(chron, g2.summary(), [...g2.s.chronOut, { t: 'lore', id: 'flash' }]).chron;
-  assert.deepEqual(next.lore, { flash: 1, lance: 1, tide: 2 }, 'flash keeps its first night');
+  assert.equal(g2.loreKnown('knock'), true);
+  assert.equal(g2.discover('knock'), false);
+  assert.equal(g2.discover('fell'), true);
+  const next = advanceChronicle(chron, g2.summary(), [...g2.s.chronOut, { t: 'lore', id: 'knock' }]).chron;
+  assert.deepEqual(next.lore, { knock: 1, umbral: 1, fell: 2 }, 'the knock keeps its first night');
 });
 
 test('a mod adds an entry with api.addLore and finds it with discover', () => {
@@ -83,13 +85,14 @@ test('the Sapper unlocks at 8 entries, and the title comes at 16', () => {
   assert.ok(sapper);
   assert.deepEqual(sapper.unlock, { stat: 'lore', n: LORE_SAPPER, text: 'Discover 8 entries in the Lore of Ruin' });
   const c = emptyChronicle();
-  for (const e of LORE.slice(0, 7)) c.lore[e.id] = 1;
+  const live = run('lore-5a').loreLiveList();
+  for (const e of live.slice(0, 7)) c.lore[e.id] = 1;
   assert.equal(unlocked(sapper, c), false);
-  c.lore[LORE[7].id] = 2;
+  c.lore[live[7].id] = 2;
   assert.equal(unlocked(sapper, c), true);
   const g = run('lore-5', c);
   assert.equal(g.loreTitle(), '');
-  for (const e of LORE.slice(8, LORE_TITLE)) g.discover(e.id);
+  for (const e of live.slice(8, LORE_TITLE)) assert.ok(g.discover(e.id), e.id);
   assert.equal(g.loreCount(), LORE_TITLE);
   assert.equal(g.loreTitle(), 'Student of Ruin');
 });
@@ -111,6 +114,76 @@ test('identical log lines in a row merge with a count', () => {
   assert.equal(out.length, 2);
   assert.equal(out[0].n, 3);
   assert.equal(out[0].turn, 9);
+});
+
+// The fourteen entries whose systems are not built yet (roadmap group 2).
+const STILL_TO_COME = ['echo', 'ignition', 'conduction', 'slammed', 'collided', 'dropped', 'hooked', 'spill', 'smoke', 'ink-burnt', 'flash', 'lance', 'tide', 'parley'];
+
+test('still to come: exactly the entries nothing can discover yet, each with the words to keep out of player text', () => {
+  const g = run('later-1');
+  assert.deepEqual(g.loreLaterList().map((e) => e.id).sort(), STILL_TO_COME.slice().sort());
+  for (const e of g.loreLaterList()) assert.ok(Array.isArray(e.later) && e.later.length && e.later.every((w) => typeof w === 'string' && w === w.toLowerCase()), e.id);
+  // Every live entry has a discover() call somewhere in the source, and no entry
+  // still to come has one (else it is not "still to come").
+  const files = [];
+  const walk = (dir) => { for (const f of readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })) { if (f.isDirectory()) walk(`${dir}${f.name}/`); else if (f.name.endsWith('.js')) files.push(readFileSync(new URL(`${dir}${f.name}`, import.meta.url), 'utf8')); } };
+  walk('../src/');
+  const src = files.join('\n');
+  const called = new Set([...src.matchAll(/discover\??\.?\(\s*['"]([a-z_-]+)['"]/g)].map((m) => m[1]));
+  for (const [, id] of src.matchAll(/CALLOUT_LORE = \{[^}]*?'([a-z-]+)'/g)) called.add(id); // the AMBUSH callout
+  if (/why === 'jump' \? 'fell' : 'unweave'/.test(src)) { called.add('fell'); called.add('unweave'); }
+  for (const e of g.loreLiveList()) assert.ok(called.has(e.id), `${e.id} is live but nothing discovers it`);
+  for (const id of STILL_TO_COME) assert.ok(!called.has(id), `${id} is discovered somewhere: register it live`);
+});
+
+test('still to come: never found, never counted, and the milestones are reachable without them', () => {
+  const g = run('later-2');
+  for (const id of STILL_TO_COME) assert.equal(g.discover(id), false, id);
+  assert.equal(g.loreCount(), 0);
+  const live = g.loreLiveList().length;
+  assert.equal(live, 21);
+  assert.ok(LORE_SAPPER <= live && LORE_TITLE <= live, `${LORE_SAPPER} and ${LORE_TITLE} need at most ${live}`);
+  // Even with no packs at all, the base list alone reaches the title.
+  const bare = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES }, []);
+  assert.ok(LORE.filter(loreLive).length >= LORE_TITLE, 'the base list alone holds enough live entries');
+  assert.ok(new Game(bare).newRun('bare', 'wanderer').loreLiveList().length >= LORE_TITLE);
+});
+
+test('still to come: a system flips its entry live by registering the id', () => {
+  const pack = { name: 'spill-pack', setup(api) { api.addLore({ id: 'spill' }); api.addLore({ id: 'flash', name: 'Flash', text: 'New words.', hint: 'Try it.' }); } };
+  const r = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES }, [pack]);
+  const g = run('later-3', undefined, r);
+  const spill = g.loreEntry('spill');
+  assert.equal(spill.later, undefined, 'live now');
+  assert.equal(spill.name, 'Spilt oil', 'keeps its base name and text');
+  assert.equal(spill.text, LORE.find((e) => e.id === 'spill').text);
+  assert.equal(g.loreEntry('flash').text, 'New words.');
+  assert.equal(g.loreLiveList().length, 23);
+  assert.equal(g.discover('spill'), true);
+  assert.equal(g.loreLaterList().length, STILL_TO_COME.length - 2);
+});
+
+test('still to come: live entries never point at them, in their text or their hint', () => {
+  const g = run('later-4');
+  const words = g.loreLaterList().flatMap((e) => e.later);
+  const re = new RegExp(`\\b(${words.join('|')})\\b`, 'i');
+  for (const e of g.loreLiveList()) assert.ok(!re.test(`${e.text} ${e.hint}`), `${e.id}: ${e.text} / ${e.hint}`);
+  // Nor does the What's new card.
+  for (const b of whatsNewLines()) assert.ok(!re.test(`${b.title} ${b.text}`), `What's new ${b.id}: ${b.text}`);
+});
+
+test('the Lore tab: found of live entries, ??? only for live ones, and a labelled still-to-come list', () => {
+  class Fake { constructor(g) { this.game = g; } }
+  installLoreUi(Fake);
+  const g = run('later-5');
+  g.discover('grudge');
+  const ui = new Fake(g);
+  const html = ui.loreHtml();
+  assert.ok(html.includes('1 of 21 found'), 'counted against live entries only');
+  assert.equal((html.match(/<span>\?\?\?<\/span>/g) || []).length, 20, 'twenty live entries left to find');
+  assert.ok(html.includes('Still to come') && html.includes('not counted against you'));
+  for (const e of g.loreLaterList()) assert.ok(html.includes(`<li>${e.name.replace(/’/g, '’')}</li>`), e.id);
+  assert.ok(!/Spilt oil<\/b>/.test(html), 'no entry still to come shows its text');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

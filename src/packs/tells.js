@@ -3,6 +3,7 @@
 // src/data/tells.js and src/data/lore.js.
 import { TELLS, MONSTER_TELLS, DRAKE_RANGED_KEEP } from '../data/tells.js';
 import { MONSTERS } from '../data/monsters.js';
+import { addLoreFilter } from '../lore.js';
 
 // The base monsters that get tells here. Others named in MONSTER_TELLS (the
 // lamp-deaf ogre, if a pack adds it) pick theirs up by id in tellsOf(), so this
@@ -44,7 +45,7 @@ export default {
     api.on('leaveLevel', (g) => g.tellsLeave());
     // The Lore of Ruin. Packs and mods add entries with api.addLore({ id, name, text, hint })
     // (buildRegistry's api has it; this fallback is for an api built elsewhere).
-    api.addLore ||= (entry) => api.filter('lore', (g, list) => [...list.filter((e) => e.id !== entry.id), entry]);
+    api.addLore ||= (entry) => api.filter('lore', addLoreFilter(entry));
     // The Sapper's perk: kept off the level-up list (max 0), granted by the calling.
     api.addPerk({
       id: 'kindler', name: 'Kindler', desc: 'Fires you start burn two turns longer.', max: 0, calling: true,

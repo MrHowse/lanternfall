@@ -4,7 +4,8 @@
 // Run with: node tools/test-chronicle.mjs
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
-import { emptyChronicle, advanceChronicle, registerChronicleReducer, normaliseChronicle, LINE_MAX, GUTTERS_MAX } from '../src/chronicle.js';
+import { emptyChronicle, advanceChronicle, registerChronicleReducer, normaliseChronicle, LINE_MAX, GUTTERS_MAX, readChronicleText, CHRONICLE_KEY, CHRONICLE_BACKUP_KEY, backupChronicleText, chronicleBackupKey, CHRONICLE_BACKUPS_MAX, unreadableNote, descentRates, DESCENTS_LAST } from '../src/chronicle.js';
+import { installChronicleUi } from '../src/ui-chronicle.js';
 import { MEMORIES, memoryFor, memoriesFor, aName, theName, FALL_WINDOW } from '../src/data/memories.js';
 import { TEND_OIL, GUTTER_MIN_OIL } from '../src/flame.js';
 import { T } from '../src/tiles.js';
@@ -475,6 +476,111 @@ test('gutters: taking the oil does not relight a lantern you shuttered', () => {
   g.choose(g.s.pendingChoice.options.findIndex((o) => o.id === 'oil'));
   assert.ok(g.player.oil > 100);
   assert.equal(g.player.lanternOn, false);
+});
+
+test('chronicle: unreadable text is reported, not silently wiped', () => {
+  assert.deepEqual(readChronicleText(null), { chron: emptyChronicle(), unreadable: false }, 'nothing stored yet');
+  assert.equal(readChronicleText('').unreadable, false);
+  assert.equal(readChronicleText('null').unreadable, false);
+  for (const bad of ['{"v":1,"night":4,', 'not json', '42', '"text"', '[1,2]']) {
+    const r = readChronicleText(bad);
+    assert.equal(r.unreadable, true, bad);
+    assert.deepEqual(r.chron, emptyChronicle(), bad);
+  }
+  const good = readChronicleText(JSON.stringify({ ...emptyChronicle(), night: 9 }));
+  assert.equal(good.unreadable, false);
+  assert.equal(good.chron.night, 9);
+});
+
+test('chronicle UI: a corrupt store is copied to the backup key before anything overwrites it', () => {
+  const mem = new Map();
+  const old = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  try {
+    class Fake { constructor() { this.meta = {}; } }
+    installChronicleUi(Fake);
+    const broken = '{"v":1,"night":40,"totals":{"wins":3'; // cut off mid-write
+    mem.set(CHRONICLE_KEY, broken);
+    const ui = new Fake();
+    assert.equal(ui.chronicle().night, 0, 'starts afresh');
+    assert.deepEqual(ui.chronUnreadable, { key: CHRONICLE_BACKUP_KEY }, 'the title screen is told where the copy is');
+    assert.equal(mem.get(CHRONICLE_BACKUP_KEY), broken, 'the damaged text is kept');
+    ui.storeChronicle();
+    assert.equal(mem.get(CHRONICLE_BACKUP_KEY), broken, 'saving the fresh one leaves the backup alone');
+    // Reloading before the fresh one is saved: the same text, the same key, no second copy.
+    mem.set(CHRONICLE_KEY, broken);
+    const ui1 = new Fake();
+    ui1.chronicle();
+    assert.deepEqual(ui1.chronUnreadable, { key: CHRONICLE_BACKUP_KEY });
+    assert.ok(!mem.has(chronicleBackupKey(2)), 'no duplicate copy');
+    // A second, different break later is kept too, under its own key, and the first stays.
+    mem.set(CHRONICLE_KEY, 'junk');
+    const ui2 = new Fake();
+    ui2.chronicle();
+    assert.deepEqual(ui2.chronUnreadable, { key: chronicleBackupKey(2) }, 'the note names the new copy');
+    assert.equal(mem.get(CHRONICLE_BACKUP_KEY), broken, 'the first backup is untouched');
+    assert.equal(mem.get(chronicleBackupKey(2)), 'junk', 'the second break is kept');
+    // A healthy store says nothing.
+    mem.set(CHRONICLE_KEY, JSON.stringify({ ...emptyChronicle(), night: 5 }));
+    const ui3 = new Fake();
+    assert.equal(ui3.chronicle().night, 5);
+    assert.ok(!ui3.chronUnreadable);
+  } finally { globalThis.localStorage = old; }
+});
+
+test('chronicle: a backup that cannot be made is not promised', () => {
+  // Storage that refuses writes (a full quota throws in real browsers).
+  const full = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } };
+  assert.equal(backupChronicleText(full, 'junk'), null);
+  // Every slot already holds a different copy.
+  const mem = new Map(Array.from({ length: CHRONICLE_BACKUPS_MAX }, (_, i) => [chronicleBackupKey(i + 1), `old ${i}`]));
+  const store = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, v) };
+  assert.equal(backupChronicleText(store, 'new junk'), null, 'no slot is overwritten');
+  assert.equal(mem.get(CHRONICLE_BACKUP_KEY), 'old 0');
+  // The note matches: a kept copy is named; a lost one is not claimed.
+  const kept = unreadableNote(CHRONICLE_BACKUP_KEY);
+  assert.equal(kept.key, CHRONICLE_BACKUP_KEY);
+  assert.match(kept.tail, /kept/);
+  const lost = unreadableNote(null);
+  assert.equal(lost.key, CHRONICLE_KEY, 'it points at the damaged text itself');
+  assert.doesNotMatch(`${lost.head} ${lost.tail} ${lost.end}`, /is kept/);
+  // And through the UI: the title-screen state says there is no copy.
+  const old = globalThis.localStorage;
+  const m2 = new Map([[CHRONICLE_KEY, 'not json']]);
+  globalThis.localStorage = { getItem: (k) => (m2.has(k) ? m2.get(k) : null), setItem: () => { throw new Error('QuotaExceededError'); } };
+  try {
+    class Fake { constructor() { this.meta = {}; } }
+    installChronicleUi(Fake);
+    const ui = new Fake();
+    ui.chronicle();
+    assert.deepEqual(ui.chronUnreadable, { key: null });
+  } finally { globalThis.localStorage = old; }
+});
+
+test('your descents: wins of runs by calling, last 20 against all time, and the warning above 12%', () => {
+  assert.equal(DESCENTS_LAST, 20);
+  const rec = (calling, won) => ({ calling, won, deepest: won ? 15 : 3 });
+  // Newest first: 20 recent (3 wins, all sellsword), then 30 older wanderer runs with 1 win.
+  const recs = [...Array.from({ length: 20 }, (_, i) => rec('sellsword', i < 3)), ...Array.from({ length: 30 }, (_, i) => rec('wanderer', i === 0))];
+  const r = descentRates(recs, { runs: 50, wins: 4 });
+  assert.deepEqual(r.last, { runs: 20, wins: 3 });
+  assert.deepEqual(r.all, { runs: 50, wins: 4 });
+  assert.equal(r.keptAll, true);
+  assert.deepEqual(r.callings.map((c) => [c.id, c.last.runs, c.last.wins, c.all.runs, c.all.wins]), [['sellsword', 20, 3, 20, 3], ['wanderer', 0, 0, 30, 1]]);
+  assert.equal(r.warn, true, '3 of 20 is 15%, above 12%');
+  // Exactly 12% is not above it, and fewer than 20 runs never warn.
+  assert.equal(descentRates(Array.from({ length: 25 }, (_, i) => rec('shade', i < 3)), {}, 25).warn, false, '3 of 25 is exactly 12%');
+  assert.equal(descentRates(Array.from({ length: 19 }, (_, i) => rec('shade', i < 9)), {}).warn, false, '19 runs are too few');
+  assert.equal(descentRates(Array.from({ length: 20 }, (_, i) => rec('shade', i < 2)), {}).warn, false, '2 of 20 is in the band');
+});
+
+test('your descents: the lifetime totals count runs the Chronicle no longer keeps; old records use kit', () => {
+  const r = descentRates([{ kit: 'veteran', won: true }, { calling: 'shade', won: false }, null], { runs: 240, wins: 19 });
+  assert.deepEqual(r.all, { runs: 240, wins: 19 });
+  assert.equal(r.keptAll, false, 'by calling only counts the kept records');
+  assert.deepEqual(r.callings.map((c) => c.id).sort(), ['shade', 'veteran']);
+  assert.equal(r.warn, false, 'two runs are too few to warn about');
+  assert.deepEqual(descentRates(), { last: { runs: 0, wins: 0 }, all: { runs: 0, wins: 0 }, callings: [], keptAll: true, warn: false });
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

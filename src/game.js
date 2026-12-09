@@ -21,7 +21,7 @@ import PACKS from './packs/index.js';
 import { districtMethods } from './districts.js';
 import { photicMethods } from './photic.js';
 import { tellMethods } from './tells.js';
-import { loreMethods } from './lore.js';
+import { loreMethods, addLoreFilter } from './lore.js';
 
 export const MAX_DEPTH = 15;
 // 2: characters (attributes, ancestry, calling). 3: the town, kept levels, spendable gold.
@@ -169,7 +169,13 @@ export class Game {
         for (const m of list || []) if (m.stolen && !m.stolenGold && this.mdef(m).steal?.gold) { m.stolenGold = m.stolen; delete m.stolen; }
       }
       if (save.depth === 0 && save.level) this.fitShops(save.level);
-      this.afterMove();
+      // Loading must be a no-op: work out what you can see, but notice nothing
+      // new (no "You see...", no traps spotted, no lastSeen touched). Which
+      // monsters were already in view comes from the save, so the next turn
+      // announces exactly what it would have without the save and load.
+      this.seenMonsters = new Set(Array.isArray(save.seen) ? save.seen : []);
+      delete save.seen;
+      this.afterMove({ quiet: true });
     }
   }
 
@@ -297,7 +303,8 @@ export class Game {
   emit(event, ...args) { for (const fn of this.reg.hooks[event] || []) fn(this, ...args); }
 
   // The current level is packed small for saving; levels you are not on already are.
-  toJSON() { this.s.rngS = this.rng.s; return { ...this.s, level: packLevel(this.s.level) }; }
+  // seen: the monsters in view at the last afterMove, so a loaded game does not greet them again.
+  toJSON() { this.s.rngS = this.rng.s; return { ...this.s, seen: [...(this.seenMonsters || [])], level: packLevel(this.s.level) }; }
 
   makeItem(type, extra = {}) {
     const it = { id: this.s.nextId++, type, qty: 1, ench: 0, ...extra };
@@ -620,7 +627,9 @@ export class Game {
   }
 
   // ---------- vision ----------
-  afterMove() {
+  // opts.quiet (used when a save is loaded): only the sight maps; nothing is noticed.
+  afterMove(opts) {
+    const quiet = !!opts?.quiet;
     this.s.monsters = this.s.monsters.filter((m) => m.hp > 0);
     const lv = this.level, p = this.player;
     const n = lv.w * lv.h;
@@ -637,6 +646,7 @@ export class Game {
       if ((x - px) * (x - px) + (y - py) * (y - py) <= reach2 || lv.lit[i]) { vis[i] = 1; lv.seen[i] = 1; }
     });
     this.lanternSight(); // the pool of light round a set-down lantern
+    if (quiet) { this.playerMap = this.playerDistances(lv, p.x, p.y, this.passable()); return; }
     for (const it of this.s.items) if (this.vis[idx(lv, it.x, it.y)]) it.seen = true;
     this.spotTraps();
     this.noticeRooms();
@@ -854,7 +864,7 @@ export class Game {
     const rng = this.rng;
     if (def.disguised) this.revealMimic(def);
     const sleeping = def !== this.player && def.asleep;
-    this.fx.push({ t: 'bump', id: att.id, dx: Math.sign(def.x - att.x), dy: Math.sign(def.y - att.y) });
+    this.fx.push({ t: 'bump', id: att.id, x: att.x, y: att.y, dx: Math.sign(def.x - att.x), dy: Math.sign(def.y - att.y) });
     if (!rng.chance(this.hitChance(att, def))) {
       this.fx.push({ t: 'miss', x: def.x, y: def.y });
       if (att === this.player) this.msg(`You miss ${this.name(def)}.`, 'dim');
@@ -1970,7 +1980,8 @@ export function buildRegistry(base, mods = []) {
     addGenerator: (id, fn) => { reg.generators[id] = fn; },
     addLandmark: (def) => upsert(reg.landmarks ||= [], def), // w3-landmarks: a hand-drawn set piece (src/data/landmarks.js)
     // A Lore of Ruin entry { id, name, text, hint } (src/lore.js), for any pack or mod.
-    addLore: (entry) => { (reg.filters.lore ||= []).push((g, list) => [...list.filter((e) => e.id !== entry.id), entry]); },
+    // Registering an id the base list has (one "still to come") makes it live: see addLoreFilter.
+    addLore: (entry) => { (reg.filters.lore ||= []).push(addLoreFilter(entry)); },
     T, TILE,
   };
   for (const pack of PACKS) {

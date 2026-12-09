@@ -990,7 +990,14 @@ no turn. The numbers live at the top of
 
 The Chronicle is everything Lanternfall remembers between descents. It is one
 plain JSON object, kept in the browser under `lanternfall.chronicle.v1`. Each
-finished descent is a **night**.
+finished descent is a **night**. If that text cannot be read (not JSON, or not an
+object), `readChronicleText` in `src/chronicle.js` says so, the game copies it to
+`lanternfall.chronicle.v1.unreadable`, starts a fresh Chronicle and says so on the
+title screen. A later break never overwrites an older copy: it goes under
+`lanternfall.chronicle.v1.unreadable.2`, `.3` and so on, up to nine
+(`backupChronicleText`, `CHRONICLE_BACKUPS_MAX`). If no copy can be kept (storage
+full), the title screen says that instead of promising one. To mend it, fix the
+JSON in the backup and put it back under the main key.
 
 ```js
 {
@@ -1167,6 +1174,12 @@ and `EVENT_SOUNDS` when it emits an event. A noise (`game.noise`) is silent unle
 `kind` is in `NOISE_SOUNDS`: that is how an exploding barrel booms and the Drowned Belfry
 rings without new effect types. Map each thing in only one table, or it plays twice.
 
+No effect is silent. `node tools/test-sounds.mjs` reads every `fx.push({ t: '...' })`
+in `src/` and `mods/` and fails on a type that is neither in `FX_SOUNDS` nor on the
+`SILENT_FX` list (empty in the game itself; put a type there only if silence is the
+point). Effects in `EVERYWHERE_FX` (a unique arriving, a boss's phase, Old Tollan's
+bell, a relic, the dawn, a Lore find) are announcements: heard at any distance, unpanned.
+
 ### Recipe fields
 
 Every recipe has a `type`, a `dur` (seconds, at most 3) and a `gain` (peak loudness, at most
@@ -1180,7 +1193,9 @@ Every recipe has a `type`, a `dur` (seconds, at most 3) and a `gain` (peak loudn
 | `pluck` | plucked string notes | `freq` or `freqs`, `step`, `bright` (how bright the attack is, Hz) |
 
 All types also take `attack` (fade-in seconds), `delay` (seconds), `rev` (0-1, how much
-goes into the shared echo) and `pan` (-1 left to 1 right). `also: [recipe, ...]` stacks
+goes into the shared echo), `pan` (-1 left to 1 right) and `vary` (up to 0.5: each play
+shifts the pitch by up to that fraction either way and plays a touch softer; the game uses
+it for sounds heard every turn, such as `bump` and `proj`). `also: [recipe, ...]` stacks
 more recipes on top: the game's door is a bandpassed noise knock *also* a short low sine.
 
 Sounds that happen somewhere on the map are panned left or right by where they happened and
@@ -1381,6 +1396,24 @@ their text and the night you learnt them; the rest are `???`, with a nudge from
 your latest find. Eight entries unlock the **Sapper** calling; sixteen earn the
 title *Student of Ruin*. The count is the `lore` total for unlocks:
 `unlock: { stat: 'lore', n: 8, text: '...' }`.
+
+**Still to come.** An entry with `later: [words]` belongs to a system that is not
+built yet (fourteen of the base list today: echoes, ignition, conduction,
+slammed, collided, dropped, hooked, spilt oil, smoke, inkburn, flash, lance, the
+tide and parley). The tab lists them by name under *Still to come*, they never
+count towards the total or a milestone, and `discover()` refuses them. `later`
+holds the words player text must not use until then: `tools/test-hints.mjs` and
+`tools/test-lore.mjs` build their banned-word lists from it. When the system
+arrives, its pack makes the entry live by registering its id:
+
+```js
+api.addLore({ id: 'spill' });  // live, with its base name, text and hint
+api.addLore({ id: 'flash', text: 'New words.' });  // live, with new text
+```
+
+`api.addLore` lays an entry over one with the same id and drops a `later` you do
+not repeat. `game.loreLiveList()` and `game.loreLaterList()` split the list;
+`loreLive(entry)` in `src/data/lore.js` tests one entry.
 
 An entry is `{ id, name, text, hint }`: `text` is one sentence, `hint` points at
 another entry. The base list is `LORE` in `src/data/lore.js`. Any code finds one

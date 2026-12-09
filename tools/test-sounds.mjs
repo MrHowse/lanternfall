@@ -3,7 +3,8 @@
 // that src/audio.js and src/atmos.js load in Node without a browser.
 // Run with: node tools/test-sounds.mjs
 import assert from 'node:assert/strict';
-import { SOUNDS, FX_SOUNDS, EVENT_SOUNDS, VARIANT_SOUNDS, NOISE_SOUNDS, SOUND_TYPES, WAVES, NOISE_COLOURS, FILTERS, LIMITS } from '../src/data/sounds.js';
+import { SOUNDS, FX_SOUNDS, EVENT_SOUNDS, VARIANT_SOUNDS, NOISE_SOUNDS, SOUND_TYPES, WAVES, NOISE_COLOURS, FILTERS, LIMITS, SILENT_FX, EVERYWHERE_FX } from '../src/data/sounds.js';
+import { readFileSync, readdirSync } from 'node:fs';
 
 let failed = 0, passed = 0;
 async function test(name, fn) {
@@ -19,7 +20,7 @@ function* recipes() {
     for (const [i, x] of (r.also || []).entries()) yield* walk(x, `${path}.also[${i}]`); }
   for (const [k, r] of Object.entries(SOUNDS)) yield* walk(r, k);
 }
-const NUMERIC = ['freq', 'to', 'dur', 'gain', 'attack', 'delay', 'rev', 'pan', 'q', 'step', 'bright', 'lp', 'wobble', 'depth', 'stutter'];
+const NUMERIC = ['freq', 'to', 'dur', 'gain', 'attack', 'delay', 'rev', 'pan', 'q', 'step', 'bright', 'lp', 'wobble', 'depth', 'stutter', 'vary'];
 
 await test('every fx and event sound names a recipe', () => {
   for (const [fx, key] of Object.entries(FX_SOUNDS)) assert.ok(SOUNDS[key], `FX_SOUNDS.${fx} -> ${key} is not in SOUNDS`);
@@ -49,6 +50,7 @@ await test('every recipe has a valid type and numbers in range', () => {
     if ('attack' in r) assert.ok(r.attack >= 0 && r.attack < r.dur, `${path}: attack must be shorter than dur`);
     if ('rev' in r) assert.ok(r.rev >= 0 && r.rev <= 1, `${path}: rev`);
     if ('pan' in r) assert.ok(r.pan >= -1 && r.pan <= 1, `${path}: pan`);
+    if ('vary' in r) assert.ok(r.vary > 0 && r.vary <= 0.5, `${path}: vary`);
     const freqs = [r.freq, r.to, r.lp, r.bright, ...(r.freqs || [])].filter((f) => f !== undefined);
     for (const f of freqs) assert.ok(typeof f === 'number' && f >= LIMITS.freqMin && f <= LIMITS.freqMax, `${path}: frequency ${f}`);
     if (r.type === 'tone') { assert.ok(WAVES.includes(r.wave), `${path}: wave ${r.wave}`); assert.ok(r.freq, `${path}: tone needs freq`); }
@@ -192,6 +194,97 @@ await test('Reduce motion survives a change to the system setting', async () => 
     u.meta.reduceMotion = false; u.applyMotion();
     assert.equal(u.r.reduced, false);
   } finally { Object.assign(globalThis, saved); }
+});
+
+// Every fx type the source pushes, read from the code itself: game.fx.push({ t: '...' }).
+function pushedFxTypes() {
+  const types = new Map();
+  const walk = (dir) => {
+    for (const f of readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })) {
+      if (f.isDirectory()) { walk(`${dir}${f.name}/`); continue; }
+      if (!/\.m?js$/.test(f.name)) continue;
+      const src = readFileSync(new URL(`${dir}${f.name}`, import.meta.url), 'utf8');
+      for (const m of src.matchAll(/fx\.push\(\s*\{\s*t:\s*['"]([A-Za-z_-]+)['"]/g)) if (!types.has(m[1])) types.set(m[1], `${dir}${f.name}`);
+    }
+  };
+  walk('../src/'); walk('../mods/');
+  return types;
+}
+
+await test('no effect is silent: every fx the source pushes has a sound, or is on the (empty) silent list', () => {
+  const types = pushedFxTypes();
+  assert.ok(types.size >= 40, `found ${types.size} fx types: the scan is reading the source`);
+  for (const t of ['dmg', 'bump', 'proj', 'mirror', 'rally', 'lore', 'unique', 'phase', 'toll', 'relic', 'dawn']) assert.ok(types.has(t), `the scan finds ${t}`);
+  assert.ok(Array.isArray(SILENT_FX));
+  assert.deepEqual(SILENT_FX, [], 'nothing is meant to be silent today');
+  const missing = [...types].filter(([t]) => !FX_SOUNDS[t] && !SILENT_FX.includes(t)).map(([t, f]) => `${t} (${f})`);
+  assert.deepEqual(missing, [], `fx with no sound: ${missing.join(', ')}`);
+  for (const t of SILENT_FX) assert.ok(!FX_SOUNDS[t], `${t} is both silent and mapped`);
+  for (const t of EVERYWHERE_FX) assert.ok(FX_SOUNDS[t], `${t} is heard everywhere, so it needs a sound`);
+});
+
+await test('the frequent sounds stay small: bump and proj are short, quiet and vary', () => {
+  for (const k of ['bump', 'proj']) {
+    const r = SOUNDS[k];
+    assert.ok(!r.also, `${k}: one layer`);
+    assert.ok(r.dur <= 0.12, `${k}: ${r.dur}s is too long for something heard every turn`);
+    assert.ok(r.gain <= 0.04, `${k}: gain ${r.gain} is too loud for something heard every turn`);
+    assert.ok(r.vary >= 0.08, `${k}: needs a little variation`);
+    assert.ok(!r.rev, `${k}: no reverb tail`);
+  }
+  // Quieter than the blow it sits under.
+  assert.ok(SOUNDS.bump.gain < SOUNDS.hit.gain / 2);
+});
+
+await test('legend sounds play through forward(), not hard-coded tones in ui.js', async () => {
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(!/sfx\.tone\(/.test(ui), 'src/ui.js calls no sfx.tone() any more');
+  const { Audio } = await import('../src/audio.js');
+  const a = new Audio(false);
+  const played = [];
+  a.play = (k, o) => played.push([k, o]);
+  a._on = true;
+  const g = { s: { depth: 3 }, player: { x: 0, y: 0, oil: 500, dial: 2, lanternOn: true, gold: 0 }, reg: { hooks: {} }, level: { w: 1, h: 1, tiles: [0] },
+    fx: [{ t: 'unique', x: 60, y: 40 }, { t: 'phase', x: 2, y: 0 }, { t: 'toll', x: 1, y: 1 }, { t: 'relic', x: 0, y: 0 }, { t: 'dawn', x: 0, y: 0 }, { t: 'lore', id: 'grudge' },
+      { t: 'bump', id: 0, x: 0, y: 0, dx: 1, dy: 0 }, { t: 'proj', from: [0, 0], to: [3, 0] }, { t: 'mirror', x: 2, y: 0 }, { t: 'rally', x: 4, y: 0 }] };
+  a.forward(g);
+  const keys = played.map(([k]) => k);
+  for (const k of ['unique', 'phase', 'toll', 'relic', 'dawn', 'lore', 'bump', 'proj', 'mirror', 'rally']) assert.ok(keys.includes(k), `${k} plays`);
+  assert.deepEqual(played.find(([k]) => k === 'unique')[1].pan, undefined, 'a unique far off is still heard, unpanned');
+  // At most three of one sound per action, however many blows land.
+  played.length = 0;
+  g.fx = Array.from({ length: 9 }, () => ({ t: 'bump', id: 0, x: 0, y: 0, dx: 1, dy: 0 }));
+  a.forward(g);
+  assert.equal(played.filter(([k]) => k === 'bump').length, 3);
+});
+
+await test('a blow is heard where it lands: the engine places its bump, and a far one is silent', async () => {
+  const { Game } = await import('../src/game.js');
+  const { makeRegistry } = await import('./sim.mjs');
+  const { Audio } = await import('../src/audio.js');
+  const g = new Game(makeRegistry()).newRun('bump-place', 'wanderer');
+  const m = g.s.monsters.find((x) => x.hp > 0);
+  assert.ok(m, 'the first level has a monster');
+  const victim = g.s.monsters.find((x) => x !== m && x.hp > 0) || g.player;
+  g.fx = [];
+  g.attack(m, victim);
+  const bump = g.fx.find((e) => e.t === 'bump');
+  assert.ok(bump, 'attack() pushes a bump');
+  assert.equal(bump.x, m.x, 'the bump carries the attacker\'s x');
+  assert.equal(bump.y, m.y, 'the bump carries the attacker\'s y');
+  const a = new Audio(false);
+  a._on = true;
+  // Far: move the attacker's recorded spot well out of earshot of the player.
+  const far = { ...bump, x: g.player.x + 60, y: g.player.y };
+  assert.equal(a.place(far, g), null, 'a blow 60 tiles off is out of earshot');
+  const near = { ...bump, x: g.player.x + 6, y: g.player.y };
+  const pl = a.place(near, g);
+  assert.ok(pl && pl.gain < 1 && pl.pan > 0, 'a blow 6 tiles east is softer and panned right');
+  const played = [];
+  a.play = (k, o) => played.push([k, o]);
+  g.fx = [far, { t: 'dmg', x: far.x, y: far.y }];
+  a.forward(g);
+  assert.ok(!played.some(([k]) => k === 'bump'), 'forward() plays no scuff for a far blow');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -16,6 +16,7 @@ Object.assign(KEYMAP, { ';': 'chronicle' }); // w1-chronicle
 Object.assign(KEYMAP, { q: 'knock' }); // w2-umbral
 import { installDistrictsUi } from './ui-districts.js';
 import { installChronicleUi } from './ui-chronicle.js';
+import { unreadableNote, descentRates, DESCENTS_LAST } from './chronicle.js';
 import { installUmbralUi } from './ui-umbral.js';
 import { installLoreUi, mergeLog } from './ui-lore.js';
 import { installWaterglassUi } from './ui-waterglass.js';
@@ -738,7 +739,16 @@ export class UI {
     const at = live ? this.game.s : save;
     const start = (seed, build) => (hasSave && at ? this.confirmAbandon(() => this.newRun(seed, build), at.depth, at.player?.level) : this.newRun(seed, build));
     const who = (r) => { const kin = this.buildLabel({ ancestry: r.ancestry, calling: r.calling || r.kit }); return `${esc(r.name || '-')}${kin ? `<small>${esc(kin)}</small>` : ''}`; };
-    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}</td><td class="n"${r.deepestName ? ` title="${esc(r.deepestName)}"` : ''}>${r.deepest}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td>${esc(r.seed ?? '')}</td></tr>`).join('');
+    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}</td><td class="depth">${r.deepestName ? `${esc(r.deepestName)}<small>depth ${r.deepest}</small>` : esc(r.deepest ?? '')}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td>${esc(r.seed ?? '')}</td></tr>`).join('');
+    const rates = descentRates(runs, this.chronicle().totals);
+    const frac = (o) => (o.runs ? `${o.wins} of ${o.runs} <small>${Math.round((100 * o.wins) / o.runs)}%</small>` : '<small>-</small>');
+    const callName = (id) => this.reg.calling?.[id]?.name || id;
+    const descents = rates.all.runs ? `<h3 style="margin-top:14px;color:var(--dim)">Your descents</h3>
+      <div class="scroll"><table class="runs rates"><thead><tr><th>Calling</th><th>Last ${DESCENTS_LAST}</th><th>All time</th></tr></thead><tbody>
+      ${rates.callings.map((c) => `<tr><td>${esc(callName(c.id))}</td><td class="n">${frac(c.last)}</td><td class="n">${frac(c.all)}</td></tr>`).join('')}
+      <tr class="sum"><td>Every calling</td><td class="n">${frac(rates.last)}</td><td class="n">${frac(rates.all)}</td></tr></tbody></table></div>
+      ${rates.keptAll ? '' : `<p class="k" style="color:var(--dim);font-size:13px">By calling, “all time” counts the last ${runs.length} descents the Chronicle keeps.</p>`}
+      ${rates.warn ? `<p class="unlock rates-warn">Your last ${DESCENTS_LAST} nights went well: ${rates.last.wins} won. The city is meant to let about one delver in ten through. It is tuned on a practice delver who forgets everything between nights, so what you carry from one night to the next may be worth more than it thinks. Twenty nights prove very little: this is a note, not a verdict.</p>` : ''}` : '';
     const last = this.meta.build ? this.lastBuild() : null;
     const create = (seed, label) => this.showCreate({ seed, label, begin: (b) => start(seed, b) });
     this.openModal(`
@@ -746,6 +756,7 @@ export class UI {
       <div class="title-art">${art}</div>
       <p>The city above sank into the earth long ago, and took its light with it. Only ${TOWN_NAME}, at the top of the Undercroft, still keeps its lamps burning. Fifteen depths down, the Hollow Warden guards the Dawnstone. Your lantern has oil for now.</p>
       ${this.oldSave ? '<p class="unlock">Your last descent was saved by an older version of Lanternfall and can’t be continued. Start a new one: some of the city now exists only in the dark, the monsters have opinions about your light, Bellwater has flooded, and the old city lamps are waiting for oil.</p>' : ''}
+      ${this.chronUnreadable ? ((n) => `<p class="unlock">${n.head} ${n.tail} <code>${n.key}</code>, ${n.end}</p>`)(unreadableNote(this.chronUnreadable.key)) : ''}
       ${this.loadFailed ? '<p class="unlock">Your last descent could not be loaded. Something in the save was broken beyond mending. Start a new one.</p>' : ''}
       <div class="btns">
         ${hasSave ? '<button class="btn main" id="t-cont">Continue descent</button>' : ''}
@@ -759,7 +770,7 @@ export class UI {
       <div class="field"><label for="t-seed">Seed</label><input id="t-seed" maxlength="40" placeholder="random" autocomplete="off"><button class="btn" id="t-seedgo">Start with this seed</button></div>
       ${runs.length ? `<h3 style="margin-top:18px;color:var(--dim)">Past descents</h3>
       <p class="k" style="color:var(--dim)">${runs.length} played · ${wins} won${best ? ` · best score ${best.score} (depth ${best.deepest})` : ''}</p>
-      <div class="scroll"><table class="runs"><thead><tr><th>Character</th><th>Result</th><th>Depth</th><th>Level</th><th>Score</th><th>Seed</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
+      <div class="scroll"><table class="runs"><thead><tr><th>Character</th><th>Result</th><th>Depth</th><th>Level</th><th>Score</th><th>Seed</th></tr></thead><tbody>${rows}</tbody></table></div>${descents}` : ''}
       ${this.reg.modNames.length ? `<p style="color:var(--dim);font-size:14px;margin-top:12px">Mods loaded: ${esc(this.reg.modNames.join(', '))}</p>` : ''}
       ${storageWorks ? '' : '<p style="color:var(--dim);font-size:14px;margin-top:12px">This page can’t save here, so your descent lasts until you close or reload it.</p>'}`,
     (e) => {
@@ -1372,22 +1383,10 @@ export class UI {
     if (g.s.over && $('o-new') && !$('sheet').querySelector('.legends')) this.addLegendsTable();
   }
 
-  // Called at the start of every after(): sounds for legend effects, and the
-  // lifetime record once a run ends.
+  // Called at the start of every after(): the lifetime record once a run ends.
+  // (Legend effects sound through the tables in src/data/sounds.js now.)
   legendHook() {
-    const g = this.game, sfx = this.sfx;
-    if (sfx.on && g.fx.some((e) => ['unique', 'phase', 'toll', 'relic', 'dawn'].includes(e.t))) {
-      sfx.ensure();
-      if (sfx.ctx) {
-        for (const e of g.fx) {
-          if (e.t === 'unique') { sfx.tone(196, 98, 0.7, 'sawtooth', 0.05); sfx.tone(147, 73, 0.9, 'triangle', 0.05, 0.15); }
-          else if (e.t === 'phase') sfx.tone(110, 40, 1.4, 'sawtooth', 0.09);
-          else if (e.t === 'toll') [0, 0.5].forEach((d) => { sfx.tone(262, 255, 1.6, 'sine', 0.08, d); sfx.tone(523, 510, 1.2, 'sine', 0.03, d); });
-          else if (e.t === 'relic') [784, 988, 1175, 1568].forEach((f, i) => sfx.tone(f, f, 0.3, 'sine', 0.04, i * 0.07));
-          else if (e.t === 'dawn') [262, 330, 392, 523].forEach((f, i) => sfx.tone(f, f * 1.01, 2.2, 'sine', 0.04, i * 0.25));
-        }
-      }
-    }
+    const g = this.game;
     if (g.s.over && this.legendRecorded !== g) {
       this.legendRecorded = g;
       const L = g.legend(), rec = (this.meta.legends ||= { met: {}, slain: {}, relics: {} });

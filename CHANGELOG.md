@@ -43,6 +43,56 @@ What changed, newest first, written for players. Each entry ends with a short
   Warden's health without editing source; `--chronicle file.json` starts runs from your
   own Chronicle.
 
+## Truth pass: the game keeps its word (December 2026)
+
+- **The sleeper hint waits for quiet.** "It's asleep" no longer shows while something
+  in view is hunting you, or for a monster sent to sleep mid-chase.
+- **A broken Chronicle is no longer lost in silence.** If your Chronicle cannot be
+  read, the damaged copy is kept in the browser and the title screen tells you where,
+  instead of the next save quietly overwriting every unlock. A second break gets its
+  own copy rather than being lost behind the first, and if the browser will not keep
+  a copy at all, the note says so instead of promising one.
+- **Loading a save changes nothing.** A loaded descent no longer re-notices the
+  monsters already in view, so the "You see..." lines and a unique's greeting come
+  exactly when they would have without the save.
+- **What's new tells the truth about fire.** The fire line no longer promises spilt
+  oil or a burning Chandlers' Ward; it says what barrels and braziers really do.
+- **Your descents.** The title screen counts your wins out of runs by calling, for
+  the last 20 nights and all time, and says so if the last 20 win more than 12%. The
+  records table names the street of your deepest depth instead of hiding it in a
+  tooltip.
+- **The Lore of Ruin owns up.** The fourteen entries for things the city has not
+  built yet no longer sit as `???` chips that never turn over. They are listed by
+  name under *Still to come*, and the count, the Sapper and *Student of Ruin* reckon
+  only with the 21 entries you can find today. Two hints that pointed at them now
+  point at entries you can find.
+- **Nothing happens in silence.** Every effect now has a sound: a soft scuff under
+  each blow, a swish for anything thrown or shot, a glassy ping when a bolt is turned
+  back, a goblin chief's war-horn, a pen-scratch and two notes for a Lore find. The
+  frequent ones are short, quiet and never quite the same twice. A unique's arrival,
+  a boss's turn, Old Tollan's bell, a relic and the dawn moved into the sound tables
+  with everything else, so a mod can retune or replace them and the no-silence test
+  covers them. Each blow's scuff comes from where the blow lands: a fight across the
+  level is out of earshot, and a near one pans with its hit.
+
+### For modders
+
+- `readChronicleText(text)` in `src/chronicle.js` reads a stored Chronicle and
+  reports `unreadable`; `backupChronicleText(store, text)` keeps it under
+  `CHRONICLE_BACKUP_KEY` (later breaks under `.2`, `.3`...) and returns the key, or
+  null; `unreadableNote(key)` words the title-screen note to match.
+- `afterMove({ quiet: true })` works out sight without noticing anything; saves carry
+  `seen` (the monsters already in view). `tools/test-smoke.mjs` now also saves and
+  loads before every step and compares the whole game.
+- `descentRates(records, totals)` in `src/chronicle.js` gives the title screen's wins
+  by calling (`DESCENTS_LAST`, `DESCENTS_WARN`).
+- A Lore of Ruin entry with `later: [words]` is still to come. A pack makes it live
+  with `api.addLore({ id })`, which now lays an entry over one with the same id.
+- New sounds `bump`, `proj`, `mirror`, `rally`, `lore`, `unique`, `phase`, `toll`,
+  `relic`, `dawn`; a recipe's `vary` field; `SILENT_FX` and `EVERYWHERE_FX` in
+  `src/data/sounds.js`. `tools/test-sounds.mjs` fails on any effect with no sound.
+  A `bump` effect now carries the attacker's `x`, `y` so its sound is placed.
+
 ## Wave 3: relight the city, draw it in ASCII (December 2026)
 
 - **City lamps.** Every depth from 2 to 14 has a dead city lamp `Ψ`. Kindle it with a

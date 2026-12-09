@@ -153,6 +153,10 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .lastchar{font-size:14px;color:var(--dim);margin-top:10px}
 .lastchar b{color:var(--ink)}
 table.runs td.char small{display:block;color:var(--dim);font-size:12px}
+table.runs td.depth small{display:block;color:var(--dim);font-size:12px}
+table.runs td.n small{color:var(--dim);font-size:12px;margin-left:4px}
+table.rates tr.sum td{border-top:1px solid var(--line);color:#f3ead8}
+table.rates th:not(:first-child){text-align:right}
 .kin{color:var(--teal);font-size:14px;margin-top:-4px}
 .attrs-mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:4px;padding:0;background:none;border:0;text-align:center;width:100%}
 .attrs-mini span{background:#10151a;border:1px solid var(--line);border-radius:6px;padding:2px 0}

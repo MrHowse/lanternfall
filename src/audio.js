@@ -9,7 +9,7 @@
 // The engine never knows any of this exists, and nothing here touches the game's
 // random numbers (variation comes from Math.random). Importing this file in Node
 // is safe: nothing reaches for `window` until a sound is first needed.
-import { SOUNDS, FX_SOUNDS, EVENT_SOUNDS, NOISE_SOUNDS } from './data/sounds.js';
+import { SOUNDS, FX_SOUNDS, EVENT_SOUNDS, NOISE_SOUNDS, EVERYWHERE_FX } from './data/sounds.js';
 import { T } from './tiles.js';
 
 // ---------- tunable numbers ----------
@@ -212,6 +212,8 @@ export class Audio {
     if (!this._on) return;
     this.ensure(); if (!this.ctx) return;
     const r = SOUNDS[key]; if (!r) return;
+    // vary: a little pitch either way and a touch softer, picked each play.
+    if (r.vary) { const v = Math.random() * 2 - 1; opts = { ...opts, rate: (opts.rate || 1) * (1 + v * r.vary), gain: (opts.gain ?? 1) * (1 - Math.abs(v) * r.vary) }; }
     try { this.voice(r, opts, this.sfxIn, this.sfxVerb); } catch (e) { console.warn('sound', key, e); }
   }
   voice(r, opts, out, verbOut) {
@@ -291,7 +293,7 @@ export class Audio {
     return o;
   }
 
-  // The old blip API, still used by legend effects: a gliding tone into the sfx bus.
+  // The old blip API (the guide's chimes in src/ui-guide.js): a gliding tone into the sfx bus.
   tone(freq, to, dur, type = 'square', vol = 0.06, delay = 0) {
     if (!this.ctx || !this._on) return;
     this.voice({ type: 'tone', wave: type, freq, to, dur, gain: Math.min(0.12, vol), lp: type === 'square' || type === 'sawtooth' ? 3000 : 0, rev: 0.2 }, { delay }, this.sfxIn, this.sfxVerb);
@@ -327,7 +329,7 @@ export class Audio {
       const key = this.fxKey(e, game, goldUp && !goldRung);
       if (key === 'gold') goldRung = true;
       if (!key) continue;
-      const where = this.place(e, game);
+      const where = EVERYWHERE_FX.includes(e.t) ? {} : this.place(e, game);
       if (!where) continue;
       fire(key, { ...where, gain: (where.gain || 1) * (e.t === 'callout' && e.tier >= 3 ? 1.7 : e.t === 'callout' && e.tier === 1 ? 0.7 : 1) });
     }

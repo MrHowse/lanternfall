@@ -26,6 +26,12 @@ Played before the big update? The title screen's **What's new** button has a
 one-page summary. Exploring too slow, or too quick? *Sound and motion* has an
 **Auto-explore pace** setting (Calm, Brisk, Instant).
 
+Under *Past descents*, the title screen shows each descent's deepest street, and
+*Your descents* counts wins out of runs by calling, for your last 20 nights and for
+all time. The game is tuned so about one descent in ten wins (8-12%); if your last
+20 win more than 12%, it says so. That is a note, not a gate: the balance bot that
+sets the tuning ignores most of what carries over between nights.
+
 ## Play
 
 **Play online:** https://mrhowse.github.io/lanternfall/ (saves stay in your own browser).
@@ -116,7 +122,8 @@ Hurt one monster with another and they fight it out.
 the drake draws breath, and the tiles about to be hit are hatched on the floor.
 Step out. Hit a monster hard while it winds up and it staggers. What you learn
 like this goes into the **Lore of Ruin** (`c`, then `→`), kept from night to
-night; learn eight things and the Sapper calling remembers you.
+night; learn eight things and the Sapper calling remembers you. Entries for things
+the city has not built yet are listed as *still to come*: named, never counted.
 
 **Umbral ground.** From the Chandlers' Ward down, some bridges, arches and stairs
 exist only in the dark. Shutter the lantern and knock on it (`q`): the echo maps
@@ -204,7 +211,7 @@ in Node too (the tests and the bot use it there).
 | `src/audio.js` | Generated sound: effects, district ambience, the title tune, the Sound and motion sheet. |
 | `tools/landmark-kit.mjs` | Check your landmark defs, see placement rates, and test one in an open arena. |
 | `mods/` | Mods (`index.js` lists them; `example.js` is a worked example). See [MODDING.md](MODDING.md). |
-| `tools/test.mjs`, `tools/test-*.mjs` | The checks: one file per feature, plus `test-smoke.mjs` (seeded bot runs with save/load replays) and `test-tools.mjs`. |
+| `tools/test.mjs`, `tools/test-*.mjs` | The checks: one file per feature, plus `test-smoke.mjs` (seeded bot runs with save/load replays, and a few runs saved and loaded before every step) and `test-tools.mjs`. |
 | `tools/test-all.mjs` | Runs every test file, each in its own process. |
 | `tools/sim.mjs` | A bot plays many games and reports balance numbers. |
 | `tools/bench.mjs` | Times the engine: milliseconds per turn and where they go. |
@@ -215,7 +222,7 @@ in Node too (the tests and the bot use it there).
 node tools/test-all.mjs          # every test file, one per CPU at a time
 node tools/test-all.mjs --jobs 1 # one after another
 node tools/test-all.mjs lamps    # only the files whose names contain "lamps"
-node tools/test-smoke.mjs        # just the smoke test: 30 seeded runs, save/load replays
+node tools/test-smoke.mjs        # just the smoke test: 30 seeded runs, save/load replays, every-step loads
 ```
 
 GitHub Actions runs `node tools/test-all.mjs` on every push and pull request
