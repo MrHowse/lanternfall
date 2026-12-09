@@ -20,6 +20,8 @@ import { installUmbralUi } from './ui-umbral.js';
 import { installLoreUi, mergeLog } from './ui-lore.js';
 import { installWaterglassUi } from './ui-waterglass.js';
 import { Audio as Sfx, installSoundUi } from './audio.js';
+import { installHelpUi } from './ui-help.js';
+import { installGuideUi } from './ui-guide.js';
 
 const SAVE_KEY = 'lanternfall.save.v1';
 const META_KEY = 'lanternfall.meta.v1';
@@ -798,7 +800,11 @@ export class UI {
     if (!this.meta.build?.name) d.name = randomName();
     let touched = !!this.meta.build; // a spread the player chose themselves isn't replaced when the calling changes
     const back = opts.back || (() => this.showTitle());
+    // A first (or guided) descent offers the recommended character in one click (src/ui-guide.js).
+    const first = (opts.guided ?? this.guidedNext?.()) ? this.firstBuild?.() : null;
+    let simple = !!first;
     const begin = () => {
+      if (simple) { d.ancestry = first.ancestry; d.calling = first.calling; d.attr = recommendedAttr(reg, first.calling, first.ancestry); }
       const b = { ...d, attr: { ...d.attr }, name: d.name.trim() || randomName() };
       if (validateBuild(reg, b).errors.length) return;
       (opts.begin || ((x) => this.newRun(opts.seed, x)))(b);
@@ -812,7 +818,8 @@ export class UI {
     const prog = (k) => (k.unlock ? `${Math.min(this.totals()[k.unlock.stat] || 0, k.unlock.n)} / ${k.unlock.n}` : '');
     const card = (k, kind, body) => {
       const open = this.unlocked(k), sel = d[kind] === k.id;
-      return `<button class="kit card${sel ? ' sel' : ''}" id="${kind}-${esc(k.id)}" data-${kind}="${esc(k.id)}" aria-pressed="${sel}" ${open ? '' : 'disabled'}>
+      const tip = open ? (kind === 'ancestry' ? this.ancestryTip?.(k) : this.callingTip?.(k)) : `Locked. ${k.unlock.text}.`;
+      return `<button class="kit card${sel ? ' sel' : ''}" id="${kind}-${esc(k.id)}" data-${kind}="${esc(k.id)}" aria-pressed="${sel}"${tip ? ` title="${esc(tip)}"` : ''} ${open ? '' : 'disabled'}>
         <b>${esc(k.name)}</b>${open ? body : `<span>Locked. ${esc(k.unlock.text)}.</span><small>${prog(k)}</small>`}</button>`;
     };
     const preview = () => {
@@ -839,7 +846,37 @@ export class UI {
         </div>
         <ul class="effects">${extra.length ? extra.map((x) => `<li>${esc(x)}</li>`).join('') : '<li>Average in everything: no bonuses, no weaknesses.</li>'}</ul>`;
     };
+    // The one-click first character: name, what you get, Begin or Choose for yourself.
+    const drawSimple = () => {
+      const anc = reg.ancestry[first.ancestry], cal = reg.calling[first.calling];
+      const attr = applyAncestry(recommendedAttr(reg, first.calling, first.ancestry), anc);
+      $('sheet').innerHTML = `
+        <h2>${esc(opts.label || 'Your first descent')}</h2>
+        <p class="sub">Everyone starts somewhere. Most start here.${opts.seed ? ` <span class="k">Seed: ${esc(opts.seed)}</span>` : ''}</p>
+        <div class="field namefield"><label for="c-name">Name</label><input id="c-name" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(d.name)}"><button class="btn" id="c-rname" title="Pick a random name">Another name</button></div>
+        <div class="firstrun">
+          <span class="glyph" aria-hidden="true">@</span>
+          <h3>${esc(first.label)}, recommended spread</h3>
+          <p>${esc(anc.desc || '')} ${esc(cal.desc || '')}</p>
+          <p class="k">${ATTRS.map((k) => `${ATTR_NAMES[k]} ${attr[k]}`).join(' · ')}. ${esc(anc.trait ? `${anc.trait.name}: ${anc.trait.desc}` : '')} Steady at everything: the easiest way to learn the dark.</p>
+          <div class="btns">
+            <button class="btn main" id="c-first"><kbd>Enter</kbd> Begin as recommended</button>
+            <button class="btn" id="c-own">Choose for yourself</button>
+            <button class="btn" id="c-back"><kbd>Esc</kbd> Back</button>
+          </div>
+        </div>
+        <p class="hint" style="color:var(--dim);font-size:14px">A lamplighter will have a word with you in town, and a short list of things to try will sit at the top right of the map. Hide it whenever you like.</p>`;
+      $('sheet').classList.add('wide');
+      this.labelSheet();
+      const nm = $('c-name');
+      nm.oninput = () => { d.name = nm.value; };
+      $('c-rname').onclick = () => { d.name = randomName(); nm.value = d.name; };
+      $('c-first').onclick = begin;
+      $('c-own').onclick = () => { simple = false; draw(); $('c-go').focus({ preventScroll: true }); };
+      $('c-back').onclick = back;
+    };
     const draw = () => {
+      if (simple) { drawSimple(); return; }
       const focus = document.activeElement?.id;
       const anc = reg.ancestry[d.ancestry], cal = reg.calling[d.calling];
       const fin = applyAncestry(d.attr, anc);
@@ -857,7 +894,7 @@ export class UI {
         <div class="create-attrs">
           <div class="attrs">${ATTRS.map((k) => {
             const m = anc?.mods?.[k] || 0;
-            return `<div class="attr"><span class="an"><b>${ATTR_NAMES[k]}</b><small>${ATTR_HINT[k]}</small></span>
+            return `<div class="attr" title="${esc(this.attrTip?.(k, fin[k]) || '')}"><span class="an"><b>${ATTR_NAMES[k]}</b><small>${ATTR_HINT[k]}</small></span>
               <button class="pm" id="c-dn-${k}" data-dn="${k}" aria-label="Lower ${ATTR_NAMES[k]}" ${canDown(k) ? '' : 'disabled'}>−</button>
               <b class="av" aria-live="polite">${d.attr[k]}</b>
               <button class="pm" id="c-up-${k}" data-up="${k}" aria-label="Raise ${ATTR_NAMES[k]}" ${canUp(k) ? '' : 'disabled'}>+</button>
@@ -912,7 +949,7 @@ export class UI {
       if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); begin(); }
     }, false);
     draw();
-    $('c-go').focus({ preventScroll: true });
+    $(simple ? 'c-first' : 'c-go').focus({ preventScroll: true });
   }
 
   // The character sheet (c): who you are, what your attributes do, what you have learned.
@@ -957,58 +994,7 @@ export class UI {
     this.loreTabs?.(); // the Lore of Ruin tab (src/ui-lore.js)
   }
 
-  showHelp(back) {
-    const done = () => (back ? back() : this.closeModal());
-    this.openModal(`
-      <h2>How to play</h2>
-      <div class="cols">
-        <dl class="keys">
-          <dt><kbd>arrows</kbd> <kbd>hjkl</kbd></dt><dd>Move or attack. <kbd>yubn</kbd> or the numpad move diagonally.</dd>
-          <dt><kbd>shift</kbd>+move</dt><dd>Run until something changes. Any key stops a run, explore or rest.</dd>
-          <dt>Click</dt><dd>Walk there, attack a monster, or act on your own tile.</dd>
-          <dt><kbd>x</kbd></dt><dd>Explore automatically. Stops when something appears.</dd>
-          <dt><kbd>&gt;</kbd> <kbd>&lt;</kbd></dt><dd>Go down (or up) the stairs, or walk to them if you know where they are.</dd>
-          <dt><kbd>r</kbd></dt><dd>Rest until healed (shutters the lantern while you rest).</dd>
-          <dt><kbd>z</kbd></dt><dd>Zap a wand. Tab picks targets; the line shows where it goes.</dd>
-          <dt><kbd>.</kbd> <kbd>space</kbd></dt><dd>Wait a turn.</dd>
-          <dt><kbd>i</kbd></dt><dd>Your pack: use, equip, throw or drop things. Letters pick items; <kbd>esc</kbd> closes.</dd>
-          <dt><kbd>t</kbd></dt><dd>Throw something. Tab picks targets.</dd>
-          <dt><kbd>v</kbd></dt><dd>Shoot the sling, bow or crossbow you wield. Using a stack of ammunition readies it.</dd>
-          <dt><kbd>f</kbd></dt><dd>Shutter or open your lantern (it reopens at the setting you last used).</dd>
-          <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Turn the lantern down or up: Shuttered, Wick, Open, Blaze. Costs no time.</dd>
-          <dt><kbd>d</kbd></dt><dd>Set the lantern down where you stand, or pick it up again.</dd>
-          <dt><kbd>c</kbd></dt><dd>Your character: attributes, ancestry, calling and perks. <kbd>→</kbd> opens the Lore of Ruin.</dd>
-          <dt><kbd>;</kbd></dt><dd>The Chronicle: the Shaft, the Wall of Names and the Line of the Flame.</dd>
-          <dt><kbd>q</kbd></dt><dd>Knock on your lantern. The echo maps the walls round you and rings hollow on umbral ground. Loud.</dd>
-          <dt><kbd>g</kbd></dt><dd>Pick up (you pick up most things just by walking over them).</dd>
-          <dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>Zoom the map.</dd>
-          <dt><kbd>m</kbd> <kbd>?</kbd> <kbd>esc</kbd></dt><dd>Sound, this help, menu.</dd>
-        </dl>
-        <div>
-          <p><b>${TOWN_NAME}</b> is the last lit street, at the top. Walk into a shop’s doorway to buy, sell and pay for services; your lodging has a chest for things you want to keep. Levels stay as you leave them, so you can climb back up (<kbd>&lt;</kbd>). A <b>scroll of recall</b> takes you home from any depth, and back down to the deepest one.</p>
-          <p><b>Your lantern</b> has four settings. <b>Wick</b> barely sips oil and only gives you away close up; <b>Open</b> is the everyday light; <b>Blaze</b> shows you a great deal and shows you to everything. Monsters wear a mark over their heads: <span style="color:#bcd">z</span> asleep, <span style="color:#ffc24d">?</span> looking for something, <span style="color:#ff5a4a">!</span> hunting you. Hit an awake monster that hasn’t spotted you while you stand in the dark (Wick or shuttered) and you strike for double.</p>
-          <p><b>Set the lantern down</b> (<kbd>d</kbd>) and it keeps burning: you can watch its pool of light from the dark, and whatever notices it goes to look at the lantern, not at you. It still burns your oil, and it stays where you left it. Doors, rubble, water, fighting and breaking glass all make noise.</p>
-          <p><b>Umbral ground</b> <span class="hg" style="color:#aa8cff">∏ ≫ ·</span> is there only in the dark: bridges over chasms, arches through solid rock, shadow stairs. Shutter the lantern and it holds you; let any light touch it and it forgets itself, with you on it. A <b>chasm</b> <span class="hg" style="color:#5a4c80">░</span> drops you to the next depth if you walk into it twice.</p>
-          <p><b>Heavy blows are telegraphed.</b> A monster winding up shows a countdown disc, and the tiles it will hit are hatched in its colour. Step out of them. Hit it hard enough while it winds up and it staggers, losing the blow and its next turn.</p>
-          <p><b>Monsters read the light.</b> Moths circle a bright lantern instead of biting; shy things wait at the edge of your light; light-eaters drink a lantern you set down; blind hounds hunt by sound. Hover over a monster to see its habits.</p>
-          <p><b>Canals</b> <span class="hg" style="color:#2a5a8a">≈</span> in Bellwater can be swum, slowly, with the lantern held up and shuttered. Most hunters cannot follow. <b>Glass walls</b> <span class="hg" style="color:#bfe0f0">▒</span> in the Nave let sight and light through, but not you or arrows.</p>
-          <p><b>The city</b> under ${TOWN_NAME} has six districts, from the Cellarways down to Rootward, and the Warden’s Hall at the bottom. Each depth has its own street name, map shape and residents.</p>
-          <p><b>The flame remembers.</b> Your lantern is lit from the last delver who died, and carries up to three of their memories. Where someone died, their lantern may still burn: a gutterlight <span class="hg" style="color:#ffb347">¤</span>. Step on it to take its oil or their heirloom, or to tend it. Press <kbd>;</kbd> to see it all.</p>
-          <p><b>Potions, scrolls and wands</b> are unidentified until you use one. A potion that would hurt you can be a great weapon when thrown.</p>
-          <p><b>Wands</b> <span class="hg" style="color:#d8c8ff">¦</span> hold a few charges of magic: bolts, beams, fireballs, digging and more. Zapping one identifies it and shows its charges. A scroll of recharging fills them up again.</p>
-          <p><b>Slings, bows and crossbows</b> <span class="hg" style="color:#c9b38a">}</span> take your weapon hand and shoot stones, arrows or bolts <span class="hg" style="color:#d8c8a0">{</span>. Some shots can be picked up again.</p>
-          <p><b>The Wick Ledger</b> <span class="hg" style="color:#e8d8a8">¶</span> in town posts bounties each time you come home. Hold two at a time, and come back to be paid.</p>
-          <p><b>Sleeping monsters</b> take double damage from a first strike. Hover over anything to learn about it.</p>
-          <p><b>Glowing moss</b> lights some rooms and caves. Shadows can only be seen in its light.</p>
-          <p><b>Shrines</b> hold an altar that offers one gift. Step on it, or press <kbd>g</kbd> on it, to kneel.</p>
-          <p><b>Traps</b> (<span style="color:var(--amber)">^</span>) only show up in the light. Walking into a known trap warns you first.</p>
-          <p><b>Death is permanent.</b> Your game saves as you play, and you can close the page and come back.</p>
-        </div>
-      </div>
-      <div class="btns"><button class="btn main" id="h-close">Back to the dark</button></div>`,
-    (e) => { if (['Escape', 'Enter', '?'].includes(e.key)) { e.preventDefault(); done(); } });
-    $('h-close').onclick = done;
-  }
+  // Help (?) lives in src/ui-help.js: showHelp(back, tab).
 
   showPerks() {
     const g = this.game;
@@ -1436,3 +1422,7 @@ installUmbralUi(UI);
 installLoreUi(UI);
 // The swimming note in the side panel (src/ui-waterglass.js).
 installWaterglassUi(UI);
+// Help in tabs, built from the keymap (src/ui-help.js); the guide, hints and stat tooltips (src/ui-guide.js).
+installHelpUi(UI, KEYMAP);
+installGuideUi(UI);
+export { KEYMAP };
