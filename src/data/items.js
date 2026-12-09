@@ -301,7 +301,7 @@ export const ITEMS = [
     desc: 'A lamplighter’s lens. Your lantern shines 1 tile further, and its light passes through closed doors, so you see what waits behind them. (So does what waits.)' },
   { id: 'r_cloak', kind: 'armour', value: 650, relic: true, vault: 1, name: 'Gloamcloak', glyph: '[', colour: '#8a7fd8', ac: 3, dodge: 4, stealth: 1, shroud: true, depth: [3, 14], freq: 0,
     found: 'It is darker than the dark it was lying in.',
-    desc: 'A cloak woven from the dark between streetlamps. Light armour; sleeping monsters wake less often, and while your lantern is shuttered (or out) nothing can see you unless it is right beside you.' },
+    desc: 'A cloak woven from the dark between streetlamps. Light armour, and sleeping monsters wake less often. Whenever your lantern is not lighting you (shuttered, out of oil, or set down) nothing can see you unless it is right beside you, and sleepers wake half as often again. At Wick, nothing more than 4 tiles away notices you.' },
   { id: 'r_ember', kind: 'charm', value: 650, relic: true, vault: 1, name: 'Ember Heart', glyph: '=', colour: '#ff8a3d', oilHeal: 0.25, depth: [5, 14], freq: 0,
     found: 'A coal that never cools, in a cage of brass.',
     desc: 'While you are hurt, a quarter of the oil your lantern burns (or that wisps drink from it) comes back to you as health.' },

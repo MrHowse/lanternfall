@@ -507,6 +507,14 @@ test('the Gloamcloak: shuttered, only adjacent monsters see you; at Wick it caps
   const seen0 = [];
   for (let d = 1; d <= 8; d++) seen0.push(g.noticePlayer(rat, st0, d, true));
   assert.deepEqual(seen0, [true, false, false, false, false, false, false, false]);
+  // Out of oil, or with the lantern set down, the cloak hides you as if shuttered.
+  g.setDial(2, true);
+  const oil = p.oil; p.oil = 0;
+  assert.equal(g.lanternStats(0, true).unseen, true, 'out of oil: unseen');
+  p.oil = oil;
+  assert.equal(g.lanternStats(0, true).unseen, false, 'Open and burning: seen');
+  g.setLantern();
+  assert.equal(g.lanternStats(0, true).unseen, true, 'lantern set down: unseen');
 });
 
 test('the notice filter is never asked with a null monster', () => {

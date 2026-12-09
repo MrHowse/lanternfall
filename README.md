@@ -137,8 +137,8 @@ cross.
 
 **Uniques, relics and the Warden.** Six named monsters, each with a trick and a
 relic, turn up at most once a run in their own districts. Relics change how you
-play: a sword that grows with every kill, a cloak that hides you while
-shuttered, a lens that shines through doors. The Hollow Warden fights in phases.
+play: a sword that grows with every kill, a cloak that hides you whenever
+your lantern is not lighting you, a lens that shines through doors. The Hollow Warden fights in phases.
 Lift the Dawnstone and the light comes back.
 
 **Relight the city.** Every depth from 2 to 14 has a dead city lamp `Ψ`.
