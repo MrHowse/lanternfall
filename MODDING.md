@@ -57,6 +57,7 @@ You can change the game in two ways:
 - [Surfaces: oil, fire and smoke](#surfaces-oil-fire-and-smoke)
 - [Weapon arts: shove and hook](#weapon-arts-shove-and-hook)
 - [Ice: frozen water](#ice-frozen-water)
+- [The Wickworks: bellows vents and lamp kilns](#the-wickworks-bellows-vents-and-lamp-kilns)
 
 ## Lessons
 
@@ -2343,3 +2344,127 @@ is already standing on some. `notes.iceSteps` counts its steps on canal ice, and
 `notes.dunked` counts the times a thaw dropped it into the water anyway. Drakes
 live at depths 12-15 and the canals are at 6-8, so in ordinary runs the bot
 mostly meets frozen puddles of shallow water.
+
+## The Wickworks: bellows vents and lamp kilns
+
+Depths 9-10 are the Wickworks, an old lamp foundry. The map is
+`src/gen/wickworks.js` (registered as `wickworks` by the works pack,
+`src/packs/works.js`, with `api.addGenerator`, the same call a mod uses). What
+the foundry does is `src/works.js`, mixed into `Game.prototype`, and the numbers
+are `WORKS` in `src/data/works.js`. The words are in `WORKS_WORDS`.
+
+**The map.** One long hall runs across the level. Workshops are packed along
+both sides, each with a door onto the hall or through to a neighbour.
+Workshops that cannot be reached are left as rock. A walled casting floor
+(`WORKS.casting`, 19x10, with a gate three wide) sits above or below the hall.
+It goes on `lv.rooms` with `keep: true` and `casting: true`, so the Great Kiln
+and the Bellows Gallery have room to stand there. The hall itself is not on
+`lv.rooms`, so special rooms never carve into it. One or two stretches of chasm
+cross the hall from wall to wall, and catwalks span them. Lines of bellows vents
+cross it too, and lamp kilns are set in its walls. The generator honours the
+district's `cavesChance` (now and then the Wickworks is still caves). It checks
+that the level is still one piece when the chasm is treated as rock, so you
+never need to jump to get anywhere.
+
+| Tile | Id | What it is |
+|---|---|---|
+| `T.CATWALK` | 36 | An iron walkway over the chasm. Walk and see. |
+| `T.KILN` | 37 | A lamp kiln with oil in its trough. It blocks both walking and sight. |
+| `T.KILN_COLD` | 38 | A drawn kiln: its oil is gone. |
+| `T.GRATE` | 39 | A bellows vent. You can walk on it, until it blasts. |
+
+`lv.works` holds the layout as plain data saved with the level:
+
+```js
+{ hall: { x, y, w, h },
+  casting: { x, y, w, h, gate: [[x, y], ...] },
+  chasms: [{ x0, x1, y0, y1, catwalks: [y, ...] }],
+  runs:   [{ x, cells: [[x, y], ...], period, phase }],   // vent lines
+  kilns:  [[x, y], ...] }
+```
+
+| Name | Default | What it is |
+|---|---|---|
+| `WORKS.period` | `[7, 10]` | Turns between one vent line's blasts (rolled per line). |
+| `WORKS.warn` | `2` | Turns a line glows (and wheezes) before it blasts. |
+| `WORKS.blast` | `{ dice: '3d6', burning: 3 }` | Fire damage to whatever stands on the line, and turns of burning after. |
+| `WORKS.kilnOil` | `150` | Oil a kiln gives (times the `oilGain` trait, and never more than your lantern holds). |
+| `WORKS.runs`, `chasms`, `catwalks`, `kilns` | ranges | How many of each a level gets. |
+
+`WORKS` is on `--tune` (`--tune WORKS.kilnOil=100`).
+
+**The beat.** Each line blasts at the start of the turn when
+`(turn - phase)` is a whole number of periods. `game.blastIn(run, turn)` gives
+the turns until the next blast (0 means this turn). `game.ventDue(x, y)` gives
+that count for the grate at (x, y): 1 means it blasts at the start of your next
+turn, and `null` means the cell is not a grate. Other readers:
+
+- `game.ventCharged(x, y, within)` says whether the grate is glowing.
+- `game.ventDanger(within)` gives a `Set` of the cell indices of every line due
+  within that many turns.
+- `game.ventLook(x, y)` gives `{ due, period, charged }`, which the tooltip
+  uses.
+
+The beat comes from the turn count and `lv.works`, so nothing about it needs
+saving. A kept level keeps the same beat.
+
+The works pack wires the foundry in through the shared hooks:
+
+- `'turn'` calls `game.worksTurn()`:
+  - A line with `WORKS.warn` turns to go draws breath (fx `bellowsDraw`).
+  - A line that is due blasts (`game.ventBlast(run)`, fx `bellows`). It damages
+    you or any monster on its grates, sets them burning, and lights any oil or
+    grease lying there.
+  - Both effects and their log lines happen only when you can see the line.
+    The first draw and the first blast each explain themselves once.
+- A `'walkable'` filter with `tiles = [T.GRATE]` makes monsters refuse a
+  charged grate. A monster may still stand on the grate it already occupies.
+  Only grates reach the filter, so other path searches keep their fast path.
+- You are warned once before stepping onto a grate that is due next turn. The
+  step costs no time, the same as a known trap: move again to go.
+- Travel and auto-explore (`stepAlong`) wait a turn instead of stepping onto
+  such a grate.
+- `pathTo` avoids grates that are due next turn.
+
+**Kilns.** A `'bump'` filter makes walking into a lamp kiln draw its oil
+(`game.drawKiln(x, y)`). An `'interact'` filter does the same for `g` beside
+one. A draw takes a turn and gives `game.kilnGain()` oil. Then:
+
+- The kiln becomes `T.KILN_COLD`, a tile change saved with the level.
+- You see fx `kilnOil` and a callout, and `s.kilnsDrawn` counts the draws.
+
+A full lantern (a gain under 20), a drawn kiln or having no lantern costs no
+turn and says why.
+
+**Sounds and drawing.** The three new fx are `bellowsDraw`, `bellows` and
+`kilnOil`; each has a recipe of the same name in `src/data/sounds.js`.
+`src/render-works.js` draws the glow and a turns-left digit on charged grates,
+and a warm glow on kilns that still hold oil.
+
+**Chasms elsewhere.** The foundry made the chasm common, which led to three
+general changes:
+
+- `addTraps` never places a trap beside a chasm.
+- The `pathTo` fallback never paths through a chasm.
+- A landmark's tunnel (`tunnelOut` in `src/landmarks.js`) never ends on chasm,
+  so a stamped Great Kiln or Bellows Gallery is never cut off.
+
+**Saving.** There is no `SAVE_VERSION` bump:
+
+- `lv.works` is plain data fixed when the level is made (an old save simply
+  lacks it).
+- Drawn kilns are ordinary tile changes.
+- The beat is worked out from the turn count.
+
+`tools/test-works.mjs` round-trips a foundry level, its drawn kilns and its
+beat. An every-step save/load case in `test-smoke.mjs` saves a vent line
+mid-blast.
+
+**The bot** (`tools/sim.mjs`):
+
+- It treats grates due within one turn as a tell to step out of (`dangerCells`).
+- Its route search times each grate against the step it would arrive on, and
+  skips the step if the grate would blast on or next to that turn.
+- It draws a kiln it has seen once it would gain at least 100 oil
+  (`notes.kilnsDrawn`).
+- As everywhere, it treats chasms as walls.

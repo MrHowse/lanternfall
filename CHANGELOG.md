@@ -5,6 +5,26 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Finish the city's maps (December 2026)
 
+- **The Wickworks is a foundry.** Depths 9 and 10 are now one long foundry
+  hall, with workshops packed along both sides and a walled casting floor
+  (where the Great Kiln and the Bellows Gallery stand when they turn up). One or
+  two chasms cross the hall, spanned by iron catwalks (`═`). Lines of bellows
+  vents (`≋`) cross it too. Each line blasts flame on its own beat, every 7 to 10
+  turns, for 3d6 fire and burning. For two turns first its grates glow, with a
+  count on them, and the bellows wheeze. Hover a vent to see when it blasts.
+  Monsters keep off glowing vents, you are warned once before you step onto one
+  about to blast, and travel waits for the blast to pass. Oil or grease on the
+  grates catches. Lamp kilns (`∩`) in the hall's walls each refill your lantern
+  once, by up to 150 oil: walk into one, or press `g` beside it. A hint, the City
+  help tab, the tooltips and the What's new card (shown again once) say so, and
+  the blast, the wheeze and the kiln each have a sound. Now and then the
+  Wickworks is still caves.
+  *For modders:* tiles `T.CATWALK` 36, `T.KILN` 37, `T.KILN_COLD` 38 and
+  `T.GRATE` 39; `WORKS` in `src/data/works.js` (on `--tune`); `lv.works`;
+  `game.blastIn`, `ventDue`, `ventCharged`, `ventDanger`, `ventLook`,
+  `drawKiln`; the `bellows`, `bellowsDraw` and `kilnOil` effects. See MODDING,
+  *The Wickworks*.
+
 - **The Chandlers' Ward is greased.** Every level of the ward now has three to
   six patches of old tallow grease on its floors (shown as a dull waxy `≈`). It
   never dries, and it burns like oil. The ward's goblins carry tallow torches:

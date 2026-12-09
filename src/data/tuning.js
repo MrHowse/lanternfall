@@ -17,8 +17,9 @@
 // Systems from later waves (ink, flash and lance) add their numbers here when
 // they arrive. Surfaces (group 4) are in: FIRE, SURFACES, SPILL, FLASK, TINDER and CONDUCT
 // (and GREASE, group 5);
-// the weapon arts add SHOVE and HOOK; ice adds ICE.
+// the weapon arts add SHOVE and HOOK; ice adds ICE; the Wickworks adds WORKS.
 import * as lantern from '../lantern.js';
+import * as works from './works.js';
 import * as game from '../game.js';
 import * as tells from './tells.js';
 import * as photic from './photic.js';
@@ -87,6 +88,11 @@ export const TUNING = {
   // cracks show, travel keeps off). How long it lasts is FREEZE_TURNS (fixed).
   // Try: --tune ICE.push=1
   ICE: ice.ICE,
+  // src/data/works.js: the Wickworks foundry (depths 9-10). The layout numbers
+  // (hall, chasms, runs, kilns) and the hazards: period (turns between a vent
+  // line's blasts), warn (turns it glows first), blast (dice of fire, burning
+  // turns), kilnOil (oil a lamp kiln gives). Try: --tune WORKS.kilnOil=100
+  WORKS: works.WORKS,
 };
 
 // name: [value, where it lives, what it does]
