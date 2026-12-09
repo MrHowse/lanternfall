@@ -34,8 +34,10 @@ export const INK = {
   // lightBite damage each turn they stand in full light (light level 2).
   spawnEvery: 50, spawnPer: 80, spawnMax: 6, lightBite: 2,
   // The wanderer clock on a level with a night well: WANDER_EVERY (260 turns)
-  // becomes this, so the ink replaces part of the wanderers' pressure.
-  wanderEvery: 400,
+  // becomes this, so the ink replaces part of the wanderers' pressure. The plan
+  // said 400; measured, 400 made the game easier (ink on +2.4 points over 800
+  // paired sim runs), 300 with the harder inklings below is within 1 point.
+  wanderEvery: 300,
   // The first time ink comes this near you on a level, you are told.
   nearWarn: 8,
 };
@@ -45,9 +47,12 @@ export const INK = {
 export const INKABLE = ['FLOOR', 'RUBBLE', 'OPEN', 'QUAY', 'BRIDGE', 'CHANDELIER_FLOOR', 'CATWALK', 'GRATE', 'ROOT_ASH', 'ROOT_BED', 'PAVE'];
 
 // The inkling: a scrap of the ink that bites. Added through the pack (api.addMonster).
+// No experience (xp 0): the ink gives them up without end, so they must not be
+// worth farming; the first version (hp 6, 1d3, acc 60, xp 2) was harmless and
+// paid, and the sim's win rate went up with the ink on.
 export const INKLING = {
-  id: 'inkling', name: 'inkling', glyph: 'i', colour: '#6a4aa8', hp: 6, atk: '1d3', acc: 60, dodge: 20, armour: 0,
-  speed: 140, xp: 2, depth: [99, 99], freq: 0, umbral: true, sleep: 0, noLoot: true, traits: ['born of the ink', 'burnt by light'],
+  id: 'inkling', name: 'inkling', glyph: 'i', colour: '#6a4aa8', hp: 8, atk: '1d6', acc: 65, dodge: 20, armour: 0,
+  speed: 140, xp: 0, depth: [99, 99], freq: 0, umbral: true, sleep: 0, noLoot: true, traits: ['born of the ink', 'burnt by light'],
   desc: 'A scrap of the dark that has learnt to bite. It does not like your lantern. It likes you less.',
 };
 

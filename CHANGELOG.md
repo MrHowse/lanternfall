@@ -13,9 +13,10 @@ What changed, newest first, written for players. Each entry ends with a short
   brighter pushes it back as you walk at it. Fire burns it away; a scroll of
   radiance or a wand of dawn clears it for good. Standing in it, your lantern
   drinks oil twice as fast and you cannot rest, and every so often it gives up
-  an inkling (a small, fast biter that keeps to the ink and burns in your
-  light). While you are away it draws back. To make up for it, wandering
-  monsters turn up more slowly on a level with a well. Ink shows on every tile
+  an inkling (a small, fast biter that keeps to the ink, burns in your light
+  and is worth no experience). While you are away it draws back. To make up
+  for it, wandering monsters turn up more slowly on a level with a well (every
+  300 turns or so instead of 260). Ink shows on every tile
   you have seen and on the minimap, so you can watch it come. The Lore entry
   Inkburn is now findable; there is a hint, a City help line, a What's new
   line, tooltip and Lightview lines, and three sounds (leaking, drawing back,

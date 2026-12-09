@@ -29,7 +29,7 @@
 // INK.spawnEvery turns the ink gives up one inkling per INK.spawnPer cells (at
 // most INK.spawnMax alive). Inklings keep to the ink unless they are hunting,
 // and burn in full light (INK.lightBite a turn). A level with a well draws
-// wanderers more slowly (WANDER_EVERY 260 -> INK.wanderEvery 400).
+// wanderers more slowly (WANDER_EVERY 260 -> INK.wanderEvery 300).
 //
 // Saved state, all plain data on the level: lv.inkWells, lv.inkRng,
 // lv.inkTurns, lv.inkCap, lv.inkN, lv.inkLeft, lv.inkSaid and the per-cell

@@ -244,7 +244,7 @@ test('inklings: spawned by the ink, keep to it, burn in light, never more than s
   assert.equal(m.hp, before - INK.lightBite);
 });
 
-test('the wanderer clock: 260 becomes 400 on a level with a well', () => {
+test('the wanderer clock: 260 becomes INK.wanderEvery (300) on a level with a well', () => {
   const g = arena('wander', 6, 2);
   const withInk = g.wanderEvery(WANDER_EVERY);
   g.noInk = true;

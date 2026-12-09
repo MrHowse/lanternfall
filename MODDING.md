@@ -2833,7 +2833,7 @@ the whole map.
 | `awayEvery` | 6 | while you are away, one cell from the outer edge recedes per this many turns |
 | `burn` | 2 | oil burn multiplier while you stand in ink with the lantern in hand |
 | `spawnEvery`, `spawnPer`, `spawnMax`, `lightBite` | 50, 80, 6, 2 | inklings: one per `spawnPer` ink cells every `spawnEvery` turns, at most `spawnMax` alive; `lightBite` damage a turn in full light |
-| `wanderEvery` | 400 | the wanderer clock on a level with a well (`WANDER_EVERY` is 260) |
+| `wanderEvery` | 300 | the wanderer clock on a level with a well (`WANDER_EVERY` is 260) |
 | `nearWarn` | 8 | the first time ink is this near you (and in sight), you are told |
 
 `INK` is on `--tune` (`node tools/sim.mjs 400 --tune INK.growBy=2`).
@@ -2849,8 +2849,9 @@ Each has a sound.
 **What it does.** Standing in ink with your lantern in hand burns `INK.burn`
 times the oil (the `'oilBurn'` filter), and `restStep()` refuses
 (`INK_WORDS.noRest`). Inklings (monster `inkling`, `freq: 0`, added by the
-pack) keep to the ink unless they are hunting (their `act`), and burn in full
-light. A level with a well draws wanderers more slowly (the `'wanderEvery'`
+pack) keep to the ink unless they are hunting (their `act`), burn in full
+light, and are worth no experience (`xp: 0`, so the endless supply can't be
+farmed). A level with a well draws wanderers more slowly (the `'wanderEvery'`
 filter, x `INK.wanderEvery / WANDER_EVERY`).
 
 **Saved state** (`SAVE_VERSION` 9), all plain data on the level: `lv.ink`
