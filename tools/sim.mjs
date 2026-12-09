@@ -93,6 +93,8 @@ const avgDice = (d) => {
   return m ? (Number(m[1]) * (Number(m[2]) + 1)) / 2 + Number(m[3] || 0) : 0;
 };
 
+// r0-lamp: the most turns the bot holds a shuttered wick, waiting for something to step into the ring.
+const LAMP_HOLD_MAX = 8;
 const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'a_might', 'nimble', 'a_agility', 'a_grit', 'crit', 'lamp', 'a_wits', 'blood', 'alch', 'fury', 'quiet'];
 // Relic charms first: the bot plays with its lantern open, so the oil ones pay every turn.
 // Shopping: how many potions of healing to carry, gold kept back for them when
@@ -161,6 +163,7 @@ export class Bot {
     if (threats.length && !adj) { this.chase = (this.chase || 0) + 1; this.calm = 0; }
     else if (adj || ++this.calm > 20) this.chase = 0;
     if (this.dodgeTell()) return true; // w2-tells: out of a telegraphed blow first, even when giving up a chase
+    if (this.kindleHold(threats)) return true; // r0-lamp: time a lamp's first light
     if (threats.length && this.chase > 30 && p.hp > p.maxHp * 0.5) {
       if (this.chase > 80) this.chase = 0;
       this.notes.gaveUpChase = (this.notes.gaveUpChase || 0) + 1;
@@ -205,6 +208,30 @@ export class Bot {
     this.log('to lamp');
     return g.stepAlong(path) || ((this.lampSkip = s.depth), false);
   }
+  // --- r0-lamp: first light. While kindling (nothing beside it, nothing that
+  // shoots, health over half), stay by the lamp; at the last breath of heat,
+  // shutter to hold it, since the street was roused and things are coming, and
+  // open up once one is in the ring (or after LAMP_HOLD_MAX turns). ---
+  kindleHold(threats) {
+    const g = this.g, s = g.s, k = s.kindle, p = g.player;
+    const release = () => { if (this.lampHold) { this.lampHold = 0; if (p.dial === 0 && p.oil > 0) g.setDial(2, true); } };
+    if (!k || k.depth !== s.depth || cheb(p.x, p.y, k.x, k.y) > 1 || p.lantern || p.noLantern || p.oil <= 0) { release(); return false; }
+    const adj = threats.some((m) => cheb(m.x, m.y, p.x, p.y) <= 1);
+    if (adj || threats.some((m) => g.mdef(m).ranged) || p.hp < p.maxHp * 0.5) { release(); return false; }
+    const inRing = threats.length && g.firstLightTargets(k.x, k.y).some((m) => threats.includes(m));
+    if (inRing) {
+      if (this.lampHold) this.notes.firstLightHeld = (this.notes.firstLightHeld || 0) + 1;
+      release();
+    } else if (!this.lampHold && g.kindleLeft() <= g.kindleFeed()) {
+      // The street was roused when the work began: whatever woke is on its way.
+      if (!threats.length && !g.level.lamp?.roused) return false;
+      g.setDial(0, true);
+      this.lampHold = 1;
+    } else if (this.lampHold && ++this.lampHold > LAMP_HOLD_MAX) release();
+    this.log(this.lampHold ? 'hold lamp' : 'tend lamp');
+    return g.wait();
+  }
+  // --- end r0-lamp ---
   // --- end w3-lamps ---
 
   // --- r0-tools: landmarks (--landmarks only; the default bot ignores them) ---
@@ -847,7 +874,7 @@ export class Bot {
   // searches afresh every step, so a change to lv.version needs no cache reset.)
   tendDial() {
     const g = this.g, p = g.player;
-    if (p.oil <= 0 || p.lantern || p.noLantern) return;
+    if (p.oil <= 0 || p.lantern || p.noLantern || this.lampHold) return;
     const warden = g.s.depth >= MAX_DEPTH && g.s.monsters.some((m) => m.hp > 0 && g.mdef(m).boss && cheb(m.x, m.y, p.x, p.y) <= 1);
     const want = warden && p.oil > 400 ? 3 : 2;
     if (p.dial !== want) g.setDial(want, true);
@@ -927,6 +954,12 @@ export function playRun(reg, seed, opts = {}) {
   const unlockTotals = opts.unlocks ? withLoreTotal(opts.chronicle?.totals, opts.chronicle) : null; // --unlocks
   g.newRun(seed, opts.build ?? botBuild(reg, seed, { ...opts, unlockTotals }), { chronicle: opts.chronicle }); // w1-chronicle: --campaign carries one
   const bot = new Bot(g, opts);
+  // r0-lamp: count lamps whose first light caught something, and what it caught.
+  const emit = g.emit;
+  g.emit = function emitCounted(e, ...a) {
+    if (e === 'firstLight' && a[2]?.length) { bot.notes.firstLight = (bot.notes.firstLight || 0) + 1; bot.notes.firstLightHit = (bot.notes.firstLightHit || 0) + a[2].length; }
+    return emit.call(this, e, ...a);
+  };
   let lastTurn = -1, noTurn = 0;
   let progressKey = '', progressTurn = 0;
   const depthTurns = {};

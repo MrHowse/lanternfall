@@ -48,7 +48,7 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `>` `<` | Take the stairs down or up (or walk to them) |
 | `r` | Rest until healed |
 | `.` `space` `5` | Wait a turn |
-| `f` | Shutter or open the lantern (it reopens at the last setting) |
+| `f` | Shutter or open the lantern (it reopens at the last setting); beside a lamp you are kindling, shuttered holds the wick's heat and opening lets it catch |
 | `[` `]` | Turn the lantern down or up: Shuttered, Wick, Open, Blaze |
 | `d` | Set the lantern down, or pick it up |
 | `g` `,` | Pick up, or use what is here or beside you (a gutterlight, your lantern, a city lamp, a lamp post, a landmark's lever, bell or kiln) |
@@ -135,8 +135,11 @@ shuttered, a lens that shines through doors. The Hollow Warden fights in phases.
 Lift the Dawnstone and the light comes back.
 
 **Relight the city.** Every depth from 2 to 14 has a dead city lamp `Ψ`.
-Kindle it with oil and hold the square for six loud turns, and it burns for
-good: a ring where no wanderer comes, a free ride home on the lamp line (and back
+Pour in oil and kindle it from your own lantern: the brighter the dial, the
+sooner it catches, and shuttered it holds its heat. The work is loud and the
+street comes to look, so pick your moment: when the lamp catches, its first light
+makes everything standing in its ring reel and sears it, and things of the dark
+worst of all. Then it burns for good: a ring where no wanderer comes, a free ride home on the lamp line (and back
 down from any lamp post in Emberwell, for a fare), and a thinner Warden. Light
 eight and it cannot drink its hall dark. And the Warden remembers the callings
 that beat it: the next delver meets something that has learnt.

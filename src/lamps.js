@@ -7,7 +7,7 @@
 //
 // Run state (plain JSON, saved with the run):
 //   s.lamps        { depth: true }   depths whose city lamp you have relit
-//   s.kindle       { depth, x, y, left, auto } while you coax a lamp, else null
+//   s.kindle       { depth, x, y, heat, auto, held, hand, asked } while you coax a lamp, else null
 //   s.lampRide     { depth, x, y, left, auto } while you hold a lit lamp's post to ride home
 //   s.lampBark     how many lamps the town had heard of last time you came home
 //   level.lamp     { x, y, lit, paid, roused }   the level's city lamp (or null)
@@ -200,9 +200,35 @@ export const lampMethods = {
     return true;
   },
 
+  // ---------- kindling: the design ----------
+  // Kindling used to be a fixed six-turn wait whose rousing rarely arrived in
+  // time: a noisy chore. What it is now came out of these options:
+  //   1. Feed it from your own flame. The dial sets how fast it takes; shuttered,
+  //      it holds its heat. Good on its own, but on its own it is only faster
+  //      or slower waiting.
+  //   2. First light. The moment a lamp catches, its light floods the ring and
+  //      everything standing in it reels and is seared. A reward for having
+  //      company when it goes, so the rousing becomes the point.
+  //   3. The dark comes to snuff it: a shade climbs out at the ring's edge and
+  //      makes for the wick. A sure fight, but more monsters for every lamp,
+  //      and a defence the player only reacts to.
+  //   4. A cistern tap: a lit lamp refills your lantern once. Useful, but it
+  //      asks nothing of you and makes oil, the scarce thing, less scarce.
+  //   5. Dedicate it: when it catches, choose the line, the street or the
+  //      Warden. A menu, not a moment.
+  // Chosen: 1 and 2 together. The first turn of work rouses the street, as it
+  // always did; your lantern feeds the wick (Wick 1 heat a turn, Open 2,
+  // Blaze 3; shuttered holds; KINDLE_HAND when your lantern can't feed it);
+  // the lamp glows brighter as the heat climbs, so you can see who is coming;
+  // and when it catches, its first light dazzles and sears every hostile thing
+  // in its ring that it can see, and things of the dark worst. So the choice
+  // is yours: blaze it in two turns and meet what comes afterwards in the
+  // open, or shutter at the last breath, wait in the half-dark beside a wick
+  // that will not go out, and open up when they are in the ring. The numbers
+  // are in src/data/lamps.js.
   startKindle(l) {
     const s = this.s;
-    s.kindle = { depth: s.depth, x: l.x, y: l.y, left: L.KINDLE_TURNS, auto: true };
+    s.kindle = { depth: s.depth, x: l.x, y: l.y, heat: 0, auto: true };
     this.msg(L.LAMP_TEXT.start, 'info');
     this.fx.push({ t: 'kindle', x: l.x, y: l.y });
     if (!l.roused) {
@@ -211,6 +237,36 @@ export const lampMethods = {
       this.noise(l.x, l.y, L.KINDLE_NOISE, 'kindle');
       this.msg(L.LAMP_TEXT.rouse, 'warn');
     }
+  },
+  // Heat your lantern gives the wick this turn: by the dial, or by hand when the
+  // lantern can't feed it (set down, dry, or you have none). 0 while shuttered.
+  kindleFeed() {
+    const p = this.player;
+    if (p.noLantern || p.lantern || p.oil <= 0) return L.KINDLE_HAND;
+    this.syncDial?.();
+    return L.KINDLE_FEED[p.dial] ?? L.KINDLE_HAND;
+  },
+  // Heat still wanted before the lamp catches (null when not kindling here).
+  kindleLeft() {
+    const k = this.s.kindle;
+    if (!k || k.depth !== this.s.depth) return null;
+    return Math.max(0, L.KINDLE_HEAT - (k.heat || 0));
+  },
+  // Is (x, y) inside the ring a lamp at (lx, ly) lights?
+  inLampRing(x, y, lx, ly) { return edist(x, y, lx, ly) <= L.LAMP_RADIUS + 0.5; },
+  // Things made of the dark take first light worst.
+  darkThing(d) { return !!(d && (d.shadow || d.umbral || d.photic === 'shy' || d.photic === 'eater')); },
+  // Hostile things a lamp at (lx, ly) would catch in its first light, now.
+  firstLightTargets(lx, ly) {
+    const out = [];
+    for (const m of this.s.monsters) {
+      if (m.hp <= 0) continue;
+      const d = this.mdef(m);
+      if (!d || d.townsfolk || d.boss || m.peaceful) continue;
+      if (!this.inLampRing(m.x, m.y, lx, ly) || !this.clearLine(lx, ly, m.x, m.y)) continue;
+      out.push(m);
+    }
+    return out;
   },
 
   // One turn's coaxing for the UI's auto-run: wait a turn beside the lamp.
@@ -227,24 +283,78 @@ export const lampMethods = {
       const p = this.player, m = foes.reduce((a, b) => (dist(b.x, b.y, p.x, p.y) < dist(a.x, a.y, p.x, p.y) ? b : a));
       return `${this.name(m, true)} is coming${foes.length > 1 ? `, and ${foes.length - 1} more` : ''}. ${riding ? 'Hold the post: the line still counts every turn.' : 'Hold the lamp: every turn beside it still counts.'}`;
     }
+    // Shuttered, waiting would only wait: the wick holds and nothing changes.
+    if (!riding && !this.kindleFeed()) return L.LAMP_TEXT.hold;
+    // One step short, the auto-run stops once and leaves the moment to you.
+    if (!riding && !k.asked && this.kindleLeft() <= this.kindleFeed()) { k.asked = true; return L.LAMP_TEXT.lastBreath; }
     const depth = this.s.depth;
     this.wait();
     return (riding ? this.s.lampRide && this.s.depth === depth : this.s.kindle) ? null : 'done';
   },
 
-  // 'turn': a turn spent beside the lamp brings it closer to catching.
+  // 'turn': a turn spent beside the lamp feeds it your flame.
   kindleTurn() {
     const s = this.s, k = s.kindle, p = this.player;
     if (!k) return;
     const l = this.level?.lamp;
     if (k.depth !== s.depth || !l || l.lit || l.x !== k.x || l.y !== k.y) { s.kindle = null; return; }
     if (cheb(p.x, p.y, k.x, k.y) > 1) { this.cancelKindle(); return; }
-    k.left--;
+    const feed = this.kindleFeed();
+    if (!feed) {
+      if (!k.held) { k.held = true; this.msg(L.LAMP_TEXT.hold, 'dim'); }
+      return;
+    }
+    k.held = false;
+    if (feed === L.KINDLE_HAND && (p.noLantern || p.lantern || p.oil <= 0) && !k.hand) { k.hand = true; this.msg(L.LAMP_TEXT.hand, 'dim'); }
+    k.heat = Math.min(L.KINDLE_HEAT, (k.heat || 0) + feed);
     this.fx.push({ t: 'kindle', x: k.x, y: k.y });
-    if (k.left <= 0) { this.lightLamp(l); return; }
-    const line = L.LAMP_TEXT.coax[L.KINDLE_TURNS - k.left - 1];
+    this.lightDirty();
+    if (k.heat >= L.KINDLE_HEAT) { this.lightLamp(l); this.firstLight(l); return; }
+    const line = L.LAMP_TEXT.coax[Math.min(L.LAMP_TEXT.coax.length, Math.round(k.heat * 5 / L.KINDLE_HEAT)) - 1];
     if (line) this.msg(line, 'dim');
   },
+  // The lamp has just caught: its first light dazzles and sears every hostile
+  // thing in the ring it can see. Returns how many it caught.
+  // Monsters that read the light are read back: a 'blind' thing feels the heat
+  // but cannot be dazzled, and one marked noDazzle (the Lampless Abbess) is
+  // neither dazzled nor hurt the worse for being of the dark.
+  // The lamp sees round corners you can't. What it catches out of your sight
+  // is seared all the same, but quietly: no numbers over the dark, and the log
+  // only hears it.
+  firstLight(l = this.level?.lamp) {
+    if (!l) return 0;
+    const depth = this.s.depth;
+    const hit = this.firstLightTargets(l.x, l.y);
+    this.fx.push({ t: 'firstLight', x: l.x, y: l.y, r: L.LAMP_RADIUS, n: hit.length });
+    if (hit.length) {
+      // lightLamp has just rebuilt your sight with the ring lit, so canSee is fresh.
+      const seen = hit.filter((m) => !m.disguised && this.canSee(m));
+      const reel = seen.filter((m) => this.dazzledByFirstLight(this.mdef(m))).length;
+      this.msg(L.LAMP_TEXT.firstLight(reel, hit.length - seen.length, seen.length - reel), 'good');
+      for (const m of hit) {
+        const d = this.mdef(m), shown = seen.includes(m), mark = this.fx.length;
+        let n = this.rng.roll(L.FIRST_LIGHT_DICE) + L.FIRST_LIGHT_PER_DEPTH * depth;
+        if (this.darkThing(d) && !d.noDazzle) n *= L.FIRST_LIGHT_DARK;
+        const dazzled = this.dazzledByFirstLight(d);
+        if (dazzled) this.cancelTell?.(m);
+        this.damage(m, n, 'light', this.player);
+        if (!shown) this.fx.splice(mark, this.fx.length - mark, ...this.fx.slice(mark).filter((f) => f.t !== 'dmg' && f.t !== 'death'));
+        if (m.hp > 0 && dazzled) m.status.staggered = Math.max(m.status.staggered || 0, L.FIRST_LIGHT_DAZE + 1);
+      }
+      if (seen.length) {
+        // One word over the lamp, not two: the catch becomes the first light.
+        const c = this.fx.findLast?.((f) => f.t === 'callout' && f.text === 'LAMP LIT' && f.x === l.x && f.y === l.y);
+        if (c) Object.assign(c, { text: 'FIRST LIGHT', colour: '#fff0a0', tier: 3 });
+        else this.callout?.(l.x, l.y, 'First light', '#fff0a0', 3);
+      }
+      this.discover?.('first-light');
+    }
+    this.emit('firstLight', depth, l, hit);
+    return hit.length;
+  },
+  // Does first light dazzle this kind of thing (stagger it, break its tell)?
+  // Not what cannot see light, nor what is marked never to be dazzled.
+  dazzledByFirstLight(d) { return !!d && !d.noDazzle && d.photic !== 'blind'; },
   // 'moved': stepping away from the lamp lets the wick go out.
   kindleMoved(who) {
     const k = this.s.kindle, p = this.player;
@@ -257,6 +367,7 @@ export const lampMethods = {
   cancelKindle(quiet = false) {
     if (!this.s.kindle) return;
     this.s.kindle = null;
+    this.lightDirty?.();
     if (!quiet) { this.msg(L.LAMP_TEXT.cancel, 'warn'); this.interrupt = 'kindle'; }
   },
 
@@ -441,9 +552,14 @@ export const lampMethods = {
   },
 
   // 'lightSources' below: a lit city lamp.
+  // While it takes, a lamp glows a tile wider for every point of heat.
   cityLampLights(list) {
     const l = this.level?.lamp;
     if (l && l.lit) list.push({ x: l.x, y: l.y, r: L.LAMP_RADIUS, kind: 'cityLamp' });
+    else if (l) {
+      const k = this.s?.kindle, r = Math.min(L.LAMP_RADIUS - 1, Math.floor((k?.heat || 0) * L.KINDLE_GLOW));
+      if (k && k.depth === this.s.depth && k.x === l.x && k.y === l.y && r >= 1) list.push({ x: l.x, y: l.y, r, kind: 'kindling' });
+    }
     return list;
   },
 

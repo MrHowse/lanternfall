@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Tests for the city lamps (src/lamps.js): one dead lamp on every depth from 2
 // to 14 and none on 15, always reachable and never cutting a level in two;
-// kindling (six turns, cancelled by stepping away, rousing the street, paid
-// for with a flask or lantern oil); a lit lamp's light and the wanderers it
+// kindling (fed by the lantern dial, held while shuttered, cancelled by
+// stepping away, rousing the street, paid for with a flask or lantern oil, and
+// first light when it catches); a lit lamp's light and the wanderers it
 // keeps out; the starved Warden (health and the failed darkening, the pools
 // round the pillars); the lamp line both ways; the relight contract; and the
 // Warden who remembers (the reducer's cap and every adaptation).
@@ -12,10 +13,12 @@ import { Game, WANDER_MAX } from '../src/game.js';
 import { distanceMap, idx, tileAt } from '../src/mapgen.js';
 import { T, TILE } from '../src/tiles.js';
 import { Rng } from '../src/rng.js';
-import { edist } from '../src/fov.js';
+import { edist, line } from '../src/fov.js';
 import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
 import { makeRegistry } from './sim.mjs';
-import { lampMarker } from '../src/ui-lamps.js';
+import { lampMarker, lampsHtml } from '../src/ui-lamps.js';
+import { HINTS, HINT_GAP } from '../src/data/hints.js';
+import { pickHint, showHint } from '../src/hints.js';
 import * as L from '../src/data/lamps.js';
 import { WANDERER_HP, LAMPLIGHTER_DRAIN, SELLSWORD_ARMOUR } from '../src/data/warden-memory.js';
 
@@ -76,7 +79,7 @@ test('one dead lamp on each depth from 2 to 14, none on 1 or 15; reachable and n
   }
 });
 
-test('kindling with a flask takes six turns beside the lamp', () => {
+test('kindling with a flask: at Open it takes three turns beside the lamp', () => {
   const g = onDepth(4);
   besideLamp(g);
   giveFlask(g, 2);
@@ -89,10 +92,12 @@ test('kindling with a flask takes six turns beside the lamp', () => {
   assert.equal(flasks(g), 1, 'one flask poured in');
   assert.equal(g.player.oil, oil, 'the lantern keeps its oil');
   assert.ok(g.s.kindle);
-  for (let i = 0; i < L.KINDLE_TURNS - 1; i++) { g.wait(); assert.ok(!g.level.lamp.lit, `not lit after ${i + 1} turns`); }
+  assert.equal(g.player.dial, 2, 'the lantern is at Open');
+  const turns = L.KINDLE_HEAT / L.KINDLE_FEED[2];
+  for (let i = 0; i < turns - 1; i++) { g.wait(); assert.ok(!g.level.lamp.lit, `not lit after ${i + 1} turns`); }
   g.wait();
   const l = g.level.lamp;
-  assert.ok(l.lit, 'lit after six turns');
+  assert.ok(l.lit, `lit after ${turns} turns`);
   assert.equal(tileAt(g.level, l.x, l.y), T.LAMP_LIT);
   assert.equal(g.s.lamps[4], true);
   assert.equal(g.s.kindle, null);
@@ -136,8 +141,322 @@ test('stepping away puts the wick out; the oil stays in the lamp', () => {
   g.interact();
   assert.deepEqual(g.s.pendingChoice.options.map((o) => o.id), ['coax']);
   g.choose(0);
-  for (let i = 0; i < L.KINDLE_TURNS; i++) g.wait();
+  assert.equal(g.s.kindle.heat, 0, 'the heat went with the flame');
+  for (let i = 0; i < L.KINDLE_HEAT && !l.lit; i++) g.wait();
   assert.ok(l.lit);
+});
+
+// Start kindling on depth d with a flask, the lantern at dial `dial`. Returns the game.
+function kindling(d, dial = 2, seed = 'lamps-1') {
+  const g = onDepth(d, seed);
+  besideLamp(g);
+  g.player.oil = 800;
+  giveFlask(g, 2);
+  g.setDial(dial, true);
+  g.interact(); g.choose(0);
+  assert.ok(g.s.kindle, 'kindling');
+  return g;
+}
+// Spawn a monster of `type` on a free tile the lamp can see, `r` tiles from it (as near as it can be).
+function spawnAt(g, type, r) {
+  const l = g.level.lamp, lv = g.level;
+  let best = null;
+  for (let y = 1; y < lv.h - 1; y++) for (let x = 1; x < lv.w - 1; x++) {
+    if (!g.walkableAt(x, y) || g.monsterAt(x, y) || (x === g.player.x && y === g.player.y)) continue;
+    if (!g.clearLine(l.x, l.y, x, y)) continue;
+    const e = Math.abs(edist(x, y, l.x, l.y) - r);
+    if (!best || e < best.e) best = { x, y, e };
+  }
+  const m = g.spawn(type, best.x, best.y, { hunting: true });
+  m.target = { x: g.player.x, y: g.player.y };
+  return m;
+}
+
+test('the dial feeds the wick: Wick takes six turns, Blaze two, and shuttered holds its heat', () => {
+  const w = kindling(4, 1);
+  for (let i = 0; i < 5; i++) { w.wait(); assert.ok(!w.level.lamp.lit, `Wick: not lit after ${i + 1}`); }
+  assert.equal(w.s.kindle.heat, 5);
+  w.wait();
+  assert.ok(w.level.lamp.lit, 'Wick: lit after six');
+  const b = kindling(4, 3);
+  b.wait(); assert.ok(!b.level.lamp.lit);
+  b.wait(); assert.ok(b.level.lamp.lit, 'Blaze: lit after two');
+  const h = kindling(4, 2);
+  h.wait();
+  assert.equal(h.s.kindle.heat, 2);
+  h.setDial(0);
+  for (let i = 0; i < 8; i++) h.wait();
+  assert.equal(h.s.kindle.heat, 2, 'shuttered: the heat stays where it was');
+  assert.ok(!h.level.lamp.lit && h.s.kindle, 'and the wick is still alive');
+  assert.equal(h.s.log.filter((m) => /holds what heat it has/.test(m.text)).length, 1, 'said once');
+  assert.match(h.kindleStep(), /holds what heat/, 'the auto-run stops rather than wait for nothing');
+  h.toggleShutter();
+  h.wait(); h.wait();
+  assert.ok(h.level.lamp.lit, 'opened again, it catches');
+});
+
+test('the auto-run stops once, a breath short, and leaves the catch to you', () => {
+  const g = kindling(4, 2, 'breath-1');
+  assert.equal(g.kindleStep(), null, 'first turn: carry on');
+  assert.equal(g.kindleStep(), null, 'second turn: carry on');
+  assert.equal(g.s.kindle.heat, 4);
+  assert.match(g.kindleStep(), /One more breath/, 'stops a breath short');
+  assert.equal(g.s.kindle.heat, 4, 'without spending the turn');
+  assert.equal(g.kindleStep(), 'done', 'asked once: the next turn lets it catch');
+  assert.ok(g.level.lamp.lit);
+});
+
+test('a lantern that cannot feed it: coaxed by hand, one heat a turn', () => {
+  const g = kindling(5, 2);
+  g.setLantern(); // set down beside the lamp: it can't feed the wick from the floor
+  assert.ok(g.player.lantern, 'the lantern is on the floor');
+  assert.equal(g.kindleFeed(), L.KINDLE_HAND);
+  const heat = g.s.kindle.heat;
+  for (let i = 0; i < (L.KINDLE_HEAT - heat) / L.KINDLE_HAND - 1; i++) g.wait();
+  assert.ok(!g.level.lamp.lit);
+  assert.ok(logHas(g, /coax it by hand/));
+  g.wait();
+  assert.ok(g.level.lamp.lit);
+});
+
+test('a kindling lamp glows wider as the heat climbs', () => {
+  const g = kindling(6, 1);
+  assert.ok(!g.lightSources().some((q) => q.kind === 'kindling'), 'no glow at no heat');
+  g.wait(); g.wait(); g.wait();
+  const q = g.lightSources().find((x) => x.kind === 'kindling');
+  assert.ok(q && q.r === 3 * L.KINDLE_GLOW, `radius ${q?.r}`);
+  assert.equal(g.lightMap()[idx(g.level, g.level.lamp.x + 1, g.level.lamp.y)] > 0 || !g.walkableAt(g.level.lamp.x + 1, g.level.lamp.y), true);
+  g.cancelKindle(true);
+  assert.ok(!g.lightSources().some((x) => x.kind === 'kindling'), 'gone with the flame');
+});
+
+test('first light: what stands in the ring when it catches reels and is seared; outside is spared', () => {
+  const g = kindling(8, 2, 'first-1');
+  const l = g.level.lamp;
+  g.s.monsters = g.s.monsters.filter((m) => g.mdef(m).boss);
+  const inside = spawnAt(g, 'rat', 3);
+  inside.hp = inside.maxHp = 200;
+  const shade = spawnAt(g, 'shade', 4);
+  shade.hp = shade.maxHp = 200;
+  const outside = spawnAt(g, 'rat', 10);
+  outside.hp = outside.maxHp = 200;
+  assert.ok(edist(outside.x, outside.y, l.x, l.y) > L.LAMP_RADIUS + 0.5, 'one outside the ring');
+  for (const m of [inside, shade, outside]) m.speed = 0;
+  // Freeze them in place: no turns for monsters while it catches.
+  g.monsterTurn = () => {};
+  let ev = null;
+  const emit = g.emit;
+  g.emit = function (e, ...a) { if (e === 'firstLight') ev = { d: a[0], n: a[2].length }; return emit.call(this, e, ...a); };
+  g.wait(); g.wait(); g.wait();
+  assert.ok(l.lit);
+  const lo = 2 + L.FIRST_LIGHT_PER_DEPTH * 8, hi = 12 + L.FIRST_LIGHT_PER_DEPTH * 8;
+  const ratLost = 200 - inside.hp, shadeLost = 200 - shade.hp;
+  assert.ok(ratLost >= lo && ratLost <= hi, `the rat took ${ratLost}`);
+  assert.ok(shadeLost >= lo * L.FIRST_LIGHT_DARK && shadeLost <= hi * L.FIRST_LIGHT_DARK, `the shade, a thing of the dark, took ${shadeLost}`);
+  assert.equal(outside.hp, 200, 'outside the ring: untouched');
+  assert.ok(inside.status.staggered > L.FIRST_LIGHT_DAZE - 1 && shade.status.staggered, 'both reel');
+  assert.ok(!outside.status.staggered);
+  assert.ok(logHas(g, /first light floods the street/));
+  assert.ok(g.s.chronOut.some((e) => e.t === 'lore' && e.id === 'first-light'), 'the Lore of Ruin learns it');
+  assert.deepEqual(ev, { d: 8, n: 2 });
+});
+
+test('first light with nobody about: the effect, no damage, no lore', () => {
+  const g = kindling(3, 3, 'first-2');
+  g.s.monsters = [];
+  g.fx.length = 0;
+  let ev = null;
+  const emit = g.emit;
+  g.emit = function (e, ...a) { if (e === 'firstLight') ev = { d: a[0], n: a[2].length }; return emit.call(this, e, ...a); };
+  g.wait(); g.wait();
+  assert.ok(g.level.lamp.lit);
+  const fx = g.fx.find((f) => f.t === 'firstLight');
+  assert.ok(fx, 'the firstLight fx is pushed even with nobody about');
+  assert.equal(fx.n, 0);
+  assert.deepEqual(ev, { d: 3, n: 0 }, 'the event fires with no monsters');
+  assert.ok(!g.s.chronOut.some((e) => e.t === 'lore' && e.id === 'first-light'));
+  assert.ok(!logHas(g, /first light floods/));
+  assert.ok(!g.fx.some((f) => f.t === 'callout' && f.text === 'FIRST LIGHT'), 'plain LAMP LIT, no first light callout');
+});
+
+test('first light does not reach through a wall; townsfolk, the peaceful and a boss are spared', () => {
+  const g = kindling(9, 2, 'first-3');
+  const l = g.level.lamp, lv = g.level;
+  g.s.monsters = [];
+  const m = spawnAt(g, 'rat', 3);
+  m.hp = m.maxHp = 50;
+  assert.equal(g.firstLightTargets(l.x, l.y).length, 1);
+  m.peaceful = true;
+  assert.equal(g.firstLightTargets(l.x, l.y).length, 0, 'peaceful: spared');
+  m.peaceful = false;
+  for (const [type, why] of [['lamplighter', 'townsfolk'], ['warden', 'a boss']]) {
+    const o = g.spawn(type, m.x, m.y);
+    g.s.monsters = [o];
+    assert.equal(g.firstLightTargets(l.x, l.y).length, 0, `${why}: spared`);
+  }
+  g.s.monsters = [m];
+  // A real wall on the line between them.
+  const pts = line(l.x, l.y, m.x, m.y).filter(([x, y]) => !(x === l.x && y === l.y) && !(x === m.x && y === m.y) && !(x === g.player.x && y === g.player.y));
+  assert.ok(pts.length, 'something between the lamp and the rat');
+  const [wx, wy] = pts[0];
+  lv.tiles[idx(lv, wx, wy)] = T.WALL;
+  assert.equal(g.firstLightTargets(l.x, l.y).length, 0, 'behind a wall: spared');
+  g.monsterTurn = () => {};
+  g.wait(); g.wait(); g.wait();
+  assert.ok(l.lit);
+  assert.equal(m.hp, 50, 'and it really is untouched when the lamp catches');
+});
+
+test('first light kills count as yours', () => {
+  const g = kindling(10, 2, 'first-5');
+  g.s.monsters = [];
+  const m = spawnAt(g, 'rat', 2);
+  m.hp = 1;
+  g.monsterTurn = () => {};
+  const kills = g.s.stats.kills.rat || 0, xp = g.player.xp;
+  g.wait(); g.wait(); g.wait();
+  assert.ok(g.level.lamp.lit);
+  assert.ok(m.hp <= 0, 'the rat is dead');
+  assert.equal(g.s.stats.kills.rat, kills + 1, 'a kill on your tally');
+  assert.ok(g.player.xp > xp || g.player.level > 1, 'and its experience');
+});
+
+test('first light reads the light-readers: the blind are seared but not dazzled; the Abbess neither dazzled nor doubled', () => {
+  const g = kindling(12, 2, 'first-6');
+  g.s.monsters = [];
+  const abbess = spawnAt(g, 'abbess', 3);
+  const hound = spawnAt(g, 'hound', 4);
+  const shade = spawnAt(g, 'shade', 5);
+  for (const m of [abbess, hound, shade]) m.hp = m.maxHp = 300;
+  assert.equal(g.mdef(hound).photic, 'blind');
+  assert.ok(g.mdef(abbess).noDazzle && g.darkThing(g.mdef(abbess)), 'the Abbess is shy, so of the dark, but noDazzle');
+  g.monsterTurn = () => {};
+  g.wait(); g.wait(); g.wait();
+  assert.ok(g.level.lamp.lit);
+  const lo = 2 + L.FIRST_LIGHT_PER_DEPTH * 12, hi = 12 + L.FIRST_LIGHT_PER_DEPTH * 12;
+  const lost = (m) => 300 - m.hp;
+  assert.ok(lost(abbess) >= lo && lost(abbess) <= hi, `the Abbess took the plain sear: ${lost(abbess)}`);
+  assert.ok(!abbess.status.staggered, 'and does not reel');
+  assert.ok(lost(hound) >= lo && lost(hound) <= hi, `the blind hound took the plain sear: ${lost(hound)}`);
+  assert.ok(!hound.status.staggered, 'and does not reel: it never saw the flash');
+  assert.ok(lost(shade) >= lo * L.FIRST_LIGHT_DARK, `a plain thing of the dark is still doubled: ${lost(shade)}`);
+  assert.ok(shade.status.staggered, 'and reels');
+  assert.ok(logHas(g, /the thing standing in it reels\. 2 more only feel the heat\./), 'the log says who reels and who only feels it');
+  assert.equal(g.dazzledByFirstLight(g.mdef(hound)), false);
+  assert.equal(g.dazzledByFirstLight({ noDazzle: true }), false);
+  assert.equal(g.dazzledByFirstLight(g.mdef(shade)), true);
+});
+
+test('first light caught out of your sight: hurt, but heard not seen', () => {
+  let done = false;
+  for (let k = 0; k < 40 && !done; k++) {
+    const g = kindling(6, 2, `first-7-${k}`);
+    g.s.monsters = [];
+    const lv = g.level, l = lv.lamp;
+    // A tile the lamp can see and you can't.
+    let spot = null;
+    for (let y = 1; y < lv.h - 1 && !spot; y++) for (let x = 1; x < lv.w - 1; x++) {
+      if (!g.walkableAt(x, y) || g.monsterAt(x, y) || !g.inLampRing(x, y, l.x, l.y) || !g.clearLine(l.x, l.y, x, y)) continue;
+      if (g.los[idx(lv, x, y)]) continue;
+      spot = { x, y }; break;
+    }
+    if (!spot) continue;
+    const m = g.spawn('rat', spot.x, spot.y);
+    m.hp = m.maxHp = 100;
+    g.monsterTurn = () => {};
+    g.fx.length = 0;
+    g.wait(); g.wait(); g.wait();
+    if (!g.level.lamp.lit || g.canSee(m)) continue;
+    done = true;
+    assert.ok(m.hp < 100, 'it is seared all the same');
+    assert.ok(!g.fx.some((f) => f.t === 'dmg' && f.x === m.x && f.y === m.y), 'no damage number over the dark');
+    assert.ok(logHas(g, /Out of your sight, something yelps/), 'the log hears it');
+    assert.ok(!logHas(g, /the thing standing in it reels/), 'and does not claim you saw it reel');
+    assert.ok(!g.fx.some((f) => f.t === 'callout' && f.text === 'FIRST LIGHT'), 'no FIRST LIGHT over nothing you saw');
+  }
+  assert.ok(done, 'found a spot the lamp sees and you do not');
+  assert.equal(L.LAMP_TEXT.firstLight(2, 1), 'It catches all at once. Its first light floods the street, and the 2 things standing in it reel. Out of your sight, something yelps.');
+  assert.equal(L.LAMP_TEXT.firstLight(1), 'It catches all at once. Its first light floods the street, and the thing standing in it reels.');
+  assert.equal(L.LAMP_TEXT.firstLight(1, 0, 1), 'It catches all at once. Its first light floods the street, and the thing standing in it reels. Another only feels the heat.');
+  assert.equal(L.LAMP_TEXT.firstLight(0, 0, 2), 'It catches all at once. Its first light floods the street. The 2 things standing in it only feel the heat.');
+});
+
+test('the heat survives a save and load mid-kindle', () => {
+  const g = kindling(10, 2, 'first-4');
+  g.wait();
+  g.setDial(0);
+  const s = JSON.parse(JSON.stringify(g.toJSON()));
+  const g2 = new Game(reg, s);
+  assert.equal(g2.s.kindle.heat, 2);
+  assert.equal(g2.kindleLeft(), L.KINDLE_HEAT - 2);
+  g2.toggleShutter();
+  g2.wait(); g2.wait();
+  assert.ok(g2.level.lamp.lit);
+});
+
+test('the side block: heat, what the dial gives, Hold and Let it catch, who is in the ring', () => {
+  const g = kindling(7, 2, 'block-1');
+  g.s.monsters = [];
+  g.wait();
+  let h = lampsHtml(g);
+  assert.match(h, /2 of 6 heat/);
+  assert.match(h, /at Open feeds it 2 a turn: it catches in 2 turns/);
+  assert.match(h, /data-dial="0"[^>]*>Hold</);
+  assert.match(h, /data-lact="wait"/);
+  const m = spawnAt(g, 'rat', 2);
+  m.hp = m.maxHp = 99;
+  g.afterMove();
+  if (g.canSee(m)) assert.match(lampsHtml(g), /1 in the ring/);
+  g.setDial(0);
+  h = lampsHtml(g);
+  assert.match(h, /Shuttered: the wick holds its heat/);
+  assert.match(h, /data-dial="2"[^>]*>Let it catch</);
+  assert.ok(!/data-lact="wait"/.test(h), 'no Wait while shuttered: it would only wait');
+});
+
+test('Let it catch after a Blaze, with oil now too low for one, opens at Open (as f does)', () => {
+  const g = kindling(5, 3, 'block-2');
+  g.s.monsters = [];
+  g.wait();
+  g.setDial(0);
+  assert.equal(g.player.dialLit, 3);
+  assert.match(lampsHtml(g), /data-dial="3"[^>]*>Let it catch</, 'oil enough: back to Blaze');
+  g.player.oil = 90; // something drank it while you held
+  const h = lampsHtml(g);
+  assert.match(h, /data-dial="2"[^>]*>Let it catch</);
+  assert.ok(g.setDial(2), 'and that setting takes');
+  assert.equal(g.kindleFeed(), L.KINDLE_FEED[2]);
+});
+
+test('the kindling hint shows while you kindle, and only then', () => {
+  const hint = HINTS.find((x) => x.id === 'kindling');
+  assert.ok(hint && hint.key === 'f');
+  const g = onDepth(4);
+  besideLamp(g);
+  assert.ok(!hint.when(g, { t: 'tick' }));
+  giveFlask(g); g.interact(); g.choose(0);
+  assert.ok(hint.when(g, { t: 'tick' }));
+  assert.ok(!hint.when(g, { t: 'move' }));
+});
+
+test('a fresh player gets both lamp hints on the first lamp: the kindling one skips the hint gap', () => {
+  const g = onDepth(4, 'hint-gap');
+  g.s.hints = { seen: {}, last: null };
+  const chron = emptyChronicle();
+  besideLamp(g);
+  const first = pickHint(g, [], { chron });
+  assert.equal(first?.id, 'dead-lamp', `first sight of the lamp: ${first?.id}`);
+  showHint(g, first);
+  // Something else new this turn must still wait out the gap...
+  assert.equal(pickHint(g, [], { chron }), null, 'nothing else straight after');
+  giveFlask(g); g.interact(); g.choose(0);
+  assert.equal(pickHint(g, [], { chron }), null, 'never two hints in the same turn');
+  g.wait();
+  assert.ok(g.s.turn - g.s.hints.last < HINT_GAP, 'well inside the gap');
+  const next = pickHint(g, [], { chron });
+  assert.equal(next?.id, 'kindling', 'but the kindling hint arrives while you kindle');
+  showHint(g, next);
+  assert.equal(pickHint(g, [], { chron }), null, 'and once only');
 });
 
 test('kindling rouses the street (once), and noise carries', () => {
