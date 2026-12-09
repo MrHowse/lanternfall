@@ -7,7 +7,7 @@
 //
 // Run state (plain JSON, saved with the run):
 //   s.lamps        { depth: true }   depths whose city lamp you have relit
-//   s.kindle       { depth, x, y, heat, auto, held, hand } while you coax a lamp, else null
+//   s.kindle       { depth, x, y, heat, auto, held, hand, asked } while you coax a lamp, else null
 //   s.lampRide     { depth, x, y, left, auto } while you hold a lit lamp's post to ride home
 //   s.lampBark     how many lamps the town had heard of last time you came home
 //   level.lamp     { x, y, lit, paid, roused }   the level's city lamp (or null)
@@ -285,6 +285,8 @@ export const lampMethods = {
     }
     // Shuttered, waiting would only wait: the wick holds and nothing changes.
     if (!riding && !this.kindleFeed()) return L.LAMP_TEXT.hold;
+    // One step short, the auto-run stops once and leaves the moment to you.
+    if (!riding && !k.asked && this.kindleLeft() <= this.kindleFeed()) { k.asked = true; return L.LAMP_TEXT.lastBreath; }
     const depth = this.s.depth;
     this.wait();
     return (riding ? this.s.lampRide && this.s.depth === depth : this.s.kindle) ? null : 'done';

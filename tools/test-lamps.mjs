@@ -194,6 +194,17 @@ test('the dial feeds the wick: Wick takes six turns, Blaze two, and shuttered ho
   assert.ok(h.level.lamp.lit, 'opened again, it catches');
 });
 
+test('the auto-run stops once, a breath short, and leaves the catch to you', () => {
+  const g = kindling(4, 2, 'breath-1');
+  assert.equal(g.kindleStep(), null, 'first turn: carry on');
+  assert.equal(g.kindleStep(), null, 'second turn: carry on');
+  assert.equal(g.s.kindle.heat, 4);
+  assert.match(g.kindleStep(), /One more breath/, 'stops a breath short');
+  assert.equal(g.s.kindle.heat, 4, 'without spending the turn');
+  assert.equal(g.kindleStep(), 'done', 'asked once: the next turn lets it catch');
+  assert.ok(g.level.lamp.lit);
+});
+
 test('a lantern that cannot feed it: coaxed by hand, one heat a turn', () => {
   const g = kindling(5, 2);
   g.setLantern(); // set down beside the lamp: it can't feed the wick from the floor

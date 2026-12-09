@@ -72,6 +72,7 @@ export const LAMP_TEXT = {
   keep: 'You go back to coaxing the wick.',
   // Said as the heat climbs past each sixth of the way (the last one never: it catches).
   coax: ['The wick smokes.', 'A bead of flame, then nothing. Then a bead.', 'The glass fogs and clears.', 'The flame takes hold of one side.', 'Nearly. One more breath of flame and it goes.'],
+  lastBreath: 'One more breath of flame and it catches. Wait (.) to let it go, or shutter (f) and hold it for company.',
   hold: 'Shuttered, the wick holds what heat it has. Open the lantern when you want it to catch.',
   hand: 'Your lantern is not feeding it, so you coax it by hand. Slowly.',
   cancel: 'You step away and the wick gutters out. Your oil stays in the lamp, but the heat is gone: come back and coax it again.',
