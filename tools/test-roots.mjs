@@ -340,6 +340,86 @@ test('regrowth: away for ROOTS.regrow turns and burnt roots grow back as they we
   assert.equal(sound(l2, g.player), null);
 });
 
+test('regrowth: never over your set-down lantern, nor under a lasting surface (grease)', () => {
+  const g = rootGame('regrow-lantern');
+  const lv = g.level, p = g.player;
+  const [rx, ry] = besideRoot(g);
+  g.burnRoot(rx, ry, 1);
+  for (let k = 0; k < 3; k++) g.wait();
+  assert.equal(lv.tiles[idx(lv, rx, ry)], T.ROOT_ASH);
+  // Set the lantern down on the ash, and lay grease on another burnt root.
+  const [hx, hy] = (() => { const i = lv.tiles.indexOf(T.HANGING_ROOTS); return [i % lv.w, (i / lv.w) | 0]; })();
+  g.burnRoot(hx, hy, 1);
+  for (let k = 0; k < 3; k++) g.wait();
+  assert.equal(g.addSurface(hx, hy, 'grease'), 'grease');
+  p.x = rx; p.y = ry; g.lightDirty(); g.afterMove();
+  p.dial = 2; p.oil = 500;
+  assert.equal(g.setLantern(), true);
+  assert.deepEqual([p.lantern.x, p.lantern.y], [rx, ry]);
+  g.enterLevel(14, { arrive: 'down' });
+  g.s.turn += ROOTS.regrow + 10;
+  g.enterLevel(13, { arrive: 'up' });
+  const l2 = g.level;
+  assert.equal(l2.tiles[idx(l2, rx, ry)], T.ROOT_ASH, 'not grown over the lantern');
+  assert.equal(l2.tiles[idx(l2, hx, hy)], T.ROOT_ASH, 'not under lasting grease');
+  assert.equal(g.surfaceAt(hx, hy), 'grease', 'the grease still lies there');
+  assert.ok(l2.rootBurnt.some(([i]) => i === idx(l2, rx, ry)) && l2.rootBurnt.some(([i]) => i === idx(l2, hx, hy)), 'both wait');
+  // Walk back to it and pick it up: still in reach.
+  const d = distanceMap(l2, g.player.x, g.player.y);
+  assert.ok(d[idx(l2, rx, ry)] >= 0, 'the lantern can be reached');
+  g.player.x = rx; g.player.y = ry;
+  assert.equal(g.takeLantern(), true);
+});
+
+test('sealing a hollow: nothing is left in the root wall of its neck or shut inside', () => {
+  // Seeds the review found leaving a gaunt in a neck (h3-497-13) or sealed in (h-276-13).
+  for (const seed of ['h3-497-13', 'h3-961-13', 'h3-1532-13', 'h-276-13']) {
+    const g = new Game(reg);
+    g.newRun(seed);
+    g.enterLevel(13);
+    const lv = g.level;
+    for (const m of g.s.monsters) assert.notEqual(lv.tiles[idx(lv, m.x, m.y)], T.ROOTS, `${seed}: ${m.type} in a root wall`);
+    for (const h of lv.rootward.hollows.filter((o) => o.sealed)) {
+      for (const m of g.s.monsters) assert.ok(!(m.x >= h.x && m.y >= h.y && m.x < h.x + h.w && m.y < h.y + h.h), `${seed}: ${m.type} sealed in`);
+    }
+  }
+  // And made to happen: unseal a sealed hollow, stand monsters in its neck and
+  // all over its floor, and seal again.
+  let done = 0;
+  for (let k = 0; k < 30 && done < 3; k++) {
+    const g = new Game(reg);
+    g.newRun(`reseal-${k}`, 'wanderer');
+    g.enterLevel(13, { arrive: 'down' });
+    const lv = g.level, h = lv.rootward.hollows.find((o) => o.sealed);
+    if (!h) continue;
+    const inH = (x, y) => x >= h.x && y >= h.y && x < h.x + h.w && y < h.y + h.h;
+    // Back to as the map made them (every sealed hollow, or the others would count as cut off).
+    for (const o of lv.rootward.hollows) {
+      if (!o.sealed) continue;
+      g.s.items = g.s.items.filter((it) => !(it.x >= o.x && it.y >= o.y && it.x < o.x + o.w && it.y < o.y + o.h));
+      for (const [x, y] of o.neck) lv.tiles[idx(lv, x, y)] = T.ROOT_BED;
+      delete o.sealed;
+    }
+    const put = [];
+    for (const [x, y] of h.neck) put.push(g.spawn('rat', x, y, { asleep: true }));
+    for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) put.push(g.spawn('rat', x, y, { asleep: true }));
+    const n = g.s.monsters.length;
+    g.sealHollows();
+    assert.equal(h.sealed, true, 'sealed again');
+    const d = distanceMap(lv, g.player.x, g.player.y);
+    for (const m of put) {
+      if (m.hp <= 0) continue;
+      assert.notEqual(lv.tiles[idx(lv, m.x, m.y)], T.ROOTS, 'not in the root wall');
+      assert.ok(!inH(m.x, m.y), 'not shut in');
+      assert.ok(d[idx(lv, m.x, m.y)] >= 0, 'on ground joined to yours');
+    }
+    assert.equal(new Set(g.s.monsters.map((m) => `${m.x},${m.y}`)).size, g.s.monsters.length, 'no two on one cell');
+    assert.ok(g.s.monsters.length >= n - 1, 'moved out, not culled');
+    done++;
+  }
+  assert.ok(done >= 2, `${done} reseals tried`);
+});
+
 test('regrowth never shuts you away from the stairs', () => {
   const g = rootGame('regrow-guard');
   const lv = g.level, s = lv.stairs;
@@ -374,6 +454,37 @@ test('hanging roots: nothing more than a step away sees what stands in them, eit
     // You stand in the roots: the rat three steps off does not see you, and you do not see it.
     assert.equal(g.canSee(m), false);
   }
+});
+
+test('hanging roots hide you from noticing too: a monster three steps off does not pick you out in them', () => {
+  const g = rootGame('notice');
+  const lv = g.level, p = g.player;
+  const i = lv.tiles.indexOf(T.HANGING_ROOTS), x = i % lv.w, y = (i / lv.w) | 0;
+  p.x = x; p.y = y; g.lightDirty(); g.afterMove();
+  const st = g.stats();
+  const m = foe(g, 'rat', x + 3, y);
+  m.x = x + 3; m.y = y; // (noticePlayer is asked with inLos already worked out)
+  assert.equal(g.noticePlayer(m, st, 3, true), false, 'in the roots: not noticed from 3 away');
+  const m1 = foe(g, 'rat', x + 1, y);
+  m1.x = x + 1; m1.y = y;
+  assert.equal(g.noticePlayer(m1, st, 1, true), true, 'a step away it does');
+  // Off the roots, the same monster at the same range does.
+  lv.tiles[i] = T.FLOOR;
+  assert.equal(g.noticePlayer(m, st, 3, true), true, 'out of the roots: noticed');
+});
+
+test('g at the fire cap: refused, and no oil spent', () => {
+  const g = rootGame('kindle-cap');
+  const lv = g.level, p = g.player;
+  const [rx, ry] = besideRoot(g);
+  lv.fireN = FIRE.cap;
+  lv.surf ||= new Array(lv.w * lv.h).fill(0); lv.surfT ||= new Array(lv.w * lv.h).fill(0);
+  const oil = p.oil, turn = g.s.turn;
+  assert.equal(g.kindleRoot(rx, ry), false);
+  assert.equal(p.oil, oil, 'no oil spent');
+  assert.equal(g.s.turn, turn, 'no turn spent');
+  assert.equal(lv.tiles[idx(lv, rx, ry)], T.ROOTS);
+  assert.equal(g.s.log.at(-1).text, ROOT_WORDS.kindleCap);
 });
 
 test('save and load: the roots, the hollows, what burnt and when you left come back the same', () => {

@@ -20,8 +20,9 @@
 // Regrowth. Every root cell that burns is listed in lv.rootBurnt ([cell, the
 // tile it was]). Leave the level (lv.rootLeft, set on 'leaveLevel') for at least
 // ROOTS.regrow turns and, when you come back, each burnt cell that is clear
-// (no surface, creature or item on it, not where you stand) grows back as it
-// was. Root walls only ever stood where the level could do without them, so
+// (no surface, creature or item on it, not where you stand, not under your
+// lantern if you set it down there) grows back as it was. Root walls only ever
+// stood where the level could do without them, so
 // regrowth never cuts you off (and it checks: if the stairs could not be
 // reached, the walls stay burnt).
 //
@@ -197,12 +198,18 @@ export const rootMethods = {
         h.sealed = true;
         sealed++;
         done.push(h);
-        // Anything that wandered in when the level was stocked steps out first.
+        // Anything that wandered in when the level was stocked (an escort placed
+        // round its unique, say), or stands in the neck now walled with root,
+        // steps out first: to the nearest free cell on the level's side of the
+        // seal. With nowhere to go (never seen) it is taken off the level
+        // rather than left in the wall or shut in.
+        const onNeck = (x, y) => h.neck.some(([a, b]) => a === x && b === y);
         for (const m of s.monsters) {
-          if (m.hp <= 0 || !inHollow(m.x, m.y)) continue;
-          const spot = this.freeNear(h.neck[h.neck.length - 1][0], h.neck[h.neck.length - 1][1], 4, m);
-          if (spot && !inHollow(spot.x, spot.y)) { m.x = spot.x; m.y = spot.y; }
+          if (m.hp <= 0 || !(inHollow(m.x, m.y) || onNeck(m.x, m.y))) continue;
+          const spot = this.outsideSeal(h.neck[h.neck.length - 1], d, m);
+          if (spot) { m.x = spot.x; m.y = spot.y; } else m.hp = 0;
         }
+        s.monsters = s.monsters.filter((m) => m.hp > 0);
         const free = this.rng.shuffle(cells.slice());
         for (let k = this.rng.int(ROOTS.hollowLoot[0], ROOTS.hollowLoot[1]); k > 0 && free.length; k--) {
           const loot = this.rollLoot(s.depth + 1);
@@ -220,6 +227,21 @@ export const rootMethods = {
     if (redraw) this.afterMove?.({ quiet: true });
     return sealed;
   },
+  // The free cell nearest (ox, oy) that the player can reach (d: a distance
+  // map from the player, -1 where cut off) for monster m, or null. Searched in
+  // rings out to 12, the same order every time (no dice).
+  outsideSeal([ox, oy], d, m) {
+    const lv = this.level;
+    for (let r = 1; r <= 12; r++) {
+      for (let y = oy - r; y <= oy + r; y++) for (let x = ox - r; x <= ox + r; x++) {
+        if (Math.max(Math.abs(x - ox), Math.abs(y - oy)) !== r || !inside(lv, x, y)) continue;
+        const t = lv.tiles[idx(lv, x, y)];
+        if (d[idx(lv, x, y)] < 0 || t === T.STAIRS || t === T.UPSTAIRS || t === T.SHOP || !this.isFree(x, y, m)) continue;
+        return { x, y };
+      }
+    }
+    return null;
+  },
   // Burnt roots grow back, if you were away long enough. Returns the cells regrown.
   regrowRoots() {
     const lv = this.level, s = this.s, p = this.player;
@@ -236,7 +258,10 @@ export const rootMethods = {
     };
     for (const e of burnt) {
       const [i, was] = e, x = i % lv.w, y = (i / lv.w) | 0;
-      const clear = lv.tiles[i] === T.ROOT_ASH && !lying(i) && !this.monsterAt(x, y) && !this.itemsAt(x, y).length && !(p.x === x && p.y === y);
+      // Your lantern set down there counts as a thing lying on it (p.lantern is
+      // not in s.items), or the roots would grow over it out of your reach.
+      const lantern = p.lantern && !p.lantern.carriedBy && p.lantern.depth === s.depth && p.lantern.x === x && p.lantern.y === y;
+      const clear = lv.tiles[i] === T.ROOT_ASH && !lying(i) && !lantern && !this.monsterAt(x, y) && !this.itemsAt(x, y).length && !(p.x === x && p.y === y);
       if (clear) { if (lv.surf?.[i]) this.clearSurface(x, y); lv.tiles[i] = was; grown.push(e); } else keep.push(e);
     }
     // Never cut you off from the stairs (root walls only stood where the level
