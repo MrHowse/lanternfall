@@ -703,6 +703,16 @@ node tools/sim.mjs 200
 
 The first runs quick checks. The second has a bot play 200 games and reports how
 far it gets and what kills it, so you can see whether your new monster is too strong.
+Save one run before your mod and one after (`--no-mods` leaves every mod out, `--json >
+a.json` saves the results) and `--compare a.json b.json` says whether the win rate moved
+by more than chance. `node tools/balance-guard.mjs 400 --jobs 4` checks the whole
+standing rule: win rate inside 8-12% with every calling, no stuck runs, turns fast enough.
+
+If your mod is something a player chooses to use (a lever, a landmark, a new action),
+the default bot will not use it. The bot's behaviour flags (`--landmarks` so far) play
+the same seeds with and without the behaviour and print one A/B line; adding a flag for
+your own system means a rule in `tools/sim.mjs` (see `Bot.useLandmarks`) and its name
+in `BEHAVIOUR_FLAGS`.
 
 ## Filters and events
 
@@ -727,6 +737,7 @@ next one, and so on, in the order they were registered (the game's own packs in
 | `notice` | `range`, `monster` (always a real monster; the side panel shows the range before this filter) | a monster checks whether your light gives you away |
 | `oilBurn` | oil burned per turn | the lantern burns |
 | `wanderEvery` | turns between wandering monsters (on average) | each turn |
+| `wardenHp` | the Warden's starting health, `lampsLit` | the Warden wakes in its hall, before what it remembers adds to it. The sim's `--tune wardenBaseHp=...` works through this filter. |
 | `monsterAct` | `false`, `monster, { dd, seesPlayer, inLos }` | a monster's turn, after its own `act`. Return `true` if you used its turn. |
 | `playerDamage` | `n`, `target, kind, source` | the player is about to take damage |
 | `meleeDamage` | `n`, `attacker, defender, crit` | a melee hit has rolled its damage, before armour |
@@ -1047,7 +1058,15 @@ Other things to know:
   records, but give no flame memories.
 - Tests and `tools/sim.mjs` use `emptyChronicle()` and never touch storage.
   `node tools/sim.mjs --campaign 50` plays 50 descents in a row with one
-  Chronicle carried between them, and prints how the line and the gutterlights went.
+  Chronicle carried between them, and prints how the line and the gutterlights went
+  (`--campaigns 8 --jobs 4` plays eight such campaigns side by side and pools them).
+- `--chronicle veteran` starts every run from a seeded veteran Chronicle
+  (`tools/chronicle-fixtures.mjs`: forty nights, all lore and landmarks found, three
+  wins remembered by the Warden, a line of three deaths). `--chronicle file.json`
+  starts from one you saved. `--band` compares empty and veteran on the same seeds:
+  if your Chronicle key makes a veteran stronger, this is where it shows. Add your
+  key to the veteran there (fold an event through `advanceChronicle`, as it does)
+  so the check sees it.
 
 ## Flame memories
 

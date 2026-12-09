@@ -209,9 +209,15 @@ in Node too (the tests and the bot use it there).
 ## Checks
 
 ```bash
-node tools/test-all.mjs          # every test file
+node tools/test-all.mjs          # every test file, one per CPU at a time
+node tools/test-all.mjs --jobs 1 # one after another
+node tools/test-all.mjs lamps    # only the files whose names contain "lamps"
 node tools/test-smoke.mjs        # just the smoke test: 30 seeded runs, save/load replays
 ```
+
+GitHub Actions runs `node tools/test-all.mjs` on every push and pull request
+(`.github/workflows/test.yml`). The balance guard below is too slow for that:
+run it by hand before a merge.
 
 The sim plays whole descents with a bot and reports what happened: the win rate
 with a 95% interval, how deep runs get (quartiles, by district), deaths by cause
@@ -231,8 +237,63 @@ node tools/sim.mjs --compare before.json after.json                   # what cha
 
 `--tune` takes any name listed in `src/data/tuning.js` (dots reach inside
 tables: `TELLS.smash.dmg=4d8`, `WATER.spoil=0.2`). Plain constants are listed
-there too, marked as not tunable from the sim. `--compare` says whether a change
-in win rate is more than chance.
+there too, marked as not tunable from the sim. A few go through a filter
+instead: `wanderEvery`, `oilBurnMult`, and the Warden's health,
+`wardenBaseHp`, `wardenPerLamp` and `wardenMinHp` (the balance lever in
+`roadmap.md`). `--compare` says whether a change in win rate is more than chance.
+
+A run counts as a win, a death or stuck. A step where nothing happened (a
+level-up waiting in the middle of a step) no longer ends a run uncounted.
+
+**The balance guard** checks the standing rules in one go: the win rate over
+1000 runs with every calling must be inside 8-12% (it fails outside, or when
+the whole 95% interval is outside), no run may get stuck, and `tools/bench.mjs`
+must stay under 2 ms a turn at depth 13. It also reports how many runs had the
+lantern run dry (`oilOut`, also in every `--json` run record).
+
+```bash
+node tools/balance-guard.mjs                  # 1000 runs, 4 jobs: about 15-20 minutes
+node tools/balance-guard.mjs 200 --jobs 2     # a quicker, rougher look
+node tools/balance-guard.mjs --tune wardenBaseHp=280   # would this number pass?
+```
+
+**A/B lines.** A behaviour flag makes the bot do something the default bot
+does not. Given one, the sim plays the same seeds twice, default bot and
+flagged bot, and ends with one line: both win rates with their intervals, the
+change in points, and how many seeds only one side won (a paired sign test, so
+it can tell a real 1-2 point change from luck sooner than the intervals can).
+`--no-ab` plays the flagged bot only.
+
+```bash
+node tools/sim.mjs 400 --calling all --landmarks --jobs 4   # the bot uses landmarks
+```
+
+`--landmarks`: the bot pours at the Great Kiln, sits the Root Throne when hurt,
+draws from the Last Cask, pulls the levers at Lock-gate Three, the Old Cistern
+and (onto foes) the Bellows Gallery, stands in First Dawn's light, tips
+braziers onto foes and throws fire at foes beside oil barrels from outside the
+blast. It never rings the Drowned Belfry, uses the well bucket, jumps at Saint
+Ivo's Steps or shoves barrels. Without the flag the bot ignores landmarks, as
+before. A big gap between the two is a tuning signal: humans use them.
+
+**The long-game budget.** `--chronicle empty|veteran|file.json` starts every
+run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty
+nights in: every Lore of Ruin entry and landmark found, 160 lamps lit, three
+wins (the Warden remembers three callings) and three deaths since (a line of
+the flame and gutterlights). `--band` plays the same seeds from an empty and
+from the veteran Chronicle and prints the A/B line and the budget: a veteran
+may win at most 2 points more often. `--unlocks` makes `--calling all` (and the
+ancestry) pick only from what that Chronicle has unlocked, as the character
+screen does; from an empty Chronicle that is the Wanderer alone.
+
+```bash
+node tools/sim.mjs 1000 --calling all --band --jobs 4       # the long-game budget check
+node tools/sim.mjs --campaign 50 --campaigns 8 --jobs 4 --calling all --unlocks
+```
+
+`--campaign N` plays N nights in a row, carrying the Chronicle; `--campaigns K`
+plays K such campaigns (one per job at a time) and pools them into windows of
+ten nights, each with its interval, then compares the first window with the last.
 
 ```bash
 node tools/bench.mjs             # ms per turn at depths 3, 8 and 13
