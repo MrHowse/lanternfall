@@ -40,7 +40,11 @@ export const townMethods = {
     const d = this.idef(it);
     if (!d || d.kind === 'gold' || d.kind === 'quest') return 0;
     let v = d.value ?? defaultValue(d);
+    // Untried gear is priced as it looks (src/curses.js): its plus and affix are hidden.
+    if (it.veiled) return Math.max(1, Math.round(v));
     const e = it.ench || 0;
+    const af = this.affixDef?.(it);
+    if (af) v *= af.value ?? 1;
     if (e > 0) v = v * (1 + 0.3 * e) + 40 * e;
     else if (e < 0) v *= 0.5;
     if (d.kind === 'wand') v *= 0.4 + 0.6 * Math.min(1, (it.charges || 0) / (d.charges?.[1] || 6));
@@ -62,6 +66,7 @@ export const townMethods = {
   shopBuys(shopId, it) {
     const shop = this.shopDef(shopId), d = this.idef(it);
     if (!shop || shop.stash || !d || d.kind === 'gold' || d.kind === 'quest') return false;
+    if (this.isStuck?.(it)) return false; // cursed and worn: it will not come off to be sold
     if (shop.buysAll) return true;
     // Something unidentified is judged by its kind alone, so which unknowns a
     // shop will take can't give away what they are.
@@ -120,10 +125,13 @@ export const townMethods = {
       stock.push(this.makeItem(d.id, this.shopExtras(d, depth)));
     }
   },
-  // Random extras for shop goods: never tarnished.
+  // Random extras for shop goods: never tarnished, never untried or cursed, and
+  // never with a bad affix (src/data/affixes.js).
   shopExtras(d, depth = this.stockDepth()) {
     const ex = this.rollItemExtras(d, depth);
     if (ex.ench < 0) delete ex.ench;
+    delete ex.veiled; delete ex.cursed;
+    if (ex.affix && this.reg.affix?.[ex.affix]?.tone === 'bad') delete ex.affix;
     return ex;
   },
   restockTown() {
@@ -259,6 +267,7 @@ export const townMethods = {
     if (!home || !this.inShop(home.id)) return false;
     const p = this.player, it = p.inv.find((x) => x.id === invId), st = this.s.town.stash;
     if (!it) return false;
+    if (this.isStuck?.(it)) return this.refuseStuck(it);
     const same = stacks(this.idef(it)) && st.find((x) => x.type === it.type);
     if (!same && st.length >= STASH_MAX) { this.msg('Your chest is full.', 'warn'); return false; }
     for (const k of Object.keys(p.equip)) if (p.equip[k] === it.id) p.equip[k] = null;

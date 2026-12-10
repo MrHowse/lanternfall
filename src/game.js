@@ -28,6 +28,8 @@ import { DAZZLE_ACC, MARK_ACC } from './data/lanternarts.js';
 import { EQUIP_SLOTS, LENS_TEXT, slotsFor } from './data/lenses.js';
 import { INK_WORDS } from './data/inkdark.js';
 import { ENDINGS, STONE_TEXT } from './data/endings.js';
+import { AFFIXES, CURSE_TEXT } from './data/affixes.js';
+import { curseMethods } from './curses.js';
 const FIRE_SURF = SURFACES.fire.code, SMOKE_SURF = SURFACES.smoke.code; // lv.surf codes (src/surfaces.js)
 
 export const MAX_DEPTH = 15;
@@ -502,12 +504,15 @@ export class Game {
     if (d.kind === 'gold') return { qty: rng.int(5, 15) + depth * rng.int(3, 8) };
     if (d.kind === 'wand') { const [lo, hi] = d.charges || [3, 8]; return { charges: rng.int(lo, hi) }; }
     if (d.kind === 'ammo' || (d.stack && d.bundle)) { const [lo, hi] = d.bundle || [5, 10]; return { qty: rng.int(lo, hi) }; }
+    const ex = {};
     if (d.kind === 'weapon' || d.kind === 'armour') {
       const r = rng.float();
-      if (r < 0.1) return { ench: -1 };
-      if (r < 0.35) return { ench: rng.int(1, 1 + Math.floor(depth / 4)) };
+      if (r < 0.1) ex.ench = -1;
+      else if (r < 0.35) ex.ench = rng.int(1, 1 + Math.floor(depth / 4));
     }
-    return {};
+    // Found gear comes untried, maybe cursed, maybe with an affix (src/curses.js),
+    // on a stream of its own so the levels and their loot roll as they did before.
+    return this.rollGear(d, ex, new Rng(hashSeed(`${this.s.seed}:gear:${this.s.nextId}:${depth}:${d.id}`)));
   }
 
   spawn(type, x, y, opts = {}) {
@@ -566,8 +571,9 @@ export class Game {
     // flashCooldown, lanceRange, lanceTurns. Summed over every slot (EQUIP_SLOTS:
     // both rings count).
     // Two of the same ring do not add up: the second of a kind counts for nothing (wornDefs).
-    const defs = this.wornDefs();
-    const sum = (k) => defs.reduce((n, d) => n + (d[k] || 0), 0);
+    // Affixes on worn items (src/data/affixes.js) add their fields too: wornMods.
+    const defs = this.wornDefs(), mods = this.wornMods(defs);
+    const sum = (k) => mods.reduce((n, d) => n + (d[k] || 0), 0);
     const has = (k) => defs.find((d) => d[k]);
     const moss = has('mossRegen'), lv = this.level;
     const onMoss = !!moss && !!lv && !!lv.lit[idx(lv, p.x, p.y)];
@@ -577,7 +583,7 @@ export class Game {
     return {
       dice: wd ? wd.dmg : '1d3',
       dmgBonus: b.dmg + (w ? w.ench : 0) + sum('dmgBonus') + fury + A.dmg,
-      acc: 60 + (wd?.acc || 0) + b.acc + (w ? w.ench * 3 : 0) + A.acc,
+      acc: 60 + (wd?.acc || 0) + b.acc + (w ? w.ench * 3 : 0) + A.acc + sum('accMod'),
       dodge: 10 + sum('dodge') + b.dodge + A.dodge,
       ac: sum('ac') + (a ? a.ench : 0) + b.ac,
       light: L.light,
@@ -586,8 +592,8 @@ export class Game {
       noticeLens: L.noticeLens, noticeAdj: sum('notice'), // worn 'notice' (a verdant lens), and what it did to the lit range
       flashOil: sum('flashOil'), flashCooldown: sum('flashCooldown'), lanceRange: sum('lanceRange'), lanceTurns: sum('lanceTurns'),
       crit: 0.05 + b.crit,
-      stealth: b.stealth + sum('stealth'),
-      regen: (1 + b.regen * 0.6) * defs.reduce((n, d) => n * (d.regen || 1), 1) * (onMoss ? moss.mossRegen : 1) * A.regen,
+      stealth: Math.max(-0.5, b.stealth + sum('stealth')), // below -0.5 would wake sleepers too often (1 / (1 + stealth))
+      regen: (1 + b.regen * 0.6) * mods.reduce((n, d) => n * (d.regen || 1), 1) * (onMoss ? moss.mossRegen : 1) * A.regen,
       fury: !!fury,
       oilSave: Math.max(-0.5, Math.min(0.8, b.oilSave + sum('oilSave') + A.oilSave)),
       // Relic flags (see MODDING.md).
@@ -758,10 +764,15 @@ export class Game {
       const f = this.s.flavour[d.id] || ['strange', '#ccc'];
       base = d.kind === 'potion' ? `${f[0]} potion` : d.kind === 'wand' ? `${f[0]} wand` : `scroll titled "${f[0]}"`;
     } else base = d.name;
+    // Untried gear hides its plus and affix (src/curses.js); a known affix goes in front.
+    const veiled = !!it.veiled;
+    if (veiled) base = `untried ${base}`;
+    else if (it.affix) { const a = this.reg.affix?.[it.affix]; if (a) base = `${a.name} ${base}`; }
     if (it.heirOf) base = `${String(it.heirOf).split(' ')[0]}'s ${base}`;
     const many = withQty && it.qty > 1;
     if (many) base = pluralName(base);
-    if (it.ench) base += ` ${it.ench > 0 ? '+' : ''}${it.ench}`;
+    if (it.ench && !veiled) base += ` ${it.ench > 0 ? '+' : ''}${it.ench}`;
+    if (it.cursed && !veiled) base += ' (cursed)';
     if (d.kind === 'wand' && known) base += ` (${it.charges ?? 0})`;
     if (d.label) { const l = d.label(this, it); if (l) base += ` ${l}`; }
     return many ? `${it.qty} ${base}` : base;
@@ -1411,7 +1422,12 @@ export class Game {
     const slots = slotsFor(this.idef(it).kind).filter((k) => k in this.player.equip);
     if (!slots.length) { this.msg(`You can't wear or wield ${this.aName(it)}.`, 'dim'); return false; }
     const worn = slots.find((k) => this.player.equip[k] === id);
-    const slot = worn || (slots.includes(want) ? want : slots.find((k) => !this.player.equip[k]) || slots[0]);
+    // Cursed gear (src/curses.js) will not come off, nor give up its slot. A ring
+    // with no hand chosen and both full goes in place of one that is not cursed.
+    if (worn && it.cursed) return this.refuseStuck(it);
+    const stuckIn = (k) => this.equipped(k)?.cursed;
+    const slot = worn || (slots.includes(want) ? want : slots.find((k) => !this.player.equip[k]) || slots.find((k) => !stuckIn(k)) || slots[0]);
+    if (!worn && stuckIn(slot)) return this.refuseStuck(this.equipped(slot));
     if (slots.length > 1) return this.act(() => {
       // Rings: two at once (src/data/lenses.js SLOT_KINDS).
       const eq = this.player.equip;
@@ -1420,6 +1436,7 @@ export class Game {
       eq[slot] = id;
       this.fx.push({ t: 'ring', x: this.player.x, y: this.player.y, on: true });
       this.msg(old ? `You slip off your ${this.itemName(old)} and put on your ${this.itemName(it)}.` : `You put on your ${this.itemName(it)}.`, 'info');
+      this.wornNow(it);
       this.lightDirty?.();
       return true;
     });
@@ -1440,6 +1457,8 @@ export class Game {
         let hint = '';
         if (d.launcher) hint = this.ammoFor(it).length ? ' Press v to shoot.' : ` It shoots ${AMMO_NAMES[d.launcher] || 'ammunition'}, and you have none.`;
         this.msg(`You ${slot === 'weapon' ? 'wield' : 'put on'} your ${this.itemName(it)}.${hint}`, 'info');
+        this.wornNow(it);
+        this.lightDirty?.(); // an affix may change your light
       }
       return true;
     });
@@ -1448,6 +1467,7 @@ export class Game {
   drop(id) {
     const p = this.player, it = p.inv.find((x) => x.id === id);
     if (!it) return false;
+    if (this.isStuck(it)) return this.refuseStuck(it);
     return this.act(() => {
       for (const k of Object.keys(p.equip)) if (p.equip[k] === id) p.equip[k] = null;
       p.inv.splice(p.inv.indexOf(it), 1);
@@ -1481,6 +1501,7 @@ export class Game {
   throwItem(id, tx, ty) {
     const p = this.player, it = p.inv.find((x) => x.id === id);
     if (!it || (tx === p.x && ty === p.y)) return false;
+    if (this.isStuck(it)) return this.refuseStuck(it);
     const path = this.throwPath(tx, ty);
     if (!path.length) { this.msg('There is no room to throw that way.', 'dim'); return false; }
     if (this.spareFolk(this.monsterAt(...path[path.length - 1]), 'You think better of it.')) return false;
@@ -2089,6 +2110,7 @@ export function buildRegistry(base, mods = []) {
     boons: (base.boons || BOONS).map((d) => ({ ...d })),
     endings: (base.endings || ENDINGS).map((d) => ({ ...d })), // what lifting the Dawnstone offers (src/data/endings.js)
     shops: (base.shops || SHOPS).map((d) => ({ ...d })),
+    affixes: (base.affixes || AFFIXES).map((d) => ({ ...d })), // words on single pieces of gear (src/data/affixes.js)
     hooks: {},
     filters: {},
     generators: {},
@@ -2110,6 +2132,8 @@ export function buildRegistry(base, mods = []) {
     addBoon: (def) => upsert(reg.boons, def),
     // An ending the Dawnstone offers { id, name, desc, ok?(game), take(game) } (src/data/endings.js).
     addEnding: (def) => upsert(reg.endings, def),
+    // An affix { id, name, kinds, tone, freq, value, ...worn fields } (src/data/affixes.js).
+    addAffix: (def) => upsert(reg.affixes, def),
     addShop: (def) => upsert(reg.shops, { sells: () => false, services: [], ...def }),
     addStock: (shopId, itemId, qty = 1) => { const s = reg.shops.find((x) => x.id === shopId); if (s) s.always = [...(s.always || []), { id: itemId, qty }]; },
     editMonster: (id, changes) => upsert(reg.monsters, { id, ...changes }),
@@ -2140,6 +2164,7 @@ export function buildRegistry(base, mods = []) {
   reg.calling = Object.fromEntries(reg.callings.map((d) => [d.id, d]));
   reg.ancestry = Object.fromEntries(reg.ancestries.map((d) => [d.id, d]));
   reg.shop = Object.fromEntries(reg.shops.map((d) => [d.id, d]));
+  reg.affix = Object.fromEntries(reg.affixes.map((d) => [d.id, d]));
   return reg;
 }
 
@@ -2149,6 +2174,8 @@ Object.assign(Game.prototype, lanternMethods);
 Object.assign(Game.prototype, legendMethods);
 // The town, shops, recall and kept levels (src/town.js).
 Object.assign(Game.prototype, townMethods);
+// Affixes, untried gear and light curses (src/curses.js).
+Object.assign(Game.prototype, curseMethods);
 // Monster abilities (src/bestiary.js), shooting (src/archery.js) and the bounty board (src/bounties.js).
 Object.assign(Game.prototype, bestiaryMethods, archeryMethods, bountyMethods);
 // Districts: which quarter of the city each depth is, street names, arrival cards (src/districts.js).

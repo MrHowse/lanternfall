@@ -144,6 +144,10 @@ test('fire runs along grease and burns it away; a splash lights it; spill refuse
 
 test('a fire running across a big grease patch is announced once, not every turn it spreads', () => {
   const g = hall('grease-said');
+  // The fire's own dice from a fixed point, so new loot in the item list (which
+  // moves the level's dice) cannot change it. About 1 start in 5 stalls for more than
+  // 3 turns and is rightly said twice; this one (like the old seed) does not.
+  g.rng.s = 2;
   for (let y = 18; y <= 22; y++) for (let x = 33; x <= 60; x++) g.addSurface(x, y, 'grease');
   g.player.status.burning = 0;
   g.addSurface(33, 20, 'fire');

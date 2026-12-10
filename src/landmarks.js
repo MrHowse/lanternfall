@@ -793,13 +793,17 @@ export const landmarkMethods = {
     const va = (da.value || 0) + 0.01 * (avgDice(da.dmg) + (da.acc || 0) / 10), vb = (db.value || 0) + 0.01 * (avgDice(db.dmg) + (db.acc || 0) / 10);
     const base = va >= vb ? a : b;
     const out = { type: base.type, ench: Math.max(a.ench || 0, b.ench || 0) + 1 };
-    // The better affix: the one on the better-enchanted piece, else whichever there is.
-    const af = [a, b].filter((it) => it.affix).sort((x, y) => (y.ench || 0) - (x.ench || 0))[0];
+    // The better affix: a good one before a trade-off, then the one on the
+    // better-enchanted piece. A bad affix burns off in the fire (src/data/affixes.js).
+    const rank = (it) => ({ good: 2, trade: 1 }[this.reg.affix?.[it.affix]?.tone] ?? (this.reg.affix?.[it.affix] ? 0 : 1));
+    const af = [a, b].filter((it) => it.affix && rank(it) > 0).sort((x, y) => rank(y) - rank(x) || (y.ench || 0) - (x.ench || 0))[0];
     if (af) out.affix = af.affix;
     return out;
   },
   lmKilnPreview(a, b) {
     const r = this.kilnResult(a, b);
+    // Untried pieces keep their secrets until the kiln pours (src/curses.js).
+    if (a.veiled || b.veiled) return `${this.itemName({ type: r.type, id: -1, qty: 1 })}, its plus untold`;
     return this.itemName({ ...r, id: -1, qty: 1 });
   },
   lmKilnPick(lm, id) {
@@ -811,6 +815,9 @@ export const landmarkMethods = {
     p.inv.splice(p.inv.indexOf(other), 1);
     const keep = { ...hand, type: r.type, ench: r.ench };
     if (r.affix) keep.affix = r.affix; else delete keep.affix;
+    delete keep.cursed; delete keep.veiled; // the kiln burns out a curse, and what it pours you know (src/curses.js)
+    if (hand.cursed) delete hand.cursed;
+    if (hand.veiled) delete hand.veiled;
     Object.assign(hand, keep);
     lm.state.pours = (lm.state.pours || 0) + 1;
     this.msg(WORDS.kiln, 'good');

@@ -186,7 +186,7 @@ test('teaching: hint, help, What\'s new, the pack menu and MODDING', () => {
   assert.equal(!!h.when(g, { t: 'tick' }), true);
   assert.ok(HELP_TABS.some((t) => /ring on each hand/.test(tabText(t, {}))), 'help');
   assert.match(WHATS_NEW[0].text, /ring on each hand/);
-  assert.equal(WHATS_NEW_ID, 'variety-1');
+  assert.match(WHATS_NEW_ID, /^variety-/); // later sweep pieces bump it
   const ui = root('src/ui.js');
   assert.match(ui, /askRingSlot\(it\)/, 'the pack menu asks which ring comes off');
   assert.match(ui, /Which ring comes off\?/);

@@ -423,6 +423,7 @@ test('auto-explore and travel reach the stairs on fresh levels (monsters removed
     if (depth > 1) g.enterLevel(depth);
     g.s.monsters = [];
     g.s.wanderers = 1e9; // no wandering monsters either
+    delete g.level.inkWells; // nor inklings from a night well that leaks while we explore (src/inkdark.js)
     g.afterMove();
     let reason = null;
     for (let i = 0; i < 5000; i++) {

@@ -209,6 +209,7 @@ test('lance: what it touches is marked: seen in the dark anywhere in your line o
   g.setDial(0, true);
   const shade = put(g, 'shade', 27, 19, { asleep: true }); // a shadow in the dark: unseen
   const rat = put(g, 'rat', 30, 19, { asleep: true });
+  shade.energy = rat.energy = 0; // neither takes a turn (and ticks its mark down) before we look: spawn energy is a die roll
   assert.equal(g.canSee(shade), false, 'unseen before');
   const hit0 = g.hitChance(p, rat);
   g.lance(40, 19);

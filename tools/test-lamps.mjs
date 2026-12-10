@@ -126,8 +126,11 @@ test('kindling with lantern oil, and with no oil at all', () => {
 });
 
 test('stepping away puts the wick out; the oil stays in the lamp', () => {
-  const g = onDepth(6);
-  const spot = besideLamp(g);
+  // A lamp with a step away from it to take (a lamp in a corner has none): the
+  // first seed that has one, so new loot in the item list cannot break the test.
+  const canLeave = (g, spot) => N8.some(([ax, ay]) => g.walkableAt(spot.x + ax, spot.y + ay) && Math.max(Math.abs(spot.x + ax - g.level.lamp.x), Math.abs(spot.y + ay - g.level.lamp.y)) > 1);
+  let g, spot;
+  for (let k = 0; k < 20; k++) { g = onDepth(6, k ? `lamps-away-${k}` : 'lamps-1'); spot = besideLamp(g); if (canLeave(g, spot)) break; }
   giveFlask(g, 1);
   g.interact(); g.choose(0);
   g.wait(); g.wait();

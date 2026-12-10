@@ -180,7 +180,7 @@ function canalGame(seed = 'swim') {
     g.enterLevel(7);
     const lv = g.level;
     if (lv.kind !== 'canals') continue;
-    g.s.monsters = []; g.s.items = [];
+    g.s.monsters = []; g.s.items = []; g.s.wanderers = 1e9; // and no wanderer walks in on the swim
     for (let i = 0; i < lv.tiles.length; i++) {
       if (lv.tiles[i] !== T.QUAY) continue;
       const x = i % lv.w, y = (i / lv.w) | 0;

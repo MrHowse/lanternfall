@@ -190,7 +190,9 @@ test('a far-off monster that is fleeing does not stop auto-explore; a hunting on
   assert.ok(g.isFleeing(m));
   assert.deepEqual(g.dangers(), [], 'running away 18 tiles off is no danger');
   assert.ok(!/^Not with/.test(g.exploreStep() || ''), 'explore goes on');
-  m.hp = m.maxHp; g.player.x = 3; m.x = p.x + 18; m.y = p.y; g.afterMove();
+  m.hp = m.maxHp; g.player.x = 3; m.x = p.x + 18; m.y = p.y;
+  g.level.lit[idx(g.level, m.x, m.y)] = 1; // explore may have stepped off the first row: light where it stands now
+  g.afterMove();
   const r = g.exploreStep();
   assert.equal(r, 'Not with the tunnel goblin in sight (18 tiles east).');
   assert.equal(g.restStep(), r);

@@ -168,8 +168,18 @@ export const ITEMS = [
       g.splash(p.x, p.y, 2, (m) => { if (m === p) return; g.damage(m, g.rng.roll('2d5'), 'fire', p); if (m.hp > 0) g.addStatus(m, 'burning', 3); }, '#ff8a3d');
     } },
   { id: 's_naming', kind: 'scroll', value: 90, name: 'scroll of naming', glyph: '?', freq: 2, depth: [1, 15],
-    desc: 'Tells you what every unknown potion, scroll and wand in your pack is.',
-    use(g) { const kinds = g.unknownKinds().filter((id) => id !== 's_naming'); for (const id of kinds) g.identify(id); g.msg(kinds.length ? `The page whispers names: ${kinds.map((id) => g.reg.item[id].name).join('; ')}.` : 'The page whispers, but you already know everything you carry.', 'magic'); } },
+    desc: 'Tells you what every unknown potion, scroll and wand in your pack is, and the truth of every untried piece of gear (its plus, affix and any curse).',
+    use(g) {
+      const kinds = g.unknownKinds().filter((id) => id !== 's_naming'), gear = g.veiledGear?.() || [];
+      for (const id of kinds) g.identify(id);
+      for (const it of gear) g.unveil(it, true);
+      const names = [...kinds.map((id) => g.reg.item[id].name), ...gear.map((it) => g.itemName(it))];
+      g.msg(names.length ? `The page whispers names: ${names.join('; ')}.` : 'The page whispers, but you already know everything you carry.', 'magic');
+    } },
+  // Light curses (src/curses.js): lifts every curse in your pack.
+  { id: 's_absolve', kind: 'scroll', value: 90, name: 'scroll of absolution', glyph: '?', freq: 2, depth: [1, 15],
+    desc: 'Lifts the curse from every cursed piece of gear you wear or carry, so it can come off.',
+    use(g) { if (!g.liftCurses()) g.msg('A white light runs over your gear, finds nothing holding on, and fades.', 'magic'); } },
 
   // ---- wands: zapped at a target, a turn per charge ----
   { id: 'w_sparks', kind: 'wand', shock: true, value: 120, name: 'wand of sparks', glyph: '¦', shape: 'bolt', bolt: '*', colour: '#ffe27a', charges: [4, 8], freq: 1, depth: [1, 15],

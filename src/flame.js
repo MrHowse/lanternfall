@@ -75,6 +75,7 @@ export const flameMethods = {
     if (!best || (best.heir || 0) >= HEIR_MAX) return null; // worn out by the handing down
     const item = structuredClone(best);
     delete item.id; delete item.x; delete item.y; delete item.seen; delete item.heirOf; // the label names only the item; heirOf names the new owner
+    delete item.cursed; delete item.veiled; // the handing down breaks a curse (src/curses.js)
     item.ench = Math.max(-1, (item.ench || 0) - 1);
     item.heir = (item.heir || 0) + 1;
     item.qty = 1;

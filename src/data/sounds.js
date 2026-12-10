@@ -105,6 +105,14 @@ export const SOUNDS = {
   // slots): a small dry metal tink, higher and shorter than a lens. Lower when it comes off.
   ring: { type: 'chord', wave: 'sine', freqs: [2349, 3520], gains: [1, 0.3], step: 0.02, dur: 0.16, gain: 0.03, rev: 0.15,
     also: [{ type: 'noise', color: 'white', filter: 'highpass', freq: 5000, dur: 0.01, gain: 0.025 }] },
+  // Light curses (src/curses.js): cursed gear taking hold (a sour, sinking pair of
+  // low notes a semitone apart, with a dry grip of noise; also when it refuses to
+  // come off), and a curse lifted (a cold weight letting go: a soft rising pair).
+  curse: { type: 'chord', wave: 'triangle', freqs: [196, 207.7], gains: [1, 0.8], step: 0.0, dur: 0.6, gain: 0.05, rev: 0.35, lp: 1400,
+    also: [{ type: 'tone', wave: 'sine', freq: 330, to: 150, dur: 0.5, gain: 0.03, delay: 0.05 },
+      { type: 'noise', color: 'brown', filter: 'lowpass', freq: 600, dur: 0.12, gain: 0.03 }] },
+  uncurse: { type: 'chord', wave: 'sine', freqs: [523, 784], gains: [1, 0.6], step: 0.08, dur: 0.7, gain: 0.035, rev: 0.45,
+    also: [{ type: 'tone', wave: 'sine', freq: 300, to: 620, dur: 0.5, gain: 0.02 }] },
   // The Inkdark (src/inkdark.js): ink drawing back from your light (a soft hiss
   // falling away), and ink burning off the floor (a dry crackle over a sigh).
   inkBack: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 1400, to: 500, q: 2, dur: 0.45, attack: 0.05, gain: 0.035 },
@@ -281,6 +289,8 @@ export const FX_SOUNDS = {
   lens: 'lens',
   // A ring put on or taken off (src/game.js toggleEquip).
   ring: 'ring',
+  // Cursed gear taking hold or refusing to come off, and a curse lifted (src/curses.js).
+  curse: 'curse', uncurse: 'uncurse',
   // The Inkdark (src/inkdark.js; 'ink' above is the well leaking and the ink growing in sight):
   // ink drawing back from your lantern, and ink burnt away by fire or lasting light.
   inkBack: 'inkBack', inkBurn: 'inkBurn',

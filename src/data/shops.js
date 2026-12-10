@@ -22,6 +22,8 @@
 // Items can also ask to be stocked: give an item `shop: 'general'` (or a list of shop
 // ids) and it is always on that shop's shelves (`shopQty`, default 1).
 
+import { CURSE } from './affixes.js';
+
 export const TOWN_NAME = 'Emberwell';
 export const START_GOLD = 60;
 export const STASH_MAX = 24;
@@ -76,9 +78,15 @@ export const SHOPS = [
     services: [
       {
         id: 'identify', name: 'Name your unknowns',
-        desc: 'Pellam sniffs, tastes and squints at every unknown potion, scroll and wand in your pack, and tells you what they are. 25 gold a kind.',
-        cost(g) { const n = g.unknownKinds().length; return n ? 25 * n : null; },
-        apply(g) { const kinds = g.unknownKinds(); for (const id of kinds) g.identify(id); return `"${kinds.map((id) => g.reg.item[id].name).join('; ')}." Pellam writes you little labels.`; },
+        desc: `Pellam sniffs, tastes and squints at every unknown potion, scroll and wand in your pack, and tells you what they are, 25 gold a kind. He looks over every untried piece of gear too (its plus, affix and any curse), ${CURSE.nameCost} gold a piece.`,
+        cost(g) { const n = g.unknownKinds().length, m = g.veiledGear?.().length || 0; return n || m ? 25 * n + CURSE.nameCost * m : null; },
+        apply(g) {
+          const kinds = g.unknownKinds(), gear = g.veiledGear?.() || [];
+          for (const id of kinds) g.identify(id);
+          for (const it of gear) g.unveil(it, true);
+          const names = [...kinds.map((id) => g.reg.item[id].name), ...gear.map((it) => g.itemName(it))];
+          return `"${names.join('; ')}." Pellam writes you little labels.`;
+        },
       },
     ],
   },
@@ -99,6 +107,13 @@ export const SHOPS = [
         desc: 'Ama prays over every tarnished (minus) weapon and armour in your pack until it is plain again. 40 gold each.',
         cost(g) { const n = g.player.inv.filter((it) => (it.ench || 0) < 0).length; return n ? 40 * n : null; },
         apply(g) { const its = g.player.inv.filter((it) => (it.ench || 0) < 0); for (const it of its) it.ench = 0; return `The tarnish lifts from ${its.length === 1 ? 'it' : 'them'} like smoke.`; },
+      },
+      {
+        // Light curses (src/curses.js): only the curses you know of (not on untried gear).
+        id: 'unbind', name: 'Lift a curse',
+        desc: `Ama holds every cursed piece you wear or carry to the Last Candle until the curse lets go. It can then come off. ${CURSE.serviceCost} gold each.`,
+        cost(g) { const n = g.knownCursed?.().length || 0; return n ? CURSE.serviceCost * n : null; },
+        apply(g) { const its = g.knownCursed(); g.liftCurses(its); return 'Ama’s candle gutters, then steadies. Whatever held on has let go.'; },
       },
     ],
   },

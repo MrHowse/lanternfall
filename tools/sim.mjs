@@ -680,17 +680,22 @@ export class Bot {
     const inv = p.inv;
     // Equipment upgrades.
     // A growing relic blade is worth keeping while it still has room to grow.
-    const wScore = (it) => { const d = g.idef(it); return (0.8 + ((d.acc || 0) + 3 * (it.ench || 0)) / 100) * (avgDice(d.dmg) + (it.ench || 0) + p.bonus.dmg) + (d.onKill && (it.grown || 0) < 5 ? 1.5 : 0); };
-    const aScore = (it) => { const d = g.idef(it); return d.ac + (it.ench || 0) + (d.dodge || 0) / 8 + (d.deflect || 0) * 4 + (d.shroud ? 0.6 : 0); };
+    const wScore = (it) => this.wScore(it), aScore = (it) => this.aScore(it);
+    // Cursed gear (src/curses.js): a cursed piece worn is lifted by a scroll of
+    // absolution if we know one; until then its slot is left alone.
+    const abs = this.knownInv('s_absolve');
+    if (abs && g.wornItems().some((it) => it.cursed && !it.veiled)) { this.log('absolve'); this.notes.absolved = (this.notes.absolved || 0) + 1; return g.useItem(abs.id); }
+    const stuck = (it) => !!it && g.isStuck(it);
     for (const [kind, score] of [['weapon', wScore], ['armour', aScore]]) {
       const cur = g.equipped(kind);
+      if (stuck(cur)) continue;
       let best = cur, bs = cur ? score(cur) : -1;
       for (const it of inv) if (g.idef(it).kind === kind && score(it) > bs + 0.01) { best = it; bs = score(it); }
       if (best && best !== cur) { this.log('equip', best.type); return g.toggleEquip(best.id); }
     }
     const charm = g.equipped('charm');
     const crank = (it) => { const r = CHARM_PRIORITY.indexOf(it.type); return r < 0 ? 40 : r; };
-    for (const it of inv) if (g.idef(it).kind === 'charm' && (!charm || crank(it) < crank(charm))) return g.toggleEquip(it.id);
+    if (!stuck(charm)) for (const it of inv) if (g.idef(it).kind === 'charm' && (!charm || crank(it) < crank(charm))) return g.toggleEquip(it.id);
     // Rings: one on each hand, the two best (CHARM_PRIORITY ranks them too). A
     // free hand takes any ring not already worn (two of a kind do not add up);
     // else a better ring replaces the worse one worn.
@@ -699,7 +704,9 @@ export class Bot {
       if (g.wornOf('ring').some((w) => w.type === it.type)) continue; // a second of a kind adds nothing
       const free = ['ring1', 'ring2'].find((k) => !p.equip[k]);
       if (free) { this.log('ring', it.type); return g.toggleEquip(it.id, free); }
-      const worst = ['ring1', 'ring2'].reduce((a, b) => (crank(g.equipped(a)) >= crank(g.equipped(b)) ? a : b));
+      const hands = ['ring1', 'ring2'].filter((k) => !stuck(g.equipped(k))); // a cursed ring stays on
+      if (!hands.length) break;
+      const worst = hands.reduce((a, b) => (crank(g.equipped(a)) >= crank(g.equipped(b)) ? a : b));
       if (crank(it) < crank(g.equipped(worst))) { this.log('ring', it.type); return g.toggleEquip(it.id, worst); }
     }
 
@@ -818,8 +825,17 @@ export class Bot {
   }
 
   // ---- Emberwell ----
-  wScore(it) { const g = this.g, d = g.idef(it); return (0.8 + ((d.acc || 0) + 3 * (it.ench || 0)) / 100) * (avgDice(d.dmg) + (it.ench || 0) + g.player.bonus.dmg) + (d.onKill && (it.grown || 0) < 5 ? 1.5 : 0); }
-  aScore(it) { const d = this.g.idef(it); return d.ac + (it.ench || 0) + (d.dodge || 0) / 8 + (d.deflect || 0) * 4 + (d.shroud ? 0.6 : 0); }
+  // Gear scores. An untried piece (src/curses.js) is judged by its kind alone:
+  // the bot does not peek at a hidden plus. A known affix counts (affixScore).
+  wScore(it) { const g = this.g, d = g.idef(it), e = it.veiled ? 0 : it.ench || 0, a = it.veiled ? null : g.affixDef(it); return (0.8 + ((d.acc || 0) + 3 * e + (a?.accMod || 0)) / 100) * (avgDice(d.dmg) + e + (a?.dmgBonus || 0) + g.player.bonus.dmg) + (d.onKill && (it.grown || 0) < 5 ? 1.5 : 0) + this.affixScore(a, true); }
+  aScore(it) { const g = this.g, d = g.idef(it), e = it.veiled ? 0 : it.ench || 0, a = it.veiled ? null : g.affixDef(it); return d.ac + e + (a?.ac || 0) + ((d.dodge || 0) + (a?.dodge || 0)) / 8 + (d.deflect || 0) * 4 + (d.shroud ? 0.6 : 0) + this.affixScore(a, false); }
+  // What an affix's other fields are worth to the bot, in score points (rough).
+  affixScore(a, weapon) {
+    if (!a) return 0;
+    let v = (a.light || 0) * 0.5 + (a.oilSave || 0) * 3 + (a.stealth || 0) * 0.5 - (a.notice || 0) * 0.25 + ((a.regen || 1) - 1) * 2;
+    if (weapon) v += ((a.ac || 0) + (a.dodge || 0) / 8);
+    return v;
+  }
   heals() { return this.knownInv('p_heal')?.qty || 0; }
   wantHome() {
     const g = this.g, p = g.player, heal = this.heals();
@@ -893,6 +909,7 @@ export class Bot {
       // Better armour or weapon, if it leaves enough for healing potions.
       for (const [kind, score] of [['armour', (x) => this.aScore(x)], ['weapon', (x) => this.wScore(x)]]) {
         const cur = g.equipped(kind), base = cur ? score(cur) : -1;
+        if (cur && g.isStuck(cur)) continue; // cursed on: Sister Ama first (below)
         const best = stock().filter((it) => g.idef(it).kind === kind && score(it) > base + 0.5 && g.buyPrice(it, id) <= (p.gold || 0) - RESERVE)
           .sort((a, b) => score(b) - score(a))[0];
         if (best && pay(best)) { const it = p.inv.find((x) => x.type === best.type && !g.isEquipped(x)); if (it) g.toggleEquip(it.id); }
@@ -921,6 +938,11 @@ export class Bot {
       }
     }
     if (id === 'chapel' && (p.hp < p.maxHp * 0.7 || p.status.poison)) g.service(id, 'tend');
+    // A curse we wear (src/curses.js): Sister Ama lifts it, if we can pay.
+    if (id === 'chapel' && g.wornItems().some((it) => it.cursed && !it.veiled)) {
+      const v = (g.shopDef(id).services || []).find((x) => x.id === 'unbind'), c = v?.cost(g);
+      if (c != null && c <= (p.gold || 0) && g.service(id, 'unbind')) { this.notes.unbound = (this.notes.unbound || 0) + 1; this.notes.spent += c; }
+    }
   }
 
   // The engine said a known monster blocks the way: go and hit the nearest one.

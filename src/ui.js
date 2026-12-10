@@ -460,7 +460,8 @@ export class UI {
         if (!it) { const d = g.mdef(m).mimic; return `<h4><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span> ${esc(d.name)}</h4>`; }
         const d = g.idef(it);
         const art = d.art && g.artText?.(d); // a weapon's art (src/arts.js)
-        return `<h4><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span> ${esc(g.itemName(it))}</h4><p>${esc(g.isKnown(it) ? d.desc : 'You don’t know what this does yet.')}</p>${art ? `<p class="k">${esc(art)}</p>` : ''}`;
+        const notes = g.gearNotes?.(it); // an affix, a downside, untried (src/curses.js)
+        return `<h4><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span> ${esc(g.itemName(it))}</h4><p>${esc(g.isKnown(it) ? d.desc : 'You don’t know what this does yet.')}</p>${art ? `<p class="k">${esc(art)}</p>` : ''}${notes ? `<p class="k">${esc(notes)}</p>` : ''}`;
       }).join('');
     }
     const shop = !html && lv.tiles[i] === T.SHOP && g.shopDef((lv.shops || []).find((q) => q.x === c.x && q.y === c.y)?.id);
@@ -1208,12 +1209,19 @@ export class UI {
   }
 
   // One line of numbers about an item, for the pack and shop panels.
+  // The facts line, then what an affix, a downside, an untried piece or a curse
+  // adds (src/curses.js gearNotes).
   itemFacts(it, known) {
+    const base = this.baseFacts(it, known), notes = this.game.gearNotes?.(it) || '';
+    return [base, esc(notes)].filter(Boolean).join(' · ');
+  }
+  baseFacts(it, known) {
     const d = this.game.idef(it);
-    if (d.kind === 'weapon' && d.launcher) return `Shoots ${AMMO_NAMES[d.launcher] || d.launcher} · range ${d.range ?? 8} · shot damage +${(d.shotBonus || 0) + (it.ench || 0)}${d.reload ? ' · slow to reload' : ''} · melee ${diceRange(d.dmg).join('-')}`;
+    if (d.kind === 'weapon' && d.launcher) return `Shoots ${AMMO_NAMES[d.launcher] || d.launcher} · range ${d.range ?? 8} · shot damage +${(d.shotBonus || 0) + (it.veiled ? 0 : it.ench || 0)}${d.reload ? ' · slow to reload' : ''} · melee ${diceRange(d.dmg).join('-')}`;
     if (d.kind === 'ammo') return `Shot damage ${diceRange(d.dmg).join('-')}${d.fire ? ' · sets things alight' : ''} · about ${Math.round((d.recover ?? 0.5) * 100)}% can be picked up after a miss`;
-    if (d.kind === 'weapon') return `Damage ${diceRange(d.dmg).map((v) => v + (it.ench || 0)).join('-')} · accuracy ${d.acc >= 0 ? '+' : ''}${d.acc + (it.ench || 0) * 3}${d.art ? ` · ${esc(this.game.artText?.(d) || '')}` : ''}`;
-    if (d.kind === 'armour') return `Armour ${d.ac + (it.ench || 0)} · dodge ${d.dodge}`;
+    const e = it.veiled ? 0 : it.ench || 0; // an untried piece hides its plus
+    if (d.kind === 'weapon') return `Damage ${diceRange(d.dmg).map((v) => v + e).join('-')} · accuracy ${d.acc >= 0 ? '+' : ''}${d.acc + e * 3}${d.art ? ` · ${esc(this.game.artText?.(d) || '')}` : ''}`;
+    if (d.kind === 'armour') return `Armour ${d.ac + e} · dodge ${d.dodge}`;
     if (d.kind === 'lens') return `Lens: one at a time, over your lantern glass · ${lensFacts(d)}`;
     if (d.kind === 'ring') return 'Ring: you can wear two at once (two of the same count once)';
     if (d.kind === 'charm') return `Charm: one at a time${d.relic ? ' · a relic' : ''}`;

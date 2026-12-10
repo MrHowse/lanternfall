@@ -233,6 +233,11 @@ export const HINTS = [
   // Rings (src/data/lenses.js SLOT_KINDS): carrying one you are not wearing.
   { id: 'rings', when: (g, e) => tick(e) && has(g, (d, it) => d.kind === 'ring' && !g.isEquipped?.(it)),
     text: 'You wear two rings, one a hand, beside a charm; two alike count once. With both hands full, putting one on asks which comes off.', key: 'i' },
+  // Light curses (src/curses.js): a cursed piece has taken hold; untried gear in the pack.
+  { id: 'cursed', when: (g, e) => tick(e) && has(g, (d, it) => it.cursed && !it.veiled && g.isEquipped?.(it)),
+    text: 'Cursed gear will not come off. A scroll of absolution lifts the curse, or Sister Ama in the Chapel will, for gold.', key: 'i' },
+  { id: 'untried', when: (g, e) => tick(e) && has(g, (d, it) => it.veiled && !g.isEquipped?.(it)),
+    text: 'Gear found below is untried: its plus, any affix and any curse show once you wear it, or once it is named.', key: 'i' },
   { id: 'launcher', when: (g, e) => tick(e) && has(g, (d, it) => d.kind === 'weapon' && d.launcher && !g.isEquipped?.(it)),
     text: 'You have something that shoots. Wield it from your pack, then press v to fire.', key: 'v' },
   { id: 'pack-full', when: (g, e) => tick(e) && (P(g).inv || []).length >= INV_MAX - 1,
