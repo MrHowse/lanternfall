@@ -516,6 +516,12 @@ export class Bot {
       if (tele && adjacent.length) { this.log('teleport'); this.notes.fled++; return g.useItem(tele.id); }
       const fear = this.knownInv('s_fear');
       if (fear && adjacent.length) return g.useItem(fear.id);
+      // Variety sweep item 3: the spell scrolls. The undertow throws back what is beside us,
+      // lampblack hoods everything in sight (not the blind, not the great ones).
+      const tow = this.knownInv('s_undertow');
+      if (tow && adjacent.some(({ m }) => !g.mdef(m).boss && !g.mdef(m).steady)) { this.notes.spells = (this.notes.spells || 0) + 1; return g.useItem(tow.id); }
+      const black = this.knownInv('s_lampblack');
+      if (black && adjacent.some(({ m }) => !g.mdef(m).boss && g.mdef(m).photic !== 'blind')) { this.notes.spells = (this.notes.spells || 0) + 1; return g.useItem(black.id); }
       const vig = this.knownInv('p_vigor');
       if (vig) return g.useItem(vig.id);
       // Gamble on an unknown potion: healing is the most common.
@@ -532,6 +538,8 @@ export class Bot {
     if (totalDanger > 250 || threats.length >= 3) {
       const storm = this.knownInv('s_lightning');
       if (storm && threats.length >= 2 && !this.shockBack(g.visibleMonsters())) return g.useItem(storm.id);
+      const frost = this.knownInv('s_hoarfrost'); // variety sweep item 3: everything within 3
+      if (frost && near.filter(({ d }) => d <= 3).length >= 2 && !p.swim) { this.notes.spells = (this.notes.spells || 0) + 1; return g.useItem(frost.id); }
       const haste = this.knownInv('p_haste');
       if (haste && !p.status.haste && near[0].d <= 3) return g.useItem(haste.id);
     }
@@ -640,16 +648,37 @@ export class Bot {
     return g.zapWand(it.id, m.x, m.y);
   }
 
+  // Staves (variety sweep item 3): which one, if any, for m at distance d.
+  zapStaff(m, d, dz, big, lined, hpFrac) {
+    const g = this.g, p = g.player, md = g.mdef(m);
+    // The beacon burns shy and shadow things and dazzles the rest; from a distance, so the glare is theirs.
+    if (d >= 3 && (md.shadow || md.photic === 'shy' || (big && lined >= 2)) && this.zapWith('st_beacon', m)) return this.staffNote('st_beacon');
+    // Rime: a line of them, or one worth slowing down before it arrives.
+    if (d >= 2 && m.hp >= 8 && (big || lined >= 2) && !m.status.slow && this.zapWith('st_rime', m)) return this.staffNote('st_rime');
+    // The wickstaff's coal: not into water (it goes out), not with oil under our own feet.
+    if (m.hp >= 6 && (big || dz > 40) && !g.wetAt?.(m.x, m.y) && !g.flammable?.(g.surfaceAt?.(p.x, p.y)) && this.zapWith('st_wick', m)) return this.staffNote('st_wick');
+    // Hurt, with something big beside us: the tide knocks it back, the hood loses it.
+    if (d <= 1 && big && hpFrac < 0.6 && !md.boss && !md.steady && this.zapWith('st_tide', m)) return this.staffNote('st_tide');
+    if (d >= 2 && big && hpFrac < 0.5 && !md.boss && md.photic !== 'blind' && !m.status.hooded && this.zapWith('st_hood', m)) return this.staffNote('st_hood');
+    // An archer or a spitter at range while we are hurt: smoke on it.
+    if (d >= 3 && md.ranged && hpFrac < 0.6 && this.zapWith('st_snuff', m)) return this.staffNote('st_snuff');
+    return false;
+  }
+  staffNote(type) { this.notes.staffZaps = (this.notes.staffZaps || 0) + 1; this.log('staff', type); return true; }
+
   zapAt(near, totalDanger, hpFrac) {
     const g = this.g, p = g.player;
     const wands = p.inv.filter((it) => g.idef(it).kind === 'wand' && (it.charges > 0 || !g.isKnown(it)));
-    if (!wands.length) return false;
+    const staves = p.inv.some((it) => g.idef(it).kind === 'staff' && it.charges > 0);
+    if (!wands.length && !staves) return false;
     const targets = near.filter(({ d }) => d <= 7).map(({ m, d }) => ({ m, d, dz: this.danger(m) })).sort((a, b) => b.dz - a.dz);
     for (const { m, d, dz } of targets) {
       const md = g.mdef(m);
       const big = DANGEROUS.has(m.type) || dz > 120 || totalDanger > 200;
       // Things that line up behind the target make a beam worth it.
       const lined = this.zapReaches('beam', m)?.monsters.length || 0;
+      // Variety sweep item 3: staves first, they gather their charges back (src/staves.js).
+      if (staves && this.zapStaff(m, d, dz, big, lined, hpFrac)) return true;
       if (md.shadow && this.zapWith('w_light', m)) return true;
       if (big && d <= 2 && hpFrac < 0.5 && !md.boss && this.zapWith('w_tele', m)) { this.notes.banished++; return true; }
       if (m.hp >= 8 && (big || lined >= 2) && this.zapWith('w_lightning', m)) return true;
