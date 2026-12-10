@@ -77,8 +77,10 @@ test('both rings and the charm add up in stats()', () => {
   for (const k of ['ring1', 'ring2', 'charm']) p.equip[k] = null;
   const s0 = g.stats();
   const m1 = give(g, 'ring_might'), m2 = give(g, 'ring_might');
-  g.toggleEquip(m1.id); g.toggleEquip(m2.id);
-  assert.equal(g.stats().dmgBonus, s0.dmgBonus + 4, 'two rings of might');
+  g.toggleEquip(m1.id);
+  assert.equal(g.stats().dmgBonus, s0.dmgBonus + 2, 'a ring of might');
+  g.toggleEquip(m2.id);
+  assert.equal(g.stats().dmgBonus, s0.dmgBonus + 2, 'a second ring of might adds nothing');
   g.toggleEquip(give(g, 'ring_ward').id, 'ring1');
   g.toggleEquip(give(g, 'ring_shadow').id, 'ring2');
   let s = g.stats();
@@ -90,11 +92,15 @@ test('both rings and the charm add up in stats()', () => {
   const l0 = g.gearLight();
   g.toggleEquip(give(g, 'ring_light').id, 'ring1');
   assert.equal(g.gearLight(), l0 + 2);
-  // Regen multiplies over both hands.
+  // Two rings of daylight light no further than one.
+  g.toggleEquip(give(g, 'ring_light').id, 'ring2');
+  assert.equal(g.gearLight(), l0 + 2);
+  // Regen: two of a kind count once; different rings both count.
   for (const k of ['ring1', 'ring2', 'charm']) p.equip[k] = null;
   const r0 = g.stats().regen;
   g.toggleEquip(give(g, 'ring_regen').id); g.toggleEquip(give(g, 'ring_regen').id);
-  assert.ok(Math.abs(g.stats().regen - r0 * 4) < 1e-9);
+  assert.ok(Math.abs(g.stats().regen - r0 * 2) < 1e-9);
+  assert.equal(g.wornDefs().filter((d) => d.kind === 'ring').length, 1);
 });
 
 test('the sound: a ring on or off pushes a ring fx, which has its own recipe', () => {
@@ -160,6 +166,9 @@ test('the bot wears two rings and keeps the better ones', () => {
   give(g, 'ring_light');
   step();
   assert.deepEqual(g.wornOf('ring').map((it) => it.type).sort(), ['ring_might', 'ring_shadow'], 'a worse ring stays off');
+  give(g, 'ring_might');
+  step();
+  assert.deepEqual(g.wornOf('ring').map((it) => it.type).sort(), ['ring_might', 'ring_shadow'], 'never two of a kind');
   give(g, 'brooch_hare');
   step();
   assert.equal(g.equipped('charm')?.type, 'brooch_hare', 'and a charm beside them');

@@ -291,7 +291,7 @@ export const lanternMethods = {
   },
   gearLight() {
     let n = 0;
-    for (const slot of EQUIP_SLOTS) { const it = this.equipped(slot); if (it) n += this.idef(it).light || 0; }
+    for (const d of this.wornDefs()) n += d.light || 0; // every slot (EQUIP_SLOTS), a ring of a kind once
     return n;
   },
   // "6 tiles north-west", "here", or "on depth 4".

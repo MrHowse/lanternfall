@@ -188,6 +188,16 @@ Order and size: L in all.
 
 ---
 
+## Variety sweep
+
+Not a roadmap group: a sweep you asked for before groups 8 and 9, on branch `variety`. More weapons, armours, rings, charms, lenses, staves, wands, scrolls, potions and affixes, with trade-offs and light curses, each tested, taught and findable. Pieces land one at a time; each adds its note here.
+
+- [x] **Item 1: equipment slots.** You wear weapon, armour, ring, ring, charm, lens. `EQUIP_SLOTS` (`src/data/lenses.js`) is `['weapon', 'armour', 'ring1', 'ring2', 'charm', 'lens']`; `SLOT_KINDS` maps each wearable kind to its slots and `slotsFor(kind)` reads it. The five `ring_*` items are now `kind: 'ring'`; the lockets, brooches and the charm relics stay charms (no pack held a ring). `stats()` sums every worn item's fields over all six slots, so armour, rings and charms all add `ac` and `dodge` (before, only armour and the one charm did). `toggleEquip(id, slot)` takes an optional ring hand; the pack menu asks "Which ring comes off?" when both hands are full (`askRingSlot`, `src/ui.js`). New helpers `wornOf(kind)` and `wornItems()`. The side panel lists six slots (both called "ring"), the character sheet has a Worn list, items in the pack say "Ring: you can wear two at once" or "Charm: one at a time". The Banked Forge sells rings (`gear` in `src/data/shops.js`), vault loot may hold one, `defaultValue` prices a mod ring like a charm, the heirloom may be a ring (`HEIR_SLOTS`). The Night walker wears the ring of shadows on the first hand. `SAVE_VERSION` 10 (a version 9 save's `equip.charm` may hold a ring); older saves are set aside as before. Sound: a new `ring` fx and recipe (a dry metal tink, played lower when the ring comes off). Teaching: a `rings` hint, a Basics help line (three other Basics lines were trimmed to stay under the 280-word cap), the What's new dial line (`WHATS_NEW_ID` `variety-1`), MODDING ("The slots", "Rings and charms") and a CHANGELOG entry. Bot: wears a ring on each free hand and swaps the worse worn ring for a better one by `CHARM_PRIORITY`; the gutterlight heirloom compares against the weaker worn item of that kind (`Bot.weakestWorn`). Tests: `tools/test-rings.mjs`.
+  Rules invented here: two rings of the same kind stack (two rings of might is +4 damage, two rings of mending multiply regen to 4x); with no hand chosen and both full, a ring replaces the one in `ring1`; putting on or taking off a ring takes a turn, as any wear does. Later sweep pieces should fold their What's new words into an existing line (the card shows eight and `arts` must stay among them) rather than add one. Left as it was: the charm relics keep their `=` glyph, which now reads as a ring.
+  SIM400_PLACEHOLDER
+
+---
+
 ## 8. Long game I: every night leaves a mark
 
 **Why together:** cheap records in the Chronicle. They are mostly display and story, with no new power, so a losing night still fills something in. They come first because later long-game items read these records. Most follow the existing reducer pattern (`src/lore.js:46-51`, `src/chronicle.js:83`). Needs group 3 (Chronicle versioning).

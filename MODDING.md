@@ -1190,8 +1190,10 @@ For a ring, `slot` (`'ring1'` or `'ring2'`) picks the hand; without it the ring
 goes on a free hand, or in place of the ring in `ring1` (the pack menu asks
 which ring comes off first). `game.equipped(slot)` is the item in one slot,
 `game.wornOf(kind)` the items worn in a kind's slots (`wornOf('ring')`: both
-rings), `game.wornItems()` every worn item. Bonuses add up over everything
-worn, so two rings of the same kind count twice. To add a ring or a charm, give
+rings), `game.wornItems()` every worn item, and `game.wornDefs()` the
+definitions whose bonuses count. Bonuses add up over everything worn, but
+each item kind counts once: a second ring of might on the other hand adds
+nothing (a ring of might and a ring of warding both count). To add a ring or a charm, give
 it `kind: 'ring'` or `kind: 'charm'` and the worn fields above:
 
 ```js

@@ -692,9 +692,11 @@ export class Bot {
     const crank = (it) => { const r = CHARM_PRIORITY.indexOf(it.type); return r < 0 ? 40 : r; };
     for (const it of inv) if (g.idef(it).kind === 'charm' && (!charm || crank(it) < crank(charm))) return g.toggleEquip(it.id);
     // Rings: one on each hand, the two best (CHARM_PRIORITY ranks them too). A
-    // free hand takes any ring; else a better ring replaces the worse one worn.
+    // free hand takes any ring not already worn (two of a kind do not add up);
+    // else a better ring replaces the worse one worn.
     for (const it of inv) {
       if (g.idef(it).kind !== 'ring' || g.isEquipped(it)) continue;
+      if (g.wornOf('ring').some((w) => w.type === it.type)) continue; // a second of a kind adds nothing
       const free = ['ring1', 'ring2'].find((k) => !p.equip[k]);
       if (free) { this.log('ring', it.type); return g.toggleEquip(it.id, free); }
       const worst = ['ring1', 'ring2'].reduce((a, b) => (crank(g.equipped(a)) >= crank(g.equipped(b)) ? a : b));

@@ -1215,7 +1215,7 @@ export class UI {
     if (d.kind === 'weapon') return `Damage ${diceRange(d.dmg).map((v) => v + (it.ench || 0)).join('-')} · accuracy ${d.acc >= 0 ? '+' : ''}${d.acc + (it.ench || 0) * 3}${d.art ? ` · ${esc(this.game.artText?.(d) || '')}` : ''}`;
     if (d.kind === 'armour') return `Armour ${d.ac + (it.ench || 0)} · dodge ${d.dodge}`;
     if (d.kind === 'lens') return `Lens: one at a time, over your lantern glass · ${lensFacts(d)}`;
-    if (d.kind === 'ring') return 'Ring: you can wear two at once';
+    if (d.kind === 'ring') return 'Ring: you can wear two at once (two of the same count once)';
     if (d.kind === 'charm') return `Charm: one at a time${d.relic ? ' · a relic' : ''}`;
     if (d.kind === 'wand' && known) return `${it.charges} charge${it.charges === 1 ? '' : 's'} · ${{ bolt: 'bolt', beam: 'beam, passes through', ball: `bursts, radius ${d.radius ?? 1}`, dig: 'digs through rock' }[d.shape || 'bolt'] || d.shape} · range ${d.range ?? 8}`;
     return '';

@@ -546,6 +546,14 @@ export class Game {
   wornOf(kind) { return slotsFor(kind).map((slot) => this.equipped(slot)).filter(Boolean); }
   // Every worn item, in EQUIP_SLOTS order.
   wornItems() { return EQUIP_SLOTS.map((slot) => this.equipped(slot)).filter(Boolean); }
+  // The definitions of what you wear whose bonuses count: each item kind once,
+  // so a second ring of might on the other hand adds nothing (a ring of mending
+  // and a ring of might do add up). stats() and gearLight() sum over these.
+  wornDefs() {
+    const out = [];
+    for (const it of this.wornItems()) { const d = this.idef(it); if (d && !out.includes(d)) out.push(d); }
+    return out;
+  }
 
   stats() {
     const p = this.player, b = p.bonus;
@@ -557,7 +565,8 @@ export class Game {
     // flags below, and the lens fields (src/data/lenses.js): notice, flashOil,
     // flashCooldown, lanceRange, lanceTurns. Summed over every slot (EQUIP_SLOTS:
     // both rings count).
-    const defs = this.wornItems().map((it) => this.idef(it)).filter(Boolean);
+    // Two of the same ring do not add up: the second of a kind counts for nothing (wornDefs).
+    const defs = this.wornDefs();
     const sum = (k) => defs.reduce((n, d) => n + (d[k] || 0), 0);
     const has = (k) => defs.find((d) => d[k]);
     const moss = has('mossRegen'), lv = this.level;
