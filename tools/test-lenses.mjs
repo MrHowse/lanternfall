@@ -154,7 +154,7 @@ test('one lens at a time: fitting another swaps it; taking it off; a sound and a
 });
 
 test('old saves: a save without the lens slot loads, gets the slot, and a lens fits; a fitted lens saves and loads', () => {
-  assert.equal(SAVE_VERSION, 9, 'no bump for lenses (player state, mended on load); 9 is the Inkdark');
+  assert.ok(SAVE_VERSION >= 9, 'no bump for lenses (player state, mended on load); 9 is the Inkdark, 10 the two ring slots');
   const g = arena('lens-old');
   const save = JSON.parse(JSON.stringify(g.toJSON()));
   delete save.player.equip.lens;
@@ -200,7 +200,7 @@ test('every hard-coded slot list walks EQUIP_SLOTS, or says why not (HEIR_SLOTS)
   // newRun starts with every slot empty, and the heirloom never takes a lens.
   const g = arena('lens-heir');
   assert.deepEqual(Object.keys(new Game(reg).newRun('slots').player.equip), EQUIP_SLOTS);
-  for (const k of ['weapon', 'armour', 'charm']) g.player.equip[k] = null;
+  for (const k of ['weapon', 'armour', 'ring1', 'ring2', 'charm']) g.player.equip[k] = null;
   fit(g, 'lens_amber');
   assert.equal(g.heirloomOf(), null, 'a lens alone is no heirloom');
   // Light bonuses on a lens (a mod's) count like any worn item's.

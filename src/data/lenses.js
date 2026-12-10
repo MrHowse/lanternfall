@@ -17,7 +17,18 @@
 // Every equipment slot, in the order the side panel lists them. game.js,
 // lantern.js, town.js and ui.js walk this list instead of their own copies.
 // (src/flame.js HEIR_SLOTS leaves 'lens' out on purpose: see the note there.)
-export const EQUIP_SLOTS = ['weapon', 'armour', 'charm', 'lens'];
+// Two slots take rings (item kind 'ring'); every other slot takes the kind of
+// the same name. A worn item's bonuses are summed over every slot (stats()).
+export const EQUIP_SLOTS = ['weapon', 'armour', 'ring1', 'ring2', 'charm', 'lens'];
+
+// The slots each wearable kind may go in. A kind that is not here cannot be worn.
+export const SLOT_KINDS = { weapon: ['weapon'], armour: ['armour'], ring: ['ring1', 'ring2'], charm: ['charm'], lens: ['lens'] };
+
+// The slots an item of `kind` may go in ([] when it cannot be worn).
+export function slotsFor(kind) { return SLOT_KINDS[kind] || []; }
+
+// What the side panel and the character sheet call a slot.
+export const SLOT_NAMES = { weapon: 'weapon', armour: 'armour', ring1: 'ring', ring2: 'ring', charm: 'charm', lens: 'lens' };
 
 export const LENSES = [
   { id: 'lens_verdant', kind: 'lens', value: 200, name: 'verdant lens', glyph: 'ø', colour: '#8fe08a', notice: -2, depth: [1, 15], freq: 0, shop: 'alchemist',

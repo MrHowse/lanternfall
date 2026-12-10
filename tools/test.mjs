@@ -11,6 +11,7 @@ import { ITEMS, OIL_FLASK } from '../src/data/items.js';
 import { PERKS } from '../src/data/perks.js';
 import { KITS } from '../src/data/kits.js';
 import mods from '../mods/index.js';
+import { SLOT_KINDS } from '../src/data/lenses.js';
 
 const base = { monsters: MONSTERS, items: ITEMS, perks: PERKS, kits: KITS };
 const reg = buildRegistry(base, mods);
@@ -918,7 +919,8 @@ function wear(g, type, extra = {}) {
   const it = g.makeItem(type, extra);
   g.player.inv.push(it);
   const kind = g.idef(it).kind;
-  if (kind in g.player.equip) g.player.equip[kind] = it.id;
+  const slot = SLOT_KINDS[kind]?.find((k) => !g.player.equip[k]) || SLOT_KINDS[kind]?.[0];
+  if (slot) g.player.equip[slot] = it.id;
   g.afterMove();
   return it;
 }
@@ -1824,9 +1826,9 @@ test('save/load with several kept levels round-trips and continues identically',
   const old = JSON.parse(JSON.stringify(new Game(reg).newRun('v1').toJSON()));
   old.v = 1;
   assert.throws(() => new Game(reg, old));
-  // ...and so are saves from before wave 1 (version 3), wave 2 (version 4), wave 3 (version 5), surfaces (version 6), the lantern arts (version 7) and the Inkdark (version 8).
-  assert.equal(SAVE_VERSION, 9);
-  for (const v of [3, 4, 5, 6, 7, 8]) { old.v = v; assert.throws(() => new Game(reg, old)); }
+  // ...and so are saves from before wave 1 (version 3), wave 2 (version 4), wave 3 (version 5), surfaces (version 6), the lantern arts (version 7), the Inkdark (version 8) and the two ring slots (version 9).
+  assert.equal(SAVE_VERSION, 10);
+  for (const v of [3, 4, 5, 6, 7, 8, 9]) { old.v = v; assert.throws(() => new Game(reg, old)); }
 });
 
 test('save size: all fifteen depths visited and fully mapped stays small', () => {

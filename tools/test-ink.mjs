@@ -66,7 +66,7 @@ test('the switch, the data and the tile', () => {
   assert.equal(T.NIGHT_WELL, 47, 'tile 47, the next free id after Rootward');
   assert.equal(TILE[T.NIGHT_WELL].walk, false); assert.equal(TILE[T.NIGHT_WELL].see, true);
   assert.ok(LAYERS.includes('ink'), 'the ink layer is saved with the level');
-  assert.equal(SAVE_VERSION, 9);
+  assert.ok(SAVE_VERSION >= 9, 'the Inkdark is version 9 (10: two ring slots)');
   assert.ok(reg.monster.inkling && reg.monster.inkling.freq === 0 && reg.monster.inkling.hp === INKLING.hp, 'inklings are never placed by a level');
   for (const k of ['leakAt', 'leakMin', 'growEvery', 'growBy', 'cap', 'recede', 'burn', 'spawnEvery', 'spawnPer', 'spawnMax', 'wanderEvery']) assert.equal(typeof INK[k], 'number', k);
 });

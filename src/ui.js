@@ -10,7 +10,7 @@ import { diceRange } from './rng.js';
 import { sectionsHtml } from './tooltip.js';
 import { installLanternUi } from './ui-lantern.js';
 import { AMMO_NAMES } from './archery.js';
-import { EQUIP_SLOTS, lensFacts } from './data/lenses.js';
+import { EQUIP_SLOTS, SLOT_NAMES, slotsFor, lensFacts } from './data/lenses.js';
 import { INK_WORDS } from './data/inkdark.js';
 
 // Keys for commands (directions are handled separately).
@@ -696,9 +696,9 @@ export class UI {
 
     const gear = EQUIP_SLOTS.map((slot) => {
       const it = g.equipped(slot);
-      if (!it) return `<div class="row"><span class="g" style="color:#555">-</span><span class="nm" style="color:var(--dim)">no ${slot}</span><span></span></div>`;
+      if (!it) return `<div class="row"><span class="g" style="color:#555">-</span><span class="nm" style="color:var(--dim)">no ${SLOT_NAMES[slot] || slot}</span><span></span></div>`;
       const d = g.idef(it);
-      const info = d.kind === 'weapon' ? diceRange(d.dmg).join('-') : d.kind === 'armour' ? `armour ${d.ac + (it.ench || 0)}` : d.kind === 'lens' ? 'on the glass' : '';
+      const info = d.kind === 'weapon' ? diceRange(d.dmg).join('-') : d.kind === 'armour' ? `armour ${d.ac + (it.ench || 0)}` : d.kind === 'lens' ? 'on the glass' : d.kind === 'ring' ? 'ring' : d.kind === 'charm' ? 'charm' : '';
       return `<button class="row" data-item="${it.id}"><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${info}</span></button>`;
     });
     $('gear').innerHTML = gear.join('');
@@ -1058,6 +1058,8 @@ export class UI {
         <div>
           ${anc ? `<h3 class="sect">${esc(anc.name)}</h3><p class="k">${esc(anc.desc || '')}</p>${anc.trait ? `<p><b>${esc(anc.trait.name)}.</b> ${esc(anc.trait.desc)}</p>` : ''}` : ''}
           ${cal ? `<h3 class="sect">${esc(cal.name)}</h3><p class="k">${esc(cal.desc || '')}</p>` : ''}
+          <h3 class="sect">Worn</h3>
+          <ul class="effects">${EQUIP_SLOTS.map((slot) => { const it = g.equipped(slot); return `<li><b>${esc(SLOT_NAMES[slot] || slot)}:</b> ${it ? esc(g.itemName(it)) : '<span class="k">nothing</span>'}</li>`; }).join('')}</ul>
           <h3 class="sect">Perks</h3>
           ${perks ? `<ul class="effects">${perks}</ul>` : '<p class="k">None yet. You choose one each level.</p>'}
         </div>
@@ -1124,7 +1126,7 @@ export class UI {
     const letter = (it) => LETTERS[inv.indexOf(it)];
     const verb = (it) => {
       const d = g.idef(it);
-      if (EQUIP_SLOTS.includes(d.kind)) return g.isEquipped(it) ? 'Remove' : d.kind === 'weapon' ? 'Wield' : d.kind === 'lens' ? 'Fit' : 'Wear';
+      if (slotsFor(d.kind).length) return g.isEquipped(it) ? 'Remove' : d.kind === 'weapon' ? 'Wield' : d.kind === 'lens' ? 'Fit' : 'Wear';
       return { potion: 'Drink', scroll: 'Read', oil: 'Refill lantern', wand: 'Zap', ammo: 'Ready' }[d.kind] || 'Use';
     };
     const draw = () => {
@@ -1161,6 +1163,7 @@ export class UI {
     const doUse = () => {
       const it = list[sel];
       if (g.idef(it).kind === 'wand') { this.closeModal(); this.startZap(it.id); return; }
+      if (this.askRingSlot(it)) return;
       this.closeModal(); g.useItem(it.id); this.after();
     };
     const doThrow = () => { const it = list[sel]; this.closeModal(); this.startThrow(it.id); };
@@ -1183,6 +1186,27 @@ export class UI {
     draw();
   }
 
+  // Putting on a ring while both ring slots are full: ask which ring comes off.
+  // Returns true when it asked (the choice then does the rest).
+  askRingSlot(it) {
+    const g = this.game, slots = slotsFor(g.idef(it).kind);
+    if (slots.length < 2 || g.isEquipped(it) || slots.some((k) => !g.player.equip[k])) return false;
+    const worn = slots.map((k) => g.equipped(k));
+    const pick = (i) => { this.closeModal(); g.toggleEquip(it.id, slots[i]); this.after(); };
+    this.openModal(`
+      <h2>Which ring comes off?</h2>
+      <p>You wear a ring on each hand. Put on your ${esc(g.itemName(it))} in place of:</p>
+      <div class="perks">${worn.map((w, i) => `<button class="perk" data-i="${i}"><kbd>${i + 1}</kbd><b>${esc(g.itemName(w))}</b><span>${esc(g.isKnown(w) ? g.idef(w).desc || '' : '')}</span></button>`).join('')}</div>
+      <div class="btns"><button class="btn" id="r-keep"><kbd>Esc</kbd> Keep both</button></div>`,
+    (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); this.closeModal(); return; }
+      const n = Number(e.key); if (n >= 1 && n <= worn.length) pick(n - 1);
+    });
+    for (const b of document.querySelectorAll('.perk')) b.onclick = () => pick(Number(b.dataset.i));
+    $('r-keep').onclick = () => this.closeModal();
+    return true;
+  }
+
   // One line of numbers about an item, for the pack and shop panels.
   itemFacts(it, known) {
     const d = this.game.idef(it);
@@ -1191,6 +1215,8 @@ export class UI {
     if (d.kind === 'weapon') return `Damage ${diceRange(d.dmg).map((v) => v + (it.ench || 0)).join('-')} · accuracy ${d.acc >= 0 ? '+' : ''}${d.acc + (it.ench || 0) * 3}${d.art ? ` · ${esc(this.game.artText?.(d) || '')}` : ''}`;
     if (d.kind === 'armour') return `Armour ${d.ac + (it.ench || 0)} · dodge ${d.dodge}`;
     if (d.kind === 'lens') return `Lens: one at a time, over your lantern glass · ${lensFacts(d)}`;
+    if (d.kind === 'ring') return 'Ring: you can wear two at once';
+    if (d.kind === 'charm') return `Charm: one at a time${d.relic ? ' · a relic' : ''}`;
     if (d.kind === 'wand' && known) return `${it.charges} charge${it.charges === 1 ? '' : 's'} · ${{ bolt: 'bolt', beam: 'beam, passes through', ball: `bursts, radius ${d.radius ?? 1}`, dig: 'digs through rock' }[d.shape || 'bolt'] || d.shape} · range ${d.range ?? 8}`;
     return '';
   }

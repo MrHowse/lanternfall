@@ -29,7 +29,7 @@ export const HEIR_MAX = 2; // an item handed down this many times is too worn to
 // lens has no plus for the handing down to wear (the heirloom's -1), every lens
 // is on the Apothecary's shelf for a few hundred gold anyway, and a lens worth
 // more than your blade would push the blade out of the Line of the Flame.
-export const HEIR_SLOTS = ['weapon', 'armour', 'charm'];
+export const HEIR_SLOTS = ['weapon', 'armour', 'ring1', 'ring2', 'charm'];
 
 const first = (name) => String(name || 'Someone').split(' ')[0];
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -60,7 +60,7 @@ export const flameMethods = {
   flameState() { return (this.s.flame ||= { done: {}, shudder: -999, guard: {}, lean: {}, trail: null, seenGrudge: {}, on: null }); },
 
   // ---------- death ----------
-  // The best equipped weapon, armour or charm (never a relic), worn a little by
+  // The best equipped weapon, armour, ring or charm (never a relic), worn a little by
   // the handing down: { item, label } or null.
   heirloomOf() {
     let best = null, bestV = -1;

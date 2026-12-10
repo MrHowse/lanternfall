@@ -1,6 +1,6 @@
 // Item definitions. `value` is the item's worth in gold: shops charge about that
 // and pay 30-35% of it (see itemValue in src/town.js for the default when it is missing).
-// Kinds: weapon, armour, charm, potion, scroll, wand, ammo, oil, gold, quest, tool.
+// Kinds: weapon, armour, ring, charm, potion, scroll, wand, ammo, oil, gold, quest, tool.
 // Potions, scrolls and wands start unidentified each run (random colours /
 // words / woods); using one identifies every item of that type.
 // `use(game)` runs when you drink or read it; return false to cancel (no turn spent).
@@ -68,12 +68,12 @@ export const ITEMS = [
   { id: 'oilskin', kind: 'armour', value: 75, name: 'oilskin coat', glyph: '[', colour: '#8a9a6a', ac: 2, dodge: 3, depth: [1, 8], freq: 2, desc: 'A waxed coat that sheds water and the worst of a blade. Light enough to dodge in.' },
   { id: 'brigandine', kind: 'armour', value: 300, name: 'riveted brigandine', glyph: '[', colour: '#a8786a', ac: 5, dodge: -4, depth: [6, 14], freq: 2, desc: 'Steel plates riveted inside canvas. Nearly as tough as scale, and far easier to move in.' },
 
-  // ---- charms (one worn at a time) ----
-  { id: 'ring_regen', kind: 'charm', value: 280, name: 'ring of mending', glyph: '=', colour: '#ff8fa3', regen: 2, depth: [3, 15], freq: 2, desc: 'You heal twice as fast.' },
-  { id: 'ring_light', kind: 'charm', value: 190, name: 'ring of daylight', glyph: '=', colour: '#ffe27a', light: 2, depth: [2, 15], freq: 2, desc: 'Your lantern shines 2 tiles further.' },
-  { id: 'ring_might', kind: 'charm', value: 320, name: 'ring of might', glyph: '=', colour: '#ff9a5a', dmgBonus: 2, depth: [4, 15], freq: 2, desc: '+2 damage on every hit.' },
-  { id: 'ring_ward', kind: 'charm', value: 230, name: 'ring of warding', glyph: '=', colour: '#8fd0ff', ac: 2, depth: [3, 15], freq: 2, desc: '+2 armour.' },
-  { id: 'ring_shadow', kind: 'charm', value: 300, name: 'ring of shadows', glyph: '=', colour: '#b0a0ff', dodge: 12, stealth: 1, depth: [5, 15], freq: 2, desc: '+12 dodge, and sleeping monsters wake less often.' },
+  // ---- rings (two worn at once: kind 'ring') and charms (one at a time) ----
+  { id: 'ring_regen', kind: 'ring', value: 280, name: 'ring of mending', glyph: '=', colour: '#ff8fa3', regen: 2, depth: [3, 15], freq: 2, desc: 'You heal twice as fast.' },
+  { id: 'ring_light', kind: 'ring', value: 190, name: 'ring of daylight', glyph: '=', colour: '#ffe27a', light: 2, depth: [2, 15], freq: 2, desc: 'Your lantern shines 2 tiles further.' },
+  { id: 'ring_might', kind: 'ring', value: 320, name: 'ring of might', glyph: '=', colour: '#ff9a5a', dmgBonus: 2, depth: [4, 15], freq: 2, desc: '+2 damage on every hit.' },
+  { id: 'ring_ward', kind: 'ring', value: 230, name: 'ring of warding', glyph: '=', colour: '#8fd0ff', ac: 2, depth: [3, 15], freq: 2, desc: '+2 armour.' },
+  { id: 'ring_shadow', kind: 'ring', value: 300, name: 'ring of shadows', glyph: '=', colour: '#b0a0ff', dodge: 12, stealth: 1, depth: [5, 15], freq: 2, desc: '+12 dodge, and sleeping monsters wake less often.' },
 
   { id: 'locket_cinder', kind: 'charm', value: 220, name: 'cinder locket', glyph: '"', colour: '#ff9a5a', oilSave: 0.25, light: 1, depth: [2, 15], freq: 2, desc: 'A locket holding a coal that never goes out. Your lantern shines 1 tile further and burns a quarter less oil.' },
   { id: 'brooch_hare', kind: 'charm', value: 240, name: 'harebone brooch', glyph: '"', colour: '#e8e0d0', dodge: 8, dmgBonus: 1, depth: [4, 15], freq: 2, desc: 'A brooch of tiny bones, worn by the city’s runners. +8 dodge and +1 damage.' },

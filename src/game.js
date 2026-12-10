@@ -25,7 +25,7 @@ import { loreMethods, addLoreFilter } from './lore.js';
 import { addSection } from './tooltip.js';
 import { SURFACES } from './data/surfaces.js';
 import { DAZZLE_ACC, MARK_ACC } from './data/lanternarts.js';
-import { EQUIP_SLOTS, LENS_TEXT } from './data/lenses.js';
+import { EQUIP_SLOTS, LENS_TEXT, slotsFor } from './data/lenses.js';
 import { INK_WORDS } from './data/inkdark.js';
 import { ENDINGS, STONE_TEXT } from './data/endings.js';
 const FIRE_SURF = SURFACES.fire.code, SMOKE_SURF = SURFACES.smoke.code; // lv.surf codes (src/surfaces.js)
@@ -37,7 +37,9 @@ export const MAX_DEPTH = 15;
 // 6: city lamps and landmarks (wave 3). 7: surfaces, lv.surf and lv.surfT (group 4).
 // 8: lantern arts (group 6): lv.lance (tiles a Lance lights), m.status.dazzled / marked, p.flashAt.
 // 9: the Inkdark (group 6): lv.ink (a layer), lv.inkWells, inkRng, inkTurns, inkCap, inkN, inkLeft, inkSaid.
-export const SAVE_VERSION = 9;
+// 10: two ring slots (variety sweep): player.equip has ring1 and ring2, and rings are
+//     their own item kind, so a version 9 save's equip.charm may hold a ring.
+export const SAVE_VERSION = 10;
 export const INV_MAX = 18;
 // How far a wand reaches unless its definition says otherwise, and the most
 // charges a wand can hold after recharging.
@@ -175,7 +177,7 @@ export class Game {
       this.s = save;
       this.rng = new Rng(save.rngS);
       this.dropUnknown();
-      // A save from before a slot existed (the lens, group 6) gets it, empty.
+      // A game whose equip lacks a slot (hand-made or modded state) gets it, empty.
       if (save.player?.equip) for (const k of EQUIP_SLOTS) if (!(k in save.player.equip)) save.player.equip[k] = null;
       // Older saves kept a thief's gold in m.stolen (now only Mother Wick's oil).
       for (const list of [save.monsters, ...Object.values(save.levels || {}).map((k) => k.monsters)]) {
@@ -540,16 +542,22 @@ export class Game {
     return id ? this.player.inv.find((it) => it.id === id) || null : null;
   }
   isEquipped(it) { return Object.values(this.player.equip).includes(it.id); }
+  // The items worn in the slots that take `kind` ('ring': both ring slots), in slot order.
+  wornOf(kind) { return slotsFor(kind).map((slot) => this.equipped(slot)).filter(Boolean); }
+  // Every worn item, in EQUIP_SLOTS order.
+  wornItems() { return EQUIP_SLOTS.map((slot) => this.equipped(slot)).filter(Boolean); }
 
   stats() {
     const p = this.player, b = p.bonus;
-    const w = this.equipped('weapon'), a = this.equipped('armour'), c = this.equipped('charm'), l = this.equipped('lens');
-    const wd = w && this.idef(w), ad = a && this.idef(a), cd = c && this.idef(c), ld = l && this.idef(l);
+    const w = this.equipped('weapon'), a = this.equipped('armour');
+    const wd = w && this.idef(w);
     const fury = b.fury && p.hp < p.maxHp * 0.4 ? b.fury : 0;
-    // Bonus fields any worn item may carry (charms and relics): light, stealth,
-    // dmgBonus, regen (a multiplier), oilSave, plus the relic flags below, and
-    // the lens fields (src/data/lenses.js): notice, flashOil, flashCooldown, lanceRange, lanceTurns.
-    const defs = [wd, ad, cd, ld].filter(Boolean);
+    // Bonus fields any worn item may carry (rings, charms and relics): ac, dodge,
+    // light, stealth, dmgBonus, regen (a multiplier), oilSave, plus the relic
+    // flags below, and the lens fields (src/data/lenses.js): notice, flashOil,
+    // flashCooldown, lanceRange, lanceTurns. Summed over every slot (EQUIP_SLOTS:
+    // both rings count).
+    const defs = this.wornItems().map((it) => this.idef(it)).filter(Boolean);
     const sum = (k) => defs.reduce((n, d) => n + (d[k] || 0), 0);
     const has = (k) => defs.find((d) => d[k]);
     const moss = has('mossRegen'), lv = this.level;
@@ -561,8 +569,8 @@ export class Game {
       dice: wd ? wd.dmg : '1d3',
       dmgBonus: b.dmg + (w ? w.ench : 0) + sum('dmgBonus') + fury + A.dmg,
       acc: 60 + (wd?.acc || 0) + b.acc + (w ? w.ench * 3 : 0) + A.acc,
-      dodge: 10 + (ad?.dodge || 0) + b.dodge + (cd?.dodge || 0) + A.dodge,
-      ac: (ad?.ac || 0) + (a ? a.ench : 0) + b.ac + (cd?.ac || 0),
+      dodge: 10 + sum('dodge') + b.dodge + A.dodge,
+      ac: sum('ac') + (a ? a.ench : 0) + b.ac,
       light: L.light,
       lit, dial: L.dial, notice: L.notice, noticeBase: L.noticeBase, noticeCap: L.noticeCap, lantern: L.lantern, unseenWithin: L.unseenWithin,
       stone: !!L.stone, // carrying the Dawnstone on the road home (src/dawnroad.js)
@@ -1361,7 +1369,7 @@ export class Game {
     const it = this.player.inv.find((x) => x.id === id);
     if (!it) return false;
     const d = this.idef(it);
-    if (EQUIP_SLOTS.includes(d.kind)) return this.toggleEquip(id);
+    if (slotsFor(d.kind).length) return this.toggleEquip(id);
     if (d.kind === 'wand' && !d.use) { this.msg(`Zap ${this.itemName(it, false)} at something (z).`, 'dim'); return false; }
     if (!d.use) { this.msg(`You can't use ${this.itemName(it, false)}.`, 'dim'); return false; }
     return this.act(() => {
@@ -1385,11 +1393,26 @@ export class Game {
     }
   }
 
-  toggleEquip(id) {
+  // Wear, wield or fit `id`, or take it off if it is already worn. A ring goes
+  // in `want` (one of its slots, 'ring1' or 'ring2') if given, else the first
+  // empty ring slot, else in place of the first ring (the UI asks which first).
+  toggleEquip(id, want = null) {
     const it = this.player.inv.find((x) => x.id === id);
     if (!it) return false;
-    const slot = this.idef(it).kind;
-    if (!(slot in this.player.equip)) { this.msg(`You can't wear or wield ${this.aName(it)}.`, 'dim'); return false; }
+    const slots = slotsFor(this.idef(it).kind).filter((k) => k in this.player.equip);
+    if (!slots.length) { this.msg(`You can't wear or wield ${this.aName(it)}.`, 'dim'); return false; }
+    const worn = slots.find((k) => this.player.equip[k] === id);
+    const slot = worn || (slots.includes(want) ? want : slots.find((k) => !this.player.equip[k]) || slots[0]);
+    if (slots.length > 1) return this.act(() => {
+      // Rings: two at once (src/data/lenses.js SLOT_KINDS).
+      const eq = this.player.equip;
+      if (worn) { eq[slot] = null; this.msg(`You take off your ${this.itemName(it)}.`); return true; }
+      const old = this.equipped(slot);
+      eq[slot] = id;
+      this.msg(old ? `You slip off your ${this.itemName(old)} and put on your ${this.itemName(it)}.` : `You put on your ${this.itemName(it)}.`, 'info');
+      this.lightDirty?.();
+      return true;
+    });
     return this.act(() => {
       if (slot === 'lens') {
         // A lens clicks over (or off) the lantern glass: heard, and the light changes at once.

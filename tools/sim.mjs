@@ -74,6 +74,7 @@ import { FIRE_CODE } from '../src/surfaces.js';
 import { ICE } from '../src/data/ice.js';
 import { FLASH } from '../src/data/lanternarts.js';
 import mods from '../mods/index.js';
+import { SLOT_KINDS } from '../src/data/lenses.js';
 // What blockedBy() says when a known monster stands in the way (asleep or awake).
 const BLOCKED = / is asleep across your path\.| is in your way\./;
 import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
@@ -436,7 +437,7 @@ export class Bot {
     let pick = 'tend';
     if (p.oil < p.maxOil * 0.4 && ids.includes('oil')) pick = 'oil';
     else if (ids.includes('heir') && d?.heirloom?.item) {
-      const it = d.heirloom.item, kind = g.reg.item[it.type]?.kind, cur = kind && g.equipped(kind);
+      const it = d.heirloom.item, kind = g.reg.item[it.type]?.kind, cur = kind && this.weakestWorn(kind);
       if (!cur || g.itemValue(it) > g.itemValue(cur)) pick = 'heir';
     }
     if (pick === 'tend' && p.oil < 50 + 100) { g.declineChoice(); this.notes.gutterLeft = (this.notes.gutterLeft || 0) + 1; return; }
@@ -665,6 +666,14 @@ export class Bot {
     return false;
   }
 
+  // The worse-valued item worn in `kind`'s slots, or null while one of those
+  // slots is empty (a free ring hand: anything beats nothing).
+  weakestWorn(kind) {
+    const g = this.g, slots = SLOT_KINDS[kind] || [];
+    if (!slots.length || slots.some((k) => !g.player.equip[k])) return null;
+    return slots.map((k) => g.equipped(k)).reduce((a, b) => (g.itemValue(a) <= g.itemValue(b) ? a : b));
+  }
+
   // ---- out of combat ----
   housekeeping() {
     const g = this.g, p = g.player;
@@ -682,14 +691,23 @@ export class Bot {
     const charm = g.equipped('charm');
     const crank = (it) => { const r = CHARM_PRIORITY.indexOf(it.type); return r < 0 ? 40 : r; };
     for (const it of inv) if (g.idef(it).kind === 'charm' && (!charm || crank(it) < crank(charm))) return g.toggleEquip(it.id);
+    // Rings: one on each hand, the two best (CHARM_PRIORITY ranks them too). A
+    // free hand takes any ring; else a better ring replaces the worse one worn.
+    for (const it of inv) {
+      if (g.idef(it).kind !== 'ring' || g.isEquipped(it)) continue;
+      const free = ['ring1', 'ring2'].find((k) => !p.equip[k]);
+      if (free) { this.log('ring', it.type); return g.toggleEquip(it.id, free); }
+      const worst = ['ring1', 'ring2'].reduce((a, b) => (crank(g.equipped(a)) >= crank(g.equipped(b)) ? a : b));
+      if (crank(it) < crank(g.equipped(worst))) { this.log('ring', it.type); return g.toggleEquip(it.id, worst); }
+    }
 
     // Drop junk: unequipped gear that is worse than what we wear, known bad scrolls.
     // The most valuable few pieces are carried home to sell while there is room.
-    const keep = new Set(inv.filter((it) => ['weapon', 'armour', 'charm'].includes(g.idef(it).kind) && !g.isEquipped(it))
+    const keep = new Set(inv.filter((it) => ['weapon', 'armour', 'ring', 'charm'].includes(g.idef(it).kind) && !g.isEquipped(it))
       .sort((a, b) => g.itemValue(b) - g.itemValue(a)).slice(0, inv.length <= INV_MAX - 5 && !NOSHOP ? SELL_CARRY : 0).filter((it) => g.itemValue(it) >= 60).map((it) => it.id));
     for (const it of inv) {
       const d = g.idef(it);
-      if ((d.kind === 'weapon' || d.kind === 'armour' || d.kind === 'charm') && !g.isEquipped(it) && !keep.has(it.id)) return g.drop(it.id);
+      if (['weapon', 'armour', 'ring', 'charm'].includes(d.kind) && !g.isEquipped(it) && !keep.has(it.id)) return g.drop(it.id);
       if (d.id === 's_summon' && g.isKnown(it)) return g.drop(it.id);
       // The bot fights hand to hand: ammunition is dead weight.
       if (d.kind === 'ammo') return g.drop(it.id);
@@ -863,9 +881,9 @@ export class Bot {
     // Sell what we carried home (the smith pays better for gear).
     for (const it of p.inv.slice()) {
       const d = g.idef(it);
-      const junk = (['weapon', 'armour', 'charm'].includes(d.kind) && !g.isEquipped(it)) || (d.id === 's_summon' && g.isKnown(it)) || (d.id === 'w_dig' && g.isKnown(it));
+      const junk = (['weapon', 'armour', 'ring', 'charm'].includes(d.kind) && !g.isEquipped(it)) || (d.id === 's_summon' && g.isKnown(it)) || (d.id === 'w_dig' && g.isKnown(it));
       if (!junk || !g.shopBuys(id, it)) continue;
-      if (id === 'salvage' && ['weapon', 'armour', 'charm'].includes(d.kind) && g.shopBuys('smith', it)) continue;
+      if (id === 'salvage' && ['weapon', 'armour', 'ring', 'charm'].includes(d.kind) && g.shopBuys('smith', it)) continue;
       const c = g.sellPrice(it, id);
       if (g.sell(id, it.id)) { this.notes.sold++; this.notes.earned += c; }
     }

@@ -41,7 +41,7 @@ export const ROOMS = [
       }
       // Two finds from deeper down than this level.
       for (let i = 0; i < 2; i++) {
-        const loot = g.rollLoot(depth + 3, (d) => ['weapon', 'armour', 'charm', 'potion', 'scroll'].includes(d.kind));
+        const loot = g.rollLoot(depth + 3, (d) => ['weapon', 'armour', 'ring', 'charm', 'potion', 'scroll'].includes(d.kind));
         if (!loot) continue;
         g.placeIn(r, loot.type, loot.extra);
       }

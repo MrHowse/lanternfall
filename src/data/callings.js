@@ -64,7 +64,7 @@ export const CALLINGS = [
     setup(g, give) {
       g.player.equip.weapon = give('dagger', { ench: 1 }).id;
       g.player.equip.armour = give('leather').id;
-      g.player.equip.charm = give('ring_shadow').id;
+      g.player.equip.ring1 = give('ring_shadow').id;
       give('oil', { qty: 2 });
       give('p_heal');
       g.grantPerk('quiet');
