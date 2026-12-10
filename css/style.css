@@ -93,6 +93,12 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .perk b{font:400 22px "IM Fell English SC",serif;color:var(--amber)}
 .perk span{color:#cfc8ba;font-size:15px}
 .perk kbd{align-self:flex-start}
+/* The Dawnstone's endings (group 7): the stone's own gold */
+.stone-title{color:#fff1a8}
+.stone-glyph{color:#fff1a8;text-shadow:0 0 12px rgba(255,241,168,.7)}
+.stone-note{color:#e8dcb8;font-style:italic}
+.perks.stone .perk{border-color:#8a7a40;background:#211d12}
+.perks.stone .perk b{color:#fff1a8}
 .inv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:8px}
 .inv .list{display:flex;flex-direction:column;gap:2px;max-height:52vh;overflow-y:auto}
 .inv .row.sel{background:#2a2216;border-color:var(--amber)}

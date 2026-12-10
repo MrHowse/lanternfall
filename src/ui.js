@@ -340,7 +340,7 @@ export class UI {
       g.interrupt = null;
       const r = step();
       this.after();
-      if (r !== null || (g.interrupt && !ignore.includes(g.interrupt)) || g.s.over || g.s.pendingPerks) {
+      if (r !== null || (g.interrupt && !ignore.includes(g.interrupt)) || g.s.over || g.s.pendingPerks || g.s.pendingChoice?.kind === 'dawnstone') {
         if (typeof r === 'string' && !['arrived', 'rested', 'over', 'blocked', 'done', 'stop'].includes(r)) { g.msg(r, g.blocker && r === g.lastBlock ? 'warn' : 'info'); }
         if (r === 'rested') g.msg('You feel rested.', 'good');
         this.stopAuto();
@@ -1089,11 +1089,16 @@ export class UI {
     if (!c) return;
     const pick = (i) => { g.choose(i); if (!g.s.pendingChoice) this.closeModal(); };
     const leave = () => { g.declineChoice(); this.closeModal(); };
+    // The Dawnstone (group 7): the stone stays lifted, so there is no walking
+    // away. Esc takes END HERE, and the button says so.
+    const stone = c.kind === 'dawnstone';
+    const leaveLabel = stone ? `End here${c.options.length > 1 ? ' (the default)' : ''}` : 'Walk away';
     this.openModal(`
-      <h2>${esc(c.title || 'Choose')}</h2>
+      <h2${stone ? ' class="stone-title"' : ''}>${stone ? '<span class="stone-glyph">✹</span> ' : ''}${esc(c.title || 'Choose')}</h2>
       <p>${esc(c.text || '')}</p>
-      <div class="perks">${c.options.map((o, i) => `<button class="perk" data-i="${i}"><kbd>${i + 1}</kbd><b>${esc(o.name)}</b><span>${esc(o.desc)}</span></button>`).join('')}</div>
-      <div class="btns"><button class="btn" id="c-leave"><kbd>Esc</kbd> Walk away</button></div>`,
+      ${stone ? '<p class="stone-note">Time stands still until you choose. Whatever you pick, lifting the stone has already won the night.</p>' : ''}
+      <div class="perks${stone ? ' stone' : ''}">${c.options.map((o, i) => `<button class="perk" data-i="${i}"><kbd>${i + 1}</kbd><b>${esc(o.name)}</b><span>${esc(o.desc)}</span></button>`).join('')}</div>
+      <div class="btns"><button class="btn" id="c-leave"><kbd>Esc</kbd> ${leaveLabel}</button></div>`,
     (e) => {
       if (e.key === 'Escape') { e.preventDefault(); leave(); return; }
       const n = Number(e.key); if (n >= 1 && n <= c.options.length) pick(n - 1);
