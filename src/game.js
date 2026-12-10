@@ -27,6 +27,7 @@ import { SURFACES } from './data/surfaces.js';
 import { DAZZLE_ACC, MARK_ACC } from './data/lanternarts.js';
 import { EQUIP_SLOTS, LENS_TEXT } from './data/lenses.js';
 import { INK_WORDS } from './data/inkdark.js';
+import { ENDINGS, STONE_TEXT } from './data/endings.js';
 const FIRE_SURF = SURFACES.fire.code, SMOKE_SURF = SURFACES.smoke.code; // lv.surf codes (src/surfaces.js)
 
 export const MAX_DEPTH = 15;
@@ -342,7 +343,7 @@ export class Game {
     if (s.level && from !== depth) { this.emit('leaveLevel', from); this.keepLevel(); }
     s.depth = depth;
     if (depth > 0) s.stats.deepest = Math.max(s.stats.deepest, depth);
-    s.pendingChoice = null;
+    if (s.pendingChoice?.kind !== 'dawnstone') s.pendingChoice = null; // never drop the stone's choice
     s.trapWarn = null;
     s.shop = null;
     this.pendingOmen = null;
@@ -767,7 +768,8 @@ export class Game {
   // ---------- turn engine ----------
   // Every player command goes through here. fn returns true if it used a turn.
   act(fn) {
-    if (this.s.over || this.s.pendingPerks) return false;
+    // The Dawnstone choice holds the world still until you choose (liftDawnstone).
+    if (this.s.over || this.s.pendingPerks || this.s.pendingChoice?.kind === 'dawnstone') return false;
     const choice = this.s.pendingChoice, shop = this.s.shop;
     const used = fn();
     if (!used) return false;
@@ -777,6 +779,9 @@ export class Game {
     if (shop && this.s.shop === shop) this.s.shop = null;
     this.player.energy -= this.nextCost ?? 100; // 'stepCost' (move) may change it
     this.nextCost = null;
+    // Lifting the Dawnstone stops time: nothing moves until an ending is chosen.
+    // (An ending that sets the game going again calls advance() itself.)
+    if (this.s.pendingChoice?.kind === 'dawnstone') return true;
     this.advance();
     return true;
   }
@@ -1305,11 +1310,7 @@ export class Game {
       }
       if (d.kind === 'quest') {
         this.s.items.splice(this.s.items.indexOf(it), 1);
-        this.s.won = true; this.s.over = true;
-        this.msg(`You lift the Dawnstone from ${this.placeName(this.s.depth)}. Warm light fills the Undercroft for the first time in an age.`, 'story');
-        this.dawn();
-        this.fx.push({ t: 'win', x: p.x, y: p.y });
-        this.emit('win');
+        this.liftDawnstone();
         return;
       }
       if (!this.addToInventory(it)) {
@@ -1761,9 +1762,53 @@ export class Game {
     return true;
   }
 
+  // ---------- the Dawnstone (roadmap group 7) ----------
+  // Lifting the stone no longer ends the run on the spot. It is in your hands
+  // for good (s.dawn.carrying), light floods the level, and a choice of kind
+  // 'dawnstone' lists the endings (src/data/endings.js, api.addEnding). The
+  // world holds still while it is open: act() refuses every command and runs
+  // no monster turns. declineChoice() takes END HERE, so the run always ends.
+  liftDawnstone() {
+    const s = this.s, p = this.player;
+    s.dawn = { carrying: true, depth: s.depth, turn: s.turn };
+    this.msg(`You lift the Dawnstone from ${this.placeName(s.depth)}. Warm light fills the Undercroft for the first time in an age.`, 'story');
+    this.dawn();
+    const options = this.reg.endings.filter((e) => { try { return e.id === 'end' || !e.ok || e.ok(this); } catch { return false; } })
+      .map((e) => ({ id: e.id, name: e.name, desc: e.desc }))
+      .sort((a, b) => (b.id === 'end') - (a.id === 'end')); // END HERE first: the bot and Esc take it
+    s.pendingChoice = { kind: 'dawnstone', x: p.x, y: p.y, title: STONE_TEXT.title, text: STONE_TEXT.text, leave: STONE_TEXT.leave, options };
+    this.interrupt = 'choice';
+    this.emit('liftDawnstone');
+    return true;
+  }
+  // Take ending i of the stone's choice. Unknown ids (a mod removed since the
+  // save) fall back to END HERE.
+  chooseEnding(i) {
+    const c = this.s.pendingChoice;
+    if (!c || c.kind !== 'dawnstone' || this.s.over) return false;
+    const id = c.options[i]?.id ?? 'end';
+    const e = this.reg.endings.find((x) => x.id === id) || this.reg.endings.find((x) => x.id === 'end');
+    this.s.pendingChoice = null;
+    if (e?.take) e.take(this, c);
+    else this.winDescent('end');
+    // An ending must finish the run or let it go on; never leave it lifted and stuck.
+    if (!this.s.over && !this.s.dawn?.road) this.winDescent('end');
+    return true;
+  }
+  // The descent is won (how: the ending's id). Score and records read s.won.
+  winDescent(how = 'end') {
+    const s = this.s, p = this.player;
+    if (s.over) return false;
+    s.won = true; s.over = true; s.ending = how;
+    this.fx.push({ t: 'win', x: p.x, y: p.y });
+    this.emit('win');
+    return true;
+  }
+
   // Take option i of the pending choice. Uses no turn. Returns true if taken.
   choose(i) {
     const c = this.s.pendingChoice, p = this.player;
+    if (c?.kind === 'dawnstone') return this.chooseEnding(i);
     if (!c || this.s.over || !c.options[i]) return false;
     if (c.kind === 'gutter') return this.chooseGutter(i);
     if (c.kind === 'altar') {
@@ -1783,6 +1828,11 @@ export class Game {
 
   declineChoice() {
     if (!this.s.pendingChoice) return false;
+    if (this.s.pendingChoice.kind === 'dawnstone') {
+      // The stone stays lifted: walking away takes END HERE.
+      this.msg(this.s.pendingChoice.leave || STONE_TEXT.leave, 'story');
+      return this.chooseEnding(this.s.pendingChoice.options.findIndex((o) => o.id === 'end'));
+    }
     const leave = this.s.pendingChoice.leave;
     this.s.pendingChoice = null;
     this.msg(leave || 'You rise. The altar will wait.', 'dim');
@@ -2003,6 +2053,7 @@ export function buildRegistry(base, mods = []) {
     rooms: (base.rooms || ROOMS).map((d) => ({ ...d })),
     themes: (base.themes || THEMES).map((d) => ({ ...d })),
     boons: (base.boons || BOONS).map((d) => ({ ...d })),
+    endings: (base.endings || ENDINGS).map((d) => ({ ...d })), // what lifting the Dawnstone offers (src/data/endings.js)
     shops: (base.shops || SHOPS).map((d) => ({ ...d })),
     hooks: {},
     filters: {},
@@ -2023,6 +2074,8 @@ export function buildRegistry(base, mods = []) {
     addRoom: (def) => upsert(reg.rooms, def),
     addTheme: (def) => upsert(reg.themes, def),
     addBoon: (def) => upsert(reg.boons, def),
+    // An ending the Dawnstone offers { id, name, desc, ok?(game), take(game) } (src/data/endings.js).
+    addEnding: (def) => upsert(reg.endings, def),
     addShop: (def) => upsert(reg.shops, { sells: () => false, services: [], ...def }),
     addStock: (shopId, itemId, qty = 1) => { const s = reg.shops.find((x) => x.id === shopId); if (s) s.always = [...(s.always || []), { id: itemId, qty }]; },
     editMonster: (id, changes) => upsert(reg.monsters, { id, ...changes }),

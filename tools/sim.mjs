@@ -168,6 +168,7 @@ export class Bot {
     this.tellCells = this.dangerCells(); // w2-tells: fresh every step, before any early return (group 5: and vents about to blast)
     if (g.s.pendingPerks) { this.pickPerk(); return true; }
     if (g.s.pendingChoice?.kind === 'gutter') { this.pickGutter(); return true; }
+    if (g.s.pendingChoice?.kind === 'dawnstone') { this.pickEnding(); return true; } // group 7: END HERE
     if (this.lampChoice()) return true; // w3-lamps
     if (g.s.pendingChoice?.lm) { this.lmChoice(); return true; } // r0-tools: the kiln and the bucket (--landmarks)
     if (g.s.pendingChoice) { this.pickBoon(); return true; }
@@ -437,6 +438,14 @@ export class Bot {
   // --- end w1-chronicle ---
 
   // Shrine altars: patch up if hurt, otherwise make the weapon better.
+  // --- group 7: the Dawnstone's endings. The default bot takes END HERE (the
+  // headline win); declineChoice takes it too if choose() ever fails. ---
+  pickEnding() {
+    const g = this.g, c = g.s.pendingChoice;
+    const i = Math.max(0, c.options.findIndex((o) => o.id === 'end'));
+    this.log('ending', c.options[i]?.id);
+    if (!g.choose(i)) g.declineChoice();
+  }
   pickBoon() {
     const g = this.g, p = g.player, opts = g.s.pendingChoice.options.map((o) => o.id);
     const want = [];

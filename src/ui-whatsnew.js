@@ -27,7 +27,8 @@ const has = (name) => typeof Game.prototype[name] === 'function';
 // after merging W5-A, narrow this to its real entry point (test-tools checks
 // the line is absent without one and present with one).
 export const DAWN_METHOD = /dawn|road|homeward/i;
-export const DAWN_BEFORE = ['dawn', 'carriesDawnstone'];
+// liftDawnstone (group 7) is the choice on lifting the stone, not the road itself.
+export const DAWN_BEFORE = ['dawn', 'carriesDawnstone', 'liftDawnstone'];
 export const hasDawnRoad = () => Object.getOwnPropertyNames(Game.prototype).some((k) => DAWN_METHOD.test(k) && !DAWN_BEFORE.includes(k));
 
 export const WHATS_NEW = [

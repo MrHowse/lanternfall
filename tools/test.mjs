@@ -894,6 +894,8 @@ test('the Dawnstone wins the run even with a full pack', () => {
   while (p.inv.length < INV_MAX) p.inv.push(g.makeItem('dagger'));
   g.s.items.push(g.makeItem('dawnstone', { x: p.x + 1, y: p.y }));
   g.move(1, 0);
+  assert.equal(g.s.pendingChoice?.kind, 'dawnstone', 'lifting it offers the endings (group 7)');
+  assert.ok(g.choose(0), 'END HERE');
   assert.ok(g.s.won && g.s.over);
   assert.ok(g.summary().score >= 3000);
   assert.equal(g.move(1, 0), false, 'no moves after the end');
@@ -1282,6 +1284,8 @@ test('warden: three phases, darkness then chains, then dawn on victory', () => {
   const stone = g.s.items.find((it) => it.type === 'dawnstone');
   p.x = stone.x; p.y = stone.y;
   g.autoPickup();
+  assert.ok(g.fx.some((e) => e.t === 'dawn'), 'the light floods back as you lift it');
+  assert.ok(g.choose(0), 'END HERE (group 7: the stone offers a choice)');
   assert.ok(g.s.won && g.s.over);
   assert.ok(g.fx.some((e) => e.t === 'dawn') && g.fx.some((e) => e.t === 'win'));
   assert.ok(lv.lit[idx(lv, p.x, p.y)], 'the hall is lit again');
