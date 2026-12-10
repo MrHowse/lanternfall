@@ -5,6 +5,26 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Endings (December 2026)
 
+- **The Dawn Road home.** The stone's choice now offers a second way to end
+  the night: carry the Dawnstone back up all fifteen depths to Emberwell. Reach
+  the square and it is a dawn win, worth double the score, with the city's first
+  morning in an age. The night is already won when you lift the stone, so a fall
+  on the road still counts as an ordinary win (no gutterlight, no line). The
+  road is hard on purpose: the stone lights you at radius 9 and cannot be
+  shuttered (it burns no oil), every depth wakes and hunts you the moment you
+  arrive, and hollows, things of the Warden's dark, climb the stairs after you,
+  more of them the higher you get. Only a relit city lamp's ring keeps the
+  hollows off. Nothing carries the stone for you: the lamp line, a scroll of
+  recall and a collapsing floor all refuse. The end screen, the title's record
+  table and the Chronicle mark a dawn win; the Chronicle counts them, and the
+  Warden remembers the stone carried home (a little more health) alongside the
+  winner's calling. A hint, a Help line, a What's new line, two Lore of Ruin
+  entries (The Dawn Road, Refuge) and five new sounds teach it.
+  *For modders:* see "The Dawn Road home" in MODDING.md: `game.takeDawnRoad()`,
+  `game.onDawnRoad()`, the `hollow` monster, the `DAWN` numbers in
+  `src/data/dawnroad.js`, the `dawnRoad` and `dawnWin` events, `summary().ending`,
+  `.dawn` and `.road`, and `chron.totals.dawnWins`. The bot takes the road with
+  `node tools/sim.mjs --dawn`.
 - **Lifting the Dawnstone asks how the night ends.** Stepping onto the stone
   still lifts it and floods the Warden's hall with light, but the run no
   longer ends on the spot: time stands still and a choice opens. For now its

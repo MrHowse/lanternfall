@@ -50,7 +50,8 @@ export function gaugeHtml(g) {
     return `<button class="${cls}" data-dial="${n}" ${can ? '' : 'disabled'} title="${esc(`${d.name}: ${FEEL[n]}${n ? ` About ${fmtTurns(est(n))} turns of oil.` : ''}`)}" aria-label="Set the lantern to ${d.name}${cur ? ' (current)' : ''}" aria-pressed="${cur}">${notchSvg(n)}</button>`;
   }).join('');
   let name, line;
-  if (p.noLantern) { name = 'No lantern'; line = 'You have lost your lantern. Your eyes will have to do.'; }
+  if (st.stone) { name = 'The Dawnstone'; line = `On the road home the stone lights you: radius ${st.light}, no oil, no shutter. Everything awake sees you from ${st.notice}.`; }
+  else if (p.noLantern) { name = 'No lantern'; line = 'You have lost your lantern. Your eyes will have to do.'; }
   else if (set) {
     name = `Set down · ${DIAL[dial].name}`;
     const where = g.lanternWhere();
@@ -63,7 +64,7 @@ export function gaugeHtml(g) {
     else if (dial === 0) line = `Burns nothing. ~${fmtTurns(est(p.dialLit || 2))} turns at ${DIAL[p.dialLit || 2].name}.`;
     else line = `~${fmtTurns(est(dial))} turns at ${DIAL[dial].name}.`;
   }
-  const sight = set || dial === 0 || dry ? 'dark sight' : `sight ${Math.floor(st.light)}`;
+  const sight = !st.stone && (set || dial === 0 || dry) ? 'dark sight' : `sight ${Math.floor(st.light)}`;
   // Flash (e): ready, or how long the wick still needs (src/lanternarts.js).
   const cool = g.flashReadyIn?.() || 0;
   const flash = p.noLantern || town ? '' : `<span title="${esc(`Flash (e): ${g.flashCost?.() ?? FLASH.oil} oil, dazzles everything in your light; then the wick needs ${g.flashCooldown?.() ?? FLASH.cooldown} turns. Lance (a): ${LANCE.oil} oil, a beam ${g.lanceRange?.() ?? LANCE.range} tiles long that lights its line for ${g.lanceTurns?.() ?? LANCE.lightTurns} turns and marks what it touches.${lensNote(g)}`)}">${cool ? `flash in ${cool}` : 'flash ready'}</span>`;

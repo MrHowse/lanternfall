@@ -181,7 +181,13 @@ relic, turn up at most once a run in their own districts. Relics change how you
 play: a sword that grows with every kill, a cloak that hides you whenever
 your lantern is not lighting you, a lens that shines through doors. The Hollow Warden fights in phases.
 Lift the Dawnstone and the light comes back: time stands still and the stone asks
-how the night ends (for now only END HERE; the Dawn Road home comes next).
+how the night ends. END HERE wins on the spot. THE DAWN ROAD carries the stone
+home: up every depth to Emberwell for a dawn win worth double the score. The
+stone lights you at radius 9 and cannot be shuttered, every depth wakes and
+hunts you, hollows climb the stairs after you (a relit city lamp's ring keeps
+them off), and nothing takes you up but the stairs: not the lamp line, not a
+scroll of recall, not a fall. The night is already won, so falling on the road
+still counts as a win.
 
 **Relight the city.** Every depth from 2 to 14 has a dead city lamp `Ψ`.
 Pour in oil and kindle it from your own lantern: the brighter the dial, the

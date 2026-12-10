@@ -37,6 +37,7 @@ You can change the game in two ways:
 - [Traps](#traps)
 - [Shrine gifts](#shrine-gifts)
 - [The Dawnstone's endings](#the-dawnstones-endings)
+- [The Dawn Road home](#the-dawn-road-home)
 - [Useful game methods for mods](#useful-game-methods-for-mods)
 - [Testing your mod](#testing-your-mod)
 - [Filters and events](#filters-and-events)
@@ -338,7 +339,9 @@ which the UI uses for its targeting preview. `game.zapWand(itemId, x, y)` zaps f
 | `relic` | `item` (a relic picked up for the first time) |
 | `bountyTaken`, `bountyPaid` | `contract` (see Bounties) |
 | `liftDawnstone` | (the stone is lifted and its choice of endings is open; the run is not over yet) |
-| `death`, `win` | (`win` comes when an ending is taken, not when the stone is lifted) |
+| `death`, `win` | (`win` comes when an ending is taken, not when the stone is lifted; a fall on the Dawn Road is a `win`, not a `death`) |
+| `dawnRoad` | `depth`: THE DAWN ROAD was taken on this depth (see The Dawn Road home) |
+| `dawnWin` | (the stone reached Emberwell: after `win`, with `game.s.ending === 'dawn'`) |
 
 ## Monster abilities
 
@@ -809,6 +812,41 @@ HERE. An option whose id is no longer in the list (a mod removed since the
 save) also falls back to END HERE. The choice is plain JSON, so a save made
 with it open loads with it open. The score is unchanged: lifting the stone and
 ending here scores the 3000 a win always has.
+
+## The Dawn Road home
+
+The game's own second ending (`src/packs/dawnroad.js`, engine
+`src/dawnroad.js`, numbers and words `src/data/dawnroad.js`). THE DAWN ROAD
+(`id: 'road'`, offered whenever the stone is lifted below the town) calls
+`game.takeDawnRoad()`: it sets `game.s.dawn.road = { from, turn, depths, refuge }`
+and sets the world going again. From then until the run ends,
+`game.onDawnRoad()` is true and these rules hold. The details were decided when
+the road was built (the plan file was not in the repository); each is a named
+number in `DAWN`, so a mod or `--tune`-style experiment can change it.
+
+| Rule | How |
+|---|---|
+| The light is locked at radius 9 | `lanternStats` reports `light: DAWN.light`, `lit: true`, `dial: 3`, `notice: DAWN.notice` (22, Blaze's) and `stone: true`, whatever the dial, the oil or a set-down lantern. No oil burns. `setDial`, the shutter and `setLantern` refuse ("The stone burns as it will."). Kindling a lamp is fed as a blaze would. |
+| Every depth wakes and hunts | On setting out and on every arrival, every monster on the level (not a mimic still pretending, not townsfolk, not a peaceful one) wakes and hunts you (`game.roadWake()`). With `DAWN.track` on, whatever hunts you is told where you are every turn, so it never loses you. |
+| Hollows follow you | A new monster, `hollow` (`HOLLOW`, freq 0: only the road brings them). On setting out `DAWN.hollowsFirst` are queued where the stone lay; on each arrival the hollows still alive on the level you left come after you (with the health they had), plus `DAWN.hollowsPerDepth` new ones and one more for every `DAWN.hollowsEvery` depths already climbed, `DAWN.hollowMax` at most. They climb out of the stairs you came by, one a turn, from `DAWN.hollowDelay` turns after you arrive (`game.s.dawn.rise`). |
+| Relit lamps are refuges | No hollow steps into a lit city lamp's ring (`canStep` asks `game.hollowBarred(m, x, y)`). Standing in one with a hollow close by says so once a depth, with the `refuge` sound, and finds the `refuge` Lore entry. Other monsters may still come in. |
+| No shortcuts | The lamp line will not carry the stone (`offerLineHome`, `startRide` and `rideHome` refuse, with the `refuse` sound); a scroll of recall is spent and does nothing; a recall already humming stops; a collapsing floor holds; umbral ground and Saint Ivo's Steps already refuse a stone-carrier (`game.carriesDawnstone()`). Going down the stairs is allowed (that depth wakes too). |
+| Emberwell is a dawn win | Arriving in the town on the road calls `game.roadHome()`: `winDescent('dawn')` (so `s.ending === 'dawn'`), the `dawnHome` fx and sound, the `dawn-road` Lore entry, the `dawnWin` event and Chronicle event. `summary()` multiplies the score by `DAWN.scoreMult` (2) and sets `dawn: true`. |
+| A fall keeps the win | Dying on the road calls `game.roadFall()` instead of the usual death: `winDescent('road')`, `s.deathBy` stays null, `s.dawn.fell = { by, depth }`, no Line of the Flame record and no gutterlight. It scores what END HERE would have. |
+
+`summary()` also carries `ending` (`'end'`, `'dawn'`, `'road'` or a mod's id),
+`dawn` (true only for a dawn win) and, when the road was taken,
+`road: { from, depths, fell }`. The Chronicle keeps them in `records`; a
+`dawnWin` event adds to `chron.totals.dawnWins` and teaches the Warden
+`@dawn` (see The Warden remembers): it takes a place in the same list of
+three, after the winner's calling. No new per-level state: everything lives in
+`game.s.dawn` (run state, plain JSON), and the hollows are ordinary monsters.
+
+The bot (`tools/sim.mjs`) takes END HERE. With `--dawn` it takes the road and
+climbs: `Bot.climb` walks to each depth's stairs up (exploring first if it never
+saw them), rests on the stairs below `ROAD_REST` of its health when nothing is in
+sight, and goes up. The report then has a Dawn Road line (taken, reached
+Emberwell, fell, by depth).
 
 ## Useful game methods for mods
 
@@ -2070,6 +2108,7 @@ The adaptations live in `src/data/warden-memory.js`, in `WARDEN_ADAPT`:
 | shade (Night walker) | It has learnt to see without light | your shutter does not hide you from it |
 | veteran | It remembers a veteran | two extra shades, at half health, when its second phase begins |
 | sapper | It remembers a sapper | no fire hurts it in its first phase |
+| `@dawn` (not a calling: a dawn win, see The Dawn Road home) | It remembers the stone carried home, and holds on harder | +`DAWN.wardenHp` (20) health |
 | anything else | It remembers a tinker | +10% health |
 
 An adaptation is `{ line, who, apply(game, warden) }`. `apply` may change the

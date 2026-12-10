@@ -102,7 +102,7 @@ export const HINTS = [
     text: 'That hatching is where the blow will land. Step out of it.' },
   // The Dawn Road (src/dawnroad.js): once you set out, the rules of the climb.
   { id: 'dawn-road', when: (g, e) => tick(e) && !!g.onDawnRoad?.(), gap: 1,
-    text: 'The way home is the stairs up (<) on every depth. The stone burns at 9 and every depth hunts you. Hollows climb after you: a relit lamp\'s ring keeps them off. Fall on the way and the night is still won.', key: '<' },
+    text: 'Home is up the stairs (<), every depth, and everything hunts you. Hollows climb after you; a relit lamp keeps them off. Falling now still wins.', key: '<' },
   { id: 'hp-half', when: (g, e) => tick(e) && below(g) && P(g).hp > 0 && P(g).hp < P(g).maxHp / 2,
     text: 'Below half. Drink a potion of healing from your pack, or rest (r) when nothing is near.', key: 'r' },
   { id: 'oil-out', when: (g, e) => tick(e) && below(g) && P(g).oil <= 0,

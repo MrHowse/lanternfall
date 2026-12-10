@@ -7,6 +7,7 @@
 //
 // The tab texts are plain functions of a small context, so tools/test-hints.mjs
 // can check them in Node (length, spelling, keys coverage).
+import { DAWN } from './data/dawnroad.js';
 import { DIAL } from './lantern.js';
 import { INK, INK_ENABLED } from './data/inkdark.js';
 import { DISTRICTS } from './data/districts.js';
@@ -83,7 +84,7 @@ export const HELP_TABS = [
   {
     id: 'basics', name: 'Basics',
     html: () => `
-      <p>You start in <b>${TOWN_NAME}</b>, the last lit street, with a little gold. Fifteen depths below lies the Dawnstone. Lift it and the night is won; time stands still while you choose how it ends.</p>
+      <p>You start in <b>${TOWN_NAME}</b>, the last lit street, with a little gold. Fifteen depths below lies the Dawnstone. Lift it and the night is won, then choose how it ends.</p>
       <ul class="help-list">
         <li><b>Move</b> with the arrow keys, ${k('h j k l')} (and ${k('y u b n')} for diagonals) or the numpad. Click a tile to walk there.</li>
         <li><b>Fight</b> by walking into a monster. Hover over anything to learn about it, including your chance to hit.</li>
@@ -92,6 +93,7 @@ export const HELP_TABS = [
         <li><b>Stairs:</b> ${k('>')} goes down, or walks you to stairs you have seen. ${k('<')} goes back up. Levels stay as you left them.</li>
         <li><b>Rest</b> with ${k('r')} when nothing is near. You heal, and the lantern is shuttered while you sleep.</li>
         ${INK_ENABLED ? `<li><b>Don’t linger.</b> From depth ${INK.depth[0]}, a level’s night well (◍) starts to leak <b>ink</b> after a few hundred turns. In it your oil burns ${INK.burn}x, you cannot rest, and inklings crawl out. It spreads only into the dark: Open or brighter pushes it back, fire burns it.</li>` : ''}
+        <li><b>The Dawn Road:</b> carry the stone up every ${k('<')} to town: double score. It burns at ${DAWN.light}, everything hunts you, hollows follow; relit lamps bar them. Falling still wins.</li>
         <li><b>Shops</b> in ${TOWN_NAME}: walk into a doorway to buy, sell or pay for a service. Your lodging has a chest that keeps things between trips.</li>
         <li><b>A scroll of recall</b> takes you home from any depth, and back down to the deepest one.</li>
       </ul>

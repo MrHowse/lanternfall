@@ -94,6 +94,8 @@ const CSS = `
 .names td small{display:block;color:var(--dim);font-size:13px}
 .names tr.won td{color:#ffe08a}
 .names tr.won td:first-child::before{content:"\\2600 ";color:#ffd34d}
+.names tr.dawn td{color:#fff1a8}
+.names tr.dawn td:first-child::before{content:"\\2739 ";color:#ffe08a}
 .chron .sorts{display:flex;gap:6px;align-items:center;color:var(--dim);font-size:14px;margin-bottom:8px}
 .chron .sorts button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:2px 10px}
 .chron .sorts button[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
@@ -253,7 +255,7 @@ export function installChronicleUi(UI) {
       const y = sheet.querySelector('.scrollbox')?.scrollTop || 0;
       sheet.innerHTML = `
         <h2>The Chronicle</h2>
-        <p class="head">Night <b>${ui.nightNow()}</b> · <b>${t.runs || 0}</b> ${t.runs === 1 ? 'descent' : 'descents'} · <b>${t.wins || 0}</b> won · deepest <b>${t.deepest || 0}</b> · <b>${t.kills || 0}</b> slain${t.lampsLit ? ` · <b>${t.lampsLit}</b> ${t.lampsLit === 1 ? 'lamp' : 'lamps'} relit` : ''}${t.landmarks ? ` · <b>${t.landmarks}</b> ${t.landmarks === 1 ? 'landmark' : 'landmarks'} found` : ''}</p>
+        <p class="head">Night <b>${ui.nightNow()}</b> · <b>${t.runs || 0}</b> ${t.runs === 1 ? 'descent' : 'descents'} · <b>${t.wins || 0}</b> won${t.dawnWins ? ` (<b>${t.dawnWins}</b> at dawn)` : ''} · deepest <b>${t.deepest || 0}</b> · <b>${t.kills || 0}</b> slain${t.lampsLit ? ` · <b>${t.lampsLit}</b> ${t.lampsLit === 1 ? 'lamp' : 'lamps'} relit` : ''}${t.landmarks ? ` · <b>${t.landmarks}</b> ${t.landmarks === 1 ? 'landmark' : 'landmarks'} found` : ''}</p>
         <div class="tabs" role="tablist">${tabs.map(([id, name], i) => `<button role="tab" data-tab="${id}" aria-selected="${tab === id}"><kbd>${i + 1}</kbd>${name}</button>`).join('')}</div>
         <div role="tabpanel">${body}</div>
         <div class="btns"><button class="btn main" id="ch-back"><kbd>Esc</kbd> Back</button></div>`;
@@ -318,8 +320,9 @@ export function installChronicleUi(UI) {
     else if (sort === 'score') recs.sort((a, b) => (b.score || 0) - (a.score || 0));
     else recs.sort((a, b) => (b.night || 0) - (a.night || 0));
     const kin = (r) => [reg.ancestry?.[r.ancestry]?.name, reg.calling?.[r.calling || r.kit]?.name].filter(Boolean).join(' ');
-    const cause = (r) => (r.won ? 'Brought the Dawnstone home' : r.deathBy ? `Taken by ${['poison', 'flames'].includes(r.deathBy) ? r.deathBy : aName(r.deathBy)}` : 'Lost in the dark');
-    const rows = recs.map((r) => `<tr class="${r.won ? 'won' : ''}"><td>${esc(r.name || 'Someone')}<small>${esc(kin(r))}</small></td><td class="n">${r.night ?? ''}</td>
+    // group 7: a dawn win (the stone carried to Emberwell), and a win that fell on the road home.
+    const cause = (r) => (r.dawn ? 'Carried the Dawnstone home at dawn' : r.ending === 'road' ? `Lifted the Dawnstone, fell on the road home${r.road?.fell?.depth ? ` at depth ${r.road.fell.depth}` : ''}` : r.won ? 'Brought the Dawnstone home' : r.deathBy ? `Taken by ${['poison', 'flames'].includes(r.deathBy) ? r.deathBy : aName(r.deathBy)}` : 'Lost in the dark');
+    const rows = recs.map((r) => `<tr class="${r.dawn ? 'won dawn' : r.won ? 'won' : ''}"><td>${esc(r.name || 'Someone')}<small>${esc(kin(r))}</small></td><td class="n">${r.night ?? ''}</td>
       <td>${esc(r.deepestName || `Depth ${r.deepest ?? r.depth ?? '?'}`)}<small>depth ${r.deepest ?? '?'} · level ${r.level ?? '?'}</small></td><td>${esc(cause(r))}</td><td class="n">${r.score ?? 0}</td></tr>`).join('');
     const b = (id, name) => `<button data-sort="${id}" aria-pressed="${sort === id}">${name}</button>`;
     return `<div class="sorts">Sort by ${b('night', 'night')}${b('depth', 'depth')}${b('score', 'score')}</div>

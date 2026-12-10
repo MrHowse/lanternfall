@@ -29,6 +29,8 @@ export const DAWN = {
   scoreMult: 2, // a dawn win's score: this times the ordinary score
   hollowsFirst: 1, // hollows that come after you when you set out from where the stone lay
   hollowsPerDepth: 1, // new hollows that come up after you on each depth
+  hollowsEvery: 4, // ...and one more for every this many depths already climbed (0: never more)
+  track: 1, // 1: whatever hunts you on the road never loses you (its target is where you are, every turn)
   hollowMax: 5, // the most following you at once
   hollowDelay: 6, // turns after you arrive before the first one climbs out
   wardenHp: 20, // health a Warden that remembers the stone carried home gains

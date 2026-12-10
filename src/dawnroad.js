@@ -62,11 +62,17 @@ export const dawnRoadMethods = {
   // ---------- hollows follow you ----------
   // Queue hollows to climb out at (x, y): the ones that followed you (their
   // health in `hp`), and `fresh` new ones, DAWN.hollowMax at most.
-  roadRise(x, y, hp = [], fresh = DAWN.hollowsPerDepth) {
+  roadRise(x, y, hp = [], fresh = this.roadFresh()) {
     const s = this.s, full = this.reg.monster.hollow?.hp || 1;
     const list = hp.slice(0, DAWN.hollowMax);
     for (let k = 0; k < fresh && list.length < DAWN.hollowMax; k++) list.push(full);
     s.dawn.rise = list.length ? { depth: s.depth, x, y, turn: s.turn + DAWN.hollowDelay, hp: list } : null;
+  },
+  // New hollows on arriving at a depth: DAWN.hollowsPerDepth, one more for every
+  // DAWN.hollowsEvery depths already climbed (the dark wants its stone back more).
+  roadFresh() {
+    const n = this.s.dawn?.road?.depths || 0;
+    return DAWN.hollowsPerDepth + (DAWN.hollowsEvery > 0 ? Math.floor(n / DAWN.hollowsEvery) : 0);
   },
   // 'leaveLevel' on the road: the hollows here come after you.
   roadLeave() {
@@ -90,10 +96,12 @@ export const dawnRoadMethods = {
     if (follow.length) this.msg(ROAD_TEXT.follow(follow.length), 'warn');
     this.roadRise(p.x, p.y, follow);
   },
-  // 'turn': one hollow a turn climbs out, once their time has come.
+  // 'turn': whatever hunts you on the road never loses you (the stone's light
+  // shows it the way), and one hollow a turn climbs out, once their time has come.
   roadTurn() {
-    const s = this.s, r = s.dawn?.rise;
+    const s = this.s, r = s.dawn?.rise, p = this.player;
     if (!this.onDawnRoad()) return;
+    if (DAWN.track) for (const m of s.monsters) if (m.hunting && m.hp > 0 && !m.asleep) { m.target = { x: p.x, y: p.y }; m.lost = 0; }
     this.roadRefuge();
     if (!r || r.depth !== s.depth || s.turn < r.turn || !r.hp.length) return;
     const spot = (this.isFree(r.x, r.y, { type: 'hollow' }) ? { x: r.x, y: r.y } : null) || this.freeNear(r.x, r.y, 3, { type: 'hollow' });
