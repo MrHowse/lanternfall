@@ -36,6 +36,7 @@ You can change the game in two ways:
 - [Districts](#districts)
 - [Traps](#traps)
 - [Shrine gifts](#shrine-gifts)
+- [The Dawnstone's endings](#the-dawnstones-endings)
 - [Useful game methods for mods](#useful-game-methods-for-mods)
 - [Testing your mod](#testing-your-mod)
 - [Filters and events](#filters-and-events)
@@ -121,6 +122,7 @@ If a mod throws an error, the game skips it and logs the error to the browser co
 | `api.addRoom(def)` | Add a special room (or replace one with the same `id`). See Special rooms. |
 | `api.addTheme(def)` | Add a level theme. See Level themes. |
 | `api.addBoon(def)` | Add a gift that shrine altars can offer. See Shrine gifts. |
+| `api.addEnding(def)` | Add an ending the Dawnstone offers when it is lifted. See The Dawnstone's endings. |
 | `api.addShop(def)` | Add a shop to Emberwell (or replace one with the same `id`). See Town and shops. |
 | `api.addStock(shopId, itemId, qty)` | Keep an item always on a shop's shelves. |
 | `api.on(event, fn)` | Run `fn(game, ...)` when something happens (see Events). |
@@ -335,7 +337,8 @@ which the UI uses for its targeting preview. `game.zapWand(itemId, x, y)` zaps f
 | `boon` | `boon` (the shrine gift just chosen) |
 | `relic` | `item` (a relic picked up for the first time) |
 | `bountyTaken`, `bountyPaid` | `contract` (see Bounties) |
-| `death`, `win` | |
+| `liftDawnstone` | (the stone is lifted and its choice of endings is open; the run is not over yet) |
+| `death`, `win` | (`win` comes when an ending is taken, not when the stone is lifted) |
 
 ## Monster abilities
 
@@ -768,6 +771,44 @@ survives a save). Call `game.choose(i)` to take option `i`, or `game.declineChoi
 to walk away; neither uses a turn. Any other action also closes it.
 `game.interact()` acts on the tile you stand on (it reopens an altar), and `g`
 (pickup) calls it when there is nothing to pick up.
+
+## The Dawnstone's endings
+
+Stepping onto the Dawnstone lifts it (`game.liftDawnstone()`): it leaves the
+floor for good (`game.s.dawn = { carrying: true, depth, turn }`, so
+`game.carriesDawnstone()` is true), light floods the level (`game.dawn()`, with
+the `dawn` sound), the `liftDawnstone` event fires, and a choice opens:
+`game.s.pendingChoice = { kind: 'dawnstone', x, y, title, text, leave, options }`.
+The run is **not** over yet. While this choice is open the world holds still:
+`game.act()` refuses every command, no monster moves, and entering a level
+keeps the choice.
+
+The options come from the endings list (`ENDINGS` in `src/data/endings.js`,
+plus `api.addEnding`), filtered by each ending's `ok`. `end` (END HERE) is
+always offered and always first, so the bot and `Esc` take it.
+
+```js
+api.addEnding({
+  id: 'kneel', name: 'Kneel and give thanks',
+  desc: 'The same win, with a line in the log.',
+  ok: (game) => game.player.hp === game.player.maxHp, // optional: only offer it sometimes
+  take(game) { game.msg('You kneel in the light.', 'story'); game.winDescent('kneel'); },
+});
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Saved in the choice and in `game.s.ending` when it wins. Reusing `end` replaces END HERE. |
+| `name`, `desc` | The button. |
+| `ok(game)` | Optional. Offer it only when this returns true (an error counts as false). |
+| `take(game, choice)` | What choosing it does. It must either end the run with `game.winDescent(id)` (which sets `s.won`, `s.over` and `s.ending`, shows the win and fires `win`), or set the run going again: set `game.s.dawn.road` to something truthy and call `game.advance()` so the world moves on. If it does neither, the game ends the run with END HERE, so a broken ending can never leave the stone lifted and the run stuck. |
+
+`game.choose(i)` takes option `i` (`game.chooseEnding(i)` underneath).
+`game.declineChoice()` does **not** walk away from this choice: it takes END
+HERE. An option whose id is no longer in the list (a mod removed since the
+save) also falls back to END HERE. The choice is plain JSON, so a save made
+with it open loads with it open. The score is unchanged: lifting the stone and
+ending here scores the 3000 a win always has.
 
 ## Useful game methods for mods
 

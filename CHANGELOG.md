@@ -3,6 +3,19 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Endings (December 2026)
+
+- **Lifting the Dawnstone asks how the night ends.** Stepping onto the stone
+  still lifts it and floods the Warden's hall with light, but the run no
+  longer ends on the spot: time stands still and a choice opens. For now its
+  one option is END HERE, the same win and score as before (Esc takes it too);
+  the Dawn Road home is the next option to arrive. A save made with the choice
+  open loads with it open.
+  *For modders:* `api.addEnding({ id, name, desc, ok?, take })` adds an
+  option; `game.winDescent(id)` ends the run as a win and records
+  `game.s.ending`; the new `liftDawnstone` event fires as the stone is lifted,
+  and `win` now fires when an ending is taken.
+
 ## Light against dark (December 2026)
 
 - **Small fixes from a review of this group.** Ink no longer stays inside a

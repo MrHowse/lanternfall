@@ -180,7 +180,8 @@ cross.
 relic, turn up at most once a run in their own districts. Relics change how you
 play: a sword that grows with every kill, a cloak that hides you whenever
 your lantern is not lighting you, a lens that shines through doors. The Hollow Warden fights in phases.
-Lift the Dawnstone and the light comes back.
+Lift the Dawnstone and the light comes back: time stands still and the stone asks
+how the night ends (for now only END HERE; the Dawn Road home comes next).
 
 **Relight the city.** Every depth from 2 to 14 has a dead city lamp `Ψ`.
 Pour in oil and kindle it from your own lantern: the brighter the dial, the

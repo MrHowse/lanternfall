@@ -83,7 +83,7 @@ export const HELP_TABS = [
   {
     id: 'basics', name: 'Basics',
     html: () => `
-      <p>You start in <b>${TOWN_NAME}</b>, the last lit street, with a little gold. Fifteen depths below lies the Dawnstone. Bring it back up.</p>
+      <p>You start in <b>${TOWN_NAME}</b>, the last lit street, with a little gold. Fifteen depths below lies the Dawnstone. Lift it and the night is won; time stands still while you choose how it ends.</p>
       <ul class="help-list">
         <li><b>Move</b> with the arrow keys, ${k('h j k l')} (and ${k('y u b n')} for diagonals) or the numpad. Click a tile to walk there.</li>
         <li><b>Fight</b> by walking into a monster. Hover over anything to learn about it, including your chance to hit.</li>
