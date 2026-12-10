@@ -26,8 +26,9 @@
 //     A teleport still works, but only lands on ordinary ground: never in an
 //     umbral room, whose lit arch would never open for the unshuttered stone.
 // Tuned (group 7) so that about 1 in 3 who take the road reach town: the --dawn
-// bot got home 43 of 94 (46%) over 1000 runs with hp 30; with hp 31, replayed from
-// 151 saved lifts, 48 of 151 (32%). See roadmap.md, group 7 balance guard.
+// bot (node tools/sim.mjs 1000 --calling all --dawn) got home 43 of 94 (46%)
+// with hollows at hp 30, and 32 of 94 (34%) at hp 31. See roadmap.md, group 7
+// balance guard.
 export const DAWN = {
   light: 9, // radius of the stone's light, in tiles
   notice: 22, // how far off anything awake picks you out (Blaze's range)
