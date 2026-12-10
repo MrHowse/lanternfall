@@ -179,7 +179,7 @@ test('the bot wears two rings and keeps the better ones', () => {
 
 test('teaching: hint, help, What\'s new, the pack menu and MODDING', () => {
   const h = HINTS.find((x) => x.id === 'rings');
-  assert.ok(h && /two at once/.test(h.text));
+  assert.ok(h && /two rings/.test(h.text) && /count once/.test(h.text));
   const g = run('rings-hint');
   assert.equal(!!h.when(g, { t: 'tick' }), false);
   give(g, 'ring_ward');
