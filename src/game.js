@@ -30,6 +30,7 @@ import { INK_WORDS } from './data/inkdark.js';
 import { ENDINGS, STONE_TEXT } from './data/endings.js';
 import { AFFIXES, CURSE_TEXT } from './data/affixes.js';
 import { curseMethods } from './curses.js';
+import { staffMethods } from './staves.js';
 const FIRE_SURF = SURFACES.fire.code, SMOKE_SURF = SURFACES.smoke.code; // lv.surf codes (src/surfaces.js)
 
 export const MAX_DEPTH = 15;
@@ -329,6 +330,8 @@ export class Game {
     // without it (mods, tests) a wand gets the low end of its range.
     const d = this.reg.item[type];
     if (d?.kind === 'wand' && it.charges == null) it.charges = d.charges?.[0] ?? 3;
+    // A staff (src/staves.js) is made full unless told otherwise.
+    if (d?.kind === 'staff' && it.charges == null) it.charges = this.staffMax(it);
     if (d?.relic) this.legend().made[type] = true;
     return it;
   }
@@ -503,6 +506,7 @@ export class Game {
     const rng = this.rng;
     if (d.kind === 'gold') return { qty: rng.int(5, 15) + depth * rng.int(3, 8) };
     if (d.kind === 'wand') { const [lo, hi] = d.charges || [3, 8]; return { charges: rng.int(lo, hi) }; }
+    if (d.kind === 'staff') { const [lo, hi] = d.charges || [1, d.max ?? 2]; return { charges: rng.int(lo, hi) }; }
     if (d.kind === 'ammo' || (d.stack && d.bundle)) { const [lo, hi] = d.bundle || [5, 10]; return { qty: rng.int(lo, hi) }; }
     const ex = {};
     if (d.kind === 'weapon' || d.kind === 'armour') {
@@ -774,6 +778,7 @@ export class Game {
     if (it.ench && !veiled) base += ` ${it.ench > 0 ? '+' : ''}${it.ench}`;
     if (it.cursed && !veiled) base += ' (cursed)';
     if (d.kind === 'wand' && known) base += ` (${it.charges ?? 0})`;
+    if (d.kind === 'staff') base += ` (${it.charges ?? 0}/${this.staffMax(it)})`;
     if (d.label) { const l = d.label(this, it); if (l) base += ` ${l}`; }
     return many ? `${it.qty} ${base}` : base;
   }
@@ -854,6 +859,7 @@ export class Game {
     this.maybeWander();
     this.tickRecall();
     if (this.s.over) return;
+    this.tickStaves(); // staves gather their charges back (src/staves.js)
     // Regeneration
     if (!p.status.poison && p.hp < p.maxHp) {
       p.regenTick += st.regen;
@@ -1390,7 +1396,7 @@ export class Game {
     if (!it) return false;
     const d = this.idef(it);
     if (slotsFor(d.kind).length) return this.toggleEquip(id);
-    if (d.kind === 'wand' && !d.use) { this.msg(`Zap ${this.itemName(it, false)} at something (z).`, 'dim'); return false; }
+    if ((d.kind === 'wand' || d.kind === 'staff') && !d.use) { this.msg(`Zap ${this.itemName(it, false)} at something (z).`, 'dim'); return false; }
     if (!d.use) { this.msg(`You can't use ${this.itemName(it, false)}.`, 'dim'); return false; }
     return this.act(() => {
       const wasKnown = this.isKnown(it);
@@ -1586,13 +1592,14 @@ export class Game {
     const p = this.player, it = p.inv.find((x) => x.id === id);
     if (!it) return false;
     const d = this.idef(it);
-    if (d.kind !== 'wand' || !d.zap) { this.msg(`You can't zap ${this.aName(it)}.`, 'dim'); return false; }
-    if (tx === p.x && ty === p.y) { this.msg('Point the wand away from yourself.', 'dim'); return false; }
+    const staff = d.kind === 'staff'; // a staff zaps like a wand, and gathers its charges back (src/staves.js)
+    if ((d.kind !== 'wand' && !staff) || !d.zap) { this.msg(`You can't zap ${this.aName(it)}.`, 'dim'); return false; }
+    if (tx === p.x && ty === p.y) { this.msg(`Point the ${staff ? 'staff' : 'wand'} away from yourself.`, 'dim'); return false; }
     const known = this.isKnown(it);
-    if (known && !(it.charges > 0)) { this.msg(`Your ${this.itemName(it, false)} is out of charges.`, 'dim'); return false; }
+    if (known && !(it.charges > 0)) { this.msg(staff ? this.staffEmptyText(it) : `Your ${this.itemName(it, false)} is out of charges.`, 'dim'); return false; }
     const z = this.zapPath(tx, ty, d.shape || 'bolt', d.range ?? WAND_RANGE, d.radius ?? 1);
     if (!z.path.length) { this.msg('There is no room to zap that way.', 'dim'); return false; }
-    if (z.monsters.some((m) => this.spareFolk(m, 'You lower the wand.'))) return false;
+    if (z.monsters.some((m) => this.spareFolk(m, `You lower the ${staff ? 'staff' : 'wand'}.`))) return false;
     return this.act(() => {
       if (!(it.charges > 0)) { this.msg(`You wave the ${this.itemName(it, false)}. Nothing happens.`, 'dim'); return true; }
       // Keen Wits sometimes coax a zap out of a wand without spending the charge.
@@ -1607,7 +1614,7 @@ export class Game {
       if (!known) {
         if (seen) { this.identify(d.id); this.msg(`It is a ${d.name}! ${it.charges} charge${it.charges === 1 ? '' : 's'} left.`, 'info'); }
         else this.msg('Nothing obvious happens.', 'dim');
-      } else if (it.charges === 0) this.msg(`Your ${d.name} is spent.`, 'warn');
+      } else if (it.charges === 0) this.msg(staff ? `Your ${d.name} is drained. It gathers a charge back every ${this.staffEvery(it)} turns.` : `Your ${d.name} is spent.`, 'warn');
       return true;
     });
   }
@@ -1661,12 +1668,14 @@ export class Game {
     }
   }
 
-  // Scroll of recharging: 2-4 more charges in every wand carried. Returns how many wands.
+  // Scroll of recharging: 2-4 more charges in every wand carried, and every staff
+  // filled (src/staves.js). Returns how many wands and staves took the power.
   rechargeWands() {
     const ws = this.player.inv.filter((it) => this.idef(it).kind === 'wand');
     for (const w of ws) w.charges = Math.min(WAND_MAX_CHARGES, (w.charges || 0) + this.rng.int(2, 4));
-    if (ws.length) this.fx.push({ t: 'radiance', x: this.player.x, y: this.player.y, r: 1 });
-    return ws.length;
+    const n = ws.length + this.fillStaves();
+    if (n) this.fx.push({ t: 'radiance', x: this.player.x, y: this.player.y, r: 1 });
+    return n;
   }
 
   // Everything within r of (x, y) that the blast can reach: walls and closed
@@ -2075,6 +2084,7 @@ export class Game {
     let state = d.townsfolk ? 'going about their day' : m.asleep ? 'asleep' : m.status.rallied ? 'rallied' : m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee) ? 'fleeing' : m.status.confused ? 'confused' : m.hunting ? 'hunting you' : m.investigate ? 'looking about' : 'wandering';
     if (m.status.slow) state += ', slowed';
     if (m.status.dazzled) state += ', dazzled'; // src/lanternarts.js
+    if (m.status.hooded) state += ', hooded'; // src/staves.js: cannot pick you out from further than a step
     if (m.status.marked) state += ', marked';
     const info = { name: d.name, glyph: d.glyph, colour: d.colour, hp: m.hp, maxHp: m.maxHp, dmg: `${lo}-${hi}`, armour: d.armour, traits, state, desc: d.desc, hit: Math.round(this.hitChance(this.player, m) * 100), boss: !!d.boss, unique: !!d.unique, sections: [], ...this.photicInfo?.(m) };
     // A unique that killed one of your line carries their lantern (src/flame.js).
@@ -2176,6 +2186,8 @@ Object.assign(Game.prototype, legendMethods);
 Object.assign(Game.prototype, townMethods);
 // Affixes, untried gear and light curses (src/curses.js).
 Object.assign(Game.prototype, curseMethods);
+// Staves (the variety sweep, item 3): wands that never run out.
+Object.assign(Game.prototype, staffMethods);
 // Monster abilities (src/bestiary.js), shooting (src/archery.js) and the bounty board (src/bounties.js).
 Object.assign(Game.prototype, bestiaryMethods, archeryMethods, bountyMethods);
 // Districts: which quarter of the city each depth is, street names, arrival cards (src/districts.js).

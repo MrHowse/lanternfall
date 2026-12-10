@@ -182,6 +182,7 @@ test('a blind monster ignores a blazing lantern at 6 tiles but hunts a noise at 
   turns(g, 3);
   assert.ok(!m.hunting, 'the blaze means nothing to it');
   assert.equal(g.photicNotice(22, m), P.BLIND_NOTICE);
+  m.x = 28; m.y = 19; // back to 6 tiles off: it may have wandered a step nearer (inside BLIND_NOTICE) while it ignored the blaze
   g.noise(36, 19, 10, 'test'); // 8 tiles from the ogre
   assert.ok(m.hunting && m.heard && m.heard.x === 36, 'it heard');
   const d0 = dist(m.x, m.y, 36, 19);

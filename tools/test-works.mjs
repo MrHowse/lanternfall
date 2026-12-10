@@ -208,11 +208,12 @@ test('the beat: a line blasts every `period` turns, and glows for WORKS.warn tur
   const { g, run, x, y } = foundry('beat', 5);
   assert.equal(g.ventDue(x, y), 5);
   assert.equal(g.ventCharged(x, y), false);
-  assert.equal(g.ventDanger().size, 0);
+  // (Only this line's cells: another line on the level may be glowing by chance.)
+  const mine = (set) => run.cells.filter(([cx, cy]) => set.has(idx(g.level, cx, cy))).length;
+  assert.equal(mine(g.ventDanger()), 0);
   setDue(g, run, 2);
   assert.equal(g.ventCharged(x, y), true);
   assert.ok(g.ventDanger().has(idx(g.level, x, y)));
-  const mine = (set) => run.cells.filter(([cx, cy]) => set.has(idx(g.level, cx, cy))).length;
   assert.equal(mine(g.ventDanger(1)), 0, 'not yet within one');
   setDue(g, run, 1);
   assert.equal(mine(g.ventDanger(1)), run.cells.length);

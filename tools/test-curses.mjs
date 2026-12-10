@@ -115,7 +115,8 @@ test('found gear comes untried; some is cursed, some has an affix; shop goods ne
   }
   // Rolled on a stream of its own: the level's dice are where they would be without it.
   const a = new Game(reg).newRun('aff-stream'), b = new Game(reg).newRun('aff-stream');
-  a.rollItemExtras(reg.item.mace, 4); b.rng.float(); // rollItemExtras takes one die for the plus
+  // rollItemExtras takes one die for the plus, and a second when it rolled a plus.
+  a.rollItemExtras(reg.item.mace, 4); { const r = b.rng.float(); if (r >= 0.1 && r < 0.35) b.rng.int(1, 2); }
   assert.equal(a.rng.s, b.rng.s);
 });
 

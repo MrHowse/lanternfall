@@ -1,6 +1,6 @@
 // Item definitions. `value` is the item's worth in gold: shops charge about that
 // and pay 30-35% of it (see itemValue in src/town.js for the default when it is missing).
-// Kinds: weapon, armour, ring, charm, potion, scroll, wand, ammo, oil, gold, quest, tool.
+// Kinds: weapon, armour, ring, charm, potion, scroll, wand, staff, ammo, oil, gold, quest, tool.
 // Potions, scrolls and wands start unidentified each run (random colours /
 // words / woods); using one identifies every item of that type.
 // `use(game)` runs when you drink or read it; return false to cancel (no turn spent).
@@ -27,8 +27,11 @@
 // Relics (relic: true) are one-of-a-kind items. See MODDING.md, "Relics", for
 // their fields (vault, found, label, keep, onKill, onTurn and the stat flags).
 
+import { STAFF } from './staves.js';
+
 // Turns of light in one flask of lamp oil.
 export const OIL_FLASK = 350;
+
 
 export const ITEMS = [
   // ---- weapons: dmg dice, acc bonus ----
@@ -154,8 +157,12 @@ export const ITEMS = [
     desc: 'After 15 to 25 turns, carries you home to Emberwell, or from Emberwell back down to the deepest depth you have reached. Read another while it hums to cancel it.',
     use(g) { return g.startRecall(); } },
   { id: 's_recharge', kind: 'scroll', value: 120, name: 'scroll of recharging', glyph: '?', freq: 1, depth: [3, 15],
-    desc: 'Puts 2 to 4 charges back into every wand you carry.',
-    use(g) { const n = g.rechargeWands(); g.msg(n ? `Power crackles into your wand${n > 1 ? 's' : ''}.` : 'The page hums, looking for a wand to fill. You have none.', 'magic'); } },
+    desc: 'Puts 2 to 4 charges back into every wand you carry, and fills every staff.',
+    use(g) {
+      const st = g.player.inv.filter((it) => g.isStaff?.(it) && (it.charges || 0) < g.staffMax(it)).length, w = g.rechargeWands() - st;
+      const what = [w ? `your wand${w > 1 ? 's' : ''}` : '', st ? `your ${st > 1 ? 'staves' : 'staff'}` : ''].filter(Boolean).join(' and ');
+      g.msg(what ? `Power crackles into ${what}.` : 'The page hums, looking for a wand or a staff to fill. You have none that needs it.', 'magic');
+    } },
 
   { id: 's_binding', kind: 'scroll', value: 70, name: 'scroll of binding', glyph: '?', freq: 2, depth: [2, 15],
     desc: 'Grey threads lash every monster in sight, slowing it for 12 turns.',
@@ -180,6 +187,33 @@ export const ITEMS = [
   { id: 's_absolve', kind: 'scroll', value: 90, name: 'scroll of absolution', glyph: '?', freq: 2, depth: [1, 15],
     desc: 'Lifts the curse from every cursed piece of gear you wear or carry, so it can come off.',
     use(g) { if (!g.liftCurses()) g.msg('A white light runs over your gear, finds nothing holding on, and fades.', 'magic'); } },
+
+  // Spell scrolls (the variety sweep, item 3): the staves' effects, once, on everything near.
+  { id: 's_lampblack', kind: 'scroll', value: 85, name: 'scroll of lampblack', glyph: '?', freq: 2, depth: [2, 15],
+    desc: 'Throws a hood of dark over every creature in sight: each loses track of you, and for 10 turns cannot pick you out unless it is right beside you. Blind hunters and the great ones shrug it off.',
+    use(g) {
+      const ms = g.visibleMonsters().filter((m) => !g.mdef(m).townsfolk);
+      let n = 0;
+      for (const m of ms) if (g.hoodMonster(m, STAFF.hood) === true) n++;
+      g.msg(n ? `Soot pours off the page and folds over ${n === 1 ? 'the eyes of the thing' : `the eyes of ${n} creatures`} watching you. They have lost you.` : 'Soot pours off the page, finds no eyes to cover, and settles.', 'magic');
+    } },
+  { id: 's_undertow', kind: 'scroll', value: 60, name: 'scroll of the undertow', glyph: '?', freq: 2, depth: [2, 15],
+    desc: 'A surge of black water bursts out around you and knocks every creature within 2 tiles two steps away: into walls, into each other, over edges. The great ones keep their feet.',
+    use(g) {
+      const p = g.player, near = g.s.monsters.filter((m) => m.hp > 0 && !m.disguised && !g.mdef(m).townsfolk && Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y)) <= 2)
+        .sort((a, b) => Math.max(Math.abs(b.x - p.x), Math.abs(b.y - p.y)) - Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)));
+      g.fx.push({ t: 'surge', x: p.x, y: p.y, r: 2 });
+      g.msg(near.length ? 'Black water bursts from the page and throws everything back!' : 'Black water bursts from the page, slaps the walls and drains away.', 'magic');
+      for (const m of near) if (m.hp > 0) { g.provoke(m); g.surgeAway(m, 2); }
+    } },
+  { id: 's_hoarfrost', kind: 'scroll', value: 80, name: 'scroll of hoarfrost', glyph: '?', freq: 2, depth: [4, 15],
+    desc: 'Frost bursts out to 3 tiles around you: every creature it reaches takes 2-8 cold and is slowed for 4 turns, and water there freezes hard for 12 turns (anything swimming in it, you too, is forced out).',
+    use(g) {
+      const p = g.player, hit = g.s.monsters.filter((m) => m.hp > 0 && !m.disguised && !g.mdef(m).townsfolk && Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y)) <= 3 && g.blastReaches(p.x, p.y, m.x, m.y));
+      g.msg(hit.length ? 'Frost bursts from the page and bites everything near you!' : 'Frost bursts from the page and whitens the floor.', 'magic');
+      g.freezeWater?.(g.cellsNear(p.x, p.y, 3).filter(([x, y]) => g.blastReaches(p.x, p.y, x, y)), STAFF.rimeTurns, 'frost');
+      if (!g.s.over) for (const m of hit) if (m.hp > 0) { g.provoke(m); g.chillMonster(m, g.rng.roll('2d4')); }
+    } },
 
   // ---- wands: zapped at a target, a turn per charge ----
   { id: 'w_sparks', kind: 'wand', shock: true, value: 120, name: 'wand of sparks', glyph: '¦', shape: 'bolt', bolt: '*', colour: '#ffe27a', charges: [4, 8], freq: 1, depth: [1, 15],
@@ -264,6 +298,79 @@ export const ITEMS = [
       g.msg(`${g.name(m, true)} sags and falls asleep.`, 'magic');
     },
     reflected(g) { g.addStatus(g.player, 'asleep', 4); g.msg('Your own spell sends you to sleep!', 'bad'); } },
+
+  // ---- staves (the variety sweep, item 3): wands that never run out ----
+  // Zapped with z like a wand. A staff holds at most `max` charges and gathers one
+  // back every `recharge` turns you carry it (src/staves.js, numbers in
+  // src/data/staves.js). Known on sight. The spell effects (hood, surge, chill)
+  // are shared with the spell scrolls above.
+  { id: 'st_wick', kind: 'staff', value: 260, name: 'wickstaff', glyph: '|', shape: 'bolt', bolt: '•', colour: '#ffb347', max: 3, recharge: 40, freq: 1, depth: [2, 12],
+    desc: 'A lamplighter’s brass taper that keeps a coal alight in its tip. It spits the coal at the first creature in its path for 2-7 fire, and sets it burning. Oil or grease where the coal lands catches. Holds 3 charges and gathers one back every 40 turns you carry it.',
+    zap(g, z) {
+      const m = z.target, [x, y] = z.end;
+      if (m) {
+        g.msg(`A coal spits from the wickstaff and bursts over ${g.name(m)}!`, 'hit');
+        g.damage(m, g.rng.roll('1d6+1'), 'fire', g.player);
+        if (m.hp > 0) g.addStatus(m, 'burning', 3);
+      } else g.msg('A coal spits from the wickstaff and skips away into the dark.', 'magic');
+      if (g.flammable?.(g.surfaceAt?.(x, y))) { g.addSurface(x, y, 'fire'); g.surfFx?.(); }
+    },
+    reflected(g, m) { g.damage(g.player, g.rng.roll('1d6+1'), 'fire', m); if (g.player.hp > 0) g.addStatus(g.player, 'burning', 3); } },
+  { id: 'st_tide', kind: 'staff', value: 280, name: 'tidestaff', glyph: '|', shape: 'beam', colour: '#6fb8d8', max: 3, recharge: 45, freq: 1, depth: [3, 14],
+    desc: 'Cut from a sluice gate, the oak still swollen with the canal. A surge rolls down the line and knocks every creature on it two steps away from you: into walls, into each other, over edges, sliding on oil. The great ones keep their feet. Holds 3 charges and gathers one back every 45 turns you carry it.',
+    zap(g, z) {
+      if (!z.monsters.length) { g.msg('A surge of black water rolls down the passage and drains away.', 'magic'); return; }
+      g.msg('A surge of black water rolls down the line!', 'hit');
+      const p = g.player, far = z.monsters.slice().sort((a, b) => Math.max(Math.abs(b.x - p.x), Math.abs(b.y - p.y)) - Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)));
+      for (const m of far) { if (m.hp > 0) { g.provoke(m); g.surgeAway(m, 2); } }
+    } },
+  { id: 'st_snuff', kind: 'staff', value: 220, name: 'snuffstaff', glyph: '|', shape: 'ball', radius: 1, bolt: '°', colour: '#9a948a', max: 2, recharge: 60, freq: 1, depth: [3, 15],
+    desc: 'A blackened lamp-snuffer on a long pole. It lobs a puff that bursts into thick smoke over the 3 by 3 tiles where it lands, for 8 turns. Nothing sees through smoke, and nothing more than a step away sees what is in it: cover from archers, or a way out. Holds 2 charges and gathers one back every 60 turns you carry it.',
+    zap(g, z) {
+      const [x, y] = z.end, lv = g.level;
+      let n = 0;
+      g.surfBatch(() => {
+        for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) {
+          if (xx < 0 || yy < 0 || xx >= lv.w || yy >= lv.h || !g.blastReaches(x, y, xx, yy)) continue;
+          if (g.addSurface(xx, yy, 'smoke', STAFF.snuffTurns) === 'smoke') n++;
+        }
+      });
+      g.surfFx?.();
+      g.fx.push({ t: 'smoke', x, y, cells: [[x, y]] });
+      g.msg(n ? 'The puff bursts into a choking cloud of lamp smoke.' : 'The puff bursts, but the smoke will not settle here.', 'magic');
+    } },
+  { id: 'st_rime', kind: 'staff', value: 320, name: 'rimestaff', glyph: '|', shape: 'beam', colour: '#bfe6ff', max: 2, recharge: 60, freq: 1, depth: [5, 15],
+    desc: 'Iron gone white with frost, from the cold cellars under the Glass Nave. A line of rime runs out from it: every creature on it takes 3-8 cold and is slowed for 4 turns, and water it crosses freezes hard for 12 turns (anything swimming there is forced out). Holds 2 charges and gathers one back every 60 turns you carry it.',
+    zap(g, z) {
+      g.msg(z.monsters.length ? 'Rime races down the line!' : 'Rime races across the floor and fades.', z.monsters.length ? 'hit' : 'magic');
+      g.freezeWater?.(z.path, STAFF.rimeTurns, 'rime');
+      for (const m of z.monsters) if (m.hp > 0) { g.provoke(m); g.chillMonster(m, g.rng.roll('1d6+2')); }
+    } },
+  { id: 'st_hood', kind: 'staff', value: 300, name: 'gloamstaff', glyph: '|', shape: 'bolt', bolt: '◦', colour: '#7a6aa8', max: 2, recharge: 70, freq: 1, depth: [5, 15],
+    desc: 'Black bog-oak wound with lampblack cloth. It throws a hood of dark over the first creature it hits: it loses track of you at once, and for 10 turns it cannot pick you out unless it is right beside you. Blind hunters and the great ones shrug it off. Holds 2 charges and gathers one back every 70 turns you carry it.',
+    zap(g, z) {
+      const m = z.target;
+      if (!m) { g.msg('A scrap of dark flutters off down the passage.', 'magic'); return; }
+      const r = g.hoodMonster(m, STAFF.hood);
+      if (r === 'boss') g.msg(`${g.name(m, true)} tears the dark away.`, 'warn');
+      else if (r === 'blind') g.msg(`${g.name(m, true)} never hunted by sight. The hood means nothing to it.`, 'warn');
+      else g.msg(`Dark folds over ${g.name(m)}'s eyes. It has lost you.`, 'magic');
+    } },
+  { id: 'st_beacon', kind: 'staff', value: 340, name: 'beaconstaff', glyph: '|', shape: 'ball', radius: 2, bolt: '✶', colour: '#fff1a8', max: 2, recharge: 80, freq: 1, depth: [6, 15],
+    desc: 'A lamplighter’s beacon pole, topped with a cage of ground glass. It lobs a ball of lamplight that bursts where it lands: the ground within 2 tiles stays lit for good, everything there is dazzled (it hits less), and shy and shadow things are burned for 2-12. Holds 2 charges and gathers one back every 80 turns you carry it.',
+    zap(g, z) {
+      const [x, y] = z.end;
+      g.lightArea(x, y, STAFF.beaconLight);
+      const hit = g.s.monsters.filter((m) => m.hp > 0 && !m.disguised && !g.mdef(m).townsfolk && Math.max(Math.abs(m.x - x), Math.abs(m.y - y)) <= STAFF.beaconLight && g.blastReaches(x, y, m.x, m.y));
+      const reel = hit.filter((m) => g.flashDaze?.(g.mdef(m))).length;
+      g.msg(`The beacon bursts, and lamplight floods the ground${reel ? `. ${reel === 1 ? 'Something reels' : `${reel} creatures reel`} in the glare` : ''}.`, 'magic');
+      for (const m of hit) {
+        const d = g.mdef(m), daze = g.flashDaze?.(d) || 0;
+        if (daze) { g.cancelTell?.(m); m.status.dazzled = Math.max(m.status.dazzled || 0, daze + 1); }
+        if (g.flashBurns?.(d) && m.hp > 0) { g.provoke(m); g.damage(m, g.rng.roll('2d6'), 'light', g.player); }
+      }
+      g.lightDirty?.();
+    } },
 
   // ---- relics: one of a kind, each made at most once a run ----
   // Five are carried by the uniques (see monsters.js); the rest (`vault` weight)
@@ -360,4 +467,5 @@ export const WAND_WOODS = [
   ['silver', '#d0dce8'], ['ebony', '#7a6a8a'], ['copper', '#e08a5a'], ['ivory', '#fff4dc'], ['thorn', '#8fbf5a'],
   ['driftwood', '#a8a090'], ['crystal', '#d8c8ff'],
 ];
-export const SCROLL_WORDS = ['ZUN FEL', 'OKRA VEX', 'MAL THOR', 'IXI DUNE', 'PEL ROAK', 'SOTH AMA', 'VORN EK', 'TALU KIIR', 'ORM BAEL', 'NEX YURA', 'QUA LORN', 'HESK ODUR', 'BRIM TAVEL', 'ELLO VASK', 'GRUN MEPH'];
+export const SCROLL_WORDS = ['ZUN FEL', 'OKRA VEX', 'MAL THOR', 'IXI DUNE', 'PEL ROAK', 'SOTH AMA', 'VORN EK', 'TALU KIIR', 'ORM BAEL', 'NEX YURA', 'QUA LORN', 'HESK ODUR', 'BRIM TAVEL', 'ELLO VASK', 'GRUN MEPH',
+  'KAEL MORU', 'DREN OSSA', 'VIM TALLOR', 'ASK KEROTH', 'LUNE BRASK', 'OTHRA SEL', 'WEN DAKOR', 'IRRO PHEST', 'SAL UMBRE', 'TOK AVENIR'];

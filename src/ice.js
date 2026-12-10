@@ -63,8 +63,9 @@ export const iceMethods = {
   },
 
   // Freeze the water among these cells for `turns` turns. Ice already there is
-  // topped up. Returns the number of cells that froze.
-  freezeWater(cells, turns = FREEZE_TURNS) {
+  // topped up. Returns the number of cells that froze. `what` names the cold in
+  // the log line ('breath' for a drake, 'rime' for a staff or scroll).
+  freezeWater(cells, turns = FREEZE_TURNS, what = 'breath') {
     const lv = this.level, s = this.s;
     if (!lv || s.over || !cells?.length) return 0;
     const t0 = Math.max(1, turns | 0), done = [], fresh = new Set();
@@ -84,7 +85,7 @@ export const iceMethods = {
     if (seen.length) {
       this.fx.push({ t: 'freeze', x: seen[0][0], y: seen[0][1], cells: seen });
       const canal = seen.some(([x, y]) => lv.ice[idx(lv, x, y)] === T.CANAL);
-      this.msg(canal ? 'The canal freezes over where the breath crossed it.' : 'The water freezes hard where the breath crossed it.', 'info');
+      this.msg(canal ? `The canal freezes over where the ${what} crossed it.` : `The water freezes hard where the ${what} crossed it.`, 'info');
       this.discover?.('frozen');
     }
     // Anything swimming in the canal where it froze is caught in it.

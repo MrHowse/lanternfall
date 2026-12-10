@@ -805,7 +805,14 @@ test('Emberwell: posts glow wider for every 3 lamps, word reaches the square, la
   const lamplighters = (x) => x.s.monsters.filter((m) => m.type === 'lamplighter').length;
   const chron = emptyChronicle(); chron.totals.wins = 1;
   const a = onDepth(0, 'town-1', { clear: false }), b = onDepth(0, 'town-1', { clear: false, chronicle: chron });
-  assert.equal(lamplighters(b) - lamplighters(a), L.TOWN_LAMPLIGHTERS);
+  // (Townsfolk may include a lamplighter by chance, so count what the win adds on the same town.)
+  assert.ok(lamplighters(b) >= L.TOWN_LAMPLIGHTERS);
+  const n1 = lamplighters(a);
+  a.townLamplighters();
+  assert.equal(lamplighters(a), n1, 'no win, no lamplighters');
+  const n2 = lamplighters(b);
+  b.townLamplighters();
+  assert.equal(lamplighters(b) - n2, L.TOWN_LAMPLIGHTERS);
 });
 
 test('the relight contract: offered for a dark lamp, done when it burns', () => {

@@ -460,7 +460,7 @@ export class UI {
         if (!it) { const d = g.mdef(m).mimic; return `<h4><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span> ${esc(d.name)}</h4>`; }
         const d = g.idef(it);
         const art = d.art && g.artText?.(d); // a weapon's art (src/arts.js)
-        const notes = g.gearNotes?.(it); // an affix, a downside, untried (src/curses.js)
+        const notes = d.kind === 'staff' ? g.staffFacts(it) : g.gearNotes?.(it); // a staff's charges (src/staves.js); an affix, a downside, untried (src/curses.js)
         return `<h4><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span> ${esc(g.itemName(it))}</h4><p>${esc(g.isKnown(it) ? d.desc : 'You don’t know what this does yet.')}</p>${art ? `<p class="k">${esc(art)}</p>` : ''}${notes ? `<p class="k">${esc(notes)}</p>` : ''}`;
       }).join('');
     }
@@ -517,7 +517,7 @@ export class UI {
     const g = this.game, p = g.player;
     const it = p.inv.find((x) => x.id === itemId); if (!it) return;
     const d = g.idef(it), kind = d.kind;
-    if (mode === 'zap' && g.isKnown(it) && !(it.charges > 0)) { g.msg(`Your ${g.itemName(it, false)} is out of charges.`, 'dim'); this.after(); return; }
+    if (mode === 'zap' && g.isKnown(it) && !(it.charges > 0)) { g.msg(kind === 'staff' ? g.staffEmptyText(it) : `Your ${g.itemName(it, false)} is out of charges.`, 'dim'); this.after(); return; }
     const reach = mode === 'zap' ? d.range ?? 8 : mode === 'fire' ? g.shotRange() : mode === 'hook' ? g.hookReach() : g.throwRange();
     const list = g.visibleMonsters().filter((m) => cheb(m.x, m.y, p.x, p.y) <= reach && !m.disguised && !g.mdef(m).townsfolk && (mode !== 'hook' || !!g.hookPath(m.x, m.y).target))
       .sort((a, b) => (a.asleep - b.asleep) || cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
@@ -707,7 +707,9 @@ export class UI {
     $('pack-count').textContent = `${p.inv.length} / ${INV_MAX}`;
     $('pack').innerHTML = pack.length ? pack.map((it) => {
       const d = g.idef(it);
-      return `<button class="row" data-item="${it.id}"><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${LETTERS[p.inv.indexOf(it)]}</span></button>`;
+      // A staff says when its next charge comes back (src/staves.js).
+      const tip = d.kind === 'staff' ? ` title="${esc(g.staffFacts(it))}"` : '';
+      return `<button class="row" data-item="${it.id}"${tip}><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${LETTERS[p.inv.indexOf(it)]}</span></button>`;
     }).join('') : '<div class="empty">Empty.</div>';
     this.r.minimap($('mini'));
   }
@@ -1116,11 +1118,12 @@ export class UI {
     if (this.targeting) this.endTarget();
     const inv = g.player.inv;
     if (!inv.length) { g.msg('Your pack is empty.', 'dim'); this.after(); return; }
-    // Zapping lists only wands; using and throwing list everything. Items keep
-    // the letters they have in the side panel.
-    const list = mode === 'zap' ? inv.filter((it) => g.idef(it).kind === 'wand') : inv.slice();
+    // Zapping lists only wands and staves; using and throwing list everything.
+    // Items keep the letters they have in the side panel.
+    const zappy = (it) => ['wand', 'staff'].includes(g.idef(it).kind);
+    const list = mode === 'zap' ? inv.filter(zappy) : inv.slice();
     if (mode === 'zap') {
-      if (!list.length) { g.msg('You have no wands to zap.', 'dim'); this.after(); return; }
+      if (!list.length) { g.msg('You have no wand or staff to zap.', 'dim'); this.after(); return; }
       if (list.length === 1) { this.startZap(list[0].id); return; }
     }
     let sel = Math.max(0, list.findIndex((it) => it.id === selectId));
@@ -1128,7 +1131,7 @@ export class UI {
     const verb = (it) => {
       const d = g.idef(it);
       if (slotsFor(d.kind).length) return g.isEquipped(it) ? 'Remove' : d.kind === 'weapon' ? 'Wield' : d.kind === 'lens' ? 'Fit' : 'Wear';
-      return { potion: 'Drink', scroll: 'Read', oil: 'Refill lantern', wand: 'Zap', ammo: 'Ready' }[d.kind] || 'Use';
+      return { potion: 'Drink', scroll: 'Read', oil: 'Refill lantern', wand: 'Zap', staff: 'Zap', ammo: 'Ready' }[d.kind] || 'Use';
     };
     const draw = () => {
       const it = list[sel], d = it && g.idef(it);
@@ -1136,7 +1139,7 @@ export class UI {
       const refocus = $('sheet').contains(document.activeElement);
       const facts = it ? this.itemFacts(it, known) : '';
       $('sheet').innerHTML = `
-        <h2>${{ throw: 'Throw what?', zap: 'Zap which wand?' }[mode] || 'Your pack'}</h2>
+        <h2>${{ throw: 'Throw what?', zap: 'Zap which wand or staff?' }[mode] || 'Your pack'}</h2>
         <div class="inv">
           <div class="list">${list.map((x, i) => `<button class="row${i === sel ? ' sel' : ''}${g.isEquipped(x) ? ' eq' : ''}" data-i="${i}"${i === sel ? ' aria-current="true"' : ''}><span class="g" style="color:${g.itemColour(x)}">${esc(g.idef(x).glyph)}</span><span class="nm">${esc(g.itemName(x))}</span><span class="r">${letter(x)}</span></button>`).join('')}</div>
           <div class="detail">${it ? `
@@ -1163,7 +1166,7 @@ export class UI {
     let first = true;
     const doUse = () => {
       const it = list[sel];
-      if (g.idef(it).kind === 'wand') { this.closeModal(); this.startZap(it.id); return; }
+      if (zappy(it)) { this.closeModal(); this.startZap(it.id); return; }
       if (this.askRingSlot(it)) return;
       this.closeModal(); g.useItem(it.id); this.after();
     };
@@ -1225,7 +1228,9 @@ export class UI {
     if (d.kind === 'lens') return `Lens: one at a time, over your lantern glass · ${lensFacts(d)}`;
     if (d.kind === 'ring') return 'Ring: you can wear two at once (two of the same count once)';
     if (d.kind === 'charm') return `Charm: one at a time${d.relic ? ' · a relic' : ''}`;
-    if (d.kind === 'wand' && known) return `${it.charges} charge${it.charges === 1 ? '' : 's'} · ${{ bolt: 'bolt', beam: 'beam, passes through', ball: `bursts, radius ${d.radius ?? 1}`, dig: 'digs through rock' }[d.shape || 'bolt'] || d.shape} · range ${d.range ?? 8}`;
+    const shape = () => `${{ bolt: 'bolt', beam: 'beam, passes through', ball: `bursts, radius ${d.radius ?? 1}`, dig: 'digs through rock' }[d.shape || 'bolt'] || d.shape} · range ${d.range ?? 8}`;
+    if (d.kind === 'wand' && known) return `${it.charges} charge${it.charges === 1 ? '' : 's'} · ${shape()}`;
+    if (d.kind === 'staff') return `Staff: ${esc(this.game.staffFacts(it))} · ${shape()}`;
     return '';
   }
 

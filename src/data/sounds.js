@@ -113,6 +113,15 @@ export const SOUNDS = {
       { type: 'noise', color: 'brown', filter: 'lowpass', freq: 600, dur: 0.12, gain: 0.03 }] },
   uncurse: { type: 'chord', wave: 'sine', freqs: [523, 784], gains: [1, 0.6], step: 0.08, dur: 0.7, gain: 0.035, rev: 0.45,
     also: [{ type: 'tone', wave: 'sine', freq: 300, to: 620, dur: 0.5, gain: 0.02 }] },
+  // Staves and spell scrolls (src/staves.js): a staff gathering a charge back (a
+  // low woody knock and a soft rising hum), a hood of dark thrown over something
+  // (a muffled falling breath), and a surge of water (a rushing wash with a thud).
+  staff: { type: 'tone', wave: 'sine', freq: 220, to: 330, dur: 0.45, attack: 0.06, gain: 0.03, rev: 0.3,
+    also: [{ type: 'noise', color: 'brown', filter: 'bandpass', freq: 500, q: 3, dur: 0.05, gain: 0.03 }] },
+  hood: { type: 'noise', color: 'pink', filter: 'lowpass', freq: 900, to: 200, dur: 0.5, attack: 0.04, gain: 0.04,
+    also: [{ type: 'tone', wave: 'sine', freq: 180, to: 90, dur: 0.4, gain: 0.025 }] },
+  surge: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 600, to: 1600, q: 0.8, dur: 0.7, attack: 0.08, gain: 0.06,
+    also: [{ type: 'tone', wave: 'sine', freq: 90, to: 50, dur: 0.3, gain: 0.04 }] },
   // The Inkdark (src/inkdark.js): ink drawing back from your light (a soft hiss
   // falling away), and ink burning off the floor (a dry crackle over a sigh).
   inkBack: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 1400, to: 500, q: 2, dur: 0.45, attack: 0.05, gain: 0.035 },
@@ -291,6 +300,8 @@ export const FX_SOUNDS = {
   ring: 'ring',
   // Cursed gear taking hold or refusing to come off, and a curse lifted (src/curses.js).
   curse: 'curse', uncurse: 'uncurse',
+  // A staff gathering a charge back, a hood of dark, a surge of water (src/staves.js).
+  staff: 'staff', hood: 'hood', surge: 'surge',
   // The Inkdark (src/inkdark.js; 'ink' above is the well leaking and the ink growing in sight):
   // ink drawing back from your lantern, and ink burnt away by fire or lasting light.
   inkBack: 'inkBack', inkBurn: 'inkBurn',

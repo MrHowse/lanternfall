@@ -415,7 +415,8 @@ export const lanternMethods = {
     const range = fs && fs.length ? Math.min(this.ask('notice', st.noticeBase, m), st.noticeCap ?? Infinity) : st.notice;
     // A shroud relic (with no light of your own) or a potion of the unseen hides
     // you outright: only something right next to you can tell.
-    const hidden = (p.status.invisible || st.unseen) && dd > 1;
+    // A hooded creature (a gloamstaff or a scroll of lampblack, src/staves.js) is as blind to you.
+    const hidden = (p.status.invisible || st.unseen || m.status?.hooded) && dd > 1;
     const sees = inLos && dd <= range && !hidden;
     if (!sees && !m.hunting) {
       const set = this.setLanternHere();

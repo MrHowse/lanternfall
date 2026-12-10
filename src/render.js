@@ -202,6 +202,10 @@ export class Renderer {
         // Weapon arts (src/arts.js): a shove kicks up grit, harder against a wall or a body; the hook glints.
         case 'shove': this.burst(e.x, e.y, e.kind === 'drop' ? '#aa8cff' : '#b9a58a', e.kind === 'knock' ? 6 : 12, now + delay, e.kind === 'knock' ? 0.6 : 1); if (e.kind === 'slam' || e.kind === 'collide') this.shake = Math.max(this.shake, 3); break;
         case 'hook': this.burst(e.x, e.y, '#e0b870', 8, now, 0.7); break;
+        // Staves and spell scrolls (src/staves.js): a staff gathering a charge, a hood of dark, a surge of water.
+        case 'staff': this.burst(e.x, e.y, e.colour || '#ffd37a', e.full ? 10 : 5, now, 0.5); break;
+        case 'hood': this.flashes.push({ x: e.x, y: e.y, r: 0.9, colour: '#2a2040', t0: now + delay, dur: 700 }); this.burst(e.x, e.y, '#6a5a9a', 8, now + delay, 0.6); break;
+        case 'surge': this.flashes.push({ x: e.x, y: e.y, r: e.r + 0.5, colour: '#3a7a9a', t0: now, dur: 600 }); this.burst(e.x, e.y, '#9ad0e8', 18, now, 1.4); break;
         // The Inkdark (src/inkdark.js): ink welling up in sight, drawing back from your light, burnt away.
         case 'ink': this.flashes.push({ x: e.x, y: e.y, r: 1.2, colour: '#3a2466', t0: now, dur: 900 }); break;
         case 'inkBack': this.burst(e.x, e.y, '#8f78d8', 6, now, 0.5); break;

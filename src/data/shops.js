@@ -73,7 +73,7 @@ export const SHOPS = [
     enter: 'You step into the Glimmerglass Apothecary.',
     greet: 'Jars glow on every shelf. Pellam Rook peers at you through three pairs of spectacles. "Labelled, all of it. Mostly correctly. And lenses for your lantern, ground here."',
     // Lenses (src/data/lenses.js) ask to be stocked here with `shop: 'alchemist'`.
-    sells: (d) => ['potion', 'scroll', 'wand', 'lens'].includes(d.kind) && d.id !== 's_summon',
+    sells: (d) => ['potion', 'scroll', 'wand', 'staff', 'lens'].includes(d.kind) && d.id !== 's_summon',
     stock: 8, buyRate: 0.35,
     services: [
       {
