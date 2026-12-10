@@ -682,7 +682,8 @@ export class UI {
     if (p.oil <= 0) chips.push('<span class="chip bad">No light</span>');
     else if (p.oil < 200) chips.push('<span class="chip bad">Oil low</span>');
     $('statuses').innerHTML = chips.join('');
-    $('lantern-label').textContent = st.lantern === 'set' ? (g.player.lantern.x === g.player.x && g.player.lantern.y === g.player.y && g.player.lantern.depth === g.s.depth ? 'Pick up lantern' : 'Lantern set down') : st.lantern === 'none' ? 'No lantern' : st.dial > 0 ? 'Shutter lantern' : 'Open lantern';
+    // On the Dawn Road the stone cannot be shuttered, so the button does not offer to.
+    $('lantern-label').textContent = st.stone ? 'Stone: no shutter' : st.lantern === 'set' ? (g.player.lantern.x === g.player.x && g.player.lantern.y === g.player.y && g.player.lantern.depth === g.s.depth ? 'Pick up lantern' : 'Lantern set down') : st.lantern === 'none' ? 'No lantern' : st.dial > 0 ? 'Shutter lantern' : 'Open lantern';
     this.renderSideBlocks(); // the lantern gauge and other side-panel extras
 
     const vm = g.visibleMonsters().sort((a, b) => cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));

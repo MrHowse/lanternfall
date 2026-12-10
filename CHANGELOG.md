@@ -16,7 +16,8 @@ What changed, newest first, written for players. Each entry ends with a short
   more of them the higher you get. Only a relit city lamp's ring keeps the
   hollows off: they will not step into it or climb out inside it, and you can
   rest there (r) while they wait at the edge. Water does not hide the stone and
-  a hushwraith cannot snuff it; Flash and Lance still spend your lantern's oil. Nothing carries the stone for you: the lamp line, a scroll of
+  a hushwraith cannot snuff it; Flash and Lance still spend your lantern's oil
+  (the lantern button reads "Stone: no shutter" on the road). Nothing carries the stone for you: the lamp line, a scroll of
   recall and a collapsing floor all refuse. A scroll of teleport still works, but
   it never drops you inside a sealed umbral room the stone's light would keep
   shut. The end screen, the title's record table and the Chronicle mark a dawn
