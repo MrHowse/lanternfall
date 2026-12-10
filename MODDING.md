@@ -222,7 +222,8 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 
 ## Item fields
 
-Kinds: `weapon` (`dmg`, `acc`), `armour` (`ac`, `dodge`), `charm` (`dmgBonus`, `ac`, `dodge`,
+Kinds: `weapon` (`dmg`, `acc`), `armour` (`ac`, `dodge`), `ring` (worn two at once, one on
+each hand; same fields as a charm), `charm` (one at a time: `dmgBonus`, `ac`, `dodge`,
 `light`, `regen`, `stealth`), `lens` (fits over the lantern glass; see *Lenses*), `potion`, `scroll`, `wand` (see Wands below), `oil`, `gold`,
 `tool` (a kept, usable thing such as the Drowned Bell; see Relics).
 
@@ -230,8 +231,8 @@ Every item has a `value` in gold. Shops charge about that and pay 30-35% of it (
 shops); a plus raises it, a minus halves it, a wand is worth more with charges left. Items
 without one get a default from their kind, stats and depth.
 
-Any item that can be worn (weapon, armour, charm or lens) may also carry `light`, `stealth`,
-`dmgBonus`, `regen` (a multiplier) and `oilSave` (fraction of lantern oil saved, total
+Any item that can be worn (weapon, armour, ring, charm or lens) may also carry `ac`, `dodge`,
+`light`, `stealth`, `dmgBonus`, `regen` (a multiplier) and `oilSave` (fraction of lantern oil saved, total
 capped at 80%), and the lens fields (`notice`, `flashOil`, `flashCooldown`, `lanceRange`,
 `lanceTurns`; see *Lenses*); they add up across everything you wear.
 
@@ -1173,13 +1174,36 @@ export default {
 ```
 
 **The slots.** `EQUIP_SLOTS` (`src/data/lenses.js`) is the one list of slots,
-`['weapon', 'armour', 'charm', 'lens']`; `newRun`, `useItem`, `gearLight()`
-and the side panel walk it. A game whose `equip` has no `lens` key gets the
-slot, empty, in the Game constructor; this is a guard for hand-made or modded
-state, not a migration: every real save from before lenses is version 7 or 8,
-and `SAVE_VERSION` 9 (the Inkdark) refuses those.
+`['weapon', 'armour', 'ring1', 'ring2', 'charm', 'lens']`; `newRun`, `stats()`,
+`gearLight()`, the side panel and the character sheet walk it. `SLOT_KINDS`
+says which slots each wearable item kind goes in (`ring: ['ring1', 'ring2']`,
+every other kind the slot of its own name), `slotsFor(kind)` reads it, and
+`SLOT_NAMES` is what the panel calls a slot ("ring" for both). A kind with no
+slots cannot be worn. A game whose `equip` lacks a slot gets it, empty, in the
+Game constructor; this is a guard for hand-made or modded state, not a
+migration: `SAVE_VERSION` 10 (two ring slots) refuses every older save.
 `HEIR_SLOTS` (`src/flame.js`) leaves `lens` out on purpose: a lens has no plus
 for the handing down to wear, and every lens is on the shelf anyway.
+
+**Rings and charms.** `game.toggleEquip(id, slot)` wears or takes off an item.
+For a ring, `slot` (`'ring1'` or `'ring2'`) picks the hand; without it the ring
+goes on a free hand, or in place of the ring in `ring1` (the pack menu asks
+which ring comes off first). `game.equipped(slot)` is the item in one slot,
+`game.wornOf(kind)` the items worn in a kind's slots (`wornOf('ring')`: both
+rings), `game.wornItems()` every worn item. Bonuses add up over everything
+worn, so two rings of the same kind count twice. To add a ring or a charm, give
+it `kind: 'ring'` or `kind: 'charm'` and the worn fields above:
+
+```js
+api.addItem({ id: 'ring_tallow', kind: 'ring', name: 'tallow ring', glyph: '=', colour: '#f2e2b0', value: 160,
+  oilSave: 0.1, depth: [2, 15], freq: 2, desc: 'A band of hardened tallow. Your lantern burns a tenth less oil.' });
+api.addItem({ id: 'charm_wickknot', kind: 'charm', name: 'wick-knot', glyph: '"', colour: '#ffcf7a', value: 200,
+  light: 1, oilSave: -0.1, depth: [3, 15], freq: 2, desc: 'A knot of lamp-wick: 1 tile more light, and a tenth more oil burnt.' });
+```
+
+To check for your own charm in a hook, `game.equipped('charm')?.type`; for a
+ring, `game.wornOf('ring').some((it) => it.type === 'ring_tallow')`. The Banked
+Forge sells and buys rings and charms (not relics), like weapons and armour.
 
 **What you see and hear.** Fitting or removing a lens takes a turn, says so in the
 log and pushes a `'lens'` fx (`{ t: 'lens', x, y, on }`, sound `lens`, lower when

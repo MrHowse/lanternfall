@@ -3,6 +3,19 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Variety sweep (December 2026)
+
+- **A ring on each hand.** Rings are their own kind now, and you wear two at
+  once, beside one charm and one lens: weapon, armour, ring, ring, charm, lens.
+  Everything you wear adds up, so two rings of might is +4 damage. Putting on a
+  third ring asks which one comes off. The Night walker starts with the ring of
+  shadows on one hand and the other free. The side panel lists all six slots,
+  and the character sheet (c) has a Worn list. Saves from before this change
+  cannot be continued (save version 10).
+  *For modders:* `kind: 'ring'` items, `SLOT_KINDS` and `slotsFor(kind)` in
+  `src/data/lenses.js`, `game.toggleEquip(id, slot)`, `game.wornOf(kind)` and
+  `game.wornItems()` (MODDING.md, Lenses, "The slots" and "Rings and charms").
+
 ## Endings (December 2026)
 
 - **The Dawn Road home.** The stone's choice now offers a second way to end

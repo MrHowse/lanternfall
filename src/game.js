@@ -1406,9 +1406,10 @@ export class Game {
     if (slots.length > 1) return this.act(() => {
       // Rings: two at once (src/data/lenses.js SLOT_KINDS).
       const eq = this.player.equip;
-      if (worn) { eq[slot] = null; this.msg(`You take off your ${this.itemName(it)}.`); return true; }
+      if (worn) { eq[slot] = null; this.msg(`You take off your ${this.itemName(it)}.`); this.fx.push({ t: 'ring', x: this.player.x, y: this.player.y, on: false }); return true; }
       const old = this.equipped(slot);
       eq[slot] = id;
+      this.fx.push({ t: 'ring', x: this.player.x, y: this.player.y, on: true });
       this.msg(old ? `You slip off your ${this.itemName(old)} and put on your ${this.itemName(it)}.` : `You put on your ${this.itemName(it)}.`, 'info');
       this.lightDirty?.();
       return true;

@@ -87,15 +87,15 @@ export const HELP_TABS = [
       <p>You start in <b>${TOWN_NAME}</b>, the last lit street, with a little gold. Fifteen depths below lies the Dawnstone. Lift it and the night is won, then choose how it ends.</p>
       <ul class="help-list">
         <li><b>Move</b> with the arrow keys, ${k('h j k l')} (and ${k('y u b n')} for diagonals) or the numpad. Click a tile to walk there.</li>
-        <li><b>Fight</b> by walking into a monster. Hover over anything to learn about it, including your chance to hit.</li>
-        <li><b>Pick things up</b> by walking over them, or with ${k('g')}. Your pack is ${k('i')}.</li>
+        <li><b>Fight</b> by walking into a monster. Hover over anything to learn about it.</li>
+        <li><b>Pick things up</b> by walking over them, or with ${k('g')}. Your pack is ${k('i')}: wear a <b>ring on each hand</b>, a charm and a lens.</li>
         <li><b>Explore</b> with ${k('x')}. It stops when something turns up. Any key stops it.</li>
         <li><b>Stairs:</b> ${k('>')} goes down, or walks you to stairs you have seen. ${k('<')} goes back up. Levels stay as you left them.</li>
         <li><b>Rest</b> with ${k('r')} when nothing is near. You heal, and the lantern is shuttered while you sleep.</li>
         ${INK_ENABLED ? `<li><b>Don’t linger.</b> From depth ${INK.depth[0]}, a level’s night well (◍) starts to leak <b>ink</b> after a few hundred turns. In it your oil burns ${INK.burn}x, you cannot rest, and inklings crawl out. It spreads only into the dark: Open or brighter pushes it back, fire burns it.</li>` : ''}
         <li><b>The Dawn Road:</b> carry the stone up every ${k('<')} to town: double score. It burns at ${DAWN.light}, everything hunts you, hollows follow; relit lamps bar them. Falling still wins.</li>
-        <li><b>Shops</b> in ${TOWN_NAME}: walk into a doorway to buy, sell or pay for a service. Your lodging has a chest that keeps things between trips.</li>
-        <li><b>A scroll of recall</b> takes you home from any depth, and back down to the deepest one.</li>
+        <li><b>Shops</b> in ${TOWN_NAME}: walk into a doorway to buy, sell or pay for a service. Your lodging has a chest.</li>
+        <li><b>A scroll of recall</b> takes you home, and back down to the deepest depth.</li>
       </ul>
       <p>Death is for good. The game saves as you go, so you can close the page and come back.</p>`,
   },

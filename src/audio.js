@@ -337,7 +337,7 @@ export class Audio {
       if (firstLit && (key === 'kindle' || key === 'boon' || ((e.t === 'callout' || e.t === 'lore') && counts[key]))) continue;
       const where = EVERYWHERE_FX.includes(e.t) ? {} : this.place(e, game);
       if (!where) continue;
-      fire(key, { ...where, rate: e.t === 'lens' && e.on === false ? 0.8 : undefined, gain: (where.gain || 1) * (e.t === 'callout' && e.tier >= 3 ? 1.7 : e.t === 'callout' && e.tier === 1 ? 0.7 : 1) }); // a lens coming off rings lower
+      fire(key, { ...where, rate: (e.t === 'lens' || e.t === 'ring') && e.on === false ? 0.8 : undefined, gain: (where.gain || 1) * (e.t === 'callout' && e.tier >= 3 ? 1.7 : e.t === 'callout' && e.tier === 1 ? 0.7 : 1) }); // a lens coming off rings lower
     }
     if (goldUp && !goldRung && !game.fx.some((e) => e.t === 'level')) fire('gold'); // sold something
     if (was && was.depth === now.depth) {
