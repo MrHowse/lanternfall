@@ -225,7 +225,7 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 
 Kinds: `weapon` (`dmg`, `acc`), `armour` (`ac`, `dodge`), `ring` (worn two at once, one on
 each hand; same fields as a charm), `charm` (one at a time: `dmgBonus`, `ac`, `dodge`,
-`light`, `regen`, `stealth`), `lens` (fits over the lantern glass; see *Lenses*), `potion`, `scroll`, `wand` (see Wands below), `oil`, `gold`,
+`light`, `regen`, `stealth`), `lens` (fits over the lantern glass; see *Lenses*), `potion`, `scroll`, `wand` (see Wands below), `staff` (see Staves below), `oil`, `gold`,
 `tool` (a kept, usable thing such as the Drowned Bell; see Relics).
 
 Every item has a `value` in gold. Shops charge about that and pay 30-35% of it (see Town and
@@ -321,6 +321,56 @@ Handy game methods for wand effects: `game.provoke(m)` (wake it, make it hunt yo
 `game.damage(m, n, kind, game.player)`, `game.addStatus(m, 'slow' | 'confused' | 'afraid' | 'burning' | ..., turns)`.
 `game.zapPath(x, y, shape, range)` returns the same `z` object without doing anything,
 which the UI uses for its targeting preview. `game.zapWand(itemId, x, y)` zaps for real.
+
+### Staves
+
+A staff (kind `staff`, glyph `|`) is a wand that never runs out. It is zapped with `z`
+through the same `zapWand`/`zapPath` code and takes every wand field (`shape`, `range`,
+`radius`, `bolt`, `colour`, `jag`, `zap`, `reflected`), plus:
+
+| Field | Default | What it does |
+|---|---|---|
+| `max` | `STAFF.max` (2) | The most charges it holds. A staff is made full; one found below has 1 to `max`. |
+| `recharge` | `STAFF.recharge` (60) | Turns you carry it to gather one charge back (`it.gather` counts them; it stops at `max`). |
+| `charges` | `[1, max]` | What a found one is rolled with. |
+
+A staff is known on sight (no wood to guess at) and its name shows `(charges/max)`. It
+gathers only in your pack, never on the floor. A scroll of recharging fills every staff.
+Drained, it refuses with "It gathers its next charge in N turns" and no turn is spent. Each
+charge that comes back is logged and pushes the `staff` fx (its own soft hum). Keen Wits'
+free zaps work on staves too. The numbers are in `src/data/staves.js`, the engine in
+`src/staves.js`. Both `it.charges` and `it.gather` are plain fields on the item, so they
+save with the pack.
+
+```js
+api.addItem({
+  id: 'st_moth', kind: 'staff', name: 'mothstaff', glyph: '|', colour: '#e8d8a0',
+  shape: 'bolt', bolt: '•', max: 3, recharge: 50, freq: 1, depth: [4, 15], value: 240,
+  desc: 'Hoods the first creature it hits. Holds 3 charges, one back every 50 turns.',
+  zap(game, z) {
+    if (!z.target) return;
+    if (game.hoodMonster(z.target, 6) === true) game.msg('It loses you.', 'magic');
+  },
+});
+```
+
+The spell effects the staves share with the spell scrolls (scrolls of lampblack, the
+undertow and hoarfrost) are game methods a mod may use too:
+
+- `game.hoodMonster(m, turns)`: a hood of dark. `m` loses track of you now and, for `turns`
+  turns, cannot pick you out unless it is right beside you (`m.status.hooded`, read by
+  `noticePlayer`). Returns `'boss'` or `'blind'` (photic `blind`) when it shrugs it off, else `true`.
+  Pushes the `hood` fx.
+- `game.surgeAway(m, steps)`: knocks `m` straight away from you, a step at a time, with the
+  weapon arts' `shove` (walls, other creatures, chasms and oil all count; bosses and `steady`
+  things do not budge). Returns the last shove's result.
+- `game.chillMonster(m, n, turns)`: `n` cold damage and slowed for `turns` (bosses are not slowed).
+- `game.cellsNear(x, y, r)`: every cell within `r`, to hand to `game.freezeWater(cells, turns, what)`
+  (`what` names the cold in its log line: 'breath', 'rime', 'frost').
+- `game.staffMax(it)`, `game.staffEvery(it)`, `game.staffNextIn(it)`, `game.staffFacts(it)`,
+  `game.fillStaves()`, `game.isStaff(it)`.
+
+The `surge` fx (a burst of water, with its own sound) marks the scroll of the undertow.
 
 ## Events
 

@@ -36,6 +36,25 @@ What changed, newest first, written for players. Each entry ends with a short
   `it.cursed`, and `game.wornMods()`, `game.liftCurses()`, `game.isStuck(it)`
   (MODDING.md, "Trade-offs and curses").
 
+- **Staves, and three spell scrolls.** A staff zaps like a wand (z) but never
+  runs out: it holds two or three charges and gathers one back every 40 to 80
+  turns you carry it. Six turn up below, and on Pellam's shelves: the
+  wickstaff (spits a burning coal; oil where it lands catches), the tidestaff
+  (a surge knocks everything on the line two steps away), the snuffstaff (a
+  3x3 cloud of smoke), the rimestaff (cold and slowing, and water on the line
+  freezes), the gloamstaff (a hood of dark: the creature loses you and cannot
+  pick you out past a step for 10 turns) and the beaconstaff (lights the ground
+  for good, dazzles, burns shadow things). The pack, the side panel and the
+  tooltip say how many charges a staff holds and when the next comes back; a
+  scroll of recharging fills them. New scrolls carry the same spells once, on
+  everything near: lampblack (hoods everything in sight), the undertow (throws
+  back everything within 2) and hoarfrost (cold and slowing within 3). New
+  sounds for a staff's charge coming back, a hood and a surge; a hint, a help
+  line and the zap key's words.
+  *For modders:* `kind: 'staff'` with `max` and `recharge`, `game.hoodMonster`,
+  `game.surgeAway`, `game.chillMonster`, `game.cellsNear`, and
+  `game.freezeWater(cells, turns, what)` (MODDING.md, Wands, "Staves").
+
 ## Endings (December 2026)
 
 - **The Dawn Road home.** The stone's choice now offers a second way to end

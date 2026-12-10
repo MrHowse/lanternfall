@@ -31,7 +31,7 @@ export const KEY_TEXT = {
   pickup: 'Pick up, kneel at an altar, or use what you stand on.',
   inv: 'Your pack: use, wear, throw or drop things.',
   throw: 'Throw something. Tab picks a target.',
-  zap: 'Zap a wand. Tab picks a target.',
+  zap: 'Zap a wand or a staff. Tab picks a target. A staff gathers its charges back as you walk.',
   fire: 'Shoot the sling, bow or crossbow you wield, or reach two tiles with a lamphook.',
   lantern: 'Shutter or open the lantern. It reopens at the setting you left.',
   dialdown: 'Turn the lantern down a setting. Costs no time.',
@@ -141,10 +141,11 @@ export const HELP_TABS = [
         <li><b>Fire</b> burns a few turns. Water puts it out. <b>Burning ground</b> sets alight whatever stands in it and runs along oil; walk into it twice to cross. It often leaves <b>smoke</b>, which nothing sees into or through. Hollow hounds and deep ogres fear fire: they shun burning ground and braziers.</li>
         <li><b>Oil and lightning.</b> A thrown flask bursts over a 3x3 and burns a few turns; a tinderstick lights one tile. Lightning that strikes something standing in water runs through the water, at half strength, to everything in it, you included.</li>
         <li><b>Throwing:</b> ${k('t')}. A potion that would hurt you may hurt them.</li>
-        <li><b>Shooting:</b> wield a sling, bow or crossbow and press ${k('v')}. Some shots can be picked up again.</li>
+        <li><b>Shooting:</b> wield a sling, bow or crossbow and press ${k('v')}.</li>
+        <li><b>Staves</b> zap like wands (${k('z')}) and recharge as you walk.</li>
         <li><b>Arts.</b> Maces and hammers knock foes back: into walls, monsters, chasms or fire. A lamphook strikes two tiles off with ${k('v')} and pulls.</li>
         <li><b>Untried gear</b> shows its plus, affix and any curse once worn. <b>Cursed</b> gear stays on until a scroll of absolution or Sister Ama lifts it.</li>
-        <li><b>Running away</b> is allowed. Hunters give up if they lose you long enough.</li>
+        <li><b>Running away</b> is allowed: hunters give up if they lose you.</li>
       </ul>`,
   },
   {

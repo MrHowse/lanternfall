@@ -224,6 +224,9 @@ export const HINTS = [
     text: 'An unknown potion is a gamble. Drink it when you are safe, or throw it at something you dislike.', key: 'i' },
   { id: 'wand', when: (g, e) => tick(e) && has(g, (d) => d.kind === 'wand'),
     text: 'A wand. Zap it at something to learn what it does.', key: 'z' },
+  // Staves (src/staves.js): carrying one.
+  { id: 'staff', when: (g, e) => tick(e) && has(g, (d) => d.kind === 'staff'),
+    text: 'A staff. Zap it (z) like a wand: it holds a few charges and gathers them back as you walk, so use it freely.', key: 'z' },
   // The Inkdark (src/inkdark.js): ink in sight, or you standing in it.
   { id: 'ink', when: (g, e) => tick(e) && !!g.inkLevel?.() && !!g.level?.inkN && (!!g.inInk?.() || seesInk(g)),
     get text() { return `In ink your oil burns ${INK.burn}x and you cannot rest. It spreads only into the dark: walk at it at Open or brighter and it draws back. Fire burns it.`; }, key: ']' },
