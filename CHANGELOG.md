@@ -17,6 +17,25 @@ What changed, newest first, written for players. Each entry ends with a short
   `src/data/lenses.js`, `game.toggleEquip(id, slot)`, `game.wornOf(kind)`,
   `game.wornItems()` and `game.wornDefs()` (MODDING.md, Lenses, "The slots" and "Rings and charms").
 
+- **Untried gear, trade-offs and light curses.** Weapons, armour, rings and
+  charms found below come untried: their plus, any affix and any curse show
+  once you wear them, or once they are named (the scroll of naming now names
+  gear too, and Pellam at the Apothecary will, 25 gold a piece). A single piece
+  may carry an affix, a word before its name: good (keen, biting, quilted,
+  hushed, wick-bright), a trade-off (gloaming: +2 damage, light 1 shorter;
+  gilded, tallowed, feverish) or bad (sooty, guttering, clattering, leaden,
+  pitted, brittle, sallow). The pack, the shop and the tooltip list every
+  upside and downside. About one found piece in twelve is cursed: once worn it
+  will not come off (nor be dropped, thrown, sold or stashed) until a new scroll
+  of absolution or Sister Ama in the Chapel (90 gold a piece) lifts the curse.
+  The Great Kiln burns out curses and bad affixes. Shop goods are never untried
+  or cursed. Two new Lore of Ruin entries, two hints, a Fighting help line and
+  new sounds for a curse taking hold and letting go.
+  *For modders:* worn fields may be negative (`accMod` is new), a `drawback`
+  text field, `api.addAffix(def)`, item fields `it.affix`, `it.veiled` and
+  `it.cursed`, and `game.wornMods()`, `game.liftCurses()`, `game.isStuck(it)`
+  (MODDING.md, "Trade-offs and curses").
+
 ## Endings (December 2026)
 
 - **The Dawn Road home.** The stone's choice now offers a second way to end

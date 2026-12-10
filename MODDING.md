@@ -45,6 +45,7 @@ You can change the game in two ways:
 - [Lightview](#lightview)
 - [Lantern arts: Flash and Lance](#lantern-arts-flash-and-lance)
 - [Lenses](#lenses)
+- [Trade-offs and curses](#trade-offs-and-curses)
 - [Umbral architecture](#umbral-architecture)
 - [The knock](#the-knock)
 - [The Chronicle](#the-chronicle)
@@ -1220,6 +1221,65 @@ once, on a trip home where it would still have `RESERVE` + `LENS_BOT_SPARE`
 goes to the Apothecary right after selling, and only on such a trip, so a trip
 that buys nothing walks the same way as before lenses. `--no-lens` stops the
 purchase for an A/B.
+
+## Trade-offs and curses
+
+Any weapon, armour, ring or charm can carry downsides as well as upsides, and
+found gear can be untried and cursed. The data is in `src/data/affixes.js`, the
+engine in `src/curses.js`.
+
+**Worn fields, good and bad.** Every field `stats()` sums over what you wear may
+be negative (or, for `regen`, below 1): `dmgBonus`, `accMod` (accuracy from any
+worn item; a weapon's own `acc` is its base), `ac`, `dodge`, `light`, `stealth`
+(below 0 wakes sleepers more often; the sum never goes below -0.5), `oilSave`
+(below 0 burns more oil), `regen` (a multiplier: 0.7 heals 30% slower) and
+`notice` (tiles further off things notice you while your lantern lights you).
+An item definition's *downsides* are listed for the player automatically in the
+pack, the shop and the floor tooltip ("Downside: light 1 shorter."); its upsides
+belong in its `desc`. For a downside a hook does itself, give the item
+`drawback: 'words'` and it is listed the same way:
+
+```js
+api.addItem({ id: 'ring_ember', kind: 'ring', name: 'ember band', glyph: '=', colour: '#ff8a3d', value: 260,
+  dmgBonus: 3, oilSave: -0.2, depth: [5, 15], freq: 2,
+  desc: 'A band of banked coal. +3 damage on every hit; your lantern feeds it, a fifth more oil.' });
+```
+
+**Affixes.** One word in front of a single item's name ("keen short sword",
+"sooty chain mail"), kept on the item as `it.affix` (an id). Its fields count
+like a definition's, and two items with the same affix both count (unlike a
+second ring of a kind). Fields: `id`, `name` (the word), `kinds` (item kinds it
+may roll on), `tone` (`'good'`, `'trade'` or `'bad'`: only upsides, both, only
+downsides), `freq` (weight within its tone), `value` (multiplies the item's
+price), plus any worn fields. Add one with `api.addAffix(def)`; `game.affixDef(it)`
+reads an item's, `game.pickAffix(kind, tone)` rolls one, `game.wornMods()` is
+`wornDefs()` plus the worn items' affixes (what `stats()` and `gearLight()` sum).
+
+```js
+api.addAffix({ id: 'lampblack', name: 'lampblack', kinds: ['armour'], tone: 'trade', freq: 2, value: 1.1,
+  stealth: 0.5, light: -1 }); // quieter, darker
+```
+
+**Untried and cursed gear.** A weapon, armour, ring or charm found below (from
+`rollItemExtras`, never a shop's goods, a relic or a starting kit) comes untried:
+`it.veiled = true` hides its plus, affix and any curse in its name ("untried
+chain mail"), its facts and its price, until it is worn (`game.unveil(it)`,
+called by `toggleEquip`), named by a scroll of naming or Pellam's service
+(`game.veiledGear()`). `CURSE.cursed` (8%) of found pieces are cursed:
+`it.cursed = true`, a minus on a weapon or armour (`CURSE.curseEnch`) and
+usually a bad affix. Once worn, a cursed item will not come off: `toggleEquip`,
+`drop`, `throwItem`, `sell` (`shopBuys` is false) and `stashPut` refuse with a
+log line and a `'curse'` fx, and `game.isStuck(it)` says so. A new ring goes on
+the hand that is not cursed. `game.liftCurses(items?)` lifts curses (the scroll
+of absolution `s_absolve`, Sister Ama's `unbind` service at `CURSE.serviceCost`
+a piece, only for curses you know of: `game.knownCursed()`). The Great Kiln and
+the heirloom's handing down break a curse; the kiln also burns off a bad affix.
+The rolls use their own seeded stream, so adding affixes does not move a level's
+dice. Sounds: `curse` (taking hold, or refusing to come off) and `uncurse`.
+Hints `untried` and `cursed`; Lore of Ruin `cursed` (Clinging) and `unbound`
+(Absolution), registered by `src/packs/curses.js`. The bot judges untried gear
+by its kind, leaves a cursed slot alone, reads a known scroll of absolution and
+pays Sister Ama in town.
 
 ## Umbral architecture
 
