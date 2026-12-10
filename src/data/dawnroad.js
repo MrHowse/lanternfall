@@ -1,0 +1,79 @@
+// The Dawn Road home (roadmap group 7): the numbers and the words. The engine
+// side is src/dawnroad.js, the wiring src/packs/dawnroad.js. Tune here.
+//
+// Lift the Dawnstone and the choice offers THE DAWN ROAD as well as END HERE.
+// The descent is already won when you lift the stone, so the road is pure
+// upside: die on the way and the night still counts as an ordinary win. Climb
+// every depth back to Emberwell and it is a dawn win, worth DAWN.scoreMult
+// times the score.
+//
+// The rules of the road (the plan file was not in the repository, so the
+// details below were decided when the road was built; see roadmap.md, group 7):
+//   - The stone's light replaces your lantern's: radius DAWN.light, always lit,
+//     burning no oil. The dial and the shutter do nothing, you cannot set the
+//     lantern down, and everything awake picks you out from DAWN.notice tiles.
+//   - Every depth wakes and hunts: on each arrival, every monster on the level
+//     (not a mimic still pretending, not townsfolk) wakes and comes for you.
+//   - Hollows follow you: things of the Warden's dark climb the stairs after
+//     you. On each arrival, the hollows still alive on the level you left come
+//     after you, with DAWN.hollowsPerDepth new ones (DAWN.hollowsFirst when you
+//     set out), DAWN.hollowMax at most, one a turn from DAWN.hollowDelay turns
+//     after you arrive, out of the stairs you came by.
+//   - Relit lamps are refuges: no hollow will step into a lit city lamp's ring.
+//   - No shortcuts: the lamp line will not carry the stone, a scroll of recall
+//     cannot lift it (the scroll is spent), and the floor will not let it fall
+//     (umbral ground, Saint Ivo's Steps and collapsing floors all hold).
+export const DAWN = {
+  light: 9, // radius of the stone's light, in tiles
+  notice: 22, // how far off anything awake picks you out (Blaze's range)
+  scoreMult: 2, // a dawn win's score: this times the ordinary score
+  hollowsFirst: 1, // hollows that come after you when you set out from where the stone lay
+  hollowsPerDepth: 1, // new hollows that come up after you on each depth
+  hollowMax: 5, // the most following you at once
+  hollowDelay: 6, // turns after you arrive before the first one climbs out
+  wardenHp: 20, // health a Warden that remembers the stone carried home gains
+};
+
+// The hollow: a thing of the Warden's dark that follows the stone. Never
+// placed by a level (freq 0); only the road brings them (src/dawnroad.js).
+export const HOLLOW = {
+  id: 'hollow', name: 'hollow', glyph: 'Y', colour: '#ff8aa0', aura: '#ff5a7a',
+  hp: 20, atk: '2d4', acc: 72, dodge: 15, armour: 1, speed: 100, xp: 6,
+  depth: [99, 99], freq: 0, sleep: 0, umbral: true, noLoot: true, hollow: true,
+  traits: ['follows the Dawnstone', 'will not enter a lit lamp\'s ring'],
+  desc: 'A shape the Warden\'s dark left behind, the colour of the hall. It wants the stone back. It climbs the stairs after you, every depth, and it will not step into the ring of a relit city lamp.',
+};
+
+// The Dawnstone's choice: the road's option (api.addEnding in the pack).
+export const ROAD_ENDING = {
+  id: 'road', name: 'The Dawn Road',
+  desc: `Carry it home, up every depth to Emberwell. The night is already won: fall on the way and it still counts. Reach the square and it is a dawn win, worth double. The stone burns at ${DAWN.light} and cannot be shuttered, every depth wakes and hunts you, hollows climb the stairs after you, and only a relit lamp keeps them off.`,
+};
+
+export const ROAD_TEXT = {
+  start: 'You turn for home with the stone in both hands. Its light will not be shuttered. Far below, something that was the Warden\'s stirs, and starts to follow.',
+  wake: (place) => `${place} wakes to the stone's light. Everything here knows where you are.`,
+  hollowSeen: 'A hollow climbs out of the stairs behind you.',
+  hollowHeard: 'Somewhere behind you, something climbs the stairs.',
+  follow: (n) => (n === 1 ? 'A hollow follows you up.' : `${n} hollows follow you.`),
+  refuge: 'The hollows stop at the edge of the lamplight. They will not come in.',
+  dial: 'The stone burns as it will. Your lantern is only a tin box now.',
+  setDown: 'You need both hands for the stone.',
+  line: 'The lamp line will not carry the stone. It has to be walked.',
+  recall: 'The scroll hums, and the hum slides off the stone. It will not be lifted. The scroll is spent.',
+  floor: 'The floor gives way, but the stone holds you up.',
+  home: 'You climb out into Emberwell with the Dawnstone, and the sky over the square goes grey, then gold. For the first time in an age, it is morning.',
+  fell: (place) => `You fall on the road home, in ${place}. The stone rolls from your hands, still burning. The night was won when you lifted it.`,
+};
+
+// The Lore of Ruin entries the road makes findable (api.addLore in the pack).
+export const ROAD_LORE = [
+  { id: 'dawn-road', name: 'The Dawn Road', text: 'Carry the Dawnstone back up all fifteen depths and Emberwell sees its first morning in an age. Nothing down there sleeps while you do it.',
+    hint: 'Lift the stone and take the long way home.' },
+  { id: 'refuge', name: 'Refuge', text: 'The things that follow the stone are made of the Warden\'s dark, and a relit city lamp is the one place they will not go.',
+    hint: 'On the road home, stand in a relit lamp\'s ring while something follows you.' },
+];
+
+// Chronicle: the Warden's memory of a dawn win. It is not a calling, so it
+// sits in chron.wardenMemory under this id (see src/data/warden-memory.js).
+export const DAWN_MEMORY = '@dawn';

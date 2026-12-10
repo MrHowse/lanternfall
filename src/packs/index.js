@@ -18,5 +18,6 @@ import roots from './roots.js';
 import lanternarts from './lanternarts.js';
 import lenses from './lenses.js';
 import inkdark from './inkdark.js';
+import dawnroad from './dawnroad.js';
 
-export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice, works, roots, lanternarts, lenses, inkdark];
+export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice, works, roots, lanternarts, lenses, inkdark, dawnroad];

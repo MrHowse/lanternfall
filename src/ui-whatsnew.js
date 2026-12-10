@@ -15,21 +15,17 @@ import { META_KEY } from './store.js';
 import { INK_ENABLED } from './data/inkdark.js';
 
 // Bump this when the card says something new: everyone sees it once more.
-export const WHATS_NEW_ID = 'light-dark-4'; // group 6: Lightview (w), then Flash (e) and Lance (a), then lenses, in the dial line; the Inkdark in the umbral line. Group 5 was 'city-maps-4'
+export const WHATS_NEW_ID = 'endings-1'; // group 7: the Dawn Road line (carry the stone home). Group 6 was 'light-dark-4': group 6: Lightview (w), then Flash (e) and Lance (a), then lenses, in the dial line; the Inkdark in the umbral line. Group 5 was 'city-maps-4'
 export const WHATS_NEW_SHOWN = 8;
 
 const has = (name) => typeof Game.prototype[name] === 'function';
 
-// The Dawn Road line shows once the engine has a method for the road home.
-// W5-A builds it in parallel, so its method names aren't known here: any Game
-// method with 'dawn' or 'road' in its name counts, apart from the ones the
-// game already had before the road existed (the win itself). INTEGRATOR:
-// after merging W5-A, narrow this to its real entry point (test-tools checks
-// the line is absent without one and present with one).
-export const DAWN_METHOD = /dawn|road|homeward/i;
-// liftDawnstone (group 7) is the choice on lifting the stone, not the road itself.
-export const DAWN_BEFORE = ['dawn', 'carriesDawnstone', 'liftDawnstone'];
-export const hasDawnRoad = () => Object.getOwnPropertyNames(Game.prototype).some((k) => DAWN_METHOD.test(k) && !DAWN_BEFORE.includes(k));
+// The Dawn Road line shows once the engine has the road home: its entry point
+// is game.takeDawnRoad (src/dawnroad.js, roadmap group 7). Before group 7 this
+// sniffed for any method with 'dawn' or 'road' in its name, because the road's
+// builder had not named it yet; now it asks for the one real name.
+export const DAWN_METHOD = 'takeDawnRoad';
+export const hasDawnRoad = () => typeof Game.prototype[DAWN_METHOD] === 'function';
 
 export const WHATS_NEW = [
   { id: 'dial', title: 'Your lantern is a dial.', text: 'Shuttered, Wick, Open, Blaze (<kbd>[</kbd> <kbd>]</kbd>). Brighter shows you more, and shows you to more. Set it down (<kbd>d</kbd>) and it turns into bait. Press <kbd>w</kbd> for Lightview: the light on every tile, and how far off you can be noticed. And it is a weapon now: flash it (<kbd>e</kbd>) to dazzle everything in your light and burn the shy and shadowy things, or lance it (<kbd>a</kbd>) to light a line and mark whatever stands on it. The Glimmerglass Apothecary grinds lenses to fit over its glass.' },
@@ -39,7 +35,7 @@ export const WHATS_NEW = [
   { id: 'chronicle', title: 'The city remembers you.', text: 'Every descent is a night (<kbd>;</kbd>). Your flame is lit from the last delver to fall and remembers how they went, and their lantern burns on where they dropped it.' },
   { id: 'lamps', title: 'Dead lamps can be lit again.', text: 'Spend your oil and your flame on the city’s old lamps, and pick the moment one catches: whatever stands in its ring reels. Every one you light leaves the Warden weaker.', needs: () => T.LAMP_DEAD != null },
   { id: 'fire', title: 'Oil barrels burn, and so does the floor.', text: 'Shove one where you want it, then let fire find it: something burning, a fireball, or the coals of a tipped brazier. Its neighbours go up a moment later, its oil burns across the floor, and dying fire leaves smoke that nothing sees through. Spill your own oil (<kbd>p</kbd>) and light it with a thrown tinderstick or flask. Hollow hounds and deep ogres will not come near a fire. Lightning runs on through water, to you too.', needs: () => T.BARREL != null && T.BRAZIER != null },
-  { id: 'dawn', title: 'Carry it home.', text: 'Lift the Dawnstone and you can take the long way back, up the road you lit. Optional. Not short.', needs: hasDawnRoad },
+  { id: 'dawn', title: 'Carry it home.', text: 'Lift the Dawnstone and you can choose the Dawn Road: carry it back up all fifteen depths to Emberwell for a dawn win, worth double. The night is already won, so falling on the way costs nothing. Its light cannot be shuttered, every depth wakes, hollows climb the stairs after you, and only a relit lamp keeps them off.', needs: hasDawnRoad },
   { id: 'arts', title: 'Some weapons do more than hit.', text: 'A mace or a great hammer knocks foes back: into walls, into each other, over the edge of a chasm or into the fire. A lamphook strikes two tiles off (<kbd>v</kbd>) and drags its catch a step closer.', needs: () => has('artHit') },
   // Taken when one of the above isn't in this build.
   { id: 'photic', title: 'Monsters have opinions about your light.', text: 'Moths circle it, shy things wait outside it, light-eaters drink it, and blind hounds could not care less.', needs: () => has('photicAct') },

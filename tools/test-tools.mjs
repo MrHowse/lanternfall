@@ -11,7 +11,7 @@ import { TELLS } from '../src/data/tells.js';
 import { WATER } from '../src/waterways.js';
 import { makeRegistry, botBuild, playRun, wilson, quantile, headline, compareResults, districtOf } from './sim.mjs';
 import { paceDelay, PACE } from '../src/ui-pace.js';
-import { whatsNewLines, shouldShowWhatsNew, WHATS_NEW, WHATS_NEW_ID, WHATS_NEW_SHOWN, hasDawnRoad } from '../src/ui-whatsnew.js';
+import { whatsNewLines, shouldShowWhatsNew, WHATS_NEW, WHATS_NEW_ID, WHATS_NEW_SHOWN, hasDawnRoad, DAWN_METHOD } from '../src/ui-whatsnew.js';
 
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error(`FAIL ${name}\n`, e); process.exitCode = 1; } };
@@ -116,19 +116,24 @@ test('What\'s new: the fire line says only what fire does today', () => {
   assert.ok(!/chandler|ward/i.test(fire.text), fire.text);
   for (const word of ['Shove', 'brazier', 'neighbours', 'floor', 'smoke', 'Spill', '<kbd>p</kbd>', 'tinderstick', 'Lightning']) assert.ok(fire.text.includes(word), `mentions ${word}`);
 });
-test('What\'s new: the Dawn Road line shows once the engine has a dawn method, whatever W5-A calls it', () => {
-  // This base has dawn() (the win) and carriesDawnstone() but no road: no line.
-  // (After W5-A merges, hasDawnRoad() is true and the line must show.)
-  assert.equal(whatsNewLines().some((b) => b.id === 'dawn'), hasDawnRoad(), 'the Dawn Road line follows hasDawnRoad()');
-  for (const name of ['carryDawnHome', 'dawnstoneRun', 'startDawnRoad', 'roadHome', 'walkHomeward']) {
-    const had = Object.prototype.hasOwnProperty.call(Game.prototype, name);
-    if (!had) Game.prototype[name] = function () {};
-    try {
-      const lines = whatsNewLines();
-      assert.equal(lines.length, WHATS_NEW_SHOWN);
-      assert.ok(lines.some((b) => b.id === 'dawn'), `${name} should bring in the Dawn Road line`);
-    } finally { if (!had) delete Game.prototype[name]; }
-  }
+test('What\'s new: the Dawn Road line follows game.takeDawnRoad, and only that name', () => {
+  // Group 7 built the road: its entry point is takeDawnRoad, so the line shows.
+  assert.equal(DAWN_METHOD, 'takeDawnRoad');
+  assert.equal(hasDawnRoad(), true);
+  assert.equal(whatsNewLines().some((b) => b.id === 'dawn'), true, 'the Dawn Road line is on the card');
+  // Without it, no line, whatever other dawn-ish methods exist (the old regex took any of these).
+  const real = Game.prototype.takeDawnRoad;
+  delete Game.prototype.takeDawnRoad;
+  try {
+    assert.equal(hasDawnRoad(), false);
+    for (const name of ['carryDawnHome', 'dawnstoneRun', 'roadHome', 'walkHomeward']) {
+      const had = Object.prototype.hasOwnProperty.call(Game.prototype, name);
+      if (!had) Game.prototype[name] = function () {};
+      try { assert.ok(!whatsNewLines().some((b) => b.id === 'dawn'), `${name} alone does not bring in the line`); }
+      finally { if (!had) delete Game.prototype[name]; }
+    }
+  } finally { Game.prototype.takeDawnRoad = real; }
+  assert.equal(whatsNewLines().length, WHATS_NEW_SHOWN);
 });
 test('sim: oil-starved means the lantern was really dry, and lamps come from game.lampsLit()', () => {
   const H = headline([fake({ oilAtEnd: 0.4 }), fake({ seed: 't', oilAtEnd: 0 }), fake({ seed: 'u', lampsLit: 3 }), fake({ seed: 'v', lampsLit: 1 })]);

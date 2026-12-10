@@ -9,6 +9,9 @@
 //   apply  runs once when the Warden is placed. It may change m.maxHp/m.hp, or set
 //          flags on m.memory that src/lamps.js acts on (see below).
 // Callings with no entry here (mods' callings, say) get DEFAULT_ADAPT.
+// One entry is not a calling: DAWN_MEMORY ('@dawn'), learnt when someone carries
+// the Dawnstone all the way home on the Dawn Road (src/dawnroad.js). It takes a
+// place in the same list of three, after the winner's calling.
 //
 // Flags src/lamps.js knows: m.memory.drainOil (oil its moss-drain also takes),
 // m.memory.armour (added to its armour), m.memory.firstStrike (it strikes first
@@ -16,6 +19,8 @@
 // of each phase), m.memory.seesDark (your shutter does not hide you from it),
 // m.memory.callShades (shades it calls, at half health, when its second phase
 // begins), m.memory.fireproof (no fire hurts it in its first phase).
+
+import { DAWN, DAWN_MEMORY } from './dawnroad.js';
 
 export const WARDEN_MEMORY_MAX = 3;
 export const WANDERER_HP = 15;
@@ -34,6 +39,8 @@ export const WARDEN_ADAPT = {
   shade: { line: 'It has learnt to see without light', who: 'a night walker', apply(g, m) { m.memory.seesDark = true; } },
   veteran: { line: 'It remembers a veteran', who: 'a veteran', apply(g, m) { m.memory.callShades = VETERAN_SHADES; } },
   sapper: { line: 'It remembers a sapper', who: 'a sapper', apply(g, m) { m.memory.fireproof = true; } },
+  // Not a calling: a dawn win. It holds on harder (DAWN.wardenHp more health).
+  [DAWN_MEMORY]: { line: 'It remembers the stone carried home, and holds on harder', who: 'the stone carried home', apply(g, m) { addHp(m, DAWN.wardenHp); } },
 };
 
 export const DEFAULT_ADAPT = {

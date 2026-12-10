@@ -6,7 +6,7 @@
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
 //                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--no-ink] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
-//                     [--unlocks] [--campaign N] [--campaigns K]
+//                     [--unlocks] [--campaign N] [--campaigns K] [--dawn]
 //
 // --tune changes a balance number for this run only (repeat it for more), e.g.
 // --tune DIAL.2.burn=1.2 or --tune wanderEvery=300. The names are listed in
@@ -30,6 +30,11 @@
 // night wells, src/inkdark.js; game.noInk), so the A/B measures the Inkdark
 // itself. With one, the same seeds are played with the
 // default bot too and the report ends with the A/B line (abLine); --no-ab skips that.
+//
+// --dawn (group 7): when the bot lifts the Dawnstone it takes THE DAWN ROAD
+// instead of END HERE and climbs home (Bot.climb). It is not an A/B flag: the
+// road starts after the night is already won, so the headline cannot move. The
+// report adds a Dawn Road line: how many took the road, reached Emberwell, fell.
 //
 // --chronicle starts every run from that Chronicle (tools/chronicle-fixtures.mjs).
 // --band plays the same seeds from an empty and from the veteran Chronicle and
@@ -113,6 +118,8 @@ const avgDice = (d) => {
 // r0-merge: turns the bot waits for a hunter two steps away before it goes to it.
 export const WAIT_FOR_MAX = 8;
 const LAMP_HOLD_MAX = 8;
+// group 7 (--dawn): on the stairs up, the bot rests first below this share of its health.
+export const ROAD_REST = 0.6;
 // group 6: the bot flashes (src/lanternarts.js) only with more oil than this,
 // at FLASH_PACK or more shy or shadow things within FLASH_NEAR tiles.
 export const FLASH_BOT_OIL = 400, FLASH_PACK = 2, FLASH_NEAR = 3;
@@ -147,6 +154,8 @@ export class Bot {
     this.noFlash = !!opts.noFlash;
     // noLens (--no-lens): never buy a lens; the default bot buys and fits the verdant lens (trade).
     this.noLens = !!opts.noLens;
+    // dawn (--dawn): take THE DAWN ROAD at the stone and climb home (pickEnding, climb).
+    this.dawn = !!opts.dawn;
     this.resting = false;
     this.notes = { trips: 0, recalls: 0, bought: 0, sold: 0, spent: 0, earned: 0, oilOut: 0, oilOutTurns: 0, mapsRead: 0, thrown: 0, quaffedUnknown: 0, readUnknown: 0, rests: 0, fled: 0, forcedExplore: 0, zapped: 0, banished: 0 };
     this.lastReason = '';
@@ -442,7 +451,8 @@ export class Bot {
   // headline win); declineChoice takes it too if choose() ever fails. ---
   pickEnding() {
     const g = this.g, c = g.s.pendingChoice;
-    const i = Math.max(0, c.options.findIndex((o) => o.id === 'end'));
+    const road = this.dawn ? c.options.findIndex((o) => o.id === 'road') : -1;
+    const i = road >= 0 ? road : Math.max(0, c.options.findIndex((o) => o.id === 'end'));
     this.log('ending', c.options[i]?.id);
     if (!g.choose(i)) g.declineChoice();
   }
@@ -707,7 +717,7 @@ export class Bot {
 
     // Supplies gone (or a fat purse): read a scroll of recall and go shopping.
     const rec = this.knownInv('s_recall');
-    if (rec && !g.s.recall && g.s.depth >= 2 && g.s.depth < MAX_DEPTH && this.wantHome()) { this.notes.recalls++; this.log('recall home'); return g.useItem(rec.id); }
+    if (rec && !g.s.recall && g.s.depth >= 2 && g.s.depth < MAX_DEPTH && !g.onDawnRoad?.() && this.wantHome()) { this.notes.recalls++; this.log('recall home'); return g.useItem(rec.id); }
 
     // Refuel.
     const oil = this.inv('oil');
@@ -730,6 +740,7 @@ export class Bot {
 
   explore(inFight = false) {
     const g = this.g, p = g.player, lv = g.level;
+    if (g.onDawnRoad?.()) return this.climb(inFight); // group 7: --dawn
     // Kill sleeping things that are next to us (free critical hit) unless they are terrifying.
     for (const m of g.visibleMonsters()) {
       if (m.asleep && cheb(m.x, m.y, p.x, p.y) <= 1 && (this.danger(m) < 300 || p.hp > p.maxHp * 0.8)) return g.move(m.x - p.x, m.y - p.y);
@@ -1085,6 +1096,41 @@ export class Bot {
   }
   // --- end w1-lantern ---
 
+  // --- group 7: the Dawn Road (--dawn). Up the stairs ('<' at the level's
+  // start) on every depth: travel there by the engine's pathing, through what
+  // stands in the way, exploring first if the stairs up were never seen (a
+  // depth skipped by a fall). Rests first on the stairs when hurt and nothing
+  // is in sight; the hollows are coming, so it does not wait for full health. ---
+  climb(inFight = false) {
+    const g = this.g, p = g.player, lv = g.level, up = lv.start;
+    this.notes.climbSteps = (this.notes.climbSteps || 0) + 1;
+    if (!up || lv.tiles[idx(lv, up.x, up.y)] !== T.UPSTAIRS) { this.lastReason = 'road: no stairs up'; return g.wait(); }
+    if (p.x === up.x && p.y === up.y) {
+      if (p.hp < p.maxHp * ROAD_REST && !p.status.poison && !g.dangers().length) {
+        this.resting = true; const r = g.restStep(); if (r === null) return true; g.endRest(); this.resting = false;
+      }
+      this.log('climb', g.s.depth);
+      return g.ascend();
+    }
+    if (!lv.seen[idx(lv, up.x, up.y)] && !inFight) {
+      const r = g.exploreStep();
+      if (r === null) { this.lastReason = 'road: explore'; return true; }
+      const fr = this.frontierPath();
+      if (fr && g.stepAlong(fr)) return true;
+    }
+    const r = inFight ? 'fight' : g.travelStep(up.x, up.y);
+    if (r === null) { this.lastReason = 'road: travel'; return true; }
+    if (typeof r === 'string' && BLOCKED.test(r) && this.attackBlocker()) return true;
+    const path = this.pathIgnoringMonsters((x, y) => x === up.x && y === up.y);
+    if (path && g.stepAlong(path)) return true;
+    const fr = this.frontierPath();
+    if (fr && g.stepAlong(fr)) return true;
+    if (this.umbralUnstick()) return true;
+    this.lastReason = 'road: ' + r;
+    return g.wait();
+  }
+  // --- end group 7 ---
+
   bossLevel() {
     const g = this.g, p = g.player;
     const stone = g.s.items.find((it) => it.type === 'dawnstone');
@@ -1263,8 +1309,18 @@ export function headline(results) {
     lampsPerRun: lamps.length ? lamps.reduce((a, r) => a + r.lampsLit, 0) / lamps.length : null,
     deathsByCause: tally(deaths, (r) => r.deathBy || 'unknown'),
     deathsByDistrict: tally(deaths, (r) => r.district || 'unknown'),
+    // group 7: the Dawn Road (only --dawn takes it): runs that set out, reached Emberwell, fell on the way.
+    road: roadTally(results),
     byCalling: Object.fromEntries(Object.entries(tally(results, (r) => r.calling || '-')).map(([k, c]) => [k, { runs: c, wins: results.filter((r) => (r.calling || '-') === k && r.won).length }])),
   };
+}
+// The Dawn Road from the run summaries: { taken, home, fell, homeRate, homeLow, homeHigh, ofRuns }.
+export function roadTally(results) {
+  const taken = results.filter((r) => r.summary?.road);
+  const home = taken.filter((r) => r.summary.ending === 'dawn').length, fell = taken.filter((r) => r.summary.ending === 'road').length;
+  const [lo, hi] = wilson(home, taken.length);
+  return { taken: taken.length, home, fell, homeRate: taken.length ? home / taken.length : 0, homeLow: lo, homeHigh: hi, ofRuns: results.length ? home / results.length : 0,
+    fellAt: tally(taken.filter((r) => r.summary.ending === 'road'), (r) => r.summary.road.fell?.depth ?? r.depth) };
 }
 const sortDesc = (t) => Object.entries(t).sort((a, b) => b[1] - a[1]);
 // --- end w5-polish ---
@@ -1281,6 +1337,7 @@ export function report(results) {
   out.push(`Runs: ${n}   wins: ${wins.length} (${pct(wins.length, n)}, 95% interval ${(100 * H.winLow).toFixed(1)}-${(100 * H.winHigh).toFixed(1)}%)   deaths: ${deaths.length}   stuck: ${stuck.length}   errors: ${errs.length}`);
   out.push(`Deepest reached: quartiles ${placeOf(H.deepestQ1)}, median ${placeOf(H.deepestMedian)}, ${placeOf(H.deepestQ3)}`);
   out.push(`Average turns: ${H.avgTurns}   oil-starved deaths (lantern dry): ${H.oilStarved} (${pct(H.oilStarved, deaths.length)} of deaths)   lamps lit a run: ${H.lampsPerRun == null ? '-' : H.lampsPerRun.toFixed(2)}`);
+  if (H.road.taken) out.push(`Dawn Road: ${H.road.taken} took it, ${H.road.home} reached Emberwell (${pct(H.road.home, H.road.taken)} of those, 95% interval ${(100 * H.road.homeLow).toFixed(1)}-${(100 * H.road.homeHigh).toFixed(1)}%; ${pct(H.road.home, n)} of all runs), ${H.road.fell} fell on the way (by depth: ${Object.entries(H.road.fellAt).sort((a, b) => b[0] - a[0]).map(([d, c]) => `${d}:${c}`).join(' ')})`);
   out.push('Deaths by district: ' + DISTRICTS.filter((d) => H.deathsByDistrict[d.id]).map((d) => `${d.name.replace(/^The /, '')} ${H.deathsByDistrict[d.id]}`).join(', '));
   out.push('Deaths by cause: ' + sortDesc(H.deathsByCause).slice(0, 12).map(([k, v]) => `${k} ${v}`).join(', '));
   // --- end w5-polish ---
@@ -1518,7 +1575,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), noInk: f('--no-ink'), unlocks: f('--unlocks'), chronicle: o('--chronicle', null),
+      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), noInk: f('--no-ink'), unlocks: f('--unlocks'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).
@@ -1580,7 +1637,7 @@ if (isMain) {
     const abText = halves ? abLine(ab, halves[0].name, halves[1].name, flag('--band') ? 'band' : behaviour.join(' ').replace(/^--/, '')) : null;
     const budget = flag('--band') ? budgetLine(ab, { unlocks: flag('--unlocks') }) : null;
     if (flag('--json')) { // --- w5-polish ---
-      const runsOut = (list) => list.map((r) => ({ seed: r.seed, calling: r.calling, ancestry: r.ancestry, won: !!r.won, depth: r.depth, deepest: r.summary?.deepest, district: r.district, turn: r.turn, level: r.level, deathBy: r.deathBy || null, oilAtEnd: Math.round(r.oilAtEnd * 10) / 10, oilOut: !!r.oilOut, lampsLit: r.lampsLit, stuck: r.stuck ? `${r.stuck.kind}: ${r.stuck.reason}` : null, error: r.error ? String(r.error.message) : null, ...(r.campaign != null ? { campaign: r.campaign, night: r.night } : {}) }));
+      const runsOut = (list) => list.map((r) => ({ seed: r.seed, calling: r.calling, ancestry: r.ancestry, won: !!r.won, ending: r.summary?.ending || null, depth: r.depth, deepest: r.summary?.deepest, district: r.district, turn: r.turn, level: r.level, deathBy: r.deathBy || null, oilAtEnd: Math.round(r.oilAtEnd * 10) / 10, oilOut: !!r.oilOut, lampsLit: r.lampsLit, stuck: r.stuck ? `${r.stuck.kind}: ${r.stuck.reason}` : null, error: r.error ? String(r.error.message) : null, ...(r.campaign != null ? { campaign: r.campaign, night: r.night } : {}) }));
       const out = { args: args.filter((a) => a !== '--json'), tuned, seconds: (Date.now() - t0) / 1000, headline: headline(results), runs: runsOut(results) };
       if (halves) Object.assign(out, { ab: { ...ab, names: [halves[0].name, halves[1].name], line: abText, budget }, base: { headline: headline(A), runs: runsOut(A) } });
       if (campaign > 0) out.campaign = campaignWindows(results, campaigns);

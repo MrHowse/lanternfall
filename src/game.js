@@ -2159,3 +2159,7 @@ Object.assign(Game.prototype, lanternArtMethods);
 // The Inkdark (roadmap group 6): night wells, spreading ink, inklings.
 import { inkMethods, installInk } from './inkdark.js';
 Object.assign(Game.prototype, inkMethods); installInk(Game.prototype);
+// The Dawn Road home (roadmap group 7): the stone carried back up to Emberwell.
+// Installed last: it wraps enterLevel, die and the lantern after everything else.
+import { dawnRoadMethods, installDawnRoad } from './dawnroad.js';
+Object.assign(Game.prototype, dawnRoadMethods); installDawnRoad(Game.prototype);

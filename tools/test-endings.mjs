@@ -42,12 +42,12 @@ function stoneRoom(seed = 'stone', r = reg) {
   return g;
 }
 
-test('lifting the stone offers END HERE and does not end the run yet', () => {
+test('lifting the stone offers END HERE (first) and THE DAWN ROAD, and does not end the run yet', () => {
   const g = stoneRoom();
   assert.ok(g.move(1, 0));
   const c = g.s.pendingChoice;
   assert.equal(c?.kind, 'dawnstone');
-  assert.deepEqual(c.options.map((o) => o.id), ['end']);
+  assert.deepEqual(c.options.map((o) => o.id), ['end', 'road']);
   assert.equal(g.s.over, false);
   assert.equal(g.s.won, false);
   assert.ok(g.carriesDawnstone(), 'the stone is in your hands');
@@ -130,18 +130,19 @@ test('a pack can add an ending; END HERE stays first, ok() gates it, and one tha
     api.addEnding({ id: 'never', name: 'Never', desc: 'Not offered.', ok: () => false, take: () => {} });
   } };
   const r = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, [...mods, mod]);
-  assert.deepEqual(r.endings.map((e) => e.id), ['end', 'stay', 'never']);
+  assert.deepEqual(r.endings.map((e) => e.id), ['end', 'road', 'stay', 'never']);
   const g = stoneRoom('mod', r);
   g.move(1, 0);
-  assert.deepEqual(g.s.pendingChoice.options.map((o) => o.id), ['end', 'stay']);
-  assert.ok(g.choose(1));
+  assert.deepEqual(g.s.pendingChoice.options.map((o) => o.id), ['end', 'road', 'stay']);
+  assert.ok(g.choose(2));
   assert.equal(took, 1);
   assert.ok(g.s.won && g.s.over, 'it did not set s.dawn.road, so the run ends');
 });
 
-test('the base list is END HERE alone, and lifting the stone does not bring in the Dawn Road\'s What\'s new line', () => {
+test('the base list is END HERE alone; the Dawn Road comes from its pack, and brings in its What\'s new line', () => {
   assert.deepEqual(ENDINGS.map((e) => e.id), ['end']);
-  assert.equal(hasDawnRoad(), false);
+  assert.deepEqual(reg.endings.map((e) => e.id), ['end', 'road']);
+  assert.equal(hasDawnRoad(), true);
 });
 
 test('sim: the bot takes END HERE and the run ends as a win', () => {

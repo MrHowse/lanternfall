@@ -747,6 +747,17 @@ export class Renderer {
         this.burst(e.x, e.y, '#fff1a8', 60, now, 3);
         this.burst(e.x, e.y, '#ffb860', 40, now + 300, 2.4);
         break;
+      // The Dawn Road (src/dawnroad.js).
+      case 'dawnHome':
+        // Emberwell's first morning: a long gold swell over the square.
+        this.screens.push({ colour: '255,226,150', peak: 0.7, t0: now, dur: 4200, mode: 'swell' });
+        for (let k = 0; k < 5; k++) ring(e.x, e.y, '#ffe08a', 40, 2800, now + k * 320, 6);
+        this.burst(e.x, e.y, '#ffe08a', 70, now, 3);
+        break;
+      case 'roadStart': for (let k = 0; k < 2; k++) ring(e.x, e.y, '#ffe08a', 12, 1400, now + k * 300, 3); break;
+      case 'hollow': this.burst(e.x, e.y, '#ff8aa0', 18, now, 1.2); ring(e.x, e.y, '#ff5a7a', 2, 600); break;
+      case 'refuge': ring(e.x, e.y, '#ffd27a', 7, 1200); break;
+      case 'refuse': this.burst(e.x, e.y, '#8f8a80', 8, now, 0.7); break;
     }
   }
 

@@ -222,6 +222,21 @@ export const SOUNDS = {
   relic: { type: 'chord', wave: 'sine', freqs: [784, 988, 1175, 1568], step: 0.07, dur: 0.3, gain: 0.08, rev: 0.2 },
   // The Dawnstone lifted and the level flooded with light: a slow rising chord.
   dawn: { type: 'chord', wave: 'sine', freqs: [262, 330, 392, 523], step: 0.25, dur: 2.2, gain: 0.08, rev: 0.2 },
+
+  // The Dawn Road (src/dawnroad.js). Setting out: a low horn under the stone's chord.
+  roadStart: { type: 'tone', wave: 'triangle', freq: 131, to: 196, dur: 1.4, attack: 0.3, gain: 0.06, lp: 1400, rev: 0.4,
+    also: [{ type: 'chord', wave: 'sine', freqs: [392, 523, 659], step: 0.18, dur: 1.2, gain: 0.04, delay: 0.3, rev: 0.4 }] },
+  // A hollow climbing out of the stairs behind you: a dragging scrape and a breath drawn in.
+  hollow: { type: 'noise', color: 'brown', filter: 'bandpass', freq: 380, to: 160, q: 1.5, dur: 0.7, attack: 0.25, gain: 0.07, rev: 0.35,
+    also: [{ type: 'tone', wave: 'sawtooth', freq: 87, to: 65, dur: 0.6, gain: 0.03, lp: 700, delay: 0.1, rev: 0.3 }] },
+  // Hollows balking at a relit lamp's ring: the lamp hums and they hiss back.
+  refuge: { type: 'tone', wave: 'sine', freq: 523, to: 523, dur: 1, attack: 0.15, gain: 0.04, wobble: 4, depth: 0.01, rev: 0.4,
+    also: [{ type: 'noise', color: 'pink', filter: 'highpass', freq: 2600, to: 1200, dur: 0.45, gain: 0.02, delay: 0.15 }] },
+  // Something will not carry the stone (the lamp line, a scroll of recall): a dull thud.
+  refuse: { type: 'tone', wave: 'triangle', freq: 156, to: 110, dur: 0.3, gain: 0.05, lp: 900, rev: 0.2 },
+  // Emberwell sees the dawn: a long rising chord in two voices, then a bell.
+  dawnHome: { type: 'chord', wave: 'triangle', freqs: [262, 330, 392, 523, 659, 784], step: 0.3, dur: 2.4, gain: 0.07, rev: 0.5,
+    also: [{ type: 'tone', wave: 'sine', freq: 1046, to: 1040, dur: 2, gain: 0.03, delay: 1.6, rev: 0.5 }] },
 };
 
 // game.fx entry type -> sound key. A few types pick a variant in src/audio.js
@@ -263,6 +278,10 @@ export const FX_SOUNDS = {
   // The Inkdark (src/inkdark.js; 'ink' above is the well leaking and the ink growing in sight):
   // ink drawing back from your lantern, and ink burnt away by fire or lasting light.
   inkBack: 'inkBack', inkBurn: 'inkBurn',
+  // The Dawn Road (src/dawnroad.js): setting out, a hollow climbing out of the
+  // stairs, hollows held off by a relit lamp, the line or a scroll refusing the
+  // stone, and Emberwell's first morning.
+  roadStart: 'roadStart', hollow: 'hollow', refuge: 'refuge', refuse: 'refuse', dawnHome: 'dawnHome',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes
@@ -272,7 +291,7 @@ export const SILENT_FX = [];
 
 // Effects heard wherever they happen, unpanned: announcements, not noises in
 // a place (a unique arriving far off, a boss's turn, the dawn).
-export const EVERYWHERE_FX = ['unique', 'phase', 'toll', 'relic', 'dawn', 'lore'];
+export const EVERYWHERE_FX = ['unique', 'phase', 'toll', 'relic', 'dawn', 'lore', 'roadStart', 'dawnHome'];
 
 // game event -> sound key. Only events with no sounding fx of their own are
 // listed, so nothing plays twice (setting the lantern down pushes a kindle fx
