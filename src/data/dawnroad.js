@@ -23,8 +23,11 @@
 //   - No shortcuts: the lamp line will not carry the stone, a scroll of recall
 //     cannot lift it (the scroll is spent), and the floor will not let it fall
 //     (umbral ground, Saint Ivo's Steps and collapsing floors all hold).
+//     A teleport still works, but only lands on ordinary ground: never in an
+//     umbral room, whose lit arch would never open for the unshuttered stone.
 // Tuned (group 7) so that about 1 in 3 who take the road reach town: the --dawn
-// bot, replayed from 49 saved lifts, got home 18 of 49 (37%) with these.
+// bot got home 43 of 94 (46%) over 1000 runs with hp 30; with hp 31, replayed from
+// 151 saved lifts, 48 of 151 (32%). See roadmap.md, group 7 balance guard.
 export const DAWN = {
   light: 9, // radius of the stone's light, in tiles
   notice: 22, // how far off anything awake picks you out (Blaze's range)
@@ -42,7 +45,7 @@ export const DAWN = {
 // placed by a level (freq 0); only the road brings them (src/dawnroad.js).
 export const HOLLOW = {
   id: 'hollow', name: 'hollow', glyph: 'Y', colour: '#ff8aa0', aura: '#ff5a7a',
-  hp: 30, atk: '2d7', acc: 78, dodge: 15, armour: 1, speed: 120, xp: 6,
+  hp: 31, atk: '2d7', acc: 78, dodge: 15, armour: 1, speed: 120, xp: 6,
   depth: [99, 99], freq: 0, sleep: 0, umbral: true, noLoot: true, hollow: true,
   traits: ['follows the Dawnstone', 'will not enter a lit lamp\'s ring'],
   desc: 'A shape the Warden\'s dark left behind, the colour of the hall. It wants the stone back. It climbs the stairs after you, every depth, and it will not step into the ring of a relit city lamp.',

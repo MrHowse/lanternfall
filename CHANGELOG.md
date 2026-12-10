@@ -15,10 +15,11 @@ What changed, newest first, written for players. Each entry ends with a short
   arrive, and hollows, things of the Warden's dark, climb the stairs after you,
   more of them the higher you get. Only a relit city lamp's ring keeps the
   hollows off. Nothing carries the stone for you: the lamp line, a scroll of
-  recall and a collapsing floor all refuse. The end screen, the title's record
-  table and the Chronicle mark a dawn win; the Chronicle counts them, and the
-  Warden remembers the stone carried home (a little more health) alongside the
-  winner's calling. A hint, a Help line, a What's new line, two Lore of Ruin
+  recall and a collapsing floor all refuse. A scroll of teleport still works, but
+  it never drops you inside a sealed umbral room the stone's light would keep
+  shut. The end screen, the title's record table and the Chronicle mark a dawn
+  win; the Chronicle counts them, and the Warden remembers the stone carried
+  home (a little more health) alongside the winner's calling. A hint, a Help line, a What's new line, two Lore of Ruin
   entries (The Dawn Road, Refuge) and five new sounds teach it.
   *For modders:* see "The Dawn Road home" in MODDING.md: `game.takeDawnRoad()`,
   `game.onDawnRoad()`, the `hollow` monster, the `DAWN` numbers in
