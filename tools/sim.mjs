@@ -1144,6 +1144,14 @@ export class Bot {
       if (path && path.length && g.stepAlong(path)) return true;
       if (cheb(w.x, w.y, p.x, p.y) <= 1) return g.move(w.x - p.x, w.y - p.y);
     }
+    // The stone lies where the bot has no seen path to (dropped on an unseen
+    // tile): explore towards it instead of waiting for ever (group 7 guard).
+    if (stone && !w) {
+      const fr = this.frontierPath();
+      if (fr && g.stepAlong(fr)) return true;
+      const r = g.exploreStep();
+      if (r === null) return true;
+    }
     this.lastReason = 'boss-level';
     return g.wait();
   }

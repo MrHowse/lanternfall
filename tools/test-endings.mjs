@@ -179,5 +179,29 @@ test('sim: on the Warden\'s hall, the bot walks to the stone, lifts it and ends 
   assert.ok(g.s.won && g.s.over, `the run ended in a win (turn ${g.s.turn})`);
 });
 
+test('sim: the stone dropped where the bot has seen nothing, it explores to it instead of waiting', () => {
+  const g = new Game(reg).newRun('bot-hall-dark');
+  g.enterLevel(MAX_DEPTH);
+  const p = g.player;
+  p.hp = p.maxHp = 400;
+  const w = g.s.monsters.find((m) => g.mdef(m).carries === 'dawnstone');
+  g.damage(w, w.hp + 999, 'melee', p);
+  g.s.monsters = [];
+  g.level.seen.fill(0); // nothing of the hall seen: no path to the stone at first
+  const pi = idx(g.level, p.x, p.y);
+  g.level.seen[pi] = 1;
+  g.s.wanderers = 1e9;
+  assert.ok(g.s.items.some((it) => it.type === 'dawnstone'));
+  const bot = new Bot(g);
+  let lifted = false;
+  for (let k = 0; k < 3000 && !g.s.over; k++) {
+    bot.step();
+    if (g.s.pendingChoice?.kind === 'dawnstone') lifted = true;
+    p.hp = p.maxHp;
+  }
+  assert.ok(lifted, `the choice was offered (turn ${g.s.turn}, last: ${bot.lastReason})`);
+  assert.ok(g.s.won && g.s.over);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;
