@@ -686,21 +686,22 @@ export class Bot {
     const abs = this.knownInv('s_absolve');
     if (abs && g.wornItems().some((it) => it.cursed && !it.veiled)) { this.log('absolve'); this.notes.absolved = (this.notes.absolved || 0) + 1; return g.useItem(abs.id); }
     const stuck = (it) => !!it && g.isStuck(it);
+    const shun = (it) => it.cursed && !it.veiled; // a curse we know of (named): never put it on
     for (const [kind, score] of [['weapon', wScore], ['armour', aScore]]) {
       const cur = g.equipped(kind);
       if (stuck(cur)) continue;
       let best = cur, bs = cur ? score(cur) : -1;
-      for (const it of inv) if (g.idef(it).kind === kind && score(it) > bs + 0.01) { best = it; bs = score(it); }
+      for (const it of inv) if (g.idef(it).kind === kind && !shun(it) && score(it) > bs + 0.01) { best = it; bs = score(it); }
       if (best && best !== cur) { this.log('equip', best.type); return g.toggleEquip(best.id); }
     }
     const charm = g.equipped('charm');
     const crank = (it) => { const r = CHARM_PRIORITY.indexOf(it.type); return r < 0 ? 40 : r; };
-    if (!stuck(charm)) for (const it of inv) if (g.idef(it).kind === 'charm' && (!charm || crank(it) < crank(charm))) return g.toggleEquip(it.id);
+    if (!stuck(charm)) for (const it of inv) if (g.idef(it).kind === 'charm' && !shun(it) && (!charm || crank(it) < crank(charm))) return g.toggleEquip(it.id);
     // Rings: one on each hand, the two best (CHARM_PRIORITY ranks them too). A
     // free hand takes any ring not already worn (two of a kind do not add up);
     // else a better ring replaces the worse one worn.
     for (const it of inv) {
-      if (g.idef(it).kind !== 'ring' || g.isEquipped(it)) continue;
+      if (g.idef(it).kind !== 'ring' || g.isEquipped(it) || shun(it)) continue;
       if (g.wornOf('ring').some((w) => w.type === it.type)) continue; // a second of a kind adds nothing
       const free = ['ring1', 'ring2'].find((k) => !p.equip[k]);
       if (free) { this.log('ring', it.type); return g.toggleEquip(it.id, free); }

@@ -294,6 +294,11 @@ test('the bot: reads absolution or pays Sister Ama, and never gets stuck swappin
   bot.trade('chapel');
   assert.equal(ring.cursed, undefined);
   assert.equal(p.gold, 500 - CURSE.serviceCost);
+  // A curse it knows of (named, not worn) it never puts on.
+  enterShop(g, 'chapel'); g.wait(); // out of the shop
+  const named = give(g, 'ring_might', { cursed: true });
+  for (let i = 0; i < 6; i++) bot.housekeeping();
+  assert.ok(!g.isEquipped(named), 'a known-cursed ring stays in the pack');
   // The bot judges untried gear by its kind alone.
   const hidden = g.makeItem('mace', { ench: 5, veiled: true });
   assert.equal(bot.wScore(hidden), bot.wScore(g.makeItem('mace')));
