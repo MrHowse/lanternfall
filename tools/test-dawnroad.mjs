@@ -175,6 +175,26 @@ test('no shortcuts: the lamp line, a scroll of recall and a collapsing floor all
   assert.ok(logHas(g, /the stone holds you up/));
 });
 
+test('a teleport on the road never lands in an umbral room: the stone cannot be shuttered, so it would seal you in', () => {
+  const g = takeRoad(lifted(3, 'road-tele', { clear: true, hp: 999 }));
+  const lv = g.level, p = g.player;
+  // Mark the top half of the level as one umbral room (a stand-in for night caches and ledges).
+  const room = { umbral: true, x: 0, y: 0, w: lv.w, h: lv.h >> 1 };
+  lv.specials = [...(lv.specials || []), room];
+  const inRoom = () => p.x < room.w && p.y < room.h;
+  let inside = 0;
+  for (let k = 0; k < 60; k++) { g.teleportPlayer(); if (inRoom()) inside++; }
+  assert.equal(inside, 0, 'never inside on the road');
+  assert.ok(g.fx.some((e) => e.t === 'blink'), 'the blink is still seen and heard');
+  // Off the road the same teleport can land there (the rule is the road's alone).
+  const h = new Game(reg).newRun('road-tele-off', 'wanderer');
+  h.enterLevel(3, { arrive: 'down' });
+  h.level.specials = [...(h.level.specials || []), { ...room }];
+  let off = 0;
+  for (let k = 0; k < 60; k++) { h.teleportPlayer(); if (h.player.x < room.w && h.player.y < room.h) off++; }
+  assert.ok(off > 0, 'an ordinary teleport can land in the marked half');
+});
+
 test('Emberwell: a dawn win, worth double, and the Chronicle counts it and the Warden learns it', () => {
   const g = takeRoad(lifted(2, 'road-home', { clear: true, hp: 999 }));
   const base = (() => { const s = g.summary(); return s.score; })();

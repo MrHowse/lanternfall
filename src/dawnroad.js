@@ -11,7 +11,7 @@
 //   s.dawn.rise     { depth, x, y, turn, hp: [hp, ...] } hollows still to climb out on this depth
 //   s.dawn.fell     { by, depth } when you fell on the road (an ordinary win)
 //   s.ending        'dawn' when you reached Emberwell; 'road' when you fell on the way
-import { idx } from './mapgen.js';
+import { idx, randomFloor } from './mapgen.js';
 import { T } from './tiles.js';
 import { dist } from './fov.js';
 import { DAWN, ROAD_TEXT, DAWN_MEMORY } from './data/dawnroad.js';
@@ -169,6 +169,7 @@ export const dawnRoadMethods = {
 //   offerLineHome, startRide, rideHome   the lamp line will not carry the stone
 //   startRecall, tickRecall              nor will a scroll of recall
 //   springTrap      a collapsing floor holds
+//   teleportPlayer  never lands you in an umbral room (a night cache, a ledge): the stone's light would seal you in
 //   canStep         no hollow steps into a lit lamp's ring
 //   summary         s.ending and the road for the records; a dawn win scores DAWN.scoreMult times
 export function installDawnRoad(proto) {
@@ -245,6 +246,16 @@ export function installDawnRoad(proto) {
       return;
     }
     return springTrap.call(this, tr);
+  };
+  // A teleport on the road (a scroll, a reflected curse) only lands on ordinary
+  // ground (umbralSolid): the stone cannot be shuttered, so a lit umbral arch
+  // would never open and a sealed night cache or ledge would hold you for good.
+  const teleportPlayer = proto.teleportPlayer;
+  proto.teleportPlayer = function teleportPlayerOnRoad() {
+    if (!this.onDawnRoad() || !this.umbralSolid) return teleportPlayer.call(this);
+    const p = this.player;
+    const at = randomFloor(this.level, this.rng, (x, y) => this.walkableAt(x, y) && this.umbralSolid(x, y) && !this.monsterAt(x, y) && dist(x, y, p.x, p.y) > 10);
+    if (at) { this.fx.push({ t: 'blink', from: [p.x, p.y], to: [at.x, at.y] }); p.x = at.x; p.y = at.y; }
   };
   const canStep = proto.canStep;
   proto.canStep = function canStepOnRoad(m, x, y) {
