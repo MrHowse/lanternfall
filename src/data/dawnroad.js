@@ -23,16 +23,18 @@
 //   - No shortcuts: the lamp line will not carry the stone, a scroll of recall
 //     cannot lift it (the scroll is spent), and the floor will not let it fall
 //     (umbral ground, Saint Ivo's Steps and collapsing floors all hold).
+// Tuned (group 7) so that about 1 in 3 who take the road reach town: the --dawn
+// bot, replayed from 49 saved lifts, got home 18 of 49 (37%) with these.
 export const DAWN = {
   light: 9, // radius of the stone's light, in tiles
   notice: 22, // how far off anything awake picks you out (Blaze's range)
   scoreMult: 2, // a dawn win's score: this times the ordinary score
   hollowsFirst: 1, // hollows that come after you when you set out from where the stone lay
   hollowsPerDepth: 1, // new hollows that come up after you on each depth
-  hollowsEvery: 4, // ...and one more for every this many depths already climbed (0: never more)
+  hollowsEvery: 2, // ...and one more for every this many depths already climbed (0: never more)
   track: 1, // 1: whatever hunts you on the road never loses you (its target is where you are, every turn)
-  hollowMax: 5, // the most following you at once
-  hollowDelay: 6, // turns after you arrive before the first one climbs out
+  hollowMax: 8, // the most following you at once
+  hollowDelay: 4, // turns after you arrive before the first one climbs out
   wardenHp: 20, // health a Warden that remembers the stone carried home gains
 };
 
@@ -40,7 +42,7 @@ export const DAWN = {
 // placed by a level (freq 0); only the road brings them (src/dawnroad.js).
 export const HOLLOW = {
   id: 'hollow', name: 'hollow', glyph: 'Y', colour: '#ff8aa0', aura: '#ff5a7a',
-  hp: 20, atk: '2d4', acc: 72, dodge: 15, armour: 1, speed: 100, xp: 6,
+  hp: 30, atk: '2d7', acc: 78, dodge: 15, armour: 1, speed: 120, xp: 6,
   depth: [99, 99], freq: 0, sleep: 0, umbral: true, noLoot: true, hollow: true,
   traits: ['follows the Dawnstone', 'will not enter a lit lamp\'s ring'],
   desc: 'A shape the Warden\'s dark left behind, the colour of the hall. It wants the stone back. It climbs the stairs after you, every depth, and it will not step into the ring of a relit city lamp.',
