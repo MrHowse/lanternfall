@@ -55,7 +55,8 @@ export const bestiaryMethods = {
       this.msg(`${this.name(m, true)} snatches ${n} gold from your purse and makes off with it!`, 'bad');
       this.interrupt = 'hurt';
     }
-    if (d.snuff && p.lanternOn && p.oil > 0 && !this.ask?.('snuffFails', false, m)) {
+    if (d.snuff && this.onDawnRoad?.()) this.roadSnuff?.(m); // the Dawnstone cannot be put out (src/dawnroad.js)
+    else if (d.snuff && p.lanternOn && p.oil > 0 && !this.ask?.('snuffFails', false, m)) {
       p.oil = Math.max(0, p.oil - d.snuff);
       p.lanternOn = false;
       p.restDim = false;

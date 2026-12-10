@@ -61,7 +61,10 @@ test('the world holds still while the choice is open: no monster turns, no comma
   const p = g.player;
   const rat = g.spawn('rat', p.x + 3, p.y, { asleep: false });
   rat.hunting = true;
+  const turn0 = g.s.turn, at0 = [rat.x, rat.y];
   g.move(1, 0);
+  assert.equal(g.s.turn, turn0, 'the lifting step runs no monster turns');
+  assert.deepEqual([rat.x, rat.y], at0, 'the rat did not move on the lifting step');
   const turn = g.s.turn, at = [rat.x, rat.y], hp = p.hp;
   assert.equal(g.move(1, 0), false, 'moving is refused');
   assert.equal(g.wait(), false, 'waiting is refused');

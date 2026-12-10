@@ -81,7 +81,10 @@ export function lampsHtml(g) {
   } else {
     const l = lv.lamp;
     const near = l && Math.max(Math.abs(l.x - p.x), Math.abs(l.y - p.y)) === 1;
-    if (near && l.lit) {
+    if (near && l.lit && g.onDawnRoad?.()) {
+      // The Dawn Road (src/dawnroad.js): no ride home, but a refuge.
+      lines.push('<b>A burning city lamp: a refuge.</b> The lamp line will not carry the stone, but no hollow will step into this ring. Rest here (<kbd>r</kbd>) while they wait at its edge.');
+    } else if (near && l.lit) {
       lines.push(`<b>A burning city lamp.</b> Hold its post for ${RIDE_TURNS} turns and it carries you home to Emberwell, free. Not with anything hunting you.`);
       button = '<button data-lact="pickup" title="Ride the line home (g)">Ride home</button><span><kbd>g</kbd></span>';
     } else if (near) {

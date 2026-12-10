@@ -383,6 +383,17 @@ a close pack of shy or shadow things when it has over 400 oil), `--no-lens`
 Inkdark). Keep `--no-ink` within a point of the default: the Inkdark is meant
 to cost about what the slower wanderers give back.
 
+`--dawn` (group 7): the bot takes THE DAWN ROAD whenever it lifts the
+Dawnstone (the default bot takes END HERE) and climbs home: it walks to each
+depth's stairs up, exploring first if it never saw them, and rests on the
+stairs when hurt and nothing is in sight. It does not use lamp refuges. The
+report adds a Dawn Road line: how many took the road, reached Emberwell
+(with a 95% interval) and fell, and the depths they fell on. The aim is about
+1 in 3 home; the levers are `DAWN` and `HOLLOW` in `src/data/dawnroad.js`, both
+on `--tune` (`node tools/sim.mjs 1000 --calling all --dawn --no-ab --jobs 4 --tune HOLLOW.hp=32`).
+The headline win rate is the same with or without it: lifting the stone is
+the win.
+
 **The long-game budget.** `--chronicle empty|veteran|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty
 nights in: every Lore of Ruin entry you can find today (not the ones still to

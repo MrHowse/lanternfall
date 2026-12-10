@@ -42,11 +42,11 @@ export function gaugeHtml(g) {
     const b = swim ? DIAL[n].burn * (1 - st.oilSave) : g.burnAt(n, st.oilSave);
     return b > 0 ? p.oil / b : Infinity;
   };
-  const title = `How long your ${Math.ceil(p.oil)} oil lasts: ${[1, 2, 3].map((n) => `${DIAL[n].name} ~${fmtTurns(est(n))} turns`).join(', ')}. Shuttered burns nothing.`;
+  const title = st.stone ? `The Dawnstone lights you: no oil burns and the dial does nothing. Flash and Lance still spend your ${Math.ceil(p.oil)} oil.` : `How long your ${Math.ceil(p.oil)} oil lasts: ${[1, 2, 3].map((n) => `${DIAL[n].name} ~${fmtTurns(est(n))} turns`).join(', ')}. Shuttered burns nothing.`;
   const notches = DIAL.map((d, n) => {
     const cur = n === dial, lit = cur && !dry && n > 0;
     const cls = ['lg-n', cur ? 'cur' : '', lit ? 'lit' : '', n === 3 ? 'blaze' : ''].filter(Boolean).join(' ');
-    const can = !set && !p.noLantern;
+    const can = !set && !p.noLantern && !st.stone; // the stone has no dial
     return `<button class="${cls}" data-dial="${n}" ${can ? '' : 'disabled'} title="${esc(`${d.name}: ${FEEL[n]}${n ? ` About ${fmtTurns(est(n))} turns of oil.` : ''}`)}" aria-label="Set the lantern to ${d.name}${cur ? ' (current)' : ''}" aria-pressed="${cur}">${notchSvg(n)}</button>`;
   }).join('');
   let name, line;
@@ -72,10 +72,10 @@ export function gaugeHtml(g) {
   const pct = Math.max(0, Math.min(100, (p.oil / p.maxOil) * 100)).toFixed(1);
   return `<div class="lantern-gauge${set ? ' set' : ''}${dry ? ' dry' : ''}" title="${esc(title)}">
     <div class="lg-top"><div class="lg-notches" role="group" aria-label="Lantern dial">${notches}</div>
-      <div class="lg-name"><b>${esc(name)}</b><small>${esc(FEEL[dial] && !set && !p.noLantern ? FEEL[dial] : '')}</small></div></div>
+      <div class="lg-name"><b>${esc(name)}</b><small>${esc(FEEL[dial] && !set && !p.noLantern && !st.stone ? FEEL[dial] : '')}</small></div></div>
     <div class="bar oil"><i style="width:${pct}%"></i><b><span>Oil</span><span>${Math.ceil(p.oil)} / ${p.maxOil}</span></b></div>
     <div class="lg-line">${line}</div>
-    <div class="lg-facts">${facts}<span class="lg-keys"><kbd>[</kbd><kbd>]</kbd> <kbd>f</kbd> ${setButton(g, here, town, dry)}</span></div>
+    <div class="lg-facts">${facts}${st.stone ? '' : `<span class="lg-keys"><kbd>[</kbd><kbd>]</kbd> <kbd>f</kbd> ${setButton(g, here, town, dry)}</span>`}</div>
   </div>`;
 }
 

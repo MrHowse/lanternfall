@@ -15,6 +15,7 @@
 //               and wardenBaseHp, wardenPerLamp and wardenMinHp through 'wardenHp'.
 //
 // Flash and Lance (group 6) are in: FLASH and LANCE; the Inkdark (group 6): INK.
+// The Dawn Road (group 7): DAWN and HOLLOW.
 // Surfaces (group 4) are in: FIRE, SURFACES, SPILL, FLASK, TINDER and CONDUCT
 // (and GREASE, group 5);
 // the weapon arts add SHOVE and HOOK; ice adds ICE; the Wickworks adds WORKS;
@@ -37,6 +38,7 @@ import * as arts from './arts.js';
 import * as ice from './ice.js';
 import * as lanternarts from './lanternarts.js';
 import * as inkdark from './inkdark.js';
+import * as dawnroad from './dawnroad.js';
 import { WATER } from '../waterways.js';
 import { CELLARS } from '../gen/cellarways.js';
 import { BELLWATER } from '../gen/bellwater.js';
@@ -114,6 +116,15 @@ export const TUNING = {
   INK: inkdark.INK,
   // Lance (key a): oil, range, lightTurns (how long its line stays lit), mark (turns marked).
   LANCE: lanternarts.LANCE,
+  // src/data/dawnroad.js: the Dawn Road home (group 7): the stone's light and
+  // notice, the score multiplier, how many hollows follow and when (hollowsFirst,
+  // hollowsPerDepth, hollowsEvery, hollowMax, hollowDelay, riseReach), track.
+  // Try: node tools/sim.mjs 400 --dawn --tune DAWN.hollowMax=6
+  DAWN: dawnroad.DAWN,
+  // src/data/dawnroad.js: the hollow (hp, atk, acc, dodge, armour, speed). The
+  // pack copies it into the registry when the registry is built, which the sim
+  // does after --tune. Try: node tools/sim.mjs 400 --dawn --tune HOLLOW.hp=32
+  HOLLOW: dawnroad.HOLLOW,
 };
 
 // name: [value, where it lives, what it does]

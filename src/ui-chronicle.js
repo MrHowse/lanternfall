@@ -321,7 +321,7 @@ export function installChronicleUi(UI) {
     else recs.sort((a, b) => (b.night || 0) - (a.night || 0));
     const kin = (r) => [reg.ancestry?.[r.ancestry]?.name, reg.calling?.[r.calling || r.kit]?.name].filter(Boolean).join(' ');
     // group 7: a dawn win (the stone carried to Emberwell), and a win that fell on the road home.
-    const cause = (r) => (r.dawn ? 'Carried the Dawnstone home at dawn' : r.ending === 'road' ? `Lifted the Dawnstone, fell on the road home${r.road?.fell?.depth ? ` at depth ${r.road.fell.depth}` : ''}` : r.won ? 'Brought the Dawnstone home' : r.deathBy ? `Taken by ${['poison', 'flames'].includes(r.deathBy) ? r.deathBy : aName(r.deathBy)}` : 'Lost in the dark');
+    const cause = (r) => (r.dawn ? 'Carried the Dawnstone home at dawn' : r.ending === 'road' ? `Lifted the Dawnstone, fell on the road home${r.road?.fell?.depth ? ` at depth ${r.road.fell.depth}` : ''}` : r.won ? 'Lifted the Dawnstone' : r.deathBy ? `Taken by ${['poison', 'flames'].includes(r.deathBy) ? r.deathBy : aName(r.deathBy)}` : 'Lost in the dark');
     const rows = recs.map((r) => `<tr class="${r.dawn ? 'won dawn' : r.won ? 'won' : ''}"><td>${esc(r.name || 'Someone')}<small>${esc(kin(r))}</small></td><td class="n">${r.night ?? ''}</td>
       <td>${esc(r.deepestName || `Depth ${r.deepest ?? r.depth ?? '?'}`)}<small>depth ${r.deepest ?? '?'} · level ${r.level ?? '?'}</small></td><td>${esc(cause(r))}</td><td class="n">${r.score ?? 0}</td></tr>`).join('');
     const b = (id, name) => `<button data-sort="${id}" aria-pressed="${sort === id}">${name}</button>`;

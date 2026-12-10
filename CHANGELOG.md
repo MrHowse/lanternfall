@@ -14,7 +14,9 @@ What changed, newest first, written for players. Each entry ends with a short
   shuttered (it burns no oil), every depth wakes and hunts you the moment you
   arrive, and hollows, things of the Warden's dark, climb the stairs after you,
   more of them the higher you get. Only a relit city lamp's ring keeps the
-  hollows off. Nothing carries the stone for you: the lamp line, a scroll of
+  hollows off: they will not step into it or climb out inside it, and you can
+  rest there (r) while they wait at the edge. Water does not hide the stone and
+  a hushwraith cannot snuff it; Flash and Lance still spend your lantern's oil. Nothing carries the stone for you: the lamp line, a scroll of
   recall and a collapsing floor all refuse. A scroll of teleport still works, but
   it never drops you inside a sealed umbral room the stone's light would keep
   shut. The end screen, the title's record table and the Chronicle mark a dawn
@@ -24,14 +26,14 @@ What changed, newest first, written for players. Each entry ends with a short
   *For modders:* see "The Dawn Road home" in MODDING.md: `game.takeDawnRoad()`,
   `game.onDawnRoad()`, the `hollow` monster, the `DAWN` numbers in
   `src/data/dawnroad.js`, the `dawnRoad` and `dawnWin` events, `summary().ending`,
-  `.dawn` and `.road`, and `chron.totals.dawnWins`. The bot takes the road with
-  `node tools/sim.mjs --dawn`.
+  `.dawn` and `.road` (`road.depths` counts each depth once, the first time you
+  climb to it), and `chron.totals.dawnWins`. The bot takes the road with
+  `node tools/sim.mjs --dawn`; `DAWN` and `HOLLOW` are on `--tune`.
 - **Lifting the Dawnstone asks how the night ends.** Stepping onto the stone
   still lifts it and floods the Warden's hall with light, but the run no
-  longer ends on the spot: time stands still and a choice opens. For now its
-  one option is END HERE, the same win and score as before (Esc takes it too);
-  the Dawn Road home is the next option to arrive. A save made with the choice
-  open loads with it open.
+  longer ends on the spot: time stands still and a choice opens. END HERE gives
+  the same win and score as before (Esc takes it too); THE DAWN ROAD (above) is
+  the second option. A save made with the choice open loads with it open.
   *For modders:* `api.addEnding({ id, name, desc, ok?, take })` adds an
   option; `game.winDescent(id)` ends the run as a win and records
   `game.s.ending`; the new `liftDawnstone` event fires as the stone is lifted,

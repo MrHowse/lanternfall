@@ -28,6 +28,7 @@ export const WATER = {
 const MSG = {
   enter: 'You slide into the canal. You hold the lantern up, shuttered, out of the wet.',
   enterDark: 'You slide into the canal. The cold takes your breath.',
+  enterStone: 'You slide into the canal with the Dawnstone held high. The water does not touch its light.', // on the Dawn Road (src/dawnroad.js)
   out: 'You haul yourself out of the canal and open the shutter again.',
   outDark: 'You haul yourself out of the canal, streaming.',
   noOpen: 'Not in the water. You keep the shutter closed and the lantern held high.',
@@ -70,8 +71,9 @@ export const waterwaysMethods = {
     return who === this.player && this.inCanal(x, y) ? cost * WATER.stepCost : cost;
   },
   // 'lightSources': no light from a lantern held up, shuttered, in the water.
+  // The Dawnstone on the road home is not shuttered: its light goes on.
   waterLight(list) {
-    if (!this.player || !this.inCanal()) return list;
+    if (!this.player || !this.inCanal() || this.onDawnRoad?.()) return list;
     return list.filter((q) => q.kind !== 'lantern');
   },
   // 'oilBurn': a shuttered lantern burns nothing (in case something reopened it).
@@ -93,10 +95,11 @@ export const waterwaysMethods = {
   },
   enterWater() {
     const p = this.player;
-    const lit = this.carried() && p.dial > 0 && p.oil > 0;
+    const stone = !!this.onDawnRoad?.();
+    const lit = !stone && this.carried() && p.dial > 0 && p.oil > 0;
     p.swim = { dial: lit ? p.dial : 0 };
     if (lit) { this.setDialRaw(0); }
-    this.msg(lit ? MSG.enter : MSG.enterDark, 'info');
+    this.msg(stone ? MSG.enterStone : lit ? MSG.enter : MSG.enterDark, 'info');
     if (p.status.burning) { delete p.status.burning; this.msg(MSG.quench, 'good'); }
     this.fx.push({ t: 'ripple', water: true, x: p.x, y: p.y, cells: ring(p.x, p.y) });
     this.noise(p.x, p.y, WATER.splash, 'water');

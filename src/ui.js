@@ -1366,7 +1366,7 @@ export class UI {
     const turns = `${s.turn} turn${s.turn === 1 ? '' : 's'}`;
     const line = (kin ? `${esc(who)}, ${esc(withArticle(kin))}. ` : '') + (s.dawn
       ? `${s.name ? esc(s.name) + ' carried' : 'You carried'} the Dawnstone up every depth to Emberwell after ${turns}, and the city saw its first morning in an age. A dawn win: the score counts double.`
-      : fell ? `${s.name ? esc(s.name) + ' lifted' : 'You lifted'} the Dawnstone and won the night, then fell on the road home in ${esc(g.depthName(fell.depth, true))}${fell.by ? ` to ${esc(withArticle(fell.by))}` : ''}, after ${turns}. The win stands.`
+      : fell ? `${s.name ? esc(s.name) + ' lifted' : 'You lifted'} the Dawnstone and won the night, then fell on the road home in ${esc(g.depthName(fell.depth, true))}${fell.by ? ` to ${esc(['poison', 'flames'].includes(fell.by) ? fell.by : withArticle(fell.by))}` : ''}, after ${turns}. The win stands.`
       : s.won
       ? `${s.name ? esc(s.name) + ' carried' : 'You carried'} the light out of the dark after ${turns}.`
       : `Killed by ${esc(s.deathBy && !['poison', 'flames'].includes(s.deathBy) ? withArticle(s.deathBy) : s.deathBy || 'the dark')} after ${s.turn} turn${s.turn === 1 ? '' : 's'}.`);

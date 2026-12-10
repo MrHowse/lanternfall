@@ -7,7 +7,9 @@
 //
 // Run state (plain JSON, saved with the run; no per-level state):
 //   s.dawn          { carrying, depth, turn } from lifting the stone (src/game.js)
-//   s.dawn.road     { from, turn, depths: n climbed, refuge: { depth: true } } once the road is taken
+//   s.dawn.road     { from, turn, top, depths, refuge: { depth: true } } once the road is taken:
+//                   top is the shallowest depth reached, depths = from - top (depths climbed;
+//                   going back down never adds to it)
 //   s.dawn.rise     { depth, x, y, turn, hp: [hp, ...] } hollows still to climb out on this depth
 //   s.dawn.fell     { by, depth } when you fell on the road (an ordinary win)
 //   s.ending        'dawn' when you reached Emberwell; 'road' when you fell on the way
@@ -31,7 +33,7 @@ export const dawnRoadMethods = {
   takeDawnRoad() {
     const s = this.s, p = this.player;
     if (!s.dawn?.carrying || s.over) return false;
-    s.dawn.road = { from: s.depth, turn: s.turn, depths: 0, refuge: {} };
+    s.dawn.road = { from: s.depth, turn: s.turn, top: s.depth, depths: 0, refuge: {} };
     this.msg(ROAD_TEXT.start, 'story');
     this.callout?.(p.x, p.y, 'The Dawn Road', '#ffe08a', 3);
     this.fx.push({ t: 'roadStart', x: p.x, y: p.y });
@@ -85,15 +87,18 @@ export const dawnRoadMethods = {
     s.monsters = s.monsters.filter((m) => m.hp > 0);
     s.dawn.rise = null;
   },
-  // After arriving on a depth (not the town) on the road.
-  roadArrive() {
-    const s = this.s, p = this.player;
-    s.dawn.road.depths = (s.dawn.road.depths || 0) + 1;
+  // After arriving on a depth (not the town) on the road. Only a new shallowest
+  // depth counts as climbed: going back down (allowed) and up again adds nothing.
+  roadArrive(from) {
+    const s = this.s, p = this.player, road = s.dawn.road;
+    const top = Math.min(road.top ?? road.from - (road.depths || 0), s.depth);
+    road.top = top;
+    road.depths = Math.max(0, road.from - top);
     const woke = this.roadWake();
     if (woke) this.msg(ROAD_TEXT.wake(this.placeName?.(s.depth) ?? `Depth ${s.depth}`), 'warn');
     const follow = s.dawn.follow || [];
     s.dawn.follow = null;
-    if (follow.length) this.msg(ROAD_TEXT.follow(follow.length), 'warn');
+    if (follow.length) this.msg(ROAD_TEXT.follow(follow.length, !(from < s.depth)), 'warn');
     this.roadRise(p.x, p.y, follow);
   },
   // 'turn': whatever hunts you on the road never loses you (the stone's light
@@ -102,9 +107,10 @@ export const dawnRoadMethods = {
     const s = this.s, r = s.dawn?.rise, p = this.player;
     if (!this.onDawnRoad()) return;
     if (DAWN.track) for (const m of s.monsters) if (m.hunting && m.hp > 0 && !m.asleep) { m.target = { x: p.x, y: p.y }; m.lost = 0; }
+    this.roadShelter();
     this.roadRefuge();
     if (!r || r.depth !== s.depth || s.turn < r.turn || !r.hp.length) return;
-    const spot = (this.isFree(r.x, r.y, { type: 'hollow' }) ? { x: r.x, y: r.y } : null) || this.freeNear(r.x, r.y, 3, { type: 'hollow' });
+    const spot = this.roadRiseSpot(r.x, r.y);
     if (!spot) return; // the stairs are crowded: it waits
     const hp = r.hp.shift();
     if (!r.hp.length) s.dawn.rise = null;
@@ -117,9 +123,43 @@ export const dawnRoadMethods = {
     if (!seen) this.interrupt = this.interrupt || 'monster';
   },
 
+  // Where the next hollow climbs out: the stairs you came by, or a free tile
+  // near them. Never inside a lit lamp's ring: when the stairs lie in one, it
+  // climbs out at the nearest free tile outside the ring (DAWN.riseReach at most).
+  roadRiseSpot(x, y) {
+    const who = { type: 'hollow' }, out = (sx, sy) => !this.lampSheltered?.(sx, sy);
+    if (this.isFree(x, y, who) && out(x, y)) return { x, y };
+    if (out(x, y)) {
+      const n = this.freeNear(x, y, 3, who);
+      if (!n || out(n.x, n.y)) return n;
+    }
+    for (let r = 1; r <= DAWN.riseReach; r++) {
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const sx = x + dx, sy = y + dy;
+        if (this.isFree(sx, sy, who) && out(sx, sy)) return { x: sx, y: sy };
+      }
+    }
+    return null;
+  },
+
   // ---------- relit lamps are refuges ----------
   // canStep: no hollow steps into a lit lamp's ring.
   hollowBarred(m, x, y) { return !!(this.mdef(m)?.hollow && this.lampSheltered?.(x, y)); },
+  // A hollow inside a lit ring (the lamp was lit round it, or a save from before
+  // this rule) is pushed out to the nearest free tile outside the ring.
+  roadShelter() {
+    const l = this.level?.lamp;
+    if (!l?.lit) return;
+    for (const m of this.hollowsHere()) {
+      if (!this.lampSheltered(m.x, m.y)) continue;
+      const at = this.roadRiseSpot(m.x, m.y);
+      if (!at) continue;
+      this.fx.push({ t: 'refuse', x: m.x, y: m.y });
+      if (this.canSee?.(m)) this.msg(ROAD_TEXT.shrink, 'good');
+      m.x = at.x; m.y = at.y;
+    }
+  },
   // Standing in a lit ring with a hollow close by: said once a depth.
   roadRefuge() {
     const s = this.s, p = this.player, road = s.dawn.road;
@@ -131,6 +171,21 @@ export const dawnRoadMethods = {
     const l = this.level.lamp;
     this.fx.push({ t: 'refuge', x: l?.x ?? p.x, y: l?.y ?? p.y });
     this.discover?.('refuge');
+  },
+
+  // The hushwraith's cold hand ('snuff', src/bestiary.js) cannot put out the
+  // stone: no oil is lost and nothing goes dark.
+  roadSnuff(m) {
+    const p = this.player;
+    this.msg(ROAD_TEXT.snuff(this.name(m, true)), 'good');
+    this.fx.push({ t: 'refuse', x: p.x, y: p.y });
+  },
+  // Rest (r) in a refuge: hollows held off at the ring's edge do not stop it
+  // (one right beside you still does, and so does anything else in sight).
+  restHeldOff(m) {
+    const p = this.player;
+    return !!(this.onDawnRoad() && this.mdef(m)?.hollow && this.lampSheltered?.(p.x, p.y) && !this.lampSheltered(m.x, m.y)
+      && Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y)) > 1);
   },
 
   // ---------- the end of the road ----------
@@ -170,6 +225,7 @@ export const dawnRoadMethods = {
 //   startRecall, tickRecall              nor will a scroll of recall
 //   springTrap      a collapsing floor holds
 //   teleportPlayer  never lands you in an umbral room (a night cache, a ledge): the stone's light would seal you in
+//   dangers, restStep  hollows held off at a refuge's edge do not stop a rest
 //   canStep         no hollow steps into a lit lamp's ring
 //   summary         s.ending and the road for the records; a dawn win scores DAWN.scoreMult times
 export function installDawnRoad(proto) {
@@ -177,11 +233,11 @@ export function installDawnRoad(proto) {
   proto._dawnRoadInstalled = true;
   const enter = proto.enterLevel;
   proto.enterLevel = function enterLevelOnRoad(depth, opts = {}) {
-    const road = this.onDawnRoad?.();
+    const road = this.onDawnRoad?.(), from = this.s?.depth;
     const out = enter.call(this, depth, opts);
     if (road && this.onDawnRoad()) {
       if (this.s.depth === 0) this.roadHome();
-      else this.roadArrive();
+      else this.roadArrive(from);
     }
     return out;
   };
@@ -256,6 +312,18 @@ export function installDawnRoad(proto) {
     const p = this.player;
     const at = randomFloor(this.level, this.rng, (x, y) => this.walkableAt(x, y) && this.umbralSolid(x, y) && !this.monsterAt(x, y) && dist(x, y, p.x, p.y) > 10);
     if (at) { this.fx.push({ t: 'blink', from: [p.x, p.y], to: [at.x, at.y] }); p.x = at.x; p.y = at.y; }
+  };
+  // Rest (r) in a refuge: dangers() leaves out the hollows the ring holds off
+  // while restStep asks (auto-explore still sees them).
+  const dangers = proto.dangers, restStep = proto.restStep;
+  proto.dangers = function dangersOnRoad() {
+    const list = dangers.call(this);
+    return this._restCheck ? list.filter((m) => !this.restHeldOff(m)) : list;
+  };
+  proto.restStep = function restStepOnRoad() {
+    if (!this.onDawnRoad()) return restStep.call(this);
+    this._restCheck = true;
+    try { return restStep.call(this); } finally { this._restCheck = false; }
   };
   const canStep = proto.canStep;
   proto.canStep = function canStepOnRoad(m, x, y) {

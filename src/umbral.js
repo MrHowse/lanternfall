@@ -212,8 +212,8 @@ export const umbralMethods = {
     this.emit('fell', p, depth);
     return true;
   },
-  // Are you carrying the Dawnstone? (Today, lifting it ends the descent; later
-  // the climb home carries it.)
+  // Are you carrying the Dawnstone? (From lifting it until the run ends: while
+  // the stone's choice is open, and all the way up the Dawn Road, src/dawnroad.js.)
   carriesDawnstone() {
     const p = this.player;
     return !!(this.s.dawn?.carrying || p.dawnstone || p.inv.some((it) => this.idef(it)?.kind === 'quest'));

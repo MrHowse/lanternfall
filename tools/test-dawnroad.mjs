@@ -10,12 +10,16 @@ import assert from 'node:assert/strict';
 import { Game, WANDER_MAX } from '../src/game.js';
 import { T } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
+import { dist } from '../src/fov.js';
 import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
 import { makeRegistry, Bot, headline } from './sim.mjs';
 import { DAWN, ROAD_TEXT, DAWN_MEMORY, HOLLOW } from '../src/data/dawnroad.js';
 import { WARDEN_ADAPT, learnLine } from '../src/data/warden-memory.js';
 import { HINTS } from '../src/data/hints.js';
 import * as L from '../src/data/lamps.js';
+import { applyTune } from '../src/data/tuning.js';
+import { gaugeHtml } from '../src/ui-lantern.js';
+import { lampsHtml } from '../src/ui-lamps.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -143,8 +147,141 @@ test('relit lamps are refuges: no hollow steps into a lit lamp\'s ring, and the 
   assert.equal(g.hollowBarred(m, inRing.x, inRing.y), true);
   assert.equal(g.hollowBarred({ type: 'rat', hp: 1 }, inRing.x, inRing.y), false, 'other things may');
   assert.ok(logHas(g, /stop at the edge of the lamplight/));
-  assert.ok(g.fx.some((e) => e.t === 'refuge') || g.s.dawn.road.refuge[5]);
+  assert.ok(g.s.dawn.road.refuge[5]);
+  assert.ok(g.fx.some((e) => e.t === 'refuge'), 'the refuge is heard (its sound)');
   assert.equal(g.s.log.filter((x) => /stop at the edge of the lamplight/.test(x.text)).length, 1, 'once a depth');
+  assert.ok(g.loreKnown('refuge'), 'the Refuge Lore entry is found');
+  // Rest (r) works in the refuge while the hollow waits at the edge...
+  p.hp = Math.floor(p.maxHp / 2); g.s.hurtTurn = -10;
+  assert.ok(dist(m.x, m.y, p.x, p.y) > 1);
+  assert.equal(g.restStep(), null, 'resting');
+  g.endRest?.();
+  // ...but auto-explore still sees it, and one right beside you stops a rest.
+  assert.ok(g.dangers().includes(m));
+  assert.equal(g.restHeldOff(m), true);
+  const mx = m.x, my = m.y;
+  m.x = p.x + 1; m.y = p.y;
+  assert.equal(g.restHeldOff(m), false, 'right beside you');
+  m.x = mx; m.y = my;
+});
+
+test('hollows never climb out inside a lit lamp\'s ring: the nearest spot outside it; one caught inside is pushed out', () => {
+  const g = takeRoad(lifted(5, 'road-refuge', { clear: true, hp: 999 }));
+  const l = g.level.lamp, p = g.player;
+  g.lightLamp(l);
+  const spot = g.freeNear(l.x, l.y, 1);
+  p.x = spot.x; p.y = spot.y; g.afterMove();
+  // The stairs they climb out of, as if they lay on a free tile inside the ring.
+  let inside = null;
+  for (let dy = -3; dy <= 3 && !inside; dy++) for (let dx = -3; dx <= 3 && !inside; dx++) {
+    const x = l.x + dx, y = l.y + dy;
+    if (g.isFree(x, y, { type: 'hollow' }) && g.lampSheltered(x, y) && dist(x, y, p.x, p.y) > 1) inside = { x, y };
+  }
+  assert.ok(inside);
+  g.roadRise(inside.x, inside.y, [], 4);
+  g.s.dawn.rise.turn = g.s.turn;
+  for (let k = 0; k < 10; k++) { g.wait(); p.hp = p.maxHp; }
+  const hs = g.hollowsHere();
+  assert.equal(hs.length, 4, 'all four came out');
+  assert.ok(hs.every((m) => !g.lampSheltered(m.x, m.y)), 'none inside the ring');
+  const rose = g.fx.filter((e) => e.t === 'hollow');
+  assert.equal(rose.length, 4);
+  assert.ok(rose.every((e) => !g.lampSheltered(e.x, e.y)), 'none climbed out inside it');
+  // A hollow already inside when the lamp is lit is pushed out.
+  const m = hs[0];
+  m.x = spot.x === l.x + 1 ? l.x - 1 : l.x + 1; m.y = l.y;
+  if (!g.isFree(m.x, m.y, m)) { const f = g.freeNear(l.x, l.y, 2, m); m.x = f.x; m.y = f.y; }
+  assert.ok(g.lampSheltered(m.x, m.y));
+  g.wait();
+  assert.ok(!g.lampSheltered(m.x, m.y), 'pushed out');
+  assert.ok(g.fx.some((e) => e.t === 'refuse'));
+});
+
+test('depths climbed: only a new shallowest depth counts, going back down adds nothing', () => {
+  const g = takeRoad(lifted(4, 'road-down', { clear: true, hp: 999 }));
+  const up = () => { toUpstairs(g); g.ascend(); };
+  const down = () => { const st = g.level.stairs; g.player.x = st.x; g.player.y = st.y; g.afterMove(); g.descend(); };
+  up(); assert.equal(g.s.depth, 3); assert.equal(g.s.dawn.road.depths, 1);
+  down(); assert.equal(g.s.depth, 4); assert.equal(g.s.dawn.road.depths, 1, 'going down is not climbing');
+  up(); assert.equal(g.s.dawn.road.depths, 1, 'depth 3 again: counted once');
+  up(); assert.equal(g.s.depth, 2); assert.equal(g.s.dawn.road.depths, 2);
+  assert.equal(g.roadFresh(), DAWN.hollowsPerDepth + Math.floor(2 / DAWN.hollowsEvery));
+  // Hollows that follow you down say so.
+  g.s.monsters = g.s.monsters.filter((m) => !g.mdef(m).hollow);
+  g.roadRise(g.player.x, g.player.y, [5], 0);
+  down();
+  assert.ok(logHas(g, /A hollow follows you down/));
+  assert.equal(g.summary().road.depths, 2);
+});
+
+test('water does not hide the stone, and a hushwraith cannot snuff it', () => {
+  const g = takeRoad(lifted(12, 'road-wet', { clear: true, hp: 999 }));
+  const p = g.player;
+  const before = g.lightSources().filter((q) => q.kind === 'lantern');
+  assert.equal(before.length, 1);
+  g.inCanal = () => true; // as if standing in a canal
+  assert.deepEqual(g.waterLight(before), before, 'the stone still lights you in the water');
+  g.enterWater();
+  assert.ok(logHas(g, /does not touch its light/));
+  assert.ok(!logHas(g, /shuttered, out of the wet/));
+  delete g.inCanal; g.leaveWater();
+  const hush = g.spawn('hush', p.x + 1, p.y, { hunting: true });
+  const oil = p.oil, on = p.lanternOn;
+  g.abilityHit(hush, 3);
+  assert.equal(p.oil, oil, 'no oil lost');
+  assert.equal(p.lanternOn, on);
+  assert.equal(g.stats().light, DAWN.light);
+  assert.ok(logHas(g, /Its light does not even flicker/));
+  assert.ok(!logHas(g, /Press f to open it again/));
+});
+
+test('the lantern gauge shows the Dawnstone on the road, and the lamp panel offers no ride, only a refuge', () => {
+  const g = takeRoad(lifted(5, 'road-refuge', { clear: true, hp: 999 }));
+  assert.equal(g.stats().stone, true);
+  const html = gaugeHtml(g);
+  assert.match(html, /The Dawnstone/);
+  assert.ok(!/Set down/.test(html), 'no Set down button');
+  assert.ok(!/turns at Blaze\./.test(html), 'no oil estimate');
+  assert.ok((html.match(/data-dial="\d" disabled/g) || []).length === 4, 'the dial notches are disabled');
+  const l = g.level.lamp; g.lightLamp(l);
+  const spot = g.freeNear(l.x, l.y, 1); g.player.x = spot.x; g.player.y = spot.y; g.afterMove();
+  const panel = lampsHtml(g);
+  assert.match(panel, /a refuge/);
+  assert.ok(!/Ride home/.test(panel));
+  assert.equal(new Game(reg).newRun('x').stats().stone, false, 'not without the stone');
+});
+
+test('whatever hunts you on the road never loses you (DAWN.track)', () => {
+  const g = takeRoad(lifted(3, 'road-track', { clear: true, hp: 999 }));
+  const p = g.player;
+  const rat = g.spawn('rat', p.x + 15, p.y, { hunting: true });
+  rat.target = { x: 1, y: 1 }; rat.lost = 5;
+  g.wait();
+  assert.deepEqual(rat.target, { x: p.x, y: p.y });
+  assert.equal(rat.lost, 0);
+});
+
+test('waking: a mimic still pretending and a peaceful thing stay as they are', () => {
+  const g = lifted(3, 'road-mimic', { clear: true });
+  const p = g.player;
+  const mim = g.spawn('rat', p.x + 4, p.y, {}); mim.disguised = true; mim.asleep = true; mim.hunting = false;
+  const calm = g.spawn('rat', p.x - 4, p.y, {}); calm.peaceful = true; calm.asleep = true; calm.hunting = false;
+  const rat = g.spawn('rat', p.x, p.y + 4, {}); rat.asleep = true; rat.hunting = false;
+  takeRoad(g);
+  assert.equal(rat.asleep, false); assert.equal(rat.hunting, true);
+  assert.equal(mim.asleep, true, 'the mimic keeps pretending'); assert.equal(mim.disguised, true);
+  assert.equal(calm.hunting, false, 'the peaceful thing is left alone');
+});
+
+test('--tune reaches the road: DAWN at once, HOLLOW in the next registry built', () => {
+  const light = DAWN.light, hp = HOLLOW.hp;
+  try {
+    applyTune('DAWN.light=7');
+    applyTune('HOLLOW.hp=40');
+    const g = takeRoad(lifted(3, 'road-tune'));
+    assert.equal(g.stats().light, 7);
+    assert.equal(makeRegistry().monster.hollow.hp, 40);
+  } finally { DAWN.light = light; HOLLOW.hp = hp; }
 });
 
 test('no shortcuts: the lamp line, a scroll of recall and a collapsing floor all refuse the stone', () => {
@@ -197,7 +334,6 @@ test('a teleport on the road never lands in an umbral room: the stone cannot be 
 
 test('Emberwell: a dawn win, worth double, and the Chronicle counts it and the Warden learns it', () => {
   const g = takeRoad(lifted(2, 'road-home', { clear: true, hp: 999 }));
-  const base = (() => { const s = g.summary(); return s.score; })();
   toUpstairs(g); g.ascend();
   assert.equal(g.s.depth, 1);
   toUpstairs(g); g.ascend();
@@ -209,7 +345,12 @@ test('Emberwell: a dawn win, worth double, and the Chronicle counts it and the W
   assert.equal(s.ending, 'dawn');
   assert.equal(s.road.from, 2);
   assert.equal(s.road.depths, 1, 'one depth climbed below the town');
-  assert.ok(s.score >= base * DAWN.scoreMult - 1 && s.score % DAWN.scoreMult === 0, `${s.score} is double ${base}`);
+  // The same run ended with END HERE would score `plain`: a dawn win is exactly DAWN.scoreMult times it.
+  g.s.ending = 'end';
+  const plain = g.summary().score;
+  g.s.ending = 'dawn';
+  assert.ok(plain >= 3000, `an ordinary win's score (${plain})`);
+  assert.equal(s.score, plain * DAWN.scoreMult, `${s.score} is ${DAWN.scoreMult} x ${plain}`);
   assert.ok(g.fx.some((e) => e.t === 'dawnHome'));
   assert.ok(g.fx.some((e) => e.t === 'win'));
   assert.ok(logHas(g, /it is morning/));
