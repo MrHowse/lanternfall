@@ -55,6 +55,27 @@ What changed, newest first, written for players. Each entry ends with a short
   `game.surgeAway`, `game.chillMonster`, `game.cellsNear`, and
   `game.freezeWater(cells, turns, what)` (MODDING.md, Wands, "Staves").
 
+- **Arms with a gift.** Twelve new weapons and eight new armours, most with a
+  gift and many with a price. The tallow brand and the kiln-blade set foes
+  alight; the rime pick bites with frost and slows; the thurible flail dazzles;
+  the dawnlight sabre sears shy and shadow things; the wick-knife feeds your
+  lantern 12 oil on a kill; the gloamsteel dirk strikes three times as hard from
+  the dark, but dims your light. The ferryman's pole keeps foes at arm's length
+  (+6 dodge) and shoves, the canal gaff hooks, the tolling maul knocks foes back
+  but rings. Two launchers (the one-handed hand latch and the long spire bow)
+  and glass-tipped arrows that dazzle. Armour: the lamplighter's coat (more
+  light), inkweave cloak (quiet but dark), kiln apron (half damage from fire),
+  barbed jerkin (bites back), bell-bronze mail (tough but loud), mossback hauberk
+  (faster healing), glass-scale coat (throws back shots) and warden's iron (the
+  best, and it scrapes). Ten new affixes: searing, rimed, dawn-forged, thorned
+  and kiln-fired; wild, smouldering and heavy; rusted and snagging. All are found
+  below and sold at the Banked Forge. A new hint and new sounds for light off a
+  blade and barbs biting.
+  *For modders:* the worn fields `burn`, `chill`, `dazzle`, `dawnBane`,
+  `oilDrink`, `ambush`, `thorns` and `resist`, ammunition `dazzle`, and
+  `game.wornSum`, `game.wornAll`, `game.resistOf`, `game.dazzleBy` (MODDING.md,
+  "Arms with a gift").
+
 ## Endings (December 2026)
 
 - **The Dawn Road home.** The stone's choice now offers a second way to end

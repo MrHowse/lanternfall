@@ -139,11 +139,11 @@ export const HELP_TABS = [
         <li><b>Tells.</b> Heavy blows are wound up in plain sight. A countdown sits over the monster and the tiles it will hit are hatched in its colour. Step out of them.</li>
         <li><b>Stagger.</b> Hit a monster for a fifth of its health (${Math.round(STAGGER_FRAC * 100)}%) while it winds up and it loses the blow and its next turn.</li>
         <li><b>Fire</b> burns a few turns. Water puts it out. <b>Burning ground</b> sets alight whatever stands in it and runs along oil; walk into it twice to cross. It often leaves <b>smoke</b>, which nothing sees into or through. Hollow hounds and deep ogres fear fire: they shun burning ground and braziers.</li>
-        <li><b>Oil and lightning.</b> A thrown flask bursts over a 3x3 and burns a few turns; a tinderstick lights one tile. Lightning that strikes something standing in water runs through the water, at half strength, to everything in it, you included.</li>
-        <li><b>Throwing:</b> ${k('t')}. A potion that would hurt you may hurt them.</li>
+        <li><b>Oil and lightning.</b> A thrown flask bursts over a 3x3 and burns; a tinderstick lights one tile. Lightning that strikes something standing in water runs through it, at half strength, to all in it, you too.</li>
+        <li><b>Throwing:</b> ${k('t')}. A potion that hurts you hurts them.</li>
         <li><b>Shooting:</b> wield a sling, bow or crossbow and press ${k('v')}.</li>
         <li><b>Staves</b> zap like wands (${k('z')}) and recharge as you walk.</li>
-        <li><b>Arts.</b> Maces and hammers knock foes back: into walls, monsters, chasms or fire. A lamphook strikes two tiles off with ${k('v')} and pulls.</li>
+        <li><b>Arts.</b> Maces and hammers knock foes back: into walls, monsters, chasms or fire. A lamphook strikes two tiles off with ${k('v')} and pulls. Some blades burn, chill or dazzle.</li>
         <li><b>Untried gear</b> shows its plus, affix and any curse once worn. <b>Cursed</b> gear stays on until a scroll of absolution or Sister Ama lifts it.</li>
         <li><b>Running away</b> is allowed: hunters give up if they lose you.</li>
       </ul>`,

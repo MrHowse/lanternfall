@@ -62,6 +62,7 @@ You can change the game in two ways:
 - [Landmarks: draw a room in ASCII](#landmarks-draw-a-room-in-ascii)
 - [Surfaces: oil, fire and smoke](#surfaces-oil-fire-and-smoke)
 - [Weapon arts: shove and hook](#weapon-arts-shove-and-hook)
+- [Arms with a gift](#arms-with-a-gift)
 - [Ice: frozen water](#ice-frozen-water)
 - [The Wickworks: bellows vents and lamp kilns](#the-wickworks-bellows-vents-and-lamp-kilns)
 - [Rootward: root walls, hanging roots and regrowth](#rootward-root-walls-hanging-roots-and-regrowth)
@@ -2660,6 +2661,51 @@ hints (`shove`, `hook`) come up the first time you wield such a weapon below.
 or a hammer shoves for it as for you. With a lamphook it hooks a monster two
 tiles off instead of waiting for it (`notes.hooked`). It does not try to fight
 with a wall or a chasm behind its foe.
+
+## Arms with a gift
+
+Weapons and armour can do something besides their dice and their armour: set a
+foe alight, chill it, dazzle it, sear a shadow, feed your lantern, strike harder
+from the dark, bite back at what hits you, or turn aside fire. Each is a **worn
+field** (like `light` or `dodge`), so it may sit on an item definition, on an
+affix (`api.addAffix`) or on a mod's ring, and the values on everything you wear
+add up (`game.wornSum(field)`; dice and objects are gathered with
+`game.wornAll(field)`). The engine is `src/arms.js`, its numbers and log lines
+`src/data/arms.js` (`ARMS`, `ARMS_TEXT`, `ARMS_FIELDS`), wired to the `hit`
+event by `src/packs/arms.js`.
+
+| Field | On | What it does |
+|---|---|---|
+| `burn: 0.25` | a blow of yours that lands (melee) | that chance the foe catches fire (`FIRE.burning` turns) |
+| `chill: 0.25` | a blow that lands | that chance of `ARMS.chill` cold damage and `ARMS.chillSlow` turns slowed (`game.chillMonster`; a boss is not slowed) |
+| `dazzle: 0.25` | a blow that lands | that chance it is dazzled as a Flash would dazzle it (`game.dazzleBy(m, words)`, `flashDaze`: never the blind or `noDazzle`) |
+| `dawnBane: '2d6'` | a blow that lands on a shy or shadow thing (`flashBurns`) | that much more light damage; two worn banes roll twice |
+| `oilDrink: 12` | a blow that kills | that much oil back into your lantern, never past full |
+| `ambush: 1` | striking from the dark | added to `AMBUSH_MULT` (2), so 3 times the damage |
+| `thorns: 4` | something hits you hand to hand (beside you) | it takes 1 to the sum back, as your damage |
+| `resist: { fire: 0.5, burning: 0.5 }` | any damage of that kind to you | that share less. Combined with the ancestry's own `resist` as 1 - (1-a)(1-b), at most `ARMS.resistCap` (0.75): `game.resistOf(kind)` |
+
+Ammunition with `dazzle: true` (the glass-tipped arrow) dazzles what a shot
+hits. Any other worn field on a weapon or armour works as a trade-off: the
+ferryman's pole carries `dodge: 6`, the spire longbow `dodge: -5`, the kiln-blade
+`oilSave: -0.2`, the tolling maul `notice: 2`. The downsides show in the pack,
+the shop and the tooltip by themselves (`game.gearNotes`); write the upsides in
+`desc`. An affix's upsides are worded from `FIELD_WORDS` in `src/data/affixes.js`.
+
+```js
+api.addItem({ id: 'emberfork', kind: 'weapon', name: 'ember fork', glyph: '/', colour: '#ff9a3a', value: 150,
+  dmg: '2d3', acc: 4, burn: 0.2, chill: 0.2, light: -1, depth: [4, 12], freq: 2,
+  desc: 'Two tines, one hot, one frosted. A fifth of the blows that land set the foe alight, a fifth bite with cold. Your lantern shines 1 tile shorter.' });
+api.addAffix({ id: 'spiked', name: 'spiked', kinds: ['armour'], tone: 'good', freq: 2, value: 1.2, thorns: 3 });
+```
+
+New effects, each with a sound: `brand` (a blow sets a foe alight; the `ignite`
+sound), `rime` (frost; `freeze`), `drink` (oil back; `kilnOil`), `glint` (light
+off a blade, a thurible or an arrow; its own `glint` recipe) and `barb` (barbs
+biting; its own `barb` recipe). The hint `arms` comes up the first time you carry
+such a piece. The bot (`tools/sim.mjs`) scores the gifts and the downsides
+(`Bot.affixScore`, which now also reads an item definition's extras) and wears
+what scores best; it still never wields a launcher.
 
 ## Ice: frozen water
 

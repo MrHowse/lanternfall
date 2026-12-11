@@ -18,6 +18,9 @@
 // shares combine: 1 - (1 - a) * (1 - b)), at most ARMS.resistCap.
 // A shot (src/archery.js) from ammunition with `dazzle: true` dazzles what it hits.
 
+// The gift fields (the hint 'arms' looks for any of them on a weapon or armour).
+export const ARMS_FIELDS = ['burn', 'chill', 'dazzle', 'dawnBane', 'oilDrink', 'ambush', 'thorns', 'resist'];
+
 export const ARMS = {
   chill: '1d3',      // cold damage when a chilling blow bites
   chillSlow: 4,      // turns it slows the foe

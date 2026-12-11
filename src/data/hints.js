@@ -17,6 +17,7 @@
 //          for a hint that belongs to a moment that will not come round again soon
 // Hints are tried in list order, so put the urgent ones first. At most one shows
 // every HINT_GAP turns. Mods add their own through the 'hints' filter (MODDING.md, "Hints").
+import { ARMS_FIELDS } from './arms.js';
 import { T, TILE } from '../tiles.js';
 import { INV_MAX } from '../game.js';
 import { SPILL, SURFACES } from './surfaces.js';
@@ -241,6 +242,9 @@ export const HINTS = [
     text: 'Cursed gear will not come off. A scroll of absolution lifts the curse, or Sister Ama in the Chapel will, for gold.', key: 'i' },
   { id: 'untried', when: (g, e) => tick(e) && has(g, (d, it) => it.veiled && !g.isEquipped?.(it)),
     text: 'Gear found below is untried: its plus, any affix and any curse show once you wear it, or once it is named.', key: 'i' },
+  // Arms with a gift (src/arms.js): carrying a weapon or armour with one, not worn.
+  { id: 'arms', when: (g, e) => tick(e) && has(g, (d, it) => (d.kind === 'weapon' || d.kind === 'armour') && ARMS_FIELDS.some((k) => d[k] != null) && !g.isEquipped?.(it)),
+    text: 'Some arms have a gift: blades that burn, chill or dazzle, armour that bites back or shrugs off fire. Many pay for it: read the Downside line.', key: 'i' },
   { id: 'launcher', when: (g, e) => tick(e) && has(g, (d, it) => d.kind === 'weapon' && d.launcher && !g.isEquipped?.(it)),
     text: 'You have something that shoots. Wield it from your pack, then press v to fire.', key: 'v' },
   { id: 'pack-full', when: (g, e) => tick(e) && (P(g).inv || []).length >= INV_MAX - 1,
