@@ -161,7 +161,7 @@ export const BOT_LENS = 'lens_verdant', LENS_BOT_SPARE = 100;
 // lens that suits how the calling's bot plays. A bot that keeps a long bow (an
 // arrow launcher reaching BOW_LENS_RANGE or more) wants the lighthouse lens
 // instead, to see what it could shoot. --bot-lens <id> makes every bot want <id>.
-export const LENS_BY_CALLING = { wanderer: 'lens_verdant', alchemist: 'lens_verdant', shade: 'lens_smoked', lamplighter: 'lens_bullseye', sellsword: 'lens_cinder', veteran: 'lens_fisheye', sapper: 'lens_burning' };
+export const LENS_BY_CALLING = { wanderer: 'lens_verdant', alchemist: 'lens_verdant', shade: 'lens_smoked', lamplighter: 'lens_bullseye', sellsword: 'lens_cinder', veteran: 'lens_fisheye', sapper: 'lens_burning', wickwright: 'lens_verdant' };
 export const BOW_LENS = 'lens_lighthouse', BOW_LENS_RANGE = 9;
 // With a cinder or smoked lens the bot also flashes at LENS_PACK or more things
 // of any kind within LENS_NEAR tiles (Bot.flashPack); with a bullseye or the

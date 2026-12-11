@@ -1,5 +1,5 @@
 // "Lanternfall has changed." A one-page card for people who played before the
-// big update: eight short lines on what is new, then a guided descent or
+// big update: nine short lines on what is new, then a guided descent or
 // straight back to the title. It shows once, the first time the title screen
 // comes up after the update (a flag in the meta store), and only for someone
 // with descents behind them; after that the title screen has a "What's new"
@@ -7,7 +7,7 @@
 //
 // The lines are plain data. Each may say what it needs (`needs`: a test on the
 // game's code), so a line about a system that isn't in this build is skipped and
-// the next one down the list takes its place. The card shows the first eight
+// the next one down the list takes its place. The card shows the first nine
 // that are available. A mod can push its own: WHATS_NEW.push({ id, title, text }).
 import { Game } from './game.js';
 import { T } from './tiles.js';
@@ -15,8 +15,8 @@ import { META_KEY } from './store.js';
 import { INK_ENABLED } from './data/inkdark.js';
 
 // Bump this when the card says something new: everyone sees it once more.
-export const WHATS_NEW_ID = 'longgame-5'; // group 8 (long game I): the Relit City register, in the lamps line; then Sister Ama's candle wall, then carried lanterns, then walk their road, then the Long Night, in the chronicle line. Was 'longgame-4', before that 'longgame-3', before that 'longgame-2', before that 'longgame-1'. Was 'variety-6': the variety sweep: two ring slots, then untried and cursed gear, then staves, in the dial line; then arms with a gift in the arts line; then stranger rings, charms and lenses in the dial line; then new potions, scrolls and wands in the dial line. Was 'variety-5', before that 'variety-4', before that 'variety-3', before that 'variety-2', before that 'variety-1'. Was 'endings-1': group 7: the Dawn Road line (carry the stone home). Group 6 was 'light-dark-4': group 6: Lightview (w), then Flash (e) and Lance (a), then lenses, in the dial line; the Inkdark in the umbral line. Group 5 was 'city-maps-4'
-export const WHATS_NEW_SHOWN = 8;
+export const WHATS_NEW_ID = 'chapel-1'; // Magic and the Chapel, item 1: the magic line (the Wickwright's spells), first on the card; the card shows nine lines now. Was 'longgame-5': group 8 (long game I): the Relit City register, in the lamps line; then Sister Ama's candle wall, then carried lanterns, then walk their road, then the Long Night, in the chronicle line. Was 'longgame-4', before that 'longgame-3', before that 'longgame-2', before that 'longgame-1'. Was 'variety-6': the variety sweep: two ring slots, then untried and cursed gear, then staves, in the dial line; then arms with a gift in the arts line; then stranger rings, charms and lenses in the dial line; then new potions, scrolls and wands in the dial line. Was 'variety-5', before that 'variety-4', before that 'variety-3', before that 'variety-2', before that 'variety-1'. Was 'endings-1': group 7: the Dawn Road line (carry the stone home). Group 6 was 'light-dark-4': group 6: Lightview (w), then Flash (e) and Lance (a), then lenses, in the dial line; the Inkdark in the umbral line. Group 5 was 'city-maps-4'
+export const WHATS_NEW_SHOWN = 9; // eight until Magic and the Chapel added its line
 
 const has = (name) => typeof Game.prototype[name] === 'function';
 
@@ -28,6 +28,7 @@ export const DAWN_METHOD = 'takeDawnRoad';
 export const hasDawnRoad = () => typeof Game.prototype[DAWN_METHOD] === 'function';
 
 export const WHATS_NEW = [
+  { id: 'magic', title: 'Magic burns oil.', text: 'A new calling, the Wickwright, casts spells paid in lantern oil (<kbd>s</kbd>): darts of fire, a ward of flame, a veil of soot, fires drunk back into the lantern, a searing beam. The brighter your dial, the harder a spell lands, and the further off it is heard. A wickwright learns a new spell as they go up in level; relight 4 city lamps to unlock one.', needs: () => has('cast') },
   { id: 'dial', title: 'Your lantern is a dial.', text: 'Shuttered, Wick, Open, Blaze (<kbd>[</kbd> <kbd>]</kbd>). Brighter shows you more, and shows you to more. Set it down (<kbd>d</kbd>) and it turns into bait. Press <kbd>w</kbd> for Lightview: the light on every tile, and how far off you can be noticed. And it is a weapon now: flash it (<kbd>e</kbd>) to dazzle everything in your light and burn the shy and shadowy things, or lance it (<kbd>a</kbd>) to light a line and mark whatever stands on it. The Glimmerglass Apothecary grinds nine lenses to fit over its glass, and you wear a ring on each hand beside your charm; some charms act on their own, like a ferryman’s token that turns one death back. Gear found below is untried until worn, and some of it is cursed. Staves zap like wands and never run out, and there are new potions, scrolls and wands to puzzle out: some better thrown than drunk, a few best never read.' },
   { id: 'umbral', title: 'Some of the city only exists in the dark.', text: `Shutter the lantern, knock on it (<kbd>q</kbd>) to hear the shape of things, and cross bridges your own light would unmake.${INK_ENABLED ? ' And the dark comes back for its city: linger on a level from depth 4 and its night well (◍) leaks ink. It doubles your oil burn, breeds inklings and only spreads into the dark; your lantern at Open pushes it back, and fire burns it away.' : ''}`, needs: () => T.UMBRAL_BRIDGE != null },
   { id: 'districts', title: 'Six districts, always in the same order.', text: 'Cellars, chandleries, canals, forges, a glass cathedral, roots. Each has its own streets, monsters and noises, and every depth a name from your seed. New: the Chandlers’ Ward is crooked lanes three wide, shut doors and a dry fountain; stand just inside a shop door and what hunts you must come through it, not from all sides. Its floors are greased with old tallow, and its goblins carry torches. The Wickworks is one long foundry hall: its vents blast flame on a beat you can read, its kilns refill your lantern, and catwalks cross where the floor fell in. Rootward is overgrown: its root walls burn, its hanging roots hide whoever stands in them, and what you burn grows back while you are away.' },

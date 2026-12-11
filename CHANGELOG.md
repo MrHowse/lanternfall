@@ -3,6 +3,25 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Magic and the Chapel (December 2026)
+
+- **The Wickwright, and spells that burn oil.** A new calling, unlocked by
+  relighting 4 city lamps across your descents: a lamplighter of the Line who
+  learnt to speak through the flame. Press `s` for your spells (`S` casts the
+  last again). Each is paid in lantern oil and lands harder the brighter your
+  dial (Wick, Open, Blaze), and is heard further off. A wickwright learns a new
+  one at levels 1, 2, 3, 4, 5, 6, 8 and 10: Ember Dart, Wick-ward, Soot Veil,
+  Moth-lure, Tallow-mend, Drink the Flame, Ember-strew, Searing Glass and
+  Flicker. They start with a wick-knife, a brass reservoir that holds 1800 oil
+  and two flasks. Spells need the lantern in your hand, not in town, not
+  swimming, and not while you carry the Dawnstone; a Warden that remembers a
+  wickwright takes half from spells in its first phase. Help has a new tab,
+  Magic and the Chapel. Saves from before this update cannot be continued.
+  *For modders:* `api.addSpell(def)` (MODDING.md, "Spells and prayers"), the
+  calling field `school`, the `'spellCost'` filter, the `'cast'` and `'levelUp'`
+  events, `level.motes` and `level.sear`; sim flags `--no-cast` and
+  `--calling a,b,c`.
+
 ## Long game I: every night leaves a mark (December 2026)
 
 - **The Relit City register.** Emberwell's lamplighters now write down every

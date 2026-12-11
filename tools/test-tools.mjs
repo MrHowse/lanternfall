@@ -96,7 +96,7 @@ test('pace delays', () => {
   assert.equal(paceDelay('instant', 0, true), PACE.brisk);
   assert.equal(paceDelay('instant', 0, false, true), PACE.reduced);
 });
-test('What\'s new: eight lines, skipping systems this build lacks, once per id, returning players only', () => {
+test('What\'s new: nine lines, skipping systems this build lacks, once per id, returning players only', () => {
   const lines = whatsNewLines();
   assert.equal(lines.length, WHATS_NEW_SHOWN);
   assert.ok(lines.every((b) => b.title && b.text && !/!/.test(b.title + b.text.replace(/<[^>]+>/g, ''))), 'no exclamation marks');

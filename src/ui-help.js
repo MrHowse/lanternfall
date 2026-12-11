@@ -1,5 +1,5 @@
-// Help (?): six short tabs instead of one long page. Basics, The Lantern, The
-// City, Fighting, Keys and Between Runs. The Keys tab is built from the UI's own
+// Help (?): seven short tabs instead of one long page. Basics, The Lantern, The
+// City, Fighting, Keys, Magic and the Chapel, and Between Runs. The Keys tab is built from the UI's own
 // keymap, so it never goes stale: an action nobody has described yet still gets
 // a row. Installed with one line at the bottom of src/ui.js:
 //   installHelpUi(UI, KEYMAP);
@@ -42,6 +42,8 @@ export const KEY_TEXT = {
   get spill() { return `Spill ${SPILL.oil} oil from the lantern onto your tile${SPILL.tiles > 1 ? ' and the floor beside you' : ''}. Takes a turn.`; },
   get flash() { return `Flash: throw the shutter wide (${FLASH.oil} oil, a turn). Everything in your light is dazzled; shy and shadow things burn and flee. The wick then needs ${FLASH.cooldown} turns.`; },
   get lance() { return `Lance: aim a beam (${LANCE.oil} oil, a turn). Its line stays lit for ${LANCE.lightTurns} turns, and what it touches is marked: seen in the dark, easier to hit.`; },
+  rites: 'Your spells, if your calling casts. A number casts one.',
+  riteagain: 'Cast your last spell again.',
   lightview: 'Lightview: shade every tile by its light and show how far off you can be noticed. Press again to hide it. Costs no time.',
   knock: 'Knock on the lantern’s tin. The sound maps the walls round you, and rings hollow on umbral ground. Loud.',
   char: 'Your character sheet, and the Lore of Ruin.',
@@ -156,6 +158,18 @@ export const HELP_TABS = [
         ${MOVE_ROWS.map(([keys, text]) => `<tr><td>${keys.map(k).join(' ')}</td><td>${esc(text)}</td></tr>`).join('')}
         ${keyRows(ctx.keymap, ctx.keyHelp).map((r) => `<tr data-action="${esc(r.action)}"><td>${r.keys.map(k).join(' ')}</td><td>${esc(r.text)}</td></tr>`).join('')}
       </tbody></table>`,
+  },
+  {
+    id: 'faith', name: 'Magic and the Chapel',
+    html: () => `
+      <p>Melee trades health for kills. Magic in Lanternfall trades <b>light</b>.</p>
+      <ul class="help-list">
+        <li><b>The Wickwright</b> casts spells paid in lantern oil. ${k('s')} lists them: what each costs now and what it does at your dial; a number casts it. ${k('S')} casts the last one again.</li>
+        <li><b>The dial is the power.</b> Wick 1, Open 2, Blaze 3: a brighter cast lands harder and is heard further off. The cost stays the same. Shuttered, there is no flame to speak through.</li>
+        <li>Spells need the lantern in your hand: not set down, not while swimming, not in town, and not while you carry the Dawnstone. Good Wits trim the oil each spell costs.</li>
+        <li>A wickwright learns a new spell at levels 1, 2, 3, 4, 5, 6, 8 and 10: darts of fire, a ward that soaks up blows, soot that hides you, a mote of light to draw eyes away, oil turned into flesh, fires drunk back into the lantern, burning oil laid at range, a searing beam, and a step along the light.</li>
+        <li>Every spell spends light you would otherwise see by. Go home for oil more often than a sellsword would.</li>
+      </ul>`,
   },
   {
     id: 'between', name: 'Between Runs',

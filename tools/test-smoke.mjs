@@ -223,6 +223,26 @@ const SETUPS = {
     assert.ok(lv.inkN > 0, 'ink laid');
     for (let i = 0; i < lv.ink.length; i++) if (lv.ink[i] === 1 && g.isFree(i % lv.w, (i / lv.w) | 0)) { g.spawn('inkling', i % lv.w, (i / lv.w) | 0, { hunting: false }); break; }
   },
+  // 'magic' (Magic and the Chapel, item 1, src/magic.js): a Wickwright of level 8
+  // with a wick-ward up, a mote of light and a searing-glass line on the level
+  // and a rat to cast at, so p.ward, lv.motes, lv.sear and s.magic are saved and
+  // loaded mid-way (SAVE_VERSION 11), and the bot casts on from there.
+  magic(g) {
+    const p = g.player, lv = g.level;
+    p.level = 8; p.oil = Math.max(p.oil, 1200);
+    assert.ok(g.cast('ward'), 'warded');
+    const spots = [];
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const x = p.x + dx, y = p.y + dy;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) >= 2 && g.walkableAt(x, y) && !g.monsterAt(x, y) && lv.seen[idx(lv, x, y)] && g.clearLine(p.x, p.y, x, y)) spots.push([x, y]);
+    }
+    assert.ok(spots.length >= 2, 'room round the delver');
+    assert.ok(g.cast('lure', ...spots[0]), 'a mote');
+    g.spawn('rat', ...spots[spots.length - 1], { asleep: false });
+    g.afterMove();
+    assert.ok(g.cast('sear', ...spots[spots.length - 1]), 'a searing line');
+    assert.ok(lv.motes?.length && lv.sear?.length && p.ward > 0);
+  },
   // 'ice' digs a canal ring round the delver and freezes most of it (src/ice.js),
   // some to thaw within the replay and some to outlast it.
   ice(g) {
@@ -238,7 +258,7 @@ const SETUPS = {
     assert.ok(lv.ice, 'ice laid');
   },
 };
-const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease'], ['every-works-2', 'wanderer', 9, 'works'], ['every-roots', 'wanderer', 13, 'roots'], ['every-arts', 'wanderer', 9, 'arts'], ['every-ink', 'wanderer', 7, 'ink']]; // every-ink: a night well leaking, ink pushed back, an inkling (group 6) // every-arts: a lance's lit line, marks, dazzle and the flash cooldown (group 6) // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn; every-works-2: a Wickworks vent line about to blast; every-roots: Rootward's roots catching fire (group 5)
+const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease'], ['every-works-2', 'wanderer', 9, 'works'], ['every-roots', 'wanderer', 13, 'roots'], ['every-arts', 'wanderer', 9, 'arts'], ['every-ink', 'wanderer', 7, 'ink'], ['every-magic', 'wickwright', 6, 'magic']]; // every-magic: a wickwright's ward, mote and searing line (Magic and the Chapel) // every-ink: a night well leaking, ink pushed back, an inkling (group 6) // every-arts: a lance's lit line, marks, dazzle and the flash cooldown (group 6) // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn; every-works-2: a Wickworks vent line about to blast; every-roots: Rootward's roots catching fire (group 5)
 const EVERY_STEPS = Number(process.env.SMOKE_EVERY_STEPS || 120);
 let everyChecks = 0;
 const firstDiff = (x, y, path = '') => {

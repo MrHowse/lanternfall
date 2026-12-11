@@ -22,6 +22,7 @@ Object.assign(KEYMAP, { q: 'knock' }); // w2-umbral
 Object.assign(KEYMAP, { p: 'spill' }); // group 4: spill lantern oil (src/surfaces.js)
 Object.assign(KEYMAP, { w: 'lightview' }); // group 6: Lightview overlay, costs no turn (src/ui-lightview.js)
 Object.assign(KEYMAP, { e: 'flash', a: 'lance' }); // group 6: lantern arts (src/lanternarts.js, src/ui-lanternarts.js)
+Object.assign(KEYMAP, { s: 'rites', S: 'riteagain' }); // Magic and the Chapel: the Rites sheet, the last working again (src/ui-rites.js)
 import { installDistrictsUi } from './ui-districts.js';
 import { installChronicleUi } from './ui-chronicle.js';
 import { unreadableNote, descentRates, DESCENTS_LAST } from './chronicle.js';
@@ -40,6 +41,7 @@ import { installWhatsNewUi } from './ui-whatsnew.js';
 import { installSavesUi } from './ui-saves.js';
 import { installLightviewUi } from './ui-lightview.js';
 import { installLanternArtsUi } from './ui-lanternarts.js';
+import { installRitesUi } from './ui-rites.js';
 
 // Every lasting key, and the one way to them (src/store.js).
 import { store, SAVE_KEY, OLD_SAVE_KEY, META_KEY } from './store.js';
@@ -265,6 +267,8 @@ export class UI {
       case 'lightview': this.toggleLightview(); break; // no turn passes (src/ui-lightview.js)
       case 'flash': this.doFlash(); break; // takes a turn; a refusal costs none (src/ui-lanternarts.js)
       case 'lance': this.startLance(); break; // aim, then a turn
+      case 'rites': this.showRites(); break; // Magic and the Chapel (src/ui-rites.js)
+      case 'riteagain': this.castAgain(); break;
       case 'help': this.showHelp(); break;
       case 'sound': this.toggleSound(); break;
       case 'zoomin': this.zoomBy(2); break;
@@ -557,6 +561,8 @@ export class UI {
     } else if (t.mode === 'lance') {
       this.r.target = { path: g.lancePath(x, y).path, radius: 0, id, danger: false };
       this.banner(t.label);
+    } else if (t.mode === 'cast') {
+      this.castAim(x, y, id); // src/ui-rites.js
     } else if (t.mode === 'fire') {
       this.r.target = { path: g.shotPath(x, y), radius: 0, id, danger: false };
       this.banner(t.label);
@@ -577,7 +583,7 @@ export class UI {
     if (e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     if (e.key === 'Escape') { this.endTarget(); return; }
-    if (e.key === 'Enter' || e.key === ({ zap: 'z', fire: 'v', hook: 'v', lance: 'a' }[t.mode] || 't')) { this.fire(); return; }
+    if (e.key === 'Enter' || e.key === ({ zap: 'z', fire: 'v', hook: 'v', lance: 'a', cast: 's' }[t.mode] || 't')) { this.fire(); return; }
     if (e.key === 'Tab' || e.key === ' ') {
       if (!t.list.length) return;
       t.i = (t.i + (e.shiftKey ? -1 : 1) + t.list.length) % t.list.length;
@@ -596,7 +602,7 @@ export class UI {
 
   fire() {
     const g = this.game, t = this.targeting; if (!t) return;
-    const ok = t.mode === 'zap' ? g.zapWand(t.itemId, t.x, t.y) : t.mode === 'lance' ? g.lance(t.x, t.y) : t.mode === 'fire' ? g.fireAt(t.x, t.y) : t.mode === 'hook' ? g.hookAt(t.x, t.y) : g.throwItem(t.itemId, t.x, t.y);
+    const ok = t.mode === 'zap' ? g.zapWand(t.itemId, t.x, t.y) : t.mode === 'lance' ? g.lance(t.x, t.y) : t.mode === 'cast' ? g.cast(t.spellId, t.x, t.y) : t.mode === 'fire' ? g.fireAt(t.x, t.y) : t.mode === 'hook' ? g.hookAt(t.x, t.y) : g.throwItem(t.itemId, t.x, t.y);
     if (ok) this.endTarget();
     this.after();
   }
@@ -1596,6 +1602,8 @@ installLandmarksUi(UI);
 installLightviewUi(UI);
 // Lantern arts: e flashes, a aims a lance (src/ui-lanternarts.js).
 installLanternArtsUi(UI);
+// The Rites sheet: s lists your spells, S casts the last again (src/ui-rites.js).
+installRitesUi(UI);
 installHelpUi(UI, KEYMAP);
 installGuideUi(UI);
 export { KEYMAP };

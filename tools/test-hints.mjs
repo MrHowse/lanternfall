@@ -191,8 +191,8 @@ test('the Keys tab is generated from the keymap and covers every mapped action',
   assert.deepEqual(keyRows({ ' ': 'wait', '.': 'wait' })[0].keys, ['space', '.']);
 });
 
-test('six help tabs, each short, in the game’s spelling', () => {
-  assert.deepEqual(HELP_TABS.map((t) => t.name), ['Basics', 'The Lantern', 'The City', 'Fighting', 'Keys', 'Between Runs']);
+test('seven help tabs, each short, in the game’s spelling', () => {
+  assert.deepEqual(HELP_TABS.map((t) => t.name), ['Basics', 'The Lantern', 'The City', 'Fighting', 'Keys', 'Magic and the Chapel', 'Between Runs']);
   for (const t of HELP_TABS) {
     const words = tabText(t, { keymap: KEYMAP }).split(' ').length;
     assert.ok(words > 40 && words < (t.id === 'keys' ? 400 : 280), `${t.name}: ${words} words`);

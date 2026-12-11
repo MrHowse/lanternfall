@@ -380,7 +380,7 @@ test('teaching: the arms hint, Help, What\'s new, MODDING, CHANGELOG and the roa
   const fight = tabText(HELP_TABS.find((t) => t.id === 'fighting'), {});
   assert.match(fight, /burn, chill or dazzle/);
   assert.match(WHATS_NEW.find((b) => b.id === 'arts').text, /set foes alight, bite with frost or dazzle/);
-  assert.match(WHATS_NEW_ID, /^(variety|longgame)-/); // later sweep pieces bump it
+  assert.match(WHATS_NEW_ID, /^(variety|longgame|chapel)-/); // later sweep pieces bump it
   const mod = root('MODDING.md');
   for (const w of ['Arms with a gift', 'oilDrink', 'dawnBane', 'thorns', 'resist', 'resistOf', 'wornSum']) assert.ok(mod.includes(w), `MODDING mentions ${w}`);
   assert.match(root('CHANGELOG.md'), /Arms with a gift/);

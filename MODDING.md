@@ -44,6 +44,7 @@ You can change the game in two ways:
 - [The lantern dial](#the-lantern-dial)
 - [Lightview](#lightview)
 - [Lantern arts: Flash and Lance](#lantern-arts-flash-and-lance)
+- [Spells and prayers](#spells-and-prayers)
 - [Lenses](#lenses)
 - [Trade-offs and curses](#trade-offs-and-curses)
 - [Umbral architecture](#umbral-architecture)
@@ -192,6 +193,10 @@ A mod can read its own trait fields with `game.trait('myField')` in an event hoo
 `unlock`, `setup(game, give)` (gear and perks), a suggested spread `attr` (used by the
 Recommended button and the sim bot; must cost no more than 8 points) and `lean` (a few
 words about it). A calling may also have a `trait` with the same fields as an ancestry's.
+A calling with a **`school`** (`'wick'`: spells paid in lantern oil) learns that
+school's workings as it levels (see [Spells and prayers](#spells-and-prayers));
+the engine reads the school, never the calling's id. The Wickwright also sets
+`maxOil` (1800) in its `setup`.
 
 ## Monster fields
 
@@ -1296,6 +1301,111 @@ shadow things it can see stand within three tiles, in the flash's reach, none
 already fleeing, with more than 400 oil (`FLASH_BOT_OIL`) and the wick ready.
 It never lances. `--no-flash` turns the flash off and plays the same seeds
 with the default bot for an A/B line.
+
+## Spells and prayers
+
+*Magic and the Chapel, item 1.* A calling with a `school` casts. The behaviour
+is `src/magic.js` (a `Game` mixin, no DOM), the numbers and words
+`src/data/magic.js`, the wiring `src/packs/magic.js`, the Rites sheet and keys
+`src/ui-rites.js` (`s` lists your workings, a number casts one, `S` casts the
+last again). The Wickwright (`school: 'wick'`) casts **spells paid in lantern
+oil**; prayers (`school: 'candle'`, paid in devotion) come later and use the
+same registry.
+
+**Adding a spell.** One registry holds both, `reg.spells`, upserted like
+`addBoon` (an existing id is merged):
+
+```js
+export default {
+  name: 'cinder-hush',
+  setup(api) {
+    api.addSpell({
+      id: 'hush', name: 'Cinder Hush', level: 3, school: 'wick', pays: 'oil', cost: 30, aim: 'self',
+      desc: (def, F) => `Every sleeper within ${2 + F} sleeps on, deeper.`,
+      check(g, def, x, y, F) { return g.s.monsters.some((m) => m.asleep) ? null : 'Nothing near is asleep.'; },
+      cast(g, def, x, y, F) {
+        for (const m of g.s.monsters) if (m.asleep && Math.max(Math.abs(m.x - g.player.x), Math.abs(m.y - g.player.y)) <= 2 + F) m.status.slow = 5;
+        g.msg('You breathe the flame down to a whisper.', 'magic');
+        g.fx.push({ t: 'veil', x: g.player.x, y: g.player.y, r: 2 + F }); // every effect needs a sound: reuse one or add your own
+      },
+    });
+  },
+};
+```
+
+| Field | Meaning |
+|---|---|
+| `id`, `name` | key, and the name in the sheet and the log |
+| `level` | the character level it is learnt at, automatically (no books, no choice) |
+| `school` | `'wick'` (spells) or `'candle'` (prayers): only a calling of that school knows it |
+| `pays` | `'oil'` or `'devotion'` |
+| `cost` | oil before Wits trims it; 0 is free |
+| `aim` | `'self'`, `'bolt'` or `'beam'` (aimed like a wand, through `zapPath`), or `'tile'` |
+| `range` or `rangeBase` + `rangePerF` | how far an aimed spell reaches |
+| `desc` | a string, or `desc(def, F)`: one line for the sheet at power F |
+| `check(game, def, x, y, F)` | optional: a refusal line, or null. Must not change the game. |
+| `cast(game, def, x, y, F)` | what it does. The engine has already spent the oil and will make the noise. |
+
+**Power and cost.** F is the dial when you cast (`game.spellPower()`): Wick 1,
+Open 2, Blaze 3; Shuttered refuses. The oil a spell costs is
+`max(MAGIC.minCost, ceil(cost x (1 - Wits oilSave)))` (`game.spellCost(def)`):
+Wits only, not rings, perks or blessings. Every cast takes a turn and makes a
+noise of `MAGIC.noiseBase + MAGIC.noisePerF x F` (2 + 2F) where you stood.
+`game.castBlock(def)` says why not (no lantern in hand, set down, in town,
+swimming, carrying the Dawnstone, shuttered, too little oil, not learnt, not
+your school); a refusal costs no turn and makes no sound.
+
+**Methods.** `game.cast(id, x, y)` (true if a turn was used),
+`game.knownWorkings()`, `game.spellList()`, `game.spellDef(id)`,
+`game.magicSchool()`, `game.spellPower()`, `game.spellCost(def)`,
+`game.spellRange(def, F)`, `game.spellPath(def, x, y, F)` (a bolt stops where
+you aimed it if it meets nothing first), `game.spellTargets(def)`,
+`game.spellStrike(m, n, kind)` (a spell's blow, after the Warden's memory) and
+`game.spellLightHolds(x, y)` (false on umbral ground).
+
+**Filter and events.** `'spellCost'` (`(game, oil, def) => oil`); `'cast'`
+(`def, F, x, y`) after every cast; `'levelUp'` (`level`), emitted by `gainXp` for
+every level reached, which is how a calling learns (`game.learnWorkings`).
+
+**State.** `s.magic = { last: { id, x, y, target }, n: { id: casts } }`;
+`player.ward` with the status `warded` (Wick-ward's pool, taken first by the
+`'playerDamage'` filter); per level, `level.motes` and `level.sear`, both
+`[[x, y, untilTurn], ...]`, plain JSON saved with the level (`SAVE_VERSION` 11),
+added as lights of kind `'mote'` (radius 1) and `'sear'` (radius 0). No spell's
+light holds on umbral ground.
+
+**The nine spells** (numbers in `SPELLS`, on `--tune`: `--tune SPELLS.ember.cost=15`):
+
+| Lv | Spell | Oil | Aim | At power F |
+|---|---|---|---|---|
+| 1 | Ember Dart | 12 | bolt, 6 | 1d6 + 2F fire to the first thing hit; at Blaze it burns 3; oil or grease where it lands catches; a `reflect` monster sends it back |
+| 1 | Wick-ward | 25 | self | for 20 turns the next 4 + 3F damage is soaked up |
+| 2 | Soot Veil | 25 | self | the dial drops to Shuttered; whatever awake sees you within 5 is hooded 4 + 2F turns (bosses and the blind shrug it off) |
+| 3 | Moth-lure | 20 | tile, 8 | a mote of light (radius 1) for 10 + 5F turns, and a noise of 6 + 2F there; an eater beside it drinks it; never beside umbral ground |
+| 4 | Tallow-mend | 60 | self | heal 4 + 4F |
+| 5 | Drink the Flame | 0 | self | every fire within 2 on a clear line goes out, 8 oil each, at most 80; puts out your own burning; works from a dry lantern |
+| 6 | Ember-strew | 35 | tile, 6 | burning oil on the tile (Wick), a plus (Open), the 3x3 (Blaze); never on a tile beside you |
+| 8 | Searing Glass | 50 | beam, 4 + 2F | 1d8 + 2F light to all on it, double for a thing of the dark (not `noDazzle`); its tiles stay lit 10 turns |
+| 10 | Flicker | 40 | tile, 3 + F | step to a lit floor tile on your map and in your line of sight, reachable on foot within 3 x the range; not onto a monster, water, a chasm, fire, umbral ground or a trap |
+
+Aimed tile spells take a floor tile on your map along a clear line from you,
+lit or not.
+
+**The Warden remembers a wickwright** (`WARDEN_ADAPT.wickwright`): its
+`m.memory.spellWard` (`SPELL_WARD`, 0.5) is the share of a spell's damage it
+takes in its first phase.
+
+**The bot** (`tools/sim.mjs`, `Bot.castDefend` and `Bot.castAttack`) keeps at
+least `CAST_FLOOR` (250) oil after any spell but Drink and Flicker. Before the
+emergency potions: Drink when burning or among three fires; Flicker away under
+25% health with something beside it and no healing potion; Soot Veil under 35%
+with two or more hunters within 4; Tallow-mend under 45% with nothing beside
+it and over 300 oil; Wick-ward with something beside it under 80% health and
+over 300 oil. After the flash: Searing Glass through two or more (or one thing
+of the dark) with over 500 oil, Ember-strew under two or more 3-6 tiles off,
+Ember Dart at the most dangerous thing in reach with over 400 oil. It ignores
+Moth-lure. `--no-cast` never casts (an A/B with the default bot), and
+`--calling a,b,c` spreads runs over just those callings.
 
 ## Lenses
 

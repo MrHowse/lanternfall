@@ -158,6 +158,11 @@ export const HINTS = [
   { id: 'flash', when: (g, e) => tick(e) && below(g) && !P(g).lantern && !P(g).noLantern && (P(g).oil ?? 0) >= FLASH.oil + 100 && !(g.flashReadyIn?.() > 0)
       && seesMon(g, (m, d) => !!m.hunting && (!!d.shadow || d.photic === 'shy') && !d.noDazzle),
     get text() { return `Press e to flash (${FLASH.oil} oil): everything in your light is dazzled for a few turns, and shy and shadow things burn and flee. The wick then needs ${FLASH.cooldown} turns.`; }, key: 'e' },
+  // Magic and the Chapel, item 1: a Wickwright's first turn below, and each new spell learnt.
+  { id: 'spells', when: (g, e) => tick(e) && below(g) && g.magicSchool?.() === 'wick',
+    text: 'You cast with lantern oil. Press s for your spells: the brighter your dial, the harder they land, and the further off they are heard.', key: 's' },
+  { id: 'learnt', when: (g, e) => !!e && e.t === 'learn',
+    text: 'Your flame has learnt a new word. Press s to see what it does at your dial; S casts your last spell again.', key: 's', gap: 0 },
   { id: 'lance', when: (g, e) => tick(e) && below(g) && (S(g).depth || 0) >= 2 && !P(g).lantern && !P(g).noLantern && (P(g).oil ?? 0) >= LANCE.oil + 200
       && seesMon(g, (m) => !!m.hunting && Math.max(Math.abs(m.x - P(g).x), Math.abs(m.y - P(g).y)) >= 4),
     get text() { return `Press a to aim a lance (${LANCE.oil} oil): a beam that lights its line for ${LANCE.lightTurns} turns and marks what it touches. You see a marked thing in the dark, and hit it more often.`; }, key: 'a' },

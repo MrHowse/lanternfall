@@ -65,8 +65,14 @@ export const magicMethods = {
     return def.rangeBase != null ? def.rangeBase + (def.rangePerF || 0) * F : def.range ?? 0;
   },
   // The bolt or beam a spell would follow towards (tx, ty) (zapPath's shapes).
+  // A bolt stops where you aimed it if it meets nothing first (a wand's flies on).
   spellPath(def, tx, ty, F = this.spellPower()) {
-    return this.zapPath(tx, ty, def.aim === 'beam' ? 'beam' : 'bolt', this.spellRange(def, F));
+    const z = this.zapPath(tx, ty, def.aim === 'beam' ? 'beam' : 'bolt', this.spellRange(def, F));
+    if (def.aim !== 'beam' && !z.target) {
+      const k = z.path.findIndex(([x, y]) => x === tx && y === ty);
+      if (k >= 0 && k < z.path.length - 1) { z.path = z.path.slice(0, k + 1); z.end = z.path[k]; }
+    }
+    return z;
   },
   // Why this working can't be cast now (a line for the log), or null.
   // Spells: a lantern in hand (the lantern arts' rules: not set down, not in
@@ -116,7 +122,7 @@ export const magicMethods = {
       def.cast(this, def, tx, ty, F);
       this.noise(ox, oy, MAGIC.noiseBase + MAGIC.noisePerF * F, 'spell');
       this.lightDirty();
-      this.discover?.(def.pays === 'oil' ? 'wickwrights' : 'votaries');
+      if (def.pays === 'oil') this.discover?.('wickwrights');
       this.emit('cast', def, F, tx, ty);
       return true;
     });
@@ -197,12 +203,14 @@ export const magicMethods = {
     const lv = this.level;
     return inside(lv, x, y) && !TILE[tileAt(lv, x, y)]?.umbral;
   },
-  // Is (x, y) a seen, walkable floor tile within r of you (Chebyshev)?
+  // Is (x, y) a walkable floor tile within r of you (Chebyshev), on your map and
+  // along a clear line from you? (It may lie in the dark: you aim where you know
+  // the floor is.)
   spellSpot(x, y, r) {
     const lv = this.level, p = this.player;
     if (!inside(lv, x, y)) return MAGIC_TEXT.notFloor;
     if (cheb(x, y, p.x, p.y) > r) return MAGIC_TEXT.tooFar(r);
-    if (!this.vis?.[idx(lv, x, y)]) return MAGIC_TEXT.unseen;
+    if (!lv.seen[idx(lv, x, y)] || !this.clearLine(p.x, p.y, x, y)) return MAGIC_TEXT.unseen;
     if (!this.walkableAt(x, y)) return MAGIC_TEXT.notFloor;
     return null;
   },
@@ -326,7 +334,6 @@ export const SPELL_ACTS = {
       const p = g.player;
       const no = g.spellSpot(x, y, def.range);
       if (no) return no;
-      if (!g.clearLine(p.x, p.y, x, y)) return MAGIC_TEXT.unseen;
       const cells = SPELL_ACTS.strew.cells(def, x, y, F);
       if (cells.some(([cx, cy]) => cheb(cx, cy, p.x, p.y) <= 1)) return MAGIC_TEXT.nearYou;
       if (!cells.some(([cx, cy]) => g.surfaceFits(cx, cy, 'fire'))) return MAGIC_TEXT.notFloor;

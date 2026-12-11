@@ -211,7 +211,7 @@ test('carried: hint, Help, What\'s new, MODDING and CHANGELOG', () => {
   assert.equal(h.when(n, { t: 'tick' }), false);
   assert.ok(HELP_TABS.some((t) => /Carried lanterns/.test(String(t.html?.({ keymap: {} }) ?? t.text ?? ''))) || /Carried lanterns/.test(root('src/ui-help.js')));
   assert.match(WHATS_NEW.find((b) => b.id === 'chronicle').text, /earns a title/);
-  assert.match(WHATS_NEW_ID, /^longgame-\d+$/);
+  assert.match(WHATS_NEW_ID, /^(longgame|chapel)-\d+$/);
   assert.notEqual(WHATS_NEW_ID, 'longgame-2');
   const mod = root('MODDING.md');
   for (const w of ['flags.carried', 'CARRIED_TITLES', 'standingBounties', "'grudge'", 'grudgePaid']) assert.ok(mod.includes(w), `MODDING mentions ${w}`);

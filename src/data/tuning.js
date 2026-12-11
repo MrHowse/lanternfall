@@ -37,6 +37,7 @@ import * as surfaces from './surfaces.js';
 import * as arts from './arts.js';
 import * as ice from './ice.js';
 import * as lanternarts from './lanternarts.js';
+import * as magic from './magic.js';
 import * as inkdark from './inkdark.js';
 import * as dawnroad from './dawnroad.js';
 import * as affixes from './affixes.js';
@@ -121,6 +122,10 @@ export const TUNING = {
   INK: inkdark.INK,
   // Lance (key a): oil, range, lightTurns (how long its line stays lit), mark (turns marked).
   LANCE: lanternarts.LANCE,
+  // src/data/magic.js (Magic and the Chapel): every spell's numbers (cost, range,
+  // dice, power per dial step...) and the cast noise. Try: --tune SPELLS.ember.cost=15
+  SPELLS: magic.SPELLS,
+  MAGIC: magic.MAGIC,
   // src/data/dawnroad.js: the Dawn Road home (group 7): the stone's light and
   // notice, the score multiplier, how many hollows follow and when (hollowsFirst,
   // hollowsPerDepth, hollowsEvery, hollowMax, hollowDelay, riseReach), track.

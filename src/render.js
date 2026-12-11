@@ -188,6 +188,18 @@ export class Renderer {
         case 'flash': this.flashes.push({ x: e.x, y: e.y, r: e.r + 0.5, colour: '#ffffff', t0: now, dur: 450 }); this.burst(e.x, e.y, '#fffbe8', 16, now, 1.4); break;
         case 'lance': this.beams.push({ ...e, t0: now, dur: 520 }); { const end = e.path[e.path.length - 1]; if (end) this.burst(end[0], end[1], e.colour, 6, now, 0.7); } break;
         case 'dust': for (const [x, y] of e.cells) this.burst(x, y, '#a08a6a', 5, now + 60, 0.6); this.shake = Math.max(this.shake, 4); break;
+        // Magic and the Chapel, item 1 (src/magic.js): the Wickwright's spells.
+        case 'emberDart': this.burst(e.x, e.y, '#ff9a3a', 10, now + 80, 0.8); break;
+        case 'ward': this.flashes.push({ x: e.x, y: e.y, r: 1.3, colour: '#ffd27a', t0: now, dur: 800 }); break;
+        case 'wardBreak': this.burst(e.x, e.y, '#ffd27a', 12, now, 1); break;
+        case 'veil': this.flashes.push({ x: e.x, y: e.y, r: (e.r || 5) + 0.5, colour: '#2a2040', t0: now, dur: 900 }); this.burst(e.x, e.y, '#6a5a9a', 18, now, 1.4); break;
+        case 'mote': this.flashes.push({ x: e.x, y: e.y, r: 1.2, colour: '#ffe9a8', t0: now, dur: 700 }); this.burst(e.x, e.y, '#fff4c8', 6, now, 0.5); break;
+        case 'tallowMend': this.burst(e.x, e.y, '#9ae05a', 10, now, 0.7); this.flashes.push({ x: e.x, y: e.y, r: 1, colour: '#ffd27a', t0: now, dur: 600 }); break;
+        case 'drinkFlame': for (const [x, y] of e.cells || []) this.burst(x, y, '#ffb347', 6, now, 0.6); this.flashes.push({ x: e.x, y: e.y, r: 1.2, colour: '#ffb347', t0: now + 120, dur: 600 }); break;
+        case 'strew': for (const [x, y] of e.cells || [[e.x, e.y]]) this.burst(x, y, '#ff7a2a', 5, now, 0.7); break;
+        case 'sear': this.beams.push({ ...e, t0: now, dur: 560 }); { const end = e.path[e.path.length - 1]; if (end) this.burst(end[0], end[1], e.colour, 10, now, 0.9); } break;
+        case 'flicker': this.flashes.push({ x: e.x, y: e.y, r: 1, colour: '#ffe08a', t0: now, dur: 500 }); break;
+        case 'learn': this.flashes.push({ x: e.x, y: e.y, r: 2, colour: '#ffd27a', t0: now, dur: 900 }); this.burst(e.x, e.y, '#ffe9a8', 10, now, 0.6); break;
         case 'win': this.flashes.push({ x: e.x, y: e.y, r: 12, colour: '#fff1a8', t0: now, dur: 2500 }); break;
         // A new map: drop effects still queued for the old one (a fall's damage number, say).
         case 'level': this.disp.clear(); this.cam = null; this.floats = []; this.parts = []; this.flashes = []; this.projs = []; this.beams = []; break;

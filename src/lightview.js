@@ -43,6 +43,8 @@ export const SOURCE_NAMES = {
   gutter: 'a fallen delver’s lantern',
   kindled: 'a kindled creature’s glow',
   lance: 'the line your lance lit',
+  mote: 'a mote of light you cast (Moth-lure)',
+  sear: 'the line your searing glass burnt',
 };
 export const sourceName = (kind) => SOURCE_NAMES[kind] || 'a light';
 

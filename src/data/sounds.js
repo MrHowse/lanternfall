@@ -319,6 +319,30 @@ export const SOUNDS = {
   // Emberwell sees the dawn: a long rising chord in two voices, then a bell.
   dawnHome: { type: 'chord', wave: 'triangle', freqs: [262, 330, 392, 523, 659, 784], step: 0.3, dur: 2.4, gain: 0.07, rev: 0.5,
     also: [{ type: 'tone', wave: 'sine', freq: 1046, to: 1040, dur: 2, gain: 0.03, delay: 1.6, rev: 0.5 }] },
+
+  // Magic and the Chapel, item 1: the Wickwright's spells (src/magic.js). Each
+  // has a breath of the flame in it: a soft whoosh under its own colour.
+  emberDart: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 700, to: 2200, q: 2, dur: 0.22, gain: 0.06, vary: 0.08,
+    also: [{ type: 'tone', wave: 'triangle', freq: 520, to: 260, dur: 0.2, gain: 0.03 }] },
+  ward: { type: 'chord', wave: 'sine', freqs: [392, 587, 784], step: 0.03, dur: 0.7, attack: 0.08, gain: 0.04, rev: 0.4,
+    also: [{ type: 'noise', color: 'brown', filter: 'lowpass', freq: 500, dur: 0.4, attack: 0.1, gain: 0.04 }] },
+  wardBreak: { type: 'noise', color: 'white', filter: 'highpass', freq: 2400, to: 900, dur: 0.3, gain: 0.05,
+    also: [{ type: 'tone', wave: 'sine', freq: 784, to: 330, dur: 0.35, gain: 0.03 }] },
+  veil: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 1200, to: 180, dur: 0.8, attack: 0.05, gain: 0.07,
+    also: [{ type: 'tone', wave: 'sine', freq: 220, to: 110, dur: 0.6, gain: 0.025 }] },
+  mote: { type: 'tone', wave: 'sine', freq: 1320, to: 1400, dur: 0.9, attack: 0.1, gain: 0.03, wobble: 6, depth: 0.02, rev: 0.5 },
+  tallowMend: { type: 'chord', wave: 'triangle', freqs: [330, 440, 554], step: 0.08, dur: 0.6, gain: 0.04, rev: 0.3,
+    also: [{ type: 'noise', color: 'brown', filter: 'lowpass', freq: 400, dur: 0.3, gain: 0.03 }] },
+  drinkFlame: { type: 'noise', color: 'pink', filter: 'lowpass', freq: 2400, to: 300, dur: 0.6, attack: 0.05, gain: 0.07,
+    also: [{ type: 'tone', wave: 'sine', freq: 300, to: 620, dur: 0.5, gain: 0.03, delay: 0.1 }] },
+  strew: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 500, to: 1500, q: 1.2, dur: 0.5, attack: 0.04, gain: 0.08,
+    also: [{ type: 'tone', wave: 'sawtooth', freq: 140, to: 90, dur: 0.4, gain: 0.03, lp: 700 }] },
+  sear: { type: 'tone', wave: 'sawtooth', freq: 2200, to: 900, dur: 0.45, gain: 0.05, lp: 5200,
+    also: [{ type: 'noise', color: 'white', filter: 'highpass', freq: 3500, dur: 0.35, gain: 0.04 }] },
+  flicker: { type: 'tone', wave: 'sine', freq: 900, to: 1800, dur: 0.18, gain: 0.04, rev: 0.3,
+    also: [{ type: 'noise', color: 'white', filter: 'bandpass', freq: 2600, q: 2, dur: 0.12, gain: 0.03 }] },
+  // A new word learnt: three soft rising notes, like a wick catching.
+  learn: { type: 'pluck', freqs: [523, 659, 988], step: 0.11, dur: 0.6, gain: 0.05, bright: 3600, rev: 0.4 },
 };
 
 // game.fx entry type -> sound key. A few types pick a variant in src/audio.js
@@ -392,6 +416,9 @@ export const FX_SOUNDS = {
   epitaph: 'epitaph', rite: 'rite',
   // Walk their road (src/walkroad.js): their mark seen, and gone past it.
   walkmark: 'walkmark', walkpassed: 'walkpassed',
+  // Magic and the Chapel, item 1 (src/magic.js): the nine spells and a word learnt.
+  emberDart: 'emberDart', ward: 'ward', wardBreak: 'wardBreak', veil: 'veil', mote: 'mote', tallowMend: 'tallowMend',
+  drinkFlame: 'drinkFlame', strew: 'strew', sear: 'sear', flicker: 'flicker', learn: 'learn',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes
