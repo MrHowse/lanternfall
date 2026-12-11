@@ -7,6 +7,9 @@
 // runs, kills, potions, scrolls, deepest, wins, gold. `setup(game, give)`
 // builds the starting pack; `give(type, extra)` adds an item and returns it.
 // (Callings used to be called kits; KITS below is the same list.)
+// `school` (Magic and the Chapel): which list of workings the calling learns as
+// it levels: 'wick' (spells paid in oil, src/magic.js). Engine code reads the
+// school, never the calling's id, so a mod's calling can cast too.
 export const CALLINGS = [
   {
     id: 'wanderer', name: 'Wanderer', unlock: null,
@@ -91,6 +94,19 @@ export const CALLINGS = [
       g.player.equip.armour = give('leather').id;
       give('oil', { qty: 3 });
       g.grantPerk('kindler');
+    },
+  },
+  {
+    id: 'wickwright', name: 'Wickwright', school: 'wick', unlock: { stat: 'lampsLit', n: 4, text: 'Relight 4 city lamps (across all runs)' },
+    attr: { might: 8, agility: 10, wits: 13, grit: 9 }, lean: 'Wits, for oil that goes further.',
+    desc: 'A lamplighter of the Line who learnt to speak through the flame. Casts with lantern oil (s): spells land harder at a brighter dial, and are heard further off. A wick-knife, leather, a brass reservoir (1800 oil), two flasks and one potion of healing.',
+    maxOil: 1800,
+    setup(g, give) {
+      g.player.equip.weapon = give('wickknife').id;
+      g.player.equip.armour = give('leather').id;
+      give('p_heal');
+      give('oil', { qty: 2 });
+      g.player.maxOil = this.maxOil ?? 1800;
     },
   },
 ];

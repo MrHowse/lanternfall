@@ -334,4 +334,5 @@ export const CHOOSE_WHY = {
   shade: 'Pick it to be missed. Fights you choose, not fights that find you.',
   veteran: 'Pick it to skip the easy part. The hard part is still there.',
   sapper: 'Pick it if fire and a long pole sound like a plan.',
+  wickwright: 'Pick it to fight from a distance with your oil, and keep an eye on the gauge.',
 };

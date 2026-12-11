@@ -7,6 +7,7 @@ import { generateLevel, distanceMap, randomFloor, idx, inside, tileAt, inSpecial
 import { computeFov, line, dist, edist } from './fov.js';
 import { POTION_LOOKS, SCROLL_WORDS, WAND_WOODS } from './data/items.js';
 import { BREW_TEXT } from './data/brews.js';
+import { MAGIC_TEXT } from './data/magic.js';
 import { ROOMS, THEMES, BOONS } from './data/rooms.js';
 import { legendMethods } from './legends.js';
 import { ANCESTRIES } from './data/ancestries.js';
@@ -47,7 +48,9 @@ export const MAX_DEPTH = 15;
 // 9: the Inkdark (group 6): lv.ink (a layer), lv.inkWells, inkRng, inkTurns, inkCap, inkN, inkLeft, inkSaid.
 // 10: two ring slots (variety sweep): player.equip has ring1 and ring2, and rings are
 //     their own item kind, so a version 9 save's equip.charm may hold a ring.
-export const SAVE_VERSION = 10;
+// 11: Magic and the Chapel (one bump for the branch): lv.motes and lv.sear (a
+//     Wickwright's lights), p.ward and p.status.warded, s.magic (src/magic.js).
+export const SAVE_VERSION = 11;
 export const INV_MAX = 18;
 // How far a wand reaches unless its definition says otherwise, and the most
 // charges a wand can hold after recharging.
@@ -929,7 +932,7 @@ export class Game {
       if (--st[k] <= 0) {
         delete st[k];
         if (a === this.player) {
-          const end = { haste: 'You slow back down.', confused: 'Your head clears.', asleep: 'You wake up.', mind: 'Your sense of the other creatures fades.', poison: 'The poison wears off.', slow: 'You speed back up.', invisible: 'You can be seen again.', ...BREW_TEXT.ends }[k];
+          const end = { haste: 'You slow back down.', confused: 'Your head clears.', asleep: 'You wake up.', mind: 'Your sense of the other creatures fades.', poison: 'The poison wears off.', slow: 'You speed back up.', invisible: 'You can be seen again.', ...BREW_TEXT.ends, ...MAGIC_TEXT.ends }[k];
           if (end) this.msg(end, 'info');
         }
       }
@@ -1099,6 +1102,7 @@ export class Game {
       this.msg(`You reach level ${p.level}! Choose a perk.`, 'level');
       this.fx.push({ t: 'levelup', x: p.x, y: p.y });
       this.interrupt = 'level';
+      this.emit('levelUp', p.level); // Magic and the Chapel: a working may be learnt (src/magic.js)
     }
     if (this.s.perkQueue && !this.s.pendingPerks) this.offerPerks();
   }
@@ -2179,6 +2183,7 @@ export function buildRegistry(base, mods = []) {
     endings: (base.endings || ENDINGS).map((d) => ({ ...d })), // what lifting the Dawnstone offers (src/data/endings.js)
     shops: (base.shops || SHOPS).map((d) => ({ ...d })),
     affixes: (base.affixes || AFFIXES).map((d) => ({ ...d })), // words on single pieces of gear (src/data/affixes.js)
+    spells: (base.spells || []).map((d) => ({ ...d })), // spells and prayers (src/magic.js); the magic pack adds the Wickwright's
     hooks: {},
     filters: {},
     generators: {},
@@ -2202,6 +2207,8 @@ export function buildRegistry(base, mods = []) {
     addEnding: (def) => upsert(reg.endings, def),
     // An affix { id, name, kinds, tone, freq, value, ...worn fields } (src/data/affixes.js).
     addAffix: (def) => upsert(reg.affixes, def),
+    // A spell or prayer { id, name, level, school, pays, cost, aim, check?, cast } (src/magic.js, MODDING.md).
+    addSpell: (def) => upsert(reg.spells, def),
     addShop: (def) => upsert(reg.shops, { sells: () => false, services: [], ...def }),
     addStock: (shopId, itemId, qty = 1) => { const s = reg.shops.find((x) => x.id === shopId); if (s) s.always = [...(s.always || []), { id: itemId, qty }]; },
     editMonster: (id, changes) => upsert(reg.monsters, { id, ...changes }),
@@ -2233,6 +2240,7 @@ export function buildRegistry(base, mods = []) {
   reg.ancestry = Object.fromEntries(reg.ancestries.map((d) => [d.id, d]));
   reg.shop = Object.fromEntries(reg.shops.map((d) => [d.id, d]));
   reg.affix = Object.fromEntries(reg.affixes.map((d) => [d.id, d]));
+  reg.spell = Object.fromEntries(reg.spells.map((d) => [d.id, d]));
   return reg;
 }
 
@@ -2306,6 +2314,9 @@ Object.assign(Game.prototype, brewMethods);
 import { walkMethods, installWalk } from './walkroad.js';
 import { WALK_LEVELS } from './data/walkroad.js';
 Object.assign(Game.prototype, walkMethods); installWalk(Game.prototype);
+// Magic and the Chapel: spells paid in oil (src/magic.js).
+import { magicMethods } from './magic.js';
+Object.assign(Game.prototype, magicMethods);
 // The Dawn Road home (roadmap group 7): the stone carried back up to Emberwell.
 // Installed last: it wraps enterLevel, die and the lantern after everything else.
 import { dawnRoadMethods, installDawnRoad } from './dawnroad.js';

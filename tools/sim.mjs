@@ -79,6 +79,7 @@ import { MONSTERS } from '../src/data/monsters.js';
 import { ITEMS, OIL_FLASK } from '../src/data/items.js';
 import { PERKS } from '../src/data/perks.js';
 import { CALLINGS } from '../src/data/callings.js';
+import { SPELL_ACTS } from '../src/magic.js';
 import { T, trapKind, walkable } from '../src/tiles.js';
 import { idx, tileAt } from '../src/mapgen.js';
 import { BARREL_BLAST } from '../src/data/landmarks.js';
@@ -112,8 +113,12 @@ export function botBuild(reg, seed, opts = {}) {
   const T = opts.unlockTotals;
   const isOpen = (d) => !d.unlock || (!!T && (T[d.unlock.stat] || 0) >= d.unlock.n);
   // --calling all: spread the runs over every calling (picked from the seed).
-  const pool = T ? reg.callings.filter(isOpen) : reg.callings;
-  const calling = opts.calling === 'all' ? pool[hashSeed('calling-' + seed) % pool.length].id : (opts.calling || 'wanderer');
+  // Magic and the Chapel: --calling a,b,c spreads the runs over those callings
+  // the same way (so the seven callings before the Wickwright replay main's
+  // seed-to-calling mapping with --calling wanderer,lamplighter,...).
+  const list = typeof opts.calling === 'string' && opts.calling.includes(',') ? opts.calling.split(',').map((x) => x.trim()).filter(Boolean) : null;
+  const pool = list ? reg.callings.filter((d) => list.includes(d.id) && (!T || isOpen(d))) : T ? reg.callings.filter(isOpen) : reg.callings;
+  const calling = opts.calling === 'all' || list ? (pool.length ? pool[hashSeed('calling-' + seed) % pool.length].id : 'wanderer') : (opts.calling || 'wanderer');
   let ancestry = opts.ancestry && opts.ancestry !== 'random' ? opts.ancestry : null;
   if (!ancestry) {
     const open = reg.ancestries.filter(isOpen);
@@ -140,6 +145,10 @@ export const ROAD_REST = 0.6;
 // group 6: the bot flashes (src/lanternarts.js) only with more oil than this,
 // at FLASH_PACK or more shy or shadow things within FLASH_NEAR tiles.
 export const FLASH_BOT_OIL = 400, FLASH_PACK = 2, FLASH_NEAR = 3;
+// Magic and the Chapel, item 1: the oil a wickwright bot keeps after a cast
+// (CAST_FLOOR) and must have before each spell (Bot.castDefend, castAttack).
+export const CAST_FLOOR = 250, EMBER_BOT_OIL = 400, WARD_BOT_OIL = 300, MEND_BOT_OIL = 300, SEAR_BOT_OIL = 500;
+const SPELL_DRINK_CELLS = (g, def) => SPELL_ACTS.drink.cells(g, def);
 // group 6: the one lens the bot buys (the verdant lens: noticed from nearer while
 // lit, which helps any player) and the gold it must still have left over RESERVE.
 // Variety sweep item 6 (src/data/brews.js): known items the bot drops: the bad
@@ -230,6 +239,8 @@ export class Bot {
     this.botLens = opts.botLens || null;
     // Group 8: noRite (--no-rite) never pays for the rite of the chosen flame (pickRite).
     this.noRite = !!opts.noRite;
+    // Magic and the Chapel: noCast (--no-cast) never casts (castDefend, castAttack).
+    this.noCast = !!opts.noCast;
     // dawn (--dawn): take THE DAWN ROAD at the stone and climb home (pickEnding, climb).
     this.dawn = !!opts.dawn;
     this.resting = false;
@@ -311,6 +322,106 @@ export class Bot {
     if (this.drawKiln()) return true; // group 5: a Wickworks lamp kiln's oil
     if (this.housekeeping()) return true;
     return this.explore();
+  }
+
+  // --- Magic and the Chapel, item 1: a Wickwright's spells (src/magic.js).
+  // One attempt a turn in fight(): a refusal costs no turn and falls through.
+  // Never below CAST_FLOOR oil after a cast, except Drink the Flame and Flicker.
+  // castDefend runs before the emergency potions: Drink when burning or among
+  // fires, Flicker away when nearly dead with no healing potion, Soot Veil when
+  // low among a pack, Tallow-mend when hurt with nothing beside it, Wick-ward
+  // when something is beside it. castAttack runs after the flash: Searing Glass
+  // through two or more (or one thing of the dark), Ember-strew under a crowd
+  // three to six tiles off, Ember Dart at the worst thing in reach.
+  // The bot ignores Moth-lure: it needs a sneaking plan the bot lacks.
+  castOk(id, x, y) {
+    const g = this.g, def = g.spellDef?.(id);
+    if (!def || this.noCast || g.magicSchool?.() !== def.school || g.castBlock(def)) return false;
+    const F = g.spellPower();
+    return !(def.check && def.check(g, def, x ?? g.player.x, y ?? g.player.y, F));
+  }
+  castNow(id, x, y, why = '') {
+    const g = this.g;
+    if (!g.cast(id, x, y)) return false;
+    this.notes['cast_' + id] = (this.notes['cast_' + id] || 0) + 1;
+    this.log('cast', id, why);
+    return true;
+  }
+  castAfford(id, floor = CAST_FLOOR) { const g = this.g, def = g.spellDef(id); return g.player.oil - g.spellCost(def) >= floor; }
+  castDefend(threats, near, adjacent, hpFrac) {
+    const g = this.g, p = g.player;
+    if (this.noCast || g.magicSchool?.() !== 'wick') return false;
+    // Drink the Flame: burning, or three fires within reach, with room in the lantern.
+    if (g.knowsWorking('drink')) {
+      const def = g.spellDef('drink'), fires = SPELL_DRINK_CELLS(g, def).length;
+      if ((p.status.burning || (fires >= 3 && p.oil < p.maxOil - def.perTile * 3)) && this.castOk('drink')) return this.castNow('drink', null, null, 'fires ' + fires);
+    }
+    // Flicker: nearly dead, something beside us, no potion of healing: the lit tile farthest from them.
+    if (hpFrac < 0.25 && adjacent.length && !this.knownInv('p_heal') && g.knowsWorking('flicker') && this.castOk('flicker')) {
+      const at = this.flickerSpot(threats);
+      if (at && this.castNow('flicker', at[0], at[1], 'away')) { this.notes.fled++; return true; }
+    }
+    // Soot Veil: low, with two or more hunters (not great ones) within 4.
+    if (hpFrac < 0.35 && g.knowsWorking('veil') && near.filter(({ m, d }) => d <= 4 && !g.mdef(m).boss).length >= 2 && this.castAfford('veil') && this.castOk('veil')) return this.castNow('veil', null, null, 'low');
+    // Tallow-mend: hurt, nothing beside us.
+    if (hpFrac < 0.45 && !adjacent.length && p.oil > MEND_BOT_OIL && g.knowsWorking('mend') && this.castAfford('mend') && this.castOk('mend')) return this.castNow('mend', null, null, 'hurt');
+    // Wick-ward: something beside us and not at full health.
+    if (adjacent.length && hpFrac < 0.8 && !p.status.warded && p.oil > WARD_BOT_OIL && g.knowsWorking('ward') && this.castAfford('ward') && this.castOk('ward')) return this.castNow('ward', null, null, 'adjacent');
+    return false;
+  }
+  castAttack(threats, near, adjacent, totalDanger) {
+    const g = this.g, p = g.player;
+    if (this.noCast || g.magicSchool?.() !== 'wick') return false;
+    const F = g.spellPower();
+    // Searing Glass: two or more on the beam, or one thing of the dark.
+    if (p.oil > SEAR_BOT_OIL && g.knowsWorking('sear') && this.castAfford('sear')) {
+      const def = g.spellDef('sear'), R = g.spellRange(def, F);
+      let best = null;
+      for (const { m, d } of near) {
+        if (d > R) continue;
+        const z = g.spellPath(def, m.x, m.y, F), on = z.monsters.filter((x) => threats.includes(x));
+        const score = on.length + (on.some((x) => g.darkThing?.(g.mdef(x)) && !g.mdef(x).noDazzle) ? 1 : 0);
+        if (score >= 2 && (!best || score > best[2])) best = [m.x, m.y, score];
+      }
+      if (best && this.castOk('sear', best[0], best[1]) && this.castNow('sear', best[0], best[1], 'line ' + best[2])) return true;
+    }
+    // Ember-strew: two or more within 1 of a tile 3-6 off, with no fire beside us.
+    if (threats.length >= 2 && g.knowsWorking('strew') && this.castAfford('strew') && !this.fireBeside()) {
+      for (const { m, d } of near) {
+        if (d < 3 || d > 6) continue;
+        if (threats.filter((x) => cheb(x.x, x.y, m.x, m.y) <= 1).length < 2) continue;
+        if (this.castOk('strew', m.x, m.y) && this.castNow('strew', m.x, m.y, 'crowd')) return true;
+      }
+    }
+    // Ember Dart: the worst thing in reach on a clear bolt.
+    if (p.oil > EMBER_BOT_OIL && g.knowsWorking('ember') && this.castAfford('ember')) {
+      const def = g.spellDef('ember'), R = g.spellRange(def, F);
+      const list = near.filter(({ d }) => d <= R).sort((a, b) => this.danger(b.m) - this.danger(a.m));
+      for (const { m } of list) {
+        if (g.spellPath(def, m.x, m.y, F).target !== m || g.mdef(m).reflect) continue;
+        if (this.castOk('ember', m.x, m.y) && this.castNow('ember', m.x, m.y, m.type)) return true;
+        break;
+      }
+    }
+    return false;
+  }
+  fireBeside() {
+    const g = this.g, p = g.player;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (g.surfaceAt(p.x + dx, p.y + dy) === 'fire') return true;
+    return false;
+  }
+  // The lit tile Flicker could reach that is farthest from every threat (a few checked, best first).
+  flickerSpot(threats) {
+    const g = this.g, p = g.player, def = g.spellDef('flicker'), R = g.spellRange(def);
+    const spots = [];
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const x = p.x + dx, y = p.y + dy;
+      if ((!dx && !dy) || !g.walkableAt(x, y) || g.monsterAt(x, y) || !g.isLitAt(x, y)) continue;
+      spots.push([x, y, Math.min(...threats.map((m) => cheb(m.x, m.y, x, y)))]);
+    }
+    spots.sort((a, b) => b[2] - a[2]);
+    for (const [x, y, d] of spots.slice(0, 6)) if (d >= 2 && this.castOk('flicker', x, y)) return [x, y];
+    return null;
   }
 
   // --- group 6: lantern arts. Flash when FLASH_PACK or more shy or shadow
@@ -708,6 +819,7 @@ export class Bot {
     const lethal = adjacent.length && hpFrac < 0.6 && p.hp <= adjacent.map(({ m }) => diceRange(g.mdef(m).atk || 0)[1]).sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0);
     if (lethal) this.notes.lethalHeal = (this.notes.lethalHeal || 0) + 1;
     // --- end w5-polish ---
+    if (this.castDefend(threats, near, adjacent, hpFrac)) return true; // Magic and the Chapel: a wickwright's spells
     // Emergency: low health.
     if (hpFrac < 0.35 || (p.hp < 10 && adjacent.length) || lethal) {
       const heal = this.knownInv('p_heal');
@@ -747,6 +859,7 @@ export class Bot {
     }
 
     if (this.flashPack(threats)) return true; // group 6: lantern arts
+    if (this.castAttack(threats, near, adjacent, totalDanger)) return true; // Magic and the Chapel
 
     // Big fights: buffs and area attacks. The bell scatters a crowd.
     if ((totalDanger > 350 || adjacent.length >= 3) && hpFrac < 0.7 && this.ringBell()) return true;
@@ -1896,7 +2009,7 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
 // Given one, the sim plays the same seeds with the default bot as well and
 // prints the A/B line (--no-ab plays the flagged bot only). Later flags
 // (--ride) join this list.
-export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite'];
+export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast'];
 // The long-game budget (roadmap.md): a veteran may win at most this much more often.
 export const BUDGET_PTS = 2;
 export const BAND = [0.08, 0.12];
@@ -2043,7 +2156,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
+      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).

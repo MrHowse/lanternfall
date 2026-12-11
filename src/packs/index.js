@@ -24,5 +24,6 @@ import arms from './arms.js';
 import charms from './charms.js';
 import brews from './brews.js';
 import walkroad from './walkroad.js';
+import magic from './magic.js';
 
-export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice, works, roots, lanternarts, lenses, inkdark, dawnroad, curses, arms, charms, brews, walkroad];
+export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice, works, roots, lanternarts, lenses, inkdark, dawnroad, curses, arms, charms, brews, walkroad, magic];

@@ -18,7 +18,9 @@
 // when you step next to it), m.memory.shrugPotion (ignores the first thrown potion
 // of each phase), m.memory.seesDark (your shutter does not hide you from it),
 // m.memory.callShades (shades it calls, at half health, when its second phase
-// begins), m.memory.fireproof (no fire hurts it in its first phase).
+// begins), m.memory.fireproof (no fire hurts it in its first phase),
+// m.memory.spellWard (spells deal it this share of their damage in its first
+// phase; src/magic.js spellHurt).
 
 import { DAWN, DAWN_MEMORY } from './dawnroad.js';
 
@@ -28,6 +30,7 @@ export const LAMPLIGHTER_DRAIN = 150;
 export const SELLSWORD_ARMOUR = 2;
 export const VETERAN_SHADES = 2;
 export const DEFAULT_HP_MULT = 0.1;
+export const SPELL_WARD = 0.5; // a remembered wickwright: spells deal half in its first phase
 
 const addHp = (m, n) => { n = Math.round(n); m.maxHp += n; m.hp += n; };
 
@@ -39,6 +42,7 @@ export const WARDEN_ADAPT = {
   shade: { line: 'It has learnt to see without light', who: 'a night walker', apply(g, m) { m.memory.seesDark = true; } },
   veteran: { line: 'It remembers a veteran', who: 'a veteran', apply(g, m) { m.memory.callShades = VETERAN_SHADES; } },
   sapper: { line: 'It remembers a sapper', who: 'a sapper', apply(g, m) { m.memory.fireproof = true; } },
+  wickwright: { line: 'It remembers a wickwright', who: 'a wickwright', apply(g, m) { m.memory.spellWard = SPELL_WARD; } },
   // Not a calling: a dawn win. It holds on harder (DAWN.wardenHp more health).
   [DAWN_MEMORY]: { line: 'It remembers the stone carried home, and holds on harder', who: 'the stone carried home', apply(g, m) { addHp(m, DAWN.wardenHp); } },
 };
