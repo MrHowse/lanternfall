@@ -1,6 +1,6 @@
 // Sister Ama's candle wall in the interface: drawn in the Chapel's shop sheet
 // (a shop with `candles: true`, src/data/shops.js). One candle for each name on
-// Ama's list (chron.flags.ama), oldest first, with what she keeps of them in its
+// the wall (chron.flags.candles), oldest first, with what she keeps of them in its
 // tooltip, and a line saying which rite the wall opens next. The rites
 // themselves are shop services and choices (src/candles.js).
 // installCandlesUi(UI) is called once at the bottom of src/ui.js; candleWallHtml
@@ -24,16 +24,15 @@ const STYLE = `
 // The candle wall for the Chapel's sheet: plain HTML. `g` is the game (its
 // run's copy of the Chronicle, s.chron, holds the names).
 export function candleWallHtml(g) {
-  const names = g.candleNames?.() || [];
-  const n = names.length;
-  const tip = (name) => {
-    const w = g.candleWords?.(name);
-    if (!w) return `${name}. From before the wall.`;
+  const wall = g.candleWall?.() || [];
+  const n = wall.length;
+  const tip = (w) => {
+    if (w.night == null && !w.place) return `${w.name}. ${T.beforeWall}`;
     const by = w.by ? `, taken by ${['poison', 'flames'].includes(w.by) ? w.by : aName(w.by)}` : '';
-    return `${name}. Night ${w.night ?? '?'}, ${w.place || 'below'}${by}.`;
+    return `${w.name}. Night ${w.night ?? '?'}, ${w.place || 'below'}${by}.`;
   };
   const next = n < EPITAPH_AT ? T.wallNext(EPITAPH_AT, T.epitaphWhat) : n < RITE_AT ? T.wallNext(RITE_AT, T.riteWhat) : '';
-  const row = names.map((name, i) => `<span class="cw-c${i < n - 12 ? ' old' : ''}" title="${esc(tip(name))}"><i></i>${esc(name)}</span>`).join('');
+  const row = wall.map((w, i) => `<span class="cw-c${i < n - 12 ? ' old' : ''}" title="${esc(tip(w))}"><i></i>${esc(w.name)}</span>`).join('');
   return `<div class="candlewall"><h3>${esc(T.wallTitle)}</h3>
     ${n ? `<p class="cw-k">${esc(T.wallCount(n))}</p><div class="cw-row">${row}</div>` : `<p class="cw-k">${esc(T.wallEmpty)}</p>`}
     ${next ? `<p class="cw-k">${esc(next)}</p>` : ''}</div>`;

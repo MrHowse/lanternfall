@@ -260,30 +260,32 @@ export function advanceChronicle(chron, summary = {}, events = []) {
 }
 
 // A gutterlight goes out for good. Sister Ama, at the Chapel of the Last Candle, keeps the names
-// (flags.ama, oldest first, at most WALL_MAX) and lights a candle for each on her wall
-// (src/candles.js). She also keeps what she can tell of them (flags.amaWords[name]:
-// { night, place, depth, by, last }), for the epitaphs, and says on the Night card when the
-// wall reaches one of WALL_MILESTONES (flags.amaSaid: the highest one told).
-// Returns the Night card line, or a list of lines.
+// (flags.ama: each name once, oldest first, at most WALL_MAX) and lights a candle for every
+// lantern on her wall (flags.candles, src/candles.js): one entry for each, even when a name
+// comes back (many players keep one name), with what she can tell of them for the epitaphs:
+// { name, night, place, depth, by, last }. A Chronicle from before the wall gets its old
+// names as the first candles (no words kept) the first time the wall is written; nothing
+// else changes shape, so there is no version step (see MODDING, "Versions and migrations").
+// When the wall reaches one of WALL_MILESTONES the Night card says so (flags.amaSaid: the
+// highest one told). Returns the Night card line, or a list of lines.
 export function burnOut(c, g) {
   const list = (c.flags.ama ||= []);
   const name = g.name ? String(g.name) : '';
-  const out = [`${name || 'Someone'}'s lantern has burnt down. Sister Ama adds the name to her list.`];
-  if (!name || list.includes(name)) return out[0];
-  list.push(name);
-  const words = (c.flags.amaWords && typeof c.flags.amaWords === 'object' && !Array.isArray(c.flags.amaWords)) ? c.flags.amaWords : (c.flags.amaWords = {});
-  const ep = Array.isArray(g.epitaph) ? g.epitaph.filter((l) => typeof l === 'string' && l).slice(-2) : [];
-  words[name] = { night: g.night ?? null, place: g.place || (g.depth ? `Depth ${g.depth}` : null), depth: g.depth ?? null, by: g.killerName || (typeof g.cause === 'string' ? g.cause : null), last: ep.join(' ') || null };
+  const line = `${name || 'Someone'}'s lantern has burnt down. Sister Ama adds the name to her list.`;
+  if (!Array.isArray(c.flags.candles)) c.flags.candles = list.filter((n) => typeof n === 'string' && n).map((n) => ({ name: n }));
+  if (name && !list.includes(name)) list.push(name);
   if (list.length > WALL_MAX) list.splice(0, list.length - WALL_MAX);
-  for (const k of Object.keys(words)) if (!list.includes(k)) delete words[k];
+  if (!name) return line;
+  const wall = c.flags.candles;
+  const ep = Array.isArray(g.epitaph) ? g.epitaph.filter((l) => typeof l === 'string' && l).slice(-2) : [];
+  wall.push({ name, night: g.night ?? null, place: g.place || (g.depth ? `Depth ${g.depth}` : null), depth: g.depth ?? null, by: g.killerName || (typeof g.cause === 'string' ? g.cause : null), last: ep.join(' ') || null });
+  if (wall.length > WALL_MAX) wall.splice(0, wall.length - WALL_MAX);
   const said = Number(c.flags.amaSaid) || 0;
-  const reached = WALL_MILESTONES.filter((m) => m > said && list.length >= m);
-  if (reached.length) {
-    const m = reached[reached.length - 1];
-    c.flags.amaSaid = m;
-    if (CANDLE_TEXT.milestone[m]) out.push(CANDLE_TEXT.milestone[m]);
-  }
-  return out.length > 1 ? out : out[0];
+  const reached = WALL_MILESTONES.filter((m) => m > said && wall.length >= m);
+  if (!reached.length) return line;
+  const m = reached[reached.length - 1];
+  c.flags.amaSaid = m;
+  return CANDLE_TEXT.milestone[m] ? [line, CANDLE_TEXT.milestone[m]] : line;
 }
 
 // ---------- your descents: wins out of runs, recent against all time ----------

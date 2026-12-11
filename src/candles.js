@@ -20,22 +20,20 @@
 // already (s is saved whole), so there is no new per-level state.
 import { memoriesFor, memoryFor, aName, MEMORIES, MEMORY_COUNT } from './data/memories.js';
 import { hashSeed } from './rng.js';
-import { EPITAPH_AT, RITE_AT, RITE_COST, EPITAPH_CHOICES, CANDLE_TEXT as T, EPITAPHS, AMA_AFTER } from './data/candles.js';
+import { WALL_MAX, EPITAPH_AT, RITE_AT, RITE_COST, EPITAPH_CHOICES, CANDLE_TEXT as T, EPITAPHS, AMA_AFTER } from './data/candles.js';
 
 const first = (name) => String(name || 'Someone').split(' ')[0];
 
 export const candleMethods = {
-  // The names on the wall (oldest first), as the Chronicle held them when the run began.
-  candleNames() {
-    const list = this.s?.chron?.flags?.ama;
-    return Array.isArray(list) ? list.filter((n) => typeof n === 'string' && n) : [];
+  // The candles on the wall (oldest first), as the Chronicle held them when the
+  // run began: [{ name, night, place, depth, by, last }]. A Chronicle the wall has
+  // not been written to yet shows Ama's old list of names, with no words kept.
+  candleWall() {
+    const f = this.s?.chron?.flags || {};
+    const src = Array.isArray(f.candles) ? f.candles : Array.isArray(f.ama) ? f.ama.map((name) => ({ name })) : [];
+    return src.filter((e) => e && typeof e === 'object' && typeof e.name === 'string' && e.name).slice(-WALL_MAX);
   },
-  // What Ama keeps of one name (or null): { night, place, depth, by, last }.
-  candleWords(name) {
-    const w = this.s?.chron?.flags?.amaWords;
-    const e = w && typeof w === 'object' && !Array.isArray(w) ? w[name] : null;
-    return e && typeof e === 'object' ? e : null;
-  },
+  candleNames() { return this.candleWall().map((e) => e.name); },
   // Which rites the wall has opened: { epitaph, rite } (booleans).
   candleRites() {
     const n = this.candleNames().length;
@@ -45,33 +43,38 @@ export const candleMethods = {
   memoriesOn() { return !this.s?.daily && !this.s?.flame?.off; },
 
   // ---------- the epitaph ----------
-  // What Ama says about a name: always the same words for the same name.
-  epitaphFor(name) {
-    const h = hashSeed(`ama:${name}`) >>> 0, w = this.candleWords(name);
+  // What Ama says about one candle (an entry of candleWall): always the same
+  // words for the same name and night.
+  epitaphFor(e) {
+    if (typeof e === 'string') e = { name: e };
+    const name = e.name, h = hashSeed(`ama:${name}:${e.night ?? ''}`) >>> 0;
     const after = AMA_AFTER[h % AMA_AFTER.length];
-    if (w && (w.night != null || w.place || w.last)) {
-      const by = w.by ? (['poison', 'flames'].includes(w.by) ? w.by : aName(w.by)) : null;
-      return `${T.epitaphKnown(name, { first: first(name), night: w.night ?? '?', place: w.place || 'the dark', by, last: w.last || '' })} ${after}`;
+    if (e.night != null || e.place || e.last) {
+      const by = e.by ? (['poison', 'flames'].includes(e.by) ? e.by : aName(e.by)) : null;
+      return `${T.epitaphKnown(name, { first: first(name), night: e.night ?? '?', place: e.place || 'the dark', by, last: e.last || '' })} ${after}`;
     }
     return `Ama touches the candle for ${name}. "${EPITAPHS[h % EPITAPHS.length](first(name))}" ${after}`;
   },
-  // The service: a choice of the newest EPITAPH_CHOICES names. Returns true if offered.
+  // The service: a choice of the newest EPITAPH_CHOICES candles. Returns true if offered.
   offerEpitaph() {
     if (!this.candleRites().epitaph) return false;
-    const names = this.candleNames().slice(-EPITAPH_CHOICES).reverse();
-    this.s.pendingChoice = {
-      kind: 'epitaph', title: T.epitaphTitle, text: T.epitaphText, leave: T.epitaphLeave,
-      options: names.map((n) => ({ id: n, name: n, desc: this.candleWords(n)?.night != null ? `Night ${this.candleWords(n).night}${this.candleWords(n).place ? `, ${this.candleWords(n).place}` : ''}.` : 'From before the wall.' })),
-    };
+    const wall = this.candleWall(), from = Math.max(0, wall.length - EPITAPH_CHOICES);
+    const options = [];
+    for (let k = wall.length - 1; k >= from; k--) {
+      const e = wall[k];
+      options.push({ id: `${k}:${e.name}`, k, name: e.name, desc: e.night != null ? `Night ${e.night}${e.place ? `, ${e.place}` : ''}.` : T.beforeWall });
+    }
+    this.s.pendingChoice = { kind: 'epitaph', title: T.epitaphTitle, text: T.epitaphText, leave: T.epitaphLeave, options };
     return true;
   },
   chooseEpitaph(i) {
     const c = this.s.pendingChoice, opt = c?.options?.[i];
     if (!opt) return false;
     this.s.pendingChoice = null;
-    this.msg(this.epitaphFor(opt.id), 'story');
+    const e = this.candleWall()[opt.k];
+    this.msg(this.epitaphFor(e && e.name === opt.name ? e : { name: opt.name }), 'story');
     this.fx.push({ t: 'epitaph', x: this.player.x, y: this.player.y });
-    this.emit('epitaph', opt.id);
+    this.emit('epitaph', opt.name);
     return true;
   },
 

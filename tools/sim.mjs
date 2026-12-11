@@ -5,7 +5,7 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
-//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--bot-lens id] [--no-ink] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
+//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--bot-lens id] [--no-ink] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
 //                     [--unlocks] [--campaign N] [--campaigns K] [--dawn] [--census]
 //
 // --census (variety sweep item 7) adds the content census to the report
@@ -34,6 +34,9 @@
 // plays the lens as before the sweep's item 2 (only the verdant lens, no lance,
 // flashes only at shy or shadow packs); --no-ranged never keeps a launcher and
 // drops every arrow (the bot before item 2; Bot.keptLauncher, Bot.shoot);
+// --no-rite never pays for Sister Ama's rite of the chosen flame (group 8;
+// Bot.pickRite; it only matters when the Chronicle has 5 or more names on the
+// candle wall and a line of the flame, so measure it with --campaign);
 // --bot-lens <id> (not an A/B flag) makes every bot want lens <id>; --no-ink is
 // not about the bot but the world: it switches the Inkdark off for the run (no
 // night wells, src/inkdark.js; game.noInk), so the A/B measures the Inkdark
@@ -171,6 +174,14 @@ const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'a_might', '
 // Shopping: how many potions of healing to carry, gold kept back for them when
 // buying gear, how much gold makes a trip home worth it, gear carried to sell.
 const MAX_HEAL = 5, RESERVE = 80, HOME_GOLD = 300, SELL_CARRY = 3;
+// Group 8, Sister Ama's candle wall: what each flame memory is worth to the bot
+// when it chooses at the rite of the chosen flame (Bot.pickRite). A stolen
+// lantern makes a unique tougher (bad); a refused snuff and softer falls help;
+// the others barely change how the bot plays. It pays for the rite only when
+// the best choice is worth RITE_BOT_GAIN more than what it carries, and keeps
+// RITE_BOT_KEEP gold after it.
+export const BOT_MEMORY_VALUE = { hush: 3, fall: 2, miser: 1, mire: 1, dread: 0, 'way-down': 0, 'grudge-unique': -3 };
+export const RITE_BOT_GAIN = 2, RITE_BOT_KEEP = 20;
 // Variety sweep item 3: the bot carries at most STAFF_CARRY staves, the best by
 // STAFF_PRIORITY (a full pack leaves no room for oil, or for gear to sell at home).
 export const STAFF_CARRY = 2, STAFF_PRIORITY = ['st_beacon', 'st_rime', 'st_wick', 'st_hood', 'st_tide', 'st_snuff'];
@@ -212,6 +223,8 @@ export class Bot {
     this.oldLens = !!opts.oldLens;
     this.noRanged = !!opts.noRanged;
     this.botLens = opts.botLens || null;
+    // Group 8: noRite (--no-rite) never pays for the rite of the chosen flame (pickRite).
+    this.noRite = !!opts.noRite;
     // dawn (--dawn): take THE DAWN ROAD at the stone and climb home (pickEnding, climb).
     this.dawn = !!opts.dawn;
     this.resting = false;
@@ -240,6 +253,7 @@ export class Bot {
     if (g.s.pendingPerks) { this.pickPerk(); return true; }
     if (g.s.pendingChoice?.kind === 'gutter') { this.pickGutter(); return true; }
     if (g.s.pendingChoice?.kind === 'dawnstone') { this.pickEnding(); return true; } // group 7: END HERE
+    if (g.s.pendingChoice?.kind === 'rite' || g.s.pendingChoice?.kind === 'epitaph') { g.declineChoice(); return true; } // group 8: never left open (pickRite answers its own)
     if (this.lampChoice()) return true; // w3-lamps
     if (g.s.pendingChoice?.lm) { this.lmChoice(); return true; } // r0-tools: the kiln and the bucket (--landmarks)
     if (g.s.pendingChoice) { this.pickBoon(); return true; }
@@ -1286,6 +1300,28 @@ export class Bot {
       const v = (g.shopDef(id).services || []).find((x) => x.id === 'unbind'), c = v?.cost(g);
       if (c != null && c <= (p.gold || 0) && g.service(id, 'unbind')) { this.notes.unbound = (this.notes.unbound || 0) + 1; this.notes.spent += c; }
     }
+    if (id === 'chapel') this.pickRite(id); // group 8: the rite of the chosen flame
+  }
+
+  // Group 8, Sister Ama's candle wall: the rite of the chosen flame. Pays only
+  // when a death in the line would leave the flame carrying memories worth
+  // RITE_BOT_GAIN more (BOT_MEMORY_VALUE), with RITE_BOT_KEEP gold left after.
+  // Answers the choice at once, so it is never left open. Never hears an epitaph.
+  pickRite(id) {
+    const g = this.g, p = g.player;
+    if (this.noRite || !g.riteCost) return false;
+    const cost = g.riteCost();
+    if (cost == null || (p.gold || 0) < cost + RITE_BOT_KEEP) return false;
+    const worth = (mems) => mems.reduce((a, m) => a + (BOT_MEMORY_VALUE[m.id] ?? 0), 0);
+    const base = worth(g.s.memories || []);
+    const best = g.riteOptions().map((o) => ({ o, v: worth(o.mems) - base })).sort((a, b) => b.v - a.v)[0];
+    if (!best || best.v < RITE_BOT_GAIN) return false;
+    if (!g.service(id, 'rite')) return false;
+    const c = g.s.pendingChoice, i = c?.kind === 'rite' ? c.options.findIndex((x) => x.i === best.o.i) : -1;
+    if (i < 0 || !g.choose(i)) { if (g.s.pendingChoice) g.declineChoice(); return false; }
+    this.notes.rite = (this.notes.rite || 0) + 1; this.notes.spent += cost;
+    this.log('rite', best.o.rec.name);
+    return true;
   }
 
   // The engine said a known monster blocks the way: go and hit the nearest one.
@@ -1823,7 +1859,7 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
 // Given one, the sim plays the same seeds with the default bot as well and
 // prints the A/B line (--no-ab plays the flagged bot only). Later flags
 // (--ride) join this list.
-export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged'];
+export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite'];
 // The long-game budget (roadmap.md): a veteran may win at most this much more often.
 export const BUDGET_PTS = 2;
 export const BAND = [0.08, 0.12];
@@ -1927,7 +1963,7 @@ export function campaignReport(results, campaigns = 1) {
   const W = campaignWindows(results, campaigns);
   for (const w of W) out.push(`  nights ${String(w.from).padStart(3)}-${String(w.to).padEnd(3)} wins ${w.wins}/${w.runs} ${pc(w.rate).padStart(6)} (${pc(w.low)}-${pc(w.high)})  median deepest ${w.deepestMedian}  callings ${w.callings}  memories ${Object.entries(w.memories).map(([k, v]) => `${k}:${v}`).join(' ') || '-'}  ${Object.entries(w.gutters).map(([k, v]) => `${k}:${v}`).join(' ')}`);
   const ends = results.filter((r) => r.chronAfter);
-  for (const r of ends.slice(0, 5)) out.push(`  campaign ${r.campaign}: after ${r.chronAfter.night} nights: line ${r.chronAfter.line}, gutters ${r.chronAfter.gutters}, freed lines ${r.chronAfter.freedLines}, the Warden remembers ${r.chronAfter.wardenMemory.join(', ') || 'nobody'}`);
+  for (const r of ends.slice(0, 5)) out.push(`  campaign ${r.campaign}: after ${r.chronAfter.night} nights: line ${r.chronAfter.line}, gutters ${r.chronAfter.gutters}, freed lines ${r.chronAfter.freedLines}, candles on Ama's wall ${r.chronAfter.candles ?? 0}, the Warden remembers ${r.chronAfter.wardenMemory.join(', ') || 'nobody'}`);
   if (ends.length > 5) out.push(`  (and ${ends.length - 5} more campaigns)`);
   if (W.length >= 2) {
     const first = results.filter((r) => r.night >= W[0].from && r.night <= W[0].to), lastW = W[W.length - 1];
@@ -1970,7 +2006,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
+      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).
@@ -1989,7 +2025,7 @@ if (isMain) {
       chron = advanceChronicle(chron, r.summary, r.chronOut).chron;
       say(r); out.push(r);
     }
-    out[out.length - 1].chronAfter = { night: chron.night, line: chron.line.length, gutters: chron.gutters.length, freedLines: chron.flags.freedLines || 0, wardenMemory: chron.wardenMemory };
+    out[out.length - 1].chronAfter = { night: chron.night, line: chron.line.length, gutters: chron.gutters.length, freedLines: chron.flags.freedLines || 0, candles: (chron.flags.candles || []).length, wardenMemory: chron.wardenMemory };
     return out;
   }
   async function playAll(list) {

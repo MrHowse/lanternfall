@@ -1,6 +1,6 @@
 // Sister Ama's candle wall (roadmap group 8): the numbers and the words.
 // The engine is src/candles.js, the wall in the Chapel is src/ui-candles.js,
-// and the names come from src/chronicle.js burnOut (chron.flags.ama).
+// and the candles come from src/chronicle.js burnOut (chron.flags.candles).
 //
 // When a gutterlight burns down for good, Sister Ama writes the name on her
 // list and lights a candle for it on the Chapel wall. As the wall fills, she
@@ -11,12 +11,12 @@
 //                     you choose from the Line of the Flame, in place of the
 //                     oldest of the memories it was lit with.
 
-export const WALL_MAX = 60; // names on the wall (and on Ama's list); the oldest are let go
-export const EPITAPH_AT = 3; // names on the wall before Ama will tell an epitaph
-export const RITE_AT = 5; // names on the wall before she will hold the rite of the chosen flame
+export const WALL_MAX = 60; // candles on the wall (and names on Ama's list); the oldest are let go
+export const EPITAPH_AT = 3; // candles on the wall before Ama will tell an epitaph
+export const RITE_AT = 5; // candles on the wall before she will hold the rite of the chosen flame
 export const RITE_COST = 50; // town gold, paid to the Chapel (like her other services)
 export const EPITAPH_CHOICES = 9; // the newest names offered for an epitaph (number keys 1-9)
-// The wall reaching these many names is told on the Night card, once each.
+// The wall reaching these many candles is told on the Night card, once each.
 export const WALL_MILESTONES = [EPITAPH_AT, RITE_AT, 12, 30, WALL_MAX];
 
 export const CANDLE_TEXT = {
@@ -35,6 +35,7 @@ export const CANDLE_TEXT = {
   // The choices.
   epitaphTitle: 'The candle wall',
   epitaphText: 'Ama sits beside you on the bench. "Which one?"',
+  beforeWall: 'From before the wall.',
   epitaphLeave: 'You sit a while in the candlelight, and say nothing.',
   riteTitle: 'The rite of the chosen flame',
   riteText: 'Ama holds your lantern up to the wall, and its flame leans towards one candle, then another. "Whose memory will you carry down tonight?"',
@@ -46,7 +47,7 @@ export const CANDLE_TEXT = {
   riteSpent: 'Ama shakes her head. "One rite a descent. The flame cannot carry more than that."',
   // What the flame let go of, after riteDone.
   letGo: (names) => `It lets go of: ${names}.`,
-  // The epitaph, when the words are kept (amaWords) and when they are not.
+  // The epitaph, when the candle keeps its words (see EPITAPHS for when it does not).
   epitaphKnown: (name, w) => `Ama touches the candle for ${name}. "${w.first} went down on night ${w.night} and came to rest in ${w.place}${w.by ? `, taken by ${w.by}` : ''}.${w.last ? ` The last the lantern heard: ${w.last}` : ''}"`,
   // The milestones on the Night card.
   milestone: {
@@ -58,7 +59,7 @@ export const CANDLE_TEXT = {
   },
 };
 
-// What Ama says for a name whose last words were never kept (names from before
+// What Ama says for a candle whose words were never kept (names from before
 // the wall, or from a list a mod filled in). Picked by the name, so the same
 // name always gets the same words. `f` is the first name.
 export const EPITAPHS = [
