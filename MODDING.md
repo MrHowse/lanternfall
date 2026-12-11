@@ -550,6 +550,14 @@ api.editItem('w_sparks', { shop: 'tinker', shopQty: 1 }); // an item can ask to 
 | `pool(def)` | Narrows the random stock further than `sells`. |
 | `buysAll` | Buys anything (the Salvage Exchange). |
 | `stash: true` | Your lodging: a chest instead of a counter. |
+| `candles: true` | The Chapel: its sheet shows Sister Ama's candle wall (`candleWallHtml` in `src/ui-candles.js`). |
+
+A service is `{ id, name, desc, cost(game), apply(game), shown(game) }`. `cost` returns
+the price in gold, `0` for free (the sheet says *free*), or `null` when it is no use now.
+`shown(game)` (optional) hides the service from the sheet while it returns false, for a
+service that opens later (the candle wall's rites). `apply` may set `game.s.pendingChoice`
+instead of returning a message: the shop sheet then gives way to the choice, and comes
+back once it is made or walked away from.
 
 The shop the player stands in is `game.s.shop`; the UI opens it. Handy methods:
 `game.itemValue(it)`, `game.buyPrice(it, shopId)`, `game.sellPrice(it, shopId)`,
@@ -1667,6 +1675,10 @@ Other things to know:
   relit, by depth (see "The Relit City register" under "City lamps and the lamp
   line"). Read it through `lampRegister(chron)` and `lampEntry(chron, depth)`
   from `src/lamps.js`, which skip junk.
+- `flags.candles` is Sister Ama's candle wall: one entry for every gutterlight that
+  burnt down, oldest first, at most 60 (`{ name, night, place, depth, by, last }`;
+  see "Sister Ama's candle wall" under "Flame memories"). `flags.ama` is still her
+  list of names, each name once. Read the wall through `game.candleWall()`.
 - The event `'chron'` fires whenever `chronEvent` is called.
 - Daily descents (seeds starting `daily-`) still count towards totals and
   records, but give no flame memories.
@@ -1706,7 +1718,11 @@ for what is missing when you read it (`chron.mods.goblinTally?.kills ?? 0`).
 One exception, on purpose: `flags` has always been a free-form object, so a new
 entry inside it whose absence means "nothing yet" needs no step. The Relit City
 register (`flags.lamps`) is one: a Chronicle without it has an empty register,
-and its readers check every field. It did not raise `CHRONICLE_VERSION`.
+and its readers check every field. It did not raise `CHRONICLE_VERSION`. Sister
+Ama's candle wall (`flags.candles`) is another: a Chronicle without it shows the
+names on `flags.ama` as candles with no words kept, and the first lantern that
+burns down writes them in as the wall's first entries (`burnOut` in
+`src/chronicle.js`).
 
 ### Where lasting data lives, and what an export carries
 
@@ -1814,6 +1830,40 @@ handed down twice), or tend it (50 of your oil buys it 4 more nights). Each
 gutter answers once per descent. The events are `{ t: 'gutter', id, act }`
 with `act` `'oil'`, `'heir'`, `'tend'` or `'avenged'` (a unique that carried a
 lantern was killed).
+
+### Sister Ama's candle wall
+
+A gutterlight that burns down (its nights run out, or a seventh pushes the oldest
+out) goes to Sister Ama: `burnOut(chron, gutter)` in `src/chronicle.js` adds the
+name to `flags.ama` (each name once) and a candle to `flags.candles` (one for
+every lantern, so a player who always plays the same name still fills the wall):
+`{ name, night, place, depth, by, last }`, where `by` is what took them and `last`
+the last two lines their lantern heard. At most `WALL_MAX` (60); the oldest go.
+When the wall first reaches each of `WALL_MILESTONES` (3, 5, 12, 30, 60) the Night
+card says so (`CANDLE_TEXT.milestone`; `flags.amaSaid` is the highest told).
+Numbers and words are in `src/data/candles.js`, the engine in `src/candles.js`.
+
+The Chapel of the Last Candle (`candles: true`) shows the wall, and two services
+open as it fills (both `shown` only once open):
+
+| Service | Opens at | Cost | What it does |
+|---|---|---|---|
+| `epitaph`, *Hear an epitaph* | `EPITAPH_AT` (3) candles | free, no turn | A choice (`kind: 'epitaph'`) of the newest `EPITAPH_CHOICES` (9) candles; Ama tells one. The same candle always gets the same words (`EPITAPHS` and `AMA_AFTER`, picked by a hash of name and night, for candles with no words kept). Changes nothing. |
+| `rite`, *The rite of the chosen flame* | `RITE_AT` (5) candles | `RITE_COST` (50) gold | Once a descent, in Emberwell, never in a descent without memories. A choice (`kind: 'rite'`) of deaths in the line: the flame then carries `memoriesFor([chosen, ...the rest of the line])`, so the chosen death's memory comes first and the oldest of the three is let go. Deaths that would change nothing, or the same as a newer one, are not offered. Walking away gives the gold back (`declineRite`). |
+
+Methods: `game.candleWall()` (the candles, junk skipped; an old Chronicle's
+`flags.ama` names if the wall was never written), `game.candleNames()`,
+`game.candleRites()` (`{ epitaph, rite }`), `game.epitaphFor(candle)`,
+`game.riteOptions()` (`[{ i, rec, mems, gain, lose }]`: `i` is the death's index
+in `game.s.chron.line`), `game.riteMemories(i)`, `game.riteCost()` (the price, or
+null when there is nothing to choose), `game.offerEpitaph()`, `game.offerRite(paid)`,
+`game.memoriesOn()`. Run state: `game.s.flame.rite = { name, night, cost }` once
+done (saved with the run), and `game.s.flame.off` in a descent without memories.
+Effects: `{ t: 'epitaph' }` and `{ t: 'rite' }` (sounds `epitaph` and `rite`).
+Events: `'epitaph'` (`(game, name)`) and `'rite'` (`(game, rec, memories)`).
+The bot pays for the rite when the best choice is worth `RITE_BOT_GAIN` more by
+`BOT_MEMORY_VALUE` (`tools/sim.mjs`, `Bot.pickRite`), keeping `RITE_BOT_KEEP`
+gold; `--no-rite` never does. It never hears an epitaph.
 
 ## Sounds
 

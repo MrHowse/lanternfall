@@ -17,6 +17,23 @@ What changed, newest first, written for players. Each entry ends with a short
   *For modders:* `chron.flags.lamps` (by depth: `relit`, `firstNight`, `firstBy`,
   `lastNight`, `byName`), read through `lampRegister(chron)` and
   `lampEntry(chron, depth)` in `src/lamps.js`; `lampMarker(game, depth, chron)`.
+- **Sister Ama's candle wall.** When a fallen delver's lantern burns down below,
+  Sister Ama lights a candle for it on the wall of the Chapel of the Last Candle,
+  and the Chapel now shows the wall: every candle with its name, and when and
+  where they fell in its tooltip. At three candles Ama will tell you about any of
+  the newest nine, free; at five she holds the rite of the chosen flame: for 50
+  gold, once a descent, pick a death from the Line of the Flame and your flame
+  carries its memory in place of the oldest of the three it was lit with (walk
+  away and she gives the gold back). The Night card tells you when the wall
+  reaches three, five, twelve, thirty and sixty candles. Every lantern gets a
+  candle, even if you always play under the same name; names that burnt down
+  before this update are the wall's first candles. The Line of the Flame page
+  names the wall too.
+  *For modders:* `chron.flags.candles` (`{ name, night, place, depth, by, last }`),
+  `game.candleWall()`, `game.riteOptions()`, `game.riteCost()` and the numbers in
+  `src/data/candles.js`; a shop service may set `shown(game)` and cost 0 (free),
+  and may answer with a choice; the `epitaph` and `rite` effects and events. The
+  sim's `--no-rite` flag stops the bot paying for the rite.
 
 ## After the variety sweep (December 2026)
 
