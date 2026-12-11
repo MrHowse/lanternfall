@@ -38,6 +38,7 @@ import * as arts from './arts.js';
 import * as ice from './ice.js';
 import * as lanternarts from './lanternarts.js';
 import * as magic from './magic.js';
+import * as faith from './faith.js';
 import * as inkdark from './inkdark.js';
 import * as dawnroad from './dawnroad.js';
 import * as affixes from './affixes.js';
@@ -126,6 +127,12 @@ export const TUNING = {
   // dice, power per dial step...) and the cast noise. Try: --tune SPELLS.ember.cost=15
   SPELLS: magic.SPELLS,
   MAGIC: magic.MAGIC,
+  // src/data/faith.js (Magic and the Chapel, item 2): every prayer's numbers, devotion
+  // (the cap, the discount, what each source gives) and wayside candles.
+  // Try: --tune PRAYERS.mercy.cost=3 or --tune FAITH.votive=3
+  PRAYERS: faith.PRAYERS,
+  FAITH: faith.FAITH,
+  VOTIVE: faith.VOTIVE,
   // src/data/dawnroad.js: the Dawn Road home (group 7): the stone's light and
   // notice, the score multiplier, how many hollows follow and when (hollowsFirst,
   // hollowsPerDepth, hollowsEvery, hollowMax, hollowDelay, riseReach), track.

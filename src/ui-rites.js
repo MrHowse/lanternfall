@@ -1,11 +1,13 @@
 // The Rites sheet (Magic and the Chapel): s opens it, S repeats the last working.
 // A Wickwright's spells are listed with what each costs now and what it does at
-// the dial you hold; the number keys cast (aimed spells go to the targeting mode
+// the dial you hold; a Votary's prayers with their devotion cost now (and why it
+// is less: in the dark, on holy ground); the number keys cast (aimed spells go to the targeting mode
 // 'cast', which src/ui.js setTarget, targetKey and fire know). Callings without
 // a school see why they cannot cast. The engine side is src/magic.js. Installed
 // into the UI class with one line at the bottom of src/ui.js.
 import { SPELL_DESC } from './data/magic.js';
 import { DIAL } from './lantern.js';
+import { FAITH, FAITH_TEXT } from './data/faith.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -23,8 +25,15 @@ export function riteRows(g) {
   return g.spellList().map((d, i) => {
     const known = lvl >= (d.level || 1);
     const why = known ? g.castBlock(d) : null;
-    return { n: i + 1, id: d.id, name: d.name, level: d.level || 1, known, cost: g.spellCost(d), pays: d.pays, text: workingText(d, Math.max(1, F)), why };
+    const ease = d.pays === 'devotion' && g.prayerEase ? g.prayerEase() : null;
+    return { n: i + 1, id: d.id, name: d.name, level: d.level || 1, known, cost: g.spellCost(d), pays: d.pays, ease, text: workingText(d, Math.max(1, F)), why };
   });
+}
+
+// A working's cost as the sheet and the aiming banner say it.
+export function costText(g, d, cost = g.spellCost(d)) {
+  if (d.pays === 'devotion') { const ease = g.prayerEase?.(); return `${cost} devotion${ease ? ` (${FAITH_TEXT[ease]})` : ''}`; }
+  return cost ? `${cost} oil` : 'no oil';
 }
 
 const CSS = `
@@ -54,8 +63,9 @@ export function installRitesUi(UI) {
     const school = g.magicSchool?.();
     if (!school) {
       this.openModal(`<h2>Rites</h2>
-        <p>Only a wickwright casts. Spells are paid in lantern oil and land harder the brighter your dial; a wickwright learns them as they go up in level.</p>
-        <p class="k">Unlock the Wickwright by relighting 4 city lamps, across all your descents.</p>
+        <p>Only a wickwright casts, and only a votary prays. Spells are paid in lantern oil and land harder the brighter your dial. Prayers are paid in devotion, and cost less in the dark or on holy ground. Both are learnt as you go up in level.</p>
+        <p>You hold <b>${g.devotion?.() || 0}</b> devotion. Anyone earns it by giving light away: lighting wayside candles, relighting city lamps, tending the lanterns of the fallen, kneeling at altars, keeping vigil in the Chapel.</p>
+        <p class="k">Unlock the Wickwright by relighting 4 city lamps, and the Votary by lighting 6 wayside candles, across all your descents.</p>
         <div class="btns"><button class="btn main" id="r-close"><kbd>Esc</kbd> Close</button></div>`,
       (e) => { if (['Escape', 's', 'Enter'].includes(e.key)) { e.preventDefault(); this.closeModal(); } });
       document.getElementById('r-close').onclick = () => this.closeModal();
@@ -63,14 +73,15 @@ export function installRitesUi(UI) {
     }
     const F = g.spellPower(), rows = riteRows(g), p = g.player;
     const dial = DIAL[g.player.dial]?.name || '';
-    const lead = F > 0 ? `At ${esc(dial)}, your spells land with power ${F} (Wick 1, Open 2, Blaze 3). Turn the dial (<kbd>[</kbd> <kbd>]</kbd>) to change it: costs stay the same.` : 'Your shutter is closed: open it to cast. Brighter is stronger, and louder.';
+    const candle = school === 'candle';
+    const lead = candle ? `You hold <b>${g.devotion()}</b> of ${FAITH.max} devotion. Prayers need no lantern. Each costs ${FAITH.darkDiscount} less (never below ${FAITH.minCost}) in the dark or on holy ground: beside a lit wayside candle, on an altar, in a relit lamp’s ring, or in a Hallowed Ring.` : F > 0 ? `At ${esc(dial)}, your spells land with power ${F} (Wick 1, Open 2, Blaze 3). Turn the dial (<kbd>[</kbd> <kbd>]</kbd>) to change it: costs stay the same.` : 'Your shutter is closed: open it to cast. Brighter is stronger, and louder.';
     const body = rows.map((r) => `<tr class="${r.known ? '' : 'off'}"><td class="n">${r.known && r.n <= 9 ? `<kbd>${r.n}</kbd>` : ''}</td>
-      <td>${r.known ? `<button class="rite" data-id="${esc(r.id)}">${esc(r.name)}</button>` : esc(r.name)}<br><span class="k">${r.known ? (r.cost ? `${r.cost} oil` : 'no oil') : `learnt at level ${r.level}`}</span></td>
+      <td>${r.known ? `<button class="rite" data-id="${esc(r.id)}">${esc(r.name)}</button>` : esc(r.name)}<br><span class="k">${r.known ? esc(costText(g, g.spellDef(r.id), r.cost)) : `learnt at level ${r.level}`}</span></td>
       <td>${esc(r.text)}${r.known && r.why ? `<br><span class="k">${esc(r.why)}</span>` : ''}</td></tr>`).join('');
-    this.openModal(`<h2>Spells</h2>
-      <p>${lead} You have ${Math.floor(p.oil)} oil.</p>
+    this.openModal(`<h2>${candle ? 'Prayers' : 'Spells'}</h2>
+      <p>${lead}${candle ? '' : ` You have ${Math.floor(p.oil)} oil.`}</p>
       <table class="rites"><tbody>${body}</tbody></table>
-      <p class="k">A number casts. Aimed spells then aim like a wand: Enter or <kbd>s</kbd> casts, Esc cancels. <kbd>S</kbd> casts your last spell again.</p>
+      <p class="k">${candle ? 'A number prays. Rebuke then aims like a wand: Enter or <kbd>s</kbd> says it, Esc cancels. <kbd>S</kbd> says your last prayer again.' : 'A number casts. Aimed spells then aim like a wand: Enter or <kbd>s</kbd> casts, Esc cancels. <kbd>S</kbd> casts your last spell again.'}</p>
       <div class="btns"><button class="btn main" id="r-close"><kbd>Esc</kbd> Close</button></div>`,
     (e) => {
       if (['Escape', 's', 'Enter'].includes(e.key)) { e.preventDefault(); this.closeModal(); return; }
@@ -92,7 +103,7 @@ export function installRitesUi(UI) {
     const F = g.spellPower(), R = g.spellRange(def, F);
     const list = g.spellTargets(def, F);
     this.targeting = { mode: 'cast', spellId: id, list, i: 0, radius: 0,
-      label: `${def.name} (${g.spellCost(def) || 'no'} oil, reaches ${R}): aim with mouse or arrows, Tab cycles targets, Enter or s casts, Esc cancels` };
+      label: `${def.name} (${costText(g, def)}, reaches ${R}): aim with mouse or arrows, Tab cycles targets, Enter or s ${def.pays === 'devotion' ? 'prays' : 'casts'}, Esc cancels` };
     const first = list[0];
     this.setTarget(first ? first.x : p.x + 1, first ? first.y : p.y);
   };
@@ -128,7 +139,14 @@ export function installRitesUi(UI) {
   // The side panel: what a spell is worth at the dial you hold.
   UI.sideBlocks ||= [];
   UI.sideBlocks.push({ id: 'rites', order: 27, html: (g) => {
-    if (!g?.magicSchool?.() || g.s.over || g.s.depth === 0) return '';
+    if (!g || g.s.over) return '';
+    // Devotion: always for a votary, for anyone else once they have some.
+    const dev = g.devotion?.() || 0, school = g.magicSchool?.();
+    if (school === 'candle' || (dev > 0 && school !== 'wick')) {
+      const ease = g.s.depth && school === 'candle' ? g.prayerEase?.() : null;
+      return `<div class="rite-block" title="Devotion: earned by lighting wayside candles and city lamps, tending the fallen, kneeling at altars and keeping vigil. ${school === 'candle' ? 'Spent on prayers (s).' : 'Only a votary prays with it.'}">✝ Devotion ${dev}/${FAITH.max}${school === 'candle' ? `${ease ? ` · prayers cost less (${FAITH_TEXT[ease]})` : ''} · <kbd>s</kbd>` : ''}</div>`;
+    }
+    if (!school || g.s.depth === 0) return '';
     const F = g.spellPower(), name = DIAL[g.player.dial]?.name || '';
     return `<div class="rite-block">${F > 0 ? `Spells at ${esc(name)}: power ${F}` : 'Spells: open the shutter to cast'} · <kbd>s</kbd></div>`;
   } });

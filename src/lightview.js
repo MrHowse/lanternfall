@@ -45,6 +45,7 @@ export const SOURCE_NAMES = {
   lance: 'the line your lance lit',
   mote: 'a mote of light you cast (Moth-lure)',
   sear: 'the line your searing glass burnt',
+  votive: 'a wayside candle you lit',
 };
 export const sourceName = (kind) => SOURCE_NAMES[kind] || 'a light';
 
@@ -182,6 +183,8 @@ export function explainTile(g, x, y) {
     lines.push(g.umbralLitAt(x, y, p) ? 'Umbral ground, and light touches it: it will not hold you.' : 'Umbral ground in the dark: it holds.');
   }
   if (g.lampSheltered?.(x, y)) lines.push(`Inside a relit lamp’s ring: no wanderer turns up within ${LAMP_RADIUS} of it.`);
+  if (g.inHallow?.(x, y)) lines.push('Inside a Hallowed Ring: things of the dark cannot step in; no ink, no wanderers; you heal twice as fast.');
+  if (g.onHolyGround?.(x, y)) lines.push('Holy ground: prayers said here cost 1 less devotion.');
   if (t?.walk) {
     const d = dist(x, y, p.x, p.y), { r, hidden } = noticeRule(g);
     if (hidden && d > 1) lines.push(`${tiles(d)} from you. Nothing here can tell you are there.`);

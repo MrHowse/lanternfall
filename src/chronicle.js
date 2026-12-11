@@ -19,7 +19,10 @@
 //                (from v2: before that they lived in the settings, meta.legends)
 //
 // Versions: 1 the first Chronicle (wave 1); 2 adds `legends`, carried over
-// from lanternfall.meta.v1 so nobody loses the uniques and relics they found.
+// from lanternfall.meta.v1 so nobody loses the uniques and relics they found;
+// 3 (Magic and the Chapel) adds the totals `votives` (wayside candles lit: the
+// Votary's unlock), `spells`, `prayers` and `devotion` (earned), filled from
+// summary.tally. None of them gives anything inside a run.
 
 // The storage key keeps its '.v1' for good: the schema version lives inside the
 // Chronicle, in `v`, so an upgrade never has to move it to a new key.
@@ -29,7 +32,7 @@ export const CHRONICLE_KEY = 'lanternfall.chronicle.v1';
 // The schema version this game writes. Raise it by one whenever a new Chronicle
 // key needs filling in or an old one changes shape, and add the step that gets
 // there to CHRONICLE_MIGRATIONS.
-export const CHRONICLE_VERSION = 2;
+export const CHRONICLE_VERSION = 3;
 export const RECORDS_MAX = 100;
 export const LINE_MAX = 12;
 export const GUTTERS_MAX = 6;
@@ -37,7 +40,7 @@ export const GUTTERS_MAX = 6;
 export function emptyChronicle() {
   return {
     v: CHRONICLE_VERSION, night: 0,
-    totals: { runs: 0, kills: 0, deepest: 0, wins: 0, gold: 0, potions: 0, scrolls: 0, turns: 0 },
+    totals: { runs: 0, kills: 0, deepest: 0, wins: 0, gold: 0, potions: 0, scrolls: 0, turns: 0, ...FAITH_TOTALS() },
     records: [], line: [], gutters: [],
     lore: {}, codex: {}, wardenMemory: [], hints: {}, flags: {}, mods: {},
     legends: emptyLegends(),
@@ -123,6 +126,10 @@ export function readChronicleText(text, ctx = {}) {
 // by a step (ctx.legacyMeta: the old settings object, lanternfall.meta.v1).
 // A step must keep the meaning of everything already there: lifetime totals
 // (they unlock callings and ancestries), records, lore, the line and so on.
+// The lifetime totals Magic and the Chapel counts (version 3).
+export const FAITH_TOTAL_KEYS = ['votives', 'spells', 'prayers', 'devotion'];
+function FAITH_TOTALS() { return Object.fromEntries(FAITH_TOTAL_KEYS.map((k) => [k, 0])); }
+
 export const CHRONICLE_MIGRATIONS = {
   // 1 -> 2: legends (uniques met and slain, relics found) move in from the
   // settings, where older games kept them (meta.legends). Counts already under
@@ -130,6 +137,13 @@ export const CHRONICLE_MIGRATIONS = {
   1(c, ctx) {
     const had = c.legends && typeof c.legends === 'object' && !Array.isArray(c.legends) ? c.legends : null;
     c.legends = addLegends(addLegends(emptyLegends(), had), ctx?.legacyMeta?.legends);
+  },
+  // 2 -> 3: Magic and the Chapel's totals (wayside candles lit, spells cast,
+  // prayers said, devotion earned) start at 0; a count already there (a mod's,
+  // or a hand-edited file's) is kept if it is a finite number.
+  2(c) {
+    c.totals = c.totals && typeof c.totals === 'object' && !Array.isArray(c.totals) ? c.totals : {};
+    for (const k of FAITH_TOTAL_KEYS) { const v = c.totals[k]; c.totals[k] = typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0; }
   },
 };
 

@@ -343,6 +343,33 @@ export const SOUNDS = {
     also: [{ type: 'noise', color: 'white', filter: 'bandpass', freq: 2600, q: 2, dur: 0.12, gain: 0.03 }] },
   // A new word learnt: three soft rising notes, like a wick catching.
   learn: { type: 'pluck', freqs: [523, 659, 988], step: 0.11, dur: 0.6, gain: 0.05, bright: 3600, rev: 0.4 },
+
+  // Magic and the Chapel, item 2: prayers and devotion (src/faith.js). Under each
+  // prayer a soft murmur of voices (pray); each prayer then has a bell or a chord.
+  pray: { type: 'noise', color: 'brown', filter: 'bandpass', freq: 320, to: 260, q: 3, dur: 0.7, attack: 0.15, gain: 0.04, wobble: 5, depth: 0.1 },
+  devotion: { type: 'tone', wave: 'sine', freq: 1568, to: 1560, dur: 1.1, gain: 0.035, rev: 0.6,
+    also: [{ type: 'tone', wave: 'sine', freq: 2093, to: 2090, dur: 0.8, gain: 0.015, delay: 0.02, rev: 0.6 }] },
+  votive: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 1800, q: 2, dur: 0.15, gain: 0.04,
+    also: [{ type: 'tone', wave: 'sine', freq: 660, to: 880, dur: 0.6, attack: 0.1, gain: 0.025, delay: 0.1, rev: 0.4 }] },
+  turnDark: { type: 'chord', wave: 'triangle', freqs: [196, 294, 392], step: 0.04, dur: 1, attack: 0.05, gain: 0.05, rev: 0.5,
+    also: [{ type: 'noise', color: 'white', filter: 'highpass', freq: 3000, to: 1200, dur: 0.5, gain: 0.025 }] },
+  mercy: { type: 'chord', wave: 'sine', freqs: [440, 554, 659], step: 0.1, dur: 0.9, attack: 0.1, gain: 0.04, rev: 0.5 },
+  blessBlade: { type: 'tone', wave: 'triangle', freq: 1760, to: 1750, dur: 0.6, gain: 0.04, rev: 0.4,
+    also: [{ type: 'noise', color: 'white', filter: 'highpass', freq: 4000, dur: 0.2, gain: 0.02 }] },
+  rebuke: { type: 'tone', wave: 'sawtooth', freq: 880, to: 440, dur: 0.3, gain: 0.045, lp: 3000,
+    also: [{ type: 'tone', wave: 'sine', freq: 1320, to: 1310, dur: 0.5, gain: 0.025, delay: 0.05, rev: 0.4 }] },
+  hallowRing: { type: 'chord', wave: 'sine', freqs: [262, 392, 523, 784], step: 0.12, dur: 1.4, attack: 0.1, gain: 0.04, rev: 0.6 },
+  stillFlame: { type: 'tone', wave: 'sine', freq: 330, to: 330, dur: 1.2, attack: 0.2, gain: 0.035, rev: 0.5,
+    also: [{ type: 'noise', color: 'brown', filter: 'lowpass', freq: 300, dur: 0.6, attack: 0.2, gain: 0.02 }] },
+  candleWay: { type: 'pluck', freqs: [392, 523, 659, 784], step: 0.09, dur: 0.7, gain: 0.04, bright: 3000, rev: 0.5 },
+  vigil: { type: 'tone', wave: 'sine', freq: 523, to: 523, dur: 1.6, attack: 0.3, gain: 0.04, rev: 0.6,
+    also: [{ type: 'tone', wave: 'sine', freq: 784, to: 784, dur: 1.4, attack: 0.3, gain: 0.02, delay: 0.2, rev: 0.6 }] },
+  vigilSave: { type: 'chord', wave: 'triangle', freqs: [262, 330, 392, 523], step: 0.02, dur: 1.6, gain: 0.07, rev: 0.6,
+    also: [{ type: 'noise', color: 'white', filter: 'highpass', freq: 2500, to: 800, dur: 0.4, gain: 0.04 }] },
+  hallowLamp: { type: 'chord', wave: 'triangle', freqs: [330, 415, 494, 659], step: 0.15, dur: 1.5, gain: 0.05, rev: 0.5 },
+  prayShrug: { type: 'tone', wave: 'sine', freq: 220, to: 55, dur: 1, gain: 0.05, rev: 0.6,
+    also: [{ type: 'noise', color: 'brown', filter: 'lowpass', freq: 800, to: 100, dur: 0.8, gain: 0.04 }] },
+  vigilKeep: { type: 'tone', wave: 'sine', freq: 392, to: 392, dur: 1.4, attack: 0.3, gain: 0.03, rev: 0.7 },
 };
 
 // game.fx entry type -> sound key. A few types pick a variant in src/audio.js
@@ -419,6 +446,10 @@ export const FX_SOUNDS = {
   // Magic and the Chapel, item 1 (src/magic.js): the nine spells and a word learnt.
   emberDart: 'emberDart', ward: 'ward', wardBreak: 'wardBreak', veil: 'veil', mote: 'mote', tallowMend: 'tallowMend',
   drinkFlame: 'drinkFlame', strew: 'strew', sear: 'sear', flicker: 'flicker', learn: 'learn',
+  // Magic and the Chapel, item 2 (src/faith.js): prayers, devotion, wayside candles, the Chapel's vigil.
+  pray: 'pray', devotion: 'devotion', votive: 'votive', turnDark: 'turnDark', mercy: 'mercy', blessBlade: 'blessBlade',
+  rebuke: 'rebuke', hallowRing: 'hallowRing', stillFlame: 'stillFlame', candleWay: 'candleWay', vigil: 'vigil',
+  vigilSave: 'vigilSave', hallowLamp: 'hallowLamp', prayShrug: 'prayShrug', vigilKeep: 'vigilKeep',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes
@@ -428,7 +459,7 @@ export const SILENT_FX = [];
 
 // Effects heard wherever they happen, unpanned: announcements, not noises in
 // a place (a unique arriving far off, a boss's turn, the dawn).
-export const EVERYWHERE_FX = ['unique', 'phase', 'toll', 'relic', 'dawn', 'lore', 'roadStart', 'dawnHome'];
+export const EVERYWHERE_FX = ['unique', 'phase', 'toll', 'relic', 'dawn', 'lore', 'roadStart', 'dawnHome', 'vigilSave'];
 
 // game event -> sound key. Only events with no sounding fx of their own are
 // listed, so nothing plays twice (setting the lantern down pushes a kindle fx

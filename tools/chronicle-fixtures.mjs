@@ -34,6 +34,8 @@ const LAST_DEATHS = [
   { night: 40, name: 'Piers Mallow', calling: 'shade', depth: 11, killer: 'knight', oil: 340 },
 ];
 const LAMPS_A_NIGHT = 4;
+// Magic and the Chapel: wayside candles lit a night (so the Votary is open), and devotion earned.
+export const VOTIVES_A_NIGHT = 3;
 
 function deathRec(reg, d) {
   const k = reg.monster?.[d.killer];
@@ -61,6 +63,7 @@ export function veteranChronicle(reg) {
       potions: 3, scrolls: 2, won: !!won, depth: won ? 0 : deepest, deepest, level: 4 + (deepest >> 1), turn: 3000 + 300 * deepest,
       kills: 25 + deepest * 3, gold: 200 + 40 * deepest, deathBy: won ? null : death ? deathRec(reg, death).deathBy : 'a cave rat', score: 0,
       uniques: [], relics: [], date: Date.UTC(2026, 10, night),
+      tally: { votives: VOTIVES_A_NIGHT, devotion: VOTIVES_A_NIGHT * 2 },
     };
     const events = [];
     // Lore and landmarks come in a few a night, all found by night 20.

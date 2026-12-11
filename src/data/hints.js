@@ -161,8 +161,18 @@ export const HINTS = [
   // Magic and the Chapel, item 1: a Wickwright's first turn below, and each new spell learnt.
   { id: 'spells', when: (g, e) => tick(e) && below(g) && g.magicSchool?.() === 'wick',
     text: 'You cast with lantern oil. Press s for your spells: the brighter your dial, the harder they land, and the further off they are heard.', key: 's' },
+  // Magic and the Chapel, item 2: a Votary's first turn below; a wayside candle in view;
+  // the first devotion anyone else earns; a prayer said in your own light.
+  { id: 'prayers', when: (g, e) => tick(e) && below(g) && g.magicSchool?.() === 'candle',
+    text: 'You pray with devotion (✝ on the right). Press s for your prayers. Light wayside candles and city lamps for more; prayers cost less in the dark.', key: 's' },
+  { id: 'votive', when: (g, e) => tick(e) && below(g) && T.VOTIVE != null && seesTile(g, T.VOTIVE),
+    text: 'A wayside candle (¡) in a wall niche. Walk into it to light it, for 5 oil or a tinderstick: it gives devotion, and the ground beside it is holy.' },
+  { id: 'devotion', when: (g, e) => !!e && e.t === 'devotion' && g.magicSchool?.() !== 'candle',
+    text: 'Devotion (✝) is earned by giving light away. Only a votary prays with it; light 6 wayside candles, across your descents, to unlock the Votary.', gap: 0 },
+  { id: 'inTheDark', when: (g, e) => !!e && e.t === 'pray' && !!g.stats?.().lit && !g.onHolyGround?.(),
+    text: 'Prayers cost 1 less devotion in the dark: shutter the lantern ([) first, or pray beside a lit candle, on an altar, or in a relit lamp’s ring.', key: '[' },
   { id: 'learnt', when: (g, e) => !!e && e.t === 'learn',
-    text: 'Your flame has learnt a new word. Press s to see what it does at your dial; S casts your last spell again.', key: 's', gap: 0 },
+    get text() { return 'A new working is learnt. Press s to see what it does; S says your last one again.'; }, key: 's', gap: 0 },
   { id: 'lance', when: (g, e) => tick(e) && below(g) && (S(g).depth || 0) >= 2 && !P(g).lantern && !P(g).noLantern && (P(g).oil ?? 0) >= LANCE.oil + 200
       && seesMon(g, (m) => !!m.hunting && Math.max(Math.abs(m.x - P(g).x), Math.abs(m.y - P(g).y)) >= 4),
     get text() { return `Press a to aim a lance (${LANCE.oil} oil): a beam that lights its line for ${LANCE.lightTurns} turns and marks what it touches. You see a marked thing in the dark, and hit it more often.`; }, key: 'a' },

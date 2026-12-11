@@ -147,6 +147,9 @@ export const ROAD_REST = 0.6;
 export const FLASH_BOT_OIL = 400, FLASH_PACK = 2, FLASH_NEAR = 3;
 // Magic and the Chapel, item 1: the oil a wickwright bot keeps after a cast
 // (CAST_FLOOR) and must have before each spell (Bot.castDefend, castAttack).
+// Magic and the Chapel, item 2: a wayside candle the bot walks to light must be
+// within VOTIVE_STEPS steps, with more than VOTIVE_BOT_OIL oil or a tinderstick.
+export const VOTIVE_STEPS = 12, VOTIVE_BOT_OIL = 150;
 export const CAST_FLOOR = 250, EMBER_BOT_OIL = 400, WARD_BOT_OIL = 300, MEND_BOT_OIL = 300, SEAR_BOT_OIL = 500;
 const SPELL_DRINK_CELLS = (g, def) => SPELL_ACTS.drink.cells(g, def);
 // group 6: the one lens the bot buys (the verdant lens: noticed from nearer while
@@ -318,7 +321,9 @@ export class Bot {
       if (r !== null) { g.endRest(); this.resting = false; this.log('rest end', r); } else return true;
     }
     if (this.useLm && this.useLandmarks()) return true; // r0-tools: --landmarks
+    if (this.prayCalm()) return true; // Magic and the Chapel, item 2: Hallow, Way, Ring, Still Flame
     if (this.relight()) return true; // w3-lamps
+    if (this.lightVotive()) return true; // Magic and the Chapel, item 2: a wayside candle nearby
     if (this.drawKiln()) return true; // group 5: a Wickworks lamp kiln's oil
     if (this.housekeeping()) return true;
     return this.explore();
@@ -404,6 +409,98 @@ export class Bot {
       }
     }
     return false;
+  }
+  // --- Magic and the Chapel, item 2: a Votary's prayers (src/faith.js).
+  // One attempt a turn; a refusal costs no turn and falls through. The bot
+  // never shutters to pray (it takes the dark discount only when it is dark
+  // anyway). prayDefend runs before the emergency potions: Vigil on the boss
+  // level or when hurt in a big fight, Small Mercy when below half, Turn the
+  // Dark against a hunting thing of the dark. prayAttack runs after the flash:
+  // Rebuke at a thing of the dark or a dangerous foe, Bless the Blade before a
+  // big melee. prayCalm, with nothing hunting it: Hallow the Lamp beside a dead
+  // lamp, Candle's Way once a level from depth 3, a Hallowed Ring before
+  // resting hurt, Still Flame when oil runs low.
+  prayOk(id, x, y) {
+    const g = this.g, def = g.spellDef?.(id);
+    if (!def || this.noCast || g.magicSchool?.() !== 'candle' || !g.knowsWorking(id) || g.castBlock(def)) return false;
+    return !(def.check && def.check(g, def, x ?? g.player.x, y ?? g.player.y, 0));
+  }
+  prayNow(id, x, y, why = '') {
+    const g = this.g;
+    if (!g.cast(id, x, y)) return false;
+    this.notes['pray_' + id] = (this.notes['pray_' + id] || 0) + 1;
+    this.log('pray', id, why);
+    return true;
+  }
+  // Devotion left after a prayer of id: keep `keep` back for Mercy.
+  praySpare(id, keep = 0) { const g = this.g; return g.devotion() - g.spellCost(g.spellDef(id)) >= keep; }
+  prayDefend(threats, near, adjacent, hpFrac, totalDanger) {
+    const g = this.g, p = g.player;
+    if (this.noCast || g.magicSchool?.() !== 'candle') return false;
+    // Vigil: on the boss level, or hurt in a big fight; not already kept.
+    if (!p.status.vigil && (threats.some((m) => g.mdef(m).boss) || (hpFrac < 0.5 && totalDanger > 250)) && this.prayOk('vigil')) return this.prayNow('vigil', null, null, 'brink');
+    // Small Mercy: below half health (before a potion), or poisoned and hurt.
+    if ((hpFrac < 0.5 || (p.status.poison && hpFrac < 0.7)) && this.prayOk('mercy')) return this.prayNow('mercy', null, null, 'hurt');
+    // Turn the Dark: a hunting thing of the dark within reach, not already afraid, and hurt or outnumbered.
+    const dark = near.filter(({ m, d }) => d <= 6 && g.darkThing?.(g.mdef(m)) && !g.mdef(m).boss && !m.status.afraid && g.clearLine(p.x, p.y, m.x, m.y));
+    if (dark.length && (hpFrac < 0.7 || dark.length >= 2) && this.praySpare('turn', 2) && this.prayOk('turn')) return this.prayNow('turn', null, null, 'dark ' + dark.length);
+    return false;
+  }
+  prayAttack(threats, near, adjacent, totalDanger) {
+    const g = this.g, p = g.player;
+    if (this.noCast || g.magicSchool?.() !== 'candle') return false;
+    // Bless the Blade: a big fight coming to blows.
+    if (!p.status.hallowed && totalDanger > 150 && near[0]?.d <= 2 && this.praySpare('blade', 2) && this.prayOk('blade')) return this.prayNow('blade', null, null, 'danger ' + totalDanger);
+    // Rebuke: the worst thing within reach, if it is of the dark or dangerous; keep 2 back.
+    if (g.knowsWorking('rebuke') && this.praySpare('rebuke', 2)) {
+      const def = g.spellDef('rebuke');
+      const list = near.filter(({ d }) => d <= def.range).sort((a, b) => this.danger(b.m) - this.danger(a.m));
+      for (const { m } of list) {
+        if (!(g.darkThing?.(g.mdef(m)) || this.danger(m) > 40)) continue;
+        if (g.spellPath(def, m.x, m.y, 0).target !== m) continue;
+        if (this.prayOk('rebuke', m.x, m.y) && this.prayNow('rebuke', m.x, m.y, m.type)) return true;
+        break;
+      }
+    }
+    return false;
+  }
+  prayCalm() {
+    const g = this.g, p = g.player, lv = g.level, s = g.s;
+    if (this.noCast || g.magicSchool?.() !== 'candle' || !s.depth) return false;
+    // Hallow the Lamp: beside a dead lamp, with devotion to spare.
+    if (lv.lamp && !lv.lamp.lit && cheb(p.x, p.y, lv.lamp.x, lv.lamp.y) <= 1 && g.devotion() >= 8 && this.prayOk('hallow')) return this.prayNow('hallow', null, null, 'lamp');
+    // Candle's Way: once a level from depth 3, with 8 devotion.
+    if (s.depth >= 3 && this.wayDone !== s.depth && g.devotion() >= 8 && lv.stairs && !lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)]) {
+      this.wayDone = s.depth;
+      if (this.prayOk('way')) return this.prayNow('way', null, null, 'depth ' + s.depth);
+    }
+    // A Hallowed Ring before resting hurt.
+    if (p.hp < p.maxHp * 0.6 && !g.inHallow(p.x, p.y) && g.devotion() >= 8 && this.prayOk('ring')) return this.prayNow('ring', null, null, 'rest');
+    // Still Flame when oil runs low.
+    if (p.oil < 300 && p.oil > 0 && !p.status.stillflame && g.devotion() >= 4 && this.prayOk('still')) return this.prayNow('still', null, null, 'oil ' + Math.round(p.oil));
+    return false;
+  }
+  // Everyone: walk to a seen, unlit wayside candle within VOTIVE_STEPS steps
+  // and light it (by walking into it). Gives up on a level when there is no way.
+  lightVotive() {
+    const g = this.g, p = g.player, lv = g.level, s = g.s;
+    if (!lv.votives || this.votiveDone === s.depth) return false;
+    const can = (!p.lantern && !p.noLantern && p.oil > VOTIVE_BOT_OIL) || p.inv.some((it) => it.type === 'tinder');
+    if (!can || p.hp < p.maxHp * 0.5) return false;
+    const todo = lv.votives.filter(([x, y]) => lv.tiles[idx(lv, x, y)] === T.VOTIVE && lv.seen[idx(lv, x, y)] && cheb(x, y, p.x, p.y) <= VOTIVE_STEPS);
+    if (!todo.length) return false;
+    for (const [x, y] of todo) {
+      if (cheb(p.x, p.y, x, y) === 1 && (x === p.x || y === p.y)) {
+        if (g.move(x - p.x, y - p.y)) { this.notes.votives = (this.notes.votives || 0) + 1; this.log('votive'); return true; }
+      }
+    }
+    const goal = new Set(todo.flatMap(([x, y]) => [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => idx(lv, x + dx, y + dy))));
+    if (this.votiveWait > s.turn) return false; // a long way round: look again in a few turns
+    const path = g.pathTo((x, y) => goal.has(idx(lv, x, y)));
+    if (!path || !path.length) { this.votiveDone = s.depth; return false; }
+    if (path.length > VOTIVE_STEPS) { this.votiveWait = s.turn + 10; return false; }
+    this.log('to votive');
+    return g.stepAlong(path) || ((this.votiveDone = s.depth), false);
   }
   fireBeside() {
     const g = this.g, p = g.player;
@@ -820,6 +917,7 @@ export class Bot {
     if (lethal) this.notes.lethalHeal = (this.notes.lethalHeal || 0) + 1;
     // --- end w5-polish ---
     if (this.castDefend(threats, near, adjacent, hpFrac)) return true; // Magic and the Chapel: a wickwright's spells
+    if (this.prayDefend(threats, near, adjacent, hpFrac, totalDanger)) return true; // Magic and the Chapel: a votary's prayers
     // Emergency: low health.
     if (hpFrac < 0.35 || (p.hp < 10 && adjacent.length) || lethal) {
       const heal = this.knownInv('p_heal');
@@ -860,6 +958,7 @@ export class Bot {
 
     if (this.flashPack(threats)) return true; // group 6: lantern arts
     if (this.castAttack(threats, near, adjacent, totalDanger)) return true; // Magic and the Chapel
+    if (this.prayAttack(threats, near, adjacent, totalDanger)) return true; // Magic and the Chapel, item 2
 
     // Big fights: buffs and area attacks. The bell scatters a crowd.
     if ((totalDanger > 350 || adjacent.length >= 3) && hpFrac < 0.7 && this.ringBell()) return true;
@@ -1439,6 +1538,8 @@ export class Bot {
       if (c != null && c <= (p.gold || 0) && g.service(id, 'unbind')) { this.notes.unbound = (this.notes.unbound || 0) + 1; this.notes.spent += c; }
     }
     if (id === 'chapel') this.pickRite(id); // group 8: the rite of the chosen flame
+    // Magic and the Chapel, item 2: keep vigil, every trip (free; devotion).
+    if (id === 'chapel' && g.vigilOpen?.() && g.service(id, 'vigil')) this.notes.vigils = (this.notes.vigils || 0) + 1;
   }
 
   // Group 8, Sister Ama's candle wall: the rite of the chosen flame. Pays only

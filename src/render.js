@@ -199,6 +199,22 @@ export class Renderer {
         case 'strew': for (const [x, y] of e.cells || [[e.x, e.y]]) this.burst(x, y, '#ff7a2a', 5, now, 0.7); break;
         case 'sear': this.beams.push({ ...e, t0: now, dur: 560 }); { const end = e.path[e.path.length - 1]; if (end) this.burst(end[0], end[1], e.colour, 10, now, 0.9); } break;
         case 'flicker': this.flashes.push({ x: e.x, y: e.y, r: 1, colour: '#ffe08a', t0: now, dur: 500 }); break;
+        // Magic and the Chapel, item 2 (src/faith.js): prayers and devotion.
+        case 'pray': this.burst(e.x, e.y, '#fff1a8', 4, now, 0.4); break;
+        case 'devotion': this.burst(e.x, e.y, '#fff8e0', 6, now, 0.5); break;
+        case 'votive': this.flashes.push({ x: e.x, y: e.y, r: 1.5, colour: '#fff1a8', t0: now, dur: 800 }); this.burst(e.x, e.y, '#ffd27a', 6, now, 0.5); break;
+        case 'turnDark': this.flashes.push({ x: e.x, y: e.y, r: (e.r || 6) + 0.5, colour: '#fff1a8', t0: now, dur: 700 }); break;
+        case 'mercy': this.burst(e.x, e.y, '#ffe9c0', 10, now, 0.6); this.flashes.push({ x: e.x, y: e.y, r: 1, colour: '#fff1a8', t0: now, dur: 700 }); break;
+        case 'blessBlade': this.burst(e.x, e.y, '#ffe08a', 8, now, 0.5); break;
+        case 'rebuke': this.burst(e.x, e.y, '#fff4c8', 10, now + 80, 0.8); break;
+        case 'hallowRing': this.flashes.push({ x: e.x, y: e.y, r: (e.r || 3) + 0.5, colour: '#fff1a8', t0: now, dur: 1400 }); break;
+        case 'stillFlame': this.flashes.push({ x: e.x, y: e.y, r: 1, colour: '#ffd27a', t0: now, dur: 900 }); break;
+        case 'candleWay': this.burst(e.x, e.y, '#ffb347', 8, now, 0.6); break;
+        case 'vigil': this.flashes.push({ x: e.x, y: e.y, r: 1.5, colour: '#fff8e0', t0: now, dur: 1200 }); break;
+        case 'vigilSave': this.flashes.push({ x: e.x, y: e.y, r: 3, colour: '#fff8e0', t0: now, dur: 1400 }); this.burst(e.x, e.y, '#ffffff', 16, now, 1.2); break;
+        case 'hallowLamp': this.burst(e.x, e.y, '#ffd27a', 14, now, 1); break;
+        case 'prayShrug': this.burst(e.x, e.y, '#2a2040', 12, now, 1); break;
+        case 'vigilKeep': break; // in town, behind the shop sheet: heard, not seen
         case 'learn': this.flashes.push({ x: e.x, y: e.y, r: 2, colour: '#ffd27a', t0: now, dur: 900 }); this.burst(e.x, e.y, '#ffe9a8', 10, now, 0.6); break;
         case 'win': this.flashes.push({ x: e.x, y: e.y, r: 12, colour: '#fff1a8', t0: now, dur: 2500 }); break;
         // A new map: drop effects still queued for the old one (a fall's damage number, say).

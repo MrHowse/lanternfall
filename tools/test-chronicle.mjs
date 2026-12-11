@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { addSection, getSection, sectionsHtml } from '../src/tooltip.js';
-import { emptyChronicle, advanceChronicle, registerChronicleReducer, normaliseChronicle, LINE_MAX, GUTTERS_MAX, readChronicleText, CHRONICLE_KEY, CHRONICLE_BACKUP_KEY, backupChronicleText, chronicleBackupKey, CHRONICLE_BACKUPS_MAX, unreadableNote, descentRates, DESCENTS_LAST, CHRONICLE_VERSION, CHRONICLE_MIGRATIONS, migrateChronicle, chronicleVersion } from '../src/chronicle.js';
+import { emptyChronicle, advanceChronicle, registerChronicleReducer, normaliseChronicle, LINE_MAX, GUTTERS_MAX, readChronicleText, CHRONICLE_KEY, CHRONICLE_BACKUP_KEY, backupChronicleText, chronicleBackupKey, CHRONICLE_BACKUPS_MAX, unreadableNote, descentRates, DESCENTS_LAST, CHRONICLE_VERSION, CHRONICLE_MIGRATIONS, migrateChronicle, chronicleVersion, FAITH_TOTAL_KEYS } from '../src/chronicle.js';
+import { makeExport, readExport } from '../src/transfer.js';
 import { v1VeteranText, chronicleFor } from './chronicle-fixtures.mjs';
 import { installChronicleUi } from '../src/ui-chronicle.js';
 import { MEMORIES, memoryFor, memoriesFor, aName, theName, FALL_WINDOW } from '../src/data/memories.js';
@@ -91,6 +92,39 @@ test('chronicle versions: a real version number, and a chain with a step for eve
   assert.equal(readChronicleText(JSON.stringify(v1)).from, 1);
 });
 
+test('chronicle v3 (Magic and the Chapel): a v2 Chronicle gains votives, spells, prayers and devotion at 0; a run tallies them; export and import keep them', () => {
+  assert.ok(CHRONICLE_VERSION >= 3);
+  for (const k of FAITH_TOTAL_KEYS) assert.equal(emptyChronicle().totals[k], 0, k);
+  // A version-2 Chronicle (as the game wrote it before this group), with a stray hand-edited value.
+  const v2 = { ...emptyChronicle(), v: 2, night: 5 };
+  v2.totals = { runs: 5, kills: 40, deepest: 6, wins: 0, gold: 300, potions: 4, scrolls: 2, turns: 9000, lampsLit: 3, prayers: 'lots' };
+  const { chron, from } = migrateChronicle(v2);
+  assert.equal(from, 2);
+  assert.equal(chron.v, CHRONICLE_VERSION);
+  for (const k of FAITH_TOTAL_KEYS) assert.equal(chron.totals[k], 0, `${k} filled in`);
+  assert.equal(chron.totals.lampsLit, 3, 'old totals kept');
+  assert.equal(chron.totals.kills, 40);
+  // A run's tally adds up: the Votary unlocks at 6 wayside candles.
+  const a = advanceChronicle(chron, SUM({ tally: { votives: 4, spells: 0, prayers: 7, devotion: 15 } }), []).chron;
+  const b = advanceChronicle(a, SUM({ tally: { votives: 2, spells: 3, prayers: 0, devotion: 4 } }), []).chron;
+  assert.deepEqual(FAITH_TOTAL_KEYS.map((k) => b.totals[k]), [6, 3, 7, 19]);
+  assert.ok(b.totals.votives >= reg.calling.votary.unlock.n, 'the Votary is open');
+  // Export and import round-trip the new totals unchanged.
+  const text = JSON.stringify(makeExport({ chronicle: b, settings: {} }));
+  const back = readExport(text, { saveVersion: 11 });
+  assert.ok(back.ok, back.error);
+  assert.equal(back.data.chronicleFrom, CHRONICLE_VERSION);
+  assert.deepEqual(back.data.chronicle.totals, b.totals);
+  // A v2 Chronicle inside an export is migrated on import.
+  const old = readExport(JSON.stringify(makeExport({ chronicle: v2, settings: {} })), { saveVersion: 11 });
+  assert.ok(old.ok);
+  assert.equal(old.data.chronicleFrom, 2);
+  for (const k of FAITH_TOTAL_KEYS) assert.equal(old.data.chronicle.totals[k], 0);
+  // A real run's summary carries the tally (src/faith.js faithTally).
+  const g = new Game(reg).newRun('tally', 'wanderer');
+  assert.deepEqual(g.summary().tally, { votives: 0, spells: 0, prayers: 0, devotion: 0 });
+});
+
 test('chronicle versions: the frozen v1 veteran loads unchanged in meaning', () => {
   const text = v1VeteranText();
   const raw = JSON.parse(text);
@@ -103,7 +137,10 @@ test('chronicle versions: the frozen v1 veteran loads unchanged in meaning', () 
   // Every key the v1 Chronicle held means the same now: totals (what unlocks
   // callings and ancestries), records, the line, gutters, lore, codex, the
   // Warden's memory, hints, flags and mods.
-  for (const k of Object.keys(raw)) if (k !== 'v') assert.deepEqual(chron[k], raw[k], k);
+  for (const k of Object.keys(raw)) if (k !== 'v' && k !== 'totals') assert.deepEqual(chron[k], raw[k], k);
+  // Totals: every v1 count as it was, and Magic and the Chapel's (v3) at 0.
+  for (const [k, v] of Object.entries(raw.totals)) assert.equal(chron.totals[k], v, `totals.${k}`);
+  for (const k of FAITH_TOTAL_KEYS) assert.equal(chron.totals[k], 0, `totals.${k} starts at 0`);
   for (const d of reg.callings) if (d.unlock) assert.equal((chron.totals[d.unlock.stat] || 0) >= d.unlock.n, (raw.totals[d.unlock.stat] || 0) >= d.unlock.n, d.id);
   assert.deepEqual(descentRates(chron.records, chron.totals), descentRates(raw.records, raw.totals));
   // Loading again changes nothing (the chain runs once), and the next night folds the same.

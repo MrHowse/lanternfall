@@ -42,8 +42,8 @@ export const KEY_TEXT = {
   get spill() { return `Spill ${SPILL.oil} oil from the lantern onto your tile${SPILL.tiles > 1 ? ' and the floor beside you' : ''}. Takes a turn.`; },
   get flash() { return `Flash: throw the shutter wide (${FLASH.oil} oil, a turn). Everything in your light is dazzled; shy and shadow things burn and flee. The wick then needs ${FLASH.cooldown} turns.`; },
   get lance() { return `Lance: aim a beam (${LANCE.oil} oil, a turn). Its line stays lit for ${LANCE.lightTurns} turns, and what it touches is marked: seen in the dark, easier to hit.`; },
-  rites: 'Your spells, if your calling casts. A number casts one.',
-  riteagain: 'Cast your last spell again.',
+  rites: 'Your spells or prayers, if your calling casts or prays (and your devotion). A number casts or prays one.',
+  riteagain: 'Cast your last spell, or say your last prayer, again.',
   lightview: 'Lightview: shade every tile by its light and show how far off you can be noticed. Press again to hide it. Costs no time.',
   knock: 'Knock on the lantern’s tin. The sound maps the walls round you, and rings hollow on umbral ground. Loud.',
   char: 'Your character sheet, and the Lore of Ruin.',
@@ -169,6 +169,8 @@ export const HELP_TABS = [
         <li>Spells need the lantern in your hand: not set down, not while swimming, not in town, and not while you carry the Dawnstone. Good Wits trim the oil each spell costs.</li>
         <li>A wickwright learns a new spell at levels 1, 2, 3, 4, 5, 6, 8 and 10: darts of fire, a ward that soaks up blows, soot that hides you, a mote of light to draw eyes away, oil turned into flesh, fires drunk back into the lantern, burning oil laid at range, a searing beam, and a step along the light.</li>
         <li>Every spell spends light you would otherwise see by. Go home for oil more often than a sellsword would.</li>
+        <li><b>The Votary</b> prays with <b>devotion</b> (✝), up to 20, kept for one descent. Everyone earns it by giving light away: light a wayside candle (¡, walk into it: 5 oil or a tinderstick), relight a city lamp, tend a fallen delver’s lantern, kneel at a dawn altar, or keep vigil in the Chapel (free, once a trip home). Never from killing or resting.</li>
+        <li>Prayers need no lantern. Each costs 1 less in the dark, or on <b>holy ground</b>: beside a lit wayside candle, on an altar, in a relit lamp’s ring, in a Hallowed Ring. A votary learns a new prayer at levels 1, 2, 3, 4, 5, 6, 8 and 10: turning the dark away, small mercies, a blessed blade, a rebuke, a hallowed ring, a still flame, the way down, a vigil against death, and a dead lamp lit by prayer.</li>
       </ul>`,
   },
   {
