@@ -6,6 +6,7 @@
 // Run with: node tools/test-census.mjs
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
+import { applyTune, TUNING } from '../src/data/tuning.js';
 import { makeRegistry, playRun } from './sim.mjs';
 import { VARIETY_ITEMS, VARIETY_IDS, OLD_RINGS, attachCensus, sumCensus, neverSeen, censusReport } from './census.mjs';
 
@@ -36,6 +37,20 @@ test('every item of the sweep can be found below or bought in Emberwell', () => 
     const sold = [].concat(d.shop || []).length > 0 || (reg.shops || []).some((s) => !d.noShelf && s.sells?.(d) && d.freq > 0);
     assert.ok(found || sold, `${id} can be found or bought`);
     if (d.kind === 'lens') assert.ok([].concat(d.shop || []).length, `${id} is on a shelf`);
+  }
+});
+
+// The share of a level's finds (freq over all freq that can turn up at that depth)
+// that healing, oil and gold had before the sweep (main at 9760cdd).
+const BEFORE = { 2: { p_heal: 0.055, oil: 0.046, gold: 0.110 }, 6: { p_heal: 0.038, oil: 0.031, gold: 0.075 }, 10: { p_heal: 0.042, oil: 0.035, gold: 0.083 } };
+test('the sweep did not thin healing, oil and gold below 90% of their old share', () => {
+  for (const [depth, want] of Object.entries(BEFORE)) {
+    const pool = reg.items.filter((d) => d.freq > 0 && depth >= d.depth[0] && depth <= d.depth[1]);
+    const total = pool.reduce((a, d) => a + d.freq, 0);
+    for (const [id, share] of Object.entries(want)) {
+      const now = reg.item[id].freq / total;
+      assert.ok(now >= 0.9 * share, `${id} at depth ${depth}: ${(100 * now).toFixed(1)}% of the finds, was ${(100 * share).toFixed(1)}%`);
+    }
   }
 });
 
@@ -73,6 +88,22 @@ test('it counts what is worn and used, a curse put on, and the turns it holds', 
   assert.ok(g.useItem(pot.id));
   assert.equal(c.used.p_mossmilk, 1);
   assert.ok(c.fx.ring >= 1, 'the ring fx was counted');
+});
+
+test('--tune reaches one item, a whole kind and the sweep\'s numbers', () => {
+  const r = makeRegistry(false);
+  assert.match(applyTune('item.ring_regen.regen=1.5', r), /2 -> 1.5/);
+  assert.equal(r.item.ring_regen.regen, 1.5);
+  const before = r.items.filter((d) => d.kind === 'staff').map((d) => d.freq);
+  applyTune('freqKind.staff=0.5', r);
+  assert.deepEqual(r.items.filter((d) => d.kind === 'staff').map((d) => d.freq), before.map((f) => f * 0.5));
+  assert.throws(() => applyTune('item.nothing.freq=1', r), /No item/);
+  assert.throws(() => applyTune('item.ring_regen.freq=1'), /needs/);
+  for (const k of ['CURSE', 'STAFF', 'ARMS', 'CHARMS', 'BREWS']) assert.ok(TUNING[k] && typeof TUNING[k] === 'object', k);
+  const was = TUNING.CURSE.cursed;
+  applyTune(`CURSE.cursed=${was}`);
+  assert.equal(TUNING.CURSE.cursed, was);
+  assert.equal(reg.item.ring_regen.regen, 2, 'a fresh registry is untouched');
 });
 
 test('sums, items never seen, and the report', () => {
