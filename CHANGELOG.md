@@ -53,6 +53,17 @@ What changed, newest first, written for players. Each entry ends with a short
   panel shows what you carry. *For modders:* `api.addBlessing(def)`,
   `game.blessBonus(field)`, the `'blessing'` event, a shop service's `note`
   field; sim flag `--no-bless` (MODDING.md, "Sister Ama's blessings").
+- **Reliquaries and holy relics.** From depth 4, some levels hide a sealed
+  reliquary (†) in a wall niche. Walk into it and pray it open with 4 devotion
+  for a holy relic: the Censer of Saint Ivo (swing it for 4 devotion, a
+  votary 3: things of the dark nearby burn and flee), the Lamplighters' Rosary
+  (while you hold 10 devotion, a votary 6: your lantern burns 20% less and
+  every devotion source gives 1 more) or the Finger of the Tallow Saint (while
+  you hold 6, a votary 4: your blows burn things of the dark and theirs land
+  softer). A relic tells you when your faith wakes it and when it goes cold.
+  The ground before a reliquary is holy. *For modders:* the item fields
+  `holy`, `faith` and `faithAt`, `game.holyHeld(id)`, the `'reliquary'` event,
+  tiles 50-51 and `level.reliquary` (MODDING.md, "Reliquaries and holy relics").
 
 ## Long game I: every night leaves a mark (December 2026)
 

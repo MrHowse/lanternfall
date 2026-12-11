@@ -47,6 +47,7 @@ You can change the game in two ways:
 - [Spells and prayers](#spells-and-prayers)
   - [Devotion, wayside candles and prayers](#devotion-wayside-candles-and-prayers)
   - [Sister Ama's blessings](#sister-amas-blessings)
+  - [Reliquaries and holy relics](#reliquaries-and-holy-relics)
 - [Lenses](#lenses)
 - [Trade-offs and curses](#trade-offs-and-curses)
 - [Umbral architecture](#umbral-architecture)
@@ -1559,6 +1560,74 @@ wickwright; `dark` for the sellsword and veteran; `hush` for the night walker;
 Exchange and the Apothecary and before the smith and the general store on
 every trip home. It takes the Lit Path first at a lamp, and goes to relight a
 lamp with it even without a spare flask. `--no-bless` never buys one.
+
+### Reliquaries and holy relics
+
+*Magic and the Chapel, item 4.* **Reliquaries** are tiles 50 `T.RELIQUARY`
+(sealed) and 51 `T.RELIQUARY_OPEN`: wall niches chosen by the wayside candles'
+rules (`placeVotives` passes its candidate niches to `game.placeReliquary`),
+`VOTIVE.apart` (8) from every candle, with chance `RELIQUARY.chance` (0.15) a
+level on depths `RELIQUARY.depth` [4, 14]. Both the chance and the niche come
+from their own seed stream (`${seed}:reliquary:${depth}`): the candles, the
+level and `game.rng` are exactly as without them. `level.reliquary` is `[x, y]`
+(plain JSON, saved with the level; the tile says whether it is open).
+
+Walking into a sealed one (the `'bump'` filter, `game.reliquaryBump`):
+
+- with `RELIQUARY.cost` (4) devotion, a choice of kind `'reliquary'` ("Pray it
+  open (4 devotion)"; no turn). `game.chooseReliquary(0)` pays the devotion,
+  opens it (fx `reliquary`, event `'reliquary'` (`x, y`), `s.faith.reliquaries`,
+  lore `reliquaries`) and makes a holy relic not yet made this run
+  (`game.faithRelic(x, y)`, from its own seed stream), which lands at your feet
+  and is picked up at once (the usual "A relic!" and `'relic'` event). The cost
+  is the same for every calling. Walking away keeps the devotion.
+- with less: "The reliquary is sealed with wax and prayer. It wants 4
+  devotion; you have N." (no turn).
+- with every holy relic already made this run: it opens on "Only dust, and the
+  shape of a prayer." and gives `RELIQUARY.dust` (2) devotion (a turn).
+
+The ground before a reliquary (the 8 tiles round it), sealed or open, is **holy
+ground** (`game.onHolyGround`), so a votary's prayers cost 1 less there.
+
+**Holy relics** are relics with `holy: true`, `vault: 0`, `freq: 0`: only a
+reliquary makes them (`game.faithRelicPool()` lists the unmade ones;
+`rollRelic` never picks them). Two new item fields:
+
+| Field | What it means |
+|---|---|
+| `faith: { cost, votary }` | a use costs `cost` devotion (`votary` for a calling of school `'candle'`); refused with no turn when short |
+| `faithAt: { hold, votary }` | the worn relic's gift works only while you hold this much devotion |
+
+`game.faithNeed(def, 'faith' | 'faithAt')` gives the number for you;
+`game.holyHeld(id)` is the worn relic's def while its gift is awake (never with
+`game.noChapel`). Every turn below (`relicWatch`, on the `'turn'` event) a worn
+holy relic whose gift wakes or goes cold says so ("X warms against you" / "X
+goes cold. It wants N devotion held.", fx `relicWake` / `relicCold`); the item
+keeps `it.warm`. Its name carries "(cold: N devotion)" while you are short
+(`game.holyLabel`, its `label`). A once-only hint `reliquary` shows when you see
+one, and `holyRelic` when you carry a holy relic.
+
+| Relic | Kind | Needs (votary) | What it does |
+|---|---|---|---|
+| the Censer of Saint Ivo (`r_censer`) | tool, kept | a use: 4 (3) | `game.swingCenser`: a turn, noise 3; every thing of the dark within 4 on a clear line takes 2d4 light and is afraid 6 (a boss only burns); anything else within 2 is dazzled; fx `censer`; counts `s.faith.relicUse`. Not in town. |
+| the Lamplighters' Rosary (`r_rosary`) | charm | hold 10 (6) | the `'oilBurn'` filter x0.8 (`burn`), and the `'devotionGain'` filter +1 (`each`) |
+| the Finger of the Tallow Saint (`r_finger`) | charm | hold 6 (4) | the `'hit'` event: a blow that lands on a thing of the dark adds 3 light (`light`, fx `fingerBite`); the `'playerDamage'` filter: a thing of the dark's blows deal 2 less (`ward`), never below 1 |
+
+A mod adds its own the same way: `api.addItem({ id, kind, relic: true, holy:
+true, vault: 0, freq: 0, depth, found, desc, faithAt: { hold: 8, votary: 5 } })`,
+then read `game.holyHeld(id)` in a filter or hook.
+
+**State:** `level.reliquary`, tiles 50-51, `it.warm`, `s.faith.reliquaries`
+and `s.faith.relicUse`, all plain JSON (no new `SAVE_VERSION`: the branch's 11
+covers them). No Chronicle keys.
+
+**The bot** walks to a seen, sealed reliquary within `RELIQ_STEPS` (24) steps
+when nothing hunts it, it is over half health and it holds the devotion (or
+every holy relic is made), at most `RELIQ_STEPS x 3` steps a level and one try
+a level; it always prays one open. It swings the censer when two things of the
+dark are within 2, or one is within 4 and it is under half health. It wears
+the Finger and then the Rosary after the ferryman's token (`CHARM_PRIORITY`),
+whatever its devotion. `--tune RELIQUARY.chance=0.3` and `RELIQUARY.cost` work.
 
 ## Lenses
 
