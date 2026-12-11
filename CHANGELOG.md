@@ -3,6 +3,20 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## After the variety sweep (December 2026)
+
+- **Tidying up.** Fewer curses: about one found piece in twenty is cursed now
+  (it was one in twelve). A curse's log line names the piece once ("The drowned
+  oath ring tightens on you. It is cursed", no longer "The drowned oath ring
+  (cursed) tightens on you"). The Equipped list in the side panel puts two worn
+  pieces to a row (a cursed piece gets a row of its own, still marked cursed;
+  hover a piece for what it does), and pack rows sit closer, so more of your pack
+  shows on a laptop screen. "Fastest win: 1 turn", not "1 turns".
+  *For modders:* `game.curseName(it)` and the fourth argument of
+  `game.itemName(it, withQty, known, tag)`; `CURSE.cursed` is 0.05. The content
+  census (`node tools/sim.mjs N --census`) now lists everything bought, with a
+  total that matches the bot's `bought=` note.
+
 ## Variety sweep (December 2026)
 
 - **A ring on each hand.** Rings are their own kind now, and you wear two at
