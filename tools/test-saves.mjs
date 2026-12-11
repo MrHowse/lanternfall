@@ -230,6 +230,7 @@ await test('export: the round trip export -> wipe -> import restores the same Ch
   assert.ok(r.ok, r.error);
   const res = ui2.importData(r.data);
   assert.ok(res.ok, res.note);
+  assert.ok(Object.keys(before.chron.flags.lamps || {}).length, 'the veteran carries a Relit City register');
   assert.deepEqual(JSON.parse(mem.get(CHRONICLE_KEY)), before.chron, 'the same Chronicle');
   assert.deepEqual(JSON.parse(mem.get(META_KEY)), SETTINGS, 'the same settings');
   assert.deepEqual(ui2.meta, SETTINGS, 'and in use at once');
