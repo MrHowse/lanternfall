@@ -25,7 +25,7 @@ export const FAITH = {
   darkDiscount: 1,  // a prayer costs this much less in the dark or on holy ground (never both)
   noise: 3,         // every prayer is heard this far off
   // Devotion for each source (the Votary's `devout` trait adds 1 to each).
-  votive: 1,        // lighting a wayside candle
+  votive: 2,        // lighting a wayside candle (item 5, tuning: 1 -> 2, the design's figure)
   lamp: 3,          // relighting a city lamp
   gutter: 3,        // tending a fallen delver's lantern
   altar: 2,         // taking a dawn altar's gift
@@ -53,7 +53,7 @@ export const PRAYERS = {
     reach: 6, afraid: 8, uniqueAfraid: 2, bossDazzle: 1 },
   // Heal healBase + your level, and draw out poison.
   mercy: { id: 'mercy', name: 'Small Mercy', level: 1, school: 'candle', pays: 'devotion', cost: 2, aim: 'self', colour: '#ffe9c0',
-    healBase: 4, perLevel: 0.5 }, // heal healBase + level x perLevel (rounded down)
+    healBase: 4, perLevel: 1 }, // heal healBase + level x perLevel (rounded down); item 5 (tuning): perLevel 0.5 -> 1
   // Your blows carry light for `turns` turns: +light damage, +dark against a thing of the dark.
   blade: { id: 'blade', name: 'Bless the Blade', level: 2, school: 'candle', pays: 'devotion', cost: 3, aim: 'self', colour: '#ffe08a',
     turns: 25, light: 2, dark: 4 },

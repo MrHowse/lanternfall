@@ -1412,8 +1412,9 @@ with two or more hunters within 4; Tallow-mend under 45% with nothing beside
 it and over 300 oil; Wick-ward with something beside it under 80% health and
 over 300 oil. After the flash: Searing Glass through two or more (or one thing
 of the dark) with over 500 oil, Ember-strew under two or more 3-6 tiles off,
-Ember Dart at the most dangerous thing in reach with over 400 oil. It ignores
-Moth-lure. `--no-cast` never casts (an A/B with the default bot), and
+Ember Dart at the most dangerous thing in reach with over 400 oil. It never
+sends Ember Dart or Ember-strew within `BARREL_BLAST.r + SPELL_BARREL_GAP` (3)
+of an oil barrel (`Bot.barrelNear`). It ignores Moth-lure. `--no-cast` never casts (an A/B with the default bot), and
 `--calling a,b,c` spreads runs over just those callings.
 
 ### Devotion, wayside candles and prayers
@@ -1477,9 +1478,9 @@ to the Chronicle's lifetime totals (version 3). The Votary unlocks on
 | Lv | Prayer | Devotion | Aim | What it does |
 |---|---|---|---|---|
 | 1 | Turn the Dark | 2 | self | every thing of the dark (`darkThing`) within 6 on a clear line drops its tell and is afraid 8 turns (a unique 2; a boss is dazzled 1; `noDazzle` shrugs) |
-| 1 | Small Mercy | 2 | self | heal 5 + your level, cure poison; refused when whole and well |
+| 1 | Small Mercy | 2 | self | heal 4 + your level (`healBase` + level x `perLevel`), cure poison; refused when whole and well |
 | 2 | Bless the Blade | 3 | self | status `hallowed` 25 turns: each melee blow that lands adds 2 light damage, 4 to a thing of the dark (the `'hit'` event) |
-| 3 | Rebuke | 2 | bolt, 7 | 2d6 + level light at the first thing hit; double, and afraid 4, for a thing of the dark that is not a boss (uniques are not frightened) |
+| 3 | Rebuke | 3 | bolt, 7 | 2d6 + half your level light at the first thing hit; double, and afraid 4, for a thing of the dark that is not a boss (uniques are not frightened) |
 | 4 | Hallowed Ring | 4 | self | `level.hallow`, radius 3, 40 turns, one a level: a thing of the dark outside cannot step in (`canStep`), ink cannot spread in, no wanderer turns up while you stand in it, you heal twice as fast (`hallowRegen`), holy ground |
 | 5 | Still Flame | 2 | self | status `stillflame` 50 turns: the `'oilBurn'` filter makes Wick and Open burn nothing (it now gets the setting as a third argument) |
 | 6 | Candle's Way | 2 | self | the flame leans `tiles` (40) steps to the stairs down (`leanCells`, drawn as the flame memory's trail, 60 turns); the stairs, the lamp and the wayside candles become seen |
@@ -1496,10 +1497,12 @@ under half health in a fight worth more than 250 danger; Small Mercy under half
 health (or poisoned under 70%); Turn the Dark at a hunting thing of the dark
 within 6, when hurt or there are two. After the flash: Bless the Blade before a
 fight worth more than 150 danger comes within 2, Rebuke at the most dangerous
-thing in reach if it is of the dark or worth more than 40, keeping 2 devotion
-back. With nothing hunting it: Hallow the Lamp beside a dead lamp with 8
-devotion, Candle's Way once a level from depth 3 with 8 and the stairs unseen,
-a Hallowed Ring under 60% health with 8, Still Flame under 300 oil with 4.
+thing in reach if it is of the dark or worth more than 40. Turn the Dark, Bless
+the Blade and Rebuke keep 2 devotion back for Mercy (`Bot.prayKeep`), and from
+`VIGIL_KEEP_DEPTH` (14), once Vigil is known, Vigil's cost as well. With nothing
+hunting it: Hallow the Lamp beside a dead lamp with 8 devotion, Candle's Way
+once a level from depth 3 with 8 and the stairs unseen, a Hallowed Ring under
+60% health with `RING_BOT_DEVOTION` (6), Still Flame under 300 oil with 4.
 Every bot lights a seen wayside candle within `VOTIVE_STEPS` (12) steps when
 nothing hunts it, health is over half and it has over 150 oil or a tinderstick,
 and keeps vigil every trip home. `--no-chapel` takes candles and devotion out
