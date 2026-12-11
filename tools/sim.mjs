@@ -99,6 +99,7 @@ import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
 import { withLoreTotal } from '../src/lore.js';
 import { chronicleFor } from './chronicle-fixtures.mjs';
 import { DISTRICTS } from '../src/data/districts.js';
+import { RELIQUARY } from '../src/data/faith.js';
 import { applyTune, FILTER_TUNES } from '../src/data/tuning.js';
 import { readFileSync } from 'node:fs';
 import { attachCensus, censusReport, sumCensus } from './census.mjs';
@@ -154,6 +155,8 @@ export const FLASH_BOT_OIL = 400, FLASH_PACK = 2, FLASH_NEAR = 3;
 // Magic and the Chapel, item 2: a wayside candle the bot walks to light must be
 // within VOTIVE_STEPS steps, with more than VOTIVE_BOT_OIL oil or a tinderstick.
 export const VOTIVE_STEPS = 12, VOTIVE_BOT_OIL = 150;
+// Magic and the Chapel, item 4: how far the bot walks to a sealed reliquary it has seen, and the most steps a level.
+export const RELIQ_STEPS = 24;
 export const CAST_FLOOR = 250, EMBER_BOT_OIL = 400, WARD_BOT_OIL = 300, MEND_BOT_OIL = 300, SEAR_BOT_OIL = 500;
 const SPELL_DRINK_CELLS = (g, def) => SPELL_ACTS.drink.cells(g, def);
 // group 6: the one lens the bot buys (the verdant lens: noticed from nearer while
@@ -224,7 +227,7 @@ const NOSHOP = process.env.SIM_NOSHOP === '1';
 // rests often: the ferryman's token (one death turned back) near the top, the
 // hungry coal under might, the trade-offs that dim the light or wake sleepers at
 // the bottom. The drowned oath ring is never put on while it clings (shun).
-export const CHARM_PRIORITY = ['r_wreath', 'r_ember', 'r_wick', 'token_ferry', 'ring_might', 'ring_hunger', 'ring_regen', 'brooch_hare', 'ring_ward', 'ring_oath',
+export const CHARM_PRIORITY = ['r_wreath', 'r_ember', 'r_wick', 'token_ferry', 'r_finger', 'r_rosary', 'ring_might', 'ring_hunger', 'ring_regen', 'brooch_hare', 'ring_ward', 'ring_oath',
   'amulet_lastlight', 'locket_cinder', 'ring_sight', 'ring_rime', 'ring_briar', 'r_lens', 'ring_shadow', 'ring_ember', 'ring_verdigris', 'ring_drinker', 'ring_glint',
   'talisman_soot', 'talisman_tinder', 'lucky_coin', 'ring_light', 'token_farthing', 'amulet_lamplit', 'ring_felt', 'amulet_drowned', 'token_gloam'];
 // Lenses the bot will fit, best first (one at a time). It buys only BOT_LENS; a
@@ -289,6 +292,7 @@ export class Bot {
     if (g.s.pendingChoice?.kind === 'gutter') { this.pickGutter(); return true; }
     if (g.s.pendingChoice?.kind === 'dawnstone') { this.pickEnding(); return true; } // group 7: END HERE
     if (g.s.pendingChoice?.kind === 'rite' || g.s.pendingChoice?.kind === 'epitaph' || g.s.pendingChoice?.kind === 'blessing') { g.declineChoice(); return true; } // group 8: never left open (pickRite answers its own)
+    if (g.s.pendingChoice?.kind === 'reliquary') { if (g.choose(0)) { this.notes.reliquaries = (this.notes.reliquaries || 0) + 1; this.log('reliquary'); } else g.declineChoice(); return true; } // Magic and the Chapel, item 4: always pray it open
     if (this.lampChoice()) return true; // w3-lamps
     if (g.s.pendingChoice?.lm) { this.lmChoice(); return true; } // r0-tools: the kiln and the bucket (--landmarks)
     if (g.s.pendingChoice) { this.pickBoon(); return true; }
@@ -342,6 +346,7 @@ export class Bot {
     if (this.drawKiln()) return true; // group 5: a Wickworks lamp kiln's oil
     if (this.housekeeping()) return true;
     if (this.lightVotive()) return true; // Magic and the Chapel, item 2: a wayside candle nearby (after housekeeping: refill first)
+    if (this.seekReliquary()) return true; // Magic and the Chapel, item 4: a sealed reliquary seen, with the devotion to open it
     return this.explore();
   }
 
@@ -520,6 +525,45 @@ export class Bot {
     if (++this.votiveWalk > VOTIVE_STEPS * 3) { this.votiveDone = s.depth; return false; }
     this.log('to votive');
     return g.stepAlong(path) || ((this.votiveDone = s.depth), false);
+  }
+  // Everyone (item 4): walk to a seen, sealed reliquary within RELIQ_STEPS steps
+  // when it holds the devotion to open it, and walk into it (the choice is then
+  // answered in step()). At most RELIQ_STEPS x 3 steps a level; gives up when
+  // there is no way.
+  seekReliquary() {
+    const g = this.g, p = g.player, lv = g.level, s = g.s;
+    const r = lv.reliquary;
+    if (!r || g.noChapel || this.reliqDone === s.depth || p.hp < p.maxHp * 0.5) return false;
+    const [x, y] = r, i = idx(lv, x, y);
+    if (lv.tiles[i] !== T.RELIQUARY || !lv.seen[i]) return false;
+    if (g.devotion() < RELIQUARY.cost && g.faithRelicPool().length) return false;
+    if (cheb(p.x, p.y, x, y) === 1 && (x === p.x || y === p.y)) {
+      this.reliqDone = s.depth; // one try: the bump opens it, or a choice the step loop answers
+      g.move(x - p.x, y - p.y);
+      return true;
+    }
+    if (this.reliqWait > s.turn) return false;
+    const goal = new Set([[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => idx(lv, x + dx, y + dy)));
+    const path = g.pathTo((a, b) => goal.has(idx(lv, a, b)));
+    if (!path || !path.length) { this.reliqDone = s.depth; return false; }
+    if (path.length > RELIQ_STEPS) { this.reliqWait = s.turn + 10; return false; }
+    if (this.reliqDepth !== s.depth) { this.reliqDepth = s.depth; this.reliqWalk = 0; }
+    if (++this.reliqWalk > RELIQ_STEPS * 3) { this.reliqDone = s.depth; return false; }
+    this.log('to reliquary');
+    return g.stepAlong(path) || ((this.reliqDone = s.depth), false);
+  }
+  // Saint Ivo's Censer (item 4): swung when two or more things of the dark are
+  // within 2, or one hunts us within 4 while we are below half health.
+  swingCenser(near, hpFrac) {
+    const g = this.g, it = this.inv('r_censer');
+    if (!it || g.devotion() < g.faithNeed(g.idef(it), 'faith')) return false;
+    const p = g.player;
+    const dark = near.filter(({ m, d }) => d <= 4 && g.darkThing?.(g.mdef(m)) && g.clearLine(p.x, p.y, m.x, m.y));
+    if (!(dark.filter(({ d }) => d <= 2).length >= 2 || (dark.length && hpFrac < 0.5))) return false;
+    if (!g.useItem(it.id)) return false;
+    this.notes.relicUse = (this.notes.relicUse || 0) + 1;
+    this.log('censer', dark.length);
+    return true;
   }
   fireBeside() {
     const g = this.g, p = g.player;
@@ -937,6 +981,7 @@ export class Bot {
     // --- end w5-polish ---
     if (this.castDefend(threats, near, adjacent, hpFrac)) return true; // Magic and the Chapel: a wickwright's spells
     if (this.prayDefend(threats, near, adjacent, hpFrac, totalDanger)) return true; // Magic and the Chapel: a votary's prayers
+    if (this.swingCenser(near, hpFrac)) return true; // Magic and the Chapel, item 4: the censer among things of the dark
     // Emergency: low health.
     if (hpFrac < 0.35 || (p.hp < 10 && adjacent.length) || lethal) {
       const heal = this.knownInv('p_heal');

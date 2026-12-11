@@ -136,6 +136,9 @@ export const TUNING = {
   // Sister Ama's blessings (item 3): each one's price and numbers.
   // Try: --tune BLESSINGS.dark.gold=80 or --tune BLESSINGS.steady.oilSave=0.1
   BLESSINGS: faith.BLESSINGS,
+  // Reliquaries (item 4): which depths, a level's chance, the devotion to open one.
+  // Try: --tune RELIQUARY.chance=0.3 or --tune RELIQUARY.cost=6
+  RELIQUARY: faith.RELIQUARY,
   // src/data/dawnroad.js: the Dawn Road home (group 7): the stone's light and
   // notice, the score multiplier, how many hollows follow and when (hollowsFirst,
   // hollowsPerDepth, hollowsEvery, hollowMax, hollowDelay, riseReach), track.
