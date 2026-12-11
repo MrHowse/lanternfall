@@ -562,7 +562,9 @@ function drawFlame(R, g, lv, X, Y, cs) {
     const vis = g.vis?.[idx(lv, mk.x, mk.y)], px = X(mk.x) + cs / 2, py = Y(mk.y) + cs / 2;
     ctx.strokeStyle = vis ? 'rgba(232,216,176,.55)' : 'rgba(232,216,176,.25)';
     ctx.lineWidth = Math.max(1, cs * 0.06);
-    ctx.beginPath(); ctx.arc(px, py, cs * 0.42, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(px, py, cs * 0.42, 0, 7);
+    ctx.fillStyle = 'rgba(16,13,10,.72)'; ctx.fill(); // the soot ring hides the floor's own mark
+    ctx.stroke();
     const busy = g.itemsAt?.(mk.x, mk.y)?.length || (vis && g.monsterAt(mk.x, mk.y)); // then the ring alone
     if (!busy) {
       ctx.font = `700 ${Math.round(cs * 0.7)}px "JetBrains Mono",monospace`;
