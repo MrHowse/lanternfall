@@ -40,6 +40,7 @@ import { installLanternArtsUi } from './ui-lanternarts.js';
 
 // Every lasting key, and the one way to them (src/store.js).
 import { store, SAVE_KEY, OLD_SAVE_KEY, META_KEY } from './store.js';
+import { BREW_TEXT } from './data/brews.js';
 export { OLD_SAVE_KEY };
 // The title's note on a save that can't be continued: which = 'older' or
 // 'newer' (than this game), kept = whether the copy under OLD_SAVE_KEY was written.
@@ -676,7 +677,7 @@ export class UI {
       <button class="attrs-mini" id="v-attrs" title="Character sheet (c)" aria-label="Attributes: ${ATTRS.map((k) => `${ATTR_NAMES[k]} ${at[k] ?? 10}`).join(', ')}. Open the character sheet.">${ATTRS.map((k) => `<span><b>${at[k] ?? 10}</b><small>${ATTR_NAMES[k]}</small></span>`).join('')}</button>`;
     const chips = [];
     const S = p.status;
-    const lab = { haste: ['Hasted', 'good'], mind: ['Sensing life', 'good'], confused: ['Confused', 'bad'], poison: ['Poisoned', 'bad'], burning: ['Burning', 'bad'], asleep: ['Asleep', 'bad'], slow: ['Slowed', 'bad'], invisible: ['Unseen', 'good'] };
+    const lab = { haste: ['Hasted', 'good'], mind: ['Sensing life', 'good'], confused: ['Confused', 'bad'], poison: ['Poisoned', 'bad'], burning: ['Burning', 'bad'], asleep: ['Asleep', 'bad'], slow: ['Slowed', 'bad'], invisible: ['Unseen', 'good'], ...BREW_TEXT.chips };
     for (const k of Object.keys(S)) if (lab[k]) chips.push(`<span class="chip ${lab[k][1]}">${lab[k][0]} ${S[k]}</span>`);
     if (st.fury) chips.push('<span class="chip good">Last stand</span>');
     if (g.s.recall) chips.push(`<span class="chip magic">Recall in ${g.s.recall}</span>`);

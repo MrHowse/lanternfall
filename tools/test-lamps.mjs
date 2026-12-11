@@ -346,7 +346,9 @@ test('first light reads the light-readers: the blind are seared but not dazzled;
   assert.ok(!hound.status.staggered, 'and does not reel: it never saw the flash');
   assert.ok(lost(shade) >= lo * L.FIRST_LIGHT_DARK, `a plain thing of the dark is still doubled: ${lost(shade)}`);
   assert.ok(shade.status.staggered, 'and reels');
-  assert.ok(logHas(g, /the thing standing in it reels\. 2 more only feel the heat\./), 'the log says who reels and who only feels it');
+  // (Whether the Abbess stands in your sight depends on the seed's map: the variety
+  // sweep's new loot moved it out of sight on first-6, and then she is only heard.)
+  assert.ok(logHas(g, /the thing standing in it reels\. (2 more only feel the heat\.|Another only feels the heat\. Out of your sight, something yelps\.)/), 'the log says who reels and who only feels it');
   assert.equal(g.dazzledByFirstLight(g.mdef(hound)), false);
   assert.equal(g.dazzledByFirstLight({ noDazzle: true }), false);
   assert.equal(g.dazzledByFirstLight(g.mdef(shade)), true);

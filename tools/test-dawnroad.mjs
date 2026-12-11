@@ -143,7 +143,11 @@ test('relit lamps are refuges: no hollow steps into a lit lamp\'s ring, and the 
     p.x = inRing.x; p.y = inRing.y; g.afterMove();
     m = g.spawn('hollow', l.x, l.y, { hunting: true }); // placed, then moved to the ring's edge
     edge = null;
-    for (let r = L.LAMP_RADIUS + 1; r < L.LAMP_RADIUS + 5 && !edge; r++) for (let y = l.y - r; y <= l.y + r && !edge; y++) for (let x = l.x - r; x <= l.x + r && !edge; x++) if (g.isFree(x, y, m) && !g.lampSheltered(x, y) && g.vis[idx(lv, x, y)]) edge = { x, y };
+    // A spot whose open neighbours outside the ring are in sight too, so the hollow
+    // stays seen while it paces the edge (the variety sweep's loot moved road-refuge's
+    // first pick to a corner it could step out of sight from).
+    const seenRound = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const a = x + dx, b = y + dy; if (g.isFree(a, b, m) && !g.lampSheltered(a, b) && !g.vis[idx(lv, a, b)]) return false; } return true; };
+    for (let r = L.LAMP_RADIUS + 1; r < L.LAMP_RADIUS + 5 && !edge; r++) for (let y = l.y - r; y <= l.y + r && !edge; y++) for (let x = l.x - r; x <= l.x + r && !edge; x++) if (g.isFree(x, y, m) && !g.lampSheltered(x, y) && g.vis[idx(lv, x, y)] && seenRound(x, y)) edge = { x, y };
     if (edge) break;
   }
   assert.ok(l, 'depth 5 has a lamp');

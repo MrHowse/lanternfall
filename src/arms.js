@@ -20,6 +20,7 @@ export const armsMethods = {
   resistOf(kind) {
     let keep = 1 - (this.trait('resist')?.[kind] || 0);
     for (const r of this.wornAll('resist')) keep *= 1 - (r[kind] || 0);
+    keep *= 1 - (this.brewResist?.(kind) || 0); // a potion of kiln-heart (src/brews.js)
     return Math.max(0, Math.min(ARMS.resistCap, 1 - keep));
   },
 

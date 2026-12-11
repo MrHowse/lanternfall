@@ -144,15 +144,15 @@ export const ITEMS = [
   { id: 'p_clarity', kind: 'potion', value: 40, name: 'potion of clarity', glyph: '!', freq: 4, depth: [1, 15],
     desc: 'Lets you sense every creature on this level for a while.',
     use(g) { g.addStatus(g.player, 'mind', 40); g.msg('You feel every heartbeat on this level.', 'good'); } },
-  { id: 'p_fire', kind: 'potion', value: 45, name: 'potion of fire', glyph: '!', freq: 4, depth: [2, 15],
+  { id: 'p_fire', kind: 'potion', foul: true, value: 45, name: 'potion of fire', glyph: '!', freq: 4, depth: [2, 15],
     desc: 'Liquid flame. Far better thrown than drunk.',
     use(g) { g.addStatus(g.player, 'burning', 4); g.msg('You burst into flames!', 'bad'); },
     thrown(g, x, y) { g.splash(x, y, 1, (m) => { g.damage(m, g.rng.roll('2d6'), 'fire', g.player); if (m.hp > 0) g.addStatus(m, 'burning', 4); }, '#ff8a3d'); } },
-  { id: 'p_confuse', kind: 'potion', value: 25, name: 'potion of confusion', glyph: '!', freq: 4, depth: [2, 15],
+  { id: 'p_confuse', kind: 'potion', foul: true, value: 25, name: 'potion of confusion', glyph: '!', freq: 4, depth: [2, 15],
     desc: 'Scrambles the senses. Thrown, it confuses everything it splashes.',
     use(g) { g.addStatus(g.player, 'confused', 8); g.msg('The walls swim around you.', 'bad'); },
     thrown(g, x, y) { g.splash(x, y, 1, (m) => g.addStatus(m, 'confused', 10), '#d48bff'); } },
-  { id: 'p_sleep', kind: 'potion', value: 25, name: 'potion of slumber', glyph: '!', freq: 3, depth: [3, 15],
+  { id: 'p_sleep', kind: 'potion', foul: true, value: 25, name: 'potion of slumber', glyph: '!', freq: 3, depth: [3, 15],
     desc: 'Puts the drinker to sleep. Thrown, it does the same to monsters.',
     use(g) { g.addStatus(g.player, 'asleep', 6); g.msg('You collapse into a deep sleep...', 'bad'); },
     thrown(g, x, y) { g.splash(x, y, 1, (m) => { if (m === g.player) g.addStatus(m, 'asleep', 6); else m.asleep = true; }, '#8fb8ff'); } },
@@ -510,12 +510,20 @@ export const POTION_LOOKS = [
   ['amber', '#e0a040'], ['crimson', '#e0445a'], ['murky', '#7a8a5a'], ['violet', '#a070e0'], ['cerulean', '#4aa0f0'],
   ['bubbling', '#9ae05a'], ['milky', '#e8e4d8'], ['smoky', '#8a8a96'], ['glittering', '#f0e070'], ['inky', '#5a6aa0'],
   ['rust-red', '#c0603a'], ['pearly', '#f0e8f0'], ['silty', '#a89878'],
+  // The variety sweep, item 6: more looks for the ten new potions (src/data/brews.js).
+  ['golden', '#ffd34d'], ['brackish', '#6a8a7a'], ['fizzing', '#d8f0a0'], ['coppery', '#d08a5a'], ['cloudy', '#c8ccd0'],
+  ['speckled', '#b8a8c8'], ['emerald', '#3ac878'], ['rose', '#f0a0b8'], ['ochre', '#c8a040'], ['opaline', '#d8f0f0'],
 ];
 // Used to disguise unidentified wands: [material, colour]. Shuffled per run.
 export const WAND_WOODS = [
   ['oak', '#b98a5a'], ['ash', '#d8cfc0'], ['bone', '#efe6d2'], ['yew', '#9a6a3a'], ['iron', '#a9b0b8'],
   ['silver', '#d0dce8'], ['ebony', '#7a6a8a'], ['copper', '#e08a5a'], ['ivory', '#fff4dc'], ['thorn', '#8fbf5a'],
   ['driftwood', '#a8a090'], ['crystal', '#d8c8ff'],
+  // The variety sweep, item 6: more woods for the eight new wands (src/data/brews.js).
+  ['pewter', '#a0a8a8'], ['jet', '#4a4a5a'], ['cedar', '#c07a4a'], ['horn', '#d8c8a0'], ['rowan', '#c0503a'],
+  ['bog-oak', '#5a4a3a'], ['whalebone', '#f0ecd8'], ['tin', '#c8d0d0'],
 ];
 export const SCROLL_WORDS = ['ZUN FEL', 'OKRA VEX', 'MAL THOR', 'IXI DUNE', 'PEL ROAK', 'SOTH AMA', 'VORN EK', 'TALU KIIR', 'ORM BAEL', 'NEX YURA', 'QUA LORN', 'HESK ODUR', 'BRIM TAVEL', 'ELLO VASK', 'GRUN MEPH',
-  'KAEL MORU', 'DREN OSSA', 'VIM TALLOR', 'ASK KEROTH', 'LUNE BRASK', 'OTHRA SEL', 'WEN DAKOR', 'IRRO PHEST', 'SAL UMBRE', 'TOK AVENIR'];
+  'KAEL MORU', 'DREN OSSA', 'VIM TALLOR', 'ASK KEROTH', 'LUNE BRASK', 'OTHRA SEL', 'WEN DAKOR', 'IRRO PHEST', 'SAL UMBRE', 'TOK AVENIR',
+  // The variety sweep, item 6: more titles for the ten new scrolls (src/data/brews.js).
+  'MOR ELLIK', 'TAVA QUEN', 'RHO SENDAL', 'ULM KARVE', 'FEN ADRISH', 'BOR NITHE', 'CALDO VEY', 'ISK MERRA', 'YON TEBRIK', 'HALE ORUM', 'PRIM ZOAKH', 'DUR WELLAN'];

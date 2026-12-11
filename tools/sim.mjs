@@ -126,6 +126,10 @@ export const ROAD_REST = 0.6;
 export const FLASH_BOT_OIL = 400, FLASH_PACK = 2, FLASH_NEAR = 3;
 // group 6: the one lens the bot buys (the verdant lens: noticed from nearer while
 // lit, which helps any player) and the gold it must still have left over RESERVE.
+// Variety sweep item 6 (src/data/brews.js): known items the bot drops: the bad
+// ones, and the ones its play has no use for (oil lines, swaps, pulls, forgetting,
+// putting out fires, glowing).
+export const BREW_JUNK = new Set(['s_toll', 's_grasp', 's_thirst', 'w_quicken', 'w_knit', 'w_oil', 'w_swap', 'w_beckon', 'p_canal', 'p_quench', 'p_glow', 'p_soot']);
 export const BOT_LENS = 'lens_verdant', LENS_BOT_SPARE = 100;
 // group 6: how far the bot walks out of ink to rest (Bot.leaveInk).
 export const INK_BOT_REACH = 30;
@@ -176,7 +180,11 @@ export class Bot {
     this.lastReason = '';
     this.chase = 0; this.calm = 0;
     this.mapped = -1;
-    game.avoidUmbral = true; // w2-umbral: umbral ground and chasms are walls to the bot (see umbralEscape)
+    // The chase map (playerMap) reads that flag: work it out again now, or a game
+    // just loaded (made before its bot) keeps a map from before the flag, and the
+    // first turn plays differently from the same game never saved (test-smoke,
+    // seed every-surf-2, a chasm by a Wickworks catwalk; variety sweep item 6).
+    if (!game.avoidUmbral) { game.avoidUmbral = true; if (game.level && game.player && game.playerDistances) game.playerMap = game.playerDistances(game.level, game.player.x, game.player.y, game.passable()); }
   }
 
   log(...a) { if (this.trace) console.log(`[t${this.g.s.turn} d${this.g.s.depth} hp${this.g.player.hp}/${this.g.player.maxHp} oil${Math.round(this.g.player.oil)}]`, ...a); }
@@ -536,6 +544,14 @@ export class Bot {
       if (tow && adjacent.some(({ m }) => !g.mdef(m).boss && !g.mdef(m).steady)) { this.notes.spells = (this.notes.spells || 0) + 1; return g.useItem(tow.id); }
       const black = this.knownInv('s_lampblack');
       if (black && adjacent.some(({ m }) => !g.mdef(m).boss && g.mdef(m).photic !== 'blind')) { this.notes.spells = (this.notes.spells || 0) + 1; return g.useItem(black.id); }
+      // Variety sweep item 6: a lullaby sends what is beside us to sleep; slipping
+      // hops us a few tiles clear; mossmilk heals over the next turns.
+      const lull = this.knownInv('s_lullaby');
+      if (lull && adjacent.some(({ m }) => !g.mdef(m).boss)) { this.brewNote('s_lullaby'); return g.useItem(lull.id); }
+      const slip = this.knownInv('s_slip');
+      if (slip && adjacent.length) { this.brewNote('s_slip'); this.notes.fled++; return g.useItem(slip.id); }
+      const moss = this.knownInv('p_mossmilk');
+      if (moss && !p.status.mending) { this.brewNote('p_mossmilk'); return g.useItem(moss.id); }
       const vig = this.knownInv('p_vigor');
       if (vig) return g.useItem(vig.id);
       // Gamble on an unknown potion: healing is the most common.
@@ -556,7 +572,17 @@ export class Bot {
       if (frost && near.filter(({ d }) => d <= 3).length >= 2 && !p.swim) { this.notes.spells = (this.notes.spells || 0) + 1; return g.useItem(frost.id); }
       const haste = this.knownInv('p_haste');
       if (haste && !p.status.haste && near[0].d <= 3) return g.useItem(haste.id);
+      // Variety sweep item 6: bell-bronze and kiln-heart before the blows land; the lamplit eye marks them all.
+      for (const [id, st] of [['p_bronze', 'bronzed'], ['p_kiln', 'kilnheart']]) {
+        const it = this.knownInv(id);
+        if (it && !p.status[st] && near[0].d <= 3) { this.brewNote(id); return g.useItem(it.id); }
+      }
+      const eye = this.knownInv('s_eye');
+      if (eye && threats.filter((m) => !m.status.marked).length >= 2) { this.brewNote('s_eye'); return g.useItem(eye.id); }
     }
+    // False dawn: free light against shy and shadow things in sight.
+    const dawn = this.knownInv('s_dawn');
+    if (dawn && threats.some((m) => g.flashBurns?.(g.mdef(m)) && cheb(m.x, m.y, p.x, p.y) <= 6)) { this.brewNote('s_dawn'); return g.useItem(dawn.id); }
 
     if (this.useLm && this.landmarkFight(threats, near)) return true; // r0-tools: --landmarks
     // Wands first: they don't run out of a stack we need for light or healing.
@@ -625,6 +651,9 @@ export class Bot {
     if (big) {
       const sl = this.knownInv('p_sleep'); if (sl && !g.mdef(m).boss) pick.push(sl);
       const cf = this.knownInv('p_confuse'); if (cf) pick.push(cf);
+      // Variety sweep item 6: the foul potions are for throwing.
+      const gall = this.knownInv('p_gall'); if (gall && m.hp >= 10 && !m.status.poison) pick.push(gall);
+      const pitch = this.knownInv('p_pitch'); if (pitch && !m.status.slow && !g.mdef(m).boss) pick.push(pitch);
     }
     const oil = this.inv('oil');
     if (oil && m.hp >= 8 && (big || dz > 60)) {
@@ -678,6 +707,8 @@ export class Bot {
     if (d >= 3 && md.ranged && hpFrac < 0.6 && this.zapWith('st_snuff', m)) return this.staffNote('st_snuff');
     return false;
   }
+  // Variety sweep item 6: count a brew, scroll or wand used on purpose (notes.brew_<id>, and notes.brews in all). Returns true.
+  brewNote(id) { this.notes['brew_' + id] = (this.notes['brew_' + id] || 0) + 1; this.notes.brews = (this.notes.brews || 0) + 1; this.log('brew', id); return true; }
   staffNote(type) { this.notes.staffZaps = (this.notes.staffZaps || 0) + 1; this.log('staff', type); return true; }
 
   zapAt(near, totalDanger, hpFrac) {
@@ -700,6 +731,11 @@ export class Bot {
       if (big && m.hp > 15 && !m.status.slow && !md.boss && this.zapWith('w_slow', m)) return true;
       if (big && m.hp > 15 && !m.status.confused && !md.boss && d >= 2 && this.zapWith('w_confuse', m)) return true;
       if (m.hp >= 6 && (big || dz > 40) && this.zapWith('w_sparks', m)) return true;
+      // Variety sweep item 6: fright sends a big thing off when we are hurt; gall
+      // poisons what will last; siphoning hurts and fills the lantern when it needs it.
+      if (big && d <= 2 && hpFrac < 0.5 && !md.boss && !m.status.afraid && this.zapWith('w_fright', m)) return this.brewNote('w_fright');
+      if (m.hp >= 10 && (big || dz > 40) && !m.status.poison && this.zapWith('w_gall', m)) return this.brewNote('w_gall');
+      if (m.hp >= 6 && (big || dz > 40 || p.oil < 300) && p.oil < p.maxOil - 400 && this.zapWith('w_siphon', m)) return this.brewNote('w_siphon');
       // Unknown wand: try it on something worth hitting, from a safe distance.
       if (big && d >= 2 && !md.reflect) {
         const unk = wands.find((it) => !g.isKnown(it));
@@ -768,6 +804,8 @@ export class Bot {
       const d = g.idef(it);
       if (['weapon', 'armour', 'ring', 'charm'].includes(d.kind) && !g.isEquipped(it) && !keep.has(it.id)) return g.drop(it.id);
       if (d.id === 's_summon' && g.isKnown(it)) return g.drop(it.id);
+      // Variety sweep item 6: known bad ones, and ones the bot has no use for.
+      if (BREW_JUNK.has(d.id) && g.isKnown(it)) return g.drop(it.id);
       // The bot fights hand to hand: ammunition is dead weight.
       if (d.kind === 'ammo') return g.drop(it.id);
       // The bot has no use for digging, and an empty wand is dead weight without recharging.
@@ -781,11 +819,22 @@ export class Bot {
 
     // Use permanently-good consumables.
     for (const id of ['p_vigor', 's_weapon', 's_armour']) { const it = this.knownInv(id); if (it) return g.useItem(it.id); }
+    // Variety sweep item 6: the kiln-mark on a weapon (else armour) with no good affix, not cursed.
+    const km = this.knownInv('s_kilnmark'), kmOn = g.equipped('weapon') || g.equipped('armour');
+    if (km && kmOn && !kmOn.cursed && g.affixDef(kmOn)?.tone !== 'good') { this.brewNote('s_kilnmark'); return g.useItem(km.id); }
+    // Knowing names one unknown kind we carry.
+    const kn = this.knownInv('p_knowing');
+    if (kn && g.unknownKinds().some((id) => id !== 'p_knowing')) { this.brewNote('p_knowing'); return g.useItem(kn.id); }
     const rc = this.knownInv('s_recharge');
     if (rc && inv.some((it) => g.idef(it).kind === 'wand' && g.isKnown(it) && it.charges <= 1)) return g.useItem(rc.id);
     // Read mapping on arrival on a level.
     const map = this.knownInv('s_map');
     if (map && this.mapped !== g.s.depth && g.s.depth < MAX_DEPTH) { this.mapped = g.s.depth; this.notes.mapsRead++; return g.useItem(map.id); }
+    // Variety sweep item 6: the wary step shows the traps, the magpie the loot, once a level.
+    for (const id of ['s_wary', 's_magpie']) {
+      const it = this.knownInv(id);
+      if (it && (this.brewRead ||= {})[id] !== g.s.depth && g.s.depth > 0 && g.s.depth < MAX_DEPTH) { this.brewRead[id] = g.s.depth; this.brewNote(id); return g.useItem(it.id); }
+    }
 
     // Heal up. Poison: drink healing if it would kill us.
     if (p.status.poison && p.hp <= p.status.poison + 2) { const h = this.knownInv('p_cleanse') || this.knownInv('p_heal'); if (h) return g.useItem(h.id); }

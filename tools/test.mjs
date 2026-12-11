@@ -75,9 +75,13 @@ function checkInvariants(g) {
 }
 
 const WANDS = reg.items.filter((d) => d.kind === 'wand').map((d) => d.id);
+// The pack holds INV_MAX: with more wands than that (the variety sweep, item 6,
+// added eight), the pack is emptied of all but worn gear first, and the wands
+// past the limit are left out (the old ones come first in WANDS).
 function giveAllWands(g, charges = 5) {
   const out = {};
-  for (const id of WANDS) { const it = g.makeItem(id, { charges }); g.player.inv.push(it); out[id] = it; }
+  if (g.player.inv.length + WANDS.length > INV_MAX) g.player.inv = g.player.inv.filter((it) => g.isEquipped(it));
+  for (const id of WANDS) { if (g.player.inv.length >= INV_MAX) break; const it = g.makeItem(id, { charges }); g.player.inv.push(it); out[id] = it; }
   return out;
 }
 // A big empty lit room with the player in the middle, nothing else about.
@@ -671,7 +675,10 @@ test('wands: digging keeps every level connected and sealed', () => {
       const lv = g.level;
       for (let x = 0; x < lv.w; x++) assert.ok(lv.tiles[idx(lv, x, 0)] === T.WALL && lv.tiles[idx(lv, x, lv.h - 1)] === T.WALL, 'top/bottom border intact');
       for (let y = 0; y < lv.h; y++) assert.ok(lv.tiles[idx(lv, 0, y)] === T.WALL && lv.tiles[idx(lv, lv.w - 1, y)] === T.WALL, 'side border intact');
-      const bad = allReachable(g);
+      // A bone priest's cage (src/tells.js) walls you in for a few turns on purpose: not the digging's doing.
+      // (The variety sweep's new loot moved dig-13 onto one.)
+      const caged = (g.s.tellCages || []).some((c) => c.depth === g.s.depth && c.until > g.s.turn);
+      const bad = caged ? null : allReachable(g);
       assert.equal(bad, null, `walkable tile ${bad} cut off after digging (dig-${s}, depth ${depth})`);
       checkInvariants(g);
     }

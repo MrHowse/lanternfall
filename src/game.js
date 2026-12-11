@@ -6,6 +6,7 @@ import { T, TILE, walkable, transparent, trapKind, TRAP_TILE } from './tiles.js'
 import { generateLevel, distanceMap, randomFloor, idx, inside, tileAt, inSpecial, packLevel, unpackLevel } from './mapgen.js';
 import { computeFov, line, dist, edist } from './fov.js';
 import { POTION_LOOKS, SCROLL_WORDS, WAND_WOODS } from './data/items.js';
+import { BREW_TEXT } from './data/brews.js';
 import { ROOMS, THEMES, BOONS } from './data/rooms.js';
 import { legendMethods } from './legends.js';
 import { ANCESTRIES } from './data/ancestries.js';
@@ -583,14 +584,15 @@ export class Game {
     const moss = has('mossRegen'), lv = this.level;
     const onMoss = !!moss && !!lv && !!lv.lit[idx(lv, p.x, p.y)];
     const A = attrEffects(p.attr);
-    const L = this.lanternStats(b.light + sum('light'), !!has('shroud'), sum('notice')), lit = L.lit; // the dial (src/lantern.js)
+    const B = this.brewStats ? this.brewStats(p) : null; // bell-bronze, kiln-heart, glowworm (src/brews.js)
+    const L = this.lanternStats(b.light + sum('light') + (B?.light || 0), !!has('shroud'), sum('notice') + (B?.notice || 0)), lit = L.lit; // the dial (src/lantern.js)
     this.photicStats?.(L); // the Lampless Abbess shrinks your light (src/photic.js)
     return {
       dice: wd ? wd.dmg : '1d3',
-      dmgBonus: b.dmg + (w ? w.ench : 0) + sum('dmgBonus') + fury + A.dmg,
+      dmgBonus: b.dmg + (w ? w.ench : 0) + sum('dmgBonus') + fury + A.dmg + (B?.dmg || 0),
       acc: 60 + (wd?.acc || 0) + b.acc + (w ? w.ench * 3 : 0) + A.acc + sum('accMod'),
       dodge: 10 + sum('dodge') + b.dodge + A.dodge,
-      ac: sum('ac') + (a ? a.ench : 0) + b.ac,
+      ac: sum('ac') + (a ? a.ench : 0) + b.ac + (B?.ac || 0),
       light: L.light,
       lit, dial: L.dial, notice: L.notice, noticeBase: L.noticeBase, noticeCap: L.noticeCap, lantern: L.lantern, unseenWithin: L.unseenWithin,
       stone: !!L.stone, // carrying the Dawnstone on the road home (src/dawnroad.js)
@@ -896,11 +898,12 @@ export class Game {
       else this.damage(a, this.rng.int(1, 3), 'burning', null);
     }
     if (a.hp > 0 && st.poison) this.damage(a, 1, 'poison', null);
+    this.brewTick?.(a); // mossmilk heals a little every turn (src/brews.js)
     for (const k of Object.keys(st)) {
       if (--st[k] <= 0) {
         delete st[k];
         if (a === this.player) {
-          const end = { haste: 'You slow back down.', confused: 'Your head clears.', asleep: 'You wake up.', mind: 'Your sense of the other creatures fades.', poison: 'The poison wears off.', slow: 'You speed back up.', invisible: 'You can be seen again.' }[k];
+          const end = { haste: 'You slow back down.', confused: 'Your head clears.', asleep: 'You wake up.', mind: 'Your sense of the other creatures fades.', poison: 'The poison wears off.', slow: 'You speed back up.', invisible: 'You can be seen again.', ...BREW_TEXT.ends }[k];
           if (end) this.msg(end, 'info');
         }
       }
@@ -2102,6 +2105,9 @@ export class Game {
     if (m.status.dazzled) state += ', dazzled'; // src/lanternarts.js
     if (m.status.hooded) state += ', hooded'; // src/staves.js: cannot pick you out from further than a step
     if (m.status.marked) state += ', marked';
+    if (m.status.haste) state += ', hasted'; // a wand of quickening (src/data/brews.js)
+    if (m.status.mending) state += ', mending'; // mossmilk
+    if (m.status.poison) state += ', poisoned';
     const info = { name: d.name, glyph: d.glyph, colour: d.colour, hp: m.hp, maxHp: m.maxHp, dmg: `${lo}-${hi}`, armour: d.armour, traits, state, desc: d.desc, hit: Math.round(this.hitChance(this.player, m) * 100), boss: !!d.boss, unique: !!d.unique, sections: [], ...this.photicInfo?.(m) };
     // A unique that killed one of your line carries their lantern (src/flame.js).
     if (m.grudge) {
@@ -2253,6 +2259,9 @@ Object.assign(Game.prototype, inkMethods); installInk(Game.prototype);
 // Rings, charms and lenses with a stranger gift (the variety sweep, item 5).
 import { charmMethods } from './charms.js';
 Object.assign(Game.prototype, charmMethods);
+// Brews, scrolls and wands (the variety sweep, item 6): their effects (src/brews.js).
+import { brewMethods } from './brews.js';
+Object.assign(Game.prototype, brewMethods);
 // The Dawn Road home (roadmap group 7): the stone carried back up to Emberwell.
 // Installed last: it wraps enterLevel, die and the lantern after everything else.
 import { dawnRoadMethods, installDawnRoad } from './dawnroad.js';

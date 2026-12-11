@@ -131,6 +131,28 @@ export const SOUNDS = {
     also: [{ type: 'tone', wave: 'sine', freq: 180, to: 90, dur: 0.4, gain: 0.025 }] },
   surge: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 600, to: 1600, q: 0.8, dur: 0.7, attack: 0.08, gain: 0.06,
     also: [{ type: 'tone', wave: 'sine', freq: 90, to: 50, dur: 0.3, gain: 0.04 }] },
+  // Brews, scrolls and wands (the variety sweep, item 6, src/brews.js). Mossmilk
+  // (a soft warm rising pair), bell-bronze (a small bell struck once), gall (a
+  // sour gurgle), quenching (water hissing on flame), canal water (a slow wash
+  // that fades out), a lamplit mark (a bright glassy ping), a lullaby (three slow
+  // falling notes), knowing (a clear high chime), the kiln-mark (an anvil's ring),
+  // fright (a thin rising shriek) and quickening (a fast rising tick).
+  mend: { type: 'chord', wave: 'sine', freqs: [392, 494], gains: [1, 0.7], step: 0.12, dur: 0.7, attack: 0.08, gain: 0.03, rev: 0.4 },
+  bronze: { type: 'chord', wave: 'triangle', freqs: [440, 1122, 2068], gains: [1, 0.45, 0.2], step: 0, dur: 1.1, gain: 0.04, rev: 0.4 },
+  gall: { type: 'noise', color: 'brown', filter: 'bandpass', freq: 400, to: 250, q: 3, dur: 0.35, gain: 0.05, stutter: 6,
+    also: [{ type: 'tone', wave: 'triangle', freq: 160, to: 110, dur: 0.3, gain: 0.03 }] },
+  quench: { type: 'noise', color: 'white', filter: 'highpass', freq: 2600, to: 1400, dur: 0.6, attack: 0.02, gain: 0.05,
+    also: [{ type: 'noise', color: 'pink', filter: 'lowpass', freq: 500, dur: 0.15, gain: 0.03 }] },
+  forget: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 800, to: 300, q: 1, dur: 1.2, attack: 0.3, gain: 0.04,
+    also: [{ type: 'tone', wave: 'sine', freq: 330, to: 220, dur: 1, attack: 0.2, gain: 0.015 }] },
+  mark: { type: 'tone', wave: 'sine', freq: 1760, to: 1700, dur: 0.25, gain: 0.03, rev: 0.3,
+    also: [{ type: 'noise', color: 'white', filter: 'highpass', freq: 4000, dur: 0.02, gain: 0.02 }] },
+  lull: { type: 'chord', wave: 'sine', freqs: [659, 587, 494], step: 0.28, dur: 1, gain: 0.035, rev: 0.5 },
+  know: { type: 'chord', wave: 'sine', freqs: [1047, 1568], gains: [1, 0.5], step: 0.06, dur: 0.6, gain: 0.03, rev: 0.4 },
+  temper: { type: 'chord', wave: 'triangle', freqs: [880, 1320, 2200], gains: [1, 0.5, 0.25], step: 0, dur: 0.8, gain: 0.04, rev: 0.3,
+    also: [{ type: 'noise', color: 'white', filter: 'bandpass', freq: 2500, q: 2, dur: 0.04, gain: 0.05 }] },
+  dread: { type: 'tone', wave: 'sawtooth', freq: 600, to: 1400, dur: 0.4, attack: 0.05, gain: 0.03, lp: 2500, wobble: 13, depth: 0.05 },
+  quicken: { type: 'tone', wave: 'square', freq: 500, to: 1500, dur: 0.18, gain: 0.025, lp: 2500, stutter: 6 },
   // The Inkdark (src/inkdark.js): ink drawing back from your light (a soft hiss
   // falling away), and ink burning off the floor (a dry crackle over a sigh).
   inkBack: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 1400, to: 500, q: 2, dur: 0.45, attack: 0.05, gain: 0.035 },
@@ -326,6 +348,15 @@ export const FX_SOUNDS = {
   // amulet relighting a dry lantern (a lantern catching: the kindle). The soot-cat's
   // smoke, the cinder lens's scorch and the burning-glass reuse smoke, ignite and brand.
   charm: 'charm', ferry: 'ferry', relight: 'kindle',
+  // Brews, scrolls and wands (the variety sweep, item 6, src/brews.js): each has
+  // its own recipe above. Their other effects reuse sounds of the same kind: oil
+  // laid by pitch or the wand of oilpour is 'spill', soot is 'smoke', kiln-heart
+  // is 'brand' (fire catching), glowworm drunk is 'radiance', slipping and
+  // exchange are 'blink', beckoning is 'hook', siphoning is 'drink' (oil into the
+  // lantern), thirst is 'drain', tolling is 'toll', the grasping dark is 'curse',
+  // false dawn is 'flash' and the wary step is 'spot'.
+  mend: 'mend', bronze: 'bronze', gall: 'gall', quench: 'quench', forget: 'forget', mark: 'mark',
+  lull: 'lull', know: 'know', temper: 'temper', dread: 'dread', quicken: 'quicken',
   // The Inkdark (src/inkdark.js; 'ink' above is the well leaking and the ink growing in sight):
   // ink drawing back from your lantern, and ink burnt away by fire or lasting light.
   inkBack: 'inkBack', inkBurn: 'inkBurn',

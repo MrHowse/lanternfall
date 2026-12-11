@@ -216,6 +216,18 @@ export class Renderer {
         case 'staff': this.burst(e.x, e.y, e.colour || '#ffd37a', e.full ? 10 : 5, now, 0.5); break;
         case 'hood': this.flashes.push({ x: e.x, y: e.y, r: 0.9, colour: '#2a2040', t0: now + delay, dur: 700 }); this.burst(e.x, e.y, '#6a5a9a', 8, now + delay, 0.6); break;
         case 'surge': this.flashes.push({ x: e.x, y: e.y, r: e.r + 0.5, colour: '#3a7a9a', t0: now, dur: 600 }); this.burst(e.x, e.y, '#9ad0e8', 18, now, 1.4); break;
+        // Brews, scrolls and wands (src/brews.js, the variety sweep item 6).
+        case 'mend': this.burst(e.x, e.y, '#9ae05a', 8, now, 0.6); break;
+        case 'bronze': this.flashes.push({ x: e.x, y: e.y, r: 1, colour: '#c89a5a', t0: now, dur: 600 }); break;
+        case 'gall': this.burst(e.x, e.y, '#8fbf3a', 10, now, 0.7); break;
+        case 'quench': this.flashes.push({ x: e.x, y: e.y, r: 1.5, colour: '#bfe6ff', t0: now, dur: 500 }); this.burst(e.x, e.y, '#e8f4ff', 12, now, 0.8); break;
+        case 'forget': this.flashes.push({ x: e.x, y: e.y, r: 2, colour: '#6a8a7a', t0: now, dur: 1000 }); break;
+        case 'mark': this.flashes.push({ x: e.x, y: e.y, r: 0.7, colour: '#fff1a8', t0: now, dur: 500 }); break;
+        case 'lull': this.flashes.push({ x: e.x, y: e.y, r: (e.r || 3) + 0.5, colour: '#8fb8ff', t0: now, dur: 1200 }); break;
+        case 'know': this.burst(e.x, e.y, '#d8f0f0', 8, now, 0.5); break;
+        case 'temper': this.burst(e.x, e.y, '#ffb347', 14, now, 0.9); break;
+        case 'dread': this.burst(e.x, e.y, '#e0e0ff', 8, now, 0.8); break;
+        case 'quicken': this.burst(e.x, e.y, '#ffe27a', 6, now, 0.5); break;
         // The Inkdark (src/inkdark.js): ink welling up in sight, drawing back from your light, burnt away.
         case 'ink': this.flashes.push({ x: e.x, y: e.y, r: 1.2, colour: '#3a2466', t0: now, dur: 900 }); break;
         case 'inkBack': this.burst(e.x, e.y, '#8f78d8', 6, now, 0.5); break;
