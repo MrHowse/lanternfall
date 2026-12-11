@@ -192,7 +192,7 @@ test('UI: the side panel folds empty slots into one row and marks a cursed piece
   const ui = root('src/ui.js');
   assert.match(ui, /free: \$\{esc\(free\.join/, 'one row for the empty slots');
   assert.doesNotMatch(ui, /no \$\{SLOT_NAMES\[slot\]/, 'no placeholder row per slot');
-  assert.match(ui, /it\.cursed && !it\.veiled \? '<b style="color:#b07aff">cursed<\/b>'/);
+  assert.match(ui, /if \(it\.cursed && !it\.veiled\) \{\s*cursedGear\.push\(`<button class="row cur"[^`]*<b style="color:#b07aff">cursed<\/b>/, 'a cursed piece says so (the tidy after the sweep: a whole row)');
   assert.match(ui, /if \(worn\.some\(\(w\) => g\.isStuck\?\.\(w\)\)\) return false;/);
   // The engine side of it: with one hand cursed, the new ring goes on the other.
   const g = run('vfix-ring'), p = g.player;

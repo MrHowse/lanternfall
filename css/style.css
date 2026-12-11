@@ -55,6 +55,12 @@ button.row:hover,button.row:focus-visible{background:var(--panel2);border-color:
 .row .g{font:800 17px var(--glyph);text-align:center}
 .row .r{color:var(--dim);font-size:13px;white-space:nowrap}
 .row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Equipped: two worn pieces to a row, tighter, so the pack shows below (the tidy after the variety sweep); a cursed piece and the free slots take a whole row */
+#gear{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 4px}
+#gear .row{padding:1px 4px;font-size:14px;gap:4px;grid-template-columns:18px minmax(0,1fr) auto}
+#gear .row .g{font-size:15px}
+#gear .row.cur,#gear .row.free{grid-column:1/-1}
+#pack .row{padding:1px 6px}
 .row.eq .nm::after{content:" (in use)";color:var(--dim);font-size:13px}
 .mhp{height:4px;background:#0008;border-radius:2px;margin-top:2px}.mhp i{display:block;height:100%;border-radius:2px}
 .empty{color:var(--dim);font-size:14px;padding:2px 6px}
