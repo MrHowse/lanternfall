@@ -261,6 +261,166 @@ Order and size: M in all, mostly S items.
 
 ---
 
+## Magic and the Chapel
+
+**Why together:** players who want to play a magic user have only staves, wands, spell scrolls and the two lantern arts. This group adds real magic and the church, built from the lantern outward. Melee trades health for kills; magic in Lanternfall trades **light**. The **Wickwright** casts spells paid in lantern oil, and they land harder the brighter the dial, so every cast spends light and gets you noticed. The **Votary** prays with **devotion**, earned by giving light away (wayside candles, relit lamps, tended gutterlights), and prayers come easier in the dark. Everyone gets wayside candles, Sister Ama's blessings and holy relics. Flash (e) and Lance (a) stay exactly as they are, for every calling. The aim is a different way to play, not a stronger one: no new pool that refills itself, no stat bonus, and both callings tuned to sit near the others' win rate.
+
+*Design (lead designer's merge of two drafts, December 2026, on main 66361f2). Every number below is a guess until measured. Needs: group 3 (Chronicle versioning, done). Sits between groups 8 and 9. Size L.*
+
+**Facts from the code that shape it.** Oil starts at 900 of 1500 (`newRun`, `src/game.js:255`); a flask is 350; burn per turn by dial is 0 / 0.4 / 1 / 3 (`DIAL`, `src/lantern.js:18`; index 0 Shuttered, 1 Wick, 2 Open, 3 Blaze). Flash costs 60, Lance 30. `artBlock(what, cost)` (`src/lanternarts.js:34`) already refuses with no lantern, set down, in town, swimming or too little oil. Reused as they are: `zapPath` (bolt and beam), `hoodMonster(m, turns)` (`src/staves.js:66`), `noise(x, y, r, kind)` (`src/lantern.js:457`), `addSurface`/`igniteArea`/`clearSurface` (`src/surfaces.js`), `darkThing(d)` (`src/lamps.js:267`), `flashDaze(d)`, `cancelTell`, `leanCells(n)` (`src/flame.js:270`), `addStatus`/`tickStatus` with the end table at `src/game.js:932`, the `playerDamage` filter (`src/game.js:1009`), the ferryman hook (`src/game.js:1025`), the `bump` and `interact` filters, the `canStep` wrapper pattern (`hollowBarred`, `src/dawnroad.js:328`), the `maybeWander` wrapper (`src/lamps.js:774`), the `oilBurn` and `lightSources` filters, `lampSheltered` (`src/lamps.js:48`, checked at `src/inkdark.js:110,159`), the shop `services` shape `{ id, name, desc, cost(g), apply(g), shown(g) }` (`src/data/shops.js:19`), `summary.tally` (added into totals by `advanceChronicle`, `src/chronicle.js:237`), the `upsert` in `buildRegistry` (`src/game.js:2187`) behind `api.addBoon` and friends. **New, not in the code today:** a `levelUp` event (emitted from `gainXp`, `src/game.js:1091`), everything named in the tables below, tiles 48-51 (47 `NIGHT_WELL` is the last taken). **Keys:** `s` and `S` are the only free command letters (`KEYMAP`, `src/ui.js:18-24`; no `ui-*.js` adds keys; vi keys hjklyubn are directions, and `'S'.toLowerCase()` is not one). `s` on the game-over sheet is a modal key and does not clash.
+
+### The two callings (`src/data/callings.js`, appended to `CALLINGS`)
+
+A calling's new field **`school`** (`'wick'` or `'candle'`) decides which list it learns, so a mod's calling can use either. Engine code reads `reg.calling[s.kit].school` and never tests the id.
+
+| | **Wickwright** (`wickwright`) | **Votary** (`votary`) |
+|---|---|---|
+| Who | A lamplighter of the Line who learnt to speak through the flame. | A candle-keeper sworn to Sister Ama's Chapel of the Last Candle. |
+| Unlock | `{ stat: 'lampsLit', n: 4, text: 'Relight 4 city lamps (across all runs)' }` (key exists) | `{ stat: 'votives', n: 6, text: 'Light 6 wayside candles (across all runs)' }` (new key) |
+| Attributes | might 8, agility 10, wits 13, grit 9 (0+2+5+1 = 8 points). Lean: "Wits, for oil that goes further." | might 10, agility 9, wits 9, grit 12 (2+1+1+4 = 8). Lean: "Grit, to stand in the dark and be heard." |
+| Kit | wick-knife (`wickknife`: 1d4, drinks 12 oil on a kill), leather, 1 potion of healing, 2 flasks; `maxOil` 1800 (a brass reservoir) | mace, leather, 1 potion of healing, 1 flask, 3 tindersticks; starts with 6 devotion; trait `devout: 1` |
+| Knows at level 1 | Ember Dart, Wick-ward | Turn the Dark, Small Mercy |
+| Card | "Casts with lantern oil (s). Spells land harder at a brighter dial, and are seen further off." | "Prays with devotion (s), earned by lighting candles and lamps. Prayers come easier in the dark." |
+
+**Learning.** By character level, automatically: a working is known when `p.level >= def.level` (a pure function, `knownWorkings()`, so nothing to save). The new `levelUp` event logs "Your flame has learnt a new word: Ember-strew." (Votary: "Ama's book opens at a new prayer: ..."), pushes fx `learn`, and shows the once-only hint `learnt`. The perk choice is unchanged. The Veteran's level-3 start does not apply (only the Veteran gets it). No books, scrolls or choices: a generated spellbook would make levels depend on the calling and break Walk their road.
+
+**The Warden remembers them** (`WARDEN_ADAPT`, `src/data/warden-memory.js`; flags read in `src/lamps.js` beside `shrugPotion`): Wickwright, "It remembers a wickwright": `m.memory.spellWard = 0.5`, half damage from spells in its first phase. Votary, "It remembers a votary": `m.memory.shrugPrayer = true`, the first prayer said in its sight each phase falls into its silence (devotion spent, a turn used, a log line).
+
+### Spells (Wickwright, `school: 'wick'`, paid in oil)
+
+**Power F** is the dial after `syncDial()`: Wick 1, Open 2, Blaze 3. **Shuttered refuses** ("Your shutter is closed: there is no flame to speak through."). All other refusals go through `artBlock('A spell', cost)`, plus "not while carrying the Dawnstone". Refusals cost no turn and push no fx (log only). **Cost** `max(5, ceil(def.oil * (1 - attrEffects(p.attr).oilSave)))`: the Wits saving only (9% at 13), not perks, charms or blessings. **Every cast** takes a turn, makes `noise(p.x, p.y, 2 + 2F, 'spell')` and emits `cast`. Every new light (motes, sear tiles) lights no umbral tile: follow the rule lance tiles follow and test it (item 4 lesson, sim-296). *(unverified: how umbral code treats a `lightSources` entry; check `inGloam`, `src/lantern.js:382`)*
+
+| Lv | id | Name | Oil | Aim | Effect (F = 1/2/3) |
+|---|---|---|---|---|---|
+| 1 | `ember` | Ember Dart | 12 | bolt, 6 (`zapPath`) | 1d6 + 2F fire. At Blaze also burning 3. Lights spilled oil or grease where it lands. A `reflect` monster sends it back, as with wands. |
+| 1 | `ward` | Wick-ward | 25 | self | Status `warded` 20 turns with an absorb pool `p.ward = 4 + 3F`, taken first by the `playerDamage` filter. fx `wardBreak` when it empties. |
+| 2 | `veil` | Soot Veil | 25 | self | The dial drops to Shuttered; every monster within 5 that can see you is hooded `4 + 2F` turns (`hoodMonster`). Bosses and the blind shrug it off, as with the gloamstaff. |
+| 3 | `lure` | Moth-lure | 20 | seen walkable tile, 8 | A mote (light radius 1) there for `10 + 5F` turns (`lv.motes`), and `noise(x, y, 6 + 2F, 'mote')`. An eater that reaches it drinks it out. |
+| 4 | `mend` | Tallow-mend | 60 | self | Heal `4 + 4F`. Oil becomes flesh. |
+| 5 | `drink` | Drink the Flame | 0 | self | Every fire tile within 2 on a clear line goes out (`clearSurface`) and gives 8 oil, at most 80 a cast, never past `maxOil`; also puts out your own burning. Refused with no fire in reach. |
+| 6 | `strew` | Ember-strew | 35 | tile, 6, clear line | Burning oil: the tile at Wick, a plus at Open, the 3x3 at Blaze (`addSurface` oil, then `igniteArea`). Refused if any of those tiles touches you. |
+| 8 | `sear` | Searing Glass | 50 | beam, `4 + 2F` | `1d8 + 2F` light to everything on the line, double for a `darkThing` unless `noDazzle`. Its tiles stay lit 10 turns (as lance tiles). |
+| 10 | `flicker` | Flicker | 40 | lit, seen, walkable tile within `3 + F` | You step along the light to it: not onto a monster, water, chasm, fire or umbral ground, and only where `distanceMap` from you reaches within `3 x` the radius, so it never strands you. On the Dawn Road it lands like `roadLanding`. |
+
+How it plays: the Wickwright fights in bursts at range, goes to Blaze for one big cast and shutters again, harvests oil (wick-knife kills, gutterlights, Drink the Flame on fires it set) and goes home more often. With 200 oil it is a weak melee delver in the dark.
+
+### Devotion (everyone earns it; per run; never from killing or resting)
+
+`p.devotion`, 0 to `FAITH.max` 20, saved with the run. `game.addDevotion(n, why)` adds n, plus the `devout` trait, plus the Rosary's or Candle blessing's +1, runs the `devotionGain` filter, pushes fx `devotion` (a small bell) with a log line, and counts `s.faith.earned`. The side panel shows "✝ n" once it is above 0, and always for a Votary.
+
+| Source | Devotion (Votary) | Cost; once per |
+|---|---|---|
+| Light a wayside candle | +2 (+3) | 5 oil, or a tinderstick with a dry lantern; a turn; each candle once |
+| Relight a city lamp (`lampLit` event) | +3 (+4) | the lamp's own cost |
+| Tend a gutterlight (`chooseGutter` 'tend') | +3 (+4) | the 50 oil it costs today; taking its oil or heirloom gives none |
+| Take a dawn altar's gift (`boon` event) | +2 (+3) | the altar's own rules |
+| Chapel "Keep vigil" (free, once a trip home, `s.faith.vigilTrip = s.town.trips`) | +1 (Votary: up to 6) | nothing |
+
+**Holy ground:** beside a lit wayside candle, on an altar (`T.ALTAR` or `T.ALTAR_USED`), inside a lit city lamp's ring (`lampSheltered`), or inside a Hallowed Ring. `game.onHolyGround(x, y)`.
+
+### Prayers (Votary, `school: 'candle'`, paid in devotion)
+
+**Discount:** a prayer costs 1 less (never below 1) when your lantern is not lighting you (`!stats().lit`: shuttered, dry or set down) **or** you stand on holy ground; at most 1 less. Prayers need no lantern, so they work swimming, set down and dry. Refused in town ("The Chapel hears you; keep it for below.") and when devotion is short, with no turn spent. Every prayer takes a turn, makes `noise(p.x, p.y, 3, 'prayer')` and emits `pray`.
+
+| Lv | id | Name | Dev | Aim | Effect |
+|---|---|---|---|---|---|
+| 1 | `turn` | Turn the Dark | 2 | self | Every `darkThing` within 6 on a clear line: `cancelTell`, afraid 8. Uniques afraid 2; bosses and `noDazzle` dazzled 1 only. |
+| 1 | `mercy` | Small Mercy | 2 | self | Heal `5 + p.level` and draw out poison. |
+| 2 | `blade` | Bless the Blade | 3 | self | Status `hallowed` 25 turns: each melee blow that lands adds 2 light damage, 4 against a `darkThing` (on the `hit` event, as `src/packs/arms.js` wires gifts). |
+| 3 | `rebuke` | Rebuke | 2 | one foe in sight within 7, clear line | `2d6 + p.level` light; a `darkThing` takes double and is afraid 4; a boss takes plain damage. |
+| 4 | `ring` | Hallowed Ring | 4 | your tile | `lv.hallow = { x, y, r: 3, until: turn + 40 }`, one a level (a new one replaces it). Not a light. Inside: a `darkThing` cannot step in (a `canStep` wrapper); ink does not spread in (`|| this.inHallow(x, y)` beside the `lampSheltered` checks in `src/inkdark.js`); no wanderer turns up (extend the `maybeWander` wrapper); you heal twice as fast (a regen multiplier like `lampRegen`); holy ground. |
+| 5 | `still` | Still Flame | 2 | self | Status `stillflame` 50 turns: the lantern burns no oil at Wick or Open (the `oilBurn` filter); Blaze burns as usual. Refills nothing. |
+| 6 | `way` | Candle's Way | 2 | self | The flame leans to the stairs down (`leanCells(40)`, drawn as the way-down memory draws it); the stairs, the level's city lamp, and every wayside candle and reliquary become seen. |
+| 8 | `vigil` | Vigil | 6 | self | Status `vigil` 80 turns. A blow that would kill you leaves you on 30% health, and the vigil ends. Checked after the ferryman's token: `if (target.hp <= 0 && (this.ferryRescue?.() \|\| this.vigilRescue?.())) return;`. The rescue at the brink, prayed beforehand, never automatic. |
+| 10 | `hallow` | Hallow the Lamp | 4 | a dead city lamp beside you | It catches at once through the existing kindle code with heat set to `KINDLE_HEAT`: no lamp oil, no rouse; its first light still fires. |
+
+How it plays: the Votary spends oil before the fight (5 a candle, 40 a lamp, 50 to tend) and gets miracles during it; every candle detour is time and oil traded for grace. It shutters to pray cheaply and fights things of the dark well, living things ordinarily.
+
+### Wayside candles and reliquaries (holy places on every level)
+
+- **Wayside candles**, tiles 48 `T.VOTIVE` and 49 `T.VOTIVE_LIT`: wall niches. A `WALL` with exactly one orthogonal floor neighbour, not in a special room or by a landmark, at least 5 from both stairs and 3 from umbral ground, 8 apart. `VOTIVE.perLevel` [1, 2] on depths 1-14. Walk into one (the `bump` filter) to light it. Lit: a light `{ r: 1, kind: 'votive' }` through `lightSources`, fx `votive`, devotion, holy ground beside it. Tooltip and Lightview lines say what it is and gives.
+- **Reliquaries**, tiles 50 `T.RELIQUARY` and 51 `T.RELIQUARY_OPEN`: the same niche rules, one with chance `RELIQUARY.chance` 0.15 on depths 4-14. Walk into it: with 4 devotion, a choice of kind `reliquary`, "Open it (4 devotion)", giving a holy relic not yet made this run (`faithRelic()`); with less, "The reliquary is sealed with wax and prayer. It wants 4 devotion."; if every holy relic is made, "Only dust, and the shape of a prayer." and +2 devotion. fx `reliquary`, then the existing `relic`.
+- **Levels stay identical.** Both are placed on `levelStart` for a first arrival, on their own streams (`new Rng(hashSeed(\`${s.seed}:votive:${depth}\`))` and `:reliquary:`), as `placeGutters` does; never `this.rng`. `lv.faithPlaced = true` stops a second placement. So every die on the level, and Walk their road, is unchanged, and a `--no-chapel` A/B is paired seed for seed.
+
+### Holy relics (need devotion; strongest for the faithful)
+
+In `src/data/faith.js`, `relic: true, holy: true, vault: 0, freq: 0`: only reliquaries give them, so `rollRelic` and vault loot do not change. New item fields `faith: { cost, votary }` (a use) and `faithAt: { hold, votary }` (a passive threshold). A use refused for want of devotion costs no turn: "The censer is cold in your hands. It wants 4 devotion; you have 2."
+
+| id | Name | Kind | Rule |
+|---|---|---|---|
+| `r_censer` | Saint Ivo's Censer | tool, keep | Use: 4 devotion (Votary 3), a turn. Every `darkThing` within 4 on a clear line takes 2d4 light and is afraid 6; everything else within 2 is dazzled 1. Bosses are not frightened. |
+| `r_rosary` | The Lamplighters' Rosary | charm | While you hold 10 devotion (Votary 6): oil burn -20%, and every devotion source gives +1. It rewards holding faith, not spending it. |
+| `r_finger` | Finger of the Tallow Saint | charm | While you hold 6 devotion (Votary 4): melee blows on a `darkThing` add 3 light damage, and its blows on you deal 2 less (never below 1). Below: "only a candle-end". |
+
+### Sister Ama's blessings (town, gold, until you next come home)
+
+New Chapel `services` in `src/data/shops.js` (no new shop): "Ask for a blessing" opens a choice of kind `blessing` listing what you can afford, paid on choosing; walking away pays nothing. **One blessing at a time**, `s.faith.blessing = { id }`. It ends when you next stand in Emberwell (the `enterTown` event): "Ama's blessing settles back into the town." with fx `blessingEnd`. Ama: "Hold still. There. It will last until you come home to me." Data in `BLESSINGS`, on `--tune`.
+
+| id | Name | Gold | For the descent |
+|---|---|---|---|
+| `steady` | Blessing of the Steady Wick | 45 | `oilSave` +0.15 in `stats()` (the lantern only; spells use Wits alone) |
+| `warm` | Blessing of Warm Hands | 40 | `regen` +1 |
+| `hush` | Blessing of Quiet Feet | 40 | `stealth` +0.5 |
+| `dark` | Blessing against the Dark | 60 | a `darkThing`'s blows deal 2 less, never below 1 (`playerDamage`) |
+| `sight` | Blessing of Clear Sight | 30 | `trapSense` +4 |
+| `path` | Blessing of the Lit Path | 35 | the next city lamp you kindle needs no oil and catches at heat 4 |
+| `candle` | Candle Blessing | 30 | +3 devotion now, and every devotion source +1 this descent |
+
+### Keys and UI
+
+- **`s`** opens the Rites sheet (new `src/ui-rites.js`, `installRitesUi(UI)`, one line in `src/ui.js`; `Object.assign(KEYMAP, { s: 'rites', S: 'riteagain' })`). Its title follows `school` ("Spells" or "Prayers"). Each row: number, name, cost as you would pay it now (and why it is less: "in the dark", "holy ground"), and what it does **at the current dial**; unlearnt rows greyed with their level. Number keys 1-9 cast or pray; aimed ones enter a new targeting mode `cast`, and `targetKey`'s fire map gains `cast: 's'`, so Enter or `s` casts and Esc cancels; `fire()` learns it as it learnt `lance`. Other callings see devotion, the blessing, their holy relics' needs, and "Only a wickwright casts; only a votary prays."
+- **`S`** repeats the last working, aimed at the last target if still in sight, else the nearest.
+- Character sheet (`c`): devotion, the blessing, the list. Side panel (`UI.sideBlocks`): ✝ devotion, "Blessed: Steady Wick (until home)", and for a Wickwright "Spells at Open: x2".
+- Lightview (`src/lightview.js`): lines for a lit candle, a mote, sear tiles, and "Inside a hallowed ring: things of the dark cannot step in; no ink, no wanderers."
+
+### Statuses, sounds, save and Chronicle
+
+- **Statuses:** player `warded` (with `p.ward`), `hallowed`, `stillflame`, `vigil`; monsters reuse `afraid`, `dazzled`, `burning`, `hooded`. End lines in `FAITH_TEXT.ends`, merged into the table at `src/game.js:932` beside `BREW_TEXT.ends`.
+- **Sounds** (`src/data/sounds.js`, `tools/test-sounds.mjs`; `SILENT_FX` stays empty; each fx also drawn in `src/render.js`): spells `ember`, `ward`, `wardBreak`, `veil`, `mote`, `mend`, `drink`, `strew`, `sear`, `flicker`, `learn`; prayers `pray` (a soft murmur under each), `turnDark`, `mercy`, `blade`, `rebuke`, `hallow`, `stillflame`, `way`, `vigil`, `vigilSave`, `hallowLamp`; faith `devotion`, `votive`, `reliquary`, `blessing`, `blessingEnd`, `censer`. `vigilSave` in `EVERYWHERE_FX`. Refusals push no fx.
+- **Save:** `SAVE_VERSION` 10 -> 11, once for this branch. Per level: `lv.motes`, `lv.hallow`, `lv.faithPlaced`, tiles 48-51 (in the tiles layer); plain fields ride `packLevel` whole. Run: `p.devotion`, `p.ward`, `s.faith { earned, blessing, vigilTrip, pathUsed, last }`. `tools/test-smoke.mjs` gets a `faith` setup (a Votary with a ring, a lit candle and a blessing; a Wickwright with a mote and a ward) saved and loaded mid-effect, with those fields in its state hash.
+- **Chronicle:** `CHRONICLE_VERSION` 2 -> 3. New totals `votives`, `spells`, `prayers`, `devotion`, filled from `summary.tally` (no reducer) and added to `emptyChronicle()`. `CHRONICLE_MIGRATIONS[2]` sets each to 0 when missing. Tests in `tools/test-chronicle.mjs`: the frozen v1 fixture walks to v3; `makeExport`/`readExport` (`src/transfer.js`) round-trips a v3 Chronicle with the new totals. `tools/chronicle-fixtures.mjs`: the veteran lights 3 candles a night, so `--unlocks` opens the Votary. MODDING "Versions and migrations": now 3. No Chronicle key gives power inside a run.
+
+### Bot (`tools/sim.mjs`)
+
+Counted into `notes.cast_<id>`, `notes.pray_<id>`, `notes.votives`, `notes.blessings`, `notes.relicUse`, so the report shows the bot really casts.
+
+- **Everyone:** light a seen unlit candle within 12 steps when no threat is near and oil > 150 or it carries tinder (give up and mark `votiveDone[depth]` when `travelStep` fails, as `altarDone`); keep vigil on every trip home; buy a blessing when gold >= price + `RESERVE` + 60, by `BLESS_BY_CALLING` (wanderer, alchemist, lamplighter, wickwright `steady`; sellsword, veteran `dark`; shade `hush`; sapper `path`; votary `candle`); open a reliquary at once with 4 devotion; answer `blessing` and `reliquary` choices at once, beside the `rite`/`epitaph` rule (`tools/sim.mjs:261`), so `pickBoon` never sees them; censer when 2 or more dark things are within 2; rosary and finger worn through the charm scoring.
+- **Wickwright, `Bot.cast(threats, near)`** in `fight()` after `flashPack`, one attempt a turn, falling through on refusal; dial kept at Open by `tendDial`, Blaze only if already there; never below 250 oil except Drink and Flicker. Ember: the worst threat 1-6 on a clear bolt, oil > 400. Ward: something adjacent, not warded, health < 80%, oil > 300. Veil: health < 35% with 2+ non-boss hunters within 4. Mend: health < 45%, nothing adjacent, oil > 300. Drink: 3+ fire tiles within 2, or burning, with room. Strew: 2+ threats within 1 of a tile 3-6 away, no fire tile beside the bot. Sear: 2+ on the beam or a `darkThing`, oil > 500. Flicker: health < 25%, something adjacent, no healing potion; the reachable lit tile farthest from threats. **The bot ignores Moth-lure** (it needs a sneaking plan the bot lacks).
+- **Votary, `Bot.pray(threats, near)`:** shutters to pray only when nothing is adjacent (one `toggleShutter` before, one after). Mercy: health < 50%, before potions. Turn: a hunting non-afraid `darkThing` within 6 and (health < 70% or 2+ of them). Blade: `totalDanger` > 150 and not hallowed. Rebuke: worst threat within 7 is a `darkThing` or danger > 40, devotion >= 4. Ring: before resting under 60% health on a level with ink or wanderers. Still Flame: oil < 300, devotion >= 4. Way: once a level from depth 3, devotion >= 8. Vigil: the boss level, or health < 50% with `totalDanger` > 250, not active. Hallow: in `relight()` beside a dead lamp with devotion >= 8, before paying oil.
+- **Flags:** `--no-chapel` (world, sets `game.noChapel`: no candles, reliquaries, blessings or devotion); `--no-cast` (behaviour, in `BEHAVIOUR_FLAGS`: never casts or prays); `--calling a,b,c` (a comma list spread like `all`, so the old seven replay main's seed-to-calling mapping: `hashSeed('calling-'+seed) % pool.length` changes when the pool grows to nine). `src/data/tuning.js` lists `SPELLS`, `PRAYERS`, `FAITH`, `VOTIVE`, `RELIQUARY`, `BLESSINGS` (nested `--tune SPELLS.ember.oil=15` works).
+- **Never stuck:** casting only in `fight()` plus the Ring, Way and Hallow triggers; detours capped; choices answered at once; refusals return false and cost no turn.
+
+### Teaching
+
+- **What's new:** `WHATS_NEW_ID` -> `'chapel-1'` (bumped per piece). Line `magic`: "Magic burns oil, and the Chapel answers. The Wickwright casts with lantern oil, the Votary prays with devotion (s). Light wayside candles and old lamps for devotion; Sister Ama sells blessings that last until you come home."
+- **Once-only hints** (`src/data/hints.js`): `votive` (one in view), `devotion` (first gain, not a Votary), `spells` and `prayers` (first turn below; key `s`), `learnt`, `inTheDark` (a Votary who has prayed lit twice), `blessing` (in the Chapel with 30 gold), `reliquary` (one in view), `holyRelic` (carrying one).
+- **Help:** a seventh tab "Magic and the Chapel" (id `faith`) in `HELP_TABS`, under 280 words; the six-tab test in `tools/test-hints.mjs` is updated to seven. Keys rows for `s` and `S`.
+- **Lore** (`api.addLore` in `src/packs/faith.js`): `wickwrights`, `votaries`, `wayside`.
+- **MODDING:** "Spells and prayers" (def fields `id, name, level, school, pays ('oil' | 'devotion'), cost, aim ('self' | 'bolt' | 'beam' | 'tile'), desc, cast(game, x, y)`; `api.addSpell(def)`, one registry `reg.spells` for both, upserted like `addBoon`), "Devotion, wayside candles and holy relics" (`game.addDevotion`, `game.onHolyGround`, the `faith`/`faithAt`/`holy` item fields, `trait.devout`, tiles 48-51), "Sister Ama's blessings" (`api.addBlessing`); filters `spellCost`, `prayerCost`, `devotionGain`; events `levelUp`, `cast`, `pray`, `devotion`, `blessing`; the calling field `school`. README: the new flags. CHANGELOG: a line a piece.
+
+### Files
+
+New: `src/magic.js` (spells and prayers engine), `src/faith.js` (devotion, candles, reliquaries, blessings, holy relics), `src/data/magic.js` (`SPELLS`, `PRAYERS`, `MAGIC_TEXT`), `src/data/faith.js` (`FAITH`, `VOTIVE`, `RELIQUARY`, `BLESSINGS`, `FAITH_ITEMS`, `FAITH_TEXT`), `src/packs/faith.js` (in `src/packs/index.js`), `src/ui-rites.js`, `tools/test-magic.mjs`, `tools/test-faith.mjs`. Mixins at the bottom of `src/game.js`. Touched: `src/tiles.js`, `src/data/callings.js`, `src/data/shops.js`, `src/data/warden-memory.js`, `src/lamps.js`, `src/inkdark.js`, `src/game.js`, `src/chronicle.js`, `src/data/tuning.js`, `src/data/hints.js`, `src/ui-whatsnew.js`, `src/ui-help.js`, `src/lightview.js`, `src/ui.js`, `src/render.js`, `src/data/sounds.js`, `tools/sim.mjs`, `tools/chronicle-fixtures.mjs`, `tools/test-smoke.mjs`, `tools/test-chronicle.mjs`, `tools/test-hints.mjs`, `MODDING.md`, `README.md`, `CHANGELOG.md`.
+
+### Build items (each measured, taught and pushed on its own)
+
+- [ ] **Baseline.** `node tools/sim.mjs 1000 --calling all --jobs 4 --json` on the branch start, and `--calling X` at 400 runs for the seven callings if time allows; else the pooled seven-calling rate is the target. *Size S.*
+- [ ] **Holy ground.** Devotion, wayside candles, altar and lamp and gutterlight sources, Keep vigil, `--no-chapel`, `--calling a,b,c`, Chronicle v3, `SAVE_VERSION` 11, tiles 48-49. A/B against `--no-chapel` on the old seven. *Size M. Win rate: about 0, slightly negative (candles cost oil).*
+- [ ] **Blessings.** The `blessing` service and choice, seven blessings, the bot's buying. *Size S. Win rate: +0.5 to +1.5 (guess); if the pair moves more than 1.5 points, raise prices or drop `warm` first.*
+- [ ] **Reliquaries and holy relics.** Tiles 50-51, three relics, the censer rule. *Size S. Win rate: 0 to +0.5.*
+- [ ] **Spells.** The Wickwright, nine spells, the Rites sheet, aiming, `S`, `levelUp`, the Warden's memory, the bot. `node tools/sim.mjs 400 --calling wickwright --jobs 4`, and a second 400 with `--seed-prefix alt`. *Size M. Levers in order: spell oil, power per F, `maxOil` 1800, kit oil.*
+- [ ] **Prayers.** The Votary, nine prayers, the dark and holy-ground discount, the Hallowed Ring's ink and wanderer rules, Vigil, the Warden's memory, the bot. `--calling votary` 400 + 400. *Size M. Levers in order: prayer costs, `FAITH` gains, `VOTIVE.perLevel`, the starting 6.*
+- [ ] **Tuning.** Each new calling: point estimate within 3 points of the pooled seven-calling rate, with that rate inside its 95% interval. `--no-cast` per calling must show a large drop (proof the bot's casting is what is measured). If one calling cannot be made green, ship the rest and park it here under Parked with its figures.
+- [ ] **Guard.** `node tools/balance-guard.mjs 1000 --jobs 4` (nine callings now: compare headlines, not paired seeds) in 8-12% with 0 stuck; first lever `--tune wardenBaseHp=...` then `WARDEN_BASE_HP` in `src/data/lamps.js`. Band: `node tools/sim.mjs 1000 --calling all --band --jobs 4` within +2 (expect about 0: only unlock totals and two Warden memories are new). Bench under 2 ms a turn at depth 13. `--census` shows the relics turn up and get used. Then What's new, Help and the review.
+
+**Considered and left out:** Noonfall (a once-a-level 200-oil nova): a power spike near the Warden; revisit after tuning. Last Breath (a bought death-save for everyone): stacks with the ferryman's token and Vigil, too strong for the band. Grace (an automatic death-save for the Votary): Vigil replaces it, prayed in advance. Smoke-reading and Snuff: they duplicate the potion of mind and Soot Veil. Spellbooks found below: calling-dependent generation breaks identical levels for Walk their road. Praying at landmarks (Saint Ivo's Steps, the Window of First Dawn): the landmark interaction code is large.
+
+**Rules invented here, for review:** (1) names Wickwright and Votary, their unlocks (4 lamps; 6 candles), attributes and kits; the 1800-oil reservoir; Votary starts with 6 devotion and `devout`. (2) Learning by level only, through the `school` field. (3) Spell power x1/x2/x3 by dial, Shuttered refuses, cast noise `2 + 2F`. (4) Spell cost trimmed by Wits only, floor 5. (5) Spells need a lantern in hand and not the Dawnstone; prayers need none; neither in town. (6) Every spell and prayer number and level above. (7) Prayer discount: -1 in the dark or on holy ground, at most -1, never below 1; prayer noise 3. (8) Devotion: per run, cap 20, the five sources and amounts, none from kills or rest. (9) Holy ground: beside a lit candle, an altar, a lit lamp's ring, a Hallowed Ring. (10) Wayside candles: wall niches, 1-2 a level on depths 1-14, 5 oil or a tinderstick; reliquaries 15% on depths 4-14, 4 devotion; both on their own seed streams. (11) Three holy relics, reliquary-only, with lower thresholds for the Votary; an empty reliquary gives +2. (12) Blessings: one at a time, until you next stand in Emberwell, seven at 30-60 gold. (13) Vigil: 6 devotion, 80 turns, 30% health, after the ferryman's token. (14) The Warden halves spell damage in phase 1 against a remembered Wickwright and swallows the first prayer each phase against a remembered Votary. (15) Keys `s` and `S`; number keys in the sheet. (16) Chronicle v3 with `votives`, `spells`, `prayers`, `devotion`; the veteran fixture lights 3 candles a night. (17) The bot's thresholds and blessings by calling; it ignores Moth-lure. (18) Sim flags `--no-chapel`, `--no-cast`, `--calling a,b,c`. (19) Help gets a seventh tab.
+
+**Uncertain, said plainly:** none of this has run; every rate is a guess. The Wickwright's oil economy is the biggest risk (it may run dry); the Votary's devotion income (roughly 6-9 a level with 1-2 candles) is an estimate from the placement rules. Nine callings change the headline mix, hence the comma list. How umbral code treats mote and sear lights is unchecked. Whether a niche tile reads and tooltips well needs a browser check.
+
+---
+
 ## 9. Long game II: knowledge you keep
 
 **Why together:** knowledge that lasts from night to night, turning one night's discoveries into later goals. The Echoes plan and Monster pages both want `chron.codex`, so decide its shape once, here. Suggestion: the Codex keeps Echoes pages, and monster pages go in a separate key. The Keeper ending is the payoff for the whole group. The Remnants share the Echoes' tone and their rumour-and-reward pattern.
@@ -366,6 +526,7 @@ These are guesses, to see where pressure will come from. They are not measuremen
 | 5. City maps | -0.5 to -3 | One district at a time; bot avoid rules; kiln refills |
 | 6. Light against dark | Flash +0.5 to +1.5, Inkdark -1 to -3 | Ship close together; `--no-ink` within 1 point |
 | 7. Endings | 0 headline | Bot picks END HERE; dawn wins reported apart |
+| Magic and the Chapel | Blessings +0.5 to +1.5, relics 0 to +0.5, the two callings tuned to the pooled rate | `--no-chapel` A/B; prices; Warden HP; veteran about 0 (only unlock totals) |
 | 8-10. Long game (veteran) | Item guesses add up to about +4.5 (Ama +0.5, Echoes +0.5, Ledger +0.5, Emberwell +1, vigils +2) | Budget is +2: veteran fixture against an empty Chronicle; the Warden remembers more; breadth, not stats |
 | 1-3, 11-14 | 0 | None needed |
 
