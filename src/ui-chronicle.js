@@ -362,7 +362,7 @@ export function installChronicleUi(UI) {
       <div class="mems"><h3>${live ? 'Your flame remembers' : 'The next flame will remember'}</h3>
         ${mems.length ? mems.map((m) => `<div class="mem"><b>${esc(m.name)}</b><p>${esc(m.desc)}</p><p style="color:var(--dim)">From ${esc(m.from)}, night ${m.night}.</p></div>`).join('') : `<p class="none">${g?.s.daily ? 'Nothing. Today’s descent is the same for everyone, so the flame keeps its memories to itself.' : 'Nothing yet. Memories come from the three most recent deaths in the line.'}</p>`}
         <p style="color:var(--dim);font-size:14px">Each death passes a warning to the next flame, not a gift. A win frees the flame, and the line starts again.${c.flags.freedLines ? ` Lines freed so far: <b>${c.flags.freedLines}</b>.` : ''}</p>
-        ${ama.length ? `<p class="ama">Sister Ama's list of lanterns burnt down: ${esc(ama.slice(-12).join(', '))}${ama.length > 12 ? ', and more' : ''}.</p>` : ''}
+        ${ama.length ? `<p class="ama">Sister Ama's candle wall, in the Chapel of the Last Candle, for lanterns burnt down: ${esc(ama.slice(-12).join(', '))}${ama.length > 12 ? `, and ${ama.length - 12} more` : ''}.</p>` : ''}
       </div></div>`;
   };
 

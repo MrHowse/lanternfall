@@ -28,6 +28,7 @@ import { installUmbralUi } from './ui-umbral.js';
 import { installLoreUi, mergeLog } from './ui-lore.js';
 import { installWaterglassUi } from './ui-waterglass.js';
 import { installLampsUi } from './ui-lamps.js';
+import { installCandlesUi, candleWallHtml } from './ui-candles.js';
 import { installLandmarksUi } from './ui-landmarks.js';
 import { Audio as Sfx, installSoundUi } from './audio.js';
 import { installHelpUi } from './ui-help.js';
@@ -1266,7 +1267,7 @@ export class UI {
     let side = home || !lists.left().length ? 'right' : 'left';
     const sel = { left: 0, right: 0 };
     let note = '';
-    const svcs = shop.services || [];
+    const svcs = (shop.services || []).filter((v) => { try { return !v.shown || v.shown(g); } catch { return false; } }); // `shown`: a service not open yet (the candle wall's rites)
     const labelled = (it) => (home ? g.isKnown(it) : g.shelfKnown(it));
     const nameOf = (it, s) => esc(g.itemName(it, true, s === 'left' && !home ? g.shelfKnown(it) : g.isKnown(it)));
     const colourOf = (it, s) => (s === 'left' && !home && !g.isKnown(it) ? '#d8d0c0' : g.itemColour(it));
@@ -1301,6 +1302,9 @@ export class UI {
       const svc = svcs[k]; if (!svc) return;
       const n = g.s.log.length;
       if (!g.service(id, svc.id) && svc.cost(g) == null) g.msg(`${shop.keeper} shakes their head: you don’t need that now.`, 'dim');
+      // A service that asks you to choose (the candle wall's rites): the choice
+      // shows instead, and the shop comes back once it is made or walked away from.
+      if (g.s.pendingChoice) { this.onModalClose = null; this.closeModal(); return; }
       note = g.s.log.length > n ? g.s.log[g.s.log.length - 1].text : '';
       this.after(); draw();
     };
@@ -1317,6 +1321,7 @@ export class UI {
       $('sheet').innerHTML = `
         <div class="shop-head"><h2 style="color:${shop.colour}">${esc(shop.name)}</h2><span class="purse">${p.gold || 0} gold</span></div>
         <p class="greet">${esc(shop.greet || '')}</p>
+        ${shop.candles ? candleWallHtml(g) : ''}
         <div class="trade">
           <div><h3>${home ? `Your chest <small>${g.stash().length} / ${STASH_MAX}</small>` : `For sale${shop.keeper ? ` <small>from ${esc(shop.keeper)}</small>` : ''}`}</h3><div class="list">${rows('left')}</div></div>
           <div><h3>Your pack <small>${p.inv.length} / ${INV_MAX}${home ? '' : ' · what they pay'}</small></h3><div class="list">${rows('right')}</div></div>
@@ -1327,7 +1332,7 @@ export class UI {
           <p>${esc(known ? d.desc : 'You don’t know what this does yet.')}</p>` : '<p class="k">Nothing chosen.</p>'}
           <div class="btns">
             ${it ? `<button class="btn main" id="s-act"${can && !stashFull ? '' : ' disabled'}><kbd>Enter</kbd> ${esc(stashFull ? 'The chest is full' : verb)}</button>` : ''}
-            ${svcs.map((v, k) => { const c = v.cost(g); return `<button class="btn svc" data-k="${k}" title="${esc(v.desc || '')}"${c == null || c > (p.gold || 0) ? ' disabled' : ''}><kbd>${k + 1}</kbd> ${esc(v.name)}${c == null ? ' <small>(not needed)</small>' : ` <small>${c} gold</small>`}</button>`; }).join('')}
+            ${svcs.map((v, k) => { const c = v.cost(g); return `<button class="btn svc" data-k="${k}" title="${esc(v.desc || '')}"${c == null || c > (p.gold || 0) ? ' disabled' : ''}><kbd>${k + 1}</kbd> ${esc(v.name)}${c == null ? ' <small>(not needed)</small>' : c ? ` <small>${c} gold</small>` : ' <small>free</small>'}</button>`; }).join('')}
             <button class="btn" id="s-leave"><kbd>Esc</kbd> Leave</button>
           </div>
           ${note ? `<p class="note">${esc(note)}</p>` : ''}
@@ -1563,6 +1568,7 @@ installLoreUi(UI);
 installWaterglassUi(UI);
 // City lamps: kindling, the lamp line and the Shaft's lamp marks (src/ui-lamps.js).
 installLampsUi(UI);
+installCandlesUi(UI);
 // Landmark choices, the landmark side line (src/ui-landmarks.js).
 installLandmarksUi(UI);
 // Help in tabs, built from the keymap (src/ui-help.js); the guide, hints and stat tooltips (src/ui-guide.js).
