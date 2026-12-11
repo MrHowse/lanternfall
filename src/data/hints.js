@@ -174,6 +174,11 @@ export const HINTS = [
   // Magic and the Chapel, item 3: in the Chapel with gold for a blessing, and none carried.
   { id: 'blessing', when: (g, e) => tick(e) && S(g).shop === 'chapel' && !g.noChapel && !g.blessing?.() && (P(g).gold || 0) >= 30,
     text: 'Sister Ama blesses you for the descent ahead, for 30 to 60 gold: one blessing at a time, until you next come home. Look under Ask for a blessing.' },
+  // Magic and the Chapel, item 4: a sealed reliquary in view; carrying a holy relic.
+  { id: 'reliquary', when: (g, e) => tick(e) && below(g) && T.RELIQUARY != null && seesTile(g, T.RELIQUARY),
+    text: 'A sealed reliquary († in a wall niche). Walk into it with 4 devotion and pray it open: the Chapel hid a holy relic inside. The ground before it is holy.' },
+  { id: 'holyRelic', when: (g, e) => tick(e) && (P(g).inv || []).some((it) => g?.reg?.item?.[it.type]?.holy),
+    text: 'A holy relic answers to faith: it works only while you hold enough devotion (✝), and asks less of a votary. Its name says “cold” when your devotion is short.' },
   { id: 'learnt', when: (g, e) => !!e && e.t === 'learn',
     get text() { return 'A new working is learnt. Press s to see what it does; S says your last one again.'; }, key: 's', gap: 0 },
   { id: 'lance', when: (g, e) => tick(e) && below(g) && (S(g).depth || 0) >= 2 && !P(g).lantern && !P(g).noLantern && (P(g).oil ?? 0) >= LANCE.oil + 200

@@ -376,6 +376,16 @@ export const SOUNDS = {
   blessing: { type: 'chord', wave: 'sine', freqs: [659, 988, 1319], step: 0.14, dur: 1.3, attack: 0.05, gain: 0.04, rev: 0.6,
     also: [{ type: 'noise', color: 'pink', filter: 'bandpass', freq: 900, q: 1.5, dur: 0.35, attack: 0.1, gain: 0.02 }] },
   blessingEnd: { type: 'chord', wave: 'sine', freqs: [988, 659], step: 0.2, dur: 1.1, attack: 0.05, gain: 0.025, rev: 0.7 },
+  // Magic and the Chapel, item 4: a reliquary's wax seal giving way (a soft crack
+  // and a low choir chord), the censer's swing (a chain's chink and a rush of
+  // smoke), the Finger's light biting, and a held relic waking or going cold.
+  reliquary: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 900, to: 300, dur: 0.25, gain: 0.04,
+    also: [{ type: 'chord', wave: 'sine', freqs: [220, 330, 440, 554], step: 0.1, dur: 1.6, attack: 0.2, gain: 0.035, delay: 0.15, rev: 0.7 }] },
+  censer: { type: 'tone', wave: 'triangle', freq: 2637, to: 2600, dur: 0.12, gain: 0.03,
+    also: [{ type: 'noise', color: 'pink', filter: 'bandpass', freq: 700, to: 400, q: 1.2, dur: 0.9, attack: 0.15, gain: 0.035, delay: 0.05, rev: 0.4 }] },
+  fingerBite: { type: 'tone', wave: 'sine', freq: 1175, to: 1100, dur: 0.25, gain: 0.03, rev: 0.3 },
+  relicWake: { type: 'tone', wave: 'sine', freq: 784, to: 1046, dur: 0.7, attack: 0.1, gain: 0.03, rev: 0.5 },
+  relicCold: { type: 'tone', wave: 'sine', freq: 784, to: 523, dur: 0.7, attack: 0.05, gain: 0.02, rev: 0.5 },
 };
 
 // game.fx entry type -> sound key. A few types pick a variant in src/audio.js
@@ -458,6 +468,8 @@ export const FX_SOUNDS = {
   vigilSave: 'vigilSave', hallowLamp: 'hallowLamp', prayShrug: 'prayShrug', vigilKeep: 'vigilKeep',
   // Magic and the Chapel, item 3 (src/faith.js): a blessing laid on, and its end on coming home.
   blessing: 'blessing', blessingEnd: 'blessingEnd',
+  // Magic and the Chapel, item 4 (src/faith.js): a reliquary opened, the censer, the Finger, a held relic waking or cold.
+  reliquary: 'reliquary', censer: 'censer', fingerBite: 'fingerBite', relicWake: 'relicWake', relicCold: 'relicCold',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes

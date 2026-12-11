@@ -953,7 +953,7 @@ function checkLegends(reg, where = 'base') {
     assert.equal(d.freq ?? 0, 0, `${d.id} is never found by frequency`);
     assert.ok(Array.isArray(d.depth) && d.depth[0] >= 1 && d.depth[0] <= d.depth[1] && d.depth[1] <= MAX_DEPTH, `${d.id} depth ${d.depth}`);
     assert.ok(d.found && d.desc, `${d.id} has found and desc`);
-    assert.ok(carried.includes(d.id) || d.vault > 0, `${d.id} can be found: a unique carries it or a vault holds it`);
+    assert.ok(carried.includes(d.id) || d.vault > 0 || d.holy, `${d.id} can be found: a unique carries it, a vault holds it, or (holy) a reliquary does`);
   }
   assert.ok(relics.filter((d) => d.vault > 0).length >= 2, 'at least two relics turn up in vaults (as before the caps were loosened)');
 }

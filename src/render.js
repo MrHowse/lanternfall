@@ -218,6 +218,12 @@ export class Renderer {
         // Magic and the Chapel, item 3: Ama's blessing (in town, or the Lit Path at a lamp), and its end.
         case 'blessing': this.flashes.push({ x: e.x, y: e.y, r: 1.5, colour: '#fff1a8', t0: now, dur: 700 }); this.burst(e.x, e.y, '#fff8e0', 8, now, 0.6); break;
         case 'blessingEnd': this.burst(e.x, e.y, '#fff1a8', 4, now, 0.4); break;
+        // Magic and the Chapel, item 4: a reliquary opened, the censer's smoke, the Finger's bite, a held relic waking or cold.
+        case 'reliquary': this.flashes.push({ x: e.x, y: e.y, r: 1.5, colour: '#fff1a8', t0: now, dur: 1000 }); this.burst(e.x, e.y, '#d8c890', 12, now, 0.8); break;
+        case 'censer': this.flashes.push({ x: e.x, y: e.y, r: (e.r || 4) + 0.5, colour: '#e8e0c8', t0: now, dur: 900 }); this.burst(e.x, e.y, '#cfc6b0', 16, now, 1.2); break;
+        case 'fingerBite': this.burst(e.x, e.y, '#fff4c8', 6, now, 0.5); break;
+        case 'relicWake': this.burst(e.x, e.y, '#ffe08a', 5, now, 0.4); break;
+        case 'relicCold': this.burst(e.x, e.y, '#7a6a4a', 4, now, 0.4); break;
         case 'learn': this.flashes.push({ x: e.x, y: e.y, r: 2, colour: '#ffd27a', t0: now, dur: 900 }); this.burst(e.x, e.y, '#ffe9a8', 10, now, 0.6); break;
         case 'win': this.flashes.push({ x: e.x, y: e.y, r: 12, colour: '#fff1a8', t0: now, dur: 2500 }); break;
         // A new map: drop effects still queued for the old one (a fall's damage number, say).

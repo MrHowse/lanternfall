@@ -189,3 +189,66 @@ export const BLESS_TEXT = {
   pathDesc: (at, heat) => `The Blessing of the Lit Path: no oil, and it catches at ${at} heat, not ${heat}. Used up once you start.`,
   panel: (short) => `Blessed: ${short} (until home)`,
 };
+
+// Holy ground and relics (Magic and the Chapel, item 4).
+// Reliquaries: wall niches (tiles T.RELIQUARY, T.RELIQUARY_OPEN) sealed with wax
+// and prayer, one on some levels from depth 4 to 14, placed on their own seed
+// stream beside the wayside candles (src/faith.js placeVotives). Walk into one
+// and pray it open with `cost` devotion: it gives a holy relic not yet made
+// this run. With every holy relic made, it holds only dust and gives `dust`
+// devotion. The ground before a reliquary, sealed or open, is holy.
+export const RELIQUARY = {
+  depth: [4, 14],
+  chance: 0.15,   // a level's chance of one (a die on the reliquary's own stream)
+  cost: 4,        // devotion to pray it open (the Votary's discount does not apply)
+  dust: 2,        // devotion from an empty one (every holy relic already made)
+};
+
+// The holy relics: one of a kind, found only in reliquaries (vault 0, freq 0).
+// New item fields, read by src/faith.js:
+//   holy: true                      only a reliquary gives it
+//   faith: { cost, votary }         a use costs `cost` devotion (`votary` for a votary)
+//   faithAt: { hold, votary }       its gift works only while you hold this much devotion
+// and their numbers: censer (reach, dark, afraid, dazzleReach), rosary
+// (burn: the oil burn multiplier, each: added to every devotion source), finger
+// (light: added to a blow on a thing of the dark, ward: taken off its blows).
+export const FAITH_ITEMS = [
+  { id: 'r_censer', kind: 'tool', value: 500, relic: true, holy: true, keep: true, vault: 0, freq: 0, depth: [4, 14],
+    name: 'the Censer of Saint Ivo', glyph: '¤', colour: '#fff1a8',
+    faith: { cost: 4, votary: 3 }, reach: 4, dark: '2d4', afraid: 6, dazzleReach: 2,
+    found: 'Brass gone green, and the smoke still comes, from nothing.',
+    desc: 'Swing it (use it) for 4 devotion (a votary 3): every thing of the dark within 4 that you can see takes 2d4 light and flees for 6 turns; anything else beside you or a step further is dazzled. The great ones are not frightened.' },
+  { id: 'r_rosary', kind: 'charm', value: 500, relic: true, holy: true, vault: 0, freq: 0, depth: [4, 14],
+    name: 'the Lamplighters’ Rosary', glyph: '=', colour: '#ffe08a',
+    faithAt: { hold: 10, votary: 6 }, burn: 0.8, each: 1,
+    found: 'Beads of old lampglass, one for every lamp of the Line.',
+    desc: 'Worn while you hold 10 devotion (a votary 6): your lantern burns 20% less oil, and every devotion you earn is 1 more. It rewards keeping faith, not spending it.' },
+  { id: 'r_finger', kind: 'charm', value: 500, relic: true, holy: true, vault: 0, freq: 0, depth: [4, 14],
+    name: 'the Finger of the Tallow Saint', glyph: '=', colour: '#fff4c8',
+    faithAt: { hold: 6, votary: 4 }, light: 3, ward: 2,
+    found: 'A finger of yellow wax, or of something that was once a finger.',
+    desc: 'Worn while you hold 6 devotion (a votary 4): your blows on a thing of the dark carry 3 more light, and its blows on you deal 2 less (never less than 1). Below that it is only a candle-end.' },
+];
+
+export const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+export const RELIC_TEXT = {
+  sealed: (n, have) => `The reliquary is sealed with wax and prayer. It wants ${n} devotion; you have ${have}.`,
+  title: 'A reliquary',
+  text: 'A niche sealed with old wax, pressed with the Chapel’s candle-seal. Something inside is waiting for a prayer.',
+  open: (n) => `Pray it open (${n} devotion)`,
+  openDesc: 'The wax gives way to a prayer, and what the Chapel hid here is yours.',
+  leave: 'You leave the seal unbroken.',
+  opened: 'You pray, and the wax softens under your hand. The seal opens.',
+  dust: 'Only dust, and the shape of a prayer.',
+  whyDust: 'you prayed at an empty reliquary',
+  empty: 'An open reliquary, empty now. The ground before it is holy.',
+  // A held relic's gift waking and going cold as devotion rises and falls.
+  wake: (name) => `${cap(name)} warms against you: your faith is enough for it.`,
+  cold: (name, n) => `${cap(name)} goes cold. It wants ${n} devotion held.`,
+  label: (n) => `(cold: ${n} devotion)`,
+  // The censer.
+  censerCold: (n, have) => `The censer is cold in your hands. It wants ${n} devotion; you have ${have}.`,
+  censer: (n) => (n ? `You swing the censer. Holy smoke rolls out, and ${n === 1 ? 'one thing of the dark burns' : `${n} things of the dark burn`} in it.` : 'You swing the censer. Holy smoke rolls out, and nothing of the dark is near enough to feel it.'),
+  fingerBite: (n) => `The saint’s finger burns it: +${n}.`,
+  town: 'The censer smokes, but there is nothing to turn here. Keep it for below.',
+};

@@ -18,9 +18,11 @@
 // Per-run state: p.devotion; s.faith { earned, votives, prayers, vigilTrip }.
 // Per-level state (plain JSON, saved with the level): lv.faithPlaced (the
 // candles are placed once), lv.votives [[x, y]] (where they are; the tile says
-// whether one is lit), lv.hallow { x, y, r, until } (a Hallowed Ring).
+// whether one is lit), lv.hallow { x, y, r, until } (a Hallowed Ring),
+// lv.reliquary [x, y] (item 4: a reliquary; the tile says whether it is open).
+// Holy relics (item 4) keep it.warm on the item (is its gift awake).
 // Statuses: hallowed (Bless the Blade), stillflame, vigil.
-import { FAITH, VOTIVE, FAITH_TEXT, BLESS_TEXT } from './data/faith.js';
+import { FAITH, VOTIVE, FAITH_TEXT, BLESS_TEXT, RELIQUARY, RELIC_TEXT } from './data/faith.js';
 import { KINDLE_HEAT } from './data/lamps.js';
 import { T, TILE } from './tiles.js';
 import { idx, inside, tileAt, inSpecial } from './mapgen.js';
@@ -172,6 +174,8 @@ export const faithMethods = {
     if (t === T.ALTAR || t === T.ALTAR_USED) return true;
     if (this.lampSheltered?.(x, y) || this.inHallow(x, y)) return true;
     for (const [vx, vy] of lv.votives || []) if (cheb(vx, vy, x, y) <= 1 && tileAt(lv, vx, vy) === T.VOTIVE_LIT) return true;
+    // Item 4: the ground before a reliquary, sealed or open.
+    if (lv.reliquary && cheb(lv.reliquary[0], lv.reliquary[1], x, y) <= 1) return true;
     return false;
   },
   inHallow(x, y, lv = this.level) {
@@ -284,7 +288,22 @@ export const faithMethods = {
       lv.tiles[idx(lv, x, y)] = T.VOTIVE;
       lv.votives.push([x, y]);
     }
+    this.placeReliquary(cands);
     if (!lv.votives.length) delete lv.votives; // (no lv.version bump: placed before anything has drawn the level)
+  },
+  // Item 4: with chance RELIQUARY.chance on depths RELIQUARY.depth, one
+  // reliquary in a niche left over (VOTIVE.apart from every candle), on its own
+  // seed stream: the candles above are placed exactly as before.
+  placeReliquary(cands) {
+    const s = this.s, lv = this.level;
+    if (s.depth < RELIQUARY.depth[0] || s.depth > RELIQUARY.depth[1]) return;
+    const rng = new Rng(hashSeed(`${s.seed}:reliquary:${s.depth}`));
+    if (!rng.chance(RELIQUARY.chance)) return;
+    const ok = cands.filter(([x, y]) => lv.tiles[idx(lv, x, y)] === T.WALL && (lv.votives || []).every(([a, b]) => cheb(a, b, x, y) >= VOTIVE.apart));
+    if (!ok.length) return;
+    const [x, y] = ok[rng.int(0, ok.length - 1)];
+    lv.tiles[idx(lv, x, y)] = T.RELIQUARY;
+    lv.reliquary = [x, y];
   },
   // The 'bump' filter: walking into an unlit wayside candle lights it (a turn).
   votiveBump(x, y) {
@@ -306,6 +325,154 @@ export const faithMethods = {
     this.emit('votive', x, y);
     return true;
   },
+  // ---------- reliquaries and holy relics (item 4) ----------
+  // The 'bump' filter: walking into a sealed reliquary asks for a prayer (a
+  // choice of kind 'reliquary'; no turn). Short of devotion it says so (no
+  // turn). With every holy relic already made it holds only dust (+devotion, a turn).
+  reliquaryBump(x, y) {
+    const lv = this.level, t = tileAt(lv, x, y);
+    if (t === T.RELIQUARY_OPEN) { this.msg(RELIC_TEXT.empty, 'dim'); return false; }
+    if (t !== T.RELIQUARY) return false;
+    if (!this.faithRelicPool().length) {
+      this.openReliquary(x, y);
+      this.msg(RELIC_TEXT.dust, 'story');
+      this.addDevotion(RELIQUARY.dust, RELIC_TEXT.whyDust);
+      return true;
+    }
+    const n = RELIQUARY.cost, have = this.devotion();
+    if (have < n) { this.msg(RELIC_TEXT.sealed(n, have), 'dim'); return false; }
+    this.s.pendingChoice = { kind: 'reliquary', x, y, title: RELIC_TEXT.title, text: RELIC_TEXT.text, leave: RELIC_TEXT.leave,
+      options: [{ id: 'open', name: RELIC_TEXT.open(n), desc: RELIC_TEXT.openDesc }] };
+    return false;
+  },
+  openReliquary(x, y) {
+    const lv = this.level;
+    lv.tiles[idx(lv, x, y)] = T.RELIQUARY_OPEN;
+    lv.version = (lv.version || 0) + 1;
+    this.fx.push({ t: 'reliquary', x, y });
+    this.discover?.('reliquaries');
+    const F = this.faithState();
+    F.reliquaries = (F.reliquaries || 0) + 1;
+    this.emit('reliquary', x, y);
+  },
+  // The holy relics not yet made this run.
+  faithRelicPool() {
+    const made = this.legend().made;
+    return this.reg.items.filter((d) => d.relic && d.holy && !made[d.id]);
+  },
+  // A holy relic for the reliquary at (x, y), chosen on the reliquary's own
+  // stream (the level's dice are not touched). Its id, or null.
+  faithRelic(x = 0, y = 0) {
+    const pool = this.faithRelicPool();
+    if (!pool.length) return null;
+    const rng = new Rng(hashSeed(`${this.s.seed}:relic:${this.s.depth}:${x},${y}`));
+    return pool[rng.int(0, pool.length - 1)].id;
+  },
+  // Option 0 of the 'reliquary' choice: pay the devotion, open it, and the relic
+  // is yours (it lands at your feet and is picked up at once).
+  chooseReliquary(i) {
+    const c = this.s.pendingChoice, p = this.player;
+    if (!c || c.kind !== 'reliquary' || !c.options[i]) return false;
+    this.s.pendingChoice = null;
+    if (tileAt(this.level, c.x, c.y) !== T.RELIQUARY || cheb(c.x, c.y, p.x, p.y) > 1) return false;
+    if (this.devotion() < RELIQUARY.cost) { this.msg(RELIC_TEXT.sealed(RELIQUARY.cost, this.devotion()), 'dim'); return false; }
+    const id = this.faithRelic(c.x, c.y);
+    p.devotion -= RELIQUARY.cost;
+    this.openReliquary(c.x, c.y);
+    this.msg(RELIC_TEXT.opened, 'story');
+    if (!id) { this.msg(RELIC_TEXT.dust, 'story'); return true; }
+    this.s.items.push(this.makeItem(id, { x: p.x, y: p.y }));
+    this.autoPickup();
+    return true;
+  },
+  // The devotion a holy relic asks of you: `faith` (a use) or `faithAt` (to
+  // hold), the `votary` number for a votary.
+  faithNeed(d, k = 'faithAt') {
+    const f = d?.[k];
+    if (!f) return 0;
+    const n = k === 'faith' ? f.cost : f.hold;
+    return this.magicSchool?.() === 'candle' && f.votary != null ? f.votary : n;
+  },
+  // The worn holy relic `id`, if its gift is awake (you hold enough devotion).
+  holyHeld(id) {
+    if (this.noChapel) return null;
+    const it = this.wornItems?.().find((x) => x.type === id);
+    if (!it) return null;
+    return this.devotion() >= this.faithNeed(this.idef(it)) ? this.idef(it) : null;
+  },
+  // 'oilBurn': the Rosary's lighter burn.
+  rosaryBurn(v) { const d = this.holyHeld('r_rosary'); return d ? v * d.burn : v; },
+  // 'devotionGain': the Rosary's +1 a source.
+  rosaryGain(n) { const d = this.holyHeld('r_rosary'); return d ? n + d.each : n; },
+  // 'hit': the Finger's light on a thing of the dark.
+  fingerHit(att, def, dmg) {
+    const p = this.player;
+    if (att !== p || !(dmg > 0) || !def || def === p || def.hp <= 0) return;
+    const d = this.holyHeld('r_finger');
+    if (!d || !this.darkThing?.(this.mdef(def))) return;
+    this.msg(RELIC_TEXT.fingerBite(d.light), 'hit');
+    this.fx.push({ t: 'fingerBite', x: def.x, y: def.y });
+    this.damage(def, d.light, 'light', p);
+  },
+  // 'playerDamage': the Finger takes `ward` off a thing of the dark's blows (never below 1).
+  fingerWard(n, target, kind, source) {
+    if (target !== this.player || !(n > 1) || !source || source === this.player || typeof source !== 'object' || !source.type) return n;
+    const d = this.holyHeld('r_finger');
+    if (!d || !this.darkThing?.(this.mdef(source))) return n;
+    return Math.max(1, n - d.ward);
+  },
+  // 'turn': a worn holy relic says when its gift wakes or goes cold
+  // (it.warm on the item), so a held threshold is never silent.
+  relicWatch() {
+    const p = this.player;
+    if (!p || this.noChapel || !this.s.depth) return;
+    for (const it of this.wornItems?.() || []) {
+      const d = this.idef(it);
+      if (!d?.holy || !d.faithAt) continue;
+      const need = this.faithNeed(d), warm = this.devotion() >= need;
+      if (!!it.warm === warm) continue;
+      it.warm = warm;
+      this.msg(warm ? RELIC_TEXT.wake(d.name) : RELIC_TEXT.cold(d.name, need), warm ? 'magic' : 'dim');
+      this.fx.push({ t: warm ? 'relicWake' : 'relicCold', x: p.x, y: p.y });
+    }
+  },
+  // The item label of a holy relic whose gift is cold.
+  holyLabel(it) {
+    const d = this.idef(it);
+    if (!d?.holy || this.noChapel) return '';
+    const n = this.faithNeed(d, d.faith ? 'faith' : 'faithAt');
+    return this.devotion() < n ? RELIC_TEXT.label(n) : '';
+  },
+  // Saint Ivo's Censer (its use): devotion, a turn; things of the dark within
+  // reach burn and flee (bosses only burn); anything else close is dazzled.
+  swingCenser(it) {
+    const d = this.idef(it), p = this.player;
+    if (this.noChapel || !this.s.depth) { this.msg(RELIC_TEXT.town, 'dim'); return false; }
+    const n = this.faithNeed(d, 'faith');
+    if (this.devotion() < n) { this.msg(RELIC_TEXT.censerCold(n, this.devotion()), 'dim'); return false; }
+    p.devotion -= n;
+    let k = 0;
+    for (const m of this.s.monsters.slice()) {
+      if (m.hp <= 0 || m.disguised || m.peaceful) continue;
+      const md = this.mdef(m), r = edist(m.x, m.y, p.x, p.y);
+      if (md.townsfolk || !this.clearLine(p.x, p.y, m.x, m.y)) continue;
+      if (this.darkThing?.(md) && r <= d.reach + 0.5) {
+        k++;
+        this.provoke?.(m);
+        this.damage(m, this.rng.roll(d.dark), 'light', p);
+        if (m.hp > 0 && !md.boss) { m.status.afraid = Math.max(m.status.afraid || 0, d.afraid + 1); m.asleep = false; }
+      } else if (cheb(m.x, m.y, p.x, p.y) <= d.dazzleReach && !md.noDazzle) {
+        this.cancelTell?.(m);
+        m.status.dazzled = Math.max(m.status.dazzled || 0, 2);
+      }
+    }
+    this.msg(RELIC_TEXT.censer(k), k ? 'good' : 'info');
+    this.fx.push({ t: 'censer', x: p.x, y: p.y, r: d.reach });
+    this.noise?.(p.x, p.y, FAITH.noise, 'prayer');
+    const F = this.faithState();
+    F.relicUse = (F.relicUse || 0) + 1;
+    return true;
+  },
   // One of a stack used up (a tinderstick).
   consumeOne(it) {
     const inv = this.player.inv;
@@ -320,6 +487,7 @@ export const faithMethods = {
   },
   // 'turn': a Hallowed Ring fades on time.
   faithTurn() {
+    this.relicWatch();
     const lv = this.level;
     if (lv?.hallow && lv.hallow.until <= this.s.turn) {
       delete lv.hallow;

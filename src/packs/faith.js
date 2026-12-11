@@ -2,8 +2,9 @@
 // devotion and where it comes from, wayside candles, the Hallowed Ring, Still
 // Flame, Bless the Blade and Vigil. The engine is src/faith.js; the numbers and
 // words are src/data/faith.js. Registered the way any mod would (MODDING.md,
-// "Spells and prayers" and "Devotion and wayside candles").
-import { PRAYERS, PRAYER_DESC, FAITH, FAITH_TEXT, BLESSINGS } from '../data/faith.js';
+// "Spells and prayers" and "Devotion and wayside candles"), and the reliquaries
+// and holy relics of item 4 (MODDING.md, "Reliquaries and holy relics").
+import { PRAYERS, PRAYER_DESC, FAITH, FAITH_TEXT, BLESSINGS, FAITH_ITEMS } from '../data/faith.js';
 import { PRAYER_ACTS } from '../faith.js';
 
 export default {
@@ -34,6 +35,17 @@ export default {
     api.on('enterTown', (g, info) => g.endBlessing(info));
     api.filter('devotionGain', (g, n) => n + g.blessBonus('devotionEach'));
     api.filter('playerDamage', (g, n, target, kind, source) => g.blessDark(n, target, kind, source));
+    // Item 4: reliquaries and holy relics. Walking into a sealed reliquary asks for a prayer.
+    api.filter('bump', (g, done, x, y) => done || g.reliquaryBump(x, y));
+    for (const d of FAITH_ITEMS) {
+      api.addItem({ ...d, label: (g, it) => g.holyLabel(it), ...(d.id === 'r_censer' ? { use: (g, it) => g.swingCenser(it) } : {}) });
+    }
+    api.filter('oilBurn', (g, v) => g.rosaryBurn(v));
+    api.filter('devotionGain', (g, n) => g.rosaryGain(n));
+    api.on('hit', (g, att, def, dmg) => g.fingerHit(att, def, dmg));
+    api.filter('playerDamage', (g, n, target, kind, source) => g.fingerWard(n, target, kind, source));
+    api.addLore?.({ id: 'reliquaries', name: 'Reliquaries', text: 'Before the Chapel drew back to its last candle, it hid what it could not carry in the walls of the city: saints’ things, sealed with wax and a prayer. The seals still answer to faith.',
+      hint: 'Walk into a sealed reliquary († in a wall niche, from depth 4) with 4 devotion.' });
     api.addLore?.({ id: 'votaries', name: 'Votaries', text: 'Sister Ama keeps a book of prayers that only open in the dark. Those sworn to the Chapel give light away all the way down, and are given something back.',
       hint: 'A votary prays (s) with devotion: light wayside candles and city lamps, and tend the lanterns of the fallen.' });
     api.addLore?.({ id: 'wayside', name: 'Wayside candles', text: 'Candle-ends in niches in the walls, left by the Chapel for whoever comes next. Nobody remembers who keeps leaving them.',

@@ -167,8 +167,9 @@ export const HELP_TABS = [
         <li><b>The Wickwright</b> casts with lantern oil. The dial is the power: Wick 1, Open 2, Blaze 3, harder and louder; the cost stays the same. Shuttered, there is no flame to speak through. Spells need the lantern in hand: not set down, swimming, in town or carrying the Dawnstone. Wits trim the oil.</li>
         <li>New spells come at levels 1-6, 8 and 10. Expect to go home for oil often.</li>
         <li><b>Devotion</b> (✝, up to 20, one descent) is earned by giving light away: light a wayside candle (¡: walk into it, 5 oil or a tinderstick), relight a city lamp, tend a fallen delver’s lantern, kneel at an altar, keep vigil in the Chapel (free each trip home). Never from killing or resting.</li>
-        <li><b>The Votary</b> prays with it. Prayers need no lantern, and cost 1 less in the dark or on <b>holy ground</b>: beside a lit candle, on an altar, in a relit lamp’s ring or a Hallowed Ring. New prayers come at levels 1-6, 8 and 10: turn the dark, small mercy, a blessed blade, rebuke, a hallowed ring, a still flame, the way down, a vigil against death, a lamp lit by prayer.</li>
+        <li><b>The Votary</b> prays with it. Prayers need no lantern, and cost 1 less in the dark or on <b>holy ground</b>: beside a lit candle, on an altar, in a relit lamp’s ring or a Hallowed Ring, or before a reliquary. New prayers come at levels 1-6, 8 and 10: turn the dark, small mercy, a blessed blade, rebuke, a hallowed ring, a still flame, the way down, a vigil against death, a lamp lit by prayer.</li>
         <li><b>Blessings:</b> Sister Ama blesses anyone for 30-60 gold, one at a time, until you next come home.</li>
+        <li><b>Reliquaries</b> (†, from depth 4): pray one open with 4 devotion for a holy relic. A holy relic works only while you hold enough devotion, and asks less of a votary.</li>
       </ul>`,
   },
   {

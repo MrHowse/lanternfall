@@ -52,7 +52,8 @@ export const MAX_DEPTH = 15;
 // 11: Magic and the Chapel (one bump for the branch): lv.motes and lv.sear (a
 //     Wickwright's lights), p.ward and p.status.warded, s.magic (src/magic.js);
 //     p.devotion, s.faith, lv.faithPlaced, lv.votives, lv.hallow, tiles 48-49
-//     (wayside candles), statuses hallowed, stillflame and vigil (src/faith.js).
+//     (wayside candles), statuses hallowed, stillflame and vigil (src/faith.js);
+//     lv.reliquary and tiles 50-51 (reliquaries), it.warm on a holy relic.
 export const SAVE_VERSION = 11;
 export const INV_MAX = 18;
 // How far a wand reaches unless its definition says otherwise, and the most
@@ -1937,6 +1938,7 @@ export class Game {
     if (c.kind === 'epitaph') { const ok = this.chooseEpitaph(i); this.afterMove(); return ok; } // Sister Ama's candle wall (src/candles.js)
     if (c.kind === 'rite') { const ok = this.chooseRite(i); this.afterMove(); return ok; }
     if (c.kind === 'blessing') { const ok = this.chooseBlessing(i); this.afterMove(); return ok; } // Sister Ama's blessings (src/faith.js)
+    if (c.kind === 'reliquary') { const ok = this.chooseReliquary(i); this.afterMove(); return ok; } // a reliquary prayed open (src/faith.js)
     if (c.kind === 'altar') {
       if (p.x !== c.x || p.y !== c.y || tileAt(this.level, c.x, c.y) !== T.ALTAR) { this.s.pendingChoice = null; return false; }
       const boon = this.reg.boon[c.options[i].id];

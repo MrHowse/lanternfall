@@ -66,6 +66,9 @@ export const T = {
   // Magic and the Chapel (src/faith.js): a wayside candle in a wall niche, unlit and lit.
   VOTIVE: 48,
   VOTIVE_LIT: 49,
+  // Magic and the Chapel, item 4 (src/faith.js): a reliquary in a wall niche, sealed and opened.
+  RELIQUARY: 50,
+  RELIQUARY_OPEN: 51,
 };
 
 export const TILE = {
@@ -121,6 +124,8 @@ export const TILE = {
   [T.NIGHT_WELL]: { name: 'night well', walk: false, see: true, glyph: '◍', colour: '#6a4aa8', bg: '#120c22', bold: true, desc: 'A well that goes down further than wells should. Something dark and slow is coming up it. Light holds it back; fire burns it away.' },
   [T.VOTIVE]: { name: 'wayside candle', walk: false, see: false, glyph: '¡', colour: '#9a8a6a', bg: '#2a241c', bold: true, desc: 'A candle-end in a niche in the wall, left by someone of the Chapel for whoever came next. Walk into it to light it (5 oil, or a tinderstick): it gives devotion, and the ground beside it is holy.' },
   [T.VOTIVE_LIT]: { name: 'lit wayside candle', walk: false, see: false, glyph: '¡', colour: '#fff1a8', bg: '#3a3020', bold: true, desc: 'A wayside candle burning in its niche. The ground beside it is holy: prayers said there cost less.' },
+  [T.RELIQUARY]: { name: 'sealed reliquary', walk: false, see: false, glyph: '†', colour: '#d8c890', bg: '#2a241c', bold: true, desc: 'A niche sealed with old wax and the Chapel’s candle-seal. Walk into it and pray it open with 4 devotion: the Chapel hid a holy relic here. The ground before it is holy.' },
+  [T.RELIQUARY_OPEN]: { name: 'open reliquary', walk: false, see: false, glyph: '†', colour: '#7a6a4a', bg: '#221e18', desc: 'A reliquary, its seal broken and its niche empty. The ground before it is still holy: prayers said there cost less.' },
   [T.CASK]: { name: 'great cask', walk: false, see: false, glyph: 'Θ', colour: '#9a6a3a', bg: '#2a1e14', bold: true, desc: 'A great cask, long since drunk or turned to vinegar. Either way, not for you.' },
 };
 
