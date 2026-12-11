@@ -14,6 +14,8 @@ import { SAVE_VERSION } from '../src/game.js';
 import * as L from '../src/data/lamps.js';
 import { veteranChronicle, v1VeteranText } from './chronicle-fixtures.mjs';
 import { makeRegistry } from './sim.mjs';
+import { HINTS } from '../src/data/hints.js';
+import { WHATS_NEW } from '../src/ui-whatsnew.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -198,6 +200,17 @@ test('register: registerLamp is usable on its own (mods)', () => {
   assert.deepEqual(registerLamp(c, 8, 'Kit'), [L.REGISTER_TEXT.firstOne(8)]);
   assert.equal(registerLamp(c, 8, 'Kit'), null, 'once a night');
   assert.equal(registerLamp(c, 99, 'Kit'), null);
+});
+
+test('register: taught by a hint once a lamp has caught, and in What\'s new', () => {
+  const h = HINTS.find((x) => x.id === 'lamp-register');
+  const g = new Game(reg).newRun('reg-hint', 'wanderer');
+  g.enterLevel(4, { arrive: 'down' });
+  assert.equal(h.when(g, { t: 'tick' }), false, 'no lamp lit yet');
+  g.lightLamp();
+  assert.equal(h.when(g, { t: 'tick' }), true);
+  assert.equal(h.key, ';');
+  assert.match(WHATS_NEW.find((b) => b.id === 'lamps').text, /register/);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -162,6 +162,7 @@ export const HELP_TABS = [
       <p>Every descent is a night, and the city keeps count. ${k(';')} opens the Chronicle.</p>
       <ul class="help-list">
         <li><b>The Chronicle</b> keeps your past descents, your records, and the names of the fallen.</li>
+        <li><b>The Relit City register:</b> on the Shaft, every city lamp anyone has ever relit, how many nights it burned and who lit it. Hover over a lamp. It is only a record: each descent’s lamps start dark.</li>
         <li><b>The flame remembers.</b> Your lantern is lit from the last delver who died, and carries up to three memories of how it went. They are warnings, not gifts.</li>
         <li><b>Gutterlights.</b> Where someone died, their lantern burns on for a few nights. Step on one to take its oil or their heirloom, or to tend it for whoever comes next.</li>
         <li><b>The Lore of Ruin.</b> Learn how the city works and it is written down for good: ${k('c')}, then the Lore of Ruin tab.</li>

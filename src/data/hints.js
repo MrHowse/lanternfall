@@ -190,6 +190,9 @@ export const HINTS = [
   { id: 'kindling', when: (g, e) => tick(e) && !!S(g).kindle && S(g).kindle.depth === S(g).depth, gap: 1,
     until: (g) => !S(g).kindle || S(g).kindle.depth !== S(g).depth,
     text: 'Your flame feeds the wick: brighter is sooner, shuttered holds, by hand it creeps. When it catches, whatever stands in its ring reels. Wait for company?', key: 'f' },
+  // Group 8: the Relit City register, once a lamp has caught and the moment has passed.
+  { id: 'lamp-register', when: (g, e) => tick(e) && Object.keys(S(g).lamps || {}).length > 0 && !S(g).kindle && !S(g).lampRide,
+    text: 'Emberwell’s lamplighters register every lamp ever relit. The Shaft (;) shows which have burned again, how often, and who lit them.', key: ';' },
   { id: 'landmark', when: (g, e) => tick(e) && (g.level?.landmarks || []).some((l) => l && facts(g).at(l.x, l.y)),
     text: 'A landmark. Every district has a few. Hover over it to learn what it was.' },
   { id: 'canal', when: (g, e) => tick(e) && seesTile(g, T.CANAL),
