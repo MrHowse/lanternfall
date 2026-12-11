@@ -31,7 +31,7 @@ const callings = reg.callings.map((c) => c.id);
 // What has to match after a save and load.
 function fingerprint(g) {
   const p = g.player;
-  return JSON.stringify([g.s.turn, g.s.depth, p.x, p.y, p.hp, Math.round(p.oil * 1000), p.dial, p.xp, p.gold, g.rng.s,
+  return JSON.stringify([g.s.turn, g.s.depth, p.x, p.y, p.hp, Math.round(p.oil * 1000), p.dial, p.xp, p.gold, g.rng.s, p.devotion ?? 0, g.level.hallow || null,
     g.s.monsters.filter((m) => m.hp > 0).map((m) => [m.id, m.type, m.x, m.y, m.hp]), g.s.items.length, g.s.over,
     // Oil, fire and smoke on the floor (src/surfaces.js): which and how long, cell by cell.
     g.level.surf ? g.level.surf.reduce((a, c, i) => (a * 31 + c * 7 + (g.level.surfT[i] || 0)) % 1000000007, 0) : 0,
@@ -243,6 +243,27 @@ const SETUPS = {
     assert.ok(g.cast('sear', ...spots[spots.length - 1]), 'a searing line');
     assert.ok(lv.motes?.length && lv.sear?.length && p.ward > 0);
   },
+  // 'faith' (Magic and the Chapel, item 2, src/faith.js): a Votary of level 8
+  // with devotion, a lit wayside candle, a Hallowed Ring, a vigil and a blessed
+  // blade, so p.devotion, s.faith, lv.votives, lv.hallow and the statuses are
+  // saved and loaded mid-way (SAVE_VERSION 11), and the bot prays on from there.
+  faith(g) {
+    const p = g.player, lv = g.level;
+    p.level = 8; p.devotion = 20;
+    if (!lv.votives) {
+      for (let y = 1; y < lv.h - 1 && !lv.votives; y++) for (let x = 1; x < lv.w - 1; x++) {
+        if (lv.tiles[idx(lv, x, y)] !== T.WALL || Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) > 8) continue;
+        if (![[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => lv.tiles[idx(lv, x + dx, y + dy)] === T.FLOOR)) continue;
+        lv.tiles[idx(lv, x, y)] = T.VOTIVE; lv.votives = [[x, y]]; break;
+      }
+    }
+    const [vx, vy] = lv.votives[0];
+    lv.tiles[idx(lv, vx, vy)] = T.VOTIVE_LIT;
+    assert.ok(g.cast('ring'), 'a ring');
+    assert.ok(g.cast('vigil'), 'a vigil');
+    assert.ok(g.cast('blade'), 'a blessed blade');
+    assert.ok(lv.hallow && p.status.vigil && p.status.hallowed && p.devotion > 0);
+  },
   // 'ice' digs a canal ring round the delver and freezes most of it (src/ice.js),
   // some to thaw within the replay and some to outlast it.
   ice(g) {
@@ -258,7 +279,7 @@ const SETUPS = {
     assert.ok(lv.ice, 'ice laid');
   },
 };
-const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease'], ['every-works-2', 'wanderer', 9, 'works'], ['every-roots', 'wanderer', 13, 'roots'], ['every-arts', 'wanderer', 9, 'arts'], ['every-ink', 'wanderer', 7, 'ink'], ['every-magic', 'wickwright', 6, 'magic']]; // every-magic: a wickwright's ward, mote and searing line (Magic and the Chapel) // every-ink: a night well leaking, ink pushed back, an inkling (group 6) // every-arts: a lance's lit line, marks, dazzle and the flash cooldown (group 6) // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn; every-works-2: a Wickworks vent line about to blast; every-roots: Rootward's roots catching fire (group 5)
+const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease'], ['every-works-2', 'wanderer', 9, 'works'], ['every-roots', 'wanderer', 13, 'roots'], ['every-arts', 'wanderer', 9, 'arts'], ['every-ink', 'wanderer', 7, 'ink'], ['every-magic', 'wickwright', 6, 'magic'], ['every-faith', 'votary', 6, 'faith']]; // every-faith: a votary's ring, vigil, blessed blade and a lit candle (Magic and the Chapel, item 2) // every-magic: a wickwright's ward, mote and searing line (Magic and the Chapel) // every-ink: a night well leaking, ink pushed back, an inkling (group 6) // every-arts: a lance's lit line, marks, dazzle and the flash cooldown (group 6) // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn; every-works-2: a Wickworks vent line about to blast; every-roots: Rootward's roots catching fire (group 5)
 const EVERY_STEPS = Number(process.env.SMOKE_EVERY_STEPS || 120);
 let everyChecks = 0;
 const firstDiff = (x, y, path = '') => {

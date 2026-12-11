@@ -5,7 +5,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { Game } from '../src/game.js';
-import { emptyChronicle, CHRONICLE_KEY, CHRONICLE_VERSION, readChronicleText, chronicleFromMeta, migrateChronicle, chronicleBackupKey, CHRONICLE_BACKUP_KEY } from '../src/chronicle.js';
+import { emptyChronicle, CHRONICLE_KEY, CHRONICLE_VERSION, readChronicleText, chronicleFromMeta, migrateChronicle, chronicleBackupKey, CHRONICLE_BACKUP_KEY, FAITH_TOTAL_KEYS } from '../src/chronicle.js';
+// Totals as a v3 Chronicle holds them: Magic and the Chapel's (votives, spells, prayers, devotion) start at 0.
+const withFaith = (t) => ({ ...Object.fromEntries(FAITH_TOTAL_KEYS.map((k) => [k, 0])), ...t });
 import { store, LASTING_KEYS, isLastingKey, SAVE_KEY, META_KEY, OLD_SAVE_KEY, BACKUP_KEY, PROBE_KEY } from '../src/store.js';
 import { installChronicleUi } from '../src/ui-chronicle.js';
 import { v1VeteranText } from './chronicle-fixtures.mjs';
@@ -78,7 +80,7 @@ await test('chronicle v2: the 1 -> 2 step carries meta.legends over; nothing els
   const { chron, from } = migrateChronicle(raw, { legacyMeta: { sound: true, legends: LEGENDS } });
   assert.equal(from, 1);
   assert.deepEqual(chron.legends, LEGENDS);
-  for (const k of Object.keys(raw)) if (k !== 'v') assert.deepEqual(chron[k], raw[k], k);
+  for (const k of Object.keys(raw)) if (k !== 'v') assert.deepEqual(chron[k], k === 'totals' ? withFaith(raw[k]) : raw[k], k); // v3 adds Magic and the Chapel's totals at 0
   // Without old legends: an empty record, not a missing one.
   assert.deepEqual(migrateChronicle(raw).chron.legends, { met: {}, slain: {}, relics: {} });
   // A v2 Chronicle is not migrated again: old settings never add twice.
@@ -451,7 +453,7 @@ await test('import: an older file walks the Chronicle chain; an older descent is
   assert.equal(r.data.save, null);
   assert.deepEqual(r.data.chronicle.legends, LEGENDS, 'legends in an old file\'s settings come across too');
   assert.deepEqual(r.data.settings, { zoom: 30 }, 'settings keep only settings');
-  for (const k of Object.keys(v1)) if (k !== 'v') assert.deepEqual(r.data.chronicle[k], v1[k], k);
+  for (const k of Object.keys(v1)) if (k !== 'v') assert.deepEqual(r.data.chronicle[k], k === 'totals' ? withFaith(v1[k]) : v1[k], k);
   const res = ui.importData(r.data);
   assert.ok(res.ok);
   assert.deepEqual(JSON.parse(mem.get(OLD_SAVE_KEY)), oldSave, 'set aside under lanternfall.save.old');

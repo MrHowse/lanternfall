@@ -176,8 +176,7 @@ export const faithMethods = {
       lv.tiles[idx(lv, x, y)] = T.VOTIVE;
       lv.votives.push([x, y]);
     }
-    if (!lv.votives.length) delete lv.votives;
-    else lv.version = (lv.version || 0) + 1;
+    if (!lv.votives.length) delete lv.votives; // (no lv.version bump: placed before anything has drawn the level)
   },
   // The 'bump' filter: walking into an unlit wayside candle lights it (a turn).
   votiveBump(x, y) {

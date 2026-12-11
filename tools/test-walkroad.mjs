@@ -123,7 +123,7 @@ test('a delver played by the bot and their road walked by another: the same stre
     };
   };
   let compared = 0, walked = 0;
-  for (const seed of ['wk-0', 'wk-3', 'wk-10']) {
+  for (const seed of ['wk-0', 'wk-3', 'wk-10', 'wk-4']) { // wk-4 since Magic and the Chapel: wayside candles changed how far these walkers got
     const A = {}, r = playRun(reg, seed, { onGame: watch(A) });
     assert.ok(!r.won && r.depth > 0, `${seed} died below (${r.depth})`);
     const { chron } = advanceChronicle(emptyChronicle(), r.summary, r.chronOut);
