@@ -814,6 +814,20 @@ A generator builds the map for a district. Register one with
 - `ctx.helpers(lv)`: the same helpers special rooms get (`get`, `set`, `lit`, ...).
 - `ctx.district`, `ctx.theme`: the district, and the theme rolled for this level (or `null`).
 
+**One seed, one city.** Every new level is made on a random stream of its own,
+seeded by the run's seed, the depth and the part (`game.onLevelStream(depth,
+part, fn)` in `src/game.js`): `'level'` for the generator, `populate` and the
+special rooms, `'arrive'` for the first arrival's `levelStart` handlers (the
+lamp, the landmark, the night wells, the caches). Inside it `game.rng` is that
+stream, and found gear rolls its affixes on a key counted inside it, not on
+`s.nextId`. So the same seed makes the same levels whatever was played above,
+whoever plays and whatever the Chronicle holds: the daily descent and *Walk
+their road* rely on it. Use the `rng` you are handed (or `game.rng` in a
+handler) and the rule holds for your mod too; `Math.random()` breaks it. What
+play does on arrival (a lucky coin doubling the gold, an item that fell from
+above) is play, and differs. Revisits and everything after the arrival roll on
+the run's own stream, as before.
+
 Your level must set `lv.start` (where you arrive; it becomes the stairs up) and
 `lv.rooms` (a list of `{ x, y, w, h, cx, cy }`, used for special rooms; the first
 one is the start room). A room with `keep: true` is never taken for a special
@@ -1695,6 +1709,9 @@ Other things to know:
   `{ name, taken, home, names, first, last }` (see "Carried lanterns" under
   "Flame memories"). Read it through `carriedTally(chron)` and
   `carriedEntry(chron, id)` from `src/carried.js`, which skip junk.
+- `flags.roads` is the list of roads walked past (*Walk their road*, under "Flame
+  memories"): `{ name, night, depth, by, on }`, oldest first, at most 30. Read it
+  through `roadsWalked(chron)` from `src/walkroad.js`, which skips junk.
 - The event `'chron'` fires whenever `chronEvent` is called.
 - Daily descents (seeds starting `daily-`) still count towards totals and
   records, but give no flame memories.
@@ -1740,7 +1757,9 @@ names on `flags.ama` as candles with no words kept, and the first lantern that
 burns down writes them in as the wall's first entries (`burnOut` in
 `src/chronicle.js`). The carried-lantern tally (`flags.carried`) is a third: a
 Chronicle without it has no tally yet, and lanterns taken before it existed are
-not guessed at.
+not guessed at. The roads walked (`flags.roads`) are a fourth: none yet. The
+death records in `line` gained `seed`, `x`, `y` and `levels` the same way: a
+record without them is simply not offered as a road.
 
 ### Where lasting data lives, and what an export carries
 
@@ -1908,6 +1927,44 @@ Bringing a carried lantern home is a standing contract on the Wick Ledger (see
 `GRUDGE_GOLD_DEPTH` 15 for each depth where the lantern was taken. No new effect:
 the lantern coming home already has its `gutter` sound. The bot never visits the
 board, so it ignores the contract; it fights a titled unique as before.
+
+### Walk their road
+
+A death record in the Line of the Flame keeps its descent's `seed`, the spot where
+the delver fell (`x`, `y`) and `levels`: how its levels were made (`WALK_LEVELS`
+in `src/data/walkroad.js`, now 1: each depth on its own stream, see "Level
+generators"). Records from before that rolled their levels on the run's own
+stream, which moved with every step played, so their streets cannot be made
+again and they are not offered. `walkable(rec)` says whether a record can be
+walked (a seed that is not a daily one, a depth from 1 to 15, a spot, `levels`
+>= `WALK_LEVELS`); `walkableRoads(chron)` lists the line's, newest first.
+
+`game.newRun(rec.seed, build, { chronicle, walk: rec })` walks their road (any
+character: the streets do not depend on who walks them). `chronStart` sets
+`s.walk = { seed, name, night, depth, x, y, place, by, at, told, seen, stood,
+passed }` (only on the record's own seed) and turns the memories off
+(`s.flame.off`, as `memories: false` does). On a road, as on the daily descent,
+no gutterlights are set down; the Warden remembers no calling; there is no rite
+of the chosen flame and no standing grudge contract (both need memories). That
+keeps the night as close to theirs as the city can make it. What still differs:
+the character, what play does, and the mods loaded (another set of mods, or
+another version of the game, can make other streets from the same seed).
+
+On their depth the mark (`game.walkMark()`: `{ x, y }`, the spot itself, or the
+nearest floor if a mod has changed the level) is drawn as `†` in a soot ring, on
+the minimap and with a tooltip. The first sight of it says so and pushes
+`{ t: 'walkmark', x, y }`; standing on it says so once. Arriving on any deeper
+depth (stairs, a fall, the line), or lifting the Dawnstone, passes it
+(`game.walkPass()`: once a descent, `{ t: 'walkpassed' }`, and the Chronicle
+event `{ t: 'walk', name, night, depth, seed }`). Its reducer marks the death in
+the line `walked: { by, night }` (not `avenged`, which means a carried lantern
+came home and changes the flame's memory), adds the road to `flags.roads` and
+tells the Night card. The summary gains `walk: { name, night, depth, passed }`,
+so Past descents shows whose road it was. Words: `WALK_TEXT`. Sounds: `walkmark`
+and `walkpassed`. Hint: `walk-road`. The UI starts a road from a button on each
+walkable death in the Line of the Flame (`ui.walkRoad(rec)`), and the title
+screen's *Walk their road* opens that page. The bot never walks a road on its
+own; `playRun(reg, seed, { walk: rec })` makes it, for the tests.
 
 ## Sounds
 

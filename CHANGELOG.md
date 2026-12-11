@@ -50,6 +50,26 @@ What changed, newest first, written for players. Each entry ends with a short
   id)` in `src/carried.js`; `CARRIED_TITLES` in `src/data/carried.js`; standing
   contracts through `game.standingBounties()` (kind `'grudge'`); the tooltip
   section `carried`.
+- **Walk their road.** Every death in the Line of the Flame now keeps its seed
+  and the spot where the delver fell. Press *Walk their road* beside a recent
+  death (or on the title screen, which takes you to the Line) to start a descent
+  on their seed, with any character you like: the same streets, the same things
+  waiting in them, and a chalk mark (†) where they fell. Go deeper than they did,
+  or lift the Dawnstone if they fell in the Warden's hall, and they count as
+  avenged: the Night card says so, the Line of the Flame shows who walked their
+  road, and the Chronicle keeps the roads walked for good. On another's road your
+  flame keeps no memories, no fallen lanterns burn, and the Warden remembers
+  nobody, so the night is as close to theirs as it can be. Deaths from before
+  this update cannot be walked.
+  **The same seed now always makes the same city.** Each depth is made on a
+  random stream of its own, so what you do above no longer changes the levels
+  below (before, every step you took reshaped the depths still to come). Today's
+  descent really is the same for everyone now. Old seeds make different levels
+  than they used to.
+  *For modders:* `game.onLevelStream(depth, part, fn)`; `s.walk`,
+  `game.walkMark()`, `walkable(rec)`, `walkableRoads(chron)`, `roadsWalked(chron)`
+  in `src/walkroad.js`; death records' `seed`, `x`, `y`, `levels`;
+  `chron.flags.roads`; the `walkmark` and `walkpassed` effects.
 
 ## After the variety sweep (December 2026)
 

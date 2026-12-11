@@ -268,6 +268,9 @@ export const HINTS = [
   // Group 8: Sister Ama's candle wall, once it has opened a rite (src/candles.js).
   { id: 'candle-wall', when: (g, e) => tick(e) && S(g).depth === 0 && !!g.candleRites?.().epitaph && !(S(g).flame?.off),
     text: `Sister Ama lights a candle in the Chapel (†) for each lantern burnt down. Hear who they were; at ${RITE_AT}, for gold, your flame may choose whose memory it carries.` },
+  // Group 8: walking a fallen delver's road (src/walkroad.js), as the descent starts.
+  { id: 'walk-road', when: (g, e) => tick(e) && !!S(g).walk && S(g).walk.passed == null,
+    text: 'These are their streets, made as on their night. Their mark (†) waits where they fell: go deeper than that to avenge them.' },
   // Group 8: carried lanterns, a standing grudge contract on the board (src/carried.js).
   { id: 'grudge-contract', when: (g, e) => tick(e) && !!S(g).shop && !!g.shopDef?.(S(g).shop)?.board && (g.standingBounties?.() || []).length > 0,
     text: 'A lantern from your line is still carried below. Its contract stands: no need to take it. Kill whoever carries it, then come back to be paid.' },

@@ -1658,13 +1658,15 @@ export function playRun(reg, seed, opts = {}) {
   const maxTurns = opts.maxTurns ?? 60000;
   const stuckTurns = opts.stuckTurns ?? 2000;
   const g = new Game(reg);
+  opts.onGame?.(g); // tests: watch the game as it is played (tools/test-walkroad.mjs)
   const census = opts.census ? attachCensus(g) : null; // variety sweep item 7: --census (tools/census.mjs)
   // w3-landmarks: the default bot never shoves, tips, pulls or sits; --landmarks lets it (Bot.useLandmarks).
   g.ignoreLandmarks = !opts.landmarks;
   // group 6: --no-ink switches the Inkdark off for the run (no night wells; src/inkdark.js inkOn).
   g.noInk = !!opts.noInk;
   const unlockTotals = opts.unlocks ? withLoreTotal(opts.chronicle?.totals, opts.chronicle, reg) : null; // --unlocks
-  g.newRun(seed, opts.build ?? botBuild(reg, seed, { ...opts, unlockTotals }), { chronicle: opts.chronicle }); // w1-chronicle: --campaign carries one
+  // group 8: opts.walk (a death record) walks a fallen delver's road on its seed (src/walkroad.js); the CLI never does.
+  g.newRun(seed, opts.build ?? botBuild(reg, seed, { ...opts, unlockTotals }), { chronicle: opts.chronicle, ...(opts.walk ? { walk: opts.walk } : {}) }); // w1-chronicle: --campaign carries one
   const bot = new Bot(g, opts);
   // r0-lamp: count lamps whose first light caught something, and what it caught.
   const emit = g.emit;
@@ -1704,7 +1706,7 @@ export function playRun(reg, seed, opts = {}) {
   }
   const sum = g.summary();
   return {
-    seed, won: g.s.won, over: g.s.over, depth: g.s.depth, level: g.player.level, turn: g.s.turn,
+    seed, won: g.s.won, over: g.s.over, walk: g.s.walk ? { ...g.s.walk } : null, depth: g.s.depth, level: g.player.level, turn: g.s.turn,
     ancestry: g.s.ancestry, calling: g.s.kit,
     deathBy: g.s.deathBy, stuck: stuck && { ...stuck, depth: g.s.depth, x: g.player.x, y: g.player.y }, error,
     oilOut: oilOutEver, oilOutTurns: bot.notes.oilOutTurns, notes: bot.notes, depthTurns, score: sum.score, kills: sum.kills,
