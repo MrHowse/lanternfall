@@ -8,6 +8,7 @@
 import { SPELL_DESC } from './data/magic.js';
 import { DIAL } from './lantern.js';
 import { FAITH, FAITH_TEXT } from './data/faith.js';
+import { Renderer } from './render.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -151,5 +152,28 @@ export function installRitesUi(UI) {
     return `<div class="rite-block">${F > 0 ? `Spells at ${esc(name)}: power ${F}` : 'Spells: open the shutter to cast'} · <kbd>s</kbd></div>`;
   } });
 }
+
+// The map: a Hallowed Ring (src/faith.js) shows as a faint gold ring on the
+// tiles it covers while it lasts.
+function installRitesRender(R) {
+  const P = R.prototype;
+  if (P._ritesSigns) return;
+  P._ritesSigns = true;
+  const orig = P.drawSigns;
+  P.drawSigns = function drawSigns(g, lv, X, Y, cs) {
+    const r = orig ? orig.call(this, g, lv, X, Y, cs) : undefined;
+    try {
+      const h = lv?.hallow;
+      if (h && h.until > g.s.turn) {
+        const ctx = this.ctx, life = Math.max(0.3, Math.min(1, (h.until - g.s.turn) / 15));
+        ctx.strokeStyle = `rgba(255,241,168,${0.45 * life})`;
+        ctx.lineWidth = Math.max(1, cs * 0.06);
+        ctx.beginPath(); ctx.arc(X(h.x) + cs / 2, Y(h.y) + cs / 2, (h.r + 0.5) * cs, 0, 7); ctx.stroke();
+      }
+    } catch { /* never break the frame */ }
+    return r;
+  };
+}
+if (typeof document !== 'undefined') installRitesRender(Renderer);
 
 const $sheet = () => document.getElementById('sheet');

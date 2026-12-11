@@ -399,8 +399,10 @@ verdant lens, no Lance, Flash only at shy or shadow packs) and `--no-ranged`
 (it never keeps a launcher and drops every arrow); `--no-rite` (group 8) never
 pays for Sister Ama's rite of the chosen flame, which needs a Chronicle with five
 candles on her wall and a line of the flame, so measure it with
-`--campaign`; `--no-cast` (Magic and the Chapel) never casts a spell, so a
-wickwright's A/B shows what its spells are worth; `--calling a,b,c` spreads the
+`--campaign`; `--no-cast` (Magic and the Chapel) never casts a spell or says
+a prayer, so a wickwright's or votary's A/B shows what its spells or prayers
+are worth; `--no-chapel` takes the wayside candles and all devotion out of the
+world (a votary then cannot pray at all); `--calling a,b,c` spreads the
 runs over just those callings, as `--calling all` does over every one
 (`--calling wanderer,lamplighter,sellsword,alchemist,shade,veteran,sapper` replays
 the seven callings from before the Wickwright, seed for seed); `--bot-lens <id>` makes

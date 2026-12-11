@@ -21,6 +21,27 @@ What changed, newest first, written for players. Each entry ends with a short
   calling field `school`, the `'spellCost'` filter, the `'cast'` and `'levelUp'`
   events, `level.motes` and `level.sear`; sim flags `--no-cast` and
   `--calling a,b,c`.
+- **The Votary, devotion and prayers in the dark.** Anyone can now earn
+  **devotion** (✝, up to 20, for one descent) by giving light away: lighting a
+  wayside candle (¡, a candle-end in a wall niche, one or two a level; walk into
+  it, 5 oil or a tinderstick), relighting a city lamp, tending a fallen
+  delver's lantern, kneeling at a dawn altar, or keeping vigil in Sister Ama's
+  Chapel (free, once each trip home). Never from killing or resting. A new
+  calling, the **Votary**, unlocked by lighting 6 wayside candles across your
+  descents, spends it on prayers (`s`): Turn the Dark, Small Mercy, Bless the
+  Blade, Rebuke, Hallowed Ring, Still Flame, Candle's Way, Vigil and Hallow the
+  Lamp, learnt at levels 1, 1, 2, 3, 4, 5, 6, 8 and 10. Prayers need no lantern
+  and cost 1 less in the dark or on holy ground (beside a lit candle, on an
+  altar, in a relit lamp's ring or a Hallowed Ring). Votaries start with a
+  mace, a flask, three tindersticks and 6 devotion; a Warden that remembers a
+  votary swallows the first prayer said in its sight each phase. The Chronicle
+  now counts candles lit, spells cast, prayers said and devotion earned.
+  *For modders:* prayers are spells with `school: 'candle'` and
+  `pays: 'devotion'` (`api.addSpell`); `game.addDevotion(n, why)`,
+  `game.onHolyGround(x, y)`, the `'prayerCost'` and `'devotionGain'` filters,
+  the `'pray'`, `'devotion'`, `'votive'` and `'gutterTend'` events, the calling
+  fields `devotion` and `trait.devout`, tiles 48-49, `level.votives` and
+  `level.hallow`; Chronicle version 3; sim flag `--no-chapel`.
 
 ## Long game I: every night leaves a mark (December 2026)
 

@@ -45,6 +45,7 @@ You can change the game in two ways:
 - [Lightview](#lightview)
 - [Lantern arts: Flash and Lance](#lantern-arts-flash-and-lance)
 - [Spells and prayers](#spells-and-prayers)
+  - [Devotion, wayside candles and prayers](#devotion-wayside-candles-and-prayers)
 - [Lenses](#lenses)
 - [Trade-offs and curses](#trade-offs-and-curses)
 - [Umbral architecture](#umbral-architecture)
@@ -193,10 +194,13 @@ A mod can read its own trait fields with `game.trait('myField')` in an event hoo
 `unlock`, `setup(game, give)` (gear and perks), a suggested spread `attr` (used by the
 Recommended button and the sim bot; must cost no more than 8 points) and `lean` (a few
 words about it). A calling may also have a `trait` with the same fields as an ancestry's.
-A calling with a **`school`** (`'wick'`: spells paid in lantern oil) learns that
-school's workings as it levels (see [Spells and prayers](#spells-and-prayers));
-the engine reads the school, never the calling's id. The Wickwright also sets
-`maxOil` (1800) in its `setup`.
+A calling with a **`school`** (`'wick'`: spells paid in lantern oil; `'candle'`:
+prayers paid in devotion) learns that school's workings as it levels (see
+[Spells and prayers](#spells-and-prayers)); the engine reads the school, never
+the calling's id. The Wickwright also sets `maxOil` (1800) in its `setup`. A
+calling's **`devotion`** is the devotion it starts each descent with (the
+Votary's 6), and the trait field **`devout`** is added to every devotion it
+earns (the Votary's 1).
 
 ## Monster fields
 
@@ -1309,8 +1313,9 @@ is `src/magic.js` (a `Game` mixin, no DOM), the numbers and words
 `src/data/magic.js`, the wiring `src/packs/magic.js`, the Rites sheet and keys
 `src/ui-rites.js` (`s` lists your workings, a number casts one, `S` casts the
 last again). The Wickwright (`school: 'wick'`) casts **spells paid in lantern
-oil**; prayers (`school: 'candle'`, paid in devotion) come later and use the
-same registry.
+oil**; the Votary (`school: 'candle'`, item 2) says **prayers paid in
+devotion**, from the same registry: see [Devotion, wayside candles and
+prayers](#devotion-wayside-candles-and-prayers) for what is different.
 
 **Adding a spell.** One registry holds both, `reg.spells`, upserted like
 `addBoon` (an existing id is merged):
@@ -1406,6 +1411,95 @@ of the dark) with over 500 oil, Ember-strew under two or more 3-6 tiles off,
 Ember Dart at the most dangerous thing in reach with over 400 oil. It ignores
 Moth-lure. `--no-cast` never casts (an A/B with the default bot), and
 `--calling a,b,c` spreads runs over just those callings.
+
+### Devotion, wayside candles and prayers
+
+*Magic and the Chapel, item 2.* The engine is `src/faith.js` (a `Game` mixin),
+the numbers and words `src/data/faith.js` (`FAITH`, `VOTIVE`, `PRAYERS`,
+`PRAYER_DESC`, `FAITH_TEXT`, all on `--tune`), the wiring `src/packs/faith.js`.
+
+**Devotion** is `player.devotion`, 0 to `FAITH.max` (20), for one descent.
+`game.addDevotion(n, why)` adds `n` plus the calling's `trait.devout`, through
+the `'devotionGain'` filter (`(game, n, why) => n`), capped; it logs a line,
+pushes fx `devotion`, adds to `s.faith.earned` and emits `'devotion'` (`n, why`).
+The faith pack calls it for: a wayside candle lit (`FAITH.votive`, 2), the
+`'lampLit'` event (`FAITH.lamp`, 3), the new `'gutterTend'` event, emitted by
+`chooseGutter` when you tend a fallen delver's lantern (`FAITH.gutter`, 3), the
+`'boon'` event (a dawn altar's gift, `FAITH.altar`, 2), and the Chapel's free
+`vigil` service (`FAITH.vigil`, 1, once a trip home: `game.keepVigil()`; a
+calling of school `'candle'` leaves with at least `FAITH.vigilFloor`, 6). No
+devotion from kills or rest. `game.noChapel` (sim `--no-chapel`) turns all of it
+off, and places no candles.
+
+**Holy ground** (`game.onHolyGround(x, y)`): beside a lit wayside candle (any
+of the 8 tiles round it), on an altar (`T.ALTAR`, `T.ALTAR_USED`), inside a
+relit lamp's ring (`lampSheltered`), or inside a Hallowed Ring (`game.inHallow`).
+
+**Prayers** are workings with `school: 'candle'` and `pays: 'devotion'`, added
+with `api.addSpell` like spells; `cost` is in devotion. What differs:
+`game.spellCost(def)` is `game.prayerCost(def)`: `cost - FAITH.darkDiscount`
+(1) when your lantern is not lighting you (`!stats().lit`: shuttered, dry, set
+down) or you stand on holy ground (one discount at most), never below
+`FAITH.minCost` (1), then the `'prayerCost'` filter (`(game, n, def) => n`).
+`game.prayerBlock(def)` refuses in town and when devotion is short; prayers
+need no lantern (they work swimming, set down and dry). Every prayer takes a
+turn, makes a noise of `FAITH.noise` (3), pushes fx `pray` and emits `'pray'`
+(`def, x, y, swallowed`) instead of `'cast'`. Power F is 0 for a prayer. The
+learn line is "Ama's book opens at a new prayer: X."
+
+**Wayside candles** are tiles 48 `T.VOTIVE` and 49 `T.VOTIVE_LIT`: wall niches
+(a wall with exactly one floor tile beside it orthogonally), not by a special
+room or a landmark, at least `VOTIVE.fromStairs` (5) from both stairs,
+`VOTIVE.fromUmbral` (3) from umbral ground or a chasm and `VOTIVE.apart` (8)
+from each other, `VOTIVE.perLevel` [1, 2] a level on depths 1-14. They are
+placed on `levelStart` for a first arrival on their own seed stream
+(`${seed}:votive:${depth}`), never `game.rng`, so every other die on the level
+is unchanged; `level.faithPlaced` stops a second placement and `level.votives`
+lists where they are. Walking into one (the `'bump'` filter) lights it for
+`VOTIVE.oil` (5) oil from a lantern in hand, or one tinderstick; it takes a
+turn, pushes fx `votive`, emits `'votive'` (`x, y`), counts `s.faith.votives`
+and gives devotion. A lit one is a light of kind `'votive'`, radius 1.
+
+**State.** `player.devotion`; `s.faith = { earned, votives, prayers, vigilTrip }`;
+per level `level.faithPlaced`, `level.votives` `[[x, y]]` and `level.hallow`
+`{ x, y, r, until }` (plain JSON, saved with the level, `SAVE_VERSION` 11);
+player statuses `hallowed`, `stillflame` and `vigil`. `game.faithTally()` gives
+the run's `{ votives, spells, prayers, devotion }`, which `summary().tally` adds
+to the Chronicle's lifetime totals (version 3). The Votary unlocks on
+`totals.votives` 6.
+
+**The nine prayers** (numbers in `PRAYERS`: `--tune PRAYERS.mercy.cost=3`):
+
+| Lv | Prayer | Devotion | Aim | What it does |
+|---|---|---|---|---|
+| 1 | Turn the Dark | 2 | self | every thing of the dark (`darkThing`) within 6 on a clear line drops its tell and is afraid 8 turns (a unique 2; a boss is dazzled 1; `noDazzle` shrugs) |
+| 1 | Small Mercy | 2 | self | heal 5 + your level, cure poison; refused when whole and well |
+| 2 | Bless the Blade | 3 | self | status `hallowed` 25 turns: each melee blow that lands adds 2 light damage, 4 to a thing of the dark (the `'hit'` event) |
+| 3 | Rebuke | 2 | bolt, 7 | 2d6 + level light at the first thing hit; double, and afraid 4, for a thing of the dark that is not a boss (uniques are not frightened) |
+| 4 | Hallowed Ring | 4 | self | `level.hallow`, radius 3, 40 turns, one a level: a thing of the dark outside cannot step in (`canStep`), ink cannot spread in, no wanderer turns up while you stand in it, you heal twice as fast (`hallowRegen`), holy ground |
+| 5 | Still Flame | 2 | self | status `stillflame` 50 turns: the `'oilBurn'` filter makes Wick and Open burn nothing (it now gets the setting as a third argument) |
+| 6 | Candle's Way | 2 | self | the flame leans `tiles` (40) steps to the stairs down (`leanCells`, drawn as the flame memory's trail, 60 turns); the stairs, the lamp and the wayside candles become seen |
+| 8 | Vigil | 6 | self | status `vigil` 80 turns: a killing blow leaves you on 30% health and ends it (`vigilRescue`, checked after the ferryman's token) |
+| 10 | Hallow the Lamp | 4 | self | a dead city lamp beside you catches at once (`lightLamp` and `firstLight`), no lamp oil |
+
+**The Warden remembers a votary** (`WARDEN_ADAPT.votary`): `m.memory.shrugPrayer`;
+the first prayer said with the Warden in sight in each of its phases is spent,
+takes its turn and does nothing (`game.prayerSwallowed`, fx `prayShrug`).
+
+**The bot** (`Bot.prayDefend`, `prayAttack`, `prayCalm`, `lightVotive`) never
+shutters to pray. Before the emergency potions: Vigil on the boss level or
+under half health in a fight worth more than 250 danger; Small Mercy under half
+health (or poisoned under 70%); Turn the Dark at a hunting thing of the dark
+within 6, when hurt or there are two. After the flash: Bless the Blade before a
+fight worth more than 150 danger comes within 2, Rebuke at the most dangerous
+thing in reach if it is of the dark or worth more than 40, keeping 2 devotion
+back. With nothing hunting it: Hallow the Lamp beside a dead lamp with 8
+devotion, Candle's Way once a level from depth 3 with 8 and the stairs unseen,
+a Hallowed Ring under 60% health with 8, Still Flame under 300 oil with 4.
+Every bot lights a seen wayside candle within `VOTIVE_STEPS` (12) steps when
+nothing hunts it, health is over half and it has over 150 oil or a tinderstick,
+and keeps vigil every trip home. `--no-chapel` takes candles and devotion out
+of the world.
 
 ## Lenses
 
@@ -1849,11 +1943,13 @@ Other things to know:
 ### Versions and migrations
 
 The Chronicle carries its own schema version in `v` (`CHRONICLE_VERSION` in
-`src/chronicle.js`, now 2). The storage key keeps its `.v1` for good; only `v`
+`src/chronicle.js`, now 3). The storage key keeps its `.v1` for good; only `v`
 inside changes. Every way a Chronicle comes in (storage, an imported file, the
 sim's `--chronicle file.json`) goes through `migrateChronicle(c, ctx)`, which runs
 the steps in `CHRONICLE_MIGRATIONS` one version at a time: `CHRONICLE_MIGRATIONS[1]`
-turns a version 1 Chronicle into version 2, and so on. Version 2 added `legends`,
+turns a version 1 Chronicle into version 2, and so on. Version 3 (Magic and the
+Chapel) added the totals `votives`, `spells`, `prayers` and `devotion`: step 2
+sets each to 0 when missing (a finite count already there is kept). Version 2 added `legends`,
 which older games kept in the settings (`meta.legends`): step 1 carries them over
 (from `ctx.legacyMeta`), and the settings' copy is dropped only once the upgraded
 Chronicle is stored. A Chronicle from a newer game keeps its version and every key
