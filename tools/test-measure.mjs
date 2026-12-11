@@ -161,7 +161,7 @@ test('A/B: same seeds are paired, and the line says which side won the seeds the
   const unpaired = abCompare(A, runsOf([0], 100, 'other'));
   assert.equal(unpaired.paired, 0);
   assert.match(abLine(unpaired, 'a', 'b', 'x'), /no shared seeds/);
-  assert.deepEqual(BEHAVIOUR_FLAGS, ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel']);
+  assert.deepEqual(BEHAVIOUR_FLAGS, ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless']);
 });
 test('long-game budget line: the verdict comes from an interval for the gap, not a test against zero', () => {
   const seq = (from, to) => Array.from({ length: to - from }, (_, i) => from + i);

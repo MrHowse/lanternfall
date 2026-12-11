@@ -294,6 +294,7 @@ test('the bot: reads absolution or pays Sister Ama, and never gets stuck swappin
   g.toggleEquip(ring.id);
   enterShop(g, 'chapel');
   p.gold = 500;
+  bot.noBless = true; // Magic and the Chapel, item 3: it would also buy a blessing (tools/test-blessings.mjs)
   bot.trade('chapel');
   assert.equal(ring.cursed, undefined);
   assert.equal(p.gold, 500 - CURSE.serviceCost);
