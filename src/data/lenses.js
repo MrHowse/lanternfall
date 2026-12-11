@@ -1,4 +1,4 @@
-// Lenses: a fourth equipment slot. A lens fits over your lantern glass, one at
+// Lenses: the sixth equipment slot (EQUIP_SLOTS below). A lens fits over your lantern glass, one at
 // a time, and changes what your light does. Pellam Rook's Glimmerglass
 // Apothecary in Emberwell always has each one on the shelf (`shop: 'alchemist'`);
 // they are never found below (freq 0). Registered by src/packs/lenses.js; the

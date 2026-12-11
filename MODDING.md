@@ -1246,7 +1246,7 @@ with the default bot for an A/B line.
 
 ## Lenses
 
-A fourth equipment slot: a lens fits over your lantern glass, one at a time,
+The sixth equipment slot (`EQUIP_SLOTS`: weapon, armour, two rings, charm, lens): a lens fits over your lantern glass, one at a time,
 and changes what your light does. The data is `src/data/lenses.js`, the
 wiring `src/packs/lenses.js` (it only adds the items). Pellam Rook's
 Glimmerglass Apothecary always has each lens on its shelf (`shop: 'alchemist'`,
@@ -1364,8 +1364,12 @@ belong in its `desc`. For a downside a hook does itself, give the item
 `drawback: 'words'` and it is listed the same way:
 
 ```js
-api.addItem({ id: 'ring_ember', kind: 'ring', name: 'ember band', glyph: '=', colour: '#ff8a3d', value: 260,
-  dmgBonus: 3, oilSave: -0.2, depth: [5, 15], freq: 2,
+// Give a mod's item its own id: api.addItem merges into an item that already
+// has the id (ring_ember is the game's ember ring), it does not add a second one.
+// The drawback is listed as 'Downside: no bonus while you swim.'; the mod's own
+// hook that does it (on 'turn' or 'hit') is not shown here.
+api.addItem({ id: 'ring_coalband', kind: 'ring', name: 'coal band', glyph: '=', colour: '#ff8a3d', value: 260,
+  dmgBonus: 3, oilSave: -0.2, drawback: 'no bonus while you swim', depth: [5, 15], freq: 2,
   desc: 'A band of banked coal. +3 damage on every hit; your lantern feeds it, a fifth more oil.' });
 ```
 
@@ -2804,7 +2808,7 @@ first worn item whose definition has it, or null):
 
 | Flag | Item | What it does |
 |---|---|---|
-| `deathWard` | ferryman's token | When a blow leaves you at 0 health, `damage()` calls `game.ferryRescue()`: you are left on `CHARMS.ferryHeal` (a third) of your health, burning and poison are washed off, and the token is gone (out of the pack and the slot). Fx `ferry`, callout TURNED BACK, Lore `ferried`. Works on the Dawn Road too. |
+| `deathWard` | ferryman's token | When any damage (a blow, flames, poison, a trap, your own fire) leaves you at 0 health, `damage()` calls `game.ferryRescue()`: you are left on `CHARMS.ferryHeal` (a third) of your health, burning and poison are washed off, and the token is gone (out of the pack and the slot). Fx `ferry`, callout TURNED BACK, Lore `ferried`. Works on the Dawn Road too. |
 | `smokeWard` | soot-cat talisman | A blow from a monster that leaves you standing under `CHARMS.sootAt` of your health: smoke on the 3 by 3 round you for `CHARMS.sootTurns`, then `CHARMS.sootRest` turns before it can again (`game.charmHurt`, called by `damage()`). |
 | `lastLight` | last-light amulet | Your lantern in hand is dry below ground: it pours in `CHARMS.lastOil` oil, then `CHARMS.lastRest` turns to fill again (`game.charmTurn`, on 'turn'). Fx `relight`, Lore `relit`. |
 | `lampKeeper` | lamplighter's amulet | Every city lamp you light gives `CHARMS.lampOil` oil ('lampLit', `game.charmLamp`); inside a lit lamp's ring you heal `CHARMS.lampRegen` times as fast (`game.lampRegen`, in `stats()`). |

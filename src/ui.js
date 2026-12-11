@@ -696,13 +696,19 @@ export class UI {
         <span class="r">${esc(d.state)}</span></button>`;
     }).join('') + (vm.length > 8 ? `<div class="empty">and ${vm.length - 8} more</div>` : '') : '<div class="empty">Nothing you can see.</div>';
 
-    const gear = EQUIP_SLOTS.map((slot) => {
+    // Worn pieces one row each; the empty slots share one dim row, so the six
+    // slots do not push the pack below the fold. A cursed piece says so in the
+    // right-hand column, where a long name cannot cut it off.
+    const free = [];
+    const gear = [];
+    for (const slot of EQUIP_SLOTS) {
       const it = g.equipped(slot);
-      if (!it) return `<div class="row"><span class="g" style="color:#555">-</span><span class="nm" style="color:var(--dim)">no ${SLOT_NAMES[slot] || slot}</span><span></span></div>`;
+      if (!it) { free.push(SLOT_NAMES[slot] || slot); continue; }
       const d = g.idef(it);
-      const info = d.kind === 'weapon' ? diceRange(d.dmg).join('-') : d.kind === 'armour' ? `armour ${d.ac + (it.ench || 0)}` : d.kind === 'lens' ? 'on the glass' : d.kind === 'ring' ? 'ring' : d.kind === 'charm' ? 'charm' : '';
-      return `<button class="row" data-item="${it.id}"><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${info}</span></button>`;
-    });
+      const info = it.cursed && !it.veiled ? '<b style="color:#b07aff">cursed</b>' : d.kind === 'weapon' ? diceRange(d.dmg).join('-') : d.kind === 'armour' ? `armour ${d.ac + (it.ench || 0)}` : d.kind === 'lens' ? 'on the glass' : d.kind === 'ring' ? 'ring' : d.kind === 'charm' ? 'charm' : '';
+      gear.push(`<button class="row" data-item="${it.id}"><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${info}</span></button>`);
+    }
+    if (free.length) gear.push(`<div class="row" title="Empty slots"><span class="g" style="color:#555">-</span><span class="nm" style="color:var(--dim)">free: ${esc(free.join(', '))}</span><span></span></div>`);
     $('gear').innerHTML = gear.join('');
     const pack = p.inv.filter((it) => !g.isEquipped(it));
     $('pack-count').textContent = `${p.inv.length} / ${INV_MAX}`;
@@ -1197,6 +1203,9 @@ export class UI {
     const g = this.game, slots = slotsFor(g.idef(it).kind);
     if (slots.length < 2 || g.isEquipped(it) || slots.some((k) => !g.player.equip[k])) return false;
     const worn = slots.map((k) => g.equipped(k));
+    // A cursed ring cannot come off, so it is no choice: with one, the new ring
+    // goes on the other hand; with two, toggleEquip says why it cannot.
+    if (worn.some((w) => g.isStuck?.(w))) return false;
     const pick = (i) => { this.closeModal(); g.toggleEquip(it.id, slots[i]); this.after(); };
     this.openModal(`
       <h2>Which ring comes off?</h2>

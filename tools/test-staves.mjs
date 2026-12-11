@@ -92,8 +92,14 @@ test('zapping spends a charge; drained, it refuses with no turn spent; carried, 
   assert.equal(g.s.turn, t1, 'no turn spent on a drained staff');
   assert.ok(logHas(g, /drained\. It gathers its next charge in \d+ turns/));
   g.fx.length = 0;
-  for (let k = 0; k < 45 && st.charges === 0; k++) g.wait();
-  assert.equal(st.charges, 1, 'a charge back after 45 turns');
+  // Count the gathering turns exactly: the zap's own turn may already have
+  // gathered one, so the charge must come back on gather 45, not 46.
+  const g0 = st.gather || 0;
+  let waits = 0;
+  while (st.charges === 0 && waits < 100) { g.wait(); waits++; }
+  assert.equal(st.charges, 1, 'a charge back');
+  assert.equal(g.staffEvery(st), 45);
+  assert.equal(g0 + waits, 45, 'exactly 45 gathering turns, not one more');
   assert.ok(logHas(g, /Your tidestaff gathers a charge \(1\/3\)/));
   assert.ok(g.fx.some((e) => e.t === 'staff'), 'and it is heard');
   for (let k = 0; k < 200; k++) g.wait();

@@ -79,14 +79,15 @@ export const charmMethods = {
       if (d.smokeWard) this.msg(CHARMS_TEXT.sootReady, 'dim');
       else if (d.lastLight) this.msg(CHARMS_TEXT.lastReady, 'dim');
     }
-    if (p.oil > 0 || p.noLantern || p.lantern || s.depth <= 0) return;
+    // A lantern you shuttered is filled but stays shut (you open it when you
+    // choose). On the Dawn Road the stone's light never goes out.
+    if (p.oil > 0 || p.noLantern || p.lantern || s.depth <= 0 || this.onDawnRoad?.()) return;
     const it = this.wornWith('lastLight');
     if (!it || !this.charmReady(it)) return;
     it.ready = s.turn + CHARMS.lastRest;
     it.waiting = true;
     p.oil = Math.min(p.maxOil, CHARMS.lastOil);
-    p.lanternOn = true;
-    this.msg(CHARMS_TEXT.relight, 'good');
+    this.msg(p.lanternOn ? CHARMS_TEXT.relight : CHARMS_TEXT.relightShut, 'good');
     this.fx.push({ t: 'relight', x: p.x, y: p.y });
     this.interrupt = 'oil';
     this.lightDirty?.();

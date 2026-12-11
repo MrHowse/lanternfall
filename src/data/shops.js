@@ -123,7 +123,7 @@ export const SHOPS = [
     enter: 'You step into the Salvage Exchange.',
     greet: 'Mags Ferrow clears a space on a counter heaped with other people\'s luck. "Whatever you dragged up, I\'ll take it. Whatever I\'ve got, you can have."',
     sells: () => true, buysAll: true, buyRate: 0.3, markup: 1.1,
-    pool: (d) => d.kind !== 'gold' && !d.relic, stock: 4,
+    pool: (d) => d.kind !== 'gold' && !d.relic && !d.clings, stock: 4, // never a ring that clings (it would come uncursed)
     services: [],
   },
   {

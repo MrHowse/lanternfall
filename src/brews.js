@@ -47,7 +47,7 @@ export const brewMethods = {
     if (!p.noLantern) p.oil = Math.max(0, p.oil - BREWS.quench.oil);
     this.fx.push({ t: 'quench', x: p.x, y: p.y });
     this.msg(before > p.oil ? BREW_TEXT.quenchDrunk : BREW_TEXT.quenchDry, before > p.oil ? 'bad' : 'info');
-    if (before > 0 && p.oil <= 0) { this.msg('Your lantern gutters out. Darkness closes in.', 'bad'); this.interrupt = 'oil'; }
+    if (before > 0 && p.oil <= 0 && !this.onDawnRoad?.()) { this.msg('Your lantern gutters out. Darkness closes in.', 'bad'); this.interrupt = 'oil'; }
     this.lightDirty?.();
   },
   // Quenching, thrown: fire on the 3x3 goes out (the floor and whoever burns),
@@ -192,6 +192,12 @@ export const brewMethods = {
     this.msg(BREW_TEXT.eye(ms.length), 'magic');
     return ms.length;
   },
+  // On the Dawn Road the stone cannot be shuttered, so a spell that moves you
+  // lands only on ordinary ground (umbralSolid), as teleportPlayerOnRoad does
+  // (src/dawnroad.js): a lit umbral room or ledge would hold you for good.
+  roadLanding(x, y) {
+    return !this.onDawnRoad?.() || !this.umbralSolid || this.umbralSolid(x, y);
+  },
   // Slipping: a free spot min..max tiles off, with nothing awake beside it.
   brewSlip() {
     const p = this.player, { min, max } = BREWS.slip;
@@ -201,6 +207,7 @@ export const brewMethods = {
       if (d < min || d > max || !this.walkableAt(x, y) || this.monsterAt(x, y)) return false;
       const t = tileAt(this.level, x, y);
       if (t === T.DOOR || t === T.CHASM || this.wetAt?.(x, y) || this.surfaceAt?.(x, y) === 'fire') return false;
+      if (!this.roadLanding(x, y)) return false;
       return !hostile.some((m) => cheb(m.x, m.y, x, y) <= 1);
     };
     const at = randomFloor(this.level, this.rng, ok);
@@ -277,7 +284,7 @@ export const brewMethods = {
     p.oil -= n;
     this.fx.push({ t: 'drain', x: p.x, y: p.y });
     this.msg(BREW_TEXT.thirst(n), n ? 'bad' : 'magic');
-    if (n && p.oil <= 0) { this.msg('Your lantern gutters out. Darkness closes in.', 'bad'); this.interrupt = 'oil'; }
+    if (n && p.oil <= 0 && !this.onDawnRoad?.()) { this.msg('Your lantern gutters out. Darkness closes in.', 'bad'); this.interrupt = 'oil'; }
     this.lightDirty?.();
     return n;
   },
@@ -323,6 +330,10 @@ export const brewMethods = {
     const bad = (x, y) => tileAt(this.level, x, y) === T.DOOR || tileAt(this.level, x, y) === T.CHASM || this.wetAt?.(x, y);
     if (!this.walkableAt(m.x, m.y) || !this.walkableAt(p.x, p.y, m) || bad(m.x, m.y) || bad(p.x, p.y)) {
       this.msg(`The spell twists between you and ${this.name(m)}, but neither of you can stand where the other is.`, 'dim');
+      return true;
+    }
+    if (!this.roadLanding(m.x, m.y)) {
+      this.msg(BREW_TEXT.swapRoad(this.name(m)), 'dim');
       return true;
     }
     const [px, py, mx, my] = [p.x, p.y, m.x, m.y];

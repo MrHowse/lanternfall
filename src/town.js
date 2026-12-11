@@ -236,13 +236,33 @@ export const townMethods = {
       p.inv.splice(p.inv.indexOf(it), 1);
     }
     const stock = this.shopStock(shopId);
+    // Gear you sell is looked over before it goes on the shelf (shelfClean), so
+    // shop goods are never untried or cursed. A jewel that clings (the drowned
+    // oath ring) is melted down instead: the shelf never shows one.
+    const label = this.aName({ ...one, qty: 1 }); // as you knew it, before the shop looks it over
+    if (this.idef(one).clings) { this.payForSale(one, price, shopId, label); return true; }
+    this.shelfClean(one);
     if (!this.isKnown(one)) one.fromYou = true;
     const same = stacks(this.idef(one)) && stock.find((x) => x.type === one.type && !!x.fromYou === !!one.fromYou);
     if (same) same.qty++; else stock.push(one);
-    p.gold = (p.gold || 0) + price;
-    this.msg(`You sell ${this.aName({ ...one, qty: 1 })} for ${price} gold.`, 'loot');
-    this.emit('sell', one, price, shopId);
+    this.payForSale(one, price, shopId, label);
     return true;
+  },
+  payForSale(one, price, shopId, label) {
+    const p = this.player;
+    p.gold = (p.gold || 0) + price;
+    this.msg(`You sell ${label} for ${price} gold.`, 'loot');
+    this.emit('sell', one, price, shopId);
+  },
+  // Gear a shop takes from you is set right before it is shelved, by the same
+  // rule as its own goods (shopExtras): no longer untried, the curse lifted, a
+  // minus beaten out and a bad affix ground off. The shop pays what it looked
+  // like (itemValue), so selling untried gear is a gamble for the shopkeeper.
+  shelfClean(it) {
+    delete it.veiled; delete it.cursed;
+    if ((it.ench || 0) < 0) delete it.ench;
+    if (it.affix && this.reg.affix?.[it.affix]?.tone === 'bad') delete it.affix;
+    return it;
   },
 
   // Pay for a shop's service. Returns true if done.

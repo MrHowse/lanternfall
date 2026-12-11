@@ -111,7 +111,7 @@ export const ITEMS = [
   { id: 'barbed', kind: 'armour', value: 150, name: 'barbed jerkin', glyph: '[', colour: '#a08060', ac: 3, dodge: -3, thorns: 4, depth: [3, 12], freq: 2,
     desc: 'Leather sewn thick with fish-hooks and nails. Whatever hits you hand to hand takes 1-4 back.' },
   { id: 'bellmail', kind: 'armour', value: 200, name: 'bell-bronze mail', glyph: '[', colour: '#c8a860', ac: 6, dodge: -6, notice: 2, stealth: -0.3, depth: [5, 14], freq: 2,
-    desc: 'Mail cast from melted city bells: as tough as plate for a third of the weight, but it chimes. Things notice you from 2 tiles further while your lantern is lit, and sleepers wake more often.' },
+    desc: 'Mail cast from melted city bells: nearly as tough as plate for a third of the weight, but it chimes. Things notice you from 2 tiles further while your lantern is lit, and sleepers wake more often.' },
   { id: 'mossback', kind: 'armour', value: 300, name: 'mossback hauberk', glyph: '[', colour: '#7ab060', ac: 4, dodge: -6, regen: 1.25, depth: [6, 15], freq: 1,
     desc: 'Chain grown through with living moss from Rootward. It keeps your wounds damp and clean: you heal a quarter faster.' },
   { id: 'glasscale', kind: 'armour', value: 320, name: 'glass-scale coat', glyph: '[', colour: '#d8ecff', ac: 4, dodge: -5, deflect: 0.2, depth: [7, 15], freq: 1,

@@ -9,7 +9,7 @@
 //   crit        added to your chance of a critical hit (double damage)
 //   fireTurns   turns longer a monster you set alight burns (any burning it catches)
 // And flags a hook reads (src/charms.js), each on one charm:
-//   deathWard   the ferryman's token: the first blow that would kill you leaves
+//   deathWard   the ferryman's token: the first damage of any kind that would kill you leaves
 //               you on CHARMS.ferryHeal of your health instead, and it crumbles
 //   smokeWard   the soot-cat talisman: a blow that leaves you under CHARMS.sootAt
 //               of your health bursts into smoke round you; then CHARMS.sootRest
@@ -43,6 +43,7 @@ export const CHARMS_TEXT = {
   soot: 'Your soot-cat talisman bursts into smoke round you!',
   sootReady: 'Your soot-cat talisman is thick with soot again.',
   relight: 'Your last-light amulet pours itself into the dry lantern. The light comes back.',
+  relightShut: 'Your last-light amulet pours itself into the dry lantern. The shutter stays closed until you open it.',
   lastReady: 'The vial on your last-light amulet is full again.',
   lampOil: (n) => `Your lamplighter's amulet warms as the lamp catches: +${n} oil.`,
   scorch: (n) => (n === 1 ? 'The cinder lens scorches it.' : `The cinder lens scorches ${n} of them.`),
@@ -77,13 +78,13 @@ export const JEWELS = [
 
   // ---- charms: amulets, talismans and tokens ----
   { ...CHARM, id: 'token_ferry', value: 450, name: 'ferryman’s token', colour: '#9ab0b8', deathWard: true, depth: [6, 15],
-    desc: 'A drowned ferryman’s fare, a coin worn thin. The first time a blow would kill you while you wear it, the ferryman turns you back: you are left with a third of your health, flames and poison washed off, and the coin crumbles to rust.' },
+    desc: 'A drowned ferryman’s fare, a coin worn thin. The first time anything would kill you while you wear it (a blow, flames, poison, a fall), the ferryman turns you back: you are left with a third of your health, flames and poison washed off, and the coin crumbles to rust.' },
   { ...CHARM, id: 'talisman_soot', value: 230, name: 'soot-cat talisman', colour: '#5a5a5a', smokeWard: true, depth: [2, 15],
     label: (g, it) => ((it.ready || 0) > g.s.turn ? '(sooting)' : ''),
     desc: 'A cat carved from coal. When a blow leaves you under a third of your health, it bursts into thick smoke on the 3 by 3 round you for 8 turns: nothing more than a step away sees into it. Then it needs 150 turns to gather soot again.' },
   { ...CHARM, id: 'amulet_lastlight', value: 300, name: 'last-light amulet', colour: '#ffb347', lastLight: true, depth: [3, 15],
     label: (g, it) => ((it.ready || 0) > g.s.turn ? '(filling)' : ''),
-    desc: 'A sealed vial of lamp oil on a chain. When your lantern runs dry it pours itself in: 150 oil, and the light comes back. Then it needs 600 turns to fill again.' },
+    desc: 'A sealed vial of lamp oil on a chain. When your lantern runs dry it pours itself in: 150 oil, and the light comes back (a shuttered lantern is filled but stays shut). Then it needs 600 turns to fill again.' },
   { ...CHARM, id: 'amulet_lamplit', value: 260, name: 'lamplighter’s amulet', colour: '#ffe08a', lampKeeper: true, depth: [2, 15],
     desc: 'The brass badge of the old Lamplighters’ Guild. Every city lamp you light pours 80 oil back into your lantern, and inside a lit lamp’s ring you heal twice as fast.' },
   { ...CHARM, id: 'token_gloam', value: 200, name: 'gloaming token', colour: '#5a4a7a', light: -2, stealth: 1, notice: -1, ambush: 1, depth: [3, 15],

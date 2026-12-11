@@ -10,8 +10,8 @@ What changed, newest first, written for players. Each entry ends with a short
   Everything you wear adds up, though two of the same ring count once (a ring of
   might and a ring of warding both count; a second ring of might does nothing). Putting on a
   third ring asks which one comes off. The Night walker starts with the ring of
-  shadows on one hand and the other free. The side panel lists all six slots,
-  and the character sheet (c) has a Worn list. Saves from before this change
+  shadows on one hand and the other free. The side panel lists what you wear
+  (the empty slots share one row), and the character sheet (c) has a Worn list. Saves from before this change
   cannot be continued (save version 10).
   *For modders:* `kind: 'ring'` items, `SLOT_KINDS` and `slotsFor(kind)` in
   `src/data/lenses.js`, `game.toggleEquip(id, slot)`, `game.wornOf(kind)`,
@@ -130,6 +130,23 @@ What changed, newest first, written for players. Each entry ends with a short
   the sweep's tables (`CURSE`, `STAFF`, `ARMS`, `CHARMS`, `BREWS`), and
   `node tools/sim.mjs 1000 --census` counts how often each item is generated,
   found, bought, worn and used, and how often curses trap the bot.
+
+- **Fixes after the sweep.** On the Dawn Road, a scroll of slipping and a
+  wand of exchange only set you down on ordinary ground, so the stone's light
+  can no longer seal you inside an umbral room. A monster your thorns kill in
+  the middle of its blow no longer drinks your oil or poisons you. The
+  last-light amulet fills a lantern you shuttered but leaves it shut, and does
+  nothing on the Dawn Road, where thirst and quenching no longer say your
+  light went out. Gear you sell is looked over before it goes on the shelf: no
+  untried, cursed, minus or badly made piece is ever for sale, and the Salvage
+  Exchange melts down a drowned oath ring rather than shelve it. The side panel
+  folds the empty slots into one row so your pack stays in view, and marks a
+  cursed piece; the ring choice no longer offers a cursed ring. The scroll of
+  tolling's line says thirty tiles, as its description does; the ferryman's
+  token says it turns back any death, as it always did.
+  *For modders:* `game.roadLanding(x, y)` (is it safe to set the player down
+  there on the Dawn Road?), `game.shelfClean(it)`; the MODDING ring example is
+  now `ring_coalband` (the old `ring_ember` id merged into the game's ember ring).
 
 ## Endings (December 2026)
 

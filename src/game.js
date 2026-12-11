@@ -958,7 +958,9 @@ export class Game {
     if (dmg > 0) this.damage(def, dmg, 'melee', att, crit);
     if (att === this.player) this.noise(def.x, def.y, NOISE.melee, 'melee');
     this.emit('hit', att, def, dmg, crit);
-    if (dmg > 0 && def === this.player && def.hp > 0 && att !== this.player) {
+    // att.hp > 0: thorns (src/arms.js, on 'hit') may have killed it mid-blow,
+    // and a dead monster's blow carries nothing more.
+    if (dmg > 0 && def === this.player && def.hp > 0 && att !== this.player && att.hp > 0) {
       const md = this.mdef(att);
       if (md.onHit && rng.chance(md.onHit.chance ?? 1)) {
         if (this.addStatus(def, md.onHit.status, md.onHit.turns)) this.msg(md.onHit.msg || this.statusMsg(md.onHit.status), 'bad');

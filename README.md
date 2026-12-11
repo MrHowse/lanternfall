@@ -128,9 +128,23 @@ over each monster says whether it sleeps, searches or hunts. Press `w` for **Lig
 tile, how far off you can be noticed, and why. And it is a weapon: **Flash**
 (`e`) dazzles everything in your light and burns the shy and shadowy things,
 and a **Lance** (`a`) lights a line for a while and marks whatever it touches.
-The Glimmerglass Apothecary in town grinds **lenses** that fit over the glass,
-one at a time: verdant (you are noticed from nearer), amber (a cheaper, quicker
-Flash) or pale (a longer Lance). Fit one from your pack (`i`).
+The Glimmerglass Apothecary in town grinds nine **lenses** that fit over the
+glass, one at a time: among them verdant (you are noticed from nearer), amber
+(a cheaper, quicker Flash), pale (a longer Lance), bullseye (a cheaper Lance)
+and burning-glass (the Lance sets alight what it marks). Fit one from your
+pack (`i`).
+
+**What you wear and carry.** Six slots: a weapon, armour, a ring on each hand,
+a charm (an amulet, talisman or token, some with strange gifts: the ferryman's
+token turns one death back) and a lens. Many weapons, armours and rings trade
+an upside for a downside (more damage, but noticed from further), and gear
+can carry an affix word ("keen", "sooty"). Gear found below comes *untried*:
+its plus, affix and any curse show only once you wear it, and a cursed piece
+will not come off until a scroll of absolution or Sister Ama lifts it.
+**Staves** are wands that never run out: they gather their charges back as you
+walk. New potions, scrolls and wands carry the spell-like effects (slipping
+away, smoke, a free Flash, changing places), and some are bad, better thrown
+than drunk.
 
 **The Inkdark.** The dark comes back for its city. From depth 4, linger on a
 level and its night well (`◍`) starts to leak ink. Ink spreads only into the
