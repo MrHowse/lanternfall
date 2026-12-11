@@ -66,7 +66,7 @@ export const REGISTER_TEXT = {
   // The night the last of them is relit for the first time.
   all: (n) => `Every one of the city's ${n} lamps has now burned again, at least once. The lamplighters ring the square's bell for it.`,
   // In the log, just after a lamp catches (from the register as it stood when the night began).
-  before: (n, first, night) => `The lamplighters' register knows this lamp: relit ${n === 1 ? 'once' : `${n} times`} before, first by ${first} on night ${night}.`,
+  before: (n, first, night) => `The lamplighters' register knows this lamp: relit on ${n === 1 ? 'one night' : `${n} nights`} before, first by ${first} on night ${night}.`,
   never: 'No one in the lamplighters\' register has lit this one before you.',
 };
 

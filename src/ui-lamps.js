@@ -122,7 +122,8 @@ export function lampMarker(g, d, chron = null) {
   }
   const lit = !!g.s?.lamps?.[d];
   // Only depths you have reached this descent: a mark on 'not yet' only reads as noise.
-  if (!lit && d > (g.s?.stats?.deepest || 0)) return reg;
+  // Not reached yet: only the register's count, as a small, plain mark.
+  if (!lit && d > (g.s?.stats?.deepest || 0)) return e ? `<span class="lampreg solo" title="${escq(`Not reached this descent. ${registerTip(e)}`)}">Ψ×${e.relit}</span>` : '';
   const now = lit ? 'Its city lamp burns again' : 'Its city lamp is dark';
   return `<span class="lampmk ${lit ? 'lit' : 'dark'}" title="${escq(`${now}. ${registerTip(e)}`)}">Ψ</span>${reg}`;
 }

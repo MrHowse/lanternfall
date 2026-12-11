@@ -162,7 +162,8 @@ test('register: the Shaft marks every lamp on the title screen, and adds the cou
   assert.equal(lampMarker(null, 3), '', 'no Chronicle, no marks');
   const g = new Game(reg).newRun('reg-shaft', 'wanderer', { chronicle: c });
   g.s.stats.deepest = 2;
-  assert.equal(lampMarker(g, 3, c), lampMarker(g, 3, c).match(/<span class="lampreg".*<\/span>$/)[0], 'not reached: only the count');
+  assert.match(lampMarker(g, 3, c), /^<span class="lampreg solo" title="Not reached this descent\. The register: relit on 2 nights[^"]*">Ψ×2<\/span>$/, 'not reached: only the count');
+  assert.equal(lampMarker(g, 4, c), '', 'not reached, never relit: nothing');
   g.s.lamps = { 3: true };
   assert.match(lampMarker(g, 3, c), /lampmk lit.*burns again\. The register: relit on 2 nights/);
   assert.match(registerTip(lampEntry(c, 3)), /on 2 nights/);
