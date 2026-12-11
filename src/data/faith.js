@@ -138,3 +138,54 @@ export const FAITH_TEXT = {
   // The status that ends.
   ends: { hallowed: 'The light leaves your blows.', stillflame: 'Your flame drinks again.', vigil: 'Your vigil ends.' },
 };
+
+// Sister Ama's blessings (Magic and the Chapel, item 3): bought for gold in the
+// Chapel of the Last Candle, one at a time, each lasting until you next stand in
+// Emberwell. Registered by src/packs/faith.js with api.addBlessing; the engine is
+// in src/faith.js (blessing, offerBlessing, chooseBlessing, blessBonus).
+// Fields: id, name, short (the side panel), gold (the price), desc, and any of
+// the numbers below, which the engine reads through game.blessBonus(field):
+//   oilSave       added to stats().oilSave (the lantern's burn only; spells use Wits alone)
+//   regen         added to your regeneration bonus (as a perk's regen: +1 heals 60% faster)
+//   stealth       added to stats().stealth
+//   trapSense     added to Wits' trap sense (senses traps within 1 + trapSense / 2)
+//   darkBlow      a thing of the dark's blows deal this much less (never below 1)
+//   lampCatch     the next city lamp you kindle needs no oil and catches at this much heat
+//   devotionNow   devotion given at once (not raised by the devout trait or other boons)
+//   devotionEach  added to every devotion you earn this descent
+// --tune works on these: node tools/sim.mjs 400 --calling all --tune BLESSINGS.dark.gold=80
+export const BLESSINGS = {
+  steady: { id: 'steady', name: 'Blessing of the Steady Wick', short: 'Steady Wick', gold: 45, oilSave: 0.15,
+    desc: 'Your lantern burns 15% less oil (the lantern only: spells still cost what they cost).' },
+  warm: { id: 'warm', name: 'Blessing of Warm Hands', short: 'Warm Hands', gold: 40, regen: 1,
+    desc: 'You heal faster, as though you had the Mending perk once more.' },
+  hush: { id: 'hush', name: 'Blessing of Quiet Feet', short: 'Quiet Feet', gold: 40, stealth: 0.5,
+    desc: 'Sleeping things wake less easily as you pass.' },
+  dark: { id: 'dark', name: 'Blessing against the Dark', short: 'against the Dark', gold: 60, darkBlow: 2,
+    desc: 'Things of the dark (shades, umbral things, the shy and the light-eaters) deal 2 less with every blow, never less than 1.' },
+  sight: { id: 'sight', name: 'Blessing of Clear Sight', short: 'Clear Sight', gold: 30, trapSense: 4,
+    desc: 'You sense traps two tiles further off, even in the dark.' },
+  path: { id: 'path', name: 'Blessing of the Lit Path', short: 'the Lit Path', gold: 35, lampCatch: 4,
+    desc: 'The next city lamp you kindle takes no oil, and catches sooner (4 heat, not 6). Used up on that lamp.' },
+  candle: { id: 'candle', name: 'Candle Blessing', short: 'the Candle', gold: 30, devotionNow: 3, devotionEach: 1,
+    desc: '+3 devotion now, and +1 more each time you earn devotion this descent.' },
+};
+
+export const BLESS_TEXT = {
+  serviceName: 'Ask for a blessing',
+  serviceDesc: 'Sister Ama blesses you for the descent ahead: one blessing at a time, lasting until you next come home. Paid when you choose; walking away costs nothing.',
+  note: (lo, hi) => `${lo}-${hi} gold`,
+  noteHave: (short) => `blessed: ${short}`,
+  title: 'Sister Ama’s blessings',
+  text: 'Ama sets her candle-end on the rail and waits. "One at a time. They don’t stack, and they don’t last. They will see you down and back, and no further."',
+  leave: 'You thank her and keep your gold. "Another time, then."',
+  option: (d) => `${d.gold} gold. ${d.desc}`,
+  done: (name) => `"Hold still. There. It will last until you come home to me." You carry the ${name} with you.`,
+  poor: (n) => `That blessing asks ${n} gold.`,
+  already: 'You carry a blessing already. Ama will not lay a second over it.',
+  ends: (name) => `Ama’s ${name} settles back into the town.`,
+  path: 'The blessing on your path warms the cold wick: no oil, and it will catch sooner.',
+  pathOpt: 'Lay Ama’s blessing on it',
+  pathDesc: (at, heat) => `The Blessing of the Lit Path: no oil, and it catches at ${at} heat, not ${heat}. Used up once you start.`,
+  panel: (short) => `Blessed: ${short} (until home)`,
+};

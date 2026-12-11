@@ -133,6 +133,9 @@ export const TUNING = {
   PRAYERS: faith.PRAYERS,
   FAITH: faith.FAITH,
   VOTIVE: faith.VOTIVE,
+  // Sister Ama's blessings (item 3): each one's price and numbers.
+  // Try: --tune BLESSINGS.dark.gold=80 or --tune BLESSINGS.steady.oilSave=0.1
+  BLESSINGS: faith.BLESSINGS,
   // src/data/dawnroad.js: the Dawn Road home (group 7): the stone's light and
   // notice, the score multiplier, how many hollows follow and when (hollowsFirst,
   // hollowsPerDepth, hollowsEvery, hollowMax, hollowDelay, riseReach), track.

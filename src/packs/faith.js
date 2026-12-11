@@ -3,7 +3,7 @@
 // Flame, Bless the Blade and Vigil. The engine is src/faith.js; the numbers and
 // words are src/data/faith.js. Registered the way any mod would (MODDING.md,
 // "Spells and prayers" and "Devotion and wayside candles").
-import { PRAYERS, PRAYER_DESC, FAITH, FAITH_TEXT } from '../data/faith.js';
+import { PRAYERS, PRAYER_DESC, FAITH, FAITH_TEXT, BLESSINGS } from '../data/faith.js';
 import { PRAYER_ACTS } from '../faith.js';
 
 export default {
@@ -29,6 +29,11 @@ export default {
     api.filter('oilBurn', (g, v, n) => g.stillBurn(v, n));
     // A Hallowed Ring fades on time.
     api.on('turn', (g) => g.faithTurn());
+    // Sister Ama's blessings (item 3): sold in the Chapel, one at a time, until you next come home.
+    for (const id of Object.keys(BLESSINGS)) api.addBlessing?.({ ...BLESSINGS[id] });
+    api.on('enterTown', (g, info) => g.endBlessing(info));
+    api.filter('devotionGain', (g, n) => n + g.blessBonus('devotionEach'));
+    api.filter('playerDamage', (g, n, target, kind, source) => g.blessDark(n, target, kind, source));
     api.addLore?.({ id: 'votaries', name: 'Votaries', text: 'Sister Ama keeps a book of prayers that only open in the dark. Those sworn to the Chapel give light away all the way down, and are given something back.',
       hint: 'A votary prays (s) with devotion: light wayside candles and city lamps, and tend the lanterns of the fallen.' });
     api.addLore?.({ id: 'wayside', name: 'Wayside candles', text: 'Candle-ends in niches in the walls, left by the Chapel for whoever comes next. Nobody remembers who keeps leaving them.',

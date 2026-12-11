@@ -1291,6 +1291,7 @@ export class UI {
     let side = home || !lists.left().length ? 'right' : 'left';
     const sel = { left: 0, right: 0 };
     let note = '';
+    const noteOf = (v) => { try { return v.note ? v.note(g) : ''; } catch { return ''; } }; // a service's own price text (Ama's blessings)
     const svcs = (shop.services || []).filter((v) => { try { return !v.shown || v.shown(g); } catch { return false; } }); // `shown`: a service not open yet (the candle wall's rites)
     const labelled = (it) => (home ? g.isKnown(it) : g.shelfKnown(it));
     const nameOf = (it, s) => esc(g.itemName(it, true, s === 'left' && !home ? g.shelfKnown(it) : g.isKnown(it)));
@@ -1356,7 +1357,7 @@ export class UI {
           <p>${esc(known ? d.desc : 'You don’t know what this does yet.')}</p>` : '<p class="k">Nothing chosen.</p>'}
           <div class="btns">
             ${it ? `<button class="btn main" id="s-act"${can && !stashFull ? '' : ' disabled'}><kbd>Enter</kbd> ${esc(stashFull ? 'The chest is full' : verb)}</button>` : ''}
-            ${svcs.map((v, k) => { const c = v.cost(g); return `<button class="btn svc" data-k="${k}" title="${esc(v.desc || '')}"${c == null || c > (p.gold || 0) ? ' disabled' : ''}><kbd>${k + 1}</kbd> ${esc(v.name)}${c == null ? ' <small>(not needed)</small>' : c ? ` <small>${c} gold</small>` : ' <small>free</small>'}</button>`; }).join('')}
+            ${svcs.map((v, k) => { const c = v.cost(g); return `<button class="btn svc" data-k="${k}" title="${esc(v.desc || '')}"${c == null || c > (p.gold || 0) ? ' disabled' : ''}><kbd>${k + 1}</kbd> ${esc(v.name)}${noteOf(v) ? ` <small>(${esc(noteOf(v))})</small>` : c == null ? ' <small>(not needed)</small>' : c ? ` <small>${c} gold</small>` : ' <small>free</small>'}</button>`; }).join('')}
             <button class="btn" id="s-leave"><kbd>Esc</kbd> Leave</button>
           </div>
           ${note ? `<p class="note">${esc(note)}</p>` : ''}

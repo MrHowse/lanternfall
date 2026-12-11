@@ -7,7 +7,7 @@
 // into the UI class with one line at the bottom of src/ui.js.
 import { SPELL_DESC } from './data/magic.js';
 import { DIAL } from './lantern.js';
-import { FAITH, FAITH_TEXT } from './data/faith.js';
+import { FAITH, FAITH_TEXT, BLESS_TEXT } from './data/faith.js';
 import { Renderer } from './render.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -150,6 +150,13 @@ export function installRitesUi(UI) {
     if (!school || g.s.depth === 0) return '';
     const F = g.spellPower(), name = DIAL[g.player.dial]?.name || '';
     return `<div class="rite-block">${F > 0 ? `Spells at ${esc(name)}: power ${F}` : 'Spells: open the shutter to cast'} · <kbd>s</kbd></div>`;
+  } });
+  // Sister Ama's blessing (item 3), while you carry one.
+  UI.sideBlocks.push({ id: 'blessing', order: 28, html: (g) => {
+    const d = !g || g.s.over ? null : g.blessingDef?.();
+    if (!d) return '';
+    const note = d.lampCatch && g.blessing()?.used ? ' (used)' : '';
+    return `<div class="rite-block" title="${esc(`${d.name}: ${d.desc}`)}">${esc(BLESS_TEXT.panel(d.short || d.name))}${note}</div>`;
   } });
 }
 

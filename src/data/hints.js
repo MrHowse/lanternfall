@@ -171,6 +171,9 @@ export const HINTS = [
     text: 'Devotion (✝) is earned by giving light away. Only a votary prays with it; light 6 wayside candles, across your descents, to unlock the Votary.', gap: 0 },
   { id: 'inTheDark', when: (g, e) => !!e && e.t === 'pray' && !!g.stats?.().lit && !g.onHolyGround?.(),
     text: 'Prayers cost 1 less devotion in the dark: shutter the lantern ([) first, or pray beside a lit candle, on an altar, or in a relit lamp’s ring.', key: '[' },
+  // Magic and the Chapel, item 3: in the Chapel with gold for a blessing, and none carried.
+  { id: 'blessing', when: (g, e) => tick(e) && S(g).shop === 'chapel' && !g.noChapel && !g.blessing?.() && (P(g).gold || 0) >= 30,
+    text: 'Sister Ama blesses you for the descent ahead, for 30 to 60 gold: one blessing at a time, until you next come home. Look under Ask for a blessing.' },
   { id: 'learnt', when: (g, e) => !!e && e.t === 'learn',
     get text() { return 'A new working is learnt. Press s to see what it does; S says your last one again.'; }, key: 's', gap: 0 },
   { id: 'lance', when: (g, e) => tick(e) && below(g) && (S(g).depth || 0) >= 2 && !P(g).lantern && !P(g).noLantern && (P(g).oil ?? 0) >= LANCE.oil + 200

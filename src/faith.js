@@ -20,7 +20,8 @@
 // candles are placed once), lv.votives [[x, y]] (where they are; the tile says
 // whether one is lit), lv.hallow { x, y, r, until } (a Hallowed Ring).
 // Statuses: hallowed (Bless the Blade), stillflame, vigil.
-import { FAITH, VOTIVE, FAITH_TEXT } from './data/faith.js';
+import { FAITH, VOTIVE, FAITH_TEXT, BLESS_TEXT } from './data/faith.js';
+import { KINDLE_HEAT } from './data/lamps.js';
 import { T, TILE } from './tiles.js';
 import { idx, inside, tileAt, inSpecial } from './mapgen.js';
 import { edist } from './fov.js';
@@ -35,12 +36,15 @@ export const faithMethods = {
   devotion() { return Math.max(0, this.player?.devotion || 0); },
   // Add n devotion for a reason (a FAITH_TEXT.why* line). The calling's devout
   // trait adds to it, then the 'devotionGain' filter. Never past FAITH.max.
+  // raw: exactly n (a gift, not a source: the Candle Blessing's +3).
   // Returns what was gained.
-  addDevotion(n, why = '') {
+  addDevotion(n, why = '', raw = false) {
     const p = this.player;
     if (!p || this.noChapel || !(n > 0)) return 0;
-    n += this.trait?.('devout') || 0;
-    n = Math.round(this.ask('devotionGain', n, why));
+    if (!raw) {
+      n += this.trait?.('devout') || 0;
+      n = Math.round(this.ask('devotionGain', n, why));
+    }
     const before = this.devotion();
     const now = Math.min(FAITH.max, before + Math.max(0, n));
     const got = now - before;
@@ -52,6 +56,110 @@ export const faithMethods = {
     this.s.devoted = true; // for the once-only hint
     this.emit('devotion', got, why);
     return got;
+  },
+
+  // ---------- Sister Ama's blessings (item 3) ----------
+  // s.faith.blessing = { id, used? } while you carry one: bought in the Chapel
+  // (the 'bless' service), it ends when you next stand in Emberwell
+  // ('enterTown', endBlessing). Its numbers are read through blessBonus(field).
+  blessing() {
+    const b = this.s?.faith?.blessing;
+    return b && this.reg.blessing?.[b.id] ? b : null;
+  },
+  blessingDef() { const b = this.blessing(); return b ? this.reg.blessing[b.id] : null; },
+  // A blessing's number for this field (0 without one). lampCatch counts only
+  // until the Lit Path has been used.
+  blessBonus(k) {
+    const d = this.blessingDef();
+    if (!d || !d[k]) return 0;
+    if (k === 'lampCatch' && this.blessing().used) return 0;
+    return d[k];
+  },
+  // The blessings Ama offers now, cheapest first, or [] (none below, none
+  // without the Chapel, none while you carry one).
+  blessingOffers() {
+    if (this.noChapel || this.s.depth !== 0 || this.s.over || this.blessing()) return [];
+    return (this.reg.blessings || []).slice().sort((a, b) => a.gold - b.gold);
+  },
+  // The service's price: 0 when there is one you can afford (each is paid on
+  // choosing), null otherwise.
+  blessingCost() {
+    const gold = this.player?.gold || 0;
+    return this.blessingOffers().some((d) => d.gold <= gold) ? 0 : null;
+  },
+  // The service's note on the shop sheet: the price range, or what you carry.
+  blessingNote() {
+    const d = this.blessingDef();
+    if (d) return BLESS_TEXT.noteHave(d.short || d.name);
+    const all = (this.reg.blessings || []).map((x) => x.gold);
+    return all.length ? BLESS_TEXT.note(Math.min(...all), Math.max(...all)) : '';
+  },
+  // The choice: what you can afford. Paid on choosing (chooseBlessing).
+  offerBlessing() {
+    const gold = this.player.gold || 0;
+    const offers = this.blessingOffers().filter((d) => d.gold <= gold);
+    if (!offers.length) return false;
+    this.s.pendingChoice = { kind: 'blessing', title: BLESS_TEXT.title, text: BLESS_TEXT.text, leave: BLESS_TEXT.leave,
+      options: offers.map((d) => ({ id: d.id, name: d.name, desc: BLESS_TEXT.option(d) })) };
+    return true;
+  },
+  chooseBlessing(i) {
+    const c = this.s.pendingChoice, o = c?.options?.[i];
+    if (!c || c.kind !== 'blessing' || !o) return false;
+    this.s.pendingChoice = null;
+    return this.bless(o.id);
+  },
+  // Take blessing id now, paying its gold. True if it took.
+  bless(id) {
+    const d = this.reg.blessing?.[id], p = this.player;
+    if (!d || this.noChapel || this.s.depth !== 0 || this.s.over) return false;
+    if (this.blessing()) { this.msg(BLESS_TEXT.already, 'dim'); return false; }
+    if ((p.gold || 0) < d.gold) { this.msg(BLESS_TEXT.poor(d.gold), 'warn'); return false; }
+    p.gold -= d.gold;
+    const st = this.faithState();
+    st.blessing = { id: d.id };
+    st.blessings = (st.blessings || 0) + 1;
+    this.msg(BLESS_TEXT.done(d.name), 'magic');
+    this.fx.push({ t: 'blessing', x: p.x, y: p.y });
+    if (d.devotionNow) this.addDevotion(d.devotionNow, d.name, true);
+    d.onBless?.(this, d);
+    this.emit('blessing', d);
+    return true;
+  },
+  // 'enterTown': home again, and the blessing settles back into the town.
+  endBlessing(info) {
+    if (info?.from == null) return false;
+    const d = this.blessingDef();
+    if (!d) { if (this.s.faith) this.s.faith.blessing = null; return false; }
+    this.s.faith.blessing = null;
+    this.msg(BLESS_TEXT.ends(d.name), 'dim');
+    const p = this.player;
+    this.fx.push({ t: 'blessingEnd', x: p.x, y: p.y });
+    return true;
+  },
+  // The Lit Path (src/lamps.js offerKindle and chooseLamp): is it ready, and
+  // use it (the lamp then starts with KINDLE_HEAT - lampCatch heat).
+  blessLampReady() { return this.blessBonus('lampCatch') > 0; },
+  useBlessLamp() {
+    const at = this.blessBonus('lampCatch');
+    if (!at) return 0;
+    this.blessing().used = true;
+    this.msg(BLESS_TEXT.path, 'magic');
+    const p = this.player;
+    this.fx.push({ t: 'blessing', x: p.x, y: p.y });
+    return Math.max(0, KINDLE_HEAT - at);
+  },
+  blessLampOption() {
+    const at = this.blessBonus('lampCatch');
+    return at ? { id: 'blessed', name: BLESS_TEXT.pathOpt, desc: BLESS_TEXT.pathDesc(at, KINDLE_HEAT) } : null;
+  },
+  // 'playerDamage': the Blessing against the Dark takes darkBlow off each blow
+  // a thing of the dark lands (never below 1).
+  blessDark(n, target, kind, source) {
+    const k = this.blessBonus('darkBlow');
+    if (!k || target !== this.player || !(n > 1) || !source || source === this.player || typeof source !== 'object' || !source.type) return n;
+    if (!this.darkThing?.(this.mdef(source))) return n;
+    return Math.max(1, n - k);
   },
 
   // ---------- holy ground ----------

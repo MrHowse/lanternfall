@@ -20,13 +20,14 @@
 //       cost returns the price in gold (0: free), or null when the service is no use right now.
 //       apply does it and returns a message (or '' and sets game.s.pendingChoice for a choice).
 //       shown (optional) hides the service from the shop sheet while it returns false.
+//       note(game) (optional) the short text shown in place of the price (Ama's blessings: '30-60 gold').
 //   candles                      the Chapel: the sheet shows Sister Ama's candle wall (src/ui-candles.js)
 // Items can also ask to be stocked: give an item `shop: 'general'` (or a list of shop
 // ids) and it is always on that shop's shelves (`shopQty`, default 1).
 
 import { CURSE } from './affixes.js';
 import { CANDLE_TEXT, RITE_COST } from './candles.js';
-import { FAITH_TEXT } from './faith.js';
+import { FAITH_TEXT, BLESS_TEXT } from './faith.js';
 
 export const TOWN_NAME = 'Emberwell';
 export const START_GOLD = 60;
@@ -127,6 +128,16 @@ export const SHOPS = [
         shown: (g) => !!g.vigilOpen?.(),
         cost(g) { return g.vigilOpen?.() ? 0 : null; },
         apply(g) { return g.keepVigil(); },
+      },
+      {
+        // Magic and the Chapel, item 3 (src/faith.js): a blessing for the descent,
+        // one at a time, until you next come home. Opens a choice of what you can
+        // afford; each is paid on choosing, so walking away costs nothing.
+        id: 'bless', name: BLESS_TEXT.serviceName, desc: BLESS_TEXT.serviceDesc,
+        shown: (g) => !g.noChapel && !!g.blessingOffers,
+        note: (g) => g.blessingNote?.() || '',
+        cost(g) { return g.blessingCost?.() ?? null; },
+        apply(g) { g.offerBlessing(); return ''; },
       },
       {
         // Sister Ama's candle wall (src/candles.js): opens at EPITAPH_AT names on the wall.

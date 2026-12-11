@@ -5,7 +5,7 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
-//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--bot-lens id] [--no-ink] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
+//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
 //                     [--unlocks] [--campaign N] [--campaigns K] [--dawn] [--census]
 //
 // --census (variety sweep item 7) adds the content census to the report
@@ -37,6 +37,8 @@
 // --no-rite never pays for Sister Ama's rite of the chosen flame (group 8;
 // Bot.pickRite; it only matters when the Chronicle has 5 or more names on the
 // candle wall and a line of the flame, so measure it with --campaign);
+// --no-bless never buys one of Sister Ama's blessings (Magic and the Chapel,
+// item 3; Bot.buyBlessing);
 // --bot-lens <id> (not an A/B flag) makes every bot want lens <id>; --no-ink is
 // not about the bot but the world: it switches the Inkdark off for the run (no
 // night wells, src/inkdark.js; game.noInk), so the A/B measures the Inkdark
@@ -190,6 +192,16 @@ const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'a_might', '
 // Shopping: how many potions of healing to carry, gold kept back for them when
 // buying gear, how much gold makes a trip home worth it, gear carried to sell.
 const MAX_HEAL = 5, RESERVE = 80, HOME_GOLD = 300, SELL_CARRY = 3;
+// Magic and the Chapel, item 3: the blessing each calling buys from Sister Ama
+// (Bot.buyBlessing), in the Chapel (visited before the smith and the general
+// store), when it has the price + RESERVE + BLESS_SPARE gold. Why each: the bot plays at Open and goes home when oil runs
+// low, so oil is what most callings run out of (steady); the sellsword and the
+// veteran stand and trade blows, and the deep killers are things of the dark
+// (dark); the night walker already lives by not waking things (hush); the
+// sapper relights lamps (path); the votary prays (candle). Warm Hands and Clear
+// Sight are for players: the bot rests anyway and walks round the traps it sees.
+export const BLESS_BY_CALLING = { wanderer: 'steady', alchemist: 'steady', lamplighter: 'steady', wickwright: 'steady', sellsword: 'dark', veteran: 'dark', shade: 'hush', sapper: 'path', votary: 'candle' };
+export const BLESS_SPARE = 60;
 // Group 8, Sister Ama's candle wall: what each flame memory is worth to the bot
 // when it chooses at the rite of the chosen flame (Bot.pickRite). A stolen
 // lantern makes a unique tougher (bad); a refused snuff and softer falls help;
@@ -244,6 +256,8 @@ export class Bot {
     this.botLens = opts.botLens || null;
     // Group 8: noRite (--no-rite) never pays for the rite of the chosen flame (pickRite).
     this.noRite = !!opts.noRite;
+    // Magic and the Chapel, item 3: noBless (--no-bless) never buys a blessing (buyBlessing).
+    this.noBless = !!opts.noBless;
     // Magic and the Chapel: noCast (--no-cast) never casts (castDefend, castAttack).
     this.noCast = !!opts.noCast;
     // dawn (--dawn): take THE DAWN ROAD at the stone and climb home (pickEnding, climb).
@@ -274,7 +288,7 @@ export class Bot {
     if (g.s.pendingPerks) { this.pickPerk(); return true; }
     if (g.s.pendingChoice?.kind === 'gutter') { this.pickGutter(); return true; }
     if (g.s.pendingChoice?.kind === 'dawnstone') { this.pickEnding(); return true; } // group 7: END HERE
-    if (g.s.pendingChoice?.kind === 'rite' || g.s.pendingChoice?.kind === 'epitaph') { g.declineChoice(); return true; } // group 8: never left open (pickRite answers its own)
+    if (g.s.pendingChoice?.kind === 'rite' || g.s.pendingChoice?.kind === 'epitaph' || g.s.pendingChoice?.kind === 'blessing') { g.declineChoice(); return true; } // group 8: never left open (pickRite answers its own)
     if (this.lampChoice()) return true; // w3-lamps
     if (g.s.pendingChoice?.lm) { this.lmChoice(); return true; } // r0-tools: the kiln and the bucket (--landmarks)
     if (g.s.pendingChoice) { this.pickBoon(); return true; }
@@ -674,7 +688,7 @@ export class Bot {
   lampChoice() {
     const g = this.g, c = g.s.pendingChoice;
     if (!c || !['lamp', 'lampline', 'lamphome'].includes(c.kind)) return false;
-    if (c.kind === 'lamp' && (c.options[0]?.id === 'flask' || c.options[0]?.id === 'coax')) g.choose(0);
+    if (c.kind === 'lamp' && ['blessed', 'flask', 'coax'].includes(c.options[0]?.id)) g.choose(0); // the Lit Path first (item 3)
     else g.declineChoice();
     return true;
   }
@@ -682,7 +696,7 @@ export class Bot {
     const g = this.g, p = g.player, lv = g.level, s = g.s, l = lv.lamp;
     if (s.kindle) { if (cheb(p.x, p.y, s.kindle.x, s.kindle.y) <= 1) { this.log('coax lamp'); return g.wait(); } return false; }
     if (!l || l.lit || this.lampSkip === s.depth || !lv.seen[idx(lv, l.x, l.y)]) return false;
-    if (!l.paid && this.countOil() <= 2) return false;
+    if (!l.paid && this.countOil() <= 2 && !g.blessLampReady?.()) return false; // the Lit Path needs no flask
     if (p.hp < p.maxHp * 0.7 || g.visibleMonsters().some((m) => !g.mdef(m).townsfolk)) return false;
     if (cheb(p.x, p.y, l.x, l.y) === 1) {
       g.interact();
@@ -1398,7 +1412,10 @@ export class Bot {
   inTown() {
     const g = this.g, p = g.player, lv = g.level;
     if (!this.plan || this.plan.trip !== g.s.town.trips) {
-      this.plan = { trip: g.s.town.trips, todo: ['salvage', 'alchemist', 'smith', 'general', 'chapel'] };
+      // Magic and the Chapel, item 3: the Chapel comes before the smith and the
+      // general store, so a blessing is bought from what selling brought in
+      // (keeping RESERVE + BLESS_SPARE for them), not from what they leave.
+      this.plan = { trip: g.s.town.trips, todo: ['salvage', 'alchemist', 'chapel', 'smith', 'general'] };
       // Group 8: a rite of the chosen flame worth paying for is bought first,
       // after selling (the Salvage Exchange), before the gold goes on oil and steel.
       if (this.wantedRite()) this.plan.todo = ['salvage', 'chapel', 'alchemist', 'smith', 'general'];
@@ -1545,6 +1562,25 @@ export class Bot {
     if (id === 'chapel') this.pickRite(id); // group 8: the rite of the chosen flame
     // Magic and the Chapel, item 2: keep vigil, every trip (free; devotion).
     if (id === 'chapel' && g.vigilOpen?.() && g.service(id, 'vigil')) this.notes.vigils = (this.notes.vigils || 0) + 1;
+    if (id === 'chapel') this.buyBlessing(id); // item 3: after tending, before the smith and the general store
+  }
+
+  // Magic and the Chapel, item 3: Sister Ama's blessing for the descent, the one
+  // BLESS_BY_CALLING names, with price + RESERVE + BLESS_SPARE gold. Answers the
+  // choice at once, so it is never left open.
+  buyBlessing(id = 'chapel') {
+    const g = this.g, p = g.player;
+    if (this.noBless || !g.blessingCost || g.blessing?.()) return false;
+    const want = BLESS_BY_CALLING[g.s.kit] || 'steady', d = g.reg.blessing?.[want];
+    if (!d || (p.gold || 0) < d.gold + RESERVE + BLESS_SPARE || g.blessingCost() == null) return false;
+    if (!g.service(id, 'bless')) return false;
+    const c = g.s.pendingChoice, i = c?.kind === 'blessing' ? c.options.findIndex((o) => o.id === want) : -1;
+    if (i < 0 || !g.choose(i)) { if (g.s.pendingChoice) g.declineChoice(); return false; }
+    this.notes.blessings = (this.notes.blessings || 0) + 1;
+    this.notes[`bless_${want}`] = (this.notes[`bless_${want}`] || 0) + 1;
+    this.notes.spent += d.gold;
+    this.log('blessing', want);
+    return true;
   }
 
   // Group 8, Sister Ama's candle wall: the rite of the chosen flame. Pays only
@@ -2117,7 +2153,7 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
 // Given one, the sim plays the same seeds with the default bot as well and
 // prints the A/B line (--no-ab plays the flagged bot only). Later flags
 // (--ride) join this list.
-export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel'];
+export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless'];
 // The long-game budget (roadmap.md): a veteran may win at most this much more often.
 export const BUDGET_PTS = 2;
 export const BAND = [0.08, 0.12];
@@ -2264,7 +2300,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
+      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).

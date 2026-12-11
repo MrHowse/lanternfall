@@ -618,6 +618,7 @@ export class Game {
     const B = this.brewStats ? this.brewStats(p) : null; // bell-bronze, kiln-heart, glowworm (src/brews.js)
     const L = this.lanternStats(b.light + sum('light') + (B?.light || 0), !!has('shroud'), sum('notice') + (B?.notice || 0)), lit = L.lit; // the dial (src/lantern.js)
     this.photicStats?.(L); // the Lampless Abbess shrinks your light (src/photic.js)
+    const bless = (k) => (this.blessBonus ? this.blessBonus(k) : 0); // Sister Ama's blessing (src/faith.js)
     return {
       dice: wd ? wd.dmg : '1d3',
       dmgBonus: b.dmg + (w ? w.ench : 0) + sum('dmgBonus') + fury + A.dmg + (B?.dmg || 0),
@@ -632,10 +633,10 @@ export class Game {
       // the variety sweep, item 5 (src/charms.js): the new lenses' fields
       flashRadius: sum('flashRadius'), flashDaze: sum('flashDaze'), lanceOil: sum('lanceOil'), lanceMark: sum('lanceMark'),
       crit: Math.max(0, 0.05 + b.crit + sum('crit')), // a cutpurse's farthing adds to it
-      stealth: Math.max(-0.5, b.stealth + sum('stealth')), // below -0.5 would wake sleepers too often (1 / (1 + stealth))
-      regen: (1 + b.regen * 0.6) * mods.reduce((n, d) => n * (d.regen || 1), 1) * (onMoss ? moss.mossRegen : 1) * A.regen * (this.lampRegen ? this.lampRegen(defs) : 1) * (this.hallowRegen ? this.hallowRegen() : 1), // a lamplighter's amulet in a lit lamp's ring (src/charms.js); a Hallowed Ring (src/faith.js)
+      stealth: Math.max(-0.5, b.stealth + sum('stealth') + bless('stealth')), // below -0.5 would wake sleepers too often (1 / (1 + stealth))
+      regen: (1 + (b.regen + bless('regen')) * 0.6) * mods.reduce((n, d) => n * (d.regen || 1), 1) * (onMoss ? moss.mossRegen : 1) * A.regen * (this.lampRegen ? this.lampRegen(defs) : 1) * (this.hallowRegen ? this.hallowRegen() : 1), // a lamplighter's amulet in a lit lamp's ring (src/charms.js); a Hallowed Ring (src/faith.js)
       fury: !!fury,
-      oilSave: Math.max(-0.5, Math.min(0.8, b.oilSave + sum('oilSave') + A.oilSave)),
+      oilSave: Math.max(-0.5, Math.min(0.8, b.oilSave + sum('oilSave') + A.oilSave + bless('oilSave'))),
       // Relic flags (see MODDING.md).
       doorLight: lit && L.dial >= 2 && !!has('doorLight'),
       unseen: L.unseen,
@@ -1803,7 +1804,7 @@ export class Game {
   // Wits change that: above 10 you sense traps close by even in the dark; below
   // 10 you miss the ones lying in moss light beyond your own lantern's.
   spotTraps() {
-    const lv = this.level, p = this.player, sense = attrEffects(p.attr).trapSense;
+    const lv = this.level, p = this.player, sense = attrEffects(p.attr).trapSense + (this.blessBonus?.('trapSense') || 0); // a Blessing of Clear Sight (src/faith.js)
     let own = null;
     for (const tr of lv.traps || []) {
       if (tr.found) continue;
@@ -1935,6 +1936,7 @@ export class Game {
     if (c.kind === 'gutter') return this.chooseGutter(i);
     if (c.kind === 'epitaph') { const ok = this.chooseEpitaph(i); this.afterMove(); return ok; } // Sister Ama's candle wall (src/candles.js)
     if (c.kind === 'rite') { const ok = this.chooseRite(i); this.afterMove(); return ok; }
+    if (c.kind === 'blessing') { const ok = this.chooseBlessing(i); this.afterMove(); return ok; } // Sister Ama's blessings (src/faith.js)
     if (c.kind === 'altar') {
       if (p.x !== c.x || p.y !== c.y || tileAt(this.level, c.x, c.y) !== T.ALTAR) { this.s.pendingChoice = null; return false; }
       const boon = this.reg.boon[c.options[i].id];
@@ -2188,6 +2190,7 @@ export function buildRegistry(base, mods = []) {
     shops: (base.shops || SHOPS).map((d) => ({ ...d })),
     affixes: (base.affixes || AFFIXES).map((d) => ({ ...d })), // words on single pieces of gear (src/data/affixes.js)
     spells: (base.spells || []).map((d) => ({ ...d })), // spells and prayers (src/magic.js); the magic pack adds the Wickwright's
+    blessings: (base.blessings || []).map((d) => ({ ...d })), // Sister Ama's blessings (src/faith.js); the faith pack adds them
     hooks: {},
     filters: {},
     generators: {},
@@ -2213,6 +2216,8 @@ export function buildRegistry(base, mods = []) {
     addAffix: (def) => upsert(reg.affixes, def),
     // A spell or prayer { id, name, level, school, pays, cost, aim, check?, cast } (src/magic.js, MODDING.md).
     addSpell: (def) => upsert(reg.spells, def),
+    // A blessing Sister Ama sells { id, name, short, gold, desc, ...bonus fields } (src/faith.js, MODDING.md).
+    addBlessing: (def) => upsert(reg.blessings, def),
     addShop: (def) => upsert(reg.shops, { sells: () => false, services: [], ...def }),
     addStock: (shopId, itemId, qty = 1) => { const s = reg.shops.find((x) => x.id === shopId); if (s) s.always = [...(s.always || []), { id: itemId, qty }]; },
     editMonster: (id, changes) => upsert(reg.monsters, { id, ...changes }),
@@ -2245,6 +2250,7 @@ export function buildRegistry(base, mods = []) {
   reg.shop = Object.fromEntries(reg.shops.map((d) => [d.id, d]));
   reg.affix = Object.fromEntries(reg.affixes.map((d) => [d.id, d]));
   reg.spell = Object.fromEntries(reg.spells.map((d) => [d.id, d]));
+  reg.blessing = Object.fromEntries(reg.blessings.map((d) => [d.id, d]));
   return reg;
 }
 

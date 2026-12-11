@@ -370,6 +370,12 @@ export const SOUNDS = {
   prayShrug: { type: 'tone', wave: 'sine', freq: 220, to: 55, dur: 1, gain: 0.05, rev: 0.6,
     also: [{ type: 'noise', color: 'brown', filter: 'lowpass', freq: 800, to: 100, dur: 0.8, gain: 0.04 }] },
   vigilKeep: { type: 'tone', wave: 'sine', freq: 392, to: 392, dur: 1.4, attack: 0.3, gain: 0.03, rev: 0.7 },
+  // Magic and the Chapel, item 3: Sister Ama's blessing laid on (two bells a fifth
+  // apart, over her hand's soft brush), and the blessing settling back into the town
+  // (the same two bells, falling, fainter).
+  blessing: { type: 'chord', wave: 'sine', freqs: [659, 988, 1319], step: 0.14, dur: 1.3, attack: 0.05, gain: 0.04, rev: 0.6,
+    also: [{ type: 'noise', color: 'pink', filter: 'bandpass', freq: 900, q: 1.5, dur: 0.35, attack: 0.1, gain: 0.02 }] },
+  blessingEnd: { type: 'chord', wave: 'sine', freqs: [988, 659], step: 0.2, dur: 1.1, attack: 0.05, gain: 0.025, rev: 0.7 },
 };
 
 // game.fx entry type -> sound key. A few types pick a variant in src/audio.js
@@ -450,6 +456,8 @@ export const FX_SOUNDS = {
   pray: 'pray', devotion: 'devotion', votive: 'votive', turnDark: 'turnDark', mercy: 'mercy', blessBlade: 'blessBlade',
   rebuke: 'rebuke', hallowRing: 'hallowRing', stillFlame: 'stillFlame', candleWay: 'candleWay', vigil: 'vigil',
   vigilSave: 'vigilSave', hallowLamp: 'hallowLamp', prayShrug: 'prayShrug', vigilKeep: 'vigilKeep',
+  // Magic and the Chapel, item 3 (src/faith.js): a blessing laid on, and its end on coming home.
+  blessing: 'blessing', blessingEnd: 'blessingEnd',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes

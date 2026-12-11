@@ -169,6 +169,8 @@ export const lampMethods = {
     if (l.paid) Object.assign(c, { title: T_.paidTitle, text: T_.paidText, options: [{ id: 'coax', name: T_.paidOpt, desc: T_.paidDesc }] });
     else {
       const options = [];
+      const blessed = this.blessLampOption?.(); // the Blessing of the Lit Path (src/faith.js): no oil, and sooner
+      if (blessed) options.push(blessed);
       if (p.inv.some((it) => it.type === L.LAMP_FLASK)) options.push({ id: 'flask', name: T_.flask, desc: T_.flaskDesc });
       if (!p.noLantern && p.oil >= L.LAMP_OIL) options.push({ id: 'lantern', name: T_.lantern, desc: T_.lanternDesc(p.oil) });
       if (!options.length) { this.msg(T_.needOil, 'dim'); this.interrupt = 'choice'; return true; }
@@ -186,6 +188,7 @@ export const lampMethods = {
     if (c.kind === 'lampline') return this.rideLine(Number(o.id));
     if (c.kind === 'lamphome') return this.startRide();
     const lv = this.level, l = lv.lamp, p = this.player;
+    let heat = 0;
     this.s.pendingChoice = null;
     if (!l || l.lit || l.x !== c.x || l.y !== c.y || cheb(p.x, p.y, l.x, l.y) !== 1) return false;
     if (o.id === 'flask') {
@@ -195,9 +198,13 @@ export const lampMethods = {
     } else if (o.id === 'lantern') {
       if (p.oil < L.LAMP_OIL) return false;
       p.oil -= L.LAMP_OIL;
+    } else if (o.id === 'blessed') {
+      heat = this.useBlessLamp?.() || 0;
+      if (!this.s.faith?.blessing?.used) return false;
     } else if (o.id !== 'coax' || !l.paid) return false;
     l.paid = true;
     this.startKindle(l);
+    if (heat && this.s.kindle) this.s.kindle.heat = heat;
     this.afterMove();
     return true;
   },

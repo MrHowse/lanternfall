@@ -215,6 +215,9 @@ export class Renderer {
         case 'hallowLamp': this.burst(e.x, e.y, '#ffd27a', 14, now, 1); break;
         case 'prayShrug': this.burst(e.x, e.y, '#2a2040', 12, now, 1); break;
         case 'vigilKeep': break; // in town, behind the shop sheet: heard, not seen
+        // Magic and the Chapel, item 3: Ama's blessing (in town, or the Lit Path at a lamp), and its end.
+        case 'blessing': this.flashes.push({ x: e.x, y: e.y, r: 1.5, colour: '#fff1a8', t0: now, dur: 700 }); this.burst(e.x, e.y, '#fff8e0', 8, now, 0.6); break;
+        case 'blessingEnd': this.burst(e.x, e.y, '#fff1a8', 4, now, 0.4); break;
         case 'learn': this.flashes.push({ x: e.x, y: e.y, r: 2, colour: '#ffd27a', t0: now, dur: 900 }); this.burst(e.x, e.y, '#ffe9a8', 10, now, 0.6); break;
         case 'win': this.flashes.push({ x: e.x, y: e.y, r: 12, colour: '#fff1a8', t0: now, dur: 2500 }); break;
         // A new map: drop effects still queued for the old one (a fall's damage number, say).
