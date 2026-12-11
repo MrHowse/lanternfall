@@ -396,7 +396,10 @@ a close pack of shy or shadow things when it has over 400 oil), `--no-lens`
 (it never buys a lens) and `--no-ink` (no night wells, so no
 Inkdark). Two more take the bot's newer habits away: `--old-lens` (only the
 verdant lens, no Lance, Flash only at shy or shadow packs) and `--no-ranged`
-(it never keeps a launcher and drops every arrow); `--bot-lens <id>` makes
+(it never keeps a launcher and drops every arrow); `--no-rite` (group 8) never
+pays for Sister Ama's rite of the chosen flame, which needs a Chronicle with five
+candles on her wall and a line of the flame, so measure it with
+`--campaign`; `--bot-lens <id>` makes
 every bot want that lens. Keep `--no-ink` within a point of the default: the Inkdark is meant
 to cost about what the slower wanderers give back.
 

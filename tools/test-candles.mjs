@@ -15,7 +15,6 @@ import { candleWallHtml } from '../src/ui-candles.js';
 import { FX_SOUNDS, SOUNDS } from '../src/data/sounds.js';
 import { HINTS } from '../src/data/hints.js';
 import { WHATS_NEW, WHATS_NEW_ID } from '../src/ui-whatsnew.js';
-import { HELP_TABS } from '../src/ui-help.js';
 import { makeExport, readExport } from '../src/transfer.js';
 import { veteranChronicle } from './chronicle-fixtures.mjs';
 import { makeRegistry, Bot, BEHAVIOUR_FLAGS, playRun } from './sim.mjs';
@@ -276,14 +275,12 @@ test('candles: sounds, hint, Help, What\'s new, MODDING and CHANGELOG', () => {
   assert.equal(h.when(new Game(reg).newRun('cw-hint0', 'wanderer'), { t: 'tick' }), false);
   g.enterLevel(1, { arrive: 'down' });
   assert.equal(h.when(g, { t: 'tick' }), false, 'only in Emberwell');
-  const help = HELP_TABS.map((t) => (typeof t.html === 'function' ? t.html({}) : t.html || '')).join(' ');
   assert.match(root('src/ui-help.js'), /candle wall/);
   assert.match(WHATS_NEW.find((b) => b.id === 'chronicle').text, /Sister Ama lights a candle/);
   assert.equal(WHATS_NEW_ID, 'longgame-2');
   const mod = root('MODDING.md');
   for (const w of ['flags.candles', 'candleWall', 'riteOptions', 'RITE_COST', 'shown(game)', 'candles: true']) assert.ok(mod.includes(w), `MODDING mentions ${w}`);
   assert.match(root('CHANGELOG.md'), /candle wall/);
-  void help;
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
