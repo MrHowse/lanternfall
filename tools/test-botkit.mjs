@@ -1,0 +1,222 @@
+#!/usr/bin/env node
+// Tests for the bot's lenses and launchers (roadmap.md, Variety sweep, "After the
+// sweep", item 2; decision b): the lens each calling's bot buys and fits, the
+// Lance and Flash it throws through them, the launcher it keeps, draws, shoots
+// (glass-tipped arrows at dangerous things) and puts away, the ammunition it
+// keeps and buys, the --old-lens and --no-ranged flags, and the census lines.
+// Run with: node tools/test-botkit.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Game } from '../src/game.js';
+import { T } from '../src/tiles.js';
+import { idx } from '../src/mapgen.js';
+import { makeRegistry, Bot, BEHAVIOUR_FLAGS, LENS_BY_CALLING, BOW_LENS, BOT_LENS, LENS_BOT_SPARE, SHOT_MIN, AMMO_BUY, playRun } from './sim.mjs';
+import { attachCensus, censusReport, LENS_EFFECT, VARIETY_ITEMS } from './census.mjs';
+
+const reg = makeRegistry();
+let failed = 0, passed = 0;
+function test(name, fn) {
+  const t0 = Date.now();
+  try { fn(); passed++; console.log(`ok   ${name} (${Date.now() - t0}ms)`); }
+  catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.stack.split('\n').slice(0, 5).join('\n     ')}`); }
+}
+const root = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+const give = (g, type, extra = {}) => { const it = g.makeItem(type, extra); g.player.inv.push(it); return it; };
+
+// A dark open hall on `depth`, the player at (22, 19), Open, plenty of oil (as in tools/test-lenses.mjs).
+function arena(seed = 'botkit', depth = 6, calling) {
+  const g = new Game(reg).newRun(seed, calling);
+  g.enterLevel(depth);
+  g.s.monsters = []; g.s.items = []; g.s.wanderers = 1e9;
+  const lv = g.level;
+  for (let y = 14; y <= 24; y++) for (let x = 8; x <= 50; x++) lv.tiles[idx(lv, x, y)] = T.FLOOR;
+  lv.traps = []; lv.lamp = null; lv.darkZones = []; lv.canals = null;
+  lv.lit.fill(0); lv.seen.fill(1);
+  if (lv.surf) lv.surf.fill(0);
+  g.player.x = 22; g.player.y = 19; g.player.oil = 1000;
+  lv.version = (lv.version || 0) + 1;
+  g.lightDirty(); g.afterMove();
+  return g;
+}
+const put = (g, type, x, y) => { const m = g.spawn(type, x, y, { asleep: false }); m.energy = 0; g.afterMove(); return m; };
+const wear = (g, type) => { const it = give(g, type); g.player.equip[g.idef(it).kind === 'lens' ? 'lens' : 'weapon'] = it.id; g.lightDirty(); g.afterMove(); return it; };
+const inShop = (g, id) => { const d = g.level.shops.find((x) => x.id === id); g.player.x = d.x; g.player.y = d.y; g.s.shop = id; };
+
+test('the lens each bot wants: its calling’s, the lighthouse with a long bow, --old-lens, --bot-lens, --no-lens', () => {
+  assert.deepEqual(Object.keys(LENS_BY_CALLING).sort(), reg.callings.map((c) => c.id).sort(), 'every calling has one');
+  for (const id of Object.values(LENS_BY_CALLING)) assert.equal(reg.item[id]?.kind, 'lens', id);
+  // Every lens of the sweep is wanted by some bot.
+  for (const id of VARIETY_ITEMS.lens) assert.ok(Object.values(LENS_BY_CALLING).includes(id) || id === BOW_LENS, id);
+  for (const c of reg.callings) {
+    const g = new Game(reg).newRun(`want-${c.id}`, c.id);
+    assert.equal(new Bot(g).wantedLens(), LENS_BY_CALLING[c.id], c.id);
+    assert.equal(new Bot(g, { oldLens: true }).wantedLens(), BOT_LENS);
+    assert.equal(new Bot(g, { noLens: true }).wantedLens(), null);
+    assert.equal(new Bot(g, { botLens: 'lens_pale' }).wantedLens(), 'lens_pale');
+  }
+  const g = new Game(reg).newRun('want-bow', 'sellsword');
+  give(g, 'spirebow');
+  assert.equal(new Bot(g).wantedLens(), BOW_LENS, 'a long bow kept: the lighthouse lens');
+  assert.equal(new Bot(g, { noRanged: true }).wantedLens(), LENS_BY_CALLING.sellsword, 'no bow kept with --no-ranged');
+  assert.ok(BEHAVIOUR_FLAGS.includes('--old-lens') && BEHAVIOUR_FLAGS.includes('--no-ranged'));
+});
+
+test('the bot buys and fits its lens on a rich trip home, and sells back the one it no longer wants', () => {
+  const g = new Game(reg).newRun('buy-cinder', 'sellsword');
+  const old = give(g, 'lens_verdant'); g.player.equip.lens = old.id;
+  const price = reg.item.lens_cinder.value;
+  g.player.gold = price + 80 + LENS_BOT_SPARE;
+  inShop(g, 'alchemist');
+  const bot = new Bot(g);
+  assert.equal(bot.wantLens(), true);
+  bot.trade('alchemist');
+  assert.equal(g.equipped('lens')?.type, 'lens_cinder');
+  assert.ok(!g.player.inv.some((it) => it.type === 'lens_verdant'), 'the verdant lens sold back');
+  assert.equal(bot.wantLens(), false, 'once');
+  const poor = new Game(reg).newRun('buy-poor', 'sellsword');
+  poor.player.gold = price + 80 + LENS_BOT_SPARE - 1;
+  assert.equal(new Bot(poor).wantLens(), false);
+});
+
+test('burning-glass: the bot lances the worst thing 2+ tiles off and sets it alight; not without the lens or with --old-lens', () => {
+  for (const [opts, lens, want] of [[{}, 'lens_burning', true], [{ oldLens: true }, 'lens_burning', false], [{}, null, false]]) {
+    const g = arena('lance-burn', 6, 'sapper');
+    g.player.inv = g.player.inv.filter((it) => it.type !== 'oil'); // else it throws a flask first
+    if (lens) wear(g, lens);
+    const ogre = put(g, 'ogre', 27, 19);
+    const bot = new Bot(g, opts);
+    const oil = g.player.oil;
+    bot.fight(g.dangers());
+    assert.equal(!!bot.notes.lanced, want, JSON.stringify(opts) + lens);
+    if (want) { assert.ok(ogre.status.burning > 0, 'alight'); assert.ok(g.player.oil < oil); }
+  }
+});
+
+test('bullseye lens: the bot lances a dangerous thing to mark it, and not one already marked', () => {
+  const g = arena('lance-mark', 6, 'lamplighter');
+  g.player.inv = g.player.inv.filter((it) => it.type !== 'oil');
+  wear(g, 'lens_bullseye');
+  const ogre = put(g, 'ogre', 27, 19);
+  const bot = new Bot(g);
+  bot.fight(g.dangers());
+  assert.equal(bot.notes.lanced, 1);
+  assert.ok(ogre.status.marked > 12, 'marked longer than a plain lance');
+  assert.equal(bot.lanceAt([{ m: ogre, d: 5 }]), false, 'not twice');
+});
+
+test('cinder lens: the bot flashes at two things beside it, and the flash scorches them; smoked: dazes them longer', () => {
+  for (const lens of ['lens_cinder', 'lens_smoked']) {
+    const g = arena(`flash-${lens}`, 6);
+    wear(g, lens);
+    const a = put(g, 'goblin', 23, 19), b = put(g, 'goblin', 22, 20);
+    a.hp = b.hp = 40; a.maxHp = b.maxHp = 40;
+    const bot = new Bot(g);
+    assert.equal(bot.flashPack(g.dangers()), true, lens);
+    assert.equal(bot.notes[lens === 'lens_cinder' ? 'flashScorch' : 'flashDaze'], 1);
+    if (lens === 'lens_cinder') assert.ok(a.hp < 40 && b.hp < 40, 'scorched');
+    else assert.ok(a.status.dazzled > 4, 'reeling longer');
+    // The default bot without such a lens does not flash at goblins.
+    const h = arena(`flash-none-${lens}`, 6);
+    put(h, 'goblin', 23, 19); put(h, 'goblin', 22, 20);
+    assert.equal(new Bot(h).flashPack(h.dangers()), false);
+  }
+});
+
+test('launchers: the bot keeps the best one worth a shot, draws it at a far threat, shoots glass at a dangerous one, takes its hand weapon back', () => {
+  const g = arena('shoot', 9, 'sellsword');
+  const sword = g.equipped('weapon');
+  give(g, 'sling'); const bow = give(g, 'spirebow');
+  give(g, 'arrows', { qty: 12 }); const glass = give(g, 'glass_arrows', { qty: 4 });
+  const bot = new Bot(g);
+  assert.ok(bot.shotScore(reg.item.sling ? g.makeItem('sling') : null) < SHOT_MIN, 'a sling is not worth it');
+  assert.equal(bot.keptLauncher(), bow);
+  const ogre = put(g, 'ogre', 27, 19);
+  assert.equal(g.dangers().length, 1, 'in sight');
+  bot.fight(g.dangers());
+  assert.equal(g.equipped('weapon'), bow, 'drawn');
+  assert.equal(bot.notes.drew, 1);
+  const before = glass.qty;
+  bot.fight(g.dangers());
+  assert.equal(bot.notes.shots, 1);
+  assert.equal(glass.qty, before - 1, 'a glass-tipped arrow at the ogre');
+  // Something beside us: the sword again.
+  ogre.x = 23; ogre.y = 19; g.afterMove();
+  bot.fight(g.dangers());
+  assert.equal(g.equipped('weapon'), sword, 'hand weapon back');
+  // Not drawn for a weak thing close by, nor with --no-ranged.
+  const h = arena('shoot-no', 9, 'sellsword');
+  give(h, 'spirebow'); give(h, 'arrows', { qty: 12 });
+  put(h, 'ogre', 27, 19);
+  const off = new Bot(h, { noRanged: true });
+  assert.equal(off.keptLauncher(), null);
+  off.fight(h.dangers());
+  assert.notEqual(h.idef(h.equipped('weapon')).launcher, 'arrow');
+});
+
+test('housekeeping keeps the launcher and what it shoots, drops other ammunition; --no-ranged drops all ammunition', () => {
+  for (const noRanged of [false, true]) {
+    const g = arena('keep', 4, 'sellsword');
+    const bow = give(g, 'latchling'); const bolts = give(g, 'bolts', { qty: 8 }); const arrows = give(g, 'arrows', { qty: 8 });
+    const bot = new Bot(g, { noRanged });
+    for (let i = 0; i < 6; i++) bot.housekeeping();
+    const inv = g.player.inv;
+    assert.equal(inv.includes(arrows), false, 'arrows dropped');
+    assert.equal(inv.includes(bolts), !noRanged, `bolts kept: ${!noRanged}`);
+    if (!noRanged) assert.ok(inv.includes(bow), 'latch kept'); // (--no-ranged may still carry it home to sell)
+    assert.notEqual(g.equipped('weapon'), bow, 'not wielded out of a fight');
+  }
+});
+
+test('the Banked Forge: arrows for a kept bow up to AMMO_BUY, and a bow when rich', () => {
+  const g = new Game(reg).newRun('forge', 'sellsword');
+  give(g, 'shortbow');
+  g.player.gold = 1000;
+  inShop(g, 'smith');
+  const stock = g.shopStock('smith');
+  if (!stock.some((it) => it.type === 'arrows')) stock.push(g.makeItem('arrows', { qty: 20 }));
+  const bot = new Bot(g);
+  bot.trade('smith');
+  const have = bot.ammoOf(bot.keptLauncher()).reduce((a, x) => a + x.qty, 0);
+  assert.ok(have >= Math.min(AMMO_BUY, 10), `bought arrows (${have})`);
+  assert.ok(have <= AMMO_BUY + 10);
+});
+
+test('census: shots per launcher, ammunition used, and each lens’s own effect', () => {
+  const g = arena('census-kit', 9, 'sellsword');
+  const c = attachCensus(g);
+  const bow = wear(g, 'spirebow'); give(g, 'arrows', { qty: 5 });
+  const m = put(g, 'ogre', 30, 19);
+  assert.ok(g.fireAt(m.x, m.y));
+  assert.equal(c.shots.spirebow, 1);
+  assert.equal(c.used.arrows, 1);
+  assert.equal(c.used.spirebow, 1);
+  g.player.equip.weapon = null; void bow;
+  wear(g, 'lens_burning');
+  m.x = 27; g.afterMove();
+  assert.ok(g.lance(m.x, m.y));
+  assert.equal(c.lens.lens_burning.lance, 1);
+  assert.equal(c.lens.lens_burning.effect, 1, 'set one alight');
+  for (const id of VARIETY_ITEMS.lens) assert.ok(LENS_EFFECT[id], id);
+  const rep = censusReport([{ census: c }], reg);
+  assert.match(rep, /lenses worn/);
+  assert.match(rep, /shots \(launcher: shots fired\): spirebow 1/);
+});
+
+test('a short sim with the kit: no stuck runs, no errors', () => {
+  for (const calling of ['sellsword', 'sapper', 'lamplighter']) {
+    const r = playRun(reg, `botkit-${calling}`, { calling, maxTurns: 8000 });
+    assert.equal(r.error, null, String(r.error?.stack));
+    assert.ok(!r.stuck || r.stuck.kind === 'turn limit', JSON.stringify(r.stuck));
+  }
+});
+
+test('docs: MODDING and the roadmap name the flags; CHANGELOG has a line', () => {
+  const sim = root('tools/sim.mjs');
+  for (const f of ['--old-lens', '--no-ranged', '--bot-lens']) assert.ok(sim.includes(f), f);
+  assert.match(root('roadmap.md'), /--no-ranged/);
+  assert.match(root('MODDING.md'), /--old-lens/);
+  assert.match(root('CHANGELOG.md'), /launcher/i);
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed) process.exitCode = 1;

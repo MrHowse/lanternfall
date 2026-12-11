@@ -1257,8 +1257,9 @@ export class Bot {
       const want = this.wantedLens(), it = stock().find((x) => x.type === want);
       if (it && g.buyPrice(it, id) <= (p.gold || 0) - RESERVE - LENS_BOT_SPARE && pay(it)) {
         const mine = p.inv.find((x) => x.type === want);
+        // Sold first: fitting a lens takes a turn, and a turn closes the shop.
+        for (const old of p.inv.slice()) if (old !== mine && g.idef(old).kind === 'lens' && g.shopBuys(id, old)) { const c = g.sellPrice(old, id); if (g.sell(id, old.id)) { this.notes.sold++; this.notes.earned += c; } }
         if (mine && !g.isEquipped(mine)) { g.toggleEquip(mine.id); this.notes.lens = (this.notes.lens || 0) + 1; }
-        for (const old of p.inv.slice()) if (old !== mine && g.idef(old).kind === 'lens' && !g.isEquipped(old) && g.shopBuys(id, old)) { const c = g.sellPrice(old, id); if (g.sell(id, old.id)) { this.notes.sold++; this.notes.earned += c; } }
       }
     }
     if (id === 'chapel' && (p.hp < p.maxHp * 0.7 || p.status.poison)) g.service(id, 'tend');
