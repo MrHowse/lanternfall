@@ -3,6 +3,7 @@
 import { Game, MAX_DEPTH, INV_MAX, SAVE_VERSION, xpNeed, ATTRS, ATTR_NAMES, ATTR_BASE, ATTR_MAX, attrCost, buildCost, attrPool, recommendedAttr, validateBuild, attrEffects, applyAncestry, NAMES } from './game.js';
 import { WORKS } from './data/works.js';
 import { TOWN_NAME, STASH_MAX } from './data/shops.js';
+import { CARRIED_TEXT } from './data/carried.js';
 import { Renderer } from './render.js';
 import { TILE, T, walkable } from './tiles.js';
 import { idx, inside, tileAt } from './mapgen.js';
@@ -1373,7 +1374,8 @@ export class UI {
     const draw = () => {
       const B = g.bounties(), p = g.player;
       const full = B.active.length >= 2;
-      const ready = B.active.filter((c) => g.bountyProgress(c).done).length;
+      const standing = g.standingBounties?.() || [];
+      const ready = [...B.active, ...standing].filter((c) => g.bountyProgress(c).done).length;
       const offer = (c, i) => `<button class="perk" data-i="${i}"${full ? ' disabled' : ''}><kbd>${i + 1}</kbd><b>${esc(g.bountyTitle(c))}</b><span>${esc(c.note || '')}</span><span class="k">Reward: ${esc(g.bountyReward(c))}</span></button>`;
       // Giving up is for good, so it takes two presses: the first arms the button.
       const held = (c) => {
@@ -1386,6 +1388,7 @@ export class UI {
         <p class="greet">${esc(shop.greet || '')}</p>
         <h3>Posted ${full ? '<small>(you already hold two contracts)</small>' : ''}</h3>
         ${B.offers.length ? `<div class="perks">${B.offers.map(offer).join('')}</div>` : '<p class="k">Nothing new posted. Come back after your next trip down.</p>'}
+        ${standing.length ? `<h3>${esc(CARRIED_TEXT.standingHead)}</h3><ul class="effects">${standing.map((c) => { const pr = g.bountyProgress(c); return `<li><b>${esc(g.bountyTitle(c))}</b> <span class="${pr.done ? 'good' : 'k'}">${pr.done ? 'done: collect your reward' : 'still carried'}</span> <small>(${esc(g.bountyReward(c))})</small><br><small class="k">${esc(c.note || '')}</small></li>`; }).join('')}</ul>` : ''}
         <h3>Your contracts</h3>
         ${B.active.length ? `<ul class="effects">${B.active.map(held).join('')}</ul>` : '<p class="k">None. Take up to two.</p>'}
         <div class="btns">

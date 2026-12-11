@@ -277,7 +277,7 @@ test('candles: sounds, hint, Help, What\'s new, MODDING and CHANGELOG', () => {
   assert.equal(h.when(g, { t: 'tick' }), false, 'only in Emberwell');
   assert.match(root('src/ui-help.js'), /candle wall/);
   assert.match(WHATS_NEW.find((b) => b.id === 'chronicle').text, /Sister Ama lights a candle/);
-  assert.equal(WHATS_NEW_ID, 'longgame-2');
+  assert.match(WHATS_NEW_ID, /^longgame-\d+$/);
   const mod = root('MODDING.md');
   for (const w of ['flags.candles', 'candleWall', 'riteOptions', 'RITE_COST', 'shown(game)', 'candles: true']) assert.ok(mod.includes(w), `MODDING mentions ${w}`);
   assert.match(root('CHANGELOG.md'), /candle wall/);

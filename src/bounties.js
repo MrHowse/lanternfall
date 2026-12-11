@@ -7,11 +7,16 @@
 //
 // Run state (plain JSON, saved with the run; missing in older saves, which is fine):
 //   s.bounty = { offers: [contract], active: [contract], paid: n, posted: trips }
-//   contract = { id, kind: 'slay'|'unique'|'depth', target, n, base, gold, item, done }
+//   contract = { id, kind: 'slay'|'unique'|'depth'|'relight', target, n, base, gold, item, done }
+//   s.bounty.grudgePaid / grudgeTold = { contract id: true }: the standing grudge
+//   contracts (src/carried.js grudgeContracts) paid, and told done, this descent.
+//   A standing contract is always held, takes none of the BOUNTY_ACTIVE_MAX
+//   places, and is never in offers or active.
 //
 // Offers are drawn from their own seeded RNG (seed + trip number), so the board
 // never shifts the main dungeon RNG.
 import { Rng, hashSeed } from './rng.js';
+import { CARRIED_TEXT } from './data/carried.js';
 
 // (game.js has pluralName too; a copy here keeps this module free of a circular import.)
 function pluralName(name) {
@@ -89,6 +94,7 @@ export const bountyMethods = {
   bountyTitle(c) {
     if (c.kind === 'slay') { const d = this.reg.monster[c.target]; return `Slay ${c.n} ${c.n === 1 ? d?.name : pluralName(d?.name || c.target)}`; }
     if (c.kind === 'relight') return `Relight the lamp on depth ${c.n}`; // w3-lamps
+    if (c.kind === 'grudge') return CARRIED_TEXT.contractTitle(c.name, this.reg.monster[c.target]?.name || c.killerName || c.target); // src/carried.js
     if (c.kind === 'unique') return `Bring down ${this.reg.monster[c.target]?.name || c.target}`;
     return `Reach depth ${c.n}`;
   },
@@ -99,6 +105,7 @@ export const bountyMethods = {
     let have = 0, need = c.n;
     if (c.kind === 'slay') have = Math.max(0, (s.stats.kills[c.target] || 0) - (c.base ?? s.stats.kills[c.target] ?? 0));
     else if (c.kind === 'relight') { need = 1; have = s.lamps?.[c.n] ? 1 : 0; } // w3-lamps
+    else if (c.kind === 'grudge') { need = 1; have = this.lanternHome?.(c.gutter) ? 1 : 0; } // src/carried.js
     else if (c.kind === 'unique') { need = 1; have = this.legend().slain[c.target] != null ? 1 : 0; }
     else {
       // stats.deepest starts at 1, so only count it once you have actually been down.
@@ -141,9 +148,10 @@ export const bountyMethods = {
     if (!this.atBoard()) return 0;
     const p = this.player;
     let n = 0;
-    for (const c of B.active.slice()) {
+    for (const c of [...B.active, ...this.standingBounties()]) {
       if (!this.bountyProgress(c).done) continue;
-      B.active.splice(B.active.indexOf(c), 1);
+      if (c.standing) (B.grudgePaid ||= {})[c.id] = true;
+      else B.active.splice(B.active.indexOf(c), 1);
       p.gold = (p.gold || 0) + c.gold;
       this.s.stats.gold += c.gold;
       if (c.item && this.reg.item[c.item.type]) {
@@ -168,11 +176,21 @@ export const bountyMethods = {
   // After a kill or a new level: tell the player when a contract is done.
   checkBounties() {
     const B = this.s.bounty;
-    if (!B || !B.active?.length) return;
-    for (const c of B.active) {
+    for (const c of B?.active || []) {
       if (c.done || !this.bountyProgress(c).done) continue;
       c.done = true;
       this.msg(`Contract fulfilled: ${this.bountyTitle(c)}. Claim your reward at the Wick Ledger in Emberwell.`, 'good');
     }
+    // Standing grudge contracts (src/carried.js): told once each.
+    for (const c of this.standingBounties()) {
+      if (this.s.bounty?.grudgeTold?.[c.id] || !this.bountyProgress(c).done) continue;
+      const Bt = (this.s.bounty ||= { offers: [], active: [], paid: 0, posted: -1 });
+      (Bt.grudgeTold ||= {})[c.id] = true;
+      this.msg(`Contract fulfilled: ${this.bountyTitle(c)}. Claim your reward at the Wick Ledger in Emberwell.`, 'good');
+    }
   },
+
+  // The standing contracts on the board this descent (always held): the grudge
+  // contracts of src/carried.js, not yet paid. [] in a descent without memories.
+  standingBounties() { return this.grudgeContracts?.() || []; },
 };

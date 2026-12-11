@@ -166,6 +166,7 @@ export const HELP_TABS = [
         <li><b>The Relit City register:</b> on the Shaft, every city lamp anyone has ever relit, how many nights it burned and who lit it. Hover over a lamp. It is only a record: each descent’s lamps start dark.</li>
         <li><b>The flame remembers.</b> Your lantern is lit from the last delver who died, and carries up to three memories of how it went. They are warnings, not gifts.</li>
         <li><b>Gutterlights.</b> Where someone died, their lantern burns on for a few nights. Step on one to take its oil or their heirloom, or to tend it for whoever comes next.</li>
+        <li><b>Carried lanterns.</b> A unique that takes lanterns earns a title (see its tooltip). While one carries yours, the Wick Ledger pays to bring it home.</li>
         <li><b>Sister Ama’s candle wall.</b> When a gutterlight burns down, Ama lights a candle for it in the Chapel of the Last Candle. At ${EPITAPH_AT} candles she will tell you about the fallen (free); at ${RITE_AT} she holds the rite of the chosen flame: for ${RITE_COST} gold, once a descent, pick a death from the line and your flame carries its memory in place of the oldest one.</li>
         <li><b>The Lore of Ruin.</b> Learn how the city works and it is written down for good: ${k('c')}, then the Lore of Ruin tab.</li>
         <li><b>Unlocks.</b> New callings and ancestries open as you reach milestones over many descents.</li>

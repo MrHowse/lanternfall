@@ -17,6 +17,7 @@ import { bountyMethods } from './bounties.js';
 import { lanternMethods, NOISE, AMBUSH_MULT, compass } from './lantern.js';
 import { flameMethods } from './flame.js';
 import { candleMethods } from './candles.js';
+import { carriedMethods } from './carried.js';
 import { waterwaysMethods, guardWater } from './waterways.js';
 import { SHOPS, START_GOLD, TOWN_NAME } from './data/shops.js';
 import PACKS from './packs/index.js';
@@ -2127,6 +2128,8 @@ export class Game {
       addSection(info, { id: 'lantern', order: 10, title: 'Carries a lantern',
         text: `${gr.name}'s, taken when they fell. Its light goes where this one goes, and it is tougher for it. Kill it to bring the lantern home${heir ? `, and ${gr.name}'s ${heir} with it` : ''}.` });
     }
+    // A unique that has taken lanterns over many nights has a title (src/carried.js).
+    this.carriedSection?.(m, info, addSection);
     return info;
   }
 
@@ -2230,6 +2233,8 @@ Object.assign(Game.prototype, districtMethods);
 Object.assign(Game.prototype, flameMethods);
 // Sister Ama's candle wall: epitaphs and the rite of the chosen flame (src/candles.js).
 Object.assign(Game.prototype, candleMethods);
+// Carried lanterns: the lifetime tally, titles and the standing grudge contract (src/carried.js).
+Object.assign(Game.prototype, carriedMethods);
 // Umbral ground, chasms and falls (src/umbral.js); the knock (src/echo.js).
 import { umbralMethods } from './umbral.js';
 import { echoMethods } from './echo.js';

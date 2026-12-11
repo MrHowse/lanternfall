@@ -11,6 +11,8 @@ import { GUTTER_NIGHTS } from './flame.js';
 import { MAX_DEPTH } from './game.js';
 import { foldNightLines } from './lore.js';
 import { lampRegister, foldLampLines } from './lamps.js';
+import { carriedTally } from './carried.js';
+import { CARRIED_TEXT } from './data/carried.js';
 import { TOWN_NAME } from './data/shops.js';
 import { idx, inside } from './mapgen.js';
 import { landmarkMarker } from './ui-landmarks.js';
@@ -362,9 +364,17 @@ export function installChronicleUi(UI) {
       <div class="mems"><h3>${live ? 'Your flame remembers' : 'The next flame will remember'}</h3>
         ${mems.length ? mems.map((m) => `<div class="mem"><b>${esc(m.name)}</b><p>${esc(m.desc)}</p><p style="color:var(--dim)">From ${esc(m.from)}, night ${m.night}.</p></div>`).join('') : `<p class="none">${g?.s.daily ? 'Nothing. Today’s descent is the same for everyone, so the flame keeps its memories to itself.' : 'Nothing yet. Memories come from the three most recent deaths in the line.'}</p>`}
         <p style="color:var(--dim);font-size:14px">Each death passes a warning to the next flame, not a gift. A win frees the flame, and the line starts again.${c.flags.freedLines ? ` Lines freed so far: <b>${c.flags.freedLines}</b>.` : ''}</p>
+        ${takersHtml(c)}
         ${ama.length ? `<p class="ama">Sister Ama's candle wall, in the Chapel of the Last Candle, for lanterns burnt down: ${esc(ama.slice(-12).join(', '))}${ama.length > 12 ? `, and ${ama.length - 12} more` : ''}.</p>` : ''}
       </div></div>`;
   };
+
+  // The uniques that have taken lanterns from the line, with their titles (src/carried.js).
+  function takersHtml(c) {
+    const all = carriedTally(c);
+    if (!all.length) return '';
+    return `<p class="takers"><b>${esc(CARRIED_TEXT.lineHead)}.</b> ${all.slice(0, 6).map((e) => esc(CARRIED_TEXT.lineRow(e.name, e.title, e.taken, e.home))).join(' ')}</p>`;
+  }
 
   // ---------- the side panel: the flame's memories ----------
   const flameBlock = {

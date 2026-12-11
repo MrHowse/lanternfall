@@ -294,6 +294,7 @@ export const flameMethods = {
     this.msg(`${gr.name}'s lantern clatters to the floor, still lit. The flame is back in the line.`, 'story');
     this.fx.push({ t: 'gutter', x: m.x, y: m.y, act: 'avenged' });
     if (gr.gutter) this.chronEvent({ t: 'gutter', id: gr.gutter, act: 'avenged', killer: m.type });
+    this.checkBounties?.(); // a standing grudge contract is done now (src/carried.js)
   },
 
   // ---------- filters ----------
