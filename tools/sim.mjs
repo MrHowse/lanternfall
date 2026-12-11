@@ -5,7 +5,7 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
-//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--no-ink] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
+//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--bot-lens id] [--no-ink] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
 //                     [--unlocks] [--campaign N] [--campaigns K] [--dawn] [--census]
 //
 // --census (variety sweep item 7) adds the content census to the report
@@ -30,7 +30,11 @@
 // Bot.step, avoidWater); --no-flash stops it flashing shy or shadow packs
 // (Bot.flashPack, which the default bot does); --no-lens stops it buying and
 // fitting the verdant lens at the Glimmerglass Apothecary (Bot.trade; the bot
-// walks there only on a trip home that would buy it, Bot.wantLens); --no-ink is
+// walks there only on a trip home that would buy it, Bot.wantLens); --old-lens
+// plays the lens as before the sweep's item 2 (only the verdant lens, no lance,
+// flashes only at shy or shadow packs); --no-ranged never keeps a launcher and
+// drops every arrow (the bot before item 2; Bot.keptLauncher, Bot.shoot);
+// --bot-lens <id> (not an A/B flag) makes every bot want lens <id>; --no-ink is
 // not about the bot but the world: it switches the Inkdark off for the run (no
 // night wells, src/inkdark.js; game.noInk), so the A/B measures the Inkdark
 // itself. With one, the same seeds are played with the
@@ -72,12 +76,13 @@ import { MONSTERS } from '../src/data/monsters.js';
 import { ITEMS, OIL_FLASK } from '../src/data/items.js';
 import { PERKS } from '../src/data/perks.js';
 import { CALLINGS } from '../src/data/callings.js';
-import { T, trapKind } from '../src/tiles.js';
-import { idx } from '../src/mapgen.js';
+import { T, trapKind, walkable } from '../src/tiles.js';
+import { idx, tileAt } from '../src/mapgen.js';
 import { BARREL_BLAST } from '../src/data/landmarks.js';
 import { FIRE_CODE } from '../src/surfaces.js';
 import { ICE } from '../src/data/ice.js';
 import { FLASH } from '../src/data/lanternarts.js';
+import { line, dist } from '../src/fov.js';
 import mods from '../mods/index.js';
 import { SLOT_KINDS } from '../src/data/lenses.js';
 // What blockedBy() says when a known monster stands in the way (asleep or awake).
@@ -137,6 +142,28 @@ export const FLASH_BOT_OIL = 400, FLASH_PACK = 2, FLASH_NEAR = 3;
 // putting out fires, glowing).
 export const BREW_JUNK = new Set(['s_toll', 's_grasp', 's_thirst', 'w_quicken', 'w_knit', 'w_oil', 'w_swap', 'w_beckon', 'p_canal', 'p_quench', 'p_glow', 'p_soot']);
 export const BOT_LENS = 'lens_verdant', LENS_BOT_SPARE = 100;
+// After the sweep, item 2 (decision b): the lens each calling's bot buys (the
+// verdant lens before this; --old-lens plays that way). An invented rule: the
+// lens that suits how the calling's bot plays. A bot that keeps a long bow (an
+// arrow launcher reaching BOW_LENS_RANGE or more) wants the lighthouse lens
+// instead, to see what it could shoot. --bot-lens <id> makes every bot want <id>.
+export const LENS_BY_CALLING = { wanderer: 'lens_verdant', alchemist: 'lens_verdant', shade: 'lens_smoked', lamplighter: 'lens_bullseye', sellsword: 'lens_cinder', veteran: 'lens_fisheye', sapper: 'lens_burning' };
+export const BOW_LENS = 'lens_lighthouse', BOW_LENS_RANGE = 9;
+// With a cinder or smoked lens the bot also flashes at LENS_PACK or more things
+// of any kind within LENS_NEAR tiles (Bot.flashPack); with a bullseye or the
+// burning-glass it lances the worst thing 2 or more tiles off, with more than
+// LANCE_BOT_OIL oil (Bot.lanceAt).
+export const LENS_PACK = 2, LENS_NEAR = 2, LANCE_BOT_OIL = 300;
+// After the sweep, item 2: launchers (src/archery.js). The bot keeps the best
+// launcher it carries whose shot is worth SHOT_MIN or more (Bot.shotScore: a sling
+// is not), with the ammunition it shoots; it draws it at a threat SHOOT_FROM or
+// more tiles off (danger DRAW_DANGER or more), shoots while nothing is beside it,
+// and takes its hand weapon back when something is. --no-ranged: the old bot
+// (no launcher, every arrow dropped). At the Banked Forge it buys a launcher with
+// LAUNCHER_SPARE gold over RESERVE left after it, and ammunition up to AMMO_BUY.
+export const SHOT_MIN = 3.5, SHOOT_FROM = 4, DRAW_DANGER = 40, LAUNCHER_SPARE = 100, AMMO_BUY = 20;
+// The plain ammunition of each kind, for a launcher's worth (its dice).
+const AMMO_BASE = { stone: 'stones', arrow: 'arrows', bolt: 'bolts' };
 // group 6: how far the bot walks out of ink to rest (Bot.leaveInk).
 export const INK_BOT_REACH = 30;
 const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'a_might', 'nimble', 'a_agility', 'a_grit', 'crit', 'lamp', 'a_wits', 'blood', 'alch', 'fury', 'quiet'];
@@ -179,6 +206,12 @@ export class Bot {
     this.noFlash = !!opts.noFlash;
     // noLens (--no-lens): never buy a lens; the default bot buys and fits the verdant lens (trade).
     this.noLens = !!opts.noLens;
+    // After the sweep, item 2: oldLens (--old-lens) buys only the verdant lens and
+    // never uses the lens arts below; noRanged (--no-ranged) never keeps a launcher;
+    // botLens (--bot-lens id) is the lens every bot wants (wantedLens).
+    this.oldLens = !!opts.oldLens;
+    this.noRanged = !!opts.noRanged;
+    this.botLens = opts.botLens || null;
     // dawn (--dawn): take THE DAWN ROAD at the stone and climb home (pickEnding, climb).
     this.dawn = !!opts.dawn;
     this.resting = false;
@@ -264,19 +297,146 @@ export class Bot {
   // --- group 6: lantern arts. Flash when FLASH_PACK or more shy or shadow
   // things it can see stand within FLASH_NEAR tiles and in the flash's reach,
   // none of them already fleeing, with more than FLASH_BOT_OIL oil and the wick
-  // ready. It never lances (Lance only lights and marks). ---
+  // ready. After the sweep, item 2: a fish-eye lens's extra reach counts in
+  // FLASH_NEAR, and with a cinder lens (the flash scorches) or a smoked lens (it
+  // dazes longer) LENS_PACK or more things of any kind within LENS_NEAR do too
+  // (for the smoked lens, things it would daze that are not dazed already). ---
   flashPack(threats) {
     const g = this.g, p = g.player;
-    if (this.noFlash || !g.flash || p.oil <= FLASH_BOT_OIL || g.flashReadyIn() > 0 || g.artBlock('A flash', FLASH.oil)) return false;
-    const reach = g.flashTargets();
-    const pack = threats.filter((m) => cheb(m.x, m.y, p.x, p.y) <= FLASH_NEAR && g.flashBurns(g.mdef(m)) && !m.status.afraid && reach.includes(m));
-    if (pack.length < FLASH_PACK) return false;
+    if (this.noFlash || !g.flash || p.oil <= FLASH_BOT_OIL || g.flashReadyIn() > 0 || g.artBlock('A flash', this.oldLens ? FLASH.oil : g.flashCost())) return false;
+    const reach = g.flashTargets(), st = this.oldLens ? {} : g.stats();
+    const nearBy = FLASH_NEAR + Math.max(0, st.flashRadius || 0);
+    const pack = threats.filter((m) => cheb(m.x, m.y, p.x, p.y) <= nearBy && g.flashBurns(g.mdef(m)) && !m.status.afraid && reach.includes(m));
+    let why = 'flash';
+    if (pack.length < FLASH_PACK) {
+      const scorch = !this.oldLens && g.wornAll?.('flashScorch').length, daze = (st.flashDaze || 0) > 0;
+      if (!scorch && !daze) return false;
+      const crowd = reach.filter((m) => threats.includes(m) && cheb(m.x, m.y, p.x, p.y) <= LENS_NEAR && (scorch || (g.flashDaze(g.mdef(m)) > 0 && !m.status.dazzled)));
+      if (crowd.length < LENS_PACK) return false;
+      why = scorch ? 'flashScorch' : 'flashDaze';
+    }
     if (!g.flash()) return false;
     this.notes.flashed = (this.notes.flashed || 0) + 1;
-    this.log('flash', pack.length);
+    if (why !== 'flash') this.notes[why] = (this.notes[why] || 0) + 1;
+    this.log('flash', why, pack.length);
     return true;
   }
+  // After the sweep, item 2: a Lance through a bullseye lens (marked longer and
+  // cheaper: your blows land more often) or the burning-glass (what it touches
+  // catches fire). The most dangerous thing 2 or more tiles off that the beam
+  // reaches, not marked already (bullseye) or burning already (burning-glass, and
+  // at least 8 health), with more than LANCE_BOT_OIL oil. Not when the beam would
+  // light oil or grease beside the bot.
+  lanceAt(near) {
+    const g = this.g, p = g.player;
+    if (this.oldLens || this.noLens || !g.lance) return false;
+    const burn = !!g.wornWith?.('lanceBurn'), mark = (g.stats().lanceMark || 0) > 0;
+    if ((!burn && !mark) || p.oil <= LANCE_BOT_OIL || g.artBlock('A lance', g.lanceCost())) return false;
+    const reach = g.lanceRange();
+    const cands = near.filter(({ m, d }) => d >= 2 && d <= reach && !g.mdef(m).townsfolk && !m.peaceful && (burn ? !m.status.burning && m.hp >= 8 : !m.status.marked && this.danger(m) >= DRAW_DANGER))
+      .sort((a, b) => this.danger(b.m) - this.danger(a.m));
+    for (const { m } of cands) {
+      const z = g.lancePath(m.x, m.y);
+      if (!z.monsters.includes(m)) continue;
+      if (burn && z.path.some(([x, y]) => cheb(x, y, p.x, p.y) <= 1 && g.surfaceAt(x, y) && g.surfaceAt(x, y) !== 'fire' && g.flammable?.(g.surfaceAt(x, y)))) continue;
+      if (!g.lance(m.x, m.y)) return false;
+      this.notes.lanced = (this.notes.lanced || 0) + 1;
+      this.log('lance', burn ? 'burn' : 'mark', m.type);
+      return true;
+    }
+    return false;
+  }
   // --- end group 6 ---
+
+  // --- After the sweep, item 2: launchers (src/archery.js) ---
+  // What one shot from launcher `it` is worth: its plain ammunition's dice plus
+  // its shot bonus (and a known plus), by its accuracy, slowed by a reload. 0 for a hand weapon.
+  shotScore(it) {
+    const g = this.g, d = g.idef(it);
+    if (!d?.launcher) return 0;
+    const ammo = g.reg.item[AMMO_BASE[d.launcher]];
+    const e = it.veiled ? 0 : it.ench || 0;
+    return (avgDice(ammo?.dmg || '1d4') + (d.shotBonus || 0) + e) * (0.8 + (d.acc || 0) / 100) * (100 / (100 + (d.reload || 0)));
+  }
+  // The launcher the bot keeps: the best one it carries worth SHOT_MIN or more,
+  // not one it knows is cursed (unless it is stuck in its hand already). Null with --no-ranged.
+  keptLauncher() {
+    const g = this.g;
+    if (this.noRanged) return null;
+    let best = null, bs = SHOT_MIN - 1e-9;
+    for (const it of g.player.inv) {
+      const d = g.idef(it);
+      if (d.kind !== 'weapon' || !d.launcher) continue;
+      if (it.cursed && !it.veiled && !g.isStuck(it)) continue;
+      const sc = this.shotScore(it);
+      if (sc > bs) { best = it; bs = sc; }
+    }
+    return best;
+  }
+  // The ammunition in the pack that launcher `bow` shoots.
+  ammoOf(bow) {
+    const g = this.g, kind = bow && g.idef(bow).launcher;
+    return kind ? g.player.inv.filter((it) => g.idef(it).kind === 'ammo' && g.idef(it).ammo === kind) : [];
+  }
+  // Would a shot from (the player) with reach `range` fly clear to m? As shotPath
+  // (src/archery.js), which needs the launcher in hand first.
+  shotClear(m, range) {
+    const g = this.g, p = g.player, lv = g.level;
+    let last = null;
+    for (const [x, y] of line(p.x, p.y, m.x, m.y)) {
+      const t = tileAt(lv, x, y);
+      if (dist(x, y, p.x, p.y) > range || !walkable(t) || t === T.DOOR || g.umbralBlocksShot?.(x, y)) break;
+      last = [x, y];
+      if (g.monsterAt(x, y)) break;
+    }
+    return !!last && last[0] === m.x && last[1] === m.y && (m.x !== p.x || m.y !== p.y);
+  }
+  // In a fight with nothing beside us: shoot the nearest thing in a clear line, or
+  // draw the launcher (a turn) for one SHOOT_FROM or more tiles off that is worth it.
+  // Glass-tipped arrows for a dangerous thing that is not dazed yet, tallow ones
+  // for a tough one that is not burning, else the plain ones.
+  shoot(near) {
+    const g = this.g, p = g.player;
+    const bow = this.keptLauncher();
+    if (!bow) return false;
+    const ammo = this.ammoOf(bow);
+    if (!ammo.length) return false;
+    const inHand = g.equipped('weapon') === bow;
+    if (!inHand && g.isStuck(g.equipped('weapon'))) return false;
+    const range = g.idef(bow).range ?? 8;
+    for (const { m, d } of near) {
+      if (d < 2 || d > range || g.mdef(m).townsfolk || m.peaceful || m.disguised) continue;
+      if (!this.shotClear(m, range)) continue;
+      if (!inHand) {
+        if (d < SHOOT_FROM || this.danger(m) < DRAW_DANGER) continue;
+        this.log('draw', bow.type, 'for', m.type);
+        this.notes.drew = (this.notes.drew || 0) + 1;
+        return g.toggleEquip(bow.id);
+      }
+      const big = DANGEROUS.has(m.type) || this.danger(m) > 60;
+      const kind = (it) => g.idef(it);
+      const pick = (big && !m.status.dazzled && g.flashDaze?.(g.mdef(m)) > 0 && ammo.find((it) => kind(it).dazzle))
+        || (m.hp >= 10 && !m.status.burning && ammo.find((it) => kind(it).fire))
+        || ammo.find((it) => !kind(it).dazzle && !kind(it).fire) || ammo[0];
+      if (p.quiver !== pick.id) g.setQuiver(pick);
+      if (!g.fireAt(m.x, m.y)) return false;
+      this.notes.shots = (this.notes.shots || 0) + 1;
+      this.log('shoot', pick.type, 'at', m.type);
+      return true;
+    }
+    return false;
+  }
+  // Something is beside us and the launcher is in hand: take the best hand weapon back (a turn).
+  handWeapon() {
+    const g = this.g, w = g.equipped('weapon');
+    if (!w || !g.idef(w).launcher || g.isStuck(w)) return false;
+    let best = null, bs = -1;
+    for (const it of g.player.inv) if (g.idef(it).kind === 'weapon' && !g.idef(it).launcher && !(it.cursed && !it.veiled) && this.wScore(it) > bs) { best = it; bs = this.wScore(it); }
+    if (!best) return false;
+    this.log('hand weapon', best.type);
+    return g.toggleEquip(best.id);
+  }
+  // --- end item 2 ---
 
   // --- w3-lamps: relight a dead lamp it has seen, with a flask to spare (more than 2) and nothing in sight; never rides the line ---
   lampChoice() {
@@ -599,9 +759,14 @@ export class Bot {
       const tgt = near.filter(({ d }) => d >= 2 && d <= 6).sort((a, b) => this.danger(b.m) - this.danger(a.m))[0];
       if (tgt && this.throwAt(tgt.m, totalDanger)) return true;
     }
+    // After the sweep, item 2: a Lance through a bullseye lens or the burning-glass,
+    // then the launcher, while nothing is beside us.
+    if (!adjacent.length && this.lanceAt(near)) return true;
+    if (!adjacent.length && this.shoot(near)) return true;
 
     // Melee whatever is adjacent (weakest first, so packs thin out).
     if (adjacent.length) {
+      if (this.handWeapon()) return true; // item 2: the launcher away first
       this.waitedFor = null; this.waited = 0;
       adjacent.sort((a, b) => a.m.hp - b.m.hp);
       const m = adjacent[0].m;
@@ -785,7 +950,9 @@ export class Bot {
     const crank = (it) => { const r = CHARM_PRIORITY.indexOf(it.type); return r < 0 ? 40 : r; };
     if (!stuck(charm)) for (const it of inv) if (g.idef(it).kind === 'charm' && !shun(it) && (!charm || crank(it) < crank(charm))) return g.toggleEquip(it.id);
     // A lens in the pack that ranks above the one fitted (LENS_PRIORITY) goes on.
-    const lrank = (it) => { const r = LENS_PRIORITY.indexOf(it?.type); return r < 0 ? LENS_PRIORITY.length : r; };
+    // After the sweep, item 2: the lens the bot wants (wantedLens) ranks above them all.
+    const wantL = this.wantedLens();
+    const lrank = (it) => { if (it && it.type === wantL) return -1; const r = LENS_PRIORITY.indexOf(it?.type); return r < 0 ? LENS_PRIORITY.length : r; };
     const lens = g.equipped('lens');
     if (!this.noLens) for (const it of inv) if (g.idef(it).kind === 'lens' && it !== lens && lrank(it) < LENS_PRIORITY.length && (!lens || lrank(it) < lrank(lens))) { this.log('lens', it.type); return g.toggleEquip(it.id); }
     // Rings: one on each hand, the two best (CHARM_PRIORITY ranks them too). A
@@ -804,16 +971,21 @@ export class Bot {
 
     // Drop junk: unequipped gear that is worse than what we wear, known bad scrolls.
     // The most valuable few pieces are carried home to sell while there is room.
-    const keep = new Set(inv.filter((it) => ['weapon', 'armour', 'ring', 'charm'].includes(g.idef(it).kind) && !g.isEquipped(it))
+    // After the sweep, item 2: the launcher kept (keptLauncher) and what it shoots stay.
+    const bow = this.keptLauncher();
+    // An untried launcher is tried once (put in hand, then the weapon loop above
+    // takes the hand weapon back), out of a fight and in good health.
+    if (bow && bow.veiled && !g.isStuck(g.equipped('weapon')) && p.hp >= p.maxHp * 0.8) { this.log('try', bow.type); return g.toggleEquip(bow.id); }
+    const keep = new Set(inv.filter((it) => ['weapon', 'armour', 'ring', 'charm'].includes(g.idef(it).kind) && !g.isEquipped(it) && it !== bow)
       .sort((a, b) => g.itemValue(b) - g.itemValue(a)).slice(0, inv.length <= INV_MAX - 5 && !NOSHOP ? SELL_CARRY : 0).filter((it) => g.itemValue(it) >= 60).map((it) => it.id));
     for (const it of inv) {
       const d = g.idef(it);
-      if (['weapon', 'armour', 'ring', 'charm'].includes(d.kind) && !g.isEquipped(it) && !keep.has(it.id)) return g.drop(it.id);
+      if (['weapon', 'armour', 'ring', 'charm'].includes(d.kind) && !g.isEquipped(it) && !keep.has(it.id) && it !== bow) return g.drop(it.id);
       if (d.id === 's_summon' && g.isKnown(it)) return g.drop(it.id);
       // Variety sweep item 6: known bad ones, and ones the bot has no use for.
       if (BREW_JUNK.has(d.id) && g.isKnown(it)) return g.drop(it.id);
-      // The bot fights hand to hand: ammunition is dead weight.
-      if (d.kind === 'ammo') return g.drop(it.id);
+      // Ammunition the kept launcher cannot shoot is dead weight (all of it without one).
+      if (d.kind === 'ammo' && (!bow || g.idef(bow).launcher !== d.ammo)) return g.drop(it.id);
       // The bot has no use for digging, and an empty wand is dead weight without recharging.
       if (d.kind === 'wand' && g.isKnown(it) && (d.id === 'w_dig' || (it.charges <= 0 && !this.knownInv('s_recharge')))) return g.drop(it.id);
       // A second staff of a kind is dead weight that fills the pack (no room for
@@ -1000,23 +1172,36 @@ export class Bot {
     return r === null ? true : g.wait();
   }
 
-  // group 6: would the bot buy the verdant lens now? Not with --no-lens, not with
-  // a lens already in the pack, and only with RESERVE + LENS_BOT_SPARE gold left after it.
+  // After the sweep, item 2: the lens this bot wants: --bot-lens, else the
+  // lighthouse lens with a long bow kept, else its calling's (LENS_BY_CALLING).
+  // --old-lens: the verdant lens. --no-lens: none.
+  wantedLens() {
+    const g = this.g;
+    if (this.noLens) return null;
+    if (this.botLens) return this.botLens;
+    if (this.oldLens) return BOT_LENS;
+    const bow = this.keptLauncher(), bd = bow && g.idef(bow);
+    if (bd && bd.launcher === 'arrow' && (bd.range || 0) >= BOW_LENS_RANGE) return BOW_LENS;
+    return LENS_BY_CALLING[g.s.kit] || BOT_LENS;
+  }
+  // group 6: would the bot buy its lens now? Not with --no-lens, not with that
+  // lens already in the pack (--old-lens: any lens), and only with RESERVE +
+  // LENS_BOT_SPARE gold left after it.
   wantLens() {
-    const g = this.g, p = g.player;
-    if (this.noLens || p.inv.some((x) => g.idef(x).kind === 'lens')) return false;
-    const price = g.reg.item[BOT_LENS]?.value;
+    const g = this.g, p = g.player, want = this.wantedLens();
+    if (!want || p.inv.some((x) => (this.oldLens ? g.idef(x).kind === 'lens' : x.type === want))) return false;
+    const price = g.reg.item[want]?.value;
     return price != null && price <= (p.gold || 0) - RESERVE - LENS_BOT_SPARE;
   }
 
   trade(id) {
     const g = this.g, p = g.player;
-    const pay = (it) => { const c = g.buyPrice(it, id); if (c > (p.gold || 0)) return false; if (!g.buy(id, it.id)) return false; this.notes.bought++; this.notes.spent += c; return true; };
+    const pay = (it) => { const c = g.buyPrice(it, id) * (g.buyLot?.(it) || 1); if (c > (p.gold || 0)) return false; if (!g.buy(id, it.id)) return false; this.notes.bought++; this.notes.spent += c; return true; };
     const stock = () => g.shopStock(id);
     // Sell what we carried home (the smith pays better for gear).
     for (const it of p.inv.slice()) {
       const d = g.idef(it);
-      const junk = (['weapon', 'armour', 'ring', 'charm'].includes(d.kind) && !g.isEquipped(it)) || (d.id === 's_summon' && g.isKnown(it)) || (d.id === 'w_dig' && g.isKnown(it));
+      const junk = (['weapon', 'armour', 'ring', 'charm'].includes(d.kind) && !g.isEquipped(it) && it !== this.keptLauncher()) || (d.id === 's_summon' && g.isKnown(it)) || (d.id === 'w_dig' && g.isKnown(it));
       if (!junk || !g.shopBuys(id, it)) continue;
       if (id === 'salvage' && ['weapon', 'armour', 'ring', 'charm'].includes(d.kind) && g.shopBuys('smith', it)) continue;
       const c = g.sellPrice(it, id);
@@ -1031,6 +1216,26 @@ export class Bot {
           .sort((a, b) => score(b) - score(a))[0];
         if (best && pay(best)) { const it = p.inv.find((x) => x.type === best.type && !g.isEquipped(x)); if (it) g.toggleEquip(it.id); }
       }
+      // After the sweep, item 2: a launcher better than the one kept (worth
+      // SHOT_MIN or more), whose ammunition is on the shelf or in the pack, with
+      // LAUNCHER_SPARE over RESERVE left; then its ammunition up to AMMO_BUY.
+      if (!this.noRanged) {
+        const kept = this.keptLauncher(), base = kept ? this.shotScore(kept) : SHOT_MIN - 1e-9;
+        const shoots = (b) => stock().some((x) => g.idef(x).kind === 'ammo' && g.idef(x).ammo === g.idef(b).launcher) || this.ammoOf(b).length;
+        const bow = stock().filter((it) => g.idef(it).launcher && this.shotScore(it) > base + 0.5 && shoots(it) && g.buyPrice(it, id) <= (p.gold || 0) - RESERVE - LAUNCHER_SPARE)
+          .sort((a, b) => this.shotScore(b) - this.shotScore(a))[0];
+        if (bow && pay(bow)) this.notes.boughtLauncher = (this.notes.boughtLauncher || 0) + 1;
+        const mine = this.keptLauncher();
+        if (mine) {
+          const kind = g.idef(mine).launcher;
+          for (let k = 0; k < 5; k++) {
+            const have = this.ammoOf(mine).reduce((a, x) => a + x.qty, 0);
+            const it = stock().find((x) => g.idef(x).kind === 'ammo' && g.idef(x).ammo === kind);
+            if (have >= AMMO_BUY || !it || g.buyPrice(it, id) * g.buyLot(it) > (p.gold || 0) - RESERVE) break;
+            if (!pay(it)) break;
+          }
+        }
+      }
     }
     if (id === 'general') {
       const want = [['p_heal', 3], ['oil', 2], ['s_recall', g.s.stats.deepest >= 3 ? 2 : 0], ['p_heal', MAX_HEAL], ['oil', 3]];
@@ -1044,14 +1249,16 @@ export class Bot {
       const fill = (g.shopDef(id).services || []).find((v) => v.id === 'fill');
       if (fill && fill.cost(g) != null && fill.cost(g) <= (p.gold || 0)) g.service(id, 'fill');
     }
-    // group 6: the verdant lens (src/data/lenses.js), once, and only on a trip home
-    // rich enough to leave RESERVE + LENS_BOT_SPARE gold for the smith and the
-    // general store after it (the Apothecary is visited right after selling).
+    // group 6: the lens it wants (wantedLens; the verdant lens before item 2), and
+    // only on a trip home rich enough to leave RESERVE + LENS_BOT_SPARE gold for
+    // the smith and the general store after it (the Apothecary is visited right
+    // after selling). Item 2: a lens it no longer wants is sold back.
     if (id === 'alchemist' && this.wantLens()) {
-      const it = stock().find((x) => x.type === BOT_LENS);
+      const want = this.wantedLens(), it = stock().find((x) => x.type === want);
       if (it && g.buyPrice(it, id) <= (p.gold || 0) - RESERVE - LENS_BOT_SPARE && pay(it)) {
-        const mine = p.inv.find((x) => x.type === BOT_LENS);
+        const mine = p.inv.find((x) => x.type === want);
         if (mine && !g.isEquipped(mine)) { g.toggleEquip(mine.id); this.notes.lens = (this.notes.lens || 0) + 1; }
+        for (const old of p.inv.slice()) if (old !== mine && g.idef(old).kind === 'lens' && !g.isEquipped(old) && g.shopBuys(id, old)) { const c = g.sellPrice(old, id); if (g.sell(id, old.id)) { this.notes.sold++; this.notes.earned += c; } }
       }
     }
     if (id === 'chapel' && (p.hp < p.maxHp * 0.7 || p.status.poison)) g.service(id, 'tend');
@@ -1597,7 +1804,7 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
 // Given one, the sim plays the same seeds with the default bot as well and
 // prints the A/B line (--no-ab plays the flagged bot only). Later flags
 // (--ride) join this list.
-export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink'];
+export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged'];
 // The long-game budget (roadmap.md): a veteran may win at most this much more often.
 export const BUDGET_PTS = 2;
 export const BAND = [0.08, 0.12];
@@ -1744,7 +1951,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), noInk: f('--no-ink'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
+      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).

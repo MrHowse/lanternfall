@@ -26,6 +26,15 @@ export const VARIETY_ITEMS = {
   scroll: ['s_absolve', 's_lampblack', 's_undertow', 's_hoarfrost', 's_kilnmark', 's_lullaby', 's_eye', 's_slip', 's_magpie', 's_wary', 's_toll', 's_grasp', 's_thirst', 's_dawn'],
   potion: ['p_mossmilk', 'p_quench', 'p_pitch', 'p_gall', 'p_bronze', 'p_kiln', 'p_canal', 'p_knowing', 'p_glow', 'p_soot'],
 };
+// After the sweep, item 2: what the census counts as each lens's own effect.
+export const LENS_EFFECT = {
+  lens_lighthouse: 'turns it lit you 2 further',
+  lens_fisheye: 'things a flash caught beyond its unlensed reach',
+  lens_smoked: 'things left reeling longer',
+  lens_cinder: 'things a flash scorched',
+  lens_burning: 'things a lance set alight',
+  lens_bullseye: 'things a lance marked longer',
+};
 // The five rings that were charms before the sweep (item 1 made them rings).
 export const OLD_RINGS = ['ring_regen', 'ring_light', 'ring_might', 'ring_ward', 'ring_shadow'];
 export const VARIETY_IDS = Object.values(VARIETY_ITEMS).flat();
@@ -37,6 +46,10 @@ export function emptyCensus() {
     gen: {}, stocked: {}, found: {}, bought: {}, worn: {}, used: {}, // item type -> count
     affixGen: {}, affixWorn: {}, // affix id -> count
     fx: {}, // fx type -> count (an effect firing)
+    // After the sweep, item 2: each lens worn: { turns worn, flash, lance, effect }
+    // (effect: what the lens itself did; LENS_EFFECT says what is counted).
+    lens: {},
+    shots: {}, // launcher type -> shots fired with it
     cursedGen: 0, cursedWorn: {}, // cursed pieces generated; cursed pieces put on (by type)
     stuckTurns: 0, // turns spent wearing something cursed
     diedCursed: 0, // died while wearing something cursed
@@ -64,7 +77,16 @@ export function attachCensus(g) {
     else if (e === 'enterTown') {
       for (const list of Object.values(g.s.town?.stock || {})) for (const it of list) if (!stocked.has(it.id)) { stocked.add(it.id); bump(c.stocked, it.type); }
     }
-    else if (e === 'turn' && g.player && g.wornItems().some((it) => it.cursed)) c.stuckTurns++;
+    else if (e === 'turn' && g.player) {
+      if (g.wornItems().some((it) => it.cursed)) c.stuckTurns++;
+      const ln = g.equipped('lens');
+      if (ln) {
+        const L = lensOf(ln.type);
+        L.turns++;
+        if (g.idef(ln).light > 0 && g.stats().lit) L.effect++; // the lighthouse lens: turns it lit you further
+      }
+    }
+    else if ((e === 'flash' || e === 'lance') && g.equipped('lens')) lensOf(g.equipped('lens').type)[e]++;
     else if (e === 'death' && g.player && g.wornItems().some((it) => it.cursed)) c.diedCursed++;
     return emit.call(this, e, ...a);
   };
@@ -95,6 +117,37 @@ export function attachCensus(g) {
       return r;
     };
   }
+  // After the sweep, item 2: what each lens itself did (LENS_EFFECT), and every shot.
+  const lensOf = (type) => (c.lens[type] ||= { turns: 0, flash: 0, lance: 0, effect: 0 });
+  const lensFlash = g.lensFlash;
+  if (lensFlash) g.lensFlash = function censusLensFlash(hit, ...rest) {
+    const ln = g.equipped('lens'), st = g.stats();
+    let n = 0;
+    if (ln) {
+      const live = (hit || []).filter((m) => m.hp > 0);
+      if ((st.flashRadius || 0) > 0) { const p = g.player, r = g.flashRadius() - st.flashRadius; n += (hit || []).filter((m) => Math.hypot(m.x - p.x, m.y - p.y) > r + 0.5).length; }
+      if ((st.flashDaze || 0) > 0) n += live.filter((m) => m.status.dazzled && !g.mdef(m).boss && !g.mdef(m).unique).length;
+      if (g.wornAll?.('flashScorch').length) n += live.length;
+    }
+    const r = lensFlash.call(this, hit, ...rest);
+    if (ln) lensOf(ln.type).effect += n;
+    return r;
+  };
+  const lensLance = g.lensLance;
+  if (lensLance) g.lensLance = function censusLensLance(z, marked, ...rest) {
+    const ln = g.equipped('lens');
+    const r = lensLance.call(this, z, marked, ...rest);
+    if (ln && g.wornWith?.('lanceBurn')) lensOf(ln.type).effect += r || 0;
+    else if (ln && (g.stats().lanceMark || 0) > 0) lensOf(ln.type).effect += (marked || []).length;
+    return r;
+  };
+  const fireAt = g.fireAt;
+  if (fireAt) g.fireAt = function censusFireAt(...a) {
+    const w = g.launcher?.(), ammo = w && g.ammoFor(w)[0];
+    const r = fireAt.apply(this, a);
+    if (r && w) { bump(c.shots, w.type); bump(c.used, w.type); if (ammo) bump(c.used, ammo.type); }
+    return r;
+  };
   const push = g.fx.push;
   g.fx.push = function censusFx(...a) { for (const f of a) if (f?.t) bump(c.fx, f.t); return push.apply(this, a); };
   return c;
@@ -108,7 +161,8 @@ export function sumCensus(results) {
     const c = r.census;
     if (!c) continue;
     T.runs++;
-    for (const k of ['gen', 'stocked', 'found', 'bought', 'worn', 'used', 'affixGen', 'affixWorn', 'fx', 'cursedWorn']) for (const [id, n] of Object.entries(c[k] || {})) bump(T[k], id, n);
+    for (const k of ['gen', 'stocked', 'found', 'bought', 'worn', 'used', 'affixGen', 'affixWorn', 'fx', 'cursedWorn', 'shots']) for (const [id, n] of Object.entries(c[k] || {})) bump(T[k], id, n);
+    for (const [id, L] of Object.entries(c.lens || {})) { const t = (T.lens[id] ||= { turns: 0, flash: 0, lance: 0, effect: 0, runs: 0 }); t.runs++; for (const k of ['turns', 'flash', 'lance', 'effect']) t[k] += L[k] || 0; }
     for (const id of Object.keys(c.gen || {})) bump(T.runsGen, id);
     T.cursedGen += c.cursedGen || 0;
     T.stuckTurns += c.stuckTurns || 0;
@@ -134,6 +188,9 @@ export function censusReport(results, reg = null) {
   const affixes = [...new Set([...Object.keys(T.affixGen), ...(reg?.affixes || []).map((a) => a.id)])].sort();
   out.push(' affixes (gen/worn): ' + affixes.map((a) => `${a} ${T.affixGen[a] || 0}/${T.affixWorn[a] || 0}`).join(', '));
   out.push(` curses: ${T.cursedGen} cursed pieces generated; ${Object.values(T.cursedWorn).reduce((a, b) => a + b, 0)} put on in ${T.runsTrapped} runs (${Object.entries(T.cursedWorn).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || '-'}); ${T.stuckTurns} turns spent wearing a curse (${(T.stuckTurns / T.runs).toFixed(1)} a run); ${T.diedCursed} deaths while wearing one`);
+  out.push(' lenses worn (runs, turns worn, flashes and lances through it, and what the lens itself did: ' + Object.entries(LENS_EFFECT).map(([k, v]) => `${k.replace('lens_', '')} ${v}`).join('; ') + '):');
+  for (const [id, L] of Object.entries(T.lens).sort((a, b) => b[1].turns - a[1].turns)) out.push(`  ${id.padEnd(18)} runs ${String(L.runs).padStart(4)}  turns ${String(L.turns).padStart(7)}  flashes ${String(L.flash).padStart(4)}  lances ${String(L.lance).padStart(4)}  effect ${String(L.effect).padStart(6)}`);
+  out.push(' shots (launcher: shots fired): ' + (Object.entries(T.shots).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || '-'));
   out.push(' effects fired (fx, a run): ' + Object.entries(T.fx).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / T.runs).toFixed(2)}`).join(', '));
   // Everything bought, not only the sweep's items: the bot spends most of its
   // gold on oil and healing, so the table above can read bought 0 throughout.
