@@ -1378,7 +1378,7 @@ light holds on umbral ground.
 
 | Lv | Spell | Oil | Aim | At power F |
 |---|---|---|---|---|
-| 1 | Ember Dart | 12 | bolt, 6 | 1d6 + 2F fire to the first thing hit; at Blaze it burns 3; oil or grease where it lands catches; a `reflect` monster sends it back |
+| 1 | Ember Dart | 9 | bolt, 6 | 1d6 + 2F fire to the first thing hit; at Blaze it burns 3; oil or grease where it lands catches; a `reflect` monster sends it back |
 | 1 | Wick-ward | 25 | self | for 20 turns the next 4 + 3F damage is soaked up |
 | 2 | Soot Veil | 25 | self | the dial drops to Shuttered; whatever awake sees you within 5 is hooded 4 + 2F turns (bosses and the blind shrug it off) |
 | 3 | Moth-lure | 20 | tile, 8 | a mote of light (radius 1) for 10 + 5F turns, and a noise of 6 + 2F there; an eater beside it drinks it; never beside umbral ground |

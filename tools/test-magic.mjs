@@ -90,11 +90,11 @@ test('cost: the spell\'s oil trimmed by Wits only (at least MAGIC.minCost), and 
   const g = arena('cost'), p = g.player;
   const save = g.attrEffects().oilSave;
   assert.ok(save > 0, 'Wits 13 saves a little');
-  assert.equal(g.spellCost(g.spellDef('ember')), Math.max(MAGIC.minCost, Math.ceil(12 * (1 - save))));
+  assert.equal(g.spellCost(g.spellDef('ember')), Math.max(MAGIC.minCost, Math.ceil(SPELLS.ember.cost * (1 - save))));
   assert.equal(g.spellCost(g.spellDef('drink')), 0, 'Drink the Flame stays free');
   // A worn oilSave (a ring, a blessing later) does not touch spells.
   p.bonus.oilSave = 0.5;
-  assert.equal(g.spellCost(g.spellDef('ember')), Math.max(MAGIC.minCost, Math.ceil(12 * (1 - save))));
+  assert.equal(g.spellCost(g.spellDef('ember')), Math.max(MAGIC.minCost, Math.ceil(SPELLS.ember.cost * (1 - save))));
   for (const [dial, F] of [[1, 1], [2, 2], [3, 3], [0, 0]]) { g.setDial(dial, true); assert.equal(g.spellPower(), F); }
 });
 

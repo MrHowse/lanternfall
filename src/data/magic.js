@@ -8,7 +8,8 @@
 //
 // Every object here is read each time, so --tune changes them for a sim run
 // (node tools/sim.mjs 200 --calling wickwright --tune SPELLS.ember.cost=15).
-// They are listed in src/data/tuning.js.
+// They are listed in src/data/tuning.js. Ember Dart was 12 in the design; 9
+// measured better (400 paired runs: 30 wins at 12, 34 at 9; December 2026).
 //
 // Spell fields (the ones every spell has):
 //   id, name     the key and the name in the Rites sheet and the log
@@ -29,7 +30,7 @@ export const MAGIC = {
 
 export const SPELLS = {
   // 1d6 + 2F fire at the first thing on a bolt. At Blaze it also sets it burning.
-  ember: { id: 'ember', name: 'Ember Dart', level: 1, school: 'wick', pays: 'oil', cost: 12, aim: 'bolt', range: 6, colour: '#ff9a3a', glyph: '*',
+  ember: { id: 'ember', name: 'Ember Dart', level: 1, school: 'wick', pays: 'oil', cost: 9, aim: 'bolt', range: 6, colour: '#ff9a3a', glyph: '*',
     dice: '1d6', perF: 2, blazeBurn: 3 },
   // A ward that soaks up the next blows: wardBase + wardPerF x F, for `turns` turns.
   ward: { id: 'ward', name: 'Wick-ward', level: 1, school: 'wick', pays: 'oil', cost: 25, aim: 'self', colour: '#ffd27a',
