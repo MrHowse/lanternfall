@@ -34,6 +34,22 @@ What changed, newest first, written for players. Each entry ends with a short
   `src/data/candles.js`; a shop service may set `shown(game)` and cost 0 (free),
   and may answer with a choice; the `epitaph` and `rite` effects and events. The
   sim's `--no-rite` flag stops the bot paying for the rite.
+- **Carried lanterns.** A unique that kills you below takes your lantern, and now
+  Emberwell's lamplighters keep count, night after night. Once one has taken a
+  lantern it earns a title from them (Lantern-thief; at three, Gatherer of Flames;
+  at six, Crown of Stolen Light; at ten, Lamplighter of the Deep), told on the
+  Night card and shown in its tooltip, with whose lanterns it took and how many
+  have come home. The Line of the Flame page lists the lantern-takers. A title is
+  only a name: the unique is no stronger for it. And while your flame remembers a
+  unique carrying a lantern from your line, the Wick Ledger keeps a standing
+  contract on it: you need not take it, and it takes neither of your two places.
+  Kill the unique while it carries the lantern, then come back to the board to be
+  paid (40 gold, and 15 more for each depth down where the lantern was taken).
+  *For modders:* `chron.flags.carried` (by monster id: `taken`, `home`, `names`,
+  `first`, `last`), read through `carriedTally(chron)` and `carriedEntry(chron,
+  id)` in `src/carried.js`; `CARRIED_TITLES` in `src/data/carried.js`; standing
+  contracts through `game.standingBounties()` (kind `'grudge'`); the tooltip
+  section `carried`.
 
 ## After the variety sweep (December 2026)
 

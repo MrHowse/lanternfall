@@ -516,6 +516,18 @@ two (`game.acceptBounty(i)`, `game.dropBounty(id)`), and collect at the board
 (reach depth `n`). State is in `game.s.bounty`; saves from before the board get it on their
 next visit to town.
 
+**Standing contracts.** `game.standingBounties()` lists contracts that are always held and
+never posted as offers: they take none of the two places, need no accepting and cannot be
+given up. Today these are the grudge contracts of carried lanterns (`src/carried.js`, see
+"Carried lanterns" under "Flame memories"): kind `'grudge'`, `{ id: 'grudge:<gutter id>',
+target, gutter, name, killerName, n: 1, gold, standing: true }`, one for each lantern this
+descent's flame remembers a unique carrying (the `grudge-unique` memory). It is done once
+this descent's Chronicle events hold that lantern coming home (`game.lanternHome(gutter)`),
+and `game.claimBounties()` pays it with the others. `game.s.bounty.grudgePaid` and
+`grudgeTold` (`{ contract id: true }`) record what was paid and told this descent. A mod
+adds its own standing contracts by wrapping `standingBounties`, and gives their kind a
+title in `bountyTitle` and progress in `bountyProgress`.
+
 ## Town and shops
 
 A run starts in **Emberwell**, the town at depth 0. It is lit everywhere, nothing hostile
@@ -1679,6 +1691,10 @@ Other things to know:
   burnt down, oldest first, at most 60 (`{ name, night, place, depth, by, last }`;
   see "Sister Ama's candle wall" under "Flame memories"). `flags.ama` is still her
   list of names, each name once. Read the wall through `game.candleWall()`.
+- `flags.carried` is the tally of lanterns each unique has taken, by monster id:
+  `{ name, taken, home, names, first, last }` (see "Carried lanterns" under
+  "Flame memories"). Read it through `carriedTally(chron)` and
+  `carriedEntry(chron, id)` from `src/carried.js`, which skip junk.
 - The event `'chron'` fires whenever `chronEvent` is called.
 - Daily descents (seeds starting `daily-`) still count towards totals and
   records, but give no flame memories.
@@ -1722,7 +1738,9 @@ and its readers check every field. It did not raise `CHRONICLE_VERSION`. Sister
 Ama's candle wall (`flags.candles`) is another: a Chronicle without it shows the
 names on `flags.ama` as candles with no words kept, and the first lantern that
 burns down writes them in as the wall's first entries (`burnOut` in
-`src/chronicle.js`).
+`src/chronicle.js`). The carried-lantern tally (`flags.carried`) is a third: a
+Chronicle without it has no tally yet, and lanterns taken before it existed are
+not guessed at.
 
 ### Where lasting data lives, and what an export carries
 
@@ -1864,6 +1882,32 @@ Events: `'epitaph'` (`(game, name)`) and `'rite'` (`(game, rec, memories)`).
 The bot pays for the rite when the best choice is worth `RITE_BOT_GAIN` more by
 `BOT_MEMORY_VALUE` (`tools/sim.mjs`, `Bot.pickRite`), keeping `RITE_BOT_KEEP`
 gold; `--no-rite` never does. It never hears an epitaph.
+
+### Carried lanterns
+
+A unique that kills a delver below Emberwell takes their lantern (the gutter's
+`holder`; the next flames remember it as `grudge-unique`). The lamplighters keep
+count in the Chronicle: `flags.carried[monster id] = { name, taken, home, names,
+first, last }`. A `'death'` reducer in `src/carried.js` adds one to `taken` (and the
+delver's name, at most `CARRIED_NAMES` 8, oldest dropped; `first` and `last` are
+nights) for every death record with `killerUnique` and `depth > 0`; a `'gutter'`
+reducer adds one to `home` (never more than `taken`) when an `'avenged'` event
+carries the `killer` id. Reaching a title in `CARRIED_TITLES` (`src/data/carried.js`:
+`[{ at, title }]`, now 1 *Lantern-thief*, 3 *Gatherer of Flames*, 6 *Crown of
+Stolen Light*, 10 *Lamplighter of the Deep*) is told on the Night card once
+(`CARRIED_TEXT.titled`). The title shows in the unique's tooltip as the section
+`carried` (order 11, after `lantern`; `game.carriedSection(m, info, addSection)`,
+read from `game.s.chron`, the Chronicle as the run began) and on the Line of the
+Flame under *Lantern-takers*. It changes no number on the unique.
+
+Pure helpers: `carriedTitle(n)`, `carriedEntry(chron, id)`, `carriedTally(chron)`
+(most lanterns first), `registerTaken(chron, rec, night)`, `registerHome(chron, id)`.
+Methods: `game.carriedFor(id)`, `game.grudgeContracts()`, `game.lanternHome(gutter)`.
+Bringing a carried lantern home is a standing contract on the Wick Ledger (see
+"Standing contracts" under "Bounties"), worth `GRUDGE_GOLD` 40 plus
+`GRUDGE_GOLD_DEPTH` 15 for each depth where the lantern was taken. No new effect:
+the lantern coming home already has its `gutter` sound. The bot never visits the
+board, so it ignores the contract; it fights a titled unique as before.
 
 ## Sounds
 
