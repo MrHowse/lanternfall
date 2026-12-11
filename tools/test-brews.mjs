@@ -178,6 +178,19 @@ test('canal water: drunk, you forget the map (what you see comes back); thrown, 
   assert.equal(m.hunting, false); assert.equal(m.target, null);
 });
 
+test('canal water in Emberwell: the town map stays (the bot was once left lost in the square)', () => {
+  const g = still(new Game(reg).newRun('canal-town'));
+  const lv = g.level;
+  assert.equal(g.s.depth, 0);
+  lv.seen.fill(1);
+  const it = give(g, 'p_canal');
+  g.useItem(it.id);
+  assert.ok(lv.seen.every((v) => v === 1), 'nothing forgotten in town');
+  assert.ok(logHas(g, /too well to lose them/));
+  assert.ok(g.s.known.p_canal, 'drinking it still names it');
+  assert.ok(!g.player.inv.includes(it), 'the potion is used up');
+});
+
 test('knowing names one unknown kind; soot smokes the 3x3', () => {
   const g = still(run('know'));
   give(g, 'w_gall'); give(g, 's_eye');

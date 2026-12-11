@@ -92,6 +92,9 @@ export const brewMethods = {
   // at once (afterMove), and the floor's light stays where it was.
   brewForget() {
     const lv = this.level;
+    // Emberwell's few lit streets are not forgotten (the bot was left lost in the
+    // town square, sim-183; a player would only find it silly).
+    if (this.s.depth === 0) { this.fx.push({ t: 'forget', x: this.player.x, y: this.player.y }); this.msg(BREW_TEXT.canalTown, 'info'); return false; }
     if (lv?.seen) lv.seen.fill(0);
     for (const it of this.s.items) delete it.seen;
     this.fx.push({ t: 'forget', x: this.player.x, y: this.player.y });
