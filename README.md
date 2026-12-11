@@ -402,7 +402,8 @@ candles on her wall and a line of the flame, so measure it with
 `--campaign`; `--no-cast` (Magic and the Chapel) never casts a spell or says
 a prayer, so a wickwright's or votary's A/B shows what its spells or prayers
 are worth; `--no-chapel` takes the wayside candles and all devotion out of the
-world (a votary then cannot pray at all); `--calling a,b,c` spreads the
+world (a votary then cannot pray at all); `--no-bless` never buys one of
+Sister Ama's blessings; `--calling a,b,c` spreads the
 runs over just those callings, as `--calling all` does over every one
 (`--calling wanderer,lamplighter,sellsword,alchemist,shade,veteran,sapper` replays
 the seven callings from before the Wickwright, seed for seed); `--bot-lens <id>` makes

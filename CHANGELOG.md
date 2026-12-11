@@ -42,6 +42,17 @@ What changed, newest first, written for players. Each entry ends with a short
   the `'pray'`, `'devotion'`, `'votive'` and `'gutterTend'` events, the calling
   fields `devotion` and `trait.devout`, tiles 48-49, `level.votives` and
   `level.hallow`; Chronicle version 3; sim flag `--no-chapel`.
+- **Sister Ama's blessings.** In the Chapel, "Ask for a blessing": for 30 to
+  60 gold Ama lays one blessing on you for the descent ahead, and it lasts
+  until you next stand in Emberwell. One at a time; paid when you choose, so
+  looking costs nothing. The Steady Wick (your lantern burns 15% less), Warm
+  Hands (you heal faster), Quiet Feet (sleepers wake less), against the Dark
+  (things of the dark hit 2 less), Clear Sight (traps sensed further off, even
+  in the dark), the Lit Path (your next city lamp needs no oil and catches
+  sooner) and the Candle (3 devotion now, 1 more from every source). The side
+  panel shows what you carry. *For modders:* `api.addBlessing(def)`,
+  `game.blessBonus(field)`, the `'blessing'` event, a shop service's `note`
+  field; sim flag `--no-bless` (MODDING.md, "Sister Ama's blessings").
 
 ## Long game I: every night leaves a mark (December 2026)
 

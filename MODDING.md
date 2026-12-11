@@ -46,6 +46,7 @@ You can change the game in two ways:
 - [Lantern arts: Flash and Lance](#lantern-arts-flash-and-lance)
 - [Spells and prayers](#spells-and-prayers)
   - [Devotion, wayside candles and prayers](#devotion-wayside-candles-and-prayers)
+  - [Sister Ama's blessings](#sister-amas-blessings)
 - [Lenses](#lenses)
 - [Trade-offs and curses](#trade-offs-and-curses)
 - [Umbral architecture](#umbral-architecture)
@@ -576,7 +577,9 @@ api.editItem('w_sparks', { shop: 'tinker', shopQty: 1 }); // an item can ask to 
 A service is `{ id, name, desc, cost(game), apply(game), shown(game) }`. `cost` returns
 the price in gold, `0` for free (the sheet says *free*), or `null` when it is no use now.
 `shown(game)` (optional) hides the service from the sheet while it returns false, for a
-service that opens later (the candle wall's rites). `apply` may set `game.s.pendingChoice`
+service that opens later (the candle wall's rites). `note(game)` (optional) is shown on
+the sheet in place of the price (Sister Ama's blessings: "30-60 gold", since each
+is paid in its own choice). `apply` may set `game.s.pendingChoice`
 instead of returning a message: the shop sheet then gives way to the choice, and comes
 back once it is made or walked away from.
 
@@ -1500,6 +1503,62 @@ Every bot lights a seen wayside candle within `VOTIVE_STEPS` (12) steps when
 nothing hunts it, health is over half and it has over 150 oil or a tinderstick,
 and keeps vigil every trip home. `--no-chapel` takes candles and devotion out
 of the world.
+
+### Sister Ama's blessings
+
+*Magic and the Chapel, item 3.* The Chapel of the Last Candle has a service
+`bless` ("Ask for a blessing"). It opens a choice (kind `'blessing'`) of every
+blessing you can afford now, cheapest first; each is paid when you choose it,
+so walking away costs nothing. **One at a time**: you carry it until you next
+stand in Emberwell (the `'enterTown'` event with a `from` depth), then it ends
+("Ama's X settles back into the town.", fx `blessingEnd`). Not below, not with
+`game.noChapel`. The data is `BLESSINGS` and `BLESS_TEXT` in
+`src/data/faith.js` (on `--tune`: `--tune BLESSINGS.dark.gold=80`), the engine
+`src/faith.js`, the wiring `src/packs/faith.js`.
+
+```js
+api.addBlessing({
+  id: 'ember', name: 'Blessing of the Banked Ember', short: 'Banked Ember', gold: 50,
+  stealth: 0.25, oilSave: 0.05,                  // any of the bonus fields below
+  desc: 'Quieter feet and a slower wick, a little of each.',
+  onBless(game, def) { game.msg('Ama smiles.', 'dim'); }, // optional, when it is laid on
+});
+// Read your own field anywhere: game.blessBonus('myField') is 0 without it.
+```
+
+| Field | Read by | What it does (base blessing) |
+|---|---|---|
+| `oilSave` | `stats().oilSave` | the lantern burns less (Steady Wick, 45 gold: 0.15). Spells use Wits alone (`spellCost`). |
+| `regen` | `stats().regen` | added to the regeneration bonus as a perk's would be (Warm Hands, 40: +1, 60% faster) |
+| `stealth` | `stats().stealth` | sleepers wake less (Quiet Feet, 40: +0.5) |
+| `trapSense` | `spotTraps` | added to Wits' trap sense (Clear Sight, 30: +4, traps sensed 2 tiles further, even in the dark) |
+| `darkBlow` | the `'playerDamage'` filter (`blessDark`) | a `darkThing`'s blows deal this much less, never below 1 (against the Dark, 60: 2) |
+| `lampCatch` | `offerKindle` / `chooseLamp` | the next city lamp's choice offers `blessed` first: no oil, kindling starts at `KINDLE_HEAT - lampCatch` heat; then `blessing.used` (the Lit Path, 35: 4) |
+| `devotionNow` | `bless` | devotion given at once, raw (not raised by `devout` or the `'devotionGain'` filter) (Candle, 30: 3) |
+| `devotionEach` | the `'devotionGain'` filter | added to every devotion earned (Candle: 1) |
+
+Methods: `game.blessing()` (`{ id, used? }` or null), `game.blessingDef()`,
+`game.blessBonus(field)`, `game.blessingOffers()`, `game.blessingCost()` (the
+service: 0 when one is affordable, else null), `game.blessingNote()`,
+`game.offerBlessing()`, `game.chooseBlessing(i)`, `game.bless(id)` (pays and
+lays it on; emits `'blessing'` (`def`), fx `blessing`), `game.endBlessing(info)`,
+`game.blessLampReady()`, `game.blessLampOption()`, `game.useBlessLamp()`,
+`game.blessDark(n, target, kind, source)`. `game.addDevotion(n, why, raw)`
+gained the `raw` flag for gifts. **State:** `s.faith.blessing` and
+`s.faith.blessings` (how many bought this run), saved with the run (no new
+`SAVE_VERSION`: `s.faith` was already saved). The side panel shows "Blessed: X
+(until home)" (`UI.sideBlocks` id `blessing`); the shop sheet shows the
+service's `note` ("30-60 gold", or what you carry). A once-only hint `blessing`
+shows in the Chapel with 30 gold and no blessing.
+
+**The bot** buys the blessing `BLESS_BY_CALLING` names for its calling
+(`tools/sim.mjs`: `steady` for the wanderer, alchemist, lamplighter and
+wickwright; `dark` for the sellsword and veteran; `hush` for the night walker;
+`path` for the sapper; `candle` for the votary) when it has the price +
+`RESERVE` + `BLESS_SPARE` (60) gold. The Chapel now comes after the Salvage
+Exchange and the Apothecary and before the smith and the general store on
+every trip home. It takes the Lit Path first at a lamp, and goes to relight a
+lamp with it even without a spare flask. `--no-bless` never buys one.
 
 ## Lenses
 
