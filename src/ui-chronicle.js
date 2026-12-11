@@ -138,7 +138,7 @@ const CSS = `
 .lnchap p{margin:0;color:#d9cdb4;line-height:1.5}
 .longnight .lnnext{color:var(--dim);font-style:italic}
 .candle .walked{color:#e8d8b0;font-size:13px;margin-top:2px}
-.candle .btn.walk{margin-top:6px;padding:2px 10px;font-size:13px}
+.candle .btn.walk{margin-top:6px;padding:2px 10px;font-size:13px;min-height:0;line-height:1.4}
 .flameline{border-left:3px solid #ffb347;padding:4px 10px;background:#2a221633;color:#ffe0b0}
 .flameblock{background:#1d1812;border:1px solid #3a2e20;border-radius:8px;padding:6px 9px;font-size:14px}
 .flameblock h4{margin:0 0 3px;font:400 15px "IM Fell English SC",serif;color:#ffb860;display:flex;gap:6px;align-items:center}

@@ -247,7 +247,7 @@ Not a roadmap group: a sweep you asked for before groups 8 and 9, on branch `var
 
 ## 8. Long game I: every night leaves a mark
 
-**Why together:** cheap records in the Chronicle. They are mostly display and story, with no new power, so a losing night still fills something in. They come first because later long-game items read these records. Most follow the existing reducer pattern (`src/lore.js:46-51`, `src/chronicle.js:83`). Needs group 3 (Chronicle versioning).
+**Why together:** cheap records in the Chronicle. They are mostly display and story, with no new power, so a losing night still fills something in. They come first because later long-game items read these records. Most follow the existing reducer pattern (`src/lore.js:46-51`, `src/chronicle.js:83`; at the end of group 8 these are `src/lore.js:68-73` and `registerChronicleReducer` at `src/chronicle.js:209`). Needs group 3 (Chronicle versioning).
 
 Order and size: M in all, mostly S items.
 
