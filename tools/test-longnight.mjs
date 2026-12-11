@@ -221,7 +221,7 @@ test('long night: hint, Help, What\'s new, MODDING, CHANGELOG and the roadmap', 
   const between = HELP_TABS.find((t) => t.id === 'between');
   assert.match(tabText(between, { keymap: {} }), /The Long Night/);
   assert.match(WHATS_NEW.find((b) => b.id === 'chronicle').text, /Long Night/);
-  assert.equal(WHATS_NEW_ID, 'longgame-5');
+  assert.match(WHATS_NEW_ID, /^(longgame-5|chapel-\d+)$/); // Magic and the Chapel bumps it
   assert.match(root('MODDING.md'), /### The Long Night/);
   assert.match(root('MODDING.md'), /flags\.longNight/);
   assert.match(root('MODDING.md'), /registerNightEnd/);

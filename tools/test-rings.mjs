@@ -185,7 +185,7 @@ test('teaching: hint, help, What\'s new, the pack menu and MODDING', () => {
   give(g, 'ring_ward');
   assert.equal(!!h.when(g, { t: 'tick' }), true);
   assert.ok(HELP_TABS.some((t) => /ring on each hand/.test(tabText(t, {}))), 'help');
-  assert.match(WHATS_NEW.find((b) => b.id === 'dial').text, /ring on each hand/); // (Magic and the Chapel put its line first)
+  assert.match(WHATS_NEW.find((b) => b.id === 'dial').text, /ring on each hand/);
   assert.match(WHATS_NEW_ID, /^(variety|longgame|chapel)-/); // later sweep pieces bump it
   const ui = root('src/ui.js');
   assert.match(ui, /askRingSlot\(it\)/, 'the pack menu asks which ring comes off');
