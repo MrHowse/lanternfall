@@ -300,7 +300,9 @@ test('swimming: land-bound hunters go round by a bridge to reach you', () => {
   const d0 = g.dryMap()[idx(g.level, gob.x, gob.y)];
   assert.ok(d0 > 0, 'the goblin has a dry way round');
   for (let t = 0; t < 200 && gob.hp > 0; t++) {
-    p.hp = p.maxHp; g.wait();
+    // Kept on the scent: this checks the way round, not how long a hunter keeps
+    // track of you (on a long way round it may lose you, as it should).
+    p.hp = p.maxHp; gob.hunting = true; gob.lost = 0; g.wait();
     if (Math.max(Math.abs(gob.x - p.x), Math.abs(gob.y - p.y)) <= 1) break;
     assert.ok(!g.inCanal(gob.x, gob.y));
   }

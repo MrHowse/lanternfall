@@ -72,7 +72,9 @@ test('it wakes and draws the things it touches, and shows shapes you cannot see'
   const near = g.spawn('rat', 14, 20, { asleep: true });
   const big = g.spawn('ogre', 17, 20, { asleep: false });
   const far = g.spawn('rat', 40, 20, { asleep: true });
+  const roll = g.rng.float; g.rng.float = () => 0.01; // a lucky knock: KNOCK_WAKE is a chance, and this checks reach, not luck
   g.knock();
+  g.rng.float = roll;
   assert.ok(near.investigate || !near.asleep, 'the near rat heard it');
   assert.ok(big.investigate, 'the ogre comes to look');
   assert.ok(far.asleep && !far.investigate, 'too far to hear');

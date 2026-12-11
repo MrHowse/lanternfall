@@ -363,7 +363,7 @@ export class Game {
     delete s.levels[depth];
     const p = this.player;
     if (kept) this.restoreLevel(kept);
-    else {
+    else this.onLevelStream(depth, 'level', () => {
       s.level = depth === 0 ? this.makeTown() : generateLevel(this.rng, depth, MAX_DEPTH, this.reg, this.districtFor(depth));
       this.nameLevel(s.level, depth);
       s.monsters = [];
@@ -372,7 +372,7 @@ export class Game {
       s.levelPop = null;
       p.x = s.level.start.x; p.y = s.level.start.y;
       if (depth === 0) this.populateTown(); else this.populate();
-    }
+    });
     const lv = s.level;
     const at = arrive === 'up' && lv.stairs ? lv.stairs : lv.start;
     p.x = at.x; p.y = at.y;
@@ -388,7 +388,9 @@ export class Game {
     this.afterMove();
     if (depth === 0 && from != null && from > 0) this.restockTown();
     if (depth === 0) this.bounties(); else this.checkBounties();
-    this.emit('levelStart', { revisit: !!kept, from, arrive });
+    // A new level's arrival (its lamp, landmark, wells, caches) rolls on a stream of its own too.
+    if (kept) this.emit('levelStart', { revisit: !!kept, from, arrive });
+    else this.onLevelStream(depth, 'arrive', () => this.emit('levelStart', { revisit: false, from, arrive }));
     // levelStart handlers may change tiles (a city lamp, a landmark): rebuild the chase map so it is not one move stale.
     this.playerMap = this.playerDistances(this.level, this.player.x, this.player.y, this.passable());
     if (depth === 0) this.emit('enterTown', { from });
@@ -413,6 +415,21 @@ export class Game {
     if (this.pendingOmen) { this.msg(this.pendingOmen, 'warn'); this.pendingOmen = null; }
     this.fx.push({ t: 'level' });
     this.onArrive(lv);
+  }
+
+  // Run fn with this.rng swapped for a stream seeded by the run's seed, the depth
+  // and `part` ('level': the map and what is put on it; 'arrive': the first
+  // arrival's levelStart handlers). So a depth is made the same whatever was
+  // played above it, whichever Chronicle the run began with and whoever plays it:
+  // the same seed gives the same levels (the daily descent, Walk their road,
+  // src/walkroad.js). Found gear rolls its affixes on a key counted inside the
+  // stream (rollItemExtras), not on s.nextId, which play moves on. The run's own
+  // stream (the one saved as s.rngS) is put back afterwards, even on a throw.
+  onLevelStream(depth, part, fn) {
+    const run = this.rng, gear = this.genGear;
+    this.rng = new Rng(hashSeed(`${this.s.seed}:${part}:${depth}`));
+    this.genGear = { depth, part, n: 0 };
+    try { return fn(); } finally { this.rng = run; this.genGear = gear; }
   }
 
   populate() {
@@ -520,7 +537,8 @@ export class Game {
     }
     // Found gear comes untried, maybe cursed, maybe with an affix (src/curses.js),
     // on a stream of its own so the levels and their loot roll as they did before.
-    return this.rollGear(d, ex, new Rng(hashSeed(`${this.s.seed}:gear:${this.s.nextId}:${depth}:${d.id}`)));
+    const G = this.genGear, key = G ? `${G.part}${G.depth}:${G.n++}` : this.s.nextId; // inside a level's own stream: counted there (onLevelStream)
+    return this.rollGear(d, ex, new Rng(hashSeed(`${this.s.seed}:gear:${key}:${depth}:${d.id}`)));
   }
 
   spawn(type, x, y, opts = {}) {
