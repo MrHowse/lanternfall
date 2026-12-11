@@ -114,8 +114,8 @@ export const HELP_TABS = [
         <li>${k('p')} spills ${SPILL.oil} oil (a turn): a slick on your tile${SPILL.tiles > 1 ? ' and beside you, toward the nearest monster in sight' : ''}. Any flame lights it: a thrown tinderstick or flask, a fireball.</li>
         <li>Monsters care about light. Some are drawn to it, some wait at its edge, some drink it, and some cannot see it at all.</li>
         <li>${k('e')} flashes (${FLASH.oil} oil): all in your light is dazzled; shy and shadow things burn. ${k('a')} lances (${LANCE.oil} oil): a lit line that marks what it touches.</li>
-        <li>A <b>lens</b> from the Apothecary fits over the glass, one at a time: verdant (seen from nearer), amber (cheaper flash), pale (longer lance).</li>
-        <li>${k('w')} turns Lightview on or off, which costs no time: every tile in sight shaded 0 dark, 1 lasting light, 2 lit, a dashed square for how far off you can be noticed, and the rules in words. Hover a tile to see why.</li>
+        <li>A <b>lens</b> (the Apothecary) changes your light, Flash or Lance. Some <b>charms</b> act alone: one relights a dry lantern.</li>
+        <li>${k('w')} turns Lightview on or off, which costs no time: every tile in sight shaded 0 dark, 1 lasting light, 2 lit, a dashed square for how far off you are noticed, and the rules in words. Hover a tile for why.</li>
       </ul>`,
   },
   {

@@ -96,6 +96,9 @@ export const JEWELS = [
     desc: 'A locket full of canal water that never spills. In the canals no oil slips from your pack, and you heal as you swim as you would on land (you still cannot stop to rest in the water).' },
 ];
 
+// The flags a hook in src/charms.js acts on (the 'charms' hint looks for them).
+export const CHARM_FLAGS = ['deathWard', 'smokeWard', 'lastLight', 'lampKeeper', 'swimmer'];
+
 // The ids, for tests and the bot.
 export const NEW_RINGS = JEWELS.filter((d) => d.kind === 'ring').map((d) => d.id);
 export const NEW_CHARMS = JEWELS.filter((d) => d.kind === 'charm').map((d) => d.id);

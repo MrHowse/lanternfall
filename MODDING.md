@@ -63,6 +63,7 @@ You can change the game in two ways:
 - [Surfaces: oil, fire and smoke](#surfaces-oil-fire-and-smoke)
 - [Weapon arts: shove and hook](#weapon-arts-shove-and-hook)
 - [Arms with a gift](#arms-with-a-gift)
+- [Rings, charms and lenses with a stranger gift](#rings-charms-and-lenses-with-a-stranger-gift)
 - [Ice: frozen water](#ice-frozen-water)
 - [The Wickworks: bellows vents and lamp kilns](#the-wickworks-bellows-vents-and-lamp-kilns)
 - [Rootward: root walls, hanging roots and regrowth](#rootward-root-walls-hanging-roots-and-regrowth)
@@ -1200,6 +1201,15 @@ never found below (`freq: 0`).
 | verdant lens | 200 | `notice: -2` | Noticed from 2 tiles nearer while your own lantern lights you (Wick 6, Open 11, Blaze 20). |
 | amber lens | 240 | `flashOil: -20`, `flashCooldown: -6` | A Flash costs 40 oil and the wick is ready after 14 turns. |
 | pale lens | 180 | `lanceRange: 4`, `lanceTurns: 50` | A Lance reaches 12 tiles and its line stays lit 100 turns. |
+| lighthouse lens | 220 | `light: 2`, `notice: 2` | 2 tiles more light, and noticed from 2 tiles further while lit. |
+| bullseye lens | 200 | `lanceOil: -15`, `lanceMark: 8` | A Lance costs 15 oil and its mark lasts 20 turns. |
+| fish-eye lens | 220 | `flashRadius: 2`, `flashOil: 15` | A Flash reaches 2 tiles further and costs 75 oil. |
+| smoked lens | 180 | `flashDaze: 2`, `light: -1` | What a Flash dazzles reels 2 turns longer (not bosses or uniques); 1 tile less light. |
+| burning-glass | 260 | `lanceBurn: true` | A Lance sets alight what it touches, and oil or grease on its line catches. |
+| cinder lens | 240 | `flashScorch: '1d4'`, `flashCooldown: 6` | A Flash deals 1-4 fire to everything it catches; the wick needs 26 turns. |
+
+The last six are the variety sweep's (item 5); their hooks are in `src/charms.js`
+(see [Rings, charms and lenses with a stranger gift](#rings-charms-and-lenses-with-a-stranger-gift)).
 
 **Worn fields.** `stats()` sums these over every worn item (so a charm or armour
 in a mod may carry them too):
@@ -1211,14 +1221,20 @@ in a mod may carry them too):
 | `flashCooldown` | Added to the turns the wick needs after a Flash, at least `LENS_FLOOR.flashCooldown` (5). `game.flashCooldown()`. |
 | `lanceRange` | Added to a Lance's reach. `game.lanceRange()`. |
 | `lanceTurns` | Added to how long a Lance's line stays lit. `game.lanceTurns()`. |
+| `flashRadius` | Added to how far a Flash reaches. `game.flashRadius()`. |
+| `flashDaze` | Turns added to a Flash's dazzle on what it dazzled, after the Flash (not bosses or uniques; the 'flash' event, `game.lensFlash`). |
+| `flashScorch` | Dice of fire a Flash deals to everything it caught (the 'flash' event, `game.lensFlash`). Each worn one rolls. |
+| `lanceOil` | Added to a Lance's oil cost, at least `LENS_FLOOR.lanceOil` (10). `game.lanceCost()`. |
+| `lanceMark` | Added to how long a Lance's mark lasts. `game.lanceMarkTurns(base)`. |
+| `lanceBurn` | `true`: a Lance sets alight every monster it marks and oil or grease on its line (the 'lance' event, `game.lensLance`). |
 
 **A lens of your own:**
 
 ```js
 export default {
-  name: 'smoked-lens',
+  name: 'soot-glass',
   setup(api) {
-    api.addItem({ id: 'lens_smoked', kind: 'lens', name: 'smoked lens', glyph: 'ø', colour: '#777', value: 150,
+    api.addItem({ id: 'lens_soot', kind: 'lens', name: 'soot glass', glyph: 'ø', colour: '#777', value: 150,
       notice: -4, light: -1, depth: [1, 15], freq: 0, shop: 'alchemist',
       desc: 'Soot-dark glass: your light is dimmer, and so are you.' });
   },
@@ -2706,6 +2722,59 @@ biting; its own `barb` recipe). The hint `arms` comes up the first time you carr
 such a piece. The bot (`tools/sim.mjs`) scores the gifts and the downsides
 (`Bot.affixScore`, which now also reads an item definition's extras) and wears
 what scores best; it still never wields a launcher.
+
+## Rings, charms and lenses with a stranger gift
+
+The variety sweep's fifth piece: ten rings, eight charms (amulets, talismans and
+tokens) and six lenses. Data in `src/data/charms.js` (`JEWELS`, the numbers
+`CHARMS`, the log lines `CHARMS_TEXT`) and `src/data/lenses.js`; the hooks in
+`src/charms.js` (mixed into the game); the wiring in `src/packs/charms.js`.
+Every ring and charm here is found below (`freq` 1) and sold at the Banked Forge,
+except the drowned oath ring; like any jewel found below, they come untried and
+may be cursed. The lenses are on Pellam's shelf, never found below.
+
+Most are plain worn fields that already add up over what you wear (`resist`,
+`thorns`, `chill`, `dazzle`, `oilDrink`, `accMod`, `dmgBonus`, `regen`, `stealth`,
+`notice`, `ambush`, `light`, `poisonImmune`). New worn fields:
+
+| Field | Meaning |
+|---|---|
+| `crit` | Added to the chance a blow of yours is a critical hit (double damage). `stats().crit` (never below 0). |
+| `fireTurns` | Turns added whenever a monster catches fire (`addStatus(m, 'burning', n)`), as the Sapper's Kindler does. |
+
+Flags a hook acts on (`CHARM_FLAGS`), each read with `game.wornWith(flag)` (the
+first worn item whose definition has it, or null):
+
+| Flag | Item | What it does |
+|---|---|---|
+| `deathWard` | ferryman's token | When a blow leaves you at 0 health, `damage()` calls `game.ferryRescue()`: you are left on `CHARMS.ferryHeal` (a third) of your health, burning and poison are washed off, and the token is gone (out of the pack and the slot). Fx `ferry`, callout TURNED BACK, Lore `ferried`. Works on the Dawn Road too. |
+| `smokeWard` | soot-cat talisman | A blow from a monster that leaves you standing under `CHARMS.sootAt` of your health: smoke on the 3 by 3 round you for `CHARMS.sootTurns`, then `CHARMS.sootRest` turns before it can again (`game.charmHurt`, called by `damage()`). |
+| `lastLight` | last-light amulet | Your lantern in hand is dry below ground: it pours in `CHARMS.lastOil` oil, then `CHARMS.lastRest` turns to fill again (`game.charmTurn`, on 'turn'). Fx `relight`, Lore `relit`. |
+| `lampKeeper` | lamplighter's amulet | Every city lamp you light gives `CHARMS.lampOil` oil ('lampLit', `game.charmLamp`); inside a lit lamp's ring you heal `CHARMS.lampRegen` times as fast (`game.lampRegen`, in `stats()`). |
+| `swimmer` | drowned man's amulet | In a canal no oil slips from your pack and you heal as on land (`src/waterways.js`). You still cannot rest in the water. |
+| `clings` | drowned oath ring | Always cursed when found (`rollGear`: cursed, no affix). Never sold (the Forge's `gear` shelf skips it, since a shop's goods come uncursed). |
+
+A charm with a rest keeps it on the item (`it.ready`, the turn it is ready again,
+and `it.waiting` while it is not), so it saves with the item; its `label` shows
+"(sooting)" or "(filling)" in the pack, and the log says when it is ready again.
+
+**A charm of your own** that uses a flag:
+
+```js
+api.addItem({ id: 'token_oarlock', kind: 'charm', name: 'oarlock token', glyph: '"', colour: '#8aa0a8', value: 300,
+  swimmer: true, dodge: -4, depth: [4, 15], freq: 1,
+  desc: 'A bent oarlock on a cord. In the canals no oil slips from your pack and you heal as you swim; -4 dodge.' });
+```
+
+**What you hear.** Putting a charm on or taking it off pushes a `charm` fx (its
+own recipe, a run of small links, lower when it comes off). `ferry` has its own
+recipe; `relight` plays the lantern's `kindle`; the soot-cat's smoke, the cinder
+lens and the burning-glass reuse `smoke`, `ignite` and `brand`.
+
+**The bot** ranks every new ring and charm in `CHARM_PRIORITY` (`tools/sim.mjs`)
+and never puts on a ring that clings while it is still cursed. It fits a lens it
+carries if it ranks above the one worn (`LENS_PRIORITY`), but still buys only
+the verdant lens (`BOT_LENS`).
 
 ## Ice: frozen water
 

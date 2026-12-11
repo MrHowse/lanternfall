@@ -76,6 +76,29 @@ What changed, newest first, written for players. Each entry ends with a short
   `game.wornSum`, `game.wornAll`, `game.resistOf`, `game.dazzleBy` (MODDING.md,
   "Arms with a gift").
 
+- **Stranger rings, charms and lenses.** Ten new rings: ember (fire hurts less),
+  briar (bites back), rime (frost on your blows), glint (dazzles, but catches the
+  light), the hungry coal (+3 damage, slower healing), felted (quiet, but a soft
+  grip), sighting (+12 accuracy), verdigris (poison cannot touch you),
+  wickdrinker's (oil from every kill) and the drowned oath ring (+2 damage and
+  armour, more oil burnt, and always cursed when found). Eight charms that do
+  stranger things: the ferryman's token turns one death back and crumbles; the
+  soot-cat talisman bursts into smoke when a blow leaves you low; the last-light
+  amulet relights a dry lantern; the lamplighter's amulet gives oil for every
+  lamp you light and faster healing in its ring; the gloaming token dims your
+  light for quiet and triple damage from the dark; the cutpurse's farthing makes
+  more blows critical but jingles; the tinderbox talisman keeps what you set
+  alight burning; the drowned man's amulet keeps your oil and your healing in
+  the canals. Six new lenses at the Apothecary: lighthouse, bullseye, fish-eye,
+  smoked, the burning-glass (a Lance that sets alight) and cinder (a Flash that
+  scorches). A charm now makes a sound going on and off. Two new Lore entries
+  and a hint.
+  *For modders:* the worn fields `crit` and `fireTurns`, the lens fields
+  `flashRadius`, `flashDaze`, `flashScorch`, `lanceOil`, `lanceMark` and
+  `lanceBurn`, the flags `deathWard`, `smokeWard`, `lastLight`, `lampKeeper`,
+  `swimmer` and `clings`, and `game.wornWith(flag)`, `game.lanceCost()`
+  (MODDING.md, "Rings, charms and lenses with a stranger gift").
+
 ## Endings (December 2026)
 
 - **The Dawn Road home.** The stone's choice now offers a second way to end
