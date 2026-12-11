@@ -90,6 +90,34 @@ test('it counts what is worn and used, a curse put on, and the turns it holds', 
   assert.ok(c.fx.ring >= 1, 'the ring fx was counted');
 });
 
+test('bought: a purchase in town is counted per item, and the totals match the bot', () => {
+  const g = new Game(reg);
+  const c = attachCensus(g);
+  g.newRun('census-buy');
+  const p = g.player;
+  p.gold = 5000;
+  const shop = g.s.town && Object.keys(g.s.town.stock).find((id) => g.shopStock(id).length);
+  assert.ok(shop, 'a shop with stock');
+  const at = g.shopAt ? (() => { const L = g.level; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { const s = g.shopAt(x, y); if (s?.id === shop) return [x, y]; } return null; })() : null;
+  assert.ok(at, 'the shop door');
+  [p.x, p.y] = at;
+  g.s.shop = shop;
+  const it = g.shopStock(shop)[0];
+  assert.ok(g.buy(shop, it.id), 'bought');
+  assert.equal(c.bought[it.type], 1, `${it.type} counted as bought`);
+  // A whole bot run: the census's bought total is the bot's bought= note.
+  let runs = 0;
+  for (const seed of ['census-buy-a', 'census-buy-b', 'census-buy-c']) {
+    const r = playRun(reg, seed, { calling: 'all', maxTurns: 6000, census: true });
+    const n = Object.values(r.census.bought).reduce((a, b) => a + b, 0);
+    assert.equal(n, r.notes.bought, `${seed}: census bought ${n} = bot bought ${r.notes.bought}`);
+    if (n) runs++;
+  }
+  assert.ok(runs > 0, 'some bot run bought something');
+  const text = censusReport([{ census: { ...c } }], reg);
+  assert.match(text, new RegExp(`bought \\(every item, 1 in all\\): ${it.type} 1`));
+});
+
 test('--tune reaches one item, a whole kind and the sweep\'s numbers', () => {
   const r = makeRegistry(false);
   assert.match(applyTune('item.ring_regen.regen=1.5', r), /2 -> 1.5/);

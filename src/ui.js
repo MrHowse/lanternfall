@@ -480,7 +480,7 @@ export class UI {
     // Ink and night wells (src/inkdark.js): seen or remembered, the ink is on the map.
     const kl = lv.seen[i] && g.inkLook?.(c.x, c.y);
     if (kl?.ink) html += `<p class="k"><b>Ink:</b> ${esc(INK_WORDS.tile.replace(/^Ink:\s*/, ''))}</p>`;
-    if (kl?.well) html += `<p class="k">${kl.leakIn > 0 ? `<b>It starts to leak in ${kl.leakIn} turns.</b>` : '<b>It is leaking.</b>'} Ink spreads from it into dark floor.</p>`;
+    if (kl?.well) html += `<p class="k">${kl.leakIn > 0 ? `<b>It starts to leak in ${kl.leakIn} turn${kl.leakIn === 1 ? '' : 's'}.</b>` : '<b>It is leaking.</b>'} Ink spreads from it into dark floor.</p>`;
     // Ice (src/ice.js): what is under it, and how long it will hold.
     const il = vis && g.iceLook?.(c.x, c.y);
     if (il) html += `<p class="k"><b>${il.thin ? 'Thin ice' : 'Frozen'} over ${esc(il.under)}.</b> ${il.turns <= 1 ? 'It gives way next turn.' : `It thaws in ${il.turns} turns.`}${il.canal ? (il.thin ? ' Anyone on it then goes into the water.' : ' Things that cannot swim can cross it until then.') : ''} Fire melts it at once.</p>`;

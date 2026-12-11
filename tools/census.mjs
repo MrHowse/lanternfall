@@ -135,6 +135,12 @@ export function censusReport(results, reg = null) {
   out.push(' affixes (gen/worn): ' + affixes.map((a) => `${a} ${T.affixGen[a] || 0}/${T.affixWorn[a] || 0}`).join(', '));
   out.push(` curses: ${T.cursedGen} cursed pieces generated; ${Object.values(T.cursedWorn).reduce((a, b) => a + b, 0)} put on in ${T.runsTrapped} runs (${Object.entries(T.cursedWorn).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || '-'}); ${T.stuckTurns} turns spent wearing a curse (${(T.stuckTurns / T.runs).toFixed(1)} a run); ${T.diedCursed} deaths while wearing one`);
   out.push(' effects fired (fx, a run): ' + Object.entries(T.fx).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / T.runs).toFixed(2)}`).join(', '));
+  // Everything bought, not only the sweep's items: the bot spends most of its
+  // gold on oil and healing, so the table above can read bought 0 throughout.
+  // The total here is the census's own count of 'buy' events, and matches the
+  // bot's bought= note (tools/test-census.mjs checks that).
+  const bought = Object.entries(T.bought).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  out.push(` bought (every item, ${bought.reduce((a, [, n]) => a + n, 0)} in all): ${bought.map(([k, v]) => `${k} ${v}`).join(', ') || '-'}`);
   const never = neverSeen(T);
   out.push(` never seen (not generated, found or bought): ${never.length ? never.join(', ') : 'none'}`);
   return out.join('\n');

@@ -579,7 +579,7 @@ export function installGuideUi(UI) {
     el.innerHTML = `<h3>Personal bests <small style="font-size:14px">over ${recs.length} descent${recs.length === 1 ? '' : 's'}</small></h3><table><tbody>
       ${row('Deepest place', d ? `${esc(d.deepestName || '')}${d.deepestName ? ' · ' : ''}depth ${d.deepest}` : '-', isNew('deepest', (x, y) => (x.deepest || 0) > (y.deepest || 0)))}
       ${row('Best score', sc ? `${sc.score}${sc.name ? ` <small style="color:var(--dim)">(${esc(sc.name)})</small>` : ''}` : '-', isNew('score', (x, y) => (x.score || 0) > (y.score || 0)))}
-      ${row('Fastest win', f ? `${f.turn} turns` : '<span style="color:var(--dim)">not yet</span>', !!f && isNew('fastest', (x, y) => (x.turn || Infinity) < (y.turn || Infinity)))}
+      ${row('Fastest win', f ? `${f.turn} turn${f.turn === 1 ? '' : 's'}` : '<span style="color:var(--dim)">not yet</span>', !!f && isNew('fastest', (x, y) => (x.turn || Infinity) < (y.turn || Infinity)))}
     </tbody></table>`;
     const at = document.querySelector('#sheet .flameline') || document.querySelector('#sheet .cols');
     if (at) at.after(el);
