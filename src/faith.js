@@ -287,7 +287,7 @@ export const PRAYER_ACTS = {
     check(g) { const p = g.player; return p.hp >= p.maxHp && !p.status.poison ? FAITH_TEXT.notHurt : null; },
     cast(g, def) {
       const p = g.player, before = p.hp;
-      g.heal(p, def.healBase + (p.level || 1));
+      g.heal(p, def.healBase + Math.floor((p.level || 1) * (def.perLevel ?? 1)));
       g.msg(FAITH_TEXT.mercy(p.hp - before), 'good');
       if (p.status.poison) { delete p.status.poison; g.msg(FAITH_TEXT.mercyPoison, 'good'); }
       g.fx.push({ t: 'mercy', x: p.x, y: p.y });
@@ -315,7 +315,7 @@ export const PRAYER_ACTS = {
       g.fx.push({ t: 'rebuke', x: z.end[0], y: z.end[1] });
       if (!m || g.mdef(m).townsfolk) { g.msg(FAITH_TEXT.rebukeMiss, 'dim'); return; }
       const d = g.mdef(m), dark = g.darkThing?.(d) && !d.boss;
-      let n = g.rng.roll(def.dice) + (p.level || 1);
+      let n = g.rng.roll(def.dice) + Math.floor((p.level || 1) * (def.perLevel ?? 1));
       if (dark) n *= 2;
       g.msg(`The word strikes ${g.name(m)}.`, 'hit');
       g.provoke(m);

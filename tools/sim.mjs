@@ -325,9 +325,9 @@ export class Bot {
     if (this.useLm && this.useLandmarks()) return true; // r0-tools: --landmarks
     if (this.prayCalm()) return true; // Magic and the Chapel, item 2: Hallow, Way, Ring, Still Flame
     if (this.relight()) return true; // w3-lamps
-    if (this.lightVotive()) return true; // Magic and the Chapel, item 2: a wayside candle nearby
     if (this.drawKiln()) return true; // group 5: a Wickworks lamp kiln's oil
     if (this.housekeeping()) return true;
+    if (this.lightVotive()) return true; // Magic and the Chapel, item 2: a wayside candle nearby (after housekeeping: refill first)
     return this.explore();
   }
 
@@ -501,6 +501,9 @@ export class Bot {
     const path = g.pathTo((x, y) => goal.has(idx(lv, x, y)));
     if (!path || !path.length) { this.votiveDone = s.depth; return false; }
     if (path.length > VOTIVE_STEPS) { this.votiveWait = s.turn + 10; return false; }
+    // Never more than VOTIVE_STEPS x 3 steps of detour a level (a path that keeps changing in the dark).
+    if (this.votiveDepth !== s.depth) { this.votiveDepth = s.depth; this.votiveWalk = 0; }
+    if (++this.votiveWalk > VOTIVE_STEPS * 3) { this.votiveDone = s.depth; return false; }
     this.log('to votive');
     return g.stepAlong(path) || ((this.votiveDone = s.depth), false);
   }

@@ -53,13 +53,13 @@ export const PRAYERS = {
     reach: 6, afraid: 8, uniqueAfraid: 2, bossDazzle: 1 },
   // Heal healBase + your level, and draw out poison.
   mercy: { id: 'mercy', name: 'Small Mercy', level: 1, school: 'candle', pays: 'devotion', cost: 2, aim: 'self', colour: '#ffe9c0',
-    healBase: 5 },
+    healBase: 5, perLevel: 1 }, // heal healBase + level x perLevel
   // Your blows carry light for `turns` turns: +light damage, +dark against a thing of the dark.
   blade: { id: 'blade', name: 'Bless the Blade', level: 2, school: 'candle', pays: 'devotion', cost: 3, aim: 'self', colour: '#ffe08a',
     turns: 25, light: 2, dark: 4 },
   // A word of light at the first thing on a line: dice + your level; double to a thing of the dark, which flees.
   rebuke: { id: 'rebuke', name: 'Rebuke', level: 3, school: 'candle', pays: 'devotion', cost: 2, aim: 'bolt', range: 7, colour: '#fff4c8', glyph: '†',
-    dice: '2d6', afraid: 4 },
+    dice: '2d6', perLevel: 1, afraid: 4 }, // dice + level x perLevel
   // A ring of radius r round where you stand for `turns` turns. Not a light.
   ring: { id: 'ring', name: 'Hallowed Ring', level: 4, school: 'candle', pays: 'devotion', cost: 4, aim: 'self', colour: '#fff1a8',
     r: 3, turns: 40, regen: 2 },
