@@ -1,0 +1,101 @@
+#!/usr/bin/env node
+// Tests for the content census (variety sweep, item 7; tools/census.mjs and
+// sim.mjs --census): the sweep's item list matches the game, every item can be
+// found or bought, the census only counts (a run plays the same with it), and
+// what it counts: generated, found, worn, used, cursed and stuck turns.
+// Run with: node tools/test-census.mjs
+import assert from 'node:assert/strict';
+import { Game } from '../src/game.js';
+import { makeRegistry, playRun } from './sim.mjs';
+import { VARIETY_ITEMS, VARIETY_IDS, OLD_RINGS, attachCensus, sumCensus, neverSeen, censusReport } from './census.mjs';
+
+const reg = makeRegistry();
+let failed = 0, passed = 0;
+function test(name, fn) {
+  const t0 = Date.now();
+  try { fn(); passed++; console.log(`ok   ${name} (${Date.now() - t0}ms)`); }
+  catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.stack.split('\n').slice(0, 5).join('\n     ')}`); }
+}
+
+test('the sweep list names 83 items, each in the game with its kind', () => {
+  assert.equal(VARIETY_IDS.length, 83);
+  assert.equal(new Set(VARIETY_IDS).size, 83);
+  for (const [kind, ids] of Object.entries(VARIETY_ITEMS)) for (const id of ids) {
+    const d = reg.item[id];
+    assert.ok(d, `${id} is in the game`);
+    assert.equal(d.kind, kind, `${id} is a ${kind}`);
+    assert.ok(d.desc && d.desc.length > 10, `${id} is described`);
+  }
+  for (const id of OLD_RINGS) assert.equal(reg.item[id].kind, 'ring');
+});
+
+test('every item of the sweep can be found below or bought in Emberwell', () => {
+  for (const id of VARIETY_IDS) {
+    const d = reg.item[id];
+    const found = d.freq > 0 && d.depth[0] >= 1 && d.depth[0] <= d.depth[1] && d.depth[0] <= 15;
+    const sold = [].concat(d.shop || []).length > 0 || (reg.shops || []).some((s) => !d.noShelf && s.sells?.(d) && d.freq > 0);
+    assert.ok(found || sold, `${id} can be found or bought`);
+    if (d.kind === 'lens') assert.ok([].concat(d.shop || []).length, `${id} is on a shelf`);
+  }
+});
+
+test('the census only counts: the same seeds play the same with it', () => {
+  for (const seed of ['census-a', 'census-b']) {
+    const a = playRun(reg, seed, { calling: 'all', maxTurns: 3000 });
+    const b = playRun(reg, seed, { calling: 'all', maxTurns: 3000, census: true });
+    assert.equal(a.census, undefined);
+    assert.ok(b.census);
+    for (const k of ['won', 'depth', 'turn', 'level', 'deathBy', 'score']) assert.deepEqual(b[k], a[k], `${seed}: ${k}`);
+    assert.deepEqual(b.notes, a.notes, `${seed}: the bot's notes`);
+    const gen = Object.values(b.census.gen).reduce((x, y) => x + y, 0);
+    assert.ok(gen > 5, `${seed}: items were generated (${gen})`);
+    for (const [id, n] of Object.entries(b.census.found)) assert.ok((b.census.gen[id] || 0) >= n, `${seed}: ${id} found no more often than generated`);
+  }
+});
+
+test('it counts what is worn and used, a curse put on, and the turns it holds', () => {
+  const g = new Game(reg);
+  const c = attachCensus(g);
+  g.newRun('census-curse');
+  g.enterLevel(3);
+  g.s.monsters = []; g.s.wanderers = 1e9;
+  const ring = g.makeItem('ring_briar', { cursed: true, veiled: true });
+  const pot = g.makeItem('p_mossmilk');
+  g.player.inv.push(ring, pot);
+  assert.ok(g.toggleEquip(ring.id));
+  assert.equal(c.worn.ring_briar, 1);
+  assert.equal(c.cursedWorn.ring_briar, 1);
+  assert.ok(!g.toggleEquip(ring.id), 'it sticks');
+  assert.equal(c.worn.ring_briar, 1, 'a refusal is not a second wearing');
+  const before = c.stuckTurns;
+  for (let i = 0; i < 5; i++) g.wait();
+  assert.ok(c.stuckTurns - before >= 5, 'turns spent wearing the curse');
+  assert.ok(g.useItem(pot.id));
+  assert.equal(c.used.p_mossmilk, 1);
+  assert.ok(c.fx.ring >= 1, 'the ring fx was counted');
+});
+
+test('sums, items never seen, and the report', () => {
+  const runs = [
+    { census: { gen: { brand: 2 }, stocked: {}, found: { brand: 1 }, bought: { w_oil: 1 }, worn: { brand: 1 }, used: {}, affixGen: { keen: 1 }, affixWorn: {}, fx: { move: 10 }, cursedGen: 1, cursedWorn: { brand: 1 }, stuckTurns: 4, diedCursed: 1 } },
+    { census: { gen: { brand: 1, pole: 1 }, stocked: { lens_smoked: 1 }, found: {}, bought: {}, worn: {}, used: {}, affixGen: {}, affixWorn: {}, fx: {}, cursedGen: 0, cursedWorn: {}, stuckTurns: 0, diedCursed: 0 } },
+    { seed: 'no census' },
+  ];
+  const T = sumCensus(runs);
+  assert.equal(T.runs, 2);
+  assert.equal(T.gen.brand, 3);
+  assert.equal(T.runsGen.brand, 2);
+  assert.equal(T.runsTrapped, 1);
+  assert.equal(T.stuckTurns, 4);
+  const never = neverSeen(T);
+  assert.ok(!never.includes('brand') && !never.includes('pole') && !never.includes('w_oil'));
+  assert.ok(never.includes('spirebow'));
+  const text = censusReport(runs, reg);
+  assert.match(text, /Census over 2 runs/);
+  assert.match(text, /brand +gen +3/);
+  assert.match(text, /never seen/);
+  assert.match(censusReport([{}]), /no census data/);
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed) process.exit(1);

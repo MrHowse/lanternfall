@@ -6,7 +6,12 @@
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
 //                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--no-ink] [--no-ab] [--chronicle empty|veteran|veteran-v1|file.json] [--band]
-//                     [--unlocks] [--campaign N] [--campaigns K] [--dawn]
+//                     [--unlocks] [--campaign N] [--campaigns K] [--dawn] [--census]
+//
+// --census (variety sweep item 7) adds the content census to the report
+// (tools/census.mjs): how often each item is generated, stocked, found, bought,
+// worn and used, the affixes, the effects that fired, how often curses trapped
+// the bot, and the sweep's items it never saw. It only counts; runs play the same.
 //
 // --tune changes a balance number for this run only (repeat it for more), e.g.
 // --tune DIAL.2.burn=1.2 or --tune wanderEvery=300. The names are listed in
@@ -83,6 +88,7 @@ import { chronicleFor } from './chronicle-fixtures.mjs';
 import { DISTRICTS } from '../src/data/districts.js';
 import { applyTune, FILTER_TUNES } from '../src/data/tuning.js';
 import { readFileSync } from 'node:fs';
+import { attachCensus, censusReport, sumCensus } from './census.mjs';
 
 export function makeRegistry(useMods = true) {
   return buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, useMods ? mods : []);
@@ -1374,6 +1380,7 @@ export function playRun(reg, seed, opts = {}) {
   const maxTurns = opts.maxTurns ?? 60000;
   const stuckTurns = opts.stuckTurns ?? 2000;
   const g = new Game(reg);
+  const census = opts.census ? attachCensus(g) : null; // variety sweep item 7: --census (tools/census.mjs)
   // w3-landmarks: the default bot never shoves, tips, pulls or sits; --landmarks lets it (Bot.useLandmarks).
   g.ignoreLandmarks = !opts.landmarks;
   // group 6: --no-ink switches the Inkdark off for the run (no night wells; src/inkdark.js inkOn).
@@ -1432,6 +1439,7 @@ export function playRun(reg, seed, opts = {}) {
     // lampsLit asks w3-lamps' game.lampsLit() (cross-chunk call: null without it).
     district: g.level?.district || districtOf(g.s.depth)?.id || null, oilAtEnd: g.player.oil,
     lampsLit: g.lampsLit?.() ?? null,
+    ...(census ? { census } : {}),
   };
 }
 
@@ -1736,7 +1744,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), noInk: f('--no-ink'), unlocks: f('--unlocks'), chronicle: o('--chronicle', null),
+      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), noInk: f('--no-ink'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).
@@ -1802,11 +1810,13 @@ if (isMain) {
       const out = { args: args.filter((a) => a !== '--json'), tuned, seconds: (Date.now() - t0) / 1000, headline: headline(results), runs: runsOut(results) };
       if (halves) Object.assign(out, { ab: { ...ab, names: [halves[0].name, halves[1].name], line: abText, budget }, base: { headline: headline(A), runs: runsOut(A) } });
       if (campaign > 0) out.campaign = campaignWindows(results, campaigns);
+      if (flag('--census')) out.census = sumCensus(results);
       console.log(JSON.stringify(out, null, 1));
     } else {
       if (campaign > 0) console.log(campaignReport(results, campaigns));
       if (halves) console.log(`Report for the ${halves[1].name} runs only (the ${halves[0].name} runs are summed up in the A/B line below):`);
       console.log(report(results));
+      if (flag('--census')) console.log(censusReport(results, reg));
       if (abText) console.log(abText);
       if (budget) console.log(budget);
       console.log(`(${((Date.now() - t0) / 1000).toFixed(1)}s)`);
