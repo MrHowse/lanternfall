@@ -25,6 +25,7 @@ import { SPILL, SURFACES } from './surfaces.js';
 import { ROOTS } from './roots.js';
 import { FLASH, LANCE } from './lanternarts.js';
 import { INK } from './inkdark.js';
+import { RITE_AT } from './candles.js';
 
 export const HINT_GAP = 40; // turns between two hints, at least
 export const HINT_TOAST_MS = 7000; // how long a hint stays on screen
@@ -264,6 +265,9 @@ export const HINTS = [
     text: 'Each level you choose a perk. None of them is wrong, though some are wrong for you.' },
 
   // ---- town and the way down ----
+  // Group 8: Sister Ama's candle wall, once it has opened a rite (src/candles.js).
+  { id: 'candle-wall', when: (g, e) => tick(e) && S(g).depth === 0 && !!g.candleRites?.().epitaph && !(S(g).flame?.off),
+    text: `Sister Ama lights a candle in the Chapel (†) for each lantern burnt down. Hear who they were; at ${RITE_AT}, for gold, your flame may choose whose memory it carries.` },
   { id: 'board', when: (g, e) => tick(e) && !!S(g).shop && !!g.shopDef?.(S(g).shop)?.board,
     text: 'The Wick Ledger posts jobs. Hold two at once, and come back up to be paid.' },
   { id: 'shop', when: (g, e) => tick(e) && !!S(g).shop && !g.shopDef?.(S(g).shop)?.board && !g.shopDef?.(S(g).shop)?.stash,
