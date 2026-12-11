@@ -55,9 +55,9 @@ export const LONG_NIGHT = [
   { id: 'stubborn', title: 'Stubborn Things', need: [{ nights: 20, lore: 10 }, { nights: 20, candles: 5 }, { nights: 25 }],
     text: 'Ama says the dark is not cruel, only patient, and it has had an age to practise. The line is not patient. It is stubborn, which she says is better: a stubborn thing does not need to be right to keep going down the stairs.' },
   // The last three need won descents, or every lamp in the register.
-  { id: 'flinch', title: 'The Dark Flinches', need: [{ freed: 1 }, { lamps: 13 }],
+  { id: 'flinch', title: 'The Dark Flinches', need: [{ wins: 1 }, { lamps: 13 }],
     text: 'One night the line came close enough to the bottom of the city that the dark flinched. In the morning the chapel bell rang a note it had not rung since the city fell. Ama wrote it down, then sat a long while without writing anything at all.' },
-  { id: 'thirteen', title: 'Thirteen Lamps', need: [{ lamps: 13 }, { wins: 3 }],
+  { id: 'thirteen', title: 'Thirteen Lamps', need: [{ lamps: 13 }, { freed: 2 }, { wins: 3 }],
     text: 'Thirteen lamps hang between Emberwell and the Warden’s hall. The lamplighters say that when every one of them has burned, even once, even on different nights, the cistern will remember it is full. Ama says it was never empty. Only forgotten.' },
   { id: 'morning', title: 'Before Morning', need: [{ lamps: 13, wins: 1 }, { wins: 5 }],
     text: 'This is the last page Ama has. The city above will not rise; the earth keeps what it swallows. But light can climb, and every delver who carried it a step further wrote this page. The bell is still counting. Ama leaves the rest of the book blank, for whoever comes next.' },

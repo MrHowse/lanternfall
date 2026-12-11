@@ -111,7 +111,10 @@ test('chronicle versions: the frozen v1 veteran loads unchanged in meaning', () 
   assert.equal(readChronicleText(JSON.stringify(chron)).from, CHRONICLE_VERSION);
   const a = advanceChronicle(raw, SUM(), [death(REC())]), b = advanceChronicle(chron, SUM(), [death(REC())]);
   assert.deepEqual(a, b, 'advancing the stored v1 or the migrated one gives the same night');
-  for (const k of Object.keys(raw)) if (k !== 'v' && k !== 'night' && k !== 'totals' && k !== 'records' && k !== 'line' && k !== 'gutters') assert.deepEqual(a.chron[k], raw[k], `${k} after a night`);
+  // The Long Night (src/longnight.js) reads its first page at any night's end: flags.longNight is new, the rest of flags is as it was.
+  const { longNight, ...flagsAfter } = a.chron.flags;
+  assert.deepEqual(longNight?.told?.map((e) => e.id), ['bell'], 'the Long Night turns its first page');
+  for (const k of Object.keys(raw)) if (k !== 'v' && k !== 'night' && k !== 'totals' && k !== 'records' && k !== 'line' && k !== 'gutters') assert.deepEqual(k === 'flags' ? flagsAfter : a.chron[k], raw[k], `${k} after a night`);
   assert.deepEqual(chronicleFor('veteran-v1', reg), chron, 'the sim can start from it too');
   // A run started from it sees the same line of the flame.
   const g1 = new Game(reg).newRun('v1-vet', 'wanderer', { chronicle: raw });

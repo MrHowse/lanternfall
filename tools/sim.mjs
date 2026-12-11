@@ -1981,7 +1981,7 @@ export function campaignReport(results, campaigns = 1) {
   const W = campaignWindows(results, campaigns);
   for (const w of W) out.push(`  nights ${String(w.from).padStart(3)}-${String(w.to).padEnd(3)} wins ${w.wins}/${w.runs} ${pc(w.rate).padStart(6)} (${pc(w.low)}-${pc(w.high)})  median deepest ${w.deepestMedian}  callings ${w.callings}  memories ${Object.entries(w.memories).map(([k, v]) => `${k}:${v}`).join(' ') || '-'}  ${Object.entries(w.gutters).map(([k, v]) => `${k}:${v}`).join(' ')}`);
   const ends = results.filter((r) => r.chronAfter);
-  for (const r of ends.slice(0, 5)) out.push(`  campaign ${r.campaign}: after ${r.chronAfter.night} nights: line ${r.chronAfter.line}, gutters ${r.chronAfter.gutters}, freed lines ${r.chronAfter.freedLines}, candles on Ama's wall ${r.chronAfter.candles ?? 0}, the Warden remembers ${r.chronAfter.wardenMemory.join(', ') || 'nobody'}`);
+  for (const r of ends.slice(0, 5)) out.push(`  campaign ${r.campaign}: after ${r.chronAfter.night} nights: line ${r.chronAfter.line}, gutters ${r.chronAfter.gutters}, freed lines ${r.chronAfter.freedLines}, candles on Ama's wall ${r.chronAfter.candles ?? 0}, pages of the Long Night ${r.chronAfter.pages ?? 0}, the Warden remembers ${r.chronAfter.wardenMemory.join(', ') || 'nobody'}`);
   if (ends.length > 5) out.push(`  (and ${ends.length - 5} more campaigns)`);
   if (W.length >= 2) {
     const first = results.filter((r) => r.night >= W[0].from && r.night <= W[0].to), lastW = W[W.length - 1];
@@ -2043,7 +2043,7 @@ if (isMain) {
       chron = advanceChronicle(chron, r.summary, r.chronOut).chron;
       say(r); out.push(r);
     }
-    out[out.length - 1].chronAfter = { night: chron.night, line: chron.line.length, gutters: chron.gutters.length, freedLines: chron.flags.freedLines || 0, candles: (chron.flags.candles || []).length, wardenMemory: chron.wardenMemory };
+    out[out.length - 1].chronAfter = { night: chron.night, line: chron.line.length, gutters: chron.gutters.length, freedLines: chron.flags.freedLines || 0, candles: (chron.flags.candles || []).length, pages: (chron.flags.longNight?.told || []).length, wardenMemory: chron.wardenMemory };
     return out;
   }
   async function playAll(list) {
