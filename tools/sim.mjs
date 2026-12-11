@@ -133,6 +133,8 @@ const avgDice = (d) => {
 // r0-merge: turns the bot waits for a hunter two steps away before it goes to it.
 export const WAIT_FOR_MAX = 8;
 const LAMP_HOLD_MAX = 8;
+// r8 item 8: auto-explore flip-flop guard (Bot.explore; sim-683).
+const EXPLORE_FLIP = 16, EXPLORE_COMMIT = 40;
 // group 7 (--dawn): on the stairs up, the bot rests first below this share of its health.
 export const ROAD_REST = 0.6;
 // group 6: the bot flashes (src/lanternarts.js) only with more oil than this,
@@ -1080,10 +1082,27 @@ export class Bot {
     const lowOil = p.oil < 250 && !this.inv('oil');
     const stairsKnown = lv.stairs && lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)];
     if (!(lowOil && stairsKnown)) {
+      // r8 item 8 (sim-683): the engine's auto-explore can flip between two
+      // tiles for ever when a monster blocking the short way is in sight from
+      // one tile and not the other (it only plans around monsters it knows of).
+      // After EXPLORE_FLIP steps of A-B-A-B, follow our own frontier path, which
+      // walks through monsters, for EXPLORE_COMMIT steps.
+      if (this.flipCommit > 0 && !inFight) {
+        this.flipCommit--;
+        const fp = this.frontierPath();
+        if (fp && g.stepAlong(fp)) { this.notes.exploreFlips = (this.notes.exploreFlips || 0) + (this.flipCommit === EXPLORE_COMMIT - 1 ? 1 : 0); this.lastReason = 'explore'; return true; }
+        this.flipCommit = 0;
+      }
       let r = inFight ? 'fight' : g.exploreStep();
       // The only way on is over a known trap: the engine warned us; step on it.
       if (r === 'blocked' && g.s.trapWarn != null) r = g.exploreStep();
-      if (r === null) { this.lastReason = 'explore'; return true; }
+      if (r === null) {
+        const h = (this.exploreAt ||= []);
+        h.push(idx(lv, p.x, p.y) + lv.w * lv.h * g.s.depth);
+        if (h.length > EXPLORE_FLIP) h.shift();
+        if (h.length === EXPLORE_FLIP && h[0] !== h[1] && h.every((v, i) => v === h[i & 1])) { this.flipCommit = EXPLORE_COMMIT; h.length = 0; }
+        this.lastReason = 'explore'; return true;
+      }
       if (r === 'blocked' || r === 'fight' || (typeof r === 'string' && r.startsWith('Not with '))) {
         // Explore by hand, treating visible monsters as passable (we will fight what we bump into).
         const path = this.frontierPath();

@@ -246,6 +246,26 @@ test('a full pack drops nothing onto a tile where something else lies (sim-802: 
   assert.ok(!g.player.inv.includes(junk), 'dropped where nothing lies');
 });
 
+test('auto-explore flipping between two tiles: the bot follows its own frontier path instead (sim-683)', () => {
+  const g = arena('flipflop', 6, 'sellsword');
+  const lv = g.level;
+  for (let x = 40; x <= 50; x++) for (let y = 14; y <= 24; y++) lv.seen[idx(lv, x, y)] = 0; // a frontier to the east
+  let calls = 0;
+  // The engine's explore step, made to flip the player between two tiles.
+  g.exploreStep = () => { calls++; g.player.x = g.player.x === 22 ? 21 : 22; return null; };
+  const bot = new Bot(g);
+  for (let i = 0; i < 16; i++) assert.equal(bot.explore(), true);
+  assert.equal(calls, 16);
+  const x0 = g.player.x;
+  bot.explore();
+  assert.equal(calls, 16, 'no engine explore step while it commits');
+  assert.equal(g.player.x, x0 + 1, 'stepped east, towards the unseen');
+  assert.equal(bot.notes.exploreFlips, 1);
+  // A real run that flipped for 2000 turns at depth 7 now finishes.
+  const r = playRun(reg, 'sim-683', { calling: 'all' });
+  assert.equal(r.stuck, null, JSON.stringify(r.stuck));
+});
+
 test('a short sim with the kit: no stuck runs, no errors', () => {
   for (const calling of ['sellsword', 'sapper', 'lamplighter']) {
     const r = playRun(reg, `botkit-${calling}`, { calling, maxTurns: 8000 });
