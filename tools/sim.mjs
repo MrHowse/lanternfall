@@ -159,6 +159,8 @@ export const VOTIVE_STEPS = 12, VOTIVE_BOT_OIL = 150;
 export const RELIQ_STEPS = 24;
 // Magic and the Chapel, item 5: how much further than a barrel's blast the bot keeps its fire spells (Bot.barrelNear).
 export const SPELL_BARREL_GAP = 1;
+// Item 5: from this depth a votary bot keeps Vigil's cost back (Bot.prayKeep); it says a Hallowed Ring before resting with this much devotion.
+export const VIGIL_KEEP_DEPTH = 14, RING_BOT_DEVOTION = 6;
 export const CAST_FLOOR = 250, EMBER_BOT_OIL = 400, WARD_BOT_OIL = 300, MEND_BOT_OIL = 300, SEAR_BOT_OIL = 500;
 const SPELL_DRINK_CELLS = (g, def) => SPELL_ACTS.drink.cells(g, def);
 // group 6: the one lens the bot buys (the verdant lens: noticed from nearer while
@@ -460,6 +462,14 @@ export class Bot {
   }
   // Devotion left after a prayer of id: keep `keep` back for Mercy.
   praySpare(id, keep = 0) { const g = this.g; return g.devotion() - g.spellCost(g.spellDef(id)) >= keep; }
+  // Item 5 (tuning): what the attack prayers and Turn the Dark keep back. Mercy's
+  // 2, and from depth VIGIL_KEEP_DEPTH, once Vigil is known and not kept, Vigil's
+  // cost as well, so the votary reaches the Warden with a vigil to pray.
+  prayKeep() {
+    const g = this.g, p = g.player;
+    if (g.s.depth >= VIGIL_KEEP_DEPTH && g.knowsWorking('vigil') && !p.status.vigil) return 2 + g.spellCost(g.spellDef('vigil'));
+    return 2;
+  }
   prayDefend(threats, near, adjacent, hpFrac, totalDanger) {
     const g = this.g, p = g.player;
     if (this.noCast || g.magicSchool?.() !== 'candle') return false;
@@ -469,16 +479,16 @@ export class Bot {
     if ((hpFrac < 0.5 || (p.status.poison && hpFrac < 0.7)) && this.prayOk('mercy')) return this.prayNow('mercy', null, null, 'hurt');
     // Turn the Dark: a hunting thing of the dark within reach, not already afraid, and hurt or outnumbered.
     const dark = near.filter(({ m, d }) => d <= 6 && g.darkThing?.(g.mdef(m)) && !g.mdef(m).boss && !m.status.afraid && g.clearLine(p.x, p.y, m.x, m.y));
-    if (dark.length && (hpFrac < 0.7 || dark.length >= 2) && this.praySpare('turn', 2) && this.prayOk('turn')) return this.prayNow('turn', null, null, 'dark ' + dark.length);
+    if (dark.length && (hpFrac < 0.7 || dark.length >= 2) && this.praySpare('turn', this.prayKeep()) && this.prayOk('turn')) return this.prayNow('turn', null, null, 'dark ' + dark.length);
     return false;
   }
   prayAttack(threats, near, adjacent, totalDanger) {
     const g = this.g, p = g.player;
     if (this.noCast || g.magicSchool?.() !== 'candle') return false;
     // Bless the Blade: a big fight coming to blows.
-    if (!p.status.hallowed && totalDanger > 150 && near[0]?.d <= 2 && this.praySpare('blade', 2) && this.prayOk('blade')) return this.prayNow('blade', null, null, 'danger ' + totalDanger);
-    // Rebuke: the worst thing within reach, if it is of the dark or dangerous; keep 2 back.
-    if (g.knowsWorking('rebuke') && this.praySpare('rebuke', 2)) {
+    if (!p.status.hallowed && totalDanger > 150 && near[0]?.d <= 2 && this.praySpare('blade', this.prayKeep()) && this.prayOk('blade')) return this.prayNow('blade', null, null, 'danger ' + totalDanger);
+    // Rebuke: the worst thing within reach, if it is of the dark or dangerous; keep prayKeep() back.
+    if (g.knowsWorking('rebuke') && this.praySpare('rebuke', this.prayKeep())) {
       const def = g.spellDef('rebuke');
       const list = near.filter(({ d }) => d <= def.range).sort((a, b) => this.danger(b.m) - this.danger(a.m));
       for (const { m } of list) {
@@ -501,7 +511,7 @@ export class Bot {
       if (this.prayOk('way')) return this.prayNow('way', null, null, 'depth ' + s.depth);
     }
     // A Hallowed Ring before resting hurt.
-    if (p.hp < p.maxHp * 0.6 && !g.inHallow(p.x, p.y) && g.devotion() >= 8 && this.prayOk('ring')) return this.prayNow('ring', null, null, 'rest');
+    if (p.hp < p.maxHp * 0.6 && !g.inHallow(p.x, p.y) && g.devotion() >= RING_BOT_DEVOTION && this.prayOk('ring')) return this.prayNow('ring', null, null, 'rest');
     // Still Flame when oil runs low.
     if (p.oil < 300 && p.oil > 0 && !p.status.stillflame && g.devotion() >= 4 && this.prayOk('still')) return this.prayNow('still', null, null, 'oil ' + Math.round(p.oil));
     return false;
@@ -1364,6 +1374,15 @@ export class Bot {
     return false;
   }
 
+  // r8 item 8, widened in Magic and the Chapel item 5: the last EXPLORE_FLIP
+  // tiles the engine's explore or travel moved us to. A-B-A-B, or three tiles
+  // over and over (A-B-C-B, sim-253), starts EXPLORE_COMMIT steps of our own path.
+  flipWatch() {
+    const g = this.g, p = g.player, lv = g.level, h = (this.exploreAt ||= []);
+    h.push(idx(lv, p.x, p.y) + lv.w * lv.h * g.s.depth);
+    if (h.length > EXPLORE_FLIP) h.shift();
+    if (h.length === EXPLORE_FLIP && h[0] !== h[1] && (h.every((v, i) => v === h[i & 1]) || new Set(h).size <= 3)) { this.flipCommit = EXPLORE_COMMIT; h.length = 0; }
+  }
   explore(inFight = false) {
     const g = this.g, p = g.player, lv = g.level;
     if (g.onDawnRoad?.()) return this.climb(inFight); // group 7: --dawn
@@ -1381,20 +1400,15 @@ export class Bot {
       // walks through monsters, for EXPLORE_COMMIT steps.
       if (this.flipCommit > 0 && !inFight) {
         this.flipCommit--;
-        const fp = this.frontierPath();
+        // Item 5 (sim-253): with nothing left to explore, walk through monsters to the stairs instead.
+        const fp = this.frontierPath() || (stairsKnown && !this.strict ? this.pathIgnoringMonsters((x, y) => x === lv.stairs.x && y === lv.stairs.y) : null);
         if (fp && g.stepAlong(fp)) { this.notes.exploreFlips = (this.notes.exploreFlips || 0) + (this.flipCommit === EXPLORE_COMMIT - 1 ? 1 : 0); this.lastReason = 'explore'; return true; }
         this.flipCommit = 0;
       }
       let r = inFight ? 'fight' : g.exploreStep();
       // The only way on is over a known trap: the engine warned us; step on it.
       if (r === 'blocked' && g.s.trapWarn != null) r = g.exploreStep();
-      if (r === null) {
-        const h = (this.exploreAt ||= []);
-        h.push(idx(lv, p.x, p.y) + lv.w * lv.h * g.s.depth);
-        if (h.length > EXPLORE_FLIP) h.shift();
-        if (h.length === EXPLORE_FLIP && h[0] !== h[1] && h.every((v, i) => v === h[i & 1])) { this.flipCommit = EXPLORE_COMMIT; h.length = 0; }
-        this.lastReason = 'explore'; return true;
-      }
+      if (r === null) { this.flipWatch(); this.lastReason = 'explore'; return true; }
       if (r === 'blocked' || r === 'fight' || (typeof r === 'string' && r.startsWith('Not with '))) {
         // Explore by hand, treating visible monsters as passable (we will fight what we bump into).
         const path = this.frontierPath();
@@ -1418,7 +1432,7 @@ export class Bot {
         return g.descend();
       }
       const r = g.travelStep(lv.stairs.x, lv.stairs.y);
-      if (r === null) return true;
+      if (r === null) { this.flipWatch(); return true; } // item 5: travel can flip too (sim-253)
       // Something sleeping in the way: path through it and attack.
       if (BLOCKED.test(r) && this.attackBlocker()) return true;
       const path = this.strict ? null : this.pathIgnoringMonsters((x, y) => x === lv.stairs.x && y === lv.stairs.y);
