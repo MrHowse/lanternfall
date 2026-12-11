@@ -1393,7 +1393,7 @@ api.addAffix({ id: 'lampblack', name: 'lampblack', kinds: ['armour'], tone: 'tra
 `it.veiled = true` hides its plus, affix and any curse in its name ("untried
 chain mail"), its facts and its price, until it is worn (`game.unveil(it)`,
 called by `toggleEquip`), named by a scroll of naming or Pellam's service
-(`game.veiledGear()`). `CURSE.cursed` (8%) of found pieces are cursed:
+(`game.veiledGear()`). `CURSE.cursed` (5%; it was 8% until the tidy after the variety sweep) of found pieces are cursed:
 `it.cursed = true`, a minus on a weapon or armour (`CURSE.curseEnch`) and
 usually a bad affix. Once worn, a cursed item will not come off: `toggleEquip`,
 `drop`, `throwItem`, `sell` (`shopBuys` is false) and `stashPut` refuse with a
@@ -1404,7 +1404,11 @@ a piece, only for curses you know of: `game.knownCursed()`). The Great Kiln and
 the heirloom's handing down break a curse; the kiln also burns off a bad affix.
 The rolls use their own seeded stream, so adding affixes does not move a level's
 dice. Sounds: `curse` (taking hold, or refusing to come off) and `uncurse`.
-Hints `untried` and `cursed`; Lore of Ruin `cursed` (Clinging) and `unbound`
+A known cursed piece's name ends in "(cursed)" (`game.itemName(it)`); a log
+line that already says the piece is cursed names it with
+`game.curseName(it)` (that is `itemName(it, true, known, false)`: the fourth
+argument `tag` false leaves the tag off), so it never reads "Your oath ring
+(cursed) is cursed". Hints `untried` and `cursed`; Lore of Ruin `cursed` (Clinging) and `unbound`
 (Absolution), registered by `src/packs/curses.js`. The bot judges untried gear
 by its kind, leaves a cursed slot alone, reads a known scroll of absolution and
 pays Sister Ama in town.

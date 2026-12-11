@@ -100,6 +100,7 @@ test('found gear comes untried; some is cursed, some has an affix; shop goods ne
     if (ex.affix) { affixed++; tones[reg.affix[ex.affix].tone]++; assert.ok(reg.affix[ex.affix].kinds.includes(d.kind)); }
   }
   assert.equal(veiled, n, 'every found piece is untried');
+  assert.equal(CURSE.cursed, 0.05, 'one found piece in twenty is cursed (8% until the tidy after the sweep)');
   assert.ok(cursed / n > CURSE.cursed * 0.6 && cursed / n < CURSE.cursed * 1.4, `cursed ${cursed}/${n}`);
   assert.ok(affixed / n > 0.12 && affixed / n < 0.35, `affixed ${affixed}/${n}`);
   assert.ok(tones.good > tones.trade && tones.trade > 0 && tones.bad > 0, JSON.stringify(tones));

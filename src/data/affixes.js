@@ -81,7 +81,7 @@ export const AFFIXES = [
 //   affix      chance an uncursed weapon or armour rolls an affix; affixJewel for
 //              a ring or charm. Then tones by weight: good, trade, bad.
 export const CURSE = {
-  cursed: 0.08,
+  cursed: 0.05, // 0.08 until the tidy after the variety sweep (roadmap.md, After the sweep)
   curseEnch: [1, 2],
   curseAffix: 0.5,
   affix: 0.22,
