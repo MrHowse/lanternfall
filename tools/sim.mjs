@@ -979,7 +979,12 @@ export class Bot {
     if (bow && bow.veiled && this.knownInv('s_absolve') && !g.isStuck(g.equipped('weapon')) && p.hp >= p.maxHp * 0.8) { this.log('try', bow.type); return g.toggleEquip(bow.id); }
     const keep = new Set(inv.filter((it) => ['weapon', 'armour', 'ring', 'charm'].includes(g.idef(it).kind) && !g.isEquipped(it) && it !== bow)
       .sort((a, b) => g.itemValue(b) - g.itemValue(a)).slice(0, inv.length <= INV_MAX - 5 && !NOSHOP ? SELL_CARRY : 0).filter((it) => g.itemValue(it) >= 60).map((it) => it.id));
-    for (const it of inv) {
+    // With the pack full and something else lying here, drop nothing here: the
+    // thing left lying waits for room ('full'), so the bot would come back for it,
+    // pick up what it dropped with it, drop that, and so on for ever (sim-802,
+    // after the sweep's item 2: a kept launcher fills a slot). It drops it on the next tile.
+    const holdJunk = inv.length >= INV_MAX && g.itemsAt(p.x, p.y).length > 0;
+    if (!holdJunk) for (const it of inv) {
       const d = g.idef(it);
       if (['weapon', 'armour', 'ring', 'charm'].includes(d.kind) && !g.isEquipped(it) && !keep.has(it.id) && it !== bow) return g.drop(it.id);
       if (d.id === 's_summon' && g.isKnown(it)) return g.drop(it.id);

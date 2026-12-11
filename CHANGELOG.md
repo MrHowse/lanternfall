@@ -16,6 +16,9 @@ What changed, newest first, written for players. Each entry ends with a short
   `game.itemName(it, withQty, known, tag)`; `CURSE.cursed` is 0.05. The content
   census (`node tools/sim.mjs N --census`) now lists everything bought, with a
   total that matches the bot's `bought=` note.
+- **Fixed:** a wand of light zapped past a night cache's shadow arch no longer
+  lights the arch for good (a lit arch will not let you through, so it could
+  seal you inside). The scroll of radiance and the beaconstaff already spared it.
 - **The test bot shoots and grinds its glass.** Nothing changes in the game
   itself: the bot that measures the win rate now buys the lens that suits its
   calling (or the lighthouse lens with a long bow), lances through the bullseye

@@ -1679,11 +1679,14 @@ export class Game {
     return dug.length;
   }
 
-  // Light a path, and the tiles either side of it, for good.
+  // Light a path, and the tiles either side of it, for good. Umbral ground does
+  // not hold it, as with lightArea below: a wand of light zapped past a night
+  // cache's arch lit the arch for good and sealed the bot in (sim-799, after the
+  // sweep's item 2).
   lightPath(path) {
     const lv = this.level;
     for (const [x, y] of path) {
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inside(lv, x + dx, y + dy)) lv.lit[idx(lv, x + dx, y + dy)] = 1;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inside(lv, x + dx, y + dy) && !TILE[tileAt(lv, x + dx, y + dy)]?.umbral) lv.lit[idx(lv, x + dx, y + dy)] = 1;
     }
   }
 

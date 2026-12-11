@@ -7,7 +7,7 @@
 // Run with: node tools/test-botkit.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Game } from '../src/game.js';
+import { Game, INV_MAX } from '../src/game.js';
 import { T } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import { makeRegistry, Bot, BEHAVIOUR_FLAGS, LENS_BY_CALLING, BOW_LENS, BOT_LENS, LENS_BOT_SPARE, SHOT_MIN, AMMO_BUY, playRun } from './sim.mjs';
@@ -221,6 +221,29 @@ test('census: shots per launcher, ammunition used, and each lens’s own effect'
   const rep = censusReport([{ census: c }], reg);
   assert.match(rep, /lenses worn/);
   assert.match(rep, /shots \(launcher: shots fired\): spirebow 1/);
+});
+
+test('a wand of light does not light an umbral arch for good (sim-799: it sealed the bot in a night cache)', () => {
+  const g = arena('lightpath', 8);
+  const lv = g.level;
+  lv.tiles[idx(lv, 25, 19)] = T.UMBRAL_DOOR;
+  g.lightPath([[24, 19]]);
+  assert.equal(lv.lit[idx(lv, 24, 19)], 1);
+  assert.equal(lv.lit[idx(lv, 23, 18)], 1);
+  assert.equal(lv.lit[idx(lv, 25, 19)], 0, 'the arch holds no light');
+});
+
+test('a full pack drops nothing onto a tile where something else lies (sim-802: a pick-up and drop loop)', () => {
+  const g = arena('holdjunk', 6, 'sellsword');
+  const junk = give(g, 'dagger');
+  while (g.player.inv.length < INV_MAX) give(g, 'p_heal', { qty: 1 + g.player.inv.length });
+  const ring = g.makeItem('ring_rime'); ring.x = g.player.x; ring.y = g.player.y; g.s.items.push(ring); g.s.ignore[ring.id] = 'full';
+  const bot = new Bot(g);
+  bot.housekeeping();
+  assert.ok(g.player.inv.includes(junk), 'held');
+  g.s.items = [];
+  bot.housekeeping();
+  assert.ok(!g.player.inv.includes(junk), 'dropped where nothing lies');
 });
 
 test('a short sim with the kit: no stuck runs, no errors', () => {
