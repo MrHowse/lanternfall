@@ -707,8 +707,8 @@ test('a lit lamp lights radius 6 for good and keeps wanderers out of its ring', 
   if (g.walkableAt(m.x, m.y)) { g.shelterFrom(before); assert.ok(!g.s.monsters.includes(m) || !g.lampSheltered(m.x, m.y)); }
 });
 
-test('the Warden is thinner by 6 health for each lamp (never under 200)', () => {
-  for (const [n, hp] of [[0, 270], [1, 264], [5, 240], [11, 204], [12, 200]]) {
+test('the Warden is thinner by 6 health for each lamp (never under 170)', () => {
+  for (const [n, hp] of [[0, 230], [1, 224], [5, 200], [9, 176], [10, 170], [12, 170]]) {
     const g = onDepth(15, 'hall-1', { lamps: Array.from({ length: n }, (_, i) => i + 2) });
     const w = g.warden();
     assert.equal(w.maxHp, hp, `${n} lamps`);
