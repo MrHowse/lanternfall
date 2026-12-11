@@ -157,6 +157,8 @@ export const FLASH_BOT_OIL = 400, FLASH_PACK = 2, FLASH_NEAR = 3;
 export const VOTIVE_STEPS = 12, VOTIVE_BOT_OIL = 150;
 // Magic and the Chapel, item 4: how far the bot walks to a sealed reliquary it has seen, and the most steps a level.
 export const RELIQ_STEPS = 24;
+// Magic and the Chapel, item 5: how much further than a barrel's blast the bot keeps its fire spells (Bot.barrelNear).
+export const SPELL_BARREL_GAP = 1;
 export const CAST_FLOOR = 250, EMBER_BOT_OIL = 400, WARD_BOT_OIL = 300, MEND_BOT_OIL = 300, SEAR_BOT_OIL = 500;
 const SPELL_DRINK_CELLS = (g, def) => SPELL_ACTS.drink.cells(g, def);
 // group 6: the one lens the bot buys (the verdant lens: noticed from nearer while
@@ -416,6 +418,7 @@ export class Bot {
       for (const { m, d } of near) {
         if (d < 3 || d > 6) continue;
         if (threats.filter((x) => cheb(x.x, x.y, m.x, m.y) <= 1).length < 2) continue;
+        if (this.barrelNear([[m.x, m.y]])) continue; // item 5: no fire by a barrel
         if (this.castOk('strew', m.x, m.y) && this.castNow('strew', m.x, m.y, 'crowd')) return true;
       }
     }
@@ -424,7 +427,9 @@ export class Bot {
       const def = g.spellDef('ember'), R = g.spellRange(def, F);
       const list = near.filter(({ d }) => d <= R).sort((a, b) => this.danger(b.m) - this.danger(a.m));
       for (const { m } of list) {
-        if (g.spellPath(def, m.x, m.y, F).target !== m || g.mdef(m).reflect) continue;
+        const z = g.spellPath(def, m.x, m.y, F);
+        if (z.target !== m || g.mdef(m).reflect) continue;
+        if (this.barrelNear([z.end])) continue; // item 5: no fire by a barrel; try the next thing
         if (this.castOk('ember', m.x, m.y) && this.castNow('ember', m.x, m.y, m.type)) return true;
         break;
       }
@@ -564,6 +569,17 @@ export class Bot {
     this.notes.relicUse = (this.notes.relicUse || 0) + 1;
     this.log('censer', dark.length);
     return true;
+  }
+  // Magic and the Chapel, item 5 (tuning): an oil barrel within BARREL_BLAST.r +
+  // SPELL_BARREL_GAP of any of these cells. The bot never sends fire (Ember Dart,
+  // Ember-strew) that close to a barrel: a cellar vault of barrels went up round
+  // it in about 7% of wickwright runs, mostly on depths 1-2.
+  barrelNear(cells) {
+    const g = this.g, lv = g.level, R = BARREL_BLAST.r + SPELL_BARREL_GAP;
+    for (const [cx, cy] of cells) for (let y = cy - R; y <= cy + R; y++) for (let x = cx - R; x <= cx + R; x++) {
+      if (x >= 0 && y >= 0 && x < lv.w && y < lv.h && lv.tiles[idx(lv, x, y)] === T.BARREL) return true;
+    }
+    return false;
   }
   fireBeside() {
     const g = this.g, p = g.player;
