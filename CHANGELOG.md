@@ -86,6 +86,12 @@ What changed, newest first, written for players. Each entry ends with a short
   `src/longnight.js`; `registerNightEnd(fn)` in `src/chronicle.js`; the `page`
   sound.
 
+- **Small fixes.** The *Walk their road* button on each death in the Line of
+  the Flame is now the small button it was meant to be. For the sim: when the
+  game's auto-explore steps back and forth between two tiles (a monster blocking
+  the short way is in sight from one and not the other), the bot now follows its
+  own way to the unexplored instead of standing there for 2,000 turns.
+
 ## After the variety sweep (December 2026)
 
 - **Tidying up.** Fewer curses: about one found piece in twenty is cursed now
