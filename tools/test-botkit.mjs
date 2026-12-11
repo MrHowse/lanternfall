@@ -167,6 +167,27 @@ test('housekeeping keeps the launcher and what it shoots, drops other ammunition
   }
 });
 
+test('an untried launcher is tried in Emberwell (Ama can lift a curse there), not below without a scroll of absolution', () => {
+  const g = arena('try-bow', 4, 'sellsword');
+  const sword = g.equipped('weapon');
+  const bow = give(g, 'shortbow', { veiled: true });
+  const bot = new Bot(g);
+  for (let i = 0; i < 4; i++) bot.housekeeping();
+  assert.ok(bow.veiled, 'not tried below');
+  give(g, 's_absolve'); g.identify('s_absolve');
+  bot.housekeeping();
+  assert.ok(!bow.veiled, 'tried with a scroll of absolution at hand');
+  const t = new Game(reg).newRun('try-bow-town', 'sellsword');
+  const tb = give(t, 'shortbow', { veiled: true });
+  const tbot = new Bot(t);
+  assert.equal(tbot.tryBow(), true);
+  assert.equal(t.equipped('weapon'), tb);
+  assert.ok(!tb.veiled);
+  if (!tb.cursed) { assert.equal(tbot.tryBow(), true); assert.equal(t.idef(t.equipped('weapon')).launcher, undefined, 'hand weapon back'); }
+  assert.equal(tbot.tryBow(), false, 'once');
+  void sword;
+});
+
 test('the Banked Forge: arrows for a kept bow up to AMMO_BUY, and a bow when rich', () => {
   const g = new Game(reg).newRun('forge', 'sellsword');
   give(g, 'shortbow');

@@ -492,8 +492,9 @@ best launcher it carries whose shot is worth `SHOT_MIN` (3.5) or more
 (`Bot.shotScore`: the plain ammunition's average dice plus `shotBonus` and a
 known plus, times `0.8 + acc/100`, slowed by `reload`; a sling is 2.0 and is
 not kept, the hunting bow 3.8, the spire longbow 5.2), with the ammunition it
-shoots; other ammunition is dropped. An untried launcher is tried once out of a
-fight. In a fight with nothing beside it, it draws the launcher (a turn) for a
+shoots; other ammunition is dropped. An untried launcher is tried once in
+Emberwell before the shops, so Sister Ama can lift a curse it turns out to
+carry (`Bot.tryBow`), or below only with a known scroll of absolution in the pack. In a fight with nothing beside it, it draws the launcher (a turn) for a
 thing `SHOOT_FROM` (4) or more tiles off with danger `DRAW_DANGER` (40) or more,
 shoots while nothing is beside it (glass-tipped arrows at a dangerous thing not
 yet dazed, tallow ones at a tough thing not burning, else plain ones), and takes

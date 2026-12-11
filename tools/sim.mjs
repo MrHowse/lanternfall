@@ -974,8 +974,9 @@ export class Bot {
     // After the sweep, item 2: the launcher kept (keptLauncher) and what it shoots stay.
     const bow = this.keptLauncher();
     // An untried launcher is tried once (put in hand, then the weapon loop above
-    // takes the hand weapon back), out of a fight and in good health.
-    if (bow && bow.veiled && !g.isStuck(g.equipped('weapon')) && p.hp >= p.maxHp * 0.8) { this.log('try', bow.type); return g.toggleEquip(bow.id); }
+    // takes the hand weapon back): below, only out of a fight, in good health and
+    // with a known scroll of absolution in the pack (else in Emberwell: tryBow).
+    if (bow && bow.veiled && this.knownInv('s_absolve') && !g.isStuck(g.equipped('weapon')) && p.hp >= p.maxHp * 0.8) { this.log('try', bow.type); return g.toggleEquip(bow.id); }
     const keep = new Set(inv.filter((it) => ['weapon', 'armour', 'ring', 'charm'].includes(g.idef(it).kind) && !g.isEquipped(it) && it !== bow)
       .sort((a, b) => g.itemValue(b) - g.itemValue(a)).slice(0, inv.length <= INV_MAX - 5 && !NOSHOP ? SELL_CARRY : 0).filter((it) => g.itemValue(it) >= 60).map((it) => it.id));
     for (const it of inv) {
@@ -1144,6 +1145,7 @@ export class Bot {
     }
     const plan = this.plan;
     if (NOSHOP) plan.todo = [];
+    if (!g.s.shop && this.tryBow()) return true; // item 2
     if (g.s.shop) {
       const id = g.s.shop;
       this.trade(id);
@@ -1172,6 +1174,17 @@ export class Bot {
     return r === null ? true : g.wait();
   }
 
+  // After the sweep, item 2: in Emberwell, before the shops, an untried launcher
+  // is tried (in hand, a turn) and the hand weapon taken back (a turn). Found
+  // cursed, Sister Ama (the last stop of the trip) lifts it if the bot can pay;
+  // trying it below, with no way to lift a curse, left 39 bots of 1000 fighting
+  // with a launcher stuck in their hand.
+  tryBow() {
+    const g = this.g, bow = this.keptLauncher(), w = g.equipped('weapon');
+    if (bow && bow.veiled && !g.isStuck(w)) { this.log('try', bow.type); return g.toggleEquip(bow.id); }
+    if (w && g.idef(w).launcher && !g.isStuck(w)) return this.handWeapon();
+    return false;
+  }
   // After the sweep, item 2: the lens this bot wants: --bot-lens, else the
   // lighthouse lens with a long bow kept, else its calling's (LENS_BY_CALLING).
   // --old-lens: the verdant lens. --no-lens: none.
