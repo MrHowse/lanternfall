@@ -340,4 +340,5 @@ export const CHOOSE_WHY = {
   veteran: 'Pick it to skip the easy part. The hard part is still there.',
   sapper: 'Pick it if fire and a long pole sound like a plan.',
   wickwright: 'Pick it to fight from a distance with your oil, and keep an eye on the gauge.',
+  votary: 'Pick it to give light away for grace: candles and lamps first, miracles after.',
 };

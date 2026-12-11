@@ -1,0 +1,385 @@
+// Prayers and devotion (Magic and the Chapel, item 2): the Votary prays with
+// devotion, and everyone earns devotion by giving light away. An engine mixin
+// (no DOM), registered at the bottom of src/game.js and wired by
+// src/packs/faith.js. The numbers and words are in src/data/faith.js.
+//
+// Prayers are workings like spells (src/magic.js): the same registry
+// (reg.spells, api.addSpell), the same cast(id, x, y), the same Rites sheet. A
+// prayer has school 'candle' and pays 'devotion'. This file adds what is
+// different: the cost (prayerCost, with the dark and holy-ground discount), the
+// refusals (prayerBlock), and the nine prayers (PRAYER_ACTS).
+//
+// Devotion (p.devotion, 0..FAITH.max, per run) comes from addDevotion(n, why),
+// called by the faith pack on: a wayside candle lit, a city lamp relit
+// ('lampLit'), a gutterlight tended ('gutterTend'), a dawn altar's gift ('boon'),
+// and the Chapel's free vigil (keepVigil). With game.noChapel (sim --no-chapel)
+// there is none, and no wayside candles.
+//
+// Per-run state: p.devotion; s.faith { earned, votives, prayers, vigilTrip }.
+// Per-level state (plain JSON, saved with the level): lv.faithPlaced (the
+// candles are placed once), lv.votives [[x, y]] (where they are; the tile says
+// whether one is lit), lv.hallow { x, y, r, until } (a Hallowed Ring).
+// Statuses: hallowed (Bless the Blade), stillflame, vigil.
+import { FAITH, VOTIVE, FAITH_TEXT } from './data/faith.js';
+import { T, TILE } from './tiles.js';
+import { idx, inside, tileAt, inSpecial } from './mapgen.js';
+import { edist } from './fov.js';
+import { Rng, hashSeed } from './rng.js';
+
+const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+const N4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+
+export const faithMethods = {
+  // ---------- devotion ----------
+  faithState() { return (this.s.faith ||= { earned: 0, votives: 0, prayers: 0, vigilTrip: -1 }); },
+  devotion() { return Math.max(0, this.player?.devotion || 0); },
+  // Add n devotion for a reason (a FAITH_TEXT.why* line). The calling's devout
+  // trait adds to it, then the 'devotionGain' filter. Never past FAITH.max.
+  // Returns what was gained.
+  addDevotion(n, why = '') {
+    const p = this.player;
+    if (!p || this.noChapel || !(n > 0)) return 0;
+    n += this.trait?.('devout') || 0;
+    n = Math.round(this.ask('devotionGain', n, why));
+    const before = this.devotion();
+    const now = Math.min(FAITH.max, before + Math.max(0, n));
+    const got = now - before;
+    p.devotion = now;
+    if (got <= 0) { if (n > 0) this.msg(FAITH_TEXT.full, 'dim'); return 0; }
+    this.faithState().earned += got;
+    this.msg(FAITH_TEXT.gain(got, why, now), 'magic');
+    this.fx.push({ t: 'devotion', x: p.x, y: p.y, n: got });
+    this.s.devoted = true; // for the once-only hint
+    this.emit('devotion', got, why);
+    return got;
+  },
+
+  // ---------- holy ground ----------
+  // Beside a lit wayside candle, on an altar, inside a relit lamp's ring, or
+  // inside a Hallowed Ring.
+  onHolyGround(x = this.player.x, y = this.player.y) {
+    const lv = this.level;
+    if (!lv || !inside(lv, x, y)) return false;
+    const t = tileAt(lv, x, y);
+    if (t === T.ALTAR || t === T.ALTAR_USED) return true;
+    if (this.lampSheltered?.(x, y) || this.inHallow(x, y)) return true;
+    for (const [vx, vy] of lv.votives || []) if (cheb(vx, vy, x, y) <= 1 && tileAt(lv, vx, vy) === T.VOTIVE_LIT) return true;
+    return false;
+  },
+  inHallow(x, y, lv = this.level) {
+    const h = lv?.hallow;
+    return !!(h && h.until > (this.s?.turn ?? 0) && edist(x, y, h.x, h.y) <= h.r + 0.5);
+  },
+
+  // ---------- what a prayer costs, and why it may not be said ----------
+  // Why a prayer costs less now: 'dark' (your lantern is not lighting you),
+  // 'holy' (holy ground), or null. At most one discount.
+  prayerEase() {
+    if (!this.stats().lit) return 'dark';
+    if (this.onHolyGround()) return 'holy';
+    return null;
+  },
+  prayerCost(def) {
+    const base = def?.cost || 0;
+    if (base <= 0) return 0;
+    const ease = this.prayerEase() ? FAITH.darkDiscount : 0;
+    return Math.max(FAITH.minCost, Math.round(this.ask('prayerCost', Math.max(FAITH.minCost, base - ease), def)));
+  },
+  // Prayers need no lantern: they work swimming, set down or dry. Not in town,
+  // and not without the devotion.
+  prayerBlock(def) {
+    if (this.s.over) return FAITH_TEXT.over;
+    if (!this.s.depth) return FAITH_TEXT.town;
+    const n = this.prayerCost(def);
+    if (this.devotion() < n) return FAITH_TEXT.short(n, this.devotion());
+    return null;
+  },
+  prayerLearnText(def) { return FAITH_TEXT.learn(def.name); },
+  prayerNoise() { return FAITH.noise; },
+  // The Warden that remembers a votary (src/data/warden-memory.js): the first
+  // prayer said in its sight in each of its phases falls into its silence.
+  prayerSwallowed() {
+    const w = this.warden?.();
+    if (!w || !w.memory?.shrugPrayer || !this.canSee?.(w)) return false;
+    const ph = w.phase || 0;
+    w.shrugPrayed ||= {};
+    if (w.shrugPrayed[ph]) return false;
+    w.shrugPrayed[ph] = true;
+    this.msg(FAITH_TEXT.shrug, 'warn');
+    this.fx.push({ t: 'prayShrug', x: w.x, y: w.y });
+    return true;
+  },
+
+  // ---------- statuses ----------
+  // 'hit': a hallowed blade adds light to each blow that lands.
+  bladeHit(att, def, dmg) {
+    const p = this.player;
+    if (att !== p || !(dmg > 0) || !p.status.hallowed || !def || def.hp <= 0 || def === p) return;
+    const S = this.spellDef('blade');
+    if (!S) return;
+    const n = this.darkThing?.(this.mdef(def)) ? S.dark : S.light;
+    this.msg(FAITH_TEXT.bladeHit(n), 'hit');
+    this.damage(def, n, 'light', p);
+  },
+  // 'oilBurn': Still Flame. Nothing at Wick or Open; Blaze as ever.
+  stillBurn(v, n = this.player?.dial) {
+    const p = this.player;
+    return p?.status?.stillflame && (n ?? p.dial) <= 2 ? 0 : v;
+  },
+  // A blow that would kill you, with a vigil kept (after the ferryman's token).
+  vigilRescue() {
+    const p = this.player, S = this.spellDef('vigil');
+    if (!p.status.vigil || !S) return false;
+    delete p.status.vigil;
+    p.hp = Math.max(1, Math.ceil(p.maxHp * S.keep));
+    this.msg(FAITH_TEXT.vigilSave, 'good');
+    this.fx.push({ t: 'vigilSave', x: p.x, y: p.y });
+    this.callout?.(p.x, p.y, 'VIGIL', '#fff8e0', 2);
+    return true;
+  },
+  // Healing speed inside a Hallowed Ring (a multiplier in stats().regen).
+  hallowRegen() {
+    const p = this.player, S = this.spellDef('ring');
+    return S && this.inHallow(p.x, p.y) ? S.regen : 1;
+  },
+
+  // ---------- wayside candles ----------
+  // levelStart, first arrival: 1-2 wayside candles in wall niches, on the
+  // candles' own seed stream (never this.rng), so the level is unchanged.
+  placeVotives() {
+    const s = this.s, lv = this.level, p = this.player;
+    if (!lv || !s.depth || lv.faithPlaced) return;
+    lv.faithPlaced = true;
+    if (this.noChapel || s.depth < VOTIVE.depth[0] || s.depth > VOTIVE.depth[1]) return;
+    const rng = new Rng(hashSeed(`${s.seed}:votive:${s.depth}`));
+    const want = rng.int(VOTIVE.perLevel[0], VOTIVE.perLevel[1]);
+    const umbral = [];
+    for (let i = 0; i < lv.tiles.length; i++) if (TILE[lv.tiles[i]]?.umbral || lv.tiles[i] === T.CHASM) umbral.push([i % lv.w, (i / lv.w) | 0]);
+    const cands = [];
+    for (let y = 1; y < lv.h - 1; y++) for (let x = 1; x < lv.w - 1; x++) {
+      if (lv.tiles[idx(lv, x, y)] !== T.WALL) continue;
+      const open = N4.filter(([dx, dy]) => lv.tiles[idx(lv, x + dx, y + dy)] === T.FLOOR);
+      if (open.length !== 1) continue;
+      const fx = x + open[0][0], fy = y + open[0][1];
+      if (inSpecial(lv, fx, fy) || (lv.landmark && x >= lv.landmark.x - 2 && y >= lv.landmark.y - 2 && x <= lv.landmark.x + (lv.landmark.w || 1) + 1 && y <= lv.landmark.y + (lv.landmark.h || 1) + 1)) continue;
+      if (lv.start && cheb(x, y, lv.start.x, lv.start.y) < VOTIVE.fromStairs) continue;
+      if (lv.stairs && cheb(x, y, lv.stairs.x, lv.stairs.y) < VOTIVE.fromStairs) continue;
+      if (p && cheb(x, y, p.x, p.y) < 2) continue;
+      if (umbral.some(([ux, uy]) => cheb(ux, uy, x, y) < VOTIVE.fromUmbral)) continue;
+      cands.push([x, y]);
+    }
+    lv.votives = [];
+    for (let k = 0; k < want && cands.length; k++) {
+      const ok = cands.filter(([x, y]) => lv.votives.every(([a, b]) => cheb(a, b, x, y) >= VOTIVE.apart));
+      if (!ok.length) break;
+      const [x, y] = ok[rng.int(0, ok.length - 1)];
+      lv.tiles[idx(lv, x, y)] = T.VOTIVE;
+      lv.votives.push([x, y]);
+    }
+    if (!lv.votives.length) delete lv.votives;
+    else lv.version = (lv.version || 0) + 1;
+  },
+  // The 'bump' filter: walking into an unlit wayside candle lights it (a turn).
+  votiveBump(x, y) {
+    const lv = this.level, p = this.player, t = tileAt(lv, x, y);
+    if (t === T.VOTIVE_LIT) { this.msg(FAITH_TEXT.votiveAgain, 'dim'); return false; }
+    if (t !== T.VOTIVE) return false;
+    const lamp = !p.lantern && !p.noLantern && p.oil >= VOTIVE.oil;
+    const tinder = !lamp && p.inv.find((it) => it.type === 'tinder' && (it.qty || 1) > 0);
+    if (!lamp && !tinder) { this.msg(FAITH_TEXT.votiveNoFlame, 'dim'); return false; }
+    if (lamp) { p.oil -= VOTIVE.oil; this.msg(FAITH_TEXT.votiveLit, 'story'); }
+    else { this.consumeOne(tinder); this.msg(FAITH_TEXT.votiveTinder, 'story'); }
+    lv.tiles[idx(lv, x, y)] = T.VOTIVE_LIT;
+    lv.version = (lv.version || 0) + 1;
+    this.lightDirty();
+    this.fx.push({ t: 'votive', x, y });
+    this.faithState().votives++;
+    this.discover?.('wayside');
+    this.addDevotion(FAITH.votive, FAITH_TEXT.whyVotive);
+    this.emit('votive', x, y);
+    return true;
+  },
+  // One of a stack used up (a tinderstick).
+  consumeOne(it) {
+    const inv = this.player.inv;
+    if ((it.qty || 1) > 1) it.qty--;
+    else inv.splice(inv.indexOf(it), 1);
+  },
+  // 'lightSources': lit wayside candles.
+  faithLights(list) {
+    const lv = this.level;
+    if (lv?.votives) for (const [x, y] of lv.votives) if (tileAt(lv, x, y) === T.VOTIVE_LIT) list.push({ x, y, r: VOTIVE.light, kind: 'votive' });
+    return list;
+  },
+  // 'turn': a Hallowed Ring fades on time.
+  faithTurn() {
+    const lv = this.level;
+    if (lv?.hallow && lv.hallow.until <= this.s.turn) {
+      delete lv.hallow;
+      if (this.player && this.s.depth) this.msg(FAITH_TEXT.ringGone, 'info');
+    }
+  },
+  // The Chapel's free vigil: once a trip home.
+  vigilOpen() { const F = this.faithState(); return !this.noChapel && this.s.depth === 0 && F.vigilTrip !== (this.s.town?.trips ?? 0); },
+  keepVigil() {
+    if (!this.vigilOpen()) return '';
+    const F = this.faithState(), p = this.player;
+    F.vigilTrip = this.s.town?.trips ?? 0;
+    this.fx.push({ t: 'vigilKeep', x: p.x, y: p.y });
+    this.msg(FAITH_TEXT.vigilDone, 'good');
+    // A votary is topped up to FAITH.vigilFloor (the devout trait counts towards it).
+    const floor = this.magicSchool?.() === 'candle' ? FAITH.vigilFloor - this.devotion() - (this.trait?.('devout') || 0) : 0;
+    this.addDevotion(Math.max(FAITH.vigil, floor), FAITH_TEXT.whyVigil);
+    return '';
+  },
+  // What a run adds to the Chronicle's totals (summary.tally).
+  faithTally() {
+    const s = this.s, F = s.faith || {}, n = s.magic?.n || {};
+    let spells = 0, prayers = 0;
+    for (const [id, k] of Object.entries(n)) { const d = this.spellDef(id); if (d?.pays === 'oil') spells += k; else if (d?.pays === 'devotion') prayers += k; }
+    return { votives: F.votives || 0, spells, prayers, devotion: F.earned || 0 };
+  },
+};
+
+// The Hallowed Ring keeps things of the dark out, and nothing new turns up while
+// you stand inside one. Wrapped round canStep and maybeWander (after lamps.js).
+export function installFaith(proto) {
+  const canStep = proto.canStep;
+  proto.canStep = function canStepHallowed(m, x, y) {
+    const lv = this.level;
+    if (lv?.hallow && m !== this.player && this.inHallow(x, y) && !this.inHallow(m.x, m.y) && this.darkThing?.(this.mdef(m))) return false;
+    return canStep.call(this, m, x, y);
+  };
+  const wander = proto.maybeWander;
+  proto.maybeWander = function maybeWanderHallowed(...args) {
+    const p = this.player;
+    if (this.level?.hallow && p && this.inHallow(p.x, p.y)) return;
+    return wander.apply(this, args);
+  };
+}
+
+// ---------- the nine prayers: check (a refusal, or null) and cast ----------
+// Each takes (game, def, x, y). check() must not change the game.
+const foes = (g, reach) => {
+  const p = g.player;
+  return g.s.monsters.filter((m) => m.hp > 0 && !m.disguised && !m.peaceful && !g.mdef(m).townsfolk
+    && edist(m.x, m.y, p.x, p.y) <= reach + 0.5 && g.clearLine(p.x, p.y, m.x, m.y));
+};
+export const PRAYER_ACTS = {
+  turn: {
+    cast(g, def) {
+      const p = g.player;
+      let n = 0, great = 0;
+      for (const m of foes(g, def.reach)) {
+        const d = g.mdef(m);
+        if (!g.darkThing?.(d)) continue;
+        g.cancelTell?.(m);
+        if (d.boss || d.noDazzle) { if (!d.noDazzle) m.status.dazzled = Math.max(m.status.dazzled || 0, def.bossDazzle + 1); great++; continue; }
+        m.status.afraid = Math.max(m.status.afraid || 0, (d.unique ? def.uniqueAfraid : def.afraid) + 1);
+        m.asleep = false;
+        n++;
+      }
+      g.msg(FAITH_TEXT.turn(n), n ? 'good' : 'info');
+      if (great) g.msg(FAITH_TEXT.turnGreat, 'warn');
+      g.fx.push({ t: 'turnDark', x: p.x, y: p.y, r: def.reach });
+    },
+  },
+  mercy: {
+    check(g) { const p = g.player; return p.hp >= p.maxHp && !p.status.poison ? FAITH_TEXT.notHurt : null; },
+    cast(g, def) {
+      const p = g.player, before = p.hp;
+      g.heal(p, def.healBase + (p.level || 1));
+      g.msg(FAITH_TEXT.mercy(p.hp - before), 'good');
+      if (p.status.poison) { delete p.status.poison; g.msg(FAITH_TEXT.mercyPoison, 'good'); }
+      g.fx.push({ t: 'mercy', x: p.x, y: p.y });
+    },
+  },
+  blade: {
+    cast(g, def) {
+      const p = g.player;
+      p.status.hallowed = Math.max(p.status.hallowed || 0, def.turns + 1);
+      g.msg(FAITH_TEXT.blade, 'magic');
+      g.fx.push({ t: 'blessBlade', x: p.x, y: p.y });
+    },
+  },
+  rebuke: {
+    check(g, def, x, y) {
+      const p = g.player;
+      if (x === p.x && y === p.y) return 'Aim it away from yourself.';
+      if (!g.spellPath(def, x, y, 0).path.length) return 'There is no room for it that way.';
+      return null;
+    },
+    cast(g, def, x, y) {
+      const p = g.player, z = g.spellPath(def, x, y, 0), m = z.target;
+      g.msg(FAITH_TEXT.rebuke, 'info');
+      g.fx.push({ t: 'proj', from: [p.x, p.y], to: z.end, glyph: def.glyph || '†', colour: def.colour, trail: true });
+      g.fx.push({ t: 'rebuke', x: z.end[0], y: z.end[1] });
+      if (!m || g.mdef(m).townsfolk) { g.msg(FAITH_TEXT.rebukeMiss, 'dim'); return; }
+      const d = g.mdef(m), dark = g.darkThing?.(d) && !d.boss;
+      let n = g.rng.roll(def.dice) + (p.level || 1);
+      if (dark) n *= 2;
+      g.msg(`The word strikes ${g.name(m)}.`, 'hit');
+      g.provoke(m);
+      g.damage(m, n, 'light', p);
+      if (dark && m.hp > 0 && !d.unique) m.status.afraid = Math.max(m.status.afraid || 0, def.afraid + 1);
+    },
+  },
+  ring: {
+    cast(g, def) {
+      const p = g.player, lv = g.level;
+      lv.hallow = { x: p.x, y: p.y, r: def.r, until: g.s.turn + def.turns };
+      g.msg(FAITH_TEXT.ring, 'magic');
+      g.fx.push({ t: 'hallowRing', x: p.x, y: p.y, r: def.r });
+      g.discover?.('votaries');
+    },
+  },
+  still: {
+    cast(g, def) {
+      const p = g.player;
+      p.status.stillflame = Math.max(p.status.stillflame || 0, def.turns + 1);
+      g.msg(FAITH_TEXT.still, 'magic');
+      g.fx.push({ t: 'stillFlame', x: p.x, y: p.y });
+    },
+  },
+  way: {
+    check(g) { return g.level?.stairs ? null : 'There is no way further down from here.'; },
+    cast(g, def) {
+      const s = g.s, lv = g.level, p = g.player;
+      const cells = g.leanCells?.(def.tiles) || [];
+      if (cells.length) {
+        const F = g.flameState?.();
+        if (F) F.trail = { depth: s.depth, cells, until: s.turn + def.turns };
+        g.fx.push({ t: 'ember', cells, until: s.turn + def.turns });
+      }
+      const show = (x, y) => { if (inside(lv, x, y)) lv.seen[idx(lv, x, y)] = 1; };
+      if (lv.stairs) show(lv.stairs.x, lv.stairs.y);
+      if (lv.lamp) show(lv.lamp.x, lv.lamp.y);
+      for (const [x, y] of lv.votives || []) show(x, y);
+      g.msg(FAITH_TEXT.way, 'magic');
+      g.fx.push({ t: 'candleWay', x: p.x, y: p.y });
+    },
+  },
+  vigil: {
+    cast(g, def) {
+      const p = g.player;
+      p.status.vigil = Math.max(p.status.vigil || 0, def.turns + 1);
+      g.msg(FAITH_TEXT.vigil, 'magic');
+      g.fx.push({ t: 'vigil', x: p.x, y: p.y });
+    },
+  },
+  hallow: {
+    lamp(g) {
+      const l = g.level?.lamp, p = g.player;
+      return l && !l.lit && cheb(l.x, l.y, p.x, p.y) <= 1 ? l : null;
+    },
+    check(g) { return PRAYER_ACTS.hallow.lamp(g) ? null : FAITH_TEXT.noLamp; },
+    cast(g) {
+      const l = PRAYER_ACTS.hallow.lamp(g);
+      g.msg(FAITH_TEXT.hallow, 'story');
+      g.fx.push({ t: 'hallowLamp', x: l.x, y: l.y });
+      g.s.kindle = null;
+      g.lightLamp(l);
+      g.firstLight?.(l);
+    },
+  },
+};

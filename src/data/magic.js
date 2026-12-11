@@ -75,7 +75,7 @@ export const SPELL_DESC = {
 export const MAGIC_TEXT = {
   shut: 'Your shutter is closed: there is no flame to speak through.',
   stone: 'The Dawnstone drinks the words before your flame can shape them.',
-  notYours: 'Only a wickwright casts.',
+  notYours: 'Only a wickwright casts; only a votary prays.',
   notYet: (name, lv) => `You have not learnt ${name} yet (level ${lv}).`,
   self: 'Aim it away from yourself.',
   noRoom: 'There is no room for it that way.',

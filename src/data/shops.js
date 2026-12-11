@@ -26,6 +26,7 @@
 
 import { CURSE } from './affixes.js';
 import { CANDLE_TEXT, RITE_COST } from './candles.js';
+import { FAITH_TEXT } from './faith.js';
 
 export const TOWN_NAME = 'Emberwell';
 export const START_GOLD = 60;
@@ -118,6 +119,14 @@ export const SHOPS = [
         desc: `Ama holds every cursed piece you wear or carry to the Last Candle until the curse lets go. It can then come off. ${CURSE.serviceCost} gold each.`,
         cost(g) { const n = g.knownCursed?.().length || 0; return n ? CURSE.serviceCost * n : null; },
         apply(g) { const its = g.knownCursed(); g.liftCurses(its); return 'Ama’s candle gutters, then steadies. Whatever held on has let go.'; },
+      },
+      {
+        // Magic and the Chapel (src/faith.js): free, once a trip home, +1 devotion
+        // (a votary leaves with at least FAITH.vigilFloor).
+        id: 'vigil', name: FAITH_TEXT.vigilName, desc: FAITH_TEXT.vigilDesc,
+        shown: (g) => !!g.vigilOpen?.(),
+        cost(g) { return g.vigilOpen?.() ? 0 : null; },
+        apply(g) { return g.keepVigil(); },
       },
       {
         // Sister Ama's candle wall (src/candles.js): opens at EPITAPH_AT names on the wall.

@@ -1,0 +1,37 @@
+// The faith pack (Magic and the Chapel, item 2): the Votary's nine prayers,
+// devotion and where it comes from, wayside candles, the Hallowed Ring, Still
+// Flame, Bless the Blade and Vigil. The engine is src/faith.js; the numbers and
+// words are src/data/faith.js. Registered the way any mod would (MODDING.md,
+// "Spells and prayers" and "Devotion and wayside candles").
+import { PRAYERS, PRAYER_DESC, FAITH, FAITH_TEXT } from '../data/faith.js';
+import { PRAYER_ACTS } from '../faith.js';
+
+export default {
+  name: 'faith',
+  setup(api) {
+    // The prayers: data from src/data/faith.js, behaviour from PRAYER_ACTS, words from PRAYER_DESC.
+    for (const id of Object.keys(PRAYERS)) api.addSpell?.({ ...PRAYERS[id], ...PRAYER_ACTS[id], desc: (S, F) => PRAYER_DESC[id](S, F) });
+    // A calling's starting devotion (the Votary's 6).
+    api.on('newRun', (g) => { g.player.devotion = g.noChapel ? 0 : g.reg.calling?.[g.s.kit]?.devotion || 0; });
+    // Wayside candles, placed once on a first arrival, on their own seed stream.
+    api.on('levelStart', (g, info) => { if (!info?.revisit) g.placeVotives(); });
+    // Walking into one lights it.
+    api.filter('bump', (g, done, x, y) => done || g.votiveBump(x, y));
+    // Lit ones are small lights.
+    api.filter('lightSources', (g, list) => g.faithLights(list));
+    // Devotion for giving light away.
+    api.on('lampLit', (g) => g.addDevotion(FAITH.lamp, FAITH_TEXT.whyLamp));
+    api.on('gutterTend', (g) => g.addDevotion(FAITH.gutter, FAITH_TEXT.whyGutter));
+    api.on('boon', (g) => g.addDevotion(FAITH.altar, FAITH_TEXT.whyAltar));
+    // Bless the Blade: light on every blow that lands.
+    api.on('hit', (g, att, def, dmg) => g.bladeHit(att, def, dmg));
+    // Still Flame: no oil at Wick or Open.
+    api.filter('oilBurn', (g, v, n) => g.stillBurn(v, n));
+    // A Hallowed Ring fades on time.
+    api.on('turn', (g) => g.faithTurn());
+    api.addLore?.({ id: 'votaries', name: 'Votaries', text: 'Sister Ama keeps a book of prayers that only open in the dark. Those sworn to the Chapel give light away all the way down, and are given something back.',
+      hint: 'A votary prays (s) with devotion: light wayside candles and city lamps, and tend the lanterns of the fallen.' });
+    api.addLore?.({ id: 'wayside', name: 'Wayside candles', text: 'Candle-ends in niches in the walls, left by the Chapel for whoever comes next. Nobody remembers who keeps leaving them.',
+      hint: 'Walk into a candle-end in a wall niche below, with oil in your lantern or a tinderstick in your pack.' });
+  },
+};

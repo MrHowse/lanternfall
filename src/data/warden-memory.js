@@ -20,7 +20,8 @@
 // m.memory.callShades (shades it calls, at half health, when its second phase
 // begins), m.memory.fireproof (no fire hurts it in its first phase),
 // m.memory.spellWard (spells deal it this share of their damage in its first
-// phase; src/magic.js spellHurt).
+// phase; src/magic.js spellHurt), m.memory.shrugPrayer (the first prayer said
+// in its sight each phase is swallowed: spent, a turn, no effect; src/faith.js).
 
 import { DAWN, DAWN_MEMORY } from './dawnroad.js';
 
@@ -43,6 +44,7 @@ export const WARDEN_ADAPT = {
   veteran: { line: 'It remembers a veteran', who: 'a veteran', apply(g, m) { m.memory.callShades = VETERAN_SHADES; } },
   sapper: { line: 'It remembers a sapper', who: 'a sapper', apply(g, m) { m.memory.fireproof = true; } },
   wickwright: { line: 'It remembers a wickwright', who: 'a wickwright', apply(g, m) { m.memory.spellWard = SPELL_WARD; } },
+  votary: { line: 'It remembers a votary', who: 'a votary', apply(g, m) { m.memory.shrugPrayer = true; } },
   // Not a calling: a dawn win. It holds on harder (DAWN.wardenHp more health).
   [DAWN_MEMORY]: { line: 'It remembers the stone carried home, and holds on harder', who: 'the stone carried home', apply(g, m) { addHp(m, DAWN.wardenHp); } },
 };

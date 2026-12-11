@@ -53,6 +53,7 @@ export const magicMethods = {
   // Oil a spell costs you: its cost trimmed by your Wits (only Wits), at least
   // MAGIC.minCost, then the 'spellCost' filter. A spell that costs 0 stays free.
   spellCost(def) {
+    if (def?.pays === 'devotion') return this.prayerCost ? this.prayerCost(def) : def.cost || 0; // src/faith.js
     if (!def || def.pays !== 'oil') return def?.cost || 0;
     const base = def.cost || 0;
     if (base <= 0) return 0;
@@ -81,9 +82,9 @@ export const magicMethods = {
   castBlock(def) {
     const p = this.player;
     if (!def) return MAGIC_TEXT.notYours;
-    if (def.school !== this.magicSchool()) return def.pays === 'oil' ? MAGIC_TEXT.notYours : (this.prayerBlock?.(def) ?? MAGIC_TEXT.notYours);
+    if (def.school !== this.magicSchool()) return MAGIC_TEXT.notYours;
     if ((p.level || 1) < (def.level || 1)) return MAGIC_TEXT.notYet(def.name, def.level);
-    if (def.pays !== 'oil') return this.prayerBlock?.(def) ?? MAGIC_TEXT.notYours;
+    if (def.pays !== 'oil') return this.prayerBlock ? this.prayerBlock(def) : MAGIC_TEXT.notYours; // prayers: src/faith.js
     const why = this.artBlock(def.name, 0);
     if (why) return why;
     if (this.carriesDawnstone?.()) return MAGIC_TEXT.stone;
@@ -114,16 +115,22 @@ export const magicMethods = {
     const cost = this.spellCost(def);
     return this.act(() => {
       const ox = p.x, oy = p.y;
+      const prayer = def.pays === 'devotion';
       if (def.pays === 'oil') p.oil = Math.max(0, p.oil - cost);
+      else if (prayer) p.devotion = Math.max(0, (p.devotion || 0) - cost); // src/faith.js
       const mg = (s.magic ||= { n: {} });
       const target = def.aim === 'self' ? null : this.monsterAt(tx, ty);
       mg.last = { id: def.id, x: tx, y: ty, target: target ? target.id : null };
       mg.n[def.id] = (mg.n[def.id] || 0) + 1;
-      def.cast(this, def, tx, ty, F);
-      this.noise(ox, oy, MAGIC.noiseBase + MAGIC.noisePerF * F, 'spell');
+      if (prayer) this.fx.push({ t: 'pray', x: ox, y: oy, id: def.id });
+      // A Warden that remembers a votary swallows the first prayer of each phase (src/faith.js).
+      const swallowed = prayer && this.prayerSwallowed?.(def);
+      if (!swallowed) def.cast(this, def, tx, ty, F);
+      this.noise(ox, oy, prayer ? (this.prayerNoise?.() ?? MAGIC.noiseBase) : MAGIC.noiseBase + MAGIC.noisePerF * F, prayer ? 'prayer' : 'spell');
       this.lightDirty();
       if (def.pays === 'oil') this.discover?.('wickwrights');
-      this.emit('cast', def, F, tx, ty);
+      if (prayer) { this.discover?.('votaries'); this.emit('pray', def, tx, ty, !!swallowed); }
+      else this.emit('cast', def, F, tx, ty);
       return true;
     });
   },

@@ -156,7 +156,7 @@ export const inkMethods = {
     if (lv.ink?.[i] === 1 || !inkableTile(t) || lv.lit[i] || map[i] > 0) return false;
     if (lv.surf && lv.surf[i] === FIRE_CODE) return false;
     const x = i % lv.w, y = (i / lv.w) | 0;
-    return !this.lampSheltered?.(x, y);
+    return !this.lampSheltered?.(x, y) && !this.inHallow?.(x, y); // nor into a Hallowed Ring (src/faith.js)
   },
   inkSet(i, v) {
     const lv = this.level;

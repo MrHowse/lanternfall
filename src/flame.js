@@ -197,6 +197,7 @@ export const flameMethods = {
       this.msg(`You trim ${who}'s wick and pour in ${TEND_OIL} of your oil. It will burn a while longer.`, 'story');
       this.fx.push({ t: 'gutter', x: g.x, y: g.y, act: 'tend' });
       this.chronEvent({ t: 'gutter', id: g.id, act: 'tend' });
+      this.emit('gutterTend', g); // Magic and the Chapel: tending the fallen gives devotion (src/faith.js)
     }
     this.lightDirty?.();
     this.afterMove();

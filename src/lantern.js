@@ -133,7 +133,7 @@ export const lanternMethods = {
   dialStats(n = this.player.dial ?? DIAL_DEFAULT) { return DIAL[Math.max(0, Math.min(3, n))]; },
   // How much oil a turn a setting burns, with oil-saving and the 'oilBurn' filter.
   burnAt(n, oilSave = this.stats().oilSave) {
-    return Math.max(0, this.ask('oilBurn', DIAL[n].burn * (1 - oilSave)));
+    return Math.max(0, this.ask('oilBurn', DIAL[n].burn * (1 - oilSave), n)); // n: the setting (Still Flame, src/faith.js)
   },
   // The lantern's light radius at setting n, given the light bonuses.
   dialRadius(n, bonus = 0) {

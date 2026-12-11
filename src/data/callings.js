@@ -8,8 +8,11 @@
 // builds the starting pack; `give(type, extra)` adds an item and returns it.
 // (Callings used to be called kits; KITS below is the same list.)
 // `school` (Magic and the Chapel): which list of workings the calling learns as
-// it levels: 'wick' (spells paid in oil, src/magic.js). Engine code reads the
-// school, never the calling's id, so a mod's calling can cast too.
+// it levels: 'wick' (spells paid in oil, src/magic.js) or 'candle' (prayers
+// paid in devotion, src/faith.js). Engine code reads the school, never the
+// calling's id, so a mod's calling can cast or pray too.
+// `devotion` (Magic and the Chapel): devotion a calling starts each descent
+// with. `trait.devout`: devotion added to every devotion it earns.
 export const CALLINGS = [
   {
     id: 'wanderer', name: 'Wanderer', unlock: null,
@@ -107,6 +110,20 @@ export const CALLINGS = [
       give('p_heal');
       give('oil', { qty: 2 });
       g.player.maxOil = this.maxOil ?? 1800;
+    },
+  },
+  {
+    id: 'votary', name: 'Votary', school: 'candle', unlock: { stat: 'votives', n: 6, text: 'Light 6 wayside candles (across all runs)' },
+    attr: { might: 10, agility: 9, wits: 9, grit: 12 }, lean: 'Grit, to stand in the dark and be heard.',
+    desc: 'A candle-keeper sworn to Sister Ama’s Chapel of the Last Candle. Prays with devotion (s), earned by lighting wayside candles and city lamps and tending the fallen; prayers come easier in the dark. A mace, leather, one potion of healing, a flask and three tindersticks. Starts with 6 devotion.',
+    trait: { devout: 1 },
+    devotion: 6,
+    setup(g, give) {
+      g.player.equip.weapon = give('mace').id;
+      g.player.equip.armour = give('leather').id;
+      give('p_heal');
+      give('oil');
+      give('tinder', { qty: 3 });
     },
   },
 ];

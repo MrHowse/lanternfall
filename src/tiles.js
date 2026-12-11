@@ -63,6 +63,9 @@ export const T = {
   ROOT_BED: 46,
   // The Inkdark (src/inkdark.js): a night well that leaks spreading dark.
   NIGHT_WELL: 47,
+  // Magic and the Chapel (src/faith.js): a wayside candle in a wall niche, unlit and lit.
+  VOTIVE: 48,
+  VOTIVE_LIT: 49,
 };
 
 export const TILE = {
@@ -116,6 +119,8 @@ export const TILE = {
   [T.ROOT_ASH]: { name: 'burnt roots', walk: true, see: true, glyph: ',', colour: '#6a5a48', bg: '#1a1612', desc: 'Charred root stumps, still warm. Roots grow back: leave this level for long enough and they will be as they were.' },
   [T.ROOT_BED]: { name: 'root-matted floor', walk: true, see: true, glyph: '~', colour: '#5a6a3a', bg: '#1c2014', desc: 'The floor of a hollow the roots sealed off, matted with fine roots. They brought things in here.' },
   [T.NIGHT_WELL]: { name: 'night well', walk: false, see: true, glyph: '◍', colour: '#6a4aa8', bg: '#120c22', bold: true, desc: 'A well that goes down further than wells should. Something dark and slow is coming up it. Light holds it back; fire burns it away.' },
+  [T.VOTIVE]: { name: 'wayside candle', walk: false, see: false, glyph: '¡', colour: '#9a8a6a', bg: '#2a241c', bold: true, desc: 'A candle-end in a niche in the wall, left by someone of the Chapel for whoever came next. Walk into it to light it (5 oil, or a tinderstick): it gives devotion, and the ground beside it is holy.' },
+  [T.VOTIVE_LIT]: { name: 'lit wayside candle', walk: false, see: false, glyph: '¡', colour: '#fff1a8', bg: '#3a3020', bold: true, desc: 'A wayside candle burning in its niche. The ground beside it is holy: prayers said there cost less.' },
   [T.CASK]: { name: 'great cask', walk: false, see: false, glyph: 'Θ', colour: '#9a6a3a', bg: '#2a1e14', bold: true, desc: 'A great cask, long since drunk or turned to vinegar. Either way, not for you.' },
 };
 

@@ -8,6 +8,7 @@ import { computeFov, line, dist, edist } from './fov.js';
 import { POTION_LOOKS, SCROLL_WORDS, WAND_WOODS } from './data/items.js';
 import { BREW_TEXT } from './data/brews.js';
 import { MAGIC_TEXT } from './data/magic.js';
+import { FAITH_TEXT } from './data/faith.js';
 import { ROOMS, THEMES, BOONS } from './data/rooms.js';
 import { legendMethods } from './legends.js';
 import { ANCESTRIES } from './data/ancestries.js';
@@ -49,7 +50,9 @@ export const MAX_DEPTH = 15;
 // 10: two ring slots (variety sweep): player.equip has ring1 and ring2, and rings are
 //     their own item kind, so a version 9 save's equip.charm may hold a ring.
 // 11: Magic and the Chapel (one bump for the branch): lv.motes and lv.sear (a
-//     Wickwright's lights), p.ward and p.status.warded, s.magic (src/magic.js).
+//     Wickwright's lights), p.ward and p.status.warded, s.magic (src/magic.js);
+//     p.devotion, s.faith, lv.faithPlaced, lv.votives, lv.hallow, tiles 48-49
+//     (wayside candles), statuses hallowed, stillflame and vigil (src/faith.js).
 export const SAVE_VERSION = 11;
 export const INV_MAX = 18;
 // How far a wand reaches unless its definition says otherwise, and the most
@@ -630,7 +633,7 @@ export class Game {
       flashRadius: sum('flashRadius'), flashDaze: sum('flashDaze'), lanceOil: sum('lanceOil'), lanceMark: sum('lanceMark'),
       crit: Math.max(0, 0.05 + b.crit + sum('crit')), // a cutpurse's farthing adds to it
       stealth: Math.max(-0.5, b.stealth + sum('stealth')), // below -0.5 would wake sleepers too often (1 / (1 + stealth))
-      regen: (1 + b.regen * 0.6) * mods.reduce((n, d) => n * (d.regen || 1), 1) * (onMoss ? moss.mossRegen : 1) * A.regen * (this.lampRegen ? this.lampRegen(defs) : 1), // a lamplighter's amulet in a lit lamp's ring (src/charms.js)
+      regen: (1 + b.regen * 0.6) * mods.reduce((n, d) => n * (d.regen || 1), 1) * (onMoss ? moss.mossRegen : 1) * A.regen * (this.lampRegen ? this.lampRegen(defs) : 1) * (this.hallowRegen ? this.hallowRegen() : 1), // a lamplighter's amulet in a lit lamp's ring (src/charms.js); a Hallowed Ring (src/faith.js)
       fury: !!fury,
       oilSave: Math.max(-0.5, Math.min(0.8, b.oilSave + sum('oilSave') + A.oilSave)),
       // Relic flags (see MODDING.md).
@@ -932,7 +935,7 @@ export class Game {
       if (--st[k] <= 0) {
         delete st[k];
         if (a === this.player) {
-          const end = { haste: 'You slow back down.', confused: 'Your head clears.', asleep: 'You wake up.', mind: 'Your sense of the other creatures fades.', poison: 'The poison wears off.', slow: 'You speed back up.', invisible: 'You can be seen again.', ...BREW_TEXT.ends, ...MAGIC_TEXT.ends }[k];
+          const end = { haste: 'You slow back down.', confused: 'Your head clears.', asleep: 'You wake up.', mind: 'Your sense of the other creatures fades.', poison: 'The poison wears off.', slow: 'You speed back up.', invisible: 'You can be seen again.', ...BREW_TEXT.ends, ...MAGIC_TEXT.ends, ...FAITH_TEXT.ends }[k];
           if (end) this.msg(end, 'info');
         }
       }
@@ -1025,7 +1028,8 @@ export class Game {
       if (target.status.asleep) delete target.status.asleep;
       // Worn charms that answer a blow (src/charms.js): the ferryman's token turns
       // a killing one back; the soot-cat talisman smokes when one leaves you low.
-      if (target.hp <= 0 && this.ferryRescue?.()) return;
+      // A vigil kept (src/faith.js) holds after the token.
+      if (target.hp <= 0 && (this.ferryRescue?.() || this.vigilRescue?.())) return;
       if (target.hp > 0) this.charmHurt?.(n, kind, source);
     } else {
       if (source === this.player) this.s.stats.dmgDealt += n;
@@ -2165,7 +2169,7 @@ export class Game {
     const kills = Object.values(s.stats.kills).reduce((a, b) => a + b, 0);
     const score = s.stats.gold + s.stats.deepest * 100 + p.xp * 2 + (s.won ? 3000 : 0);
     const L = this.legend();
-    return { uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', calling: s.kit || 'wanderer', ancestry: s.ancestry || null, name: p.name || '', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, deepestName: this.depthName(s.stats.deepest), place: this.placeName(s.depth), level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now() };
+    return { uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', calling: s.kit || 'wanderer', ancestry: s.ancestry || null, name: p.name || '', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, deepestName: this.depthName(s.stats.deepest), place: this.placeName(s.depth), level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now(), ...(this.faithTally ? { tally: this.faithTally() } : {}) };
   }
 }
 
@@ -2317,6 +2321,9 @@ Object.assign(Game.prototype, walkMethods); installWalk(Game.prototype);
 // Magic and the Chapel: spells paid in oil (src/magic.js).
 import { magicMethods } from './magic.js';
 Object.assign(Game.prototype, magicMethods);
+// Magic and the Chapel: prayers, devotion, wayside candles (src/faith.js).
+import { faithMethods, installFaith } from './faith.js';
+Object.assign(Game.prototype, faithMethods); installFaith(Game.prototype);
 // The Dawn Road home (roadmap group 7): the stone carried back up to Emberwell.
 // Installed last: it wraps enterLevel, die and the lantern after everything else.
 import { dawnRoadMethods, installDawnRoad } from './dawnroad.js';
