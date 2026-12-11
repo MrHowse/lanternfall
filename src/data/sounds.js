@@ -265,6 +265,15 @@ export const SOUNDS = {
   lore: { type: 'pluck', freqs: [587, 880], step: 0.11, dur: 0.7, gain: 0.035, bright: 2600, rev: 0.45,
     also: [{ type: 'noise', color: 'white', filter: 'bandpass', freq: 4200, q: 2.5, dur: 0.09, gain: 0.012, stutter: 3 }] },
 
+  // Sister Ama's candle wall (src/candles.js). An epitaph: a match struck and a
+  // candle taking, then one low, soft note. The rite of the chosen flame: the
+  // same candle, your own flame leaning to it (a slow swell), and a chord of three.
+  epitaph: { type: 'noise', color: 'white', filter: 'bandpass', freq: 2600, to: 900, q: 1.8, dur: 0.18, gain: 0.025,
+    also: [{ type: 'noise', color: 'brown', filter: 'lowpass', freq: 400, to: 900, dur: 0.6, attack: 0.15, gain: 0.04, delay: 0.12 },
+      { type: 'tone', wave: 'sine', freq: 330, to: 327, dur: 1.4, gain: 0.03, attack: 0.2, delay: 0.3, rev: 0.5 }] },
+  rite: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 250, to: 1200, dur: 1.0, attack: 0.4, gain: 0.05,
+    also: [{ type: 'chord', wave: 'sine', freqs: [262, 330, 392], gains: [1, 0.6, 0.4], step: 0.15, dur: 2.2, gain: 0.045, delay: 0.5, rev: 0.6 }] },
+
   // Legends (src/legends.js). These used to be hard-coded tones in src/ui.js.
   // A unique arrives: two falling growls, one under the other.
   unique: { type: 'tone', wave: 'sawtooth', freq: 196, to: 98, dur: 0.7, gain: 0.05, lp: 3000, rev: 0.2,
@@ -364,6 +373,8 @@ export const FX_SOUNDS = {
   // stairs, hollows held off by a relit lamp, the line or a scroll refusing the
   // stone, and Emberwell's first morning.
   roadStart: 'roadStart', hollow: 'hollow', refuge: 'refuge', refuse: 'refuse', dawnHome: 'dawnHome',
+  // Sister Ama's candle wall (src/candles.js): an epitaph told, the rite of the chosen flame.
+  epitaph: 'epitaph', rite: 'rite',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes

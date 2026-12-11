@@ -44,7 +44,8 @@ export const flameMethods = {
     s.chronOut = [];
     s.daily = !!(opts.daily ?? /^daily-/.test(String(s.seed)));
     s.flame = { done: {}, shudder: -999, guard: {}, lean: {}, trail: null, seenGrudge: {}, on: null };
-    s.memories = opts.memories === false || s.daily ? [] : memoriesFor(s.chron.line, MEMORIES);
+    if (opts.memories === false || s.daily) s.flame.off = true; // no memories this descent (and no rite of the chosen flame, src/candles.js)
+    s.memories = s.flame.off ? [] : memoriesFor(s.chron.line, MEMORIES);
   },
 
   // Record something for the Chronicle: { t, ... }. Read when the run ends.

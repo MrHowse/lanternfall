@@ -16,6 +16,7 @@ import { archeryMethods, AMMO_NAMES } from './archery.js';
 import { bountyMethods } from './bounties.js';
 import { lanternMethods, NOISE, AMBUSH_MULT, compass } from './lantern.js';
 import { flameMethods } from './flame.js';
+import { candleMethods } from './candles.js';
 import { waterwaysMethods, guardWater } from './waterways.js';
 import { SHOPS, START_GOLD, TOWN_NAME } from './data/shops.js';
 import PACKS from './packs/index.js';
@@ -1900,6 +1901,8 @@ export class Game {
     if (c?.kind === 'dawnstone') return this.chooseEnding(i);
     if (!c || this.s.over || !c.options[i]) return false;
     if (c.kind === 'gutter') return this.chooseGutter(i);
+    if (c.kind === 'epitaph') { const ok = this.chooseEpitaph(i); this.afterMove(); return ok; } // Sister Ama's candle wall (src/candles.js)
+    if (c.kind === 'rite') { const ok = this.chooseRite(i); this.afterMove(); return ok; }
     if (c.kind === 'altar') {
       if (p.x !== c.x || p.y !== c.y || tileAt(this.level, c.x, c.y) !== T.ALTAR) { this.s.pendingChoice = null; return false; }
       const boon = this.reg.boon[c.options[i].id];
@@ -1923,6 +1926,7 @@ export class Game {
       return this.chooseEnding(this.s.pendingChoice.options.findIndex((o) => o.id === 'end'));
     }
     const leave = this.s.pendingChoice.leave;
+    this.declineRite?.(); // the rite of the chosen flame gives the gold back (src/candles.js)
     this.s.pendingChoice = null;
     this.msg(leave || 'You rise. The altar will wait.', 'dim');
     return true;
@@ -2224,6 +2228,8 @@ Object.assign(Game.prototype, bestiaryMethods, archeryMethods, bountyMethods);
 Object.assign(Game.prototype, districtMethods);
 // The Line of the Flame and gutterlights (src/flame.js).
 Object.assign(Game.prototype, flameMethods);
+// Sister Ama's candle wall: epitaphs and the rite of the chosen flame (src/candles.js).
+Object.assign(Game.prototype, candleMethods);
 // Umbral ground, chasms and falls (src/umbral.js); the knock (src/echo.js).
 import { umbralMethods } from './umbral.js';
 import { echoMethods } from './echo.js';

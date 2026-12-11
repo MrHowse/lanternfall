@@ -23,6 +23,8 @@
 
 // The storage key keeps its '.v1' for good: the schema version lives inside the
 // Chronicle, in `v`, so an upgrade never has to move it to a new key.
+import { WALL_MAX, WALL_MILESTONES, CANDLE_TEXT } from './data/candles.js';
+
 export const CHRONICLE_KEY = 'lanternfall.chronicle.v1';
 // The schema version this game writes. Raise it by one whenever a new Chronicle
 // key needs filling in or an old one changes shape, and add the step that gets
@@ -257,12 +259,31 @@ export function advanceChronicle(chron, summary = {}, events = []) {
   return { chron: c, changes };
 }
 
-// A gutterlight goes out for good. Sister Ama, at the Chapel of the Last Candle, keeps the names.
+// A gutterlight goes out for good. Sister Ama, at the Chapel of the Last Candle, keeps the names
+// (flags.ama, oldest first, at most WALL_MAX) and lights a candle for each on her wall
+// (src/candles.js). She also keeps what she can tell of them (flags.amaWords[name]:
+// { night, place, depth, by, last }), for the epitaphs, and says on the Night card when the
+// wall reaches one of WALL_MILESTONES (flags.amaSaid: the highest one told).
+// Returns the Night card line, or a list of lines.
 export function burnOut(c, g) {
   const list = (c.flags.ama ||= []);
-  if (g.name && !list.includes(g.name)) list.push(g.name);
-  if (list.length > 60) list.splice(0, list.length - 60);
-  return `${g.name || 'Someone'}'s lantern has burnt down. Sister Ama adds the name to her list.`;
+  const name = g.name ? String(g.name) : '';
+  const out = [`${name || 'Someone'}'s lantern has burnt down. Sister Ama adds the name to her list.`];
+  if (!name || list.includes(name)) return out[0];
+  list.push(name);
+  const words = (c.flags.amaWords && typeof c.flags.amaWords === 'object' && !Array.isArray(c.flags.amaWords)) ? c.flags.amaWords : (c.flags.amaWords = {});
+  const ep = Array.isArray(g.epitaph) ? g.epitaph.filter((l) => typeof l === 'string' && l).slice(-2) : [];
+  words[name] = { night: g.night ?? null, place: g.place || (g.depth ? `Depth ${g.depth}` : null), depth: g.depth ?? null, by: g.killerName || (typeof g.cause === 'string' ? g.cause : null), last: ep.join(' ') || null };
+  if (list.length > WALL_MAX) list.splice(0, list.length - WALL_MAX);
+  for (const k of Object.keys(words)) if (!list.includes(k)) delete words[k];
+  const said = Number(c.flags.amaSaid) || 0;
+  const reached = WALL_MILESTONES.filter((m) => m > said && list.length >= m);
+  if (reached.length) {
+    const m = reached[reached.length - 1];
+    c.flags.amaSaid = m;
+    if (CANDLE_TEXT.milestone[m]) out.push(CANDLE_TEXT.milestone[m]);
+  }
+  return out.length > 1 ? out : out[0];
 }
 
 // ---------- your descents: wins out of runs, recent against all time ----------

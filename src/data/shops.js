@@ -16,13 +16,16 @@
 //   markup                       multiplier on the price it charges you (default 1)
 //   stash                        it is your home: no trading, a chest instead
 //   board                        it is the bounty board (src/bounties.js): contracts instead of shelves
-//   services: [{ id, name, desc, cost(game), apply(game) }]
-//       cost returns the price in gold, or null when the service is no use right now.
-//       apply does it and returns a message.
+//   services: [{ id, name, desc, cost(game), apply(game), shown(game) }]
+//       cost returns the price in gold (0: free), or null when the service is no use right now.
+//       apply does it and returns a message (or '' and sets game.s.pendingChoice for a choice).
+//       shown (optional) hides the service from the shop sheet while it returns false.
+//   candles                      the Chapel: the sheet shows Sister Ama's candle wall (src/ui-candles.js)
 // Items can also ask to be stocked: give an item `shop: 'general'` (or a list of shop
 // ids) and it is always on that shop's shelves (`shopQty`, default 1).
 
 import { CURSE } from './affixes.js';
+import { CANDLE_TEXT, RITE_COST } from './candles.js';
 
 export const TOWN_NAME = 'Emberwell';
 export const START_GOLD = 60;
@@ -92,7 +95,7 @@ export const SHOPS = [
     ],
   },
   {
-    id: 'chapel', name: 'Chapel of the Last Candle', keeper: 'Sister Ama', plot: 3, glyph: '†', colour: '#fff1a8',
+    id: 'chapel', name: 'Chapel of the Last Candle', keeper: 'Sister Ama', plot: 3, glyph: '†', colour: '#fff1a8', candles: true,
     enter: 'You step into the Chapel of the Last Candle.',
     greet: 'A single candle burns on the altar. It has never gone out. Sister Ama rises to meet you. "Sit. Let me look at you."',
     sells: () => false, stock: 0,
@@ -115,6 +118,20 @@ export const SHOPS = [
         desc: `Ama holds every cursed piece you wear or carry to the Last Candle until the curse lets go. It can then come off. ${CURSE.serviceCost} gold each.`,
         cost(g) { const n = g.knownCursed?.().length || 0; return n ? CURSE.serviceCost * n : null; },
         apply(g) { const its = g.knownCursed(); g.liftCurses(its); return 'Ama’s candle gutters, then steadies. Whatever held on has let go.'; },
+      },
+      {
+        // Sister Ama's candle wall (src/candles.js): opens at EPITAPH_AT names on the wall.
+        id: 'epitaph', name: CANDLE_TEXT.epitaphName, desc: CANDLE_TEXT.epitaphDesc,
+        shown: (g) => !!g.candleRites?.().epitaph,
+        cost(g) { return g.candleRites?.().epitaph ? 0 : null; },
+        apply(g) { g.offerEpitaph(); return ''; },
+      },
+      {
+        // The rite of the chosen flame: opens at RITE_AT names, once a descent, for town gold.
+        id: 'rite', name: CANDLE_TEXT.riteName, desc: CANDLE_TEXT.riteDesc,
+        shown: (g) => !!g.candleRites?.().rite,
+        cost(g) { return g.riteCost?.() ?? null; },
+        apply(g) { g.offerRite(RITE_COST); return ''; },
       },
     ],
   },
