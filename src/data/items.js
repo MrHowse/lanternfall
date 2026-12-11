@@ -130,7 +130,10 @@ export const ITEMS = [
   { id: 'brooch_hare', kind: 'charm', value: 240, name: 'harebone brooch', glyph: '"', colour: '#e8e0d0', dodge: 8, dmgBonus: 1, depth: [4, 15], freq: 2, desc: 'A brooch of tiny bones, worn by the city’s runners. +8 dodge and +1 damage.' },
 
   // ---- potions ----
-  { id: 'p_heal', kind: 'potion', value: 80, name: 'potion of healing', glyph: '!', freq: 6, depth: [1, 15],
+  // freq 10, oil 8 and gold 19 (were 6, 5 and 12): the variety sweep (item 7) added
+  // about 80 items to the loot, which thinned healing, oil and gold to about 60% of
+  // their old share of a level's finds; these bring them back near it (roadmap.md).
+  { id: 'p_heal', kind: 'potion', value: 80, name: 'potion of healing', glyph: '!', freq: 10, depth: [1, 15],
     desc: 'Heals most of your wounds and cures poison.',
     use(g) { const p = g.player; const n = Math.ceil(p.maxHp * 0.6 * (1 + (p.bonus.potion || 0))); g.heal(p, n); delete p.status.poison; g.msg('Warmth floods through you.', 'good'); },
     thrown(g, x, y) { g.splash(x, y, 1, (m) => g.heal(m, 10)); } },
@@ -491,7 +494,7 @@ export const ITEMS = [
     desc: 'Arrows tipped with lampglass that bursts in a spray of light. Shoot them from a bow (v): what they hit is dazzled, as by a Flash.', use(g, it) { return g.setQuiver(it); } },
 
   // ---- other ----
-  { id: 'oil', kind: 'oil', value: 12, name: 'flask of oil', glyph: '¡', colour: '#ffb347', freq: 5, depth: [1, 15], stack: true, known: true,
+  { id: 'oil', kind: 'oil', value: 12, name: 'flask of oil', glyph: '¡', colour: '#ffb347', freq: 8, depth: [1, 15], stack: true, known: true,
     desc: 'Refills your lantern. Or throw it to set things on fire.',
     use(g) { const p = g.player; if (p.oil >= p.maxOil - 20) { g.msg('Your lantern is already full.'); return false; } p.oil = Math.min(p.maxOil, p.oil + Math.round(OIL_FLASK * (g.trait?.('oilGain') || 1))); p.lanternOn = true; g.msg('You refill your lantern. The light swells.', 'good'); },
     // The burst (2d4 fire and 3 turns of burning on the 3x3), then the splashed oil burns on for a few turns (FLASK in src/data/surfaces.js).
@@ -501,7 +504,7 @@ export const ITEMS = [
     desc: 'A sliver of resin-soaked pine that catches as you throw it. Throw it (t) and it lights the tile it lands on: oil there catches and burns, bare floor burns for a moment. Pair it with oil spilt from your lantern (p).',
     use(g) { g.msg('Throw it (t) at the tile you want lit. Oil spilt from your lantern (p) burns best.', 'dim'); return false; },
     thrown(g, x, y) { g.lightTile?.(x, y); } },
-  { id: 'gold', kind: 'gold', value: 1, name: 'gold', glyph: '$', colour: '#ffd34d', freq: 12, depth: [1, 15], known: true, desc: 'Old city coins. Spend them in Emberwell; every coin you find also counts towards your score.' },
+  { id: 'gold', kind: 'gold', value: 1, name: 'gold', glyph: '$', colour: '#ffd34d', freq: 19, depth: [1, 15], known: true, desc: 'Old city coins. Spend them in Emberwell; every coin you find also counts towards your score.' },
   { id: 'dawnstone', kind: 'quest', value: 0, name: 'the Dawnstone', glyph: '✹', colour: '#fff1a8', freq: 0, depth: [99, 99], known: true, desc: 'The lost light of the city. Take it, and the descent is won.' },
 ];
 

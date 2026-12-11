@@ -84,12 +84,15 @@ export const BREW_STATUSES = ['mending', 'bronzed', 'kilnheart', 'aglow'];
 const near = (g, m) => Math.max(Math.abs(m.x - g.player.x), Math.abs(m.y - g.player.y));
 
 // ---- the ten potions ----
+// Quenching, canal water, tolling and thirst are freq 1 (were 2 when item 6 made
+// them): the balance pass (variety sweep item 7) made the four commonest bad
+// kinds rarer, since every one of them is met unknown first (roadmap.md).
 export const BREW_POTIONS = [
   { id: 'p_mossmilk', kind: 'potion', value: 70, name: 'potion of mossmilk', glyph: '!', freq: 2, depth: [1, 15],
     desc: `Pale green and faintly glowing, pressed from Rootward moss. Heals ${BREWS.mend.per} a turn for ${BREWS.mend.turns} turns (it keeps working through a fight). Thrown, it does the same for whatever it splashes.`,
     use(g) { g.brewMend(g.player); g.msg(BREW_TEXT.mossmilk, 'good'); },
     thrown(g, x, y) { g.splash(x, y, 1, (m) => g.brewMend(m), '#9ae05a'); } },
-  { id: 'p_quench', kind: 'potion', value: 40, name: 'potion of quenching', glyph: '!', freq: 2, depth: [1, 15], foul: true,
+  { id: 'p_quench', kind: 'potion', value: 40, name: 'potion of quenching', glyph: '!', freq: 1, depth: [1, 15], foul: true,
     desc: `Cistern water, bottled cold. Drunk, it puts out the flames on you, and chokes your lantern: ${BREWS.quench.oil} oil lost. Thrown, it puts out every fire on the 3 by 3 where it lands (the floor and whatever is burning) and washes the oil away.`,
     use(g) { g.brewQuenchDrunk(); },
     thrown(g, x, y) { g.brewQuench(x, y); } },
@@ -107,7 +110,7 @@ export const BREW_POTIONS = [
   { id: 'p_kiln', kind: 'potion', value: 90, name: 'potion of kiln-heart', glyph: '!', freq: 1, depth: [4, 15],
     desc: `Hot to hold. For ${BREWS.kiln.turns} turns you deal +${BREWS.kiln.dmg} damage, and fire and flames hurt you ${Math.round(BREWS.kiln.fire * 100)}% less.`,
     use(g) { g.addStatus(g.player, 'kilnheart', BREWS.kiln.turns); g.fx.push({ t: 'brand', x: g.player.x, y: g.player.y }); g.msg(BREW_TEXT.kiln, 'good'); } },
-  { id: 'p_canal', kind: 'potion', value: 30, name: 'potion of canal water', glyph: '!', freq: 2, depth: [2, 15], foul: true,
+  { id: 'p_canal', kind: 'potion', value: 30, name: 'potion of canal water', glyph: '!', freq: 1, depth: [2, 15], foul: true,
     desc: 'Brackish water from the Bellwater canals. Drunk below, you forget the map of this level (what you see now stays; Emberwell you never forget). Thrown, whatever it splashes forgets you were there and stops hunting you.',
     use(g) { g.brewForget(); },
     thrown(g, x, y) { g.brewForgetThrown(x, y); } },
@@ -144,13 +147,13 @@ export const BREW_SCROLLS = [
   { id: 's_wary', kind: 'scroll', value: 40, name: 'scroll of the wary step', glyph: '?', freq: 2, depth: [1, 15],
     desc: 'Shows you every hidden trap on this level.',
     use(g) { g.brewWary(); } },
-  { id: 's_toll', kind: 'scroll', value: 10, name: 'scroll of tolling', glyph: '?', freq: 2, depth: [2, 15], noShelf: true,
+  { id: 's_toll', kind: 'scroll', value: 10, name: 'scroll of tolling', glyph: '?', freq: 1, depth: [2, 15], noShelf: true,
     desc: `A bell tolls out of the page: everything within ${BREWS.toll.r} tiles wakes and comes for you. Never read it on purpose.`,
     use(g) { g.brewToll(); } },
   { id: 's_grasp', kind: 'scroll', value: 10, name: 'scroll of the grasping dark', glyph: '?', freq: 1, depth: [3, 15], noShelf: true,
     desc: 'Curses one piece of gear you wear: it will not come off until the curse is lifted (a scroll of absolution, or Sister Ama). Never read it on purpose.',
     use(g) { g.brewGrasp(); } },
-  { id: 's_thirst', kind: 'scroll', value: 10, name: 'scroll of thirst', glyph: '?', freq: 2, depth: [1, 15], noShelf: true,
+  { id: 's_thirst', kind: 'scroll', value: 10, name: 'scroll of thirst', glyph: '?', freq: 1, depth: [1, 15], noShelf: true,
     desc: `Drinks ${BREWS.thirst.oil} oil out of your lantern. Never read it on purpose.`,
     use(g) { g.brewThirst(); } },
   { id: 's_dawn', kind: 'scroll', value: 70, name: 'scroll of false dawn', glyph: '?', freq: 2, depth: [3, 15],

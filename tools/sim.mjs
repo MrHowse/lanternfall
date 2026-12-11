@@ -1725,7 +1725,7 @@ if (isMain) {
   if (flag('--compare')) { const i = args.indexOf('--compare'); console.log(compareResults(JSON.parse(readFileSync(args[i + 1], 'utf8')), JSON.parse(readFileSync(args[i + 2], 'utf8')), args[i + 1].split('/').pop(), args[i + 2].split('/').pop())); process.exit(0); }
   const tunes = args.flatMap((a, i) => (a === '--tune' ? [args[i + 1]] : []));
   const tuned = [], later = [];
-  for (const t of tunes) { try { if (FILTER_TUNES[t.split('=')[0].trim()]) later.push(t); else tuned.push(applyTune(t)); } catch (e) { console.error(e.message); process.exit(2); } }
+  for (const t of tunes) { try { if (FILTER_TUNES[t.split('=')[0].trim()] || /^(item|freqKind)\./.test(t.trim())) later.push(t); else tuned.push(applyTune(t)); } catch (e) { console.error(e.message); process.exit(2); } }
   const reg = makeRegistry(!flag('--no-mods'));
   for (const t of later) tuned.push(applyTune(t, reg));
   if (tuned.length && !flag('--json') && !flag('--slice')) console.log('Tuned: ' + tuned.join('; '));

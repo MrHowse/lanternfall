@@ -39,6 +39,11 @@ import * as ice from './ice.js';
 import * as lanternarts from './lanternarts.js';
 import * as inkdark from './inkdark.js';
 import * as dawnroad from './dawnroad.js';
+import * as affixes from './affixes.js';
+import * as staves from './staves.js';
+import * as armsData from './arms.js';
+import * as charmsData from './charms.js';
+import * as brews from './brews.js';
 import { WATER } from '../waterways.js';
 import { CELLARS } from '../gen/cellarways.js';
 import { BELLWATER } from '../gen/bellwater.js';
@@ -125,6 +130,19 @@ export const TUNING = {
   // pack copies it into the registry when the registry is built, which the sim
   // does after --tune. Try: node tools/sim.mjs 400 --dawn --tune HOLLOW.hp=32
   HOLLOW: dawnroad.HOLLOW,
+  // The variety sweep (item 7 put these on --tune). src/data/affixes.js: CURSE
+  // (cursed: chance a found piece is cursed; curseEnch, curseAffix; affix and
+  // affixJewel: chance of an affix; tones; serviceCost; nameCost). Try: --tune CURSE.cursed=0.04
+  CURSE: affixes.CURSE,
+  // src/data/staves.js: the staves' numbers. src/data/arms.js: the arms' gifts
+  // (burn, chill, dazzle and the rest). src/data/charms.js: the charms' rests and
+  // gifts. src/data/brews.js: the potions, scrolls and wands (e.g. BREWS.thirst.oil).
+  STAFF: staves.STAFF,
+  ARMS: armsData.ARMS,
+  CHARMS: charmsData.CHARMS,
+  BREWS: brews.BREWS,
+  // Single items: --tune item.<id>.<field>=value (e.g. item.ring_regen.regen=1.5,
+  // item.s_thirst.freq=1), and freqKind.<kind>=x multiplies every <kind>'s freq.
 };
 
 // name: [value, where it lives, what it does]
@@ -206,6 +224,25 @@ export function applyTune(setting, reg = null) {
   const path = setting.slice(0, eq).trim(), raw = setting.slice(eq + 1).trim();
   let value;
   try { value = JSON.parse(raw); } catch { value = raw; }
+  // Variety sweep item 7: one item's field in the registry, e.g. item.ring_regen.freq=1
+  // or item.ring_might.dmgBonus=1 (for an A/B of what an item carries; needs the registry).
+  // freqKind.<kind>=x multiplies the find chance (freq) of every item of that kind.
+  if (path.startsWith('item.') || path.startsWith('freqKind.')) {
+    if (!reg) throw new Error(`${path} changes the registry and needs it`);
+    const [head, id, field] = path.split('.');
+    if (head === 'freqKind') {
+      const list = reg.items.filter((d) => d.kind === id);
+      if (!list.length) throw new Error(`No items of kind ${id}`);
+      if (typeof value !== 'number') throw new Error(`${path} wants a number`);
+      for (const d of list) d.freq = (d.freq || 0) * value;
+      return `${path}: every ${id}'s freq x ${value}`;
+    }
+    const d = reg.item?.[id];
+    if (!d || !field) throw new Error(`No item ${id} (or no field): use item.<id>.<field>=value`);
+    const before = d[field];
+    d[field] = value;
+    return `${path}: ${JSON.stringify(before)} -> ${JSON.stringify(value)}`;
+  }
   if (FILTER_TUNES[path]) {
     if (!reg) throw new Error(`${path} is tuned through a filter and needs the registry`);
     FILTER_TUNES[path](reg, value);
