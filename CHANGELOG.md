@@ -120,6 +120,17 @@ What changed, newest first, written for players. Each entry ends with a short
   `bronzed`, `kilnheart` and `aglow`, and the `game.brew*` effect methods
   (MODDING.md, "Brews, scrolls and wands").
 
+- **Balance after the sweep.** With about eighty new things in the loot,
+  healing potions, oil flasks and gold had become rarer finds (about 60% of
+  what they were). They are back near their old share. The four commonest bad
+  kinds, quenching, canal water, tolling and thirst, turn up half as often. The
+  Hollow Warden is thinner: 230 health, never under 170 (was 270 and 200).
+  *For modders:* the sim's `--tune` now reaches one item's field
+  (`item.ring_regen.regen=1.5`), every item of a kind (`freqKind.ring=0.5`) and
+  the sweep's tables (`CURSE`, `STAFF`, `ARMS`, `CHARMS`, `BREWS`), and
+  `node tools/sim.mjs 1000 --census` counts how often each item is generated,
+  found, bought, worn and used, and how often curses trap the bot.
+
 ## Endings (December 2026)
 
 - **The Dawn Road home.** The stone's choice now offers a second way to end
