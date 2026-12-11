@@ -99,6 +99,27 @@ What changed, newest first, written for players. Each entry ends with a short
   `swimmer` and `clings`, and `game.wornWith(flag)`, `game.lanceCost()`
   (MODDING.md, "Rings, charms and lenses with a stranger gift").
 
+- **New potions, scrolls and wands.** Ten potions: mossmilk (heals a little
+  every turn for a while), bell-bronze (+4 armour), kiln-heart (+3 damage, and
+  fire hurts less), knowing (names one unknown thing you carry), glowworm (your
+  light reaches further, but so does your notice; thrown, it marks what it
+  splashes), soot (a cloud of smoke round you), and four that are worse drunk
+  than thrown: quenching (chokes your lantern; thrown, it puts fires out),
+  pitch (slows; thrown, it leaves a slick that burns), gall (poison) and canal
+  water (you forget the level's map; thrown, what it splashes forgets you). Ten
+  scrolls: the kiln-mark (a good affix on your weapon), lullaby (sleep for what
+  stands near), the lamplit eye (marks everything in sight), slipping (a short
+  hop clear), the magpie (shows the level's loot), the wary step (shows its
+  traps), false dawn (a free Flash), and three never to read on purpose:
+  tolling, the grasping dark (curses something you wear) and thirst (drinks
+  your oil). Eight wands: oilpour, gall, fright, exchange (swap places),
+  beckoning (haul something to you), siphoning (damage that fills your lantern),
+  and two bad ones, quickening and knitting. More colours, titles and woods to
+  hide them. Two new Lore entries and a hint.
+  *For modders:* the item fields `foul` and `noShelf`, the statuses `mending`,
+  `bronzed`, `kilnheart` and `aglow`, and the `game.brew*` effect methods
+  (MODDING.md, "Brews, scrolls and wands").
+
 ## Endings (December 2026)
 
 - **The Dawn Road home.** The stone's choice now offers a second way to end

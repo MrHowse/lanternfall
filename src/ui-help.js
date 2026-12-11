@@ -136,16 +136,16 @@ export const HELP_TABS = [
       <ul class="help-list">
         <li><b>Marks over heads:</b> <span style="color:#bcd">z</span> asleep, <span style="color:#ffc24d">?</span> looking for something, <span style="color:#ff5a4a">!</span> hunting you.</li>
         <li><b>Sleepers</b> take double damage from your first blow. So does anything awake that hasn’t spotted you while you stand in the dark, at Wick or shuttered: an ambush.</li>
-        <li><b>Tells.</b> Heavy blows are wound up in plain sight. A countdown sits over the monster and the tiles it will hit are hatched in its colour. Step out of them.</li>
+        <li><b>Tells.</b> Heavy blows are wound up in plain sight: a countdown over the monster, the tiles it will hit hatched in its colour. Step out.</li>
         <li><b>Stagger.</b> Hit a monster for a fifth of its health (${Math.round(STAGGER_FRAC * 100)}%) while it winds up and it loses the blow and its next turn.</li>
         <li><b>Fire</b> burns a few turns. Water puts it out. <b>Burning ground</b> sets alight whatever stands in it and runs along oil; walk into it twice to cross. It often leaves <b>smoke</b>, which nothing sees into or through. Hollow hounds and deep ogres fear fire: they shun burning ground and braziers.</li>
         <li><b>Oil and lightning.</b> A thrown flask bursts over a 3x3 and burns; a tinderstick lights one tile. Lightning that strikes something standing in water runs through it, at half strength, to all in it, you too.</li>
-        <li><b>Throwing:</b> ${k('t')}. A potion that hurts you hurts them.</li>
-        <li><b>Shooting:</b> wield a sling, bow or crossbow and press ${k('v')}.</li>
+        <li><b>Throwing:</b> ${k('t')}. Potions that hurt you hurt them; pitch and gall are for throwing.</li>
+        <li><b>Shooting:</b> wield a sling or bow and press ${k('v')}.</li>
         <li><b>Staves</b> zap like wands (${k('z')}) and recharge as you walk.</li>
         <li><b>Arts.</b> Maces and hammers knock foes back: into walls, monsters, chasms or fire. A lamphook strikes two tiles off with ${k('v')} and pulls. Some blades burn, chill or dazzle.</li>
         <li><b>Untried gear</b> shows its plus, affix and any curse once worn. <b>Cursed</b> gear stays on until a scroll of absolution or Sister Ama lifts it.</li>
-        <li><b>Running away</b> is allowed: hunters give up if they lose you.</li>
+        <li><b>Running away</b> is fine: hunters give up once they lose you.</li>
       </ul>`,
   },
   {

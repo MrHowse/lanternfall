@@ -374,6 +374,63 @@ undertow and hoarfrost) are game methods a mod may use too:
 
 The `surge` fx (a burst of water, with its own sound) marks the scroll of the undertow.
 
+### Brews, scrolls and wands
+
+The variety sweep's ten potions, ten scrolls and eight wands are data in
+`src/data/brews.js` (numbers in `BREWS`, words in `BREW_TEXT`), their effects are
+game methods in `src/brews.js`, and `src/packs/brews.js` registers them with
+`api.addItem`, as a mod would. They start unknown like every potion, scroll and
+wand: there are now 23 potion looks, 37 scroll titles and 20 wand woods
+(`POTION_LOOKS`, `SCROLL_WORDS`, `WAND_WOODS` in `src/data/items.js`), so every kind
+keeps its own disguise. A mod that adds more potions than looks shares a look
+between two kinds (the list wraps round); add looks to the arrays if you add many.
+
+Two new item fields:
+
+| Field | Meaning |
+|---|---|
+| `foul: true` | A potion that does more harm drunk than thrown. The `brews` hint fires when you carry a known one; the bot throws the ones it knows of. The potions of fire, confusion and slumber carry it too. |
+| `noShelf: true` | Pellam never stocks it (the scroll of calling is left out by its id). Used for the purely bad ones: tolling, the grasping dark, thirst, quickening, knitting. |
+
+Four new statuses, kept in `p.status` (or `m.status`) and counted down like any other:
+
+| Status | Effect |
+|---|---|
+| `mending` | heals `BREWS.mend.per` (2) a turn (`game.brewTick`, called by `tickStatus`); works on monsters too |
+| `bronzed` | `+BREWS.bronze.ac` (4) armour in `stats()` |
+| `kilnheart` | `+BREWS.kiln.dmg` (3) damage, and fire and flames hurt `BREWS.kiln.fire` (50%) less (`game.brewResist`, inside `resistOf`) |
+| `aglow` | your lit lantern reaches `BREWS.glow.light` (2) further and you are noticed `BREWS.glow.notice` (2) tiles further (`game.brewStats`, handed to `lanternStats`) |
+
+Game methods a mod may call (each pushes its own fx and says what happened in the log):
+
+- `game.brewMend(a)`: mending on you or a monster.
+- `game.brewQuench(x, y)`: puts out fire on the 3x3 (the floor and whoever burns) and
+  washes oil away; returns how many fires went out. `game.brewQuenchDrunk()` for the drunk side.
+- `game.brewPitch(x, y)`: slows what it splashes and lays oil on the 3x3.
+- `game.brewSmoke(x, y)`: smoke on the 3x3 for `BREWS.soot.turns`.
+- `game.brewForget()`: you forget this level's map (`lv.seen` and every item's `seen`);
+  `game.brewForgetThrown(x, y)`: what it splashes stops hunting you.
+- `game.brewKnowing()`: one unknown kind you carry becomes known (returns its id).
+- `game.brewGlowThrown(x, y)`: marks what it splashes, as a Lance does.
+- `game.brewKilnmark()`: a good affix on the wielded weapon (else the armour); a cursed piece refuses.
+- `game.brewLullaby()`, `game.brewEye()`, `game.brewSlip()`, `game.brewMagpie()`, `game.brewWary()`,
+  `game.brewToll()`, `game.brewGrasp()`, `game.brewThirst()`, `game.brewDawn()`: the scrolls.
+- `game.brewOilLine(path)`, `game.brewSwap(m)`, `game.brewBeckon(z)`, `game.brewSiphon(m)`: the wands.
+
+New fx, each with its own sound: `mend`, `bronze`, `gall`, `quench`, `forget`, `mark`,
+`lull`, `know`, `temper`, `dread`, `quicken`. The rest reuse a sound of the same kind
+(`spill`, `smoke`, `brand`, `radiance`, `blink`, `hook`, `drink`, `drain`, `toll`,
+`curse`, `flash`, `spot`; see `FX_SOUNDS` in `src/data/sounds.js`).
+
+```js
+api.addItem({
+  id: 'p_tar', kind: 'potion', name: 'potion of tar', glyph: '!', freq: 1, depth: [2, 15], foul: true,
+  desc: 'Drunk, it slows you. Thrown, it slows what it splashes and leaves a slick that burns.',
+  use(game) { game.addStatus(game.player, 'slow', 6); game.msg('Ugh.', 'bad'); },
+  thrown(game, x, y) { game.brewPitch(x, y); },
+});
+```
+
 ## Events
 
 | Event | Arguments after `game` |

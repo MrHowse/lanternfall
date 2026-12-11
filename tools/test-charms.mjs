@@ -418,7 +418,7 @@ test('teaching: the charms hint, Help, What\'s new, Lore, MODDING, CHANGELOG and
   const lantern = tabText(HELP_TABS.find((t) => t.id === 'lantern'), {});
   assert.match(lantern, /relights a dry lantern/);
   assert.match(WHATS_NEW.find((b) => b.id === 'dial').text, /ferryman’s token/);
-  assert.equal(WHATS_NEW_ID, 'variety-5');
+  assert.match(WHATS_NEW_ID, /^variety-/); // later sweep pieces bump it (item 6: 'variety-6')
   for (const id of ['ferried', 'relit']) assert.ok(g.loreLiveList().some((e) => e.id === id), `Lore ${id} is live`);
   const mod = root('MODDING.md');
   for (const w of ['Rings, charms and lenses with a stranger gift', 'deathWard', 'smokeWard', 'lastLight', 'lampKeeper', 'swimmer', 'clings', 'flashScorch', 'lanceBurn', 'lanceCost', 'wornWith', 'fireTurns']) assert.ok(mod.includes(w), `MODDING mentions ${w}`);

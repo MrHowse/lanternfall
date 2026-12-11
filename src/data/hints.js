@@ -229,6 +229,10 @@ export const HINTS = [
   // Staves (src/staves.js): carrying one.
   { id: 'staff', when: (g, e) => tick(e) && has(g, (d) => d.kind === 'staff'),
     text: 'A staff. Zap it (z) like a wand: it holds a few charges and gathers them back as you walk, so use it freely.', key: 'z' },
+  // Brews (src/data/brews.js, the variety sweep item 6): carrying a known potion
+  // that is worse drunk than thrown (foul).
+  { id: 'brews', when: (g, e) => tick(e) && has(g, (d, it) => d.foul && g.isKnown?.(it)),
+    text: 'Some potions are worse drunk than thrown: pitch, gall, fire, canal water. Throw them (t) at something you dislike instead.', key: 't' },
   // The Inkdark (src/inkdark.js): ink in sight, or you standing in it.
   { id: 'ink', when: (g, e) => tick(e) && !!g.inkLevel?.() && !!g.level?.inkN && (!!g.inInk?.() || seesInk(g)),
     get text() { return `In ink your oil burns ${INK.burn}x and you cannot rest. It spreads only into the dark: walk at it at Open or brighter and it draws back. Fire burns it.`; }, key: ']' },
