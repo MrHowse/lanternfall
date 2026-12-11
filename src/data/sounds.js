@@ -105,6 +105,15 @@ export const SOUNDS = {
   // slots): a small dry metal tink, higher and shorter than a lens. Lower when it comes off.
   ring: { type: 'chord', wave: 'sine', freqs: [2349, 3520], gains: [1, 0.3], step: 0.02, dur: 0.16, gain: 0.03, rev: 0.15,
     also: [{ type: 'noise', color: 'white', filter: 'highpass', freq: 5000, dur: 0.01, gain: 0.025 }] },
+  // A charm's chain drawn over your head, or off it (src/game.js toggleEquip): a
+  // soft run of small links, lower and longer than a ring. Lower again when it comes off.
+  charm: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 3200, to: 2400, q: 4, dur: 0.18, attack: 0.01, gain: 0.03, stutter: 5, vary: 0.1,
+    also: [{ type: 'tone', wave: 'sine', freq: 1568, to: 1480, dur: 0.12, gain: 0.015, rev: 0.1 }] },
+  // The ferryman's token turning a killing blow back (src/charms.js): a coin set
+  // down on stone, and a long, low swell of dark water closing and letting go.
+  ferry: { type: 'chord', wave: 'sine', freqs: [1175, 1760], gains: [1, 0.35], step: 0.04, dur: 0.5, gain: 0.04, rev: 0.6,
+    also: [{ type: 'noise', color: 'brown', filter: 'lowpass', freq: 220, to: 700, dur: 1.4, attack: 0.4, delay: 0.15, gain: 0.07 },
+      { type: 'tone', wave: 'sine', freq: 55, to: 82, dur: 1.2, attack: 0.3, delay: 0.2, gain: 0.04 }] },
   // Light curses (src/curses.js): cursed gear taking hold (a sour, sinking pair of
   // low notes a semitone apart, with a dry grip of noise; also when it refuses to
   // come off), and a curse lifted (a cold weight letting go: a soft rising pair).
@@ -312,6 +321,11 @@ export const FX_SOUNDS = {
   // biting with frost (the ice), feeding your lantern (a kiln's oil), light off a
   // dawnglass blade, a thurible or a lampglass arrow, and barbed armour biting back.
   brand: 'ignite', rime: 'freeze', drink: 'kilnOil', glint: 'glint', barb: 'barb',
+  // Rings, charms and lenses with a stranger gift (src/charms.js): a charm's chain
+  // put on or off, the ferryman's token turning death back, and the last-light
+  // amulet relighting a dry lantern (a lantern catching: the kindle). The soot-cat's
+  // smoke, the cinder lens's scorch and the burning-glass reuse smoke, ignite and brand.
+  charm: 'charm', ferry: 'ferry', relight: 'kindle',
   // The Inkdark (src/inkdark.js; 'ink' above is the well leaking and the ink growing in sight):
   // ink drawing back from your lantern, and ink burnt away by fire or lasting light.
   inkBack: 'inkBack', inkBurn: 'inkBurn',

@@ -208,6 +208,10 @@ export class Renderer {
         case 'glint': this.flashes.push({ x: e.x, y: e.y, r: 0.8, colour: e.colour || '#ffffff', t0: now, dur: 350 }); break;
         case 'barb': this.burst(e.x, e.y, '#c8a080', 6, now, 0.8); break;
         case 'drink': this.burst(e.x, e.y, '#ffd27a', 6, now, 0.5); break;
+        // Rings, charms and lenses (src/charms.js): a chain glints, the ferryman's water closes and lets go, a lantern relit.
+        case 'charm': this.burst(e.x, e.y, '#e8e0d0', 4, now, 0.4); break;
+        case 'ferry': this.flashes.push({ x: e.x, y: e.y, r: 2.5, colour: '#2a4a5a', t0: now, dur: 1200 }); this.burst(e.x, e.y, '#9ab0b8', 16, now, 1.2); break;
+        case 'relight': this.flashes.push({ x: e.x, y: e.y, r: 1.5, colour: '#ffb347', t0: now, dur: 700 }); this.burst(e.x, e.y, '#ffd27a', 10, now, 0.8); break;
         // Staves and spell scrolls (src/staves.js): a staff gathering a charge, a hood of dark, a surge of water.
         case 'staff': this.burst(e.x, e.y, e.colour || '#ffd37a', e.full ? 10 : 5, now, 0.5); break;
         case 'hood': this.flashes.push({ x: e.x, y: e.y, r: 0.9, colour: '#2a2040', t0: now + delay, dur: 700 }); this.burst(e.x, e.y, '#6a5a9a', 8, now + delay, 0.6); break;

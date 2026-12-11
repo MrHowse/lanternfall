@@ -32,6 +32,8 @@ export const curseMethods = {
     if (!VEIL_KINDS.includes(d.kind) || d.relic) return ex;
     const arms = d.kind === 'weapon' || d.kind === 'armour';
     ex.veiled = true;
+    // A jewel that `clings` (the drowned oath ring, src/data/charms.js) is always cursed, and nothing more.
+    if (d.clings) { ex.cursed = true; return ex; }
     if (rng.chance(CURSE.cursed)) {
       ex.cursed = true;
       if (arms) ex.ench = -rng.int(CURSE.curseEnch[0], CURSE.curseEnch[1]);

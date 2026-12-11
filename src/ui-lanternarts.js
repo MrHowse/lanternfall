@@ -30,12 +30,12 @@ export function installLanternArtsUi(UI) {
   // a: aim a lance. Refusals are said at once, before any aiming.
   P.startLance = function () {
     const g = this.game, p = g.player;
-    const why = g.artBlock('A lance', LANCE.oil);
+    const why = g.artBlock('A lance', g.lanceCost?.() ?? LANCE.oil);
     if (why) { g.msg(why, 'dim'); this.after(); return; }
     const list = g.visibleMonsters().filter((m) => cheb(m.x, m.y, p.x, p.y) <= (g.lanceRange?.() ?? LANCE.range) && !m.disguised && !g.mdef(m).townsfolk)
       .sort((a, b) => (a.asleep - b.asleep) || cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
     this.targeting = { mode: 'lance', list, i: 0, radius: 0,
-      label: `Lance (${LANCE.oil} oil): aim with mouse or arrows, Tab cycles targets, Enter or a casts the beam, Esc cancels` };
+      label: `Lance (${g.lanceCost?.() ?? LANCE.oil} oil): aim with mouse or arrows, Tab cycles targets, Enter or a casts the beam, Esc cancels` };
     const first = list[0];
     const at = first || lanceDefaultAim(g);
     this.setTarget(at.x, at.y);

@@ -28,7 +28,7 @@ export const TOWN_NAME = 'Emberwell';
 export const START_GOLD = 60;
 export const STASH_MAX = 24;
 
-const gear = (d) => ['weapon', 'armour', 'ring', 'charm'].includes(d.kind) && !d.relic;
+const gear = (d) => ['weapon', 'armour', 'ring', 'charm'].includes(d.kind) && !d.relic && !d.clings; // never a ring that clings (it would come uncursed)
 
 export const SHOPS = [
   {

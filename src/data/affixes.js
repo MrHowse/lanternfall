@@ -34,6 +34,9 @@
 //   thorns    what hits you hand to hand takes 1 to this much back
 //   resist    { damage kind: share }: that much less damage of that kind
 //             ('fire' and 'burning' are the two halves of fire)
+// The charms fields (the variety sweep, item 5: src/data/charms.js, src/charms.js):
+//   crit      added to the chance a blow is a critical hit (double damage)
+//   fireTurns turns longer a monster set alight burns
 //   drawback  free words for a downside a hook or relic does itself (shown as written)
 
 export const AFFIXES = [
@@ -124,6 +127,9 @@ export const FIELD_WORDS = {
   oilDrink: (n) => [n > 0, `a killing blow gives ${n} oil`],
   ambush: (n) => [n > 0, `striking from the dark ${n > 0 ? 'deals more' : 'deals less'}`],
   thorns: (n) => [n > 0, `what hits you takes up to ${n} back`],
+  // the charms fields (the variety sweep, item 5: src/charms.js)
+  crit: (n) => [n > 0, `${sgn(pct(n))}% critical hits`],
+  fireTurns: (n) => [n > 0, `what you set alight burns ${Math.abs(n)} turns ${n > 0 ? 'longer' : 'shorter'}`],
   resist: (r) => {
     const parts = Object.entries(r || {}).filter(([k]) => k !== 'burning').map(([k, v]) => `${k} hurts ${pct(v)}% ${v > 0 ? 'less' : 'more'}`);
     return [Object.values(r || {}).every((v) => v > 0), parts.join(', ') || 'resists'];

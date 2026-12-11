@@ -67,7 +67,7 @@ export function gaugeHtml(g) {
   const sight = !st.stone && (set || dial === 0 || dry) ? 'dark sight' : `sight ${Math.floor(st.light)}`;
   // Flash (e): ready, or how long the wick still needs (src/lanternarts.js).
   const cool = g.flashReadyIn?.() || 0;
-  const flash = p.noLantern || town ? '' : `<span title="${esc(`Flash (e): ${g.flashCost?.() ?? FLASH.oil} oil, dazzles everything in your light; then the wick needs ${g.flashCooldown?.() ?? FLASH.cooldown} turns. Lance (a): ${LANCE.oil} oil, a beam ${g.lanceRange?.() ?? LANCE.range} tiles long that lights its line for ${g.lanceTurns?.() ?? LANCE.lightTurns} turns and marks what it touches.${lensNote(g)}`)}">${cool ? `flash in ${cool}` : 'flash ready'}</span>`;
+  const flash = p.noLantern || town ? '' : `<span title="${esc(`Flash (e): ${g.flashCost?.() ?? FLASH.oil} oil, dazzles everything in your light; then the wick needs ${g.flashCooldown?.() ?? FLASH.cooldown} turns. Lance (a): ${g.lanceCost?.() ?? LANCE.oil} oil, a beam ${g.lanceRange?.() ?? LANCE.range} tiles long that lights its line for ${g.lanceTurns?.() ?? LANCE.lightTurns} turns and marks what it touches.${lensNote(g)}`)}">${cool ? `flash in ${cool}` : 'flash ready'}</span>`;
   const facts = p.noLantern ? '' : `<span>${sight}</span><span>seen from ${st.notice}</span>${flash}`;
   const pct = Math.max(0, Math.min(100, (p.oil / p.maxOil) * 100)).toFixed(1);
   return `<div class="lantern-gauge${set ? ' set' : ''}${dry ? ' dry' : ''}" title="${esc(title)}">

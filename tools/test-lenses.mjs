@@ -48,8 +48,10 @@ const fit = (g, type) => { const it = g.makeItem(type); g.player.inv.push(it); a
 // Stand in the Apothecary's doorway, shop open.
 const inApothecary = (g) => { const d = g.level.shops.find((x) => x.id === 'alchemist'); g.player.x = d.x; g.player.y = d.y; g.s.shop = 'alchemist'; return d; };
 
-test('three lenses, always on the Apothecary shelf, never found below, bought and sold back', () => {
-  assert.deepEqual(LENSES.map((d) => d.id), ['lens_verdant', 'lens_amber', 'lens_pale']);
+test('the lenses, always on the Apothecary shelf, never found below, bought and sold back', () => {
+  // The first three (group 6), then six more (the variety sweep, item 5: tools/test-charms.mjs).
+  assert.deepEqual(LENSES.map((d) => d.id).slice(0, 3), ['lens_verdant', 'lens_amber', 'lens_pale']);
+  assert.equal(LENSES.length, 9);
   for (const d of LENSES) {
     const r = reg.item[d.id];
     assert.ok(r && r.kind === 'lens' && r.freq === 0 && r.shop === 'alchemist', d.id);

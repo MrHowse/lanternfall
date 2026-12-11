@@ -596,9 +596,11 @@ export class Game {
       stone: !!L.stone, // carrying the Dawnstone on the road home (src/dawnroad.js)
       noticeLens: L.noticeLens, noticeAdj: sum('notice'), // worn 'notice' (a verdant lens), and what it did to the lit range
       flashOil: sum('flashOil'), flashCooldown: sum('flashCooldown'), lanceRange: sum('lanceRange'), lanceTurns: sum('lanceTurns'),
-      crit: 0.05 + b.crit,
+      // the variety sweep, item 5 (src/charms.js): the new lenses' fields
+      flashRadius: sum('flashRadius'), flashDaze: sum('flashDaze'), lanceOil: sum('lanceOil'), lanceMark: sum('lanceMark'),
+      crit: Math.max(0, 0.05 + b.crit + sum('crit')), // a cutpurse's farthing adds to it
       stealth: Math.max(-0.5, b.stealth + sum('stealth')), // below -0.5 would wake sleepers too often (1 / (1 + stealth))
-      regen: (1 + b.regen * 0.6) * mods.reduce((n, d) => n * (d.regen || 1), 1) * (onMoss ? moss.mossRegen : 1) * A.regen,
+      regen: (1 + b.regen * 0.6) * mods.reduce((n, d) => n * (d.regen || 1), 1) * (onMoss ? moss.mossRegen : 1) * A.regen * (this.lampRegen ? this.lampRegen(defs) : 1), // a lamplighter's amulet in a lit lamp's ring (src/charms.js)
       fury: !!fury,
       oilSave: Math.max(-0.5, Math.min(0.8, b.oilSave + sum('oilSave') + A.oilSave)),
       // Relic flags (see MODDING.md).
@@ -909,7 +911,7 @@ export class Game {
   addStatus(a, k, turns) {
     if (a === this.player && k === 'poison' && this.stats().poisonImmune) return false;
     if (a === this.player) turns = this.statusTurns(k, turns);
-    else if (k === 'burning') turns += this.player?.bonus?.fireTurns || 0; // the Sapper's Kindler
+    else if (k === 'burning') turns += (this.player?.bonus?.fireTurns || 0) + Math.max(0, this.wornSum?.('fireTurns') || 0); // the Sapper's Kindler; a tinderbox talisman (src/charms.js)
     a.status[k] = Math.max(a.status[k] || 0, turns);
     if (a === this.player) this.interrupt = 'status';
     return true;
@@ -987,6 +989,10 @@ export class Game {
       this.interrupt = !source && (kind === 'poison' || kind === 'burning') ? this.interrupt || kind : 'hurt';
       if (source && source !== this.player) this.s.hurtTurn = this.s.turn;
       if (target.status.asleep) delete target.status.asleep;
+      // Worn charms that answer a blow (src/charms.js): the ferryman's token turns
+      // a killing one back; the soot-cat talisman smokes when one leaves you low.
+      if (target.hp <= 0 && this.ferryRescue?.()) return;
+      if (target.hp > 0) this.charmHurt?.(n, kind, source);
     } else {
       if (source === this.player) this.s.stats.dmgDealt += n;
       target.asleep = false;
@@ -1458,13 +1464,18 @@ export class Game {
         this.lightDirty?.();
         return true;
       }
-      if (this.player.equip[slot] === id) { this.player.equip[slot] = null; this.msg(`You ${slot === 'weapon' ? 'put away' : 'take off'} your ${this.itemName(it)}.`); }
+      if (this.player.equip[slot] === id) {
+        this.player.equip[slot] = null;
+        this.msg(`You ${slot === 'weapon' ? 'put away' : 'take off'} your ${this.itemName(it)}.`);
+        if (slot === 'charm') this.fx.push({ t: 'charm', x: this.player.x, y: this.player.y, on: false });
+      }
       else {
         this.player.equip[slot] = id;
         const d = this.idef(it);
         let hint = '';
         if (d.launcher) hint = this.ammoFor(it).length ? ' Press v to shoot.' : ` It shoots ${AMMO_NAMES[d.launcher] || 'ammunition'}, and you have none.`;
         this.msg(`You ${slot === 'weapon' ? 'wield' : 'put on'} your ${this.itemName(it)}.${hint}`, 'info');
+        if (slot === 'charm') this.fx.push({ t: 'charm', x: this.player.x, y: this.player.y, on: true }); // a chain over your head (variety sweep item 5)
         this.wornNow(it);
         this.lightDirty?.(); // an affix may change your light
       }
@@ -2239,6 +2250,9 @@ Object.assign(Game.prototype, lanternArtMethods);
 // The Inkdark (roadmap group 6): night wells, spreading ink, inklings.
 import { inkMethods, installInk } from './inkdark.js';
 Object.assign(Game.prototype, inkMethods); installInk(Game.prototype);
+// Rings, charms and lenses with a stranger gift (the variety sweep, item 5).
+import { charmMethods } from './charms.js';
+Object.assign(Game.prototype, charmMethods);
 // The Dawn Road home (roadmap group 7): the stone carried back up to Emberwell.
 // Installed last: it wraps enterLevel, die and the lantern after everything else.
 import { dawnRoadMethods, installDawnRoad } from './dawnroad.js';

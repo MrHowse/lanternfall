@@ -185,7 +185,9 @@ export const rootMethods = {
       for (const [x, y] of h.neck) lv.tiles[idx(lv, x, y)] = T.ROOTS;
       // Only if nothing but the hollow itself is cut off.
       const d = distanceMap(lv, p.x, p.y);
-      let ok = true;
+      // A hollow still reached some other way after its neck is walled (a passage
+      // carved beside it later in the build) is no hollow: it is not sealed.
+      let ok = !cells.some(([x, y]) => d[idx(lv, x, y)] >= 0);
       for (let i = 0; i < lv.tiles.length && ok; i++) {
         if (d[i] >= 0 || !TILE[lv.tiles[i]]?.walk) continue;
         const x = i % lv.w, y = (i / lv.w) | 0;

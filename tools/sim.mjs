@@ -140,7 +140,17 @@ export const STAFF_CARRY = 2, STAFF_PRIORITY = ['st_beacon', 'st_rime', 'st_wick
 const staffRank = (it) => { const r = STAFF_PRIORITY.indexOf(it.type); return r < 0 ? STAFF_PRIORITY.length : r; };
 // SIM_NOSHOP=1: the bot ignores the town (walks straight back down, never recalls) - for comparison.
 const NOSHOP = process.env.SIM_NOSHOP === '1';
-const CHARM_PRIORITY = ['r_wreath', 'r_ember', 'r_wick', 'ring_might', 'ring_regen', 'brooch_hare', 'ring_ward', 'locket_cinder', 'r_lens', 'ring_shadow', 'lucky_coin', 'ring_light'];
+// Variety sweep item 5 (src/data/charms.js): the new rings and charms slot in by
+// what they are worth to a bot that fights hand to hand with its lantern open and
+// rests often: the ferryman's token (one death turned back) near the top, the
+// hungry coal under might, the trade-offs that dim the light or wake sleepers at
+// the bottom. The drowned oath ring is never put on while it clings (shun).
+export const CHARM_PRIORITY = ['r_wreath', 'r_ember', 'r_wick', 'token_ferry', 'ring_might', 'ring_hunger', 'ring_regen', 'brooch_hare', 'ring_ward', 'ring_oath',
+  'amulet_lastlight', 'locket_cinder', 'ring_sight', 'ring_rime', 'ring_briar', 'r_lens', 'ring_shadow', 'ring_ember', 'ring_verdigris', 'ring_drinker', 'ring_glint',
+  'talisman_soot', 'talisman_tinder', 'lucky_coin', 'ring_light', 'token_farthing', 'amulet_lamplit', 'ring_felt', 'amulet_drowned', 'token_gloam'];
+// Lenses the bot will fit, best first (one at a time). It buys only BOT_LENS; a
+// lens it already carries (bought or given) goes on if it ranks above the one worn.
+export const LENS_PRIORITY = ['lens_verdant', 'lens_amber', 'lens_cinder', 'lens_fisheye', 'lens_smoked', 'lens_lighthouse', 'lens_bullseye', 'lens_pale', 'lens_burning'];
 const DANGEROUS = new Set(['ogre', 'knight', 'golem', 'drake', 'warden', 'shambler', 'mimic', 'adder', 'priest', 'shade', 'grisk', 'tollan', 'hollowglass', 'velvetcap', 'crab', 'veil', 'hush']);
 
 // ---------------------------------------------------------------------------
@@ -719,7 +729,9 @@ export class Bot {
     const abs = this.knownInv('s_absolve');
     if (abs && g.wornItems().some((it) => it.cursed && !it.veiled)) { this.log('absolve'); this.notes.absolved = (this.notes.absolved || 0) + 1; return g.useItem(abs.id); }
     const stuck = (it) => !!it && g.isStuck(it);
-    const shun = (it) => it.cursed && !it.veiled; // a curse we know of (named): never put it on
+    // A curse we know of (named): never put it on. A ring that clings (the drowned
+    // oath ring) says on its face that it is cursed when found: the same.
+    const shun = (it) => !!it.cursed && (!it.veiled || !!g.idef(it).clings);
     for (const [kind, score] of [['weapon', wScore], ['armour', aScore]]) {
       const cur = g.equipped(kind);
       if (stuck(cur)) continue;
@@ -730,6 +742,10 @@ export class Bot {
     const charm = g.equipped('charm');
     const crank = (it) => { const r = CHARM_PRIORITY.indexOf(it.type); return r < 0 ? 40 : r; };
     if (!stuck(charm)) for (const it of inv) if (g.idef(it).kind === 'charm' && !shun(it) && (!charm || crank(it) < crank(charm))) return g.toggleEquip(it.id);
+    // A lens in the pack that ranks above the one fitted (LENS_PRIORITY) goes on.
+    const lrank = (it) => { const r = LENS_PRIORITY.indexOf(it?.type); return r < 0 ? LENS_PRIORITY.length : r; };
+    const lens = g.equipped('lens');
+    if (!this.noLens) for (const it of inv) if (g.idef(it).kind === 'lens' && it !== lens && lrank(it) < LENS_PRIORITY.length && (!lens || lrank(it) < lrank(lens))) { this.log('lens', it.type); return g.toggleEquip(it.id); }
     // Rings: one on each hand, the two best (CHARM_PRIORITY ranks them too). A
     // free hand takes any ring not already worn (two of a kind do not add up);
     // else a better ring replaces the worse one worn.

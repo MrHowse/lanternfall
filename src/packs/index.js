@@ -21,5 +21,6 @@ import inkdark from './inkdark.js';
 import dawnroad from './dawnroad.js';
 import curses from './curses.js';
 import arms from './arms.js';
+import charms from './charms.js';
 
-export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice, works, roots, lanternarts, lenses, inkdark, dawnroad, curses, arms];
+export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice, works, roots, lanternarts, lenses, inkdark, dawnroad, curses, arms, charms];

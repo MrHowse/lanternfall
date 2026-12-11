@@ -49,14 +49,17 @@ export const lanternArtMethods = {
   // A lance's reach and how long its line stays lit, with worn lanceRange and lanceTurns (a pale lens).
   lanceRange() { return Math.max(1, LANCE.range + (this.stats().lanceRange || 0)); },
   lanceTurns() { return Math.max(1, LANCE.lightTurns + (this.stats().lanceTurns || 0)); },
+  // Oil a lance costs now: LANCE.oil plus worn lanceOil (a bullseye lens), at least LENS_FLOOR.lanceOil.
+  lanceCost() { return Math.max(Math.min(LANCE.oil, LENS_FLOOR.lanceOil), LANCE.oil + (this.stats().lanceOil || 0)); },
 
   // ---------- Flash ----------
   // Turns until the wick will flare again (0: ready).
   flashReadyIn() { return Math.max(0, (this.player?.flashAt || 0) - (this.s?.turn || 0)); },
-  // How far a flash reaches: your light radius, or FLASH.minRadius if that is less.
+  // How far a flash reaches: your light radius, or FLASH.minRadius if that is
+  // less, plus worn flashRadius (a fish-eye lens).
   flashRadius() {
     const st = this.stats();
-    return Math.max(FLASH.minRadius, st.lit ? Math.floor(st.light) : 0);
+    return Math.max(FLASH.minRadius, st.lit ? Math.floor(st.light) : 0) + Math.max(0, st.flashRadius || 0);
   },
   // Every monster a flash would catch now: hostile, not hiding as an item, in
   // reach and along a clear line from you. Changes nothing.
@@ -132,20 +135,22 @@ export const lanternArtMethods = {
     const p = this.player, s = this.s, lv = this.level;
     if (s.over) return false;
     this.syncDial();
-    const why = this.artBlock('A lance', LANCE.oil);
+    const cost = this.lanceCost();
+    const why = this.artBlock('A lance', cost);
     if (why) { this.msg(why, 'dim'); return false; }
     if (tx === p.x && ty === p.y) { this.msg(ARTS_TEXT.self, 'dim'); return false; }
     const z = this.lancePath(tx, ty);
     if (!z.path.length) { this.msg(ARTS_TEXT.noRoom, 'dim'); return false; }
     return this.act(() => {
-      p.oil = Math.max(0, p.oil - LANCE.oil);
+      p.oil = Math.max(0, p.oil - cost);
       const until = s.turn + this.lanceTurns();
       const keep = (lv.lance || []).filter(([x, y, t]) => t > s.turn && !z.path.some(([a, b]) => a === x && b === y));
       lv.lance = [...keep, ...z.path.map(([x, y]) => [x, y, until])];
       this.msg(ARTS_TEXT.lance, 'info');
       this.fx.push({ t: 'lance', from: [p.x, p.y], path: z.path.map(([x, y]) => [x, y]), colour: '#fff4c8' });
       const marked = z.monsters.filter((m) => m.hp > 0 && !m.disguised && !this.mdef(m).townsfolk);
-      for (const m of marked) m.status.marked = Math.max(m.status.marked || 0, LANCE.mark + 1);
+      const mark = this.lanceMarkTurns ? this.lanceMarkTurns(LANCE.mark) : LANCE.mark; // a bullseye lens (src/charms.js)
+      for (const m of marked) m.status.marked = Math.max(m.status.marked || 0, mark + 1);
       this.lightDirty();
       // A marked thing in your line of sight is seen at once, lit or not (canSee).
       const seen = marked.filter((m) => this.canSee(m));

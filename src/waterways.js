@@ -109,7 +109,7 @@ export const waterwaysMethods = {
   swimStep() {
     const p = this.player;
     const oil = p.inv.find((it) => it.type === 'oil');
-    if (oil && this.rng.chance(WATER.spoil)) {
+    if (oil && !this.wornWith?.('swimmer') && this.rng.chance(WATER.spoil)) { // a drowned man's amulet keeps it (src/charms.js)
       this.consume(oil);
       this.msg(MSG.spoil, 'warn');
     }
@@ -394,7 +394,7 @@ export function guardWater(proto) {
   const baseStats = proto.stats;
   proto.stats = function statsInWater(...args) {
     const st = baseStats.apply(this, args);
-    if (st && this.level && this.player && this.s?.depth > 0 && this.inCanal()) st.regen *= WATER.regen;
+    if (st && this.level && this.player && this.s?.depth > 0 && this.inCanal() && !this.wornWith?.('swimmer')) st.regen *= WATER.regen; // not with a drowned man's amulet (src/charms.js)
     return st;
   };
   const baseRest = proto.restStep;
