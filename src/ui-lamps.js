@@ -8,6 +8,7 @@ import { SHAFT_MARKERS } from './ui-chronicle.js';
 import { KINDLE_HEAT, KINDLE_FEED, LAMP_OIL, LAMP_DEPTHS, STARVE_AT, RIDE_TURNS } from './data/lamps.js';
 import { DIAL, BLAZE_MIN_OIL } from './lantern.js';
 import { MAX_DEPTH } from './game.js';
+import { lampEntry } from './lamps.js';
 
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
 
@@ -31,6 +32,8 @@ const STYLE = `
 .shaft .mk .lampmk{font:800 12px var(--glyph);margin-left:3px}
 .shaft .mk .lampmk.lit{color:#ffd27a;font-size:16px;line-height:1;text-shadow:0 0 6px #ffb860,0 0 12px #ffb860aa}
 .shaft .mk .lampmk.dark{color:#4a5260}
+.shaft .mk .lampmk.ever{color:#c9a85a;font-size:15px;line-height:1}
+.shaft .mk .lampreg{font-size:11px;color:#c9b98a;margin-left:1px;vertical-align:1px}
 `;
 
 // Is (x, y) next to a tile of type t?
@@ -97,13 +100,31 @@ export function lampsHtml(g) {
   return `<div class="lamps-block${kindling ? ' kindling' : ''}">${lines.map((l) => (l.startsWith('<div') ? l : `<p>${l}</p>`)).join('')}${button ? `<div class="lk">${button}</div>` : ''}${count}</div>`;
 }
 
-// The Shaft: a small lamp on each depth that has one, lit or dark.
-export function lampMarker(g, d) {
-  if (!g || d < LAMP_DEPTHS[0] || d > LAMP_DEPTHS[1] || d >= MAX_DEPTH) return '';
+// The Shaft: a small lamp on each depth that has one. During a descent it is lit
+// or dark for this descent (dark ones only on depths reached); beside it, the
+// Relit City register says on how many nights anyone has ever relit it, when
+// first and by whom. On the title screen (no descent) every lamp shows, gold if
+// it has ever burned again and dim if never.
+const escq = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export function registerTip(e) {
+  if (!e) return 'The register: never relit since the city went dark.';
+  const times = e.relit === 1 ? 'on one night' : `on ${e.relit} nights`;
+  const names = e.byName.map(([k, n]) => (n > 1 ? `${k} (${n})` : k)).join(', ');
+  return `The register: relit ${times}. First by ${e.firstBy || 'someone'}, night ${e.firstNight ?? '?'}; last on night ${e.lastNight ?? '?'}.${names ? ` By ${names}.` : ''}`;
+}
+export function lampMarker(g, d, chron = null) {
+  if (d < LAMP_DEPTHS[0] || d > LAMP_DEPTHS[1] || d >= MAX_DEPTH) return '';
+  const e = chron ? lampEntry(chron, d) : null;
+  const reg = e ? `<span class="lampreg" title="${escq(registerTip(e))}">×${e.relit}</span>` : '';
+  if (!g) {
+    if (!chron) return '';
+    return `<span class="lampmk ${e ? 'ever' : 'dark'}" title="${escq(registerTip(e))}">Ψ</span>${reg}`;
+  }
   const lit = !!g.s?.lamps?.[d];
   // Only depths you have reached this descent: a mark on 'not yet' only reads as noise.
-  if (!lit && d > (g.s?.stats?.deepest || 0)) return '';
-  return `<span class="lampmk ${lit ? 'lit' : 'dark'}" title="${lit ? 'Its city lamp burns again' : 'Its city lamp is dark'}">Ψ</span>`;
+  if (!lit && d > (g.s?.stats?.deepest || 0)) return reg;
+  const now = lit ? 'Its city lamp burns again' : 'Its city lamp is dark';
+  return `<span class="lampmk ${lit ? 'lit' : 'dark'}" title="${escq(`${now}. ${registerTip(e)}`)}">Ψ</span>${reg}`;
 }
 
 const HELP = '<p><b>Dead city lamps</b> <span class="hg" style="color:#5a6a7a">Ψ</span> stand on every depth from 2 to 14. Press <kbd>g</kbd> beside one (or walk into it) to kindle it with oil, then stay beside it while your lantern feeds the wick: the brighter the dial, the sooner it catches, and shuttered it holds its heat. The work is loud, and things come. When it catches, its first light dazzles and sears whatever stands in its ring, so you may want to wait for them. A relit lamp <span class="hg" style="color:#ffd27a">Ψ</span> keeps a ring of light where no wanderer turns up, carries you home free if you hold its post a few turns with nothing hunting you, and every one leaves the Warden thinner. From any lamp post in Emberwell you can ride the line back down to the lamps you have lit.</p>';

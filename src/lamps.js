@@ -416,6 +416,11 @@ export const lampMethods = {
     this.lightDirty();
     (s.lamps ||= {})[depth] = true;
     this.msg(L.LAMP_TEXT.lit, 'story');
+    // The register as it stood when the night began (s.chron is that copy).
+    if (s.chron) {
+      const was = lampEntry(s.chron, depth);
+      this.msg(was ? L.REGISTER_TEXT.before(was.relit, was.firstBy || 'someone', was.firstNight ?? '?') : L.REGISTER_TEXT.never);
+    }
     if (this.lampsLit() >= 2) this.msg(L.LAMP_TEXT.bell, 'story');
     this.fx.push({ t: 'kindle', x: l.x, y: l.y, big: true });
     this.fx.push({ t: 'boon', x: l.x, y: l.y });
@@ -829,5 +834,101 @@ export function guardLamps(proto) {
   };
 }
 
+// ---------- the Relit City register (roadmap group 8) ----------
+// chron.flags.lamps = { [depth]: { relit, firstNight, firstBy, lastNight, byName: { name: n } } }
+//   relit       on how many nights this lamp has been relit (once a night at most)
+//   firstNight  the night it first burned again; firstBy who lit it then
+//   lastNight   the latest night it was relit
+//   byName      who has relit it and how often (at most L.REGISTER_NAMES names;
+//               the ones with the fewest relights drop off first, firstBy never does)
+// Display and story only: the Shaft, the Night card and a log line read it. The
+// in-run effects (town glow, the Warden's health, the line) stay per run, on s.lamps.
+// No Chronicle version step: `flags` has always been a free-form object, and a
+// Chronicle without the key simply has an empty register. Lamps relit before the
+// register was kept are only in totals.lampsLit: when the register is first
+// written, flags.lampsBefore keeps that count (see lampRegister().unrecorded).
+export const LAMP_COUNT = L.LAMP_DEPTHS[1] - L.LAMP_DEPTHS[0] + 1;
+const plainObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+const lampDepth = (d) => Number.isInteger(d) && d >= L.LAMP_DEPTHS[0] && d <= L.LAMP_DEPTHS[1];
+const count = (n) => (Number.isFinite(Number(n)) && Number(n) > 0 ? Math.floor(Number(n)) : 0);
+
+// One lamp's entry, cleaned up (junk dropped), or null if it was never relit.
+export function lampEntry(chron, depth) {
+  const reg = chron?.flags?.lamps;
+  const e = plainObj(reg) ? reg[depth] : null;
+  if (!plainObj(e) || !count(e.relit)) return null;
+  const byName = plainObj(e.byName) ? Object.entries(e.byName).filter(([k, n]) => k && count(n)).map(([k, n]) => [k, count(n)]) : [];
+  byName.sort((a, b) => b[1] - a[1]);
+  return { depth, relit: count(e.relit), firstNight: count(e.firstNight) || null, firstBy: typeof e.firstBy === 'string' && e.firstBy ? e.firstBy : null, lastNight: count(e.lastNight) || null, byName };
+}
+
+// The whole register, for the Shaft: { lamps: [entry or null, by depth], ever, total, unrecorded, allNight }.
+export function lampRegister(chron) {
+  const lamps = [];
+  let ever = 0;
+  for (let d = L.LAMP_DEPTHS[0]; d <= L.LAMP_DEPTHS[1]; d++) {
+    const e = lampEntry(chron, d);
+    lamps.push(e);
+    if (e) ever++;
+  }
+  const unrecorded = plainObj(chron?.flags?.lamps) ? count(chron.flags.lampsBefore) : count(chron?.totals?.lampsLit);
+  return { lamps, ever, total: LAMP_COUNT, unrecorded, allNight: count(chron?.flags?.lampsAll) || null };
+}
+
+// Fold one 'lampLit' event into the register (c is advanceChronicle's private copy).
+export function registerLamp(c, depth, name) {
+  if (!lampDepth(depth)) return null;
+  if (!plainObj(c.flags.lamps)) {
+    c.flags.lamps = {};
+    const before = count(c.totals.lampsLit);
+    if (before) c.flags.lampsBefore = before; else delete c.flags.lampsBefore;
+  }
+  const reg = c.flags.lamps, night = c.night;
+  const was = plainObj(reg[depth]) ? reg[depth] : null;
+  if (was && was.lastNight === night) return null; // once a night
+  const who = String(name || '').trim() || 'Someone';
+  const e = reg[depth] = was && count(was.relit) ? was : { relit: 0, firstNight: night, firstBy: who, lastNight: null, byName: {} };
+  if (!plainObj(e.byName)) e.byName = {};
+  const first = !count(e.relit);
+  e.relit = count(e.relit) + 1;
+  e.lastNight = night;
+  e.byName[who] = count(e.byName[who]) + 1;
+  const names = Object.keys(e.byName);
+  if (names.length > L.REGISTER_NAMES) {
+    // Drop the names with the fewest relights (the earliest written first), never the first lighter or tonight's.
+    const drop = names.filter((k) => k !== e.firstBy && k !== who).sort((a, b) => count(e.byName[a]) - count(e.byName[b]));
+    for (const k of drop.slice(0, names.length - L.REGISTER_NAMES)) delete e.byName[k];
+  }
+  if (!first) return null;
+  const lines = [L.REGISTER_TEXT.firstOne(depth)];
+  if (!c.flags.lampsAll && lampRegister(c).ever >= LAMP_COUNT) {
+    c.flags.lampsAll = night;
+    lines.push(L.REGISTER_TEXT.all(LAMP_COUNT));
+  }
+  return lines;
+}
+// One reducer for both: the register is written before the lifetime count goes up,
+// so flags.lampsBefore is the count from before the register.
 // The Chronicle counts every lamp you have ever relit (chron.totals.lampsLit).
-registerChronicleReducer('lampLit', (c) => { c.totals.lampsLit = (c.totals.lampsLit || 0) + 1; });
+registerChronicleReducer('lampLit', (c, e, summary) => {
+  const lines = registerLamp(c, Number(e.depth), summary?.name);
+  c.totals.lampsLit = (c.totals.lampsLit || 0) + 1;
+  return lines;
+});
+
+// Night card lines: several lamps relit for the first time on one night read as
+// one line (in place of the first of them).
+export function foldLampLines(lines = []) {
+  const depths = [];
+  const one = /^The lamp at depth (\d+) burns for the first time since the city went dark\./;
+  let at = -1;
+  const out = [];
+  for (const l of lines) {
+    const m = typeof l === 'string' && l.match(one);
+    if (!m) { out.push(l); continue; }
+    if (at < 0) { at = out.length; out.push(l); }
+    depths.push(Number(m[1]));
+  }
+  if (depths.length > 1) out[at] = L.REGISTER_TEXT.firstMany(depths);
+  return out;
+}

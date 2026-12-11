@@ -53,6 +53,23 @@ export const TOWN_LAMPLIGHTERS = 2;
 // The Wick Ledger's relight contract: gold per depth.
 export const RELIGHT_GOLD = 30;
 
+// The Relit City register (roadmap group 8): Emberwell's lamplighters write
+// down every lamp anyone has ever relit, in the Chronicle (chron.flags.lamps,
+// see src/lamps.js). Display and story only: nothing in a run reads it for power.
+// How many names each lamp's entry keeps beside the first one (the ones with the
+// fewest relights drop off first).
+export const REGISTER_NAMES = 8;
+export const REGISTER_TEXT = {
+  // The Night card, once a night: lamps relit for the first time ever.
+  firstOne: (depth) => `The lamp at depth ${depth} burns for the first time since the city went dark. The lamplighters write your name in the register.`,
+  firstMany: (depths) => `${depths.length} lamps burn for the first time since the city went dark (depths ${depths.join(', ')}). The lamplighters write your name in the register.`,
+  // The night the last of them is relit for the first time.
+  all: (n) => `Every one of the city's ${n} lamps has now burned again, at least once. The lamplighters ring the square's bell for it.`,
+  // In the log, just after a lamp catches (from the register as it stood when the night began).
+  before: (n, first, night) => `The lamplighters' register knows this lamp: relit ${n === 1 ? 'once' : `${n} times`} before, first by ${first} on night ${night}.`,
+  never: 'No one in the lamplighters\' register has lit this one before you.',
+};
+
 // The words.
 export const LAMP_TEXT = {
   needOil: `It needs ${LAMP_OIL} oil from your lantern, or a flask. You have neither to spare.`,

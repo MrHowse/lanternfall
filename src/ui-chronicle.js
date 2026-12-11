@@ -10,6 +10,7 @@ import { memoryFor, memoriesFor, aName } from './data/memories.js';
 import { GUTTER_NIGHTS } from './flame.js';
 import { MAX_DEPTH } from './game.js';
 import { foldNightLines } from './lore.js';
+import { lampRegister, foldLampLines } from './lamps.js';
 import { TOWN_NAME } from './data/shops.js';
 import { idx, inside } from './mapgen.js';
 import { landmarkMarker } from './ui-landmarks.js';
@@ -86,6 +87,8 @@ const CSS = `
 .shaft .side .dist{color:#d9cdb8;font-family:"IM Fell English SC",serif;font-size:14px}
 .shaft .mk{margin-left:auto;display:flex;gap:6px;align-items:center}
 .chron .legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--dim);font-size:13px;margin-top:10px}
+.chron .register{color:var(--dim);font-size:13px;margin:6px 0 0}
+.chron .register b{color:#ffd27a;font-weight:600}
 .chron .legend b{font-family:var(--glyph)}
 .names{width:100%;border-collapse:collapse;font-size:15px}
 .names th{text-align:left;color:var(--dim);font-weight:500;border-bottom:1px solid var(--line);padding:4px 6px}
@@ -219,7 +222,7 @@ export function installChronicleUi(UI) {
   // ---------- the Night card ----------
   P.showNightCard = function showNightCard(then) {
     const c = this.chronicle();
-    const lines = foldNightLines(this.nightChanges || []).slice(0, NIGHT_LINES);
+    const lines = foldNightLines(foldLampLines(this.nightChanges || [])).slice(0, NIGHT_LINES);
     if (!lines.length) lines.push('The chapel bell counts another night. Nobody below is listening.');
     let done = false;
     const go = () => { if (done) return; done = true; then(); };
@@ -309,8 +312,18 @@ export function installChronicleUi(UI) {
         <div class="side">${firstOf && d > 0 && d < MAX_DEPTH ? `<span class="dist">${esc(band.name)}</span>` : ''}</div>`);
     }
     return `<div class="shaft"><div class="sky">· · · the sky · · ·</div>${rows.join('')}</div>
-      <div class="legend"><span><b style="color:#fff1d6">@</b> you</span><span><b style="color:#ffb347">¤</b> a gutterlight (nights of oil left)</span><span><b>†</b> where your line went out</span><span><b style="color:#ffd27a">Ψ</b> a city lamp (lit or dark)</span><span><b style="color:#ffe2a0">◆</b> a landmark you found</span>${c.flags.freedLines ? `<span>Lines freed: ${c.flags.freedLines}</span>` : ''}</div>`;
+      <div class="legend"><span><b style="color:#fff1d6">@</b> you</span><span><b style="color:#ffb347">¤</b> a gutterlight (nights of oil left)</span><span><b>†</b> where your line went out</span><span><b style="color:#ffd27a">Ψ</b> a city lamp (lit or dark${g ? ' this descent' : ''}; ×n: relit on n nights in all)</span><span><b style="color:#ffe2a0">◆</b> a landmark you found</span>${c.flags.freedLines ? `<span>Lines freed: ${c.flags.freedLines}</span>` : ''}</div>
+      ${registerLine(c)}`;
   };
+
+  // The Relit City register, in one line under the Shaft's legend.
+  function registerLine(c) {
+    const r = lampRegister(c);
+    if (!r.ever && !r.unrecorded) return '';
+    const before = r.unrecorded ? ` ${r.unrecorded} ${r.unrecorded === 1 ? 'lamp was' : 'lamps were'} relit before the lamplighters began it.` : '';
+    const all = r.allNight ? ` Every lamp has burned again since night ${r.allNight}.` : '';
+    return `<p class="register"><b>The Relit City register:</b> ${r.ever} of ${r.total} city lamps have burned again since the city went dark.${all}${before} Hover over a lamp for who lit it.</p>`;
+  }
 
   // (2) The Wall of Names: every descent, newest first.
   P.namesHtml = function namesHtml(sort = 'night') {
