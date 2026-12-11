@@ -84,6 +84,7 @@ export const LONG_NIGHT_TEXT = {
   none: 'No page has been read yet. The first turns when the first night ends.',
   next: (words) => `The next page turns when ${words}.`,
   nextOr: ' or ',
+  nextReady: 'The next page is ready. Ama will read it when tonight’s descent is over.',
   done: 'That is every page Ama has. The rest of the book is blank.',
   chapterHead: (n, title, night) => `${roman(n)}. ${title}`,
   chapterNight: (night) => (night ? `read on night ${night}` : ''),

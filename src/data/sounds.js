@@ -274,6 +274,12 @@ export const SOUNDS = {
   rite: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 250, to: 1200, dur: 1.0, attack: 0.4, gain: 0.05,
     also: [{ type: 'chord', wave: 'sine', freqs: [262, 330, 392], gains: [1, 0.6, 0.4], step: 0.15, dur: 2.2, gain: 0.045, delay: 0.5, rev: 0.6 }] },
 
+  // The Long Night (src/longnight.js): a page turns on the Night card. Played by
+  // the UI (ui-chronicle.js showNightCard), not an fx: a dry paper rustle, then
+  // the chapel bell far off, one low stroke with its hum.
+  page: { type: 'noise', color: 'white', filter: 'bandpass', freq: 3200, to: 1600, q: 1.2, dur: 0.32, attack: 0.05, gain: 0.018, stutter: 2,
+    also: [{ type: 'pluck', freqs: [196, 392], step: 0.0, dur: 2.4, gain: 0.03, bright: 900, rev: 0.7, delay: 0.35 }] },
+
   // Walk their road (src/walkroad.js). Their mark seen: chalk scraped on stone,
   // and one low, hollow note, as if the street remembers. Gone past it: the same
   // note answered a fifth higher, rising, with a breath of flame.

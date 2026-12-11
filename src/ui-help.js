@@ -163,11 +163,12 @@ export const HELP_TABS = [
       <p>Every descent is a night, and the city keeps count. ${k(';')} opens the Chronicle.</p>
       <ul class="help-list">
         <li><b>The Chronicle</b> keeps your descents, records and the fallen.</li>
-        <li><b>The Relit City register:</b> on the Shaft, every city lamp anyone has ever relit, how many nights it burned and who lit it. Hover over a lamp. It is only a record: each descent’s lamps start dark.</li>
+        <li><b>The Long Night:</b> nights, lamps, landmarks and lore turn its pages on the Night card. Reread them in the Chronicle.</li>
+        <li><b>The Relit City register:</b> the Shaft shows every city lamp ever relit, how often and by whom (hover over one). It is only a record: each descent’s lamps start dark.</li>
         <li><b>The flame remembers.</b> Your lantern is lit from the last delver who died, and carries up to three memories of how it went. They are warnings, not gifts.</li>
         <li><b>Gutterlights.</b> Where someone died, their lantern burns on for a few nights. Step on one to take its oil or their heirloom, or to tend it for whoever comes next.</li>
         <li><b>Carried lanterns.</b> A unique that takes lanterns earns a title (see its tooltip). While one carries yours, the Wick Ledger pays to bring it home.</li>
-        <li><b>Sister Ama’s candle wall.</b> When a gutterlight burns down, Ama lights a candle for it in the Chapel of the Last Candle. At ${EPITAPH_AT} candles she will tell you about the fallen (free); at ${RITE_AT} she holds the rite of the chosen flame: for ${RITE_COST} gold, once a descent, pick a death from the line and your flame carries its memory in place of the oldest one.</li>
+        <li><b>Sister Ama’s candle wall.</b> When a gutterlight burns down, Ama lights a candle for it in the Chapel. At ${EPITAPH_AT} candles she tells of the fallen (free); at ${RITE_AT}, for ${RITE_COST} gold once a descent, your flame can carry the memory of a death you pick from the line, in place of its oldest.</li>
         <li><b>The Lore of Ruin.</b> Learn how the city works and it is written down for good: ${k('c')}, then the Lore of Ruin tab.</li>
         <li><b>Walk their road:</b> from the Line of the Flame, a recent death’s seed and streets, no memories. Get past their mark to avenge them.</li>
         <li><b>Unlocks</b> open over many descents. <b>Today’s descent</b> is the same for everyone, with no memories and no fallen lanterns.</li>

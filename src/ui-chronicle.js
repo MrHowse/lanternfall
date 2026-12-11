@@ -18,6 +18,8 @@ import { idx, inside } from './mapgen.js';
 import { landmarkMarker } from './ui-landmarks.js';
 import { walkable, roadsWalked } from './walkroad.js';
 import { WALK_TEXT, WALK_GLYPH, WALK_COLOUR } from './data/walkroad.js';
+import { longNightPage, longNightTold, nextChapter, needWords, chapterMet, longNightProgress } from './longnight.js';
+import { LONG_NIGHT_TEXT as LN } from './data/longnight.js';
 
 // Later chunks add marks to the Shaft: SHAFT_MARKERS.push((game, depth, chron) => html).
 // game is the descent in progress (or the one just ended), or null on the title screen.
@@ -127,6 +129,14 @@ const CSS = `
 .nightcard .ch{list-style:none;padding:0;margin:14px 0 6px}
 .nightcard .ch li{margin:6px 0;color:#e8dcc4;font-style:italic;opacity:0;animation:chronIn .6s ease forwards}
 .nightcard .any{color:var(--dim);font-size:14px;margin-top:16px}
+.nightcard .lnpage{margin:14px 0 0;padding:10px 4px 0;border-top:1px solid #ffb86033;opacity:0;animation:chronIn .9s ease forwards}
+.lnpage h3,.lnchap h3{margin:0 0 6px;font:400 17px "IM Fell English SC",serif;color:#ffb860;letter-spacing:.02em}
+.lnpage p{margin:0;color:#d9cdb4;font-size:14px;line-height:1.45;text-align:left}
+.longnight .lnintro{color:var(--dim);font-size:14px;margin:0 0 10px}
+.lnchap{margin:0 0 14px;padding:0 0 10px;border-bottom:1px solid var(--line)}
+.lnchap h3 small{font:13px var(--ui,inherit);color:var(--dim);margin-left:6px}
+.lnchap p{margin:0;color:#d9cdb4;line-height:1.5}
+.longnight .lnnext{color:var(--dim);font-style:italic}
 .candle .walked{color:#e8d8b0;font-size:13px;margin-top:2px}
 .candle .btn.walk{margin-top:6px;padding:2px 10px;font-size:13px}
 .flameline{border-left:3px solid #ffb347;padding:4px 10px;background:#2a221633;color:#ffe0b0}
@@ -141,7 +151,7 @@ const CSS = `
 @keyframes chronFlick{0%,100%{transform:scale(1)}40%{transform:scale(.9,1.08)}70%{transform:scale(1.05,.95)}}
 @keyframes chronShudder{0%{transform:translateX(0);filter:brightness(1)}25%{transform:translateX(-2px);filter:brightness(.6)}75%{transform:translateX(2px);filter:brightness(1.4)}}
 @keyframes chronIn{to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.candle::before,.shaft .st .here,.flameblock.shudder h4 i,.bar.oil.shudder i{animation:none}.nightcard .ch li{animation:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.candle::before,.shaft .st .here,.flameblock.shudder h4 i,.bar.oil.shudder i{animation:none}.nightcard .ch li,.nightcard .lnpage{animation:none;opacity:1}}
 `;
 
 export function installChronicleUi(UI) {
@@ -203,6 +213,7 @@ export function installChronicleUi(UI) {
     this.chron = chron;
     this.chronUnreadable = false; // the fresh Chronicle has a night in it now: the title-screen note has said its piece
     this.nightChanges = changes;
+    this.nightPage = longNightPage(chron); // the Long Night: the page this night turned, or null
     this.storeChronicle();
     return changes;
   };
@@ -231,18 +242,24 @@ export function installChronicleUi(UI) {
   P.showNightCard = function showNightCard(then) {
     const c = this.chronicle();
     const lines = foldNightLines(foldLampLines(this.nightChanges || [])).slice(0, NIGHT_LINES);
-    if (!lines.length) lines.push('The chapel bell counts another night. Nobody below is listening.');
+    // The Long Night (src/longnight.js): a page turned tonight is read under the news.
+    const page = this.nightPage || null;
+    if (!lines.length && !page) lines.push('The chapel bell counts another night. Nobody below is listening.');
+    const pageHtml = page ? `<div class="lnpage" style="animation-delay:${0.35 + lines.length * 0.35}s"><h3>${esc(LN.cardHead(page.n, page.title))}</h3><p>${esc(page.text)}</p></div>` : '';
     let done = false;
     const go = () => { if (done) return; done = true; then(); };
     this.openModal(`
       <h2>Night ${c.night + 1}.</h2>
-      <ul class="ch">${lines.map((l, i) => `<li style="animation-delay:${0.25 + i * 0.35}s">${esc(l)}</li>`).join('')}</ul>
+      ${lines.length ? `<ul class="ch">${lines.map((l, i) => `<li style="animation-delay:${0.25 + i * 0.35}s">${esc(l)}</li>`).join('')}</ul>` : ''}
+      ${pageHtml}
       <p class="any">Press any key.</p>
       <div class="btns" style="justify-content:center"><button class="btn main" id="n-go">Go on</button></div>`,
     (e) => { if (['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) return; e.preventDefault(); go(); }, false);
     $('sheet').className = 'nightcard';
     $('n-go').onclick = go;
+    if (page) this.sfx?.play?.('page'); // a page of the Long Night turns
     this.nightChanges = null;
+    this.nightPage = null;
   };
 
   // The night the player is in: the descent under way or about to start is night
@@ -256,12 +273,12 @@ export function installChronicleUi(UI) {
   P.showChronicle = function showChronicle(back, tab = this.chronTab || 'shaft') {
     const ui = this;
     back ||= () => this.closeModal();
-    const tabs = [['shaft', 'The Shaft'], ['names', 'The Wall of Names'], ['line', 'The Line of the Flame']];
+    const tabs = [['shaft', 'The Shaft'], ['names', 'The Wall of Names'], ['line', 'The Line of the Flame'], ['night', LN.name]];
     let sort = this.chronSort || 'night';
     const draw = () => {
       this.chronTab = tab;
       const c = this.chronicle(), t = c.totals;
-      const body = tab === 'shaft' ? this.shaftHtml() : tab === 'names' ? this.namesHtml(sort) : this.lineHtml();
+      const body = tab === 'shaft' ? this.shaftHtml() : tab === 'names' ? this.namesHtml(sort) : tab === 'night' ? this.longNightHtml() : this.lineHtml();
       const sheet = $('sheet');
       const y = sheet.querySelector('.scrollbox')?.scrollTop || 0;
       sheet.innerHTML = `
@@ -281,7 +298,7 @@ export function installChronicleUi(UI) {
     };
     this.openModal('<h2>The Chronicle</h2>', (e) => {
       if (e.key === 'Escape' || e.key === ';') { e.preventDefault(); back(); return; }
-      const i = ['1', '2', '3'].indexOf(e.key);
+      const i = ['1', '2', '3', '4'].indexOf(e.key);
       const cur = tabs.findIndex(([id]) => id === tab);
       if (i >= 0) { tab = tabs[i][0]; draw(); return; }
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); tab = tabs[(cur + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length][0]; draw(); }
@@ -327,6 +344,7 @@ export function installChronicleUi(UI) {
   };
 
   // The Relit City register, in one line under the Shaft's legend.
+  // (The Long Night tab's body is longNightTabHtml below, a plain function for the tests.)
   function registerLine(c) {
     const r = lampRegister(c);
     if (!r.ever && !r.unrecorded) return '';
@@ -354,6 +372,11 @@ export function installChronicleUi(UI) {
   };
 
   // (3) The Line of the Flame: the dead your flame came from, and what it remembers.
+  // (4) The Long Night: every page read so far, and what turns the next.
+  P.longNightHtml = function longNightHtml() {
+    return longNightTabHtml(this.chronicle());
+  };
+
   P.lineHtml = function lineHtml() {
     const c = this.chronicle(), reg = this.reg, g = this.game?.s ? this.game : null;
     const live = g && !g.s.over;
@@ -578,4 +601,15 @@ function drawFlame(R, g, lv, X, Y, cs) {
     const d = R.disp?.get(m.id) || m;
     R.glow(X(d.x) + cs / 2, Y(d.y) + cs / 2, cs * 3.2, 'rgba(255,170,80,', 0.16 * (reduced ? 1 : 0.9 + 0.1 * Math.sin(now / 130)));
   }
+}
+
+// The Long Night tab (pure HTML from a Chronicle, for the tests too).
+export function longNightTabHtml(c) {
+  const told = longNightTold(c);
+  const next = nextChapter(c);
+  const pages = told.map((e) => `<div class="lnchap"><h3>${esc(LN.chapterHead(e.n, e.title))}${e.night ? ` <small>${esc(LN.chapterNight(e.night))}</small>` : ''}</h3><p>${esc(e.text)}</p></div>`).join('');
+  const ready = next && chapterMet(next.chapter, longNightProgress(c)); // met already: it waits for the next night's end (one page a night)
+  const foot = `<p class="lnnext">${esc(!next ? LN.done : ready ? LN.nextReady : LN.next(needWords(next.chapter)))}</p>`;
+  return `<div class="longnight"><p class="lnintro">${esc(LN.tabIntro)}</p>
+    <div class="scrollbox">${pages || `<p class="lnnext">${esc(LN.none)}</p>`}${told.length ? foot : ''}</div></div>`;
 }
