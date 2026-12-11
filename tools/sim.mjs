@@ -179,9 +179,12 @@ const MAX_HEAL = 5, RESERVE = 80, HOME_GOLD = 300, SELL_CARRY = 3;
 // lantern makes a unique tougher (bad); a refused snuff and softer falls help;
 // the others barely change how the bot plays. It pays for the rite only when
 // the best choice is worth RITE_BOT_GAIN more than what it carries, and keeps
-// RITE_BOT_KEEP gold after it.
+// RITE_BOT_KEEP gold after it; on such a trip the Chapel comes right after the
+// Salvage Exchange, before the gold goes on oil and steel. (Measured over 100
+// campaign nights: the rite was on offer 44 times, and the best choice was worth
+// 1 or more only 9 times: most lines hold dread memories, worth 0 to the bot.)
 export const BOT_MEMORY_VALUE = { hush: 3, fall: 2, miser: 1, mire: 1, dread: 0, 'way-down': 0, 'grudge-unique': -3 };
-export const RITE_BOT_GAIN = 2, RITE_BOT_KEEP = 20;
+export const RITE_BOT_GAIN = 1, RITE_BOT_KEEP = 20;
 // Variety sweep item 3: the bot carries at most STAFF_CARRY staves, the best by
 // STAFF_PRIORITY (a full pack leaves no room for oil, or for gear to sell at home).
 export const STAFF_CARRY = 2, STAFF_PRIORITY = ['st_beacon', 'st_rime', 'st_wick', 'st_hood', 'st_tide', 'st_snuff'];
@@ -1160,6 +1163,9 @@ export class Bot {
     const g = this.g, p = g.player, lv = g.level;
     if (!this.plan || this.plan.trip !== g.s.town.trips) {
       this.plan = { trip: g.s.town.trips, todo: ['salvage', 'alchemist', 'smith', 'general', 'chapel'] };
+      // Group 8: a rite of the chosen flame worth paying for is bought first,
+      // after selling (the Salvage Exchange), before the gold goes on oil and steel.
+      if (this.wantedRite()) this.plan.todo = ['salvage', 'chapel', 'alchemist', 'smith', 'general'];
       this.notes.trips++;
     }
     const plan = this.plan;
@@ -1307,15 +1313,25 @@ export class Bot {
   // when a death in the line would leave the flame carrying memories worth
   // RITE_BOT_GAIN more (BOT_MEMORY_VALUE), with RITE_BOT_KEEP gold left after.
   // Answers the choice at once, so it is never left open. Never hears an epitaph.
+  // The death worth choosing at the rite, or null: { o, v } when the best choice
+  // is worth RITE_BOT_GAIN more than what the flame carries (BOT_MEMORY_VALUE).
+  wantedRite() {
+    const g = this.g;
+    if (this.noRite || !g.riteCost || g.riteCost() == null) return null;
+    const worth = (mems) => mems.reduce((a, m) => a + (BOT_MEMORY_VALUE[m.id] ?? 0), 0);
+    const base = worth(g.s.memories || []);
+    const best = g.riteOptions().map((o) => ({ o, v: worth(o.mems) - base })).sort((a, b) => b.v - a.v)[0];
+    return best && best.v >= RITE_BOT_GAIN ? best : null;
+  }
   pickRite(id) {
     const g = this.g, p = g.player;
     if (this.noRite || !g.riteCost) return false;
     const cost = g.riteCost();
-    if (cost == null || (p.gold || 0) < cost + RITE_BOT_KEEP) return false;
-    const worth = (mems) => mems.reduce((a, m) => a + (BOT_MEMORY_VALUE[m.id] ?? 0), 0);
-    const base = worth(g.s.memories || []);
-    const best = g.riteOptions().map((o) => ({ o, v: worth(o.mems) - base })).sort((a, b) => b.v - a.v)[0];
-    if (!best || best.v < RITE_BOT_GAIN) return false;
+    if (cost == null) return false;
+    this.notes.riteOpen = (this.notes.riteOpen || 0) + 1; // on offer, with something to choose
+    const best = this.wantedRite();
+    if (!best) return false;
+    if ((p.gold || 0) < cost + RITE_BOT_KEEP) { this.notes.ritePoor = (this.notes.ritePoor || 0) + 1; return false; }
     if (!g.service(id, 'rite')) return false;
     const c = g.s.pendingChoice, i = c?.kind === 'rite' ? c.options.findIndex((x) => x.i === best.o.i) : -1;
     if (i < 0 || !g.choose(i)) { if (g.s.pendingChoice) g.declineChoice(); return false; }
