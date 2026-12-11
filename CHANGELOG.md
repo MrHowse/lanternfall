@@ -91,6 +91,17 @@ What changed, newest first, written for players. Each entry ends with a short
   game's auto-explore steps back and forth between two tiles (a monster blocking
   the short way is in sight from one and not the other), the bot now follows its
   own way to the unexplored instead of standing there for 2,000 turns.
+- **Fixes from a review.** A death in a descent you began before this update
+  (and loaded afterwards) is no longer offered as a road to walk: its streets
+  were made the old way and could not be made again. Ama's epitaphs, the mark on
+  a walked road and the death screen say "taken by lightning" or "by the cold",
+  not "by a lightning", and the mark gives a monster its article ("taken by a
+  tunnel goblin"). The candle wall no longer announces "Five candles" when an old
+  list of names has just made eight. A Long Night page says it was read as the
+  night it closed ended, on the Night card and the tab alike. The Chronicle button
+  on the title screen names the Long Night tab. Standing contracts show their
+  state in a small box, and the rite's choices are titled by name, with the night
+  they fell underneath.
 
 ## After the variety sweep (December 2026)
 
