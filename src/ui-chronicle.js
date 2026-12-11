@@ -373,7 +373,7 @@ export function installChronicleUi(UI) {
   function takersHtml(c) {
     const all = carriedTally(c);
     if (!all.length) return '';
-    return `<p class="takers"><b>${esc(CARRIED_TEXT.lineHead)}.</b> ${all.slice(0, 6).map((e) => esc(CARRIED_TEXT.lineRow(e.name, e.title, e.taken, e.home))).join(' ')}</p>`;
+    return `<p class="takers" style="font-size:14px"><b>${esc(CARRIED_TEXT.lineHead)}.</b> ${all.slice(0, 6).map((e) => esc(CARRIED_TEXT.lineRow(e.name, e.title, e.taken, e.home))).join(' ')}</p>`;
   }
 
   // ---------- the side panel: the flame's memories ----------

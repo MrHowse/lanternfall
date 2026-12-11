@@ -111,7 +111,8 @@ test('the game-over line about a unique that took your lantern says it once, in 
 test('the Night card says a unique took the lantern once, naming whose it was', () => {
   const rec = { name: 'Hesper Vale', depth: 4, place: 'Snuff Lane', killer: 'grisk', killerName: 'Grisk Lampjaw', killerUnique: true, oil: 50, night: 1, epitaph: [] };
   const { changes } = advanceChronicle(emptyChronicle(), { name: 'Hesper Vale', deepest: 4, date: 1 }, [{ t: 'death', rec }]);
-  assert.equal(changes.filter((l) => /Grisk Lampjaw/.test(l)).length, 1, changes.join(' | '));
+  // (The lamplighters' new title for it is news of its own: src/carried.js.)
+  assert.equal(changes.filter((l) => /Grisk Lampjaw/.test(l) && !l.startsWith('The lamplighters have a new name')).length, 1, changes.join(' | '));
   assert.ok(changes.some((l) => l === "Grisk Lampjaw carries Hesper Vale's lantern now."), changes.join(' | '));
   assert.ok(!changes.some((l) => /their lantern/.test(l)));
 });
