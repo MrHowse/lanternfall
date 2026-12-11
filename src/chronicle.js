@@ -208,6 +208,11 @@ export function chronicleFromMeta(meta) {
 const REDUCERS = {};
 export function registerChronicleReducer(t, fn) { (REDUCERS[t] ||= []).push(fn); }
 export function chronicleReducers() { return REDUCERS; }
+// Night's-end hooks: fn(chron, summary) runs once a night, after every event and
+// the gutters and the line have been folded (the Long Night, src/longnight.js,
+// turns its pages here). It may return a Night card line (or a list) too.
+const NIGHT_END = [];
+export function registerNightEnd(fn) { NIGHT_END.push(fn); }
 
 // Totals the summary adds up (as the old unlock code did), and ones it keeps the best of.
 const SUM = { kills: 'kills', gold: 'gold', potions: 'potions', scrolls: 'scrolls', turns: 'turn' };
@@ -256,6 +261,7 @@ export function advanceChronicle(chron, summary = {}, events = []) {
       say('The flame is freed. A new line begins.');
     }
   }
+  for (const fn of NIGHT_END) say(fn(c, summary));
   return { chron: c, changes };
 }
 

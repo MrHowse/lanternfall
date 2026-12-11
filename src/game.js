@@ -18,6 +18,7 @@ import { lanternMethods, NOISE, AMBUSH_MULT, compass } from './lantern.js';
 import { flameMethods } from './flame.js';
 import { candleMethods } from './candles.js';
 import { carriedMethods } from './carried.js';
+import './longnight.js'; // the Long Night: turns its pages at night's end (no game methods)
 import { waterwaysMethods, guardWater } from './waterways.js';
 import { SHOPS, START_GOLD, TOWN_NAME } from './data/shops.js';
 import PACKS from './packs/index.js';
