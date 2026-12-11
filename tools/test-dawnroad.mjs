@@ -128,7 +128,8 @@ test('relit lamps are refuges: no hollow steps into a lit lamp\'s ring, and the 
   // (Not every seed's depth 5 has a free spot just outside the ring in sight:
   // the first seed that does is used, so new loot moving the dice does not break this.)
   let g, lv, l, p, inRing, m, edge;
-  for (const seed of ['road-refuge', 'road-refuge-2', 'road-refuge-3', 'road-refuge-4', 'road-refuge-5', 'road-refuge-6']) {
+  // (Twenty seeds: the balance pass of the variety sweep, item 7, moved the loot dice again and none of the first six had one.)
+  for (const seed of ['road-refuge', ...Array.from({ length: 19 }, (_, i) => `road-refuge-${i + 2}`)]) {
     g = takeRoad(lifted(5, seed, { clear: true, hp: 999 }));
     lv = g.level; l = lv.lamp;
     if (!l) continue;
@@ -148,13 +149,16 @@ test('relit lamps are refuges: no hollow steps into a lit lamp\'s ring, and the 
     // first pick to a corner it could step out of sight from).
     const seenRound = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const a = x + dx, b = y + dy; if (g.isFree(a, b, m) && !g.lampSheltered(a, b) && !g.vis[idx(lv, a, b)]) return false; } return true; };
     for (let r = L.LAMP_RADIUS + 1; r < L.LAMP_RADIUS + 5 && !edge; r++) for (let y = l.y - r; y <= l.y + r && !edge; y++) for (let x = l.x - r; x <= l.x + r && !edge; x++) if (g.isFree(x, y, m) && !g.lampSheltered(x, y) && g.vis[idx(lv, x, y)] && seenRound(x, y)) edge = { x, y };
-    if (edge) break;
+    if (!edge) continue;
+    // ...and where the hollow is still in sight after 15 turns pacing the edge.
+    m.x = edge.x; m.y = edge.y;
+    for (let k = 0; k < 15; k++) { g.wait(); p.hp = p.maxHp; }
+    if (g.dangers().includes(m)) break;
+    edge = null;
   }
   assert.ok(l, 'depth 5 has a lamp');
   assert.ok(inRing);
   assert.ok(edge, 'a spot just outside the ring, in sight');
-  m.x = edge.x; m.y = edge.y;
-  for (let k = 0; k < 15; k++) { g.wait(); p.hp = p.maxHp; }
   assert.ok(!g.lampSheltered(m.x, m.y), 'the hollow never came into the ring');
   assert.equal(g.hollowBarred(m, inRing.x, inRing.y), true);
   assert.equal(g.hollowBarred({ type: 'rat', hp: 1 }, inRing.x, inRing.y), false, 'other things may');
