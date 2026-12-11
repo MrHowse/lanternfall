@@ -3,6 +3,21 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Long game I: every night leaves a mark (December 2026)
+
+- **The Relit City register.** Emberwell's lamplighters now write down every
+  city lamp anyone has ever relit. The Chronicle's Shaft (`;`) shows all thirteen
+  lamps: gold if one has ever burned again, with how many nights it has burned,
+  and who lit it first and since when you hover over it. The Night card tells you
+  when a lamp burns for the first time since the city went dark, and when the
+  last of the thirteen does. When a lamp catches, the log says whether anyone has
+  lit it before. It is a record only: each descent's lamps still start dark, and
+  the Warden, the town's glow and the line count this descent's lamps alone.
+  Lamps relit before this update are counted as relit "before the register".
+  *For modders:* `chron.flags.lamps` (by depth: `relit`, `firstNight`, `firstBy`,
+  `lastNight`, `byName`), read through `lampRegister(chron)` and
+  `lampEntry(chron, depth)` in `src/lamps.js`; `lampMarker(game, depth, chron)`.
+
 ## After the variety sweep (December 2026)
 
 - **Tidying up.** Fewer curses: about one found piece in twenty is cursed now

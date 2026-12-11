@@ -1663,6 +1663,10 @@ Other things to know:
   `totals.lampsLit` (city lamps ever relit), `totals.landmarks` (landmarks found),
   and `flags.landmarks` (`{ landmarkId: night first seen }`). An unlock can use any
   of them as its `stat`.
+- `flags.lamps` is the Relit City register: every city lamp anyone has ever
+  relit, by depth (see "The Relit City register" under "City lamps and the lamp
+  line"). Read it through `lampRegister(chron)` and `lampEntry(chron, depth)`
+  from `src/lamps.js`, which skip junk.
 - The event `'chron'` fires whenever `chronEvent` is called.
 - Daily descents (seeds starting `daily-`) still count towards totals and
   records, but give no flame memories.
@@ -1698,6 +1702,11 @@ fills the key in (and keeps everything else as it was), add the key to
 `emptyChronicle()`, and test it against the v1 fixture. A mod does not need a
 version of its own: anything under `chron.mods.yourMod` is kept as it is, so check
 for what is missing when you read it (`chron.mods.goblinTally?.kills ?? 0`).
+
+One exception, on purpose: `flags` has always been a free-form object, so a new
+entry inside it whose absence means "nothing yet" needs no step. The Relit City
+register (`flags.lamps`) is one: a Chronicle without it has an empty register,
+and its readers check every field. It did not raise `CHRONICLE_VERSION`.
 
 ### Where lasting data lives, and what an export carries
 
@@ -2344,6 +2353,42 @@ export default {
 
 The relight contract on the Wick Ledger (`kind: 'relight'`, "Relight the lamp
 on depth N", 30 gold a depth) is done the moment that depth's lamp catches.
+
+### The Relit City register
+
+Emberwell's lamplighters write down every city lamp anyone has ever relit. It
+lives in the Chronicle, in `chron.flags.lamps`, keyed by depth (2 to 14):
+
+```js
+flags.lamps = {
+  7: { relit: 3,            // on how many nights it was relit (once a night at most)
+       firstNight: 4, firstBy: 'Ada Fenn',   // the night it first burned again, and who lit it
+       lastNight: 19,        // the latest night it was relit
+       byName: { 'Ada Fenn': 2, 'Bram Coyle': 1 } },  // who, and how often
+}
+flags.lampsBefore = 12      // totals.lampsLit when the register was first written:
+                            // lamps relit before it was kept (depths unknown)
+flags.lampsAll = 31         // the night the last of the 13 burned for the first time
+```
+
+The `'lampLit'` reducer in `src/lamps.js` writes it (`registerLamp(chron, depth,
+name)`, the name from the run's summary; a run with no name is 'Someone'). It
+keeps at most `REGISTER_NAMES` (8) names a lamp: past that the names with the
+fewest relights drop off, never the first lighter or tonight's. Read it with
+`lampRegister(chron)` (`{ lamps: [entry or null for depths 2..14], ever, total,
+unrecorded, allNight }`) and `lampEntry(chron, depth)` (a clean entry with `byName`
+as `[[name, n], ...]`, most first, or null). The words are `REGISTER_TEXT` in
+`src/data/lamps.js`.
+
+It is a record and nothing more: every in-run effect (the town glow, the
+Warden's health, the line, the relight contract) reads this descent's `s.lamps`,
+so every descent's lamps start dark. Where it shows: the Shaft marks every lamp
+(gold if it has ever burned again, with `×n` for its nights, and who lit it in
+the tooltip; `lampMarker(game, depth, chron)` in `src/ui-lamps.js`) and adds one
+register line under the legend; the Night card tells of a lamp relit for the
+first time (several on one night fold into one line, `foldLampLines`) and of the
+night all thirteen have burned; and when a lamp catches, the log says whether the
+register knew it (from `game.s.chron`, the register as the night began).
 
 ## The Warden remembers
 
