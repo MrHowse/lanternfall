@@ -274,6 +274,15 @@ export const SOUNDS = {
   rite: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 250, to: 1200, dur: 1.0, attack: 0.4, gain: 0.05,
     also: [{ type: 'chord', wave: 'sine', freqs: [262, 330, 392], gains: [1, 0.6, 0.4], step: 0.15, dur: 2.2, gain: 0.045, delay: 0.5, rev: 0.6 }] },
 
+  // Walk their road (src/walkroad.js). Their mark seen: chalk scraped on stone,
+  // and one low, hollow note, as if the street remembers. Gone past it: the same
+  // note answered a fifth higher, rising, with a breath of flame.
+  walkmark: { type: 'noise', color: 'white', filter: 'bandpass', freq: 1800, to: 1200, q: 3, dur: 0.22, gain: 0.02, stutter: 2,
+    also: [{ type: 'tone', wave: 'triangle', freq: 196, to: 185, dur: 1.6, gain: 0.04, attack: 0.1, delay: 0.2, rev: 0.6 }] },
+  walkpassed: { type: 'tone', wave: 'triangle', freq: 196, to: 196, dur: 0.7, gain: 0.035, attack: 0.05, rev: 0.5,
+    also: [{ type: 'tone', wave: 'sine', freq: 294, to: 300, dur: 1.4, gain: 0.04, attack: 0.15, delay: 0.35, rev: 0.6 },
+      { type: 'noise', color: 'brown', filter: 'lowpass', freq: 300, to: 900, dur: 0.8, attack: 0.3, gain: 0.03, delay: 0.3 }] },
+
   // Legends (src/legends.js). These used to be hard-coded tones in src/ui.js.
   // A unique arrives: two falling growls, one under the other.
   unique: { type: 'tone', wave: 'sawtooth', freq: 196, to: 98, dur: 0.7, gain: 0.05, lp: 3000, rev: 0.2,
@@ -375,6 +384,8 @@ export const FX_SOUNDS = {
   roadStart: 'roadStart', hollow: 'hollow', refuge: 'refuge', refuse: 'refuse', dawnHome: 'dawnHome',
   // Sister Ama's candle wall (src/candles.js): an epitaph told, the rite of the chosen flame.
   epitaph: 'epitaph', rite: 'rite',
+  // Walk their road (src/walkroad.js): their mark seen, and gone past it.
+  walkmark: 'walkmark', walkpassed: 'walkpassed',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes

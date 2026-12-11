@@ -2297,6 +2297,9 @@ Object.assign(Game.prototype, charmMethods);
 // Brews, scrolls and wands (the variety sweep, item 6): their effects (src/brews.js).
 import { brewMethods } from './brews.js';
 Object.assign(Game.prototype, brewMethods);
+// Walk their road (roadmap group 8): a descent on a fallen delver's seed, with a mark where they fell.
+import { walkMethods, installWalk } from './walkroad.js';
+Object.assign(Game.prototype, walkMethods); installWalk(Game.prototype);
 // The Dawn Road home (roadmap group 7): the stone carried back up to Emberwell.
 // Installed last: it wraps enterLevel, die and the lantern after everything else.
 import { dawnRoadMethods, installDawnRoad } from './dawnroad.js';

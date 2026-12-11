@@ -18,6 +18,8 @@ import { randomFloor, distanceMap, idx, inSpecial } from './mapgen.js';
 import { dist } from './fov.js';
 import { emptyChronicle, normaliseChronicle, registerChronicleReducer, burnOut, LINE_MAX, GUTTERS_MAX } from './chronicle.js';
 import { MEMORIES, memoriesFor, memoryFor, aName, theName, FALL_WINDOW } from './data/memories.js';
+import { walkFrom } from './walkroad.js';
+import { WALK_LEVELS } from './data/walkroad.js';
 
 export const GUTTER_NIGHTS = 4; // how many nights a fallen lantern burns
 export const GUTTER_MIN_OIL = 150; // the least oil a gutterlight holds
@@ -44,7 +46,10 @@ export const flameMethods = {
     s.chronOut = [];
     s.daily = !!(opts.daily ?? /^daily-/.test(String(s.seed)));
     s.flame = { done: {}, shudder: -999, guard: {}, lean: {}, trail: null, seenGrudge: {}, on: null };
-    if (opts.memories === false || s.daily) s.flame.off = true; // no memories this descent (and no rite of the chosen flame, src/candles.js)
+    // Walking a fallen delver's road (src/walkroad.js): their seed, a mark where they fell.
+    s.walk = opts.walk ? walkFrom(opts.walk) : null;
+    if (s.walk && s.walk.seed !== String(s.seed)) s.walk = null; // only on their own seed
+    if (opts.memories === false || s.daily || s.walk) s.flame.off = true; // no memories this descent (and no rite of the chosen flame, src/candles.js)
     s.memories = s.flame.off ? [] : memoriesFor(s.chron.line, MEMORIES);
   },
 
@@ -102,6 +107,8 @@ export const flameMethods = {
       heirloom: this.heirloomOf(),
       night: (s.chron?.night || 0) + 1,
       epitaph: log.slice(-2).map((l) => l.text),
+      // For walking their road (src/walkroad.js): the seed, where they fell, and how the levels were made.
+      seed: String(s.seed), x: p.x, y: p.y, levels: WALK_LEVELS,
     };
   },
 
@@ -120,7 +127,7 @@ export const flameMethods = {
   placeGutters() {
     const s = this.s, lv = this.level;
     if (!lv || !s.depth || lv.gutters) return;
-    if (s.daily) { lv.gutters = []; return; } // the daily descent is the same for everyone
+    if (s.daily || s.walk) { lv.gutters = []; return; } // the daily descent is the same for everyone; a walked road is as close to their night as can be
     const here = (s.chron?.gutters || []).filter((g) => g.depth === s.depth && !g.holder);
     lv.gutters = [];
     for (const g of here) {

@@ -623,7 +623,8 @@ export const lampMethods = {
     m.memory = {}; m.remembers = []; m.shrugged = {};
     if (n === 1) this.lampSay('Somewhere above you, one of the city\'s lamps is burning. The Warden is a little thinner for it.', 'story');
     else if (n > 1) this.lampSay(`Somewhere above you, ${n} of the city's lamps are burning. The Warden is thinner for every one.`, 'story');
-    const mem = (this.s.chron?.wardenMemory || []).slice(-WARDEN_MEMORY_MAX);
+    // On a walked road (src/walkroad.js) the Warden remembers nobody: the night is theirs.
+    const mem = this.s.walk ? [] : (this.s.chron?.wardenMemory || []).slice(-WARDEN_MEMORY_MAX);
     mem.forEach((id, k) => {
       const a = WARDEN_ADAPT[id];
       const name = this.reg.calling?.[id]?.name?.toLowerCase() || String(id);
