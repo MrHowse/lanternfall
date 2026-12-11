@@ -487,6 +487,24 @@ is clumsy in melee) and shoot with `v` (`game.fireAt(x, y)`). Ammunition is its 
 
 Give an ammo item `use(g, it) { return g.setQuiver(it); }` so using it readies it.
 
+**The bot** (`tools/sim.mjs`, since the variety sweep's tidy, item 2) keeps the
+best launcher it carries whose shot is worth `SHOT_MIN` (3.5) or more
+(`Bot.shotScore`: the plain ammunition's average dice plus `shotBonus` and a
+known plus, times `0.8 + acc/100`, slowed by `reload`; a sling is 2.0 and is
+not kept, the hunting bow 3.8, the spire longbow 5.2), with the ammunition it
+shoots; other ammunition is dropped. An untried launcher is tried once out of a
+fight. In a fight with nothing beside it, it draws the launcher (a turn) for a
+thing `SHOOT_FROM` (4) or more tiles off with danger `DRAW_DANGER` (40) or more,
+shoots while nothing is beside it (glass-tipped arrows at a dangerous thing not
+yet dazed, tallow ones at a tough thing not burning, else plain ones), and takes
+its hand weapon back (a turn) once something is beside it. At the Banked Forge
+it buys a better launcher with `LAUNCHER_SPARE` (100) gold over `RESERVE` left,
+and ammunition for the kept one up to `AMMO_BUY` (20). `--no-ranged` plays the
+old bot (no launcher, every arrow dropped) for an A/B. A mod launcher or ammo
+kind needs no bot code: the bot reads `launcher`, `range`, `shotBonus`,
+`reload`, `acc`, `dazzle` and `fire` from the data (a new ammunition word needs
+an entry in the bot's `AMMO_BASE` for its worth, or counts as 1d4).
+
 ## Bounties
 
 **The Wick Ledger** is a shop with `board: true` (`src/data/shops.js`): the UI shows contracts
@@ -1345,6 +1363,24 @@ once, on a trip home where it would still have `RESERVE` + `LENS_BOT_SPARE`
 goes to the Apothecary right after selling, and only on such a trip, so a trip
 that buys nothing walks the same way as before lenses. `--no-lens` stops the
 purchase for an A/B.
+
+Since the variety sweep's tidy (item 2) the bot buys the lens that suits its
+calling instead (`LENS_BY_CALLING`: Wanderer and Alchemist the verdant lens,
+Night walker the smoked lens, Lamplighter the bullseye, Sellsword the cinder
+lens, Veteran the fish-eye, Sapper the burning-glass), or the lighthouse lens
+(`BOW_LENS`) while it keeps an arrow launcher reaching 9 or more
+(`BOW_LENS_RANGE`). `Bot.wantedLens()` says which; buying a new one sells the
+old back first (a turn closes the shop, and fitting takes a turn). It uses what
+the lens changes: through a fish-eye lens its shy-pack Flash counts the extra
+reach; through a cinder or smoked lens it also flashes at `LENS_PACK` (2) or
+more things of any kind within `LENS_NEAR` (2) tiles (`Bot.flashPack`); through a
+bullseye lens or the burning-glass it Lances the most dangerous thing 2 or more
+tiles off that is not marked (or burning) yet, with more than `LANCE_BOT_OIL`
+(300) oil (`Bot.lanceAt`). It never buys the amber or pale lens. `--old-lens`
+plays the old way (only the verdant lens, no Lance, Flash only at shy or shadow
+packs); `--bot-lens <id>` makes every bot want lens `<id>` (not an A/B flag).
+A mod lens is never bought by the bot unless you name it with `--bot-lens` or
+add it to `LENS_BY_CALLING`.
 
 ## Trade-offs and curses
 

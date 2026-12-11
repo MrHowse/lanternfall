@@ -16,6 +16,17 @@ What changed, newest first, written for players. Each entry ends with a short
   `game.itemName(it, withQty, known, tag)`; `CURSE.cursed` is 0.05. The content
   census (`node tools/sim.mjs N --census`) now lists everything bought, with a
   total that matches the bot's `bought=` note.
+- **The test bot shoots and grinds its glass.** Nothing changes in the game
+  itself: the bot that measures the win rate now buys the lens that suits its
+  calling (or the lighthouse lens with a long bow), lances through the bullseye
+  lens and the burning-glass, flashes crowds through the cinder and smoked
+  lenses, and keeps a bow or a hand latch with its arrows or bolts: it draws at a
+  far threat, shoots (glass-tipped arrows at dangerous things) and takes its
+  sword back when something closes in. So the new lenses and launchers are now
+  part of the balance it measures.
+  *For modders:* sim flags `--old-lens`, `--no-ranged` (A/B) and
+  `--bot-lens <id>`; the census adds a lenses-worn table (each lens's own effect)
+  and shots per launcher.
 
 ## Variety sweep (December 2026)
 

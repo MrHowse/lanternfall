@@ -393,8 +393,11 @@ canal (both bots count them).
 Three flags take a group 6 feature away, so the A/B line says what it is
 worth to the bot: `--no-flash` (the bot never flashes; by default it flashes
 a close pack of shy or shadow things when it has over 400 oil), `--no-lens`
-(it never buys the verdant lens) and `--no-ink` (no night wells, so no
-Inkdark). Keep `--no-ink` within a point of the default: the Inkdark is meant
+(it never buys a lens) and `--no-ink` (no night wells, so no
+Inkdark). Two more take the bot's newer habits away: `--old-lens` (only the
+verdant lens, no Lance, Flash only at shy or shadow packs) and `--no-ranged`
+(it never keeps a launcher and drops every arrow); `--bot-lens <id>` makes
+every bot want that lens. Keep `--no-ink` within a point of the default: the Inkdark is meant
 to cost about what the slower wanderers give back.
 
 `--dawn` (group 7): the bot takes THE DAWN ROAD whenever it lifts the
