@@ -134,6 +134,10 @@ const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'a_might', '
 // Shopping: how many potions of healing to carry, gold kept back for them when
 // buying gear, how much gold makes a trip home worth it, gear carried to sell.
 const MAX_HEAL = 5, RESERVE = 80, HOME_GOLD = 300, SELL_CARRY = 3;
+// Variety sweep item 3: the bot carries at most STAFF_CARRY staves, the best by
+// STAFF_PRIORITY (a full pack leaves no room for oil, or for gear to sell at home).
+export const STAFF_CARRY = 2, STAFF_PRIORITY = ['st_beacon', 'st_rime', 'st_wick', 'st_hood', 'st_tide', 'st_snuff'];
+const staffRank = (it) => { const r = STAFF_PRIORITY.indexOf(it.type); return r < 0 ? STAFF_PRIORITY.length : r; };
 // SIM_NOSHOP=1: the bot ignores the town (walks straight back down, never recalls) - for comparison.
 const NOSHOP = process.env.SIM_NOSHOP === '1';
 const CHARM_PRIORITY = ['r_wreath', 'r_ember', 'r_wick', 'ring_might', 'ring_regen', 'brooch_hare', 'ring_ward', 'locket_cinder', 'r_lens', 'ring_shadow', 'lucky_coin', 'ring_light'];
@@ -752,6 +756,11 @@ export class Bot {
       if (d.kind === 'ammo') return g.drop(it.id);
       // The bot has no use for digging, and an empty wand is dead weight without recharging.
       if (d.kind === 'wand' && g.isKnown(it) && (d.id === 'w_dig' || (it.charges <= 0 && !this.knownInv('s_recharge')))) return g.drop(it.id);
+      // A second staff of a kind is dead weight that fills the pack (no room for
+      // oil, or for gear to sell): keep the fuller one (variety sweep item 3).
+      if (d.kind === 'staff' && inv.some((x) => x !== it && x.type === it.type && (x.charges || 0) >= (it.charges || 0))) return g.drop(it.id);
+      // And past STAFF_CARRY staves the worst by STAFF_PRIORITY goes.
+      if (d.kind === 'staff' && inv.filter((x) => g.idef(x).kind === 'staff' && staffRank(x) < staffRank(it)).length >= STAFF_CARRY) return g.drop(it.id);
     }
 
     // Use permanently-good consumables.
