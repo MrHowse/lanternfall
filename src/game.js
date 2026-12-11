@@ -31,6 +31,7 @@ import { ENDINGS, STONE_TEXT } from './data/endings.js';
 import { AFFIXES, CURSE_TEXT } from './data/affixes.js';
 import { curseMethods } from './curses.js';
 import { staffMethods } from './staves.js';
+import { armsMethods } from './arms.js';
 const FIRE_SURF = SURFACES.fire.code, SMOKE_SURF = SURFACES.smoke.code; // lv.surf codes (src/surfaces.js)
 
 export const MAX_DEPTH = 15;
@@ -939,7 +940,7 @@ export class Game {
     let crit = sleeping || rng.chance(a.crit);
     dmg = this.ask('meleeDamage', dmg, att, def, crit);
     const ambush = !sleeping && this.ambushes(att, def); // striking from the dark (src/lantern.js)
-    if (crit || ambush) dmg *= Math.max(crit ? 2 : 1, ambush ? AMBUSH_MULT : 1);
+    if (crit || ambush) dmg *= Math.max(crit ? 2 : 1, ambush ? AMBUSH_MULT + Math.max(0, this.wornSum('ambush')) : 1); // a gloamsteel dirk adds to it (src/arms.js)
     const blocked = rng.int(0, d.ac);
     dmg = Math.max(0, dmg - blocked);
     if (att === this.player) {
@@ -973,8 +974,9 @@ export class Game {
     if (target.hp <= 0) return;
     const isP = target === this.player;
     if (isP) n = this.ask('playerDamage', n, target, kind, source);
-    // Ancestry resistances: { fire: 0.5 } takes half from fire.
-    const resist = isP && this.trait('resist')?.[kind];
+    // Resistances: { fire: 0.5 } takes half from fire. The ancestry's and worn
+    // armour's (a kiln apron, src/arms.js) combine.
+    const resist = isP && this.resistOf(kind);
     if (resist) n = Math.max(1, Math.round(n * (1 - resist)));
     target.hp -= n;
     this.fx.push({ t: 'dmg', x: target.x, y: target.y, n, crit, kind, player: isP });
@@ -2188,6 +2190,8 @@ Object.assign(Game.prototype, townMethods);
 Object.assign(Game.prototype, curseMethods);
 // Staves (the variety sweep, item 3): wands that never run out.
 Object.assign(Game.prototype, staffMethods);
+// Arms with a gift (the variety sweep, item 4): burn, chill, dazzle, thorns, resist (src/arms.js).
+Object.assign(Game.prototype, armsMethods);
 // Monster abilities (src/bestiary.js), shooting (src/archery.js) and the bounty board (src/bounties.js).
 Object.assign(Game.prototype, bestiaryMethods, archeryMethods, bountyMethods);
 // Districts: which quarter of the city each depth is, street names, arrival cards (src/districts.js).

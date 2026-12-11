@@ -10,6 +10,7 @@
 import { T, walkable } from './tiles.js';
 import { tileAt } from './mapgen.js';
 import { line, dist } from './fov.js';
+import { ARMS_TEXT } from './data/arms.js';
 
 // What each kind of ammunition is called, in the plural.
 export const AMMO_NAMES = { stone: 'sling stones', arrow: 'arrows', bolt: 'crossbow bolts' };
@@ -95,6 +96,7 @@ export const archeryMethods = {
           this.msg(dmg ? `Your ${ad.name} ${crit ? 'strikes deep into' : 'hits'} ${this.name(target)}.` : `Your ${ad.name} glances off ${this.name(target)}.`, dmg ? 'hit' : 'dim');
           if (dmg > 0) this.damage(target, dmg, fire ? 'fire' : 'shot', p, crit);
           if (fire && target.hp > 0) this.addStatus(target, 'burning', 3);
+          if (ad.dazzle && target.hp > 0) this.dazzleBy?.(target, ARMS_TEXT.shotDazzle); // lampglass arrows (src/arms.js)
           broke = true;
         } else {
           this.msg(`Your ${ad.name} misses ${this.name(target)}.`, 'dim');

@@ -47,6 +47,33 @@ export const ITEMS = [
   { id: 'needle', kind: 'weapon', value: 150, name: 'needle blade', glyph: ')', colour: '#e8f4ff', dmg: '1d5', acc: 22, depth: [3, 12], freq: 2, desc: 'A thin, whippy duelling blade. It rarely misses, and rarely does much when it lands.' },
   { id: 'cleaver', kind: 'weapon', value: 200, name: 'sump cleaver', glyph: ')', colour: '#b8a890', dmg: '1d12', acc: -8, depth: [5, 13], freq: 2, desc: 'A butcher’s blade from the drowned market, heavy as a shovel. Wild, but it can split a shell.' },
 
+  // ---- the variety sweep, item 4: arms with a gift (src/arms.js, src/data/arms.js) ----
+  //   burn     chance a blow that lands sets the foe alight     chill   chance it bites with cold (slows)
+  //   dazzle   chance it dazzles the foe (the Flash's rules)     dawnBane  extra light damage (dice) to shy and shadow things
+  //   oilDrink oil back into your lantern when a blow kills      ambush  added to the from-the-dark multiplier
+  //   thorns   (armour) up to this much back to what hits you    resist  (armour) { kind: share } less damage of that kind
+  // Any worn field (light, notice, dodge, oilSave...) works on a weapon or armour too: a trade-off.
+  { id: 'brand', kind: 'weapon', value: 70, name: 'tallow brand', glyph: ')', colour: '#ffb060', dmg: '1d6', acc: 4, burn: 0.25, notice: 1, depth: [1, 8], freq: 3,
+    desc: 'A club with its head wrapped in tallow rag and lit. A quarter of the blows that land set the foe alight. The flame shows you too: things notice you from 1 tile further while your lantern is lit.' },
+  { id: 'wickknife', kind: 'weapon', value: 65, name: 'wick-knife', glyph: ')', colour: '#ffd27a', dmg: '1d4', acc: 14, oilDrink: 12, depth: [1, 9], freq: 3,
+    desc: 'A lamplighter’s trimming knife, hollow along the spine. Quick and accurate, and a blow that kills runs 12 oil back into your lantern.' },
+  { id: 'pole', kind: 'weapon', value: 70, name: 'ferryman’s pole', glyph: '/', colour: '#a89070', dmg: '1d6', acc: 6, dodge: 6, art: { kind: 'shove', chance: 0.25 }, depth: [1, 9], freq: 3,
+    desc: 'A long ash pole from the Bellwater ferries. It keeps things at arm’s length: +6 dodge while you hold it, and a blow that lands sometimes pushes the foe back.' },
+  { id: 'gaff', kind: 'weapon', value: 140, name: 'canal gaff', glyph: '/', colour: '#9ab0b8', dmg: '1d8', acc: 2, art: { kind: 'hook' }, depth: [4, 13], freq: 2,
+    desc: 'A boatman’s iron hook on a stout pole, heavier than a lamphook. It reaches two tiles (v) and drags what it catches closer.' },
+  { id: 'thurible', kind: 'weapon', value: 150, name: 'thurible flail', glyph: ')', colour: '#e8d8a0', dmg: '2d4', acc: -4, dazzle: 0.25, depth: [3, 12], freq: 2,
+    desc: 'A brass censer on a chain, its coals still glowing. A quarter of the blows that land dazzle the foe, as a Flash would.' },
+  { id: 'gloamsteel', kind: 'weapon', value: 160, name: 'gloamsteel dirk', glyph: ')', colour: '#8a7fd8', dmg: '1d6', acc: 10, ambush: 1, light: -1, depth: [3, 13], freq: 2,
+    desc: 'A blade blackened in lampsoot. Striking from the dark it deals three times the damage, not twice. It drinks a little of your light: your lantern shines 1 tile shorter.' },
+  { id: 'icepick', kind: 'weapon', value: 170, name: 'rime pick', glyph: ')', colour: '#bfe6ff', dmg: '1d7', acc: 4, chill: 0.25, depth: [4, 13], freq: 2,
+    desc: 'An ice-cutter’s pick from the cold cisterns, always beaded with frost. A quarter of the blows that land bite with cold: a little more damage, and the foe is slowed.' },
+  { id: 'dawnedge', kind: 'weapon', value: 280, name: 'dawnlight sabre', glyph: ')', colour: '#fff1a8', dmg: '1d8', acc: 8, dawnBane: '2d6', depth: [6, 15], freq: 1,
+    desc: 'A sabre with a core of lampglass that holds the light. Every blow that lands on a shy or shadow thing sears it for 2d6 more.' },
+  { id: 'kilnblade', kind: 'weapon', value: 260, name: 'kiln-blade', glyph: ')', colour: '#ff7a3a', dmg: '2d5', acc: 0, burn: 0.35, oilSave: -0.2, depth: [6, 15], freq: 2,
+    desc: 'A broad blade from the Wickworks, kept hot by a channel of lamp oil. A third of the blows that land set the foe alight. It feeds from your lantern: a fifth more oil burnt.' },
+  { id: 'bellmaul', kind: 'weapon', value: 300, name: 'tolling maul', glyph: ')', colour: '#c8a860', dmg: '2d8', acc: -15, art: { kind: 'shove', chance: 0.5 }, notice: 2, depth: [9, 15], freq: 1,
+    desc: 'A bell-founder’s maul. It hits like a falling bell and half the blows that land knock the foe back, but every swing rings: things notice you from 2 tiles further while your lantern is lit.' },
+
   // ---- launchers: wield one and shoot (v) its ammunition. Clumsy in melee. ----
   //   launcher   the ammunition it shoots ('stone', 'arrow', 'bolt')
   //   range      how far it shoots;  shotBonus  added to every shot's damage
@@ -60,6 +87,10 @@ export const ITEMS = [
     desc: 'A heavy crossbow with a ratchet latch. Shoots bolts (v) that hit very hard, but each shot takes half a turn longer to wind.' },
   { id: 'wickbow', kind: 'weapon', value: 340, name: 'wickbow', glyph: '}', colour: '#ffb347', dmg: '1d3', acc: 5, launcher: 'arrow', range: 9, shotBonus: 2, oilShot: 6, depth: [7, 15], freq: 1,
     desc: 'A lamplighter’s bow with a burning wick in the grip. Every arrow it shoots (v) is lit on the way past, setting what it hits alight, and burns 6 oil from your lantern.' },
+  { id: 'latchling', kind: 'weapon', value: 170, name: 'hand latch', glyph: '}', colour: '#b8c0c8', dmg: '1d3', acc: 8, launcher: 'bolt', range: 6, shotBonus: 1, depth: [3, 12], freq: 1,
+    desc: 'A crossbow small enough for one hand, wound by a thumb-latch. Shoots crossbow bolts (v) without the big crossbow’s slow winding, though not as far or as hard.' },
+  { id: 'spirebow', kind: 'weapon', value: 320, name: 'spire longbow', glyph: '}', colour: '#d8b880', dmg: '1d2', acc: 0, launcher: 'arrow', range: 12, shotBonus: 3, dodge: -5, depth: [8, 15], freq: 1,
+    desc: 'A bow as tall as the bell-ringers who used it. Shoots arrows (v) very far and very hard, but you stand braced to draw it: -5 dodge while you hold it.' },
 
   // ---- armour: ac, dodge penalty ----
   { id: 'leather', kind: 'armour', value: 40, name: 'leather armour', glyph: '[', colour: '#a8784a', ac: 2, dodge: 0, depth: [1, 6], freq: 5, desc: 'Light and quiet.' },
@@ -70,6 +101,23 @@ export const ITEMS = [
 
   { id: 'oilskin', kind: 'armour', value: 75, name: 'oilskin coat', glyph: '[', colour: '#8a9a6a', ac: 2, dodge: 3, depth: [1, 8], freq: 2, desc: 'A waxed coat that sheds water and the worst of a blade. Light enough to dodge in.' },
   { id: 'brigandine', kind: 'armour', value: 300, name: 'riveted brigandine', glyph: '[', colour: '#a8786a', ac: 5, dodge: -4, depth: [6, 14], freq: 2, desc: 'Steel plates riveted inside canvas. Nearly as tough as scale, and far easier to move in.' },
+  // The variety sweep, item 4: armour with a gift or a price (src/arms.js).
+  { id: 'lampcoat', kind: 'armour', value: 110, name: 'lamplighter’s coat', glyph: '[', colour: '#e0b870', ac: 2, dodge: 2, light: 1, depth: [1, 8], freq: 2,
+    desc: 'A long coat lined with brass foil, the lamplighters’ own. Light armour, and the foil throws your lantern 1 tile further.' },
+  { id: 'inkcloak', kind: 'armour', value: 140, name: 'inkweave cloak', glyph: '[', colour: '#5a5a8a', ac: 1, dodge: 6, stealth: 0.5, light: -1, depth: [2, 12], freq: 2,
+    desc: 'A cloak dyed in inkdark. Easy to dodge in, and sleeping things wake less often, but it drinks the light: your lantern shines 1 tile shorter.' },
+  { id: 'kilnapron', kind: 'armour', value: 160, name: 'kiln apron', glyph: '[', colour: '#b0704a', ac: 3, dodge: -2, resist: { fire: 0.5, burning: 0.5 }, depth: [3, 12], freq: 2,
+    desc: 'A thick hide apron from the Wickworks kilns. Fire and flames on you hurt half as much.' },
+  { id: 'barbed', kind: 'armour', value: 150, name: 'barbed jerkin', glyph: '[', colour: '#a08060', ac: 3, dodge: -3, thorns: 4, depth: [3, 12], freq: 2,
+    desc: 'Leather sewn thick with fish-hooks and nails. Whatever hits you hand to hand takes 1-4 back.' },
+  { id: 'bellmail', kind: 'armour', value: 200, name: 'bell-bronze mail', glyph: '[', colour: '#c8a860', ac: 6, dodge: -6, notice: 2, stealth: -0.3, depth: [5, 14], freq: 2,
+    desc: 'Mail cast from melted city bells: as tough as plate for a third of the weight, but it chimes. Things notice you from 2 tiles further while your lantern is lit, and sleepers wake more often.' },
+  { id: 'mossback', kind: 'armour', value: 300, name: 'mossback hauberk', glyph: '[', colour: '#7ab060', ac: 4, dodge: -6, regen: 1.25, depth: [6, 15], freq: 1,
+    desc: 'Chain grown through with living moss from Rootward. It keeps your wounds damp and clean: you heal a quarter faster.' },
+  { id: 'glasscale', kind: 'armour', value: 320, name: 'glass-scale coat', glyph: '[', colour: '#d8ecff', ac: 4, dodge: -5, deflect: 0.2, depth: [7, 15], freq: 1,
+    desc: 'Scales of thick lampglass on a leather back. Like the Mirrorplate in miniature, it flings a fifth of the stones, spit and bolts aimed at you back at whoever sent them.' },
+  { id: 'wardiron', kind: 'armour', value: 460, name: 'warden’s iron', glyph: '[', colour: '#8a9098', ac: 8, dodge: -16, notice: 1, depth: [11, 15], freq: 1,
+    desc: 'Black plate from the old Watch, heavier than anything the smiths still make. The best armour in the city, very hard to dodge in, and it scrapes: things notice you from 1 tile further while your lantern is lit.' },
 
   // ---- rings (two worn at once: kind 'ring') and charms (one at a time) ----
   { id: 'ring_regen', kind: 'ring', value: 280, name: 'ring of mending', glyph: '=', colour: '#ff8fa3', regen: 2, depth: [3, 15], freq: 2, desc: 'You heal twice as fast.' },
@@ -439,6 +487,8 @@ export const ITEMS = [
     desc: 'Short, heavy quarrels. Shoot them from a crossbow (v).', use(g, it) { return g.setQuiver(it); } },
   { id: 'tallow_arrows', kind: 'ammo', value: 9, name: 'tallow-tipped arrow', glyph: '{', colour: '#ffcf7a', ammo: 'arrow', dmg: '1d6', fire: true, recover: 0.2, bundle: [4, 8], depth: [5, 15], freq: 1, known: true,
     desc: 'Arrows with heads of packed tallow and lamp-cotton, lit as they leave the string. They set what they hit alight.', use(g, it) { return g.setQuiver(it); } },
+  { id: 'glass_arrows', kind: 'ammo', value: 8, name: 'glass-tipped arrow', glyph: '{', colour: '#d8ecff', ammo: 'arrow', dmg: '1d5', dazzle: true, recover: 0.1, bundle: [4, 8], depth: [4, 15], freq: 1, known: true,
+    desc: 'Arrows tipped with lampglass that bursts in a spray of light. Shoot them from a bow (v): what they hit is dazzled, as by a Flash.', use(g, it) { return g.setQuiver(it); } },
 
   // ---- other ----
   { id: 'oil', kind: 'oil', value: 12, name: 'flask of oil', glyph: '¡', colour: '#ffb347', freq: 5, depth: [1, 15], stack: true, known: true,

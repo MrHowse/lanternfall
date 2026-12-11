@@ -24,6 +24,16 @@
 //   oilSave   share of oil the lantern saves (below 0: it burns more)
 //   regen     healing speed, a multiplier (below 1: slower)
 //   notice    tiles further off things notice you while your own lantern lights you
+// The arms fields (the variety sweep, item 4; engine src/arms.js, numbers src/data/arms.js):
+//   burn      chance a blow that lands sets the foe alight
+//   chill     chance a blow that lands bites with cold (a little damage, slowed)
+//   dazzle    chance a blow that lands dazzles the foe (the Flash's rules)
+//   dawnBane  dice of extra light damage a blow deals to shy and shadow things
+//   oilDrink  oil back into your lantern when a blow kills
+//   ambush    added to the from-the-dark multiplier (AMBUSH_MULT, 2)
+//   thorns    what hits you hand to hand takes 1 to this much back
+//   resist    { damage kind: share }: that much less damage of that kind
+//             ('fire' and 'burning' are the two halves of fire)
 //   drawback  free words for a downside a hook or relic does itself (shown as written)
 
 export const AFFIXES = [
@@ -33,11 +43,20 @@ export const AFFIXES = [
   { id: 'quilted', name: 'quilted', kinds: ['armour'], tone: 'good', freq: 3, value: 1.3, dodge: 5 },
   { id: 'hushed', name: 'hushed', kinds: ['armour', 'charm'], tone: 'good', freq: 2, value: 1.3, stealth: 0.5 },
   { id: 'wickbright', name: 'wick-bright', kinds: ['weapon', 'armour', 'ring', 'charm'], tone: 'good', freq: 1, value: 1.4, light: 1 },
+  // the variety sweep, item 4 (src/arms.js)
+  { id: 'searing', name: 'searing', kinds: ['weapon'], tone: 'good', freq: 2, value: 1.3, burn: 0.15 },
+  { id: 'rimed', name: 'rimed', kinds: ['weapon'], tone: 'good', freq: 2, value: 1.3, chill: 0.15 },
+  { id: 'dawnforged', name: 'dawn-forged', kinds: ['weapon'], tone: 'good', freq: 1, value: 1.4, dawnBane: '1d6' },
+  { id: 'thorned', name: 'thorned', kinds: ['armour'], tone: 'good', freq: 2, value: 1.3, thorns: 2 },
+  { id: 'kilnfired', name: 'kiln-fired', kinds: ['armour'], tone: 'good', freq: 2, value: 1.3, resist: { fire: 0.3, burning: 0.3 } },
   // ---- trade-offs: an upside paid for with a downside ----
   { id: 'gloaming', name: 'gloaming', kinds: ['weapon'], tone: 'trade', freq: 2, value: 1.1, dmgBonus: 2, light: -1 },
   { id: 'gilded', name: 'gilded', kinds: ['armour'], tone: 'trade', freq: 2, value: 1.2, ac: 2, notice: 2 },
   { id: 'tallowed', name: 'tallowed', kinds: ['weapon', 'armour'], tone: 'trade', freq: 2, value: 1.1, accMod: 8, oilSave: -0.15 },
   { id: 'feverish', name: 'feverish', kinds: ['ring', 'charm'], tone: 'trade', freq: 1, value: 1.0, dmgBonus: 2, regen: 0.75 },
+  { id: 'wild', name: 'wild', kinds: ['weapon'], tone: 'trade', freq: 2, value: 1.1, dmgBonus: 3, accMod: -12 },
+  { id: 'smouldering', name: 'smouldering', kinds: ['weapon'], tone: 'trade', freq: 2, value: 1.1, burn: 0.25, oilSave: -0.15 },
+  { id: 'heavy', name: 'heavy', kinds: ['armour'], tone: 'trade', freq: 2, value: 1.1, ac: 2, dodge: -6 },
   // ---- bad: only downsides (a cursed piece usually carries one) ----
   { id: 'sooty', name: 'sooty', kinds: ['weapon', 'armour', 'ring', 'charm'], tone: 'bad', freq: 3, value: 0.6, light: -1 },
   { id: 'guttering', name: 'guttering', kinds: ['weapon', 'armour', 'ring', 'charm'], tone: 'bad', freq: 3, value: 0.6, oilSave: -0.2 },
@@ -45,6 +64,8 @@ export const AFFIXES = [
   { id: 'leaden', name: 'leaden', kinds: ['armour', 'weapon'], tone: 'bad', freq: 2, value: 0.6, dodge: -6 },
   { id: 'pitted', name: 'pitted', kinds: ['weapon'], tone: 'bad', freq: 2, value: 0.6, accMod: -10 },
   { id: 'brittle', name: 'brittle', kinds: ['armour'], tone: 'bad', freq: 2, value: 0.6, ac: -1 },
+  { id: 'rusted', name: 'rusted', kinds: ['weapon'], tone: 'bad', freq: 2, value: 0.6, dmgBonus: -1 },
+  { id: 'snagging', name: 'snagging', kinds: ['armour'], tone: 'bad', freq: 2, value: 0.6, dodge: -3, accMod: -6 },
   { id: 'sallow', name: 'sallow', kinds: ['weapon', 'armour', 'ring', 'charm'], tone: 'bad', freq: 2, value: 0.6, regen: 0.7 },
 ];
 
@@ -95,4 +116,16 @@ export const FIELD_WORDS = {
   oilSave: (n) => [n > 0, n > 0 ? `${pct(n)}% less oil burnt` : `${pct(n)}% more oil burnt`],
   regen: (n) => [n > 1, n > 1 ? `heal ${pct(n - 1)}% faster` : `heal ${pct(1 - n)}% slower`],
   notice: (n) => [n < 0, `noticed from ${Math.abs(n)} ${n < 0 ? 'nearer' : 'further'} while lit`],
+  // the arms fields (the variety sweep, item 4: src/arms.js)
+  burn: (n) => [n > 0, `${pct(n)}% of blows set the foe alight`],
+  chill: (n) => [n > 0, `${pct(n)}% of blows bite with cold and slow`],
+  dazzle: (n) => [n > 0, `${pct(n)}% of blows dazzle`],
+  dawnBane: (d) => [true, `+${d} light damage to shy and shadow things`],
+  oilDrink: (n) => [n > 0, `a killing blow gives ${n} oil`],
+  ambush: (n) => [n > 0, `striking from the dark ${n > 0 ? 'deals more' : 'deals less'}`],
+  thorns: (n) => [n > 0, `what hits you takes up to ${n} back`],
+  resist: (r) => {
+    const parts = Object.entries(r || {}).filter(([k]) => k !== 'burning').map(([k, v]) => `${k} hurts ${pct(v)}% ${v > 0 ? 'less' : 'more'}`);
+    return [Object.values(r || {}).every((v) => v > 0), parts.join(', ') || 'resists'];
+  },
 };

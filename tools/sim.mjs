@@ -866,13 +866,20 @@ export class Bot {
   // ---- Emberwell ----
   // Gear scores. An untried piece (src/curses.js) is judged by its kind alone:
   // the bot does not peek at a hidden plus. A known affix counts (affixScore).
-  wScore(it) { const g = this.g, d = g.idef(it), e = it.veiled ? 0 : it.ench || 0, a = it.veiled ? null : g.affixDef(it); return (0.8 + ((d.acc || 0) + 3 * e + (a?.accMod || 0)) / 100) * (avgDice(d.dmg) + e + (a?.dmgBonus || 0) + g.player.bonus.dmg) + (d.onKill && (it.grown || 0) < 5 ? 1.5 : 0) + this.affixScore(a, true); }
-  aScore(it) { const g = this.g, d = g.idef(it), e = it.veiled ? 0 : it.ench || 0, a = it.veiled ? null : g.affixDef(it); return d.ac + e + (a?.ac || 0) + ((d.dodge || 0) + (a?.dodge || 0)) / 8 + (d.deflect || 0) * 4 + (d.shroud ? 0.6 : 0) + this.affixScore(a, false); }
+  wScore(it) { const g = this.g, d = g.idef(it), e = it.veiled ? 0 : it.ench || 0, a = it.veiled ? null : g.affixDef(it); return (0.8 + ((d.acc || 0) + 3 * e + (a?.accMod || 0)) / 100) * (avgDice(d.dmg) + e + (a?.dmgBonus || 0) + g.player.bonus.dmg) + (d.onKill && (it.grown || 0) < 5 ? 1.5 : 0) + this.affixScore(a, true) + this.affixScore(d, true, true); }
+  aScore(it) { const g = this.g, d = g.idef(it), e = it.veiled ? 0 : it.ench || 0, a = it.veiled ? null : g.affixDef(it); return d.ac + e + (a?.ac || 0) + ((d.dodge || 0) + (a?.dodge || 0)) / 8 + (d.deflect || 0) * 4 + (d.shroud ? 0.6 : 0) + this.affixScore(a, false) + this.affixScore(d, false, true); }
   // What an affix's other fields are worth to the bot, in score points (rough).
-  affixScore(a, weapon) {
+  // def: an item definition's own extras (its dice, acc, ac and dodge are
+  // already counted by wScore / aScore, so only the rest counts here).
+  // Variety sweep item 4 (src/arms.js): the gifts and trade-offs on arms count too.
+  affixScore(a, weapon, def = false) {
     if (!a) return 0;
     let v = (a.light || 0) * 0.5 + (a.oilSave || 0) * 3 + (a.stealth || 0) * 0.5 - (a.notice || 0) * 0.25 + ((a.regen || 1) - 1) * 2;
-    if (weapon) v += ((a.ac || 0) + (a.dodge || 0) / 8);
+    if (weapon) v += ((def ? 0 : a.ac || 0) + (a.dodge || 0) / 8);
+    else v += (a.accMod || 0) * 0.05 + (def ? (a.dmgBonus || 0) : 0);
+    // a landed blow's gifts (rough damage a swing is worth), and armour's
+    v += (a.burn || 0) * 3.5 + (a.chill || 0) * 3 + (a.dazzle || 0) * 2 + (a.dawnBane ? avgDice(a.dawnBane) * 0.15 : 0)
+      + (a.oilDrink || 0) * 0.03 + (a.ambush || 0) * 0.2 + (a.thorns || 0) * 0.3 + (a.resist?.fire || 0) * 1.5;
     return v;
   }
   heals() { return this.knownInv('p_heal')?.qty || 0; }

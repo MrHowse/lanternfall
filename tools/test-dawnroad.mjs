@@ -125,21 +125,29 @@ test('hollows: they climb out of the stairs behind you, and the ones alive follo
 
 test('relit lamps are refuges: no hollow steps into a lit lamp\'s ring, and the road says so once', () => {
   // A depth with a lamp, lit, the player inside its ring and a hollow outside.
-  const g = takeRoad(lifted(5, 'road-refuge', { clear: true, hp: 999 }));
-  const lv = g.level, l = lv.lamp;
-  assert.ok(l, 'depth 5 has a lamp');
-  g.lightLamp(l);
-  const p = g.player;
-  let inRing = null, out = null;
-  for (let y = 0; y < lv.h && !(inRing && out); y++) for (let x = 0; x < lv.w; x++) {
-    if (!g.isFree(x, y)) continue;
-    if (!inRing && g.lampSheltered(x, y) && Math.max(Math.abs(x - l.x), Math.abs(y - l.y)) === 1) inRing = { x, y };
+  // (Not every seed's depth 5 has a free spot just outside the ring in sight:
+  // the first seed that does is used, so new loot moving the dice does not break this.)
+  let g, lv, l, p, inRing, m, edge;
+  for (const seed of ['road-refuge', 'road-refuge-2', 'road-refuge-3', 'road-refuge-4', 'road-refuge-5', 'road-refuge-6']) {
+    g = takeRoad(lifted(5, seed, { clear: true, hp: 999 }));
+    lv = g.level; l = lv.lamp;
+    if (!l) continue;
+    g.lightLamp(l);
+    p = g.player;
+    inRing = null;
+    for (let y = 0; y < lv.h && !inRing; y++) for (let x = 0; x < lv.w; x++) {
+      if (!g.isFree(x, y)) continue;
+      if (!inRing && g.lampSheltered(x, y) && Math.max(Math.abs(x - l.x), Math.abs(y - l.y)) === 1) inRing = { x, y };
+    }
+    if (!inRing) continue;
+    p.x = inRing.x; p.y = inRing.y; g.afterMove();
+    m = g.spawn('hollow', l.x, l.y, { hunting: true }); // placed, then moved to the ring's edge
+    edge = null;
+    for (let r = L.LAMP_RADIUS + 1; r < L.LAMP_RADIUS + 5 && !edge; r++) for (let y = l.y - r; y <= l.y + r && !edge; y++) for (let x = l.x - r; x <= l.x + r && !edge; x++) if (g.isFree(x, y, m) && !g.lampSheltered(x, y) && g.vis[idx(lv, x, y)]) edge = { x, y };
+    if (edge) break;
   }
+  assert.ok(l, 'depth 5 has a lamp');
   assert.ok(inRing);
-  p.x = inRing.x; p.y = inRing.y; g.afterMove();
-  const m = g.spawn('hollow', l.x, l.y, { hunting: true }); // placed, then moved to the ring's edge
-  let edge = null;
-  for (let r = L.LAMP_RADIUS + 1; r < L.LAMP_RADIUS + 5 && !edge; r++) for (let y = l.y - r; y <= l.y + r && !edge; y++) for (let x = l.x - r; x <= l.x + r && !edge; x++) if (g.isFree(x, y, m) && !g.lampSheltered(x, y) && g.vis[idx(lv, x, y)]) edge = { x, y };
   assert.ok(edge, 'a spot just outside the ring, in sight');
   m.x = edge.x; m.y = edge.y;
   for (let k = 0; k < 15; k++) { g.wait(); p.hp = p.maxHp; }

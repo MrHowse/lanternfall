@@ -202,6 +202,12 @@ export class Renderer {
         // Weapon arts (src/arts.js): a shove kicks up grit, harder against a wall or a body; the hook glints.
         case 'shove': this.burst(e.x, e.y, e.kind === 'drop' ? '#aa8cff' : '#b9a58a', e.kind === 'knock' ? 6 : 12, now + delay, e.kind === 'knock' ? 0.6 : 1); if (e.kind === 'slam' || e.kind === 'collide') this.shake = Math.max(this.shake, 3); break;
         case 'hook': this.burst(e.x, e.y, '#e0b870', 8, now, 0.7); break;
+        // Arms with a gift (src/arms.js): flame, frost, light, barbs, and oil running home.
+        case 'brand': this.burst(e.x, e.y, '#ff9a3a', 8, now, 0.7); break;
+        case 'rime': this.burst(e.x, e.y, '#bfe6ff', 8, now, 0.6); break;
+        case 'glint': this.flashes.push({ x: e.x, y: e.y, r: 0.8, colour: e.colour || '#ffffff', t0: now, dur: 350 }); break;
+        case 'barb': this.burst(e.x, e.y, '#c8a080', 6, now, 0.8); break;
+        case 'drink': this.burst(e.x, e.y, '#ffd27a', 6, now, 0.5); break;
         // Staves and spell scrolls (src/staves.js): a staff gathering a charge, a hood of dark, a surge of water.
         case 'staff': this.burst(e.x, e.y, e.colour || '#ffd37a', e.full ? 10 : 5, now, 0.5); break;
         case 'hood': this.flashes.push({ x: e.x, y: e.y, r: 0.9, colour: '#2a2040', t0: now + delay, dur: 700 }); this.burst(e.x, e.y, '#6a5a9a', 8, now + delay, 0.6); break;

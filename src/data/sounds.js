@@ -209,6 +209,12 @@ export const SOUNDS = {
     also: [{ type: 'tone', wave: 'sine', freq: 90, to: 50, dur: 0.18, gain: 0.04 }] },
   hook: { type: 'tone', wave: 'triangle', freq: 1320, to: 990, dur: 0.12, gain: 0.03, vary: 0.06,
     also: [{ type: 'noise', color: 'pink', filter: 'bandpass', freq: 700, to: 400, q: 1.5, dur: 0.3, delay: 0.06, gain: 0.04 }] },
+  // Arms with a gift (src/arms.js): light flaring off a blade or a lampglass arrow
+  // (a bright, short shimmer), and barbs tearing at what hit you (a dry rip).
+  glint: { type: 'chord', wave: 'sine', freqs: [2637, 3951, 5274], gains: [1, 0.5, 0.25], step: 0.015, dur: 0.22, gain: 0.03, rev: 0.25,
+    also: [{ type: 'noise', color: 'white', filter: 'highpass', freq: 6000, dur: 0.05, gain: 0.02 }] },
+  barb: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 1800, to: 900, q: 2.5, dur: 0.12, attack: 0.003, gain: 0.05, vary: 0.12, stutter: 4,
+    also: [{ type: 'tone', wave: 'triangle', freq: 660, to: 440, dur: 0.08, gain: 0.02 }] },
   // Ice (src/ice.js): water freezing with a glassy crackle; ice giving way with a crack and a slop.
   freeze: { type: 'noise', color: 'white', filter: 'highpass', freq: 3200, to: 6000, dur: 0.6, attack: 0.02, gain: 0.04, stutter: 7, vary: 0.1,
     also: [{ type: 'tone', wave: 'sine', freq: 1760, to: 2349, dur: 0.35, gain: 0.025, rev: 0.5 }] },
@@ -302,6 +308,10 @@ export const FX_SOUNDS = {
   curse: 'curse', uncurse: 'uncurse',
   // A staff gathering a charge back, a hood of dark, a surge of water (src/staves.js).
   staff: 'staff', hood: 'hood', surge: 'surge',
+  // Arms with a gift (src/arms.js): a blow setting the foe alight (the oil catching),
+  // biting with frost (the ice), feeding your lantern (a kiln's oil), light off a
+  // dawnglass blade, a thurible or a lampglass arrow, and barbed armour biting back.
+  brand: 'ignite', rime: 'freeze', drink: 'kilnOil', glint: 'glint', barb: 'barb',
   // The Inkdark (src/inkdark.js; 'ink' above is the well leaking and the ink growing in sight):
   // ink drawing back from your lantern, and ink burnt away by fire or lasting light.
   inkBack: 'inkBack', inkBurn: 'inkBurn',
