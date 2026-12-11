@@ -153,7 +153,8 @@ test('long night: it changes nothing in a descent', () => {
   const unread = structuredClone(read); delete unread.flags.longNight;
   const a = new Game(reg).newRun('ln-same', 'wanderer', { chronicle: read });
   const b = new Game(reg).newRun('ln-same', 'wanderer', { chronicle: unread });
-  for (let i = 0; i < 30; i++) { a.rest?.(); b.rest?.(); }
+  for (let i = 0; i < 30; i++) { a.wait(); b.wait(); }
+  assert.ok(a.s.turn >= 30);
   const strip = (g) => { const { chron, ...rest } = g.s; return JSON.parse(JSON.stringify(rest)); };
   assert.deepEqual(strip(a), strip(b));
   assert.deepEqual(a.player, b.player);

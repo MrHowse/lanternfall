@@ -1712,6 +1712,15 @@ Other things to know:
 - `flags.roads` is the list of roads walked past (*Walk their road*, under "Flame
   memories"): `{ name, night, depth, by, on }`, oldest first, at most 30. Read it
   through `roadsWalked(chron)` from `src/walkroad.js`, which skips junk.
+- `flags.longNight` is the Long Night: `{ told: [{ id, night }] }`, the chapters
+  read so far, oldest first (see "The Long Night" below). Read it through
+  `longNightTold(chron)` and `longNightPage(chron)` from `src/longnight.js`, which
+  skip junk.
+- `registerNightEnd(fn)` (from `src/chronicle.js`) adds a night's-end hook:
+  `fn(chron, summary)` runs once a night, after every event, the gutters and the
+  line have been folded, on the same private copy, and may return a Night card
+  line (or a list). The same purity rules as reducers apply. The Long Night turns
+  its pages in one.
 - The event `'chron'` fires whenever `chronEvent` is called.
 - Daily descents (seeds starting `daily-`) still count towards totals and
   records, but give no flame memories.
@@ -1757,9 +1766,42 @@ names on `flags.ama` as candles with no words kept, and the first lantern that
 burns down writes them in as the wall's first entries (`burnOut` in
 `src/chronicle.js`). The carried-lantern tally (`flags.carried`) is a third: a
 Chronicle without it has no tally yet, and lanterns taken before it existed are
-not guessed at. The roads walked (`flags.roads`) are a fourth: none yet. The
+not guessed at. The roads walked (`flags.roads`) are a fourth: none yet. The Long
+Night (`flags.longNight`) is a fifth: a Chronicle without it has read no pages,
+and an older player catches up one page a night from the next night on. The
 death records in `line` gained `seed`, `x`, `y` and `levels` the same way: a
 record without them is simply not offered as a road.
+
+### The Long Night
+
+A slow story on the Night card (roadmap group 8): Sister Ama reads the Chapel's
+book of Emberwell a page at a time. The chapters, their needs and all the words
+are in `src/data/longnight.js` (`LONG_NIGHT`, `NEED_WORDS`, `LONG_NIGHT_TEXT`);
+the engine is `src/longnight.js`. Each chapter is `{ id, title, need, text }`.
+`need` is a list of ways to meet it, each an object of minimums over the counts
+`longNightProgress(chron)` gives: `nights` (`chron.night`), `deaths` (runs that
+were not won), `wins`, `freed` (`flags.freedLines`), `lamps` (lamps in the Relit
+City register, of 13), `landmarks` (`totals.landmarks`), `lore` (entries in
+`chron.lore`) and `candles` (Sister Ama's wall). A chapter is met when every
+minimum of any one way is reached (`chapterMet(ch, progress)`).
+
+At each night's end (a `registerNightEnd` hook, `turnPages(chron)`) the next
+untold chapter, in list order, is told if it is met, and kept as
+`{ id, night }` in `flags.longNight.told`. At most `LONG_NIGHT_PER_NIGHT` (1)
+a night, so a Chronicle that already meets many (one from before the Long Night)
+catches up a page a night. `longNightPage(chron)` is the page told on the latest
+night: the UI keeps it as `ui.nightPage` and the Night card shows it under the
+news, with the `page` sound (played by the UI, not an fx). The Chronicle's fourth
+tab, *The Long Night*, shows every page read, with its night, and what turns the
+next (`needWords(chapter)`). Every chapter but the last three has a way that is
+nights alone, so a line that only ever dies still reads nine pages, by night 25
+at the latest; the last three need won descents, freed lines or the whole
+register. Nothing in it changes a descent, and the bot ignores it. Hint:
+`long-night`. A chapter's `id` is what the Chronicle keeps: never change one
+that has shipped (an unknown id in `told` is kept and skipped, so a page from a
+newer game is not lost). Titles and text may be reworded freely. There is no
+`api` call for chapters yet; a mod that wants its own story can keep it in
+`chron.mods` with a `registerNightEnd` hook of its own.
 
 ### Where lasting data lives, and what an export carries
 

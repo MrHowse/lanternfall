@@ -70,6 +70,21 @@ What changed, newest first, written for players. Each entry ends with a short
   `game.walkMark()`, `walkable(rec)`, `walkableRoads(chron)`, `roadsWalked(chron)`
   in `src/walkroad.js`; death records' `seed`, `x`, `y`, `levels`;
   `chron.flags.roads`; the `walkmark` and `walkpassed` effects.
+- **The Long Night.** Some nights now end with a page of a story: Sister Ama
+  reading from the Chapel's book of how Emberwell's sky went out, how the line
+  began and what sits at the bottom of the city. Twelve chapters, read at most
+  one a night on the Night card, with the chapel bell far off. Pages turn as the
+  Chronicle grows: nights counted, delvers fallen, lamps in the register,
+  landmarks found and the Lore of Ruin; dying turns them as surely as winning,
+  up to the last three, which need a won descent or all thirteen lamps relit.
+  Read every page again on the Chronicle's new fourth tab, *The Long Night*,
+  which also says what turns the next. It is a story only and changes nothing
+  in a descent. If you have played before, you start at the first page and
+  catch up one a night.
+  *For modders:* `chron.flags.longNight`; `src/data/longnight.js` (`LONG_NIGHT`,
+  chapter `need`s); `longNightTold`, `longNightPage`, `turnPages` in
+  `src/longnight.js`; `registerNightEnd(fn)` in `src/chronicle.js`; the `page`
+  sound.
 
 ## After the variety sweep (December 2026)
 
