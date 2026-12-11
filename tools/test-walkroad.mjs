@@ -122,10 +122,15 @@ test('a delver played by the bot and their road walked by another: the same stre
       return r;
     };
   };
-  let compared = 0, walked = 0;
-  for (const seed of ['wk-0', 'wk-3', 'wk-10', 'wk-4']) { // wk-4 since Magic and the Chapel: wayside candles changed how far these walkers got
+  let compared = 0, walked = 0, used = 0;
+  // The first four of these that die below. (Since Magic and the Chapel the seeds are a list to pick from:
+  // wayside candles change how far a bot delver gets, and a winner leaves no road to walk.)
+  for (const seed of ['wk-0', 'wk-3', 'wk-10', 'wk-4', 'wk-1', 'wk-5', 'wk-6', 'wk-7']) {
+    if (used >= 4) break;
     const A = {}, r = playRun(reg, seed, { onGame: watch(A) });
-    assert.ok(!r.won && r.depth > 0, `${seed} died below (${r.depth})`);
+    if (r.won) continue;
+    used++;
+    assert.ok(r.depth > 0, `${seed} died below (${r.depth})`);
     const { chron } = advanceChronicle(emptyChronicle(), r.summary, r.chronOut);
     const rec = walkableRoads(chron)[0];
     assert.ok(rec, 'their death can be walked');
@@ -140,6 +145,7 @@ test('a delver played by the bot and their road walked by another: the same stre
       for (const k of ['tiles', 'monsters', 'lamp', 'landmark', 'name', 'kind']) assert.equal(B[d][k], A[d][k], `${seed} depth ${d}: ${k}`);
     }
   }
+  assert.equal(used, 4, 'four delvers died below');
   assert.ok(compared >= 10, `${compared} levels compared`);
   assert.ok(walked >= 1, 'someone walked past a mark');
 });

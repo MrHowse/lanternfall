@@ -114,14 +114,13 @@ export const CALLINGS = [
   },
   {
     id: 'votary', name: 'Votary', school: 'candle', unlock: { stat: 'votives', n: 6, text: 'Light 6 wayside candles (across all runs)' },
-    attr: { might: 10, agility: 9, wits: 9, grit: 12 }, lean: 'Grit, to stand in the dark and be heard.',
-    desc: 'A candle-keeper sworn to Sister Ama’s Chapel of the Last Candle. Prays with devotion (s), earned by lighting wayside candles and city lamps and tending the fallen; prayers come easier in the dark. A mace, leather, one potion of healing, a flask and three tindersticks. Starts with 6 devotion.',
+    attr: { might: 10, agility: 10, wits: 9, grit: 11 }, lean: 'Grit, to stand in the dark and be heard.',
+    desc: 'A candle-keeper sworn to Sister Ama’s Chapel of the Last Candle. Prays with devotion (s), earned by lighting wayside candles and city lamps and tending the fallen; prayers come easier in the dark. A dagger, leather, a flask and three tindersticks, and no potions: Small Mercy is their healing. Starts with 6 devotion.',
     trait: { devout: 1 },
     devotion: 6,
     setup(g, give) {
-      g.player.equip.weapon = give('mace').id;
+      g.player.equip.weapon = give('dagger').id;
       g.player.equip.armour = give('leather').id;
-      give('p_heal');
       give('oil');
       give('tinder', { qty: 3 });
     },

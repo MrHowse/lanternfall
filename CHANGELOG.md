@@ -33,7 +33,7 @@ What changed, newest first, written for players. Each entry ends with a short
   Lamp, learnt at levels 1, 1, 2, 3, 4, 5, 6, 8 and 10. Prayers need no lantern
   and cost 1 less in the dark or on holy ground (beside a lit candle, on an
   altar, in a relit lamp's ring or a Hallowed Ring). Votaries start with a
-  mace, a flask, three tindersticks and 6 devotion; a Warden that remembers a
+  dagger, a flask, three tindersticks and 6 devotion; a Warden that remembers a
   votary swallows the first prayer said in its sight each phase. The Chronicle
   now counts candles lit, spells cast, prayers said and devotion earned.
   *For modders:* prayers are spells with `school: 'candle'` and

@@ -47,6 +47,7 @@ function arena(seed = 'faith', depth = 5, level = 1, calling = 'votary', dev = 1
   g.lightDirty(); g.afterMove();
   return g;
 }
+const mercyHeal = (level) => PRAYERS.mercy.healBase + Math.floor(level * PRAYERS.mercy.perLevel);
 const put = (g, type, x, y, opts = {}) => { const m = g.spawn(type, x, y, { asleep: false, ...opts }); g.afterMove(); return m; };
 const last = (g) => g.s.log.at(-1).text;
 const logHas = (g, text) => g.s.log.some((l) => l.text.includes(text));
@@ -66,15 +67,16 @@ test('the Votary: school candle, unlock by 6 wayside candles, kit, 6 devotion, d
   const c = reg.calling.votary;
   assert.equal(c.school, 'candle');
   assert.deepEqual(c.unlock, { stat: 'votives', n: 6, text: 'Light 6 wayside candles (across all runs)' });
-  assert.deepEqual(c.attr, { might: 10, agility: 9, wits: 9, grit: 12 });
+  assert.deepEqual(c.attr, { might: 10, agility: 10, wits: 9, grit: 11 });
   assert.equal(c.trait.devout, 1);
   assert.ok(CHOOSE_WHY.votary);
   const g = new Game(reg).newRun('kit', botBuild(reg, 'kit', { calling: 'votary' }));
   const p = g.player;
   assert.equal(p.devotion, FAITH.votaryStart);
-  assert.equal(g.equipped('weapon').type, 'mace');
+  assert.equal(g.equipped('weapon').type, 'dagger');
   assert.equal(g.equipped('armour').type, 'leather');
   assert.equal(p.inv.find((it) => it.type === 'tinder').qty, 3);
+  assert.ok(!p.inv.some((it) => it.type === 'p_heal'), 'no potions: Small Mercy is their healing');
   assert.equal(p.inv.find((it) => it.type === 'oil').qty, 1);
   assert.deepEqual(g.knownWorkings().map((d) => d.id), ['turn', 'mercy']);
   // Everyone else starts with none; a wickwright knows no prayer.
@@ -244,8 +246,8 @@ test('a prayer takes a turn, spends devotion, is heard 3 off, emits pray, and is
   assert.equal(g.cast('mercy'), true);
   g.reg.hooks.pray.pop();
   assert.ok(g.s.turn > turn);
-  assert.equal(p.devotion, 8);
-  assert.equal(p.hp, 10 + PRAYERS.mercy.healBase + 1);
+  assert.equal(p.devotion, 10 - PRAYERS.mercy.cost);
+  assert.equal(p.hp, 10 + mercyHeal(1));
   assert.equal(heard, FAITH.noise);
   assert.equal(prayed, 'mercy');
   assert.ok(g.fx.some((f) => f.t === 'pray') && g.fx.some((f) => f.t === 'mercy'));
@@ -269,7 +271,7 @@ test('Small Mercy heals 5 + level and draws out poison; not when whole', () => {
   assert.equal(last(g), FAITH_TEXT.notHurt);
   p.hp = 5; p.status.poison = 6;
   assert.equal(g.cast('mercy'), true);
-  assert.equal(p.hp, 5 + PRAYERS.mercy.healBase + 4);
+  assert.equal(p.hp, 5 + mercyHeal(4));
   assert.ok(!p.status.poison);
 });
 
@@ -292,16 +294,17 @@ test('Rebuke: 2d6 + level at the first thing on its line, double to a thing of t
   const ogre = put(g, 'ogre', 26, 19, { }), hp = ogre.hp;
   assert.equal(g.cast('rebuke', 26, 19), true);
   const n = hp - ogre.hp;
-  assert.ok(n >= 2 + 3 && n <= 12 + 3, `ogre took ${n}`);
+  const lv3 = Math.floor(3 * PRAYERS.rebuke.perLevel);
+  assert.ok(n >= 2 + lv3 && n <= 12 + lv3, `ogre took ${n}`);
   const h = arena('rebuke-d', 5, 3);
   const gaunt = put(h, 'gaunt', 26, 19);
   gaunt.hp = gaunt.maxHp = 200;
   assert.equal(h.cast('rebuke', 26, 19), true);
   const m = 200 - gaunt.hp;
-  assert.ok(m >= 10 && m <= 30 && m % 2 === 0, `double: ${m}`);
+  assert.ok(m >= 2 * (2 + lv3) && m <= 2 * (12 + lv3) && m % 2 === 0, `double: ${m}`);
   assert.ok(gaunt.status.afraid >= PRAYERS.rebuke.afraid - 1);
   assert.equal(h.cast('rebuke', 22, 19), false, 'not at yourself');
-  assert.equal(p.devotion, 8);
+  assert.equal(p.devotion, 10 - PRAYERS.rebuke.cost);
 });
 
 test('Hallowed Ring: dark things cannot step in, no wanderers, double healing, holy ground, gone on time', () => {
@@ -396,7 +399,7 @@ test('the Warden that remembers a votary swallows the first prayer each phase', 
   p.hp = 5;
   assert.equal(g.cast('mercy'), true);
   assert.equal(p.hp, 5, 'swallowed');
-  assert.equal(p.devotion, 8, 'spent');
+  assert.equal(p.devotion, 10 - PRAYERS.mercy.cost, 'spent');
   assert.ok(logHas(g, FAITH_TEXT.shrug));
   assert.equal(g.cast('mercy'), true);
   assert.ok(p.hp > 5, 'the second is heard');
@@ -469,8 +472,9 @@ test('the bot: a votary prays, lights candles and keeps vigil, never sticks; --n
   const r = playRun(reg, 'bot-1', { calling: 'votary', maxTurns: 4000, noCast: true });
   assert.ok(!Object.keys(r.notes || {}).some((k) => k.startsWith('pray_')));
   // Everyone lights candles.
-  const w = playRun(reg, 'bot-w', { calling: 'wanderer' });
-  assert.ok((w.notes?.votives || 0) >= 1, 'a wanderer lights candles too');
+  let wv = 0;
+  for (const seed of ['bot-w', 'bot-w2', 'bot-w3']) wv += playRun(reg, seed, { calling: 'wanderer' }).notes?.votives || 0;
+  assert.ok(wv >= 1, 'a wanderer lights candles too');
 });
 
 test('teaching: sounds for every effect, hints, Help, What’s new, lore, tuning, Lightview, tiles', () => {

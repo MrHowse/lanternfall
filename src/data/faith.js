@@ -25,7 +25,7 @@ export const FAITH = {
   darkDiscount: 1,  // a prayer costs this much less in the dark or on holy ground (never both)
   noise: 3,         // every prayer is heard this far off
   // Devotion for each source (the Votary's `devout` trait adds 1 to each).
-  votive: 2,        // lighting a wayside candle
+  votive: 1,        // lighting a wayside candle
   lamp: 3,          // relighting a city lamp
   gutter: 3,        // tending a fallen delver's lantern
   altar: 2,         // taking a dawn altar's gift
@@ -53,13 +53,13 @@ export const PRAYERS = {
     reach: 6, afraid: 8, uniqueAfraid: 2, bossDazzle: 1 },
   // Heal healBase + your level, and draw out poison.
   mercy: { id: 'mercy', name: 'Small Mercy', level: 1, school: 'candle', pays: 'devotion', cost: 2, aim: 'self', colour: '#ffe9c0',
-    healBase: 5, perLevel: 1 }, // heal healBase + level x perLevel
+    healBase: 4, perLevel: 0.5 }, // heal healBase + level x perLevel (rounded down)
   // Your blows carry light for `turns` turns: +light damage, +dark against a thing of the dark.
   blade: { id: 'blade', name: 'Bless the Blade', level: 2, school: 'candle', pays: 'devotion', cost: 3, aim: 'self', colour: '#ffe08a',
     turns: 25, light: 2, dark: 4 },
   // A word of light at the first thing on a line: dice + your level; double to a thing of the dark, which flees.
-  rebuke: { id: 'rebuke', name: 'Rebuke', level: 3, school: 'candle', pays: 'devotion', cost: 2, aim: 'bolt', range: 7, colour: '#fff4c8', glyph: '†',
-    dice: '2d6', perLevel: 1, afraid: 4 }, // dice + level x perLevel
+  rebuke: { id: 'rebuke', name: 'Rebuke', level: 3, school: 'candle', pays: 'devotion', cost: 3, aim: 'bolt', range: 7, colour: '#fff4c8', glyph: '†',
+    dice: '2d6', perLevel: 0.5, afraid: 4 }, // dice + level x perLevel (rounded down)
   // A ring of radius r round where you stand for `turns` turns. Not a light.
   ring: { id: 'ring', name: 'Hallowed Ring', level: 4, school: 'candle', pays: 'devotion', cost: 4, aim: 'self', colour: '#fff1a8',
     r: 3, turns: 40, regen: 2 },
@@ -79,9 +79,9 @@ export const PRAYERS = {
 // What each prayer does, in one short line (the Rites sheet and the help). F is unused: prayers ignore the dial.
 export const PRAYER_DESC = {
   turn: (S) => `Every thing of the dark within ${S.reach} that you can see is turned: it drops what it was winding up and flees for ${S.afraid} turns. Uniques flee ${S.uniqueAfraid}; the great ones are only dazzled.`,
-  mercy: (S) => `Heal ${S.healBase} + your level, and draw out poison.`,
+  mercy: (S) => `Heal ${S.healBase} + ${S.perLevel === 1 ? 'your level' : S.perLevel === 0.5 ? 'half your level' : `your level x ${S.perLevel}`}, and draw out poison.`,
   blade: (S) => `For ${S.turns} turns your blows carry light: +${S.light} damage, +${S.dark} to things of the dark.`,
-  rebuke: (S) => `A word of light at the first thing in its path (range ${S.range}): ${S.dice} + your level. Things of the dark take double and flee.`,
+  rebuke: (S) => `A word of light at the first thing in its path (range ${S.range}): ${S.dice} + ${S.perLevel === 1 ? 'your level' : S.perLevel === 0.5 ? 'half your level' : `your level x ${S.perLevel}`}. Things of the dark take double and flee.`,
   ring: (S) => `A hallowed ring (radius ${S.r}) round where you stand, for ${S.turns} turns. Things of the dark cannot step in, ink cannot spread in, nothing new turns up, and you heal twice as fast inside.`,
   still: (S) => `For ${S.turns} turns your lantern burns no oil at Wick or Open.`,
   way: () => 'Your flame leans towards the stairs down, and you know where this level’s stairs, lamp and wayside candles are.',
