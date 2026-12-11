@@ -244,6 +244,7 @@ export class Game {
     wands.forEach((d, i) => { flavour[d.id] = woods[i % woods.length]; });
     this.s = {
       v: SAVE_VERSION, seed, rngS: 0, depth: 0, turn: 0, nextId: 1,
+      levelsMade: WALK_LEVELS, // how this descent's levels are made (src/walkroad.js); a save from before has none
       flavour, known: {}, ignore: {}, over: false, won: false, deathBy: null,
       perkQueue: 0, pendingPerks: null, perksTaken: {}, pendingChoice: null, trapWarn: null,
       stats: { kills: {}, gold: 0, deepest: 1, potions: 0, scrolls: 0, zaps: 0, dmgDealt: 0, dmgTaken: 0 },
@@ -537,7 +538,10 @@ export class Game {
       else if (r < 0.35) ex.ench = rng.int(1, 1 + Math.floor(depth / 4));
     }
     // Found gear comes untried, maybe cursed, maybe with an affix (src/curses.js),
-    // on a stream of its own so the levels and their loot roll as they did before.
+    // rolled on a stream of its own so its affixes never move the level's draws.
+    // Made while a level is generated (onLevelStream), the key is a counter inside
+    // that level's stream, so the same seed gives the same gear on the same depth
+    // whatever was played above; otherwise it is the run's next id.
     const G = this.genGear, key = G ? `${G.part}${G.depth}:${G.n++}` : this.s.nextId; // inside a level's own stream: counted there (onLevelStream)
     return this.rollGear(d, ex, new Rng(hashSeed(`${this.s.seed}:gear:${key}:${depth}:${d.id}`)));
   }
@@ -2300,6 +2304,7 @@ import { brewMethods } from './brews.js';
 Object.assign(Game.prototype, brewMethods);
 // Walk their road (roadmap group 8): a descent on a fallen delver's seed, with a mark where they fell.
 import { walkMethods, installWalk } from './walkroad.js';
+import { WALK_LEVELS } from './data/walkroad.js';
 Object.assign(Game.prototype, walkMethods); installWalk(Game.prototype);
 // The Dawn Road home (roadmap group 7): the stone carried back up to Emberwell.
 // Installed last: it wraps enterLevel, die and the lantern after everything else.

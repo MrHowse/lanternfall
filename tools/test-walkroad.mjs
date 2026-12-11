@@ -319,5 +319,34 @@ test('teaching: sounds, a hint, Help, What\'s new, MODDING and the CHANGELOG', (
   assert.match(root('CHANGELOG.md'), /Walk their road/);
 });
 
+test('review: a descent saved before levels had their own streams leaves a death that cannot be walked', () => {
+  const g = new Game(reg).newRun('oldsave-7', 'wanderer', { chronicle: emptyChronicle() });
+  assert.equal(g.s.levelsMade, W.WALK_LEVELS, 'a new descent says how its levels are made');
+  g.enterLevel(1); g.enterLevel(2);
+  const save = JSON.parse(JSON.stringify(g.toJSON()));
+  delete save.levelsMade; // as a save written by the game before this change
+  const h = new Game(reg, save);
+  h.flameDeath(null, 'melee'); h.s.over = true;
+  const { chron } = advanceChronicle(emptyChronicle(), h.summary(), h.s.chronOut);
+  assert.equal(chron.line[0].levels, 0);
+  assert.ok(!walkable(chron.line[0]), 'its streets were rolled on the run stream and cannot be made again');
+  assert.deepEqual(walkableRoads(chron), []);
+  // A save made now keeps it through save and load.
+  const k = new Game(reg, JSON.parse(JSON.stringify(g.toJSON())));
+  assert.equal(k.s.levelsMade, W.WALK_LEVELS);
+  assert.equal(k.deathRecord(null, 'melee').levels, W.WALK_LEVELS);
+});
+
+test('review: the mark\'s words give a monster its article and a damage kind none', () => {
+  const base = { name: 'Ada Vell', seed: 'x1', levels: W.WALK_LEVELS, depth: 3, x: 4, y: 5, night: 2 };
+  const m = walkFrom({ ...base, killerName: 'tunnel goblin' });
+  assert.match(W.WALK_TEXT.seen(m), /taken by a tunnel goblin\./);
+  assert.match(W.WALK_TEXT.tip(m), /taken by a tunnel goblin\./);
+  const k = walkFrom({ ...base, deathBy: 'lightning' });
+  assert.match(W.WALK_TEXT.seen(k), /taken by lightning\./);
+  assert.match(W.WALK_TEXT.tip(walkFrom({ ...base, deathBy: 'shove' })), /taken by a hard fall\./);
+  assert.match(W.WALK_TEXT.seen(walkFrom({ ...base, killerName: 'Old Tallowmouth' })), /taken by Old Tallowmouth\./);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

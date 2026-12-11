@@ -10,6 +10,8 @@
 // Warden remembers nothing, and no fallen lanterns burn there, so the night is
 // as close to theirs as the city can make it.
 
+import { causeName } from './memories.js';
+
 // How the levels of a descent were made. A death record carries this as
 // `levels`; only records made the current way (levels >= WALK_LEVELS) can be
 // walked, because older descents rolled their levels on the run's own stream,
@@ -30,13 +32,13 @@ export const WALK_TEXT = {
   // Arriving on the depth where they fell.
   arrive: (w) => `${first(w.name)} fell somewhere on this street. Their mark is here.`,
   // The mark seen for the first time.
-  seen: (w) => `A chalk mark on the stones, and a lantern's soot ring: this is where ${w.name} fell${w.by ? `, taken by ${w.by}` : ''}.`,
+  seen: (w) => `A chalk mark on the stones, and a lantern's soot ring: this is where ${w.name} fell${w.by ? `, taken by ${causeName(w.by)}` : ''}.`,
   // Standing on it.
   stand: (w) => `You stand where ${first(w.name)} fell. The soot is still warm, or you imagine it is.`,
   // Gone past it: deeper than the mark, or the Dawnstone lifted in their hall.
   passed: (w) => `You have gone further than ${w.name} did. Their road is walked; the Chronicle will count them avenged.`,
   // The mark's tooltip.
-  tip: (w) => `Where ${w.name} fell, night ${w.night}${w.by ? `, taken by ${w.by}` : ''}. Go deeper than this to avenge them.`,
+  tip: (w) => `Where ${w.name} fell, night ${w.night}${w.by ? `, taken by ${causeName(w.by)}` : ''}. Go deeper than this to avenge them.`,
   tipPassed: (w) => `Where ${w.name} fell, night ${w.night}. You have walked past it: they are avenged.`,
   // The Night card, when the run that walked it ends.
   night: (w, by) => `${by} walked ${w.name}'s road past depth ${w.depth}. ${first(w.name)} is avenged.`,

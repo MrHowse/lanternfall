@@ -273,12 +273,18 @@ export function advanceChronicle(chron, summary = {}, events = []) {
 // names as the first candles (no words kept) the first time the wall is written; nothing
 // else changes shape, so there is no version step (see MODDING, "Versions and migrations").
 // When the wall reaches one of WALL_MILESTONES the Night card says so (flags.amaSaid: the
-// highest one told). Returns the Night card line, or a list of lines.
+// highest one told). The old names' own milestones are counted as told when they become
+// candles, so the first new candle never announces a number the wall has already passed. Returns the Night card line, or a list of lines.
 export function burnOut(c, g) {
   const list = (c.flags.ama ||= []);
   const name = g.name ? String(g.name) : '';
   const line = `${name || 'Someone'}'s lantern has burnt down. Sister Ama adds the name to her list.`;
-  if (!Array.isArray(c.flags.candles)) c.flags.candles = list.filter((n) => typeof n === 'string' && n).map((n) => ({ name: n }));
+  if (!Array.isArray(c.flags.candles)) {
+    c.flags.candles = list.filter((n) => typeof n === 'string' && n).map((n) => ({ name: n })).slice(-WALL_MAX);
+    // The old names were already on Ama's list: the milestones they pass are not news.
+    const passed = WALL_MILESTONES.filter((m) => c.flags.candles.length >= m);
+    if (passed.length) c.flags.amaSaid = Math.max(Number(c.flags.amaSaid) || 0, passed[passed.length - 1]);
+  }
   if (name && !list.includes(name)) list.push(name);
   if (list.length > WALL_MAX) list.splice(0, list.length - WALL_MAX);
   if (!name) return line;
@@ -291,7 +297,8 @@ export function burnOut(c, g) {
   if (!reached.length) return line;
   const m = reached[reached.length - 1];
   c.flags.amaSaid = m;
-  return CANDLE_TEXT.milestone[m] ? [line, CANDLE_TEXT.milestone[m]] : line;
+  // The milestone's words name its count: told only when the wall holds exactly that many.
+  return CANDLE_TEXT.milestone[m] && wall.length === m ? [line, CANDLE_TEXT.milestone[m]] : line;
 }
 
 // ---------- your descents: wins out of runs, recent against all time ----------

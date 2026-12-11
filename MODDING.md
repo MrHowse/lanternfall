@@ -1862,7 +1862,11 @@ monster)`; return true and a snuffing touch does nothing), `playerDamage` and
 When you write a name into a sentence, use `aName(n)` and `theName(n)` from
 `src/data/memories.js`: some monster names carry their own article ('the
 Hollow Warden') and some are proper names ('Old Tollan'), and these leave
-those alone.
+those alone. For what took a delver, use `causeName(by)`: a death with no
+monster keeps the damage kind (`deathBy` is 'lightning', 'cold', 'shove' and so
+on), and `causeName` turns those into words of their own from `CAUSE_WORDS`
+('lightning', 'the cold', 'a hard fall'); anything else (a mod's own damage
+kind too) goes through `aName`.
 
 A rule is plain data plus three small functions. The death record `rec` has
 `name, ancestry, calling, depth, place, killer` (a monster id), `killerName,
@@ -1920,6 +1924,9 @@ every lantern, so a player who always plays the same name still fills the wall):
 the last two lines their lantern heard. At most `WALL_MAX` (60); the oldest go.
 When the wall first reaches each of `WALL_MILESTONES` (3, 5, 12, 30, 60) the Night
 card says so (`CANDLE_TEXT.milestone`; `flags.amaSaid` is the highest told).
+A milestone's words name its count, so it is told only on the candle that makes
+exactly that many; when an old Chronicle's names first become candles, the
+milestones they already pass count as told.
 Numbers and words are in `src/data/candles.js`, the engine in `src/candles.js`.
 
 The Chapel of the Last Candle (`candles: true`) shows the wall, and two services
@@ -1977,7 +1984,10 @@ the delver fell (`x`, `y`) and `levels`: how its levels were made (`WALK_LEVELS`
 in `src/data/walkroad.js`, now 1: each depth on its own stream, see "Level
 generators"). Records from before that rolled their levels on the run's own
 stream, which moved with every step played, so their streets cannot be made
-again and they are not offered. `walkable(rec)` says whether a record can be
+again and they are not offered. The record copies `levels` from the run's
+`s.levelsMade`, which `newRun` sets; a descent saved before then and loaded
+afterwards has none, so its death records `levels: 0` (some of its depths were
+already made the old way). `walkable(rec)` says whether a record can be
 walked (a seed that is not a daily one, a depth from 1 to 15, a spot, `levels`
 >= `WALK_LEVELS`); `walkableRoads(chron)` lists the line's, newest first.
 

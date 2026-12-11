@@ -156,6 +156,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .nums.prev{grid-template-columns:repeat(3,minmax(0,1fr))}
 .effects{margin:8px 0 0;padding-left:18px;font-size:14px;color:#cfc8ba}
 .effects li{margin:1px 0}
+.effects .state{display:inline-block;margin-left:8px;padding:0 6px;border:1px solid #4a4436;border-radius:3px;font-size:12px;font-style:italic}
 .effects .good{color:#c8f5b8}
 .btn.mini{padding:1px 8px;font-size:12px;margin-left:6px;min-height:0;line-height:1.4;vertical-align:middle}
 .btn.mini.armed{border-color:var(--red);color:var(--red)}

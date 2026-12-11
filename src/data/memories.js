@@ -47,6 +47,20 @@ export function theName(n) {
   if (/^an? /i.test(n)) n = n.replace(/^an? /i, '');
   return /^[A-Z]/.test(n) ? n : 'the ' + n;
 }
+// What took a delver, for 'taken by ...' and 'Killed by ...': a monster's name
+// gets its article (aName); a death with no monster keeps the damage kind it
+// died of (game.die sets deathBy to the kind when the source is yourself or
+// nothing), and those read better as words of their own.
+//   causeName('deep ogre') -> 'a deep ogre';  causeName('lightning') -> 'lightning'
+export const CAUSE_WORDS = {
+  poison: 'poison', flames: 'flames', fire: 'flames', burning: 'flames', lightning: 'lightning',
+  cold: 'the cold', light: 'light', spores: 'spores', shove: 'a hard fall', reflected: 'a blow turned back',
+  siphon: 'the siphon', burst: 'a burst', thrown: 'a thrown thing', melee: 'a blow',
+};
+export function causeName(by) {
+  const n = String(by || 'something');
+  return Object.prototype.hasOwnProperty.call(CAUSE_WORDS, n) ? CAUSE_WORDS[n] : aName(n);
+}
 // The same, with a capital letter, to start a sentence.
 export const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 

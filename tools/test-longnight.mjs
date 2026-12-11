@@ -185,7 +185,7 @@ test('long night: the Chronicle tab lists the pages, what turns the next, and es
   const h = longNightTabHtml(c);
   assert.match(h, /I\. The Bell/);
   assert.match(h, /II\. The City Above/);
-  assert.match(h, /read on night 1/);
+  assert.match(h, /read as night 1 ended/);
   assert.match(h, /The next page turns when 1 of the city lamps has burned again or the bell has counted 6 nights\./);
   // Met already, waiting for tomorrow's end.
   const ready = nights(1).chron; ready.night = 9;
@@ -226,6 +226,16 @@ test('long night: hint, Help, What\'s new, MODDING, CHANGELOG and the roadmap', 
   assert.match(root('MODDING.md'), /flags\.longNight/);
   assert.match(root('MODDING.md'), /registerNightEnd/);
   assert.match(root('CHANGELOG.md'), /The Long Night/);
+});
+
+test('review: every place that lists the Chronicle\'s tabs names the Long Night', () => {
+  // The title button's tooltip is set twice: in showTitle (src/ui.js) and again by
+  // the guide's wrapper (src/ui-guide.js), which wins at run time. Both, and the
+  // README's key table, name all four tabs.
+  const tip = (f, re) => { const m = root(f).match(re); assert.ok(m, f); return m[1]; };
+  assert.match(tip('src/ui.js', /id="t-chron" title="([^"]+)"/), /Long Night/);
+  assert.match(tip('src/ui-guide.js', /chron\.title = '([^']+)'/), /Long Night/);
+  assert.match(tip('README.md', /\| `;` \| ([^|]+)\|/), /Long Night/);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

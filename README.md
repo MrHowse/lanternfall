@@ -77,7 +77,7 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `g` `,` | Pick up, or use what is here or beside you (a gutterlight, your lantern, a city lamp, a lamp post, a landmark's lever, bell or kiln); beside a dark city lamp it goes to the lamp even with your lantern at your feet, so you can kindle by hand (`d` picks the lantern up) |
 | `i` `t` `z` `v` | Pack, throw, zap a wand, shoot (or, with a lamphook, strike two tiles off and pull it in) |
 | `c` | Character sheet; `→` (or `r`) opens the Lore of Ruin tab |
-| `;` | The Chronicle: the Shaft, the Wall of Names and the Line of the Flame |
+| `;` | The Chronicle: the Shaft, the Wall of Names, the Line of the Flame and the Long Night |
 | `q` | Knock on the lantern: the echo maps the walls and rings hollow on umbral ground (loud, one turn) |
 | `p` | Spill 60 lantern oil onto your tile and the one beside you (takes a turn); a thrown tinderstick or flask lights it |
 | `w` | Lightview on or off (no time passes): every tile in sight shaded by its light (0 dark, 1 lasting light, 2 lit), a dashed square for how far off you can be noticed, and the rules in words; hover a tile for why |

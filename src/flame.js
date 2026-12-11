@@ -17,9 +17,8 @@ import { T, trapKind } from './tiles.js';
 import { randomFloor, distanceMap, idx, inSpecial } from './mapgen.js';
 import { dist } from './fov.js';
 import { emptyChronicle, normaliseChronicle, registerChronicleReducer, burnOut, LINE_MAX, GUTTERS_MAX } from './chronicle.js';
-import { MEMORIES, memoriesFor, memoryFor, aName, theName, FALL_WINDOW } from './data/memories.js';
+import { MEMORIES, memoriesFor, memoryFor, aName, theName, causeName, FALL_WINDOW } from './data/memories.js';
 import { walkFrom } from './walkroad.js';
-import { WALK_LEVELS } from './data/walkroad.js';
 
 export const GUTTER_NIGHTS = 4; // how many nights a fallen lantern burns
 export const GUTTER_MIN_OIL = 150; // the least oil a gutterlight holds
@@ -108,7 +107,8 @@ export const flameMethods = {
       night: (s.chron?.night || 0) + 1,
       epitaph: log.slice(-2).map((l) => l.text),
       // For walking their road (src/walkroad.js): the seed, where they fell, and how the levels were made.
-      seed: String(s.seed), x: p.x, y: p.y, levels: WALK_LEVELS,
+      // A descent saved before levels had streams of their own has no levelsMade: 0, so it cannot be walked.
+      seed: String(s.seed), x: p.x, y: p.y, levels: typeof s.levelsMade === 'number' ? s.levelsMade : 0,
     };
   },
 
@@ -145,7 +145,7 @@ export const flameMethods = {
     const d = this.gutterDef(g.id);
     if (!d) return 'A lantern, burning on its own.';
     const kin = [this.reg.ancestry?.[d.ancestry]?.name, this.reg.calling?.[d.calling]?.name].filter(Boolean).join(' ');
-    const by = d.killerName ? `Taken by ${aName(d.killerName)}.` : d.cause ? `Taken by ${d.cause}.` : '';
+    const by = d.killerName ? `Taken by ${aName(d.killerName)}.` : d.cause ? `Taken by ${causeName(d.cause)}.` : '';
     const ep = (d.epitaph || []).length ? ` "...${d.epitaph.join(' ')}"` : '';
     return `The lantern of ${d.name}${kin ? `, ${kin}` : ''}, night ${d.night}. ${by}${ep}`;
   },

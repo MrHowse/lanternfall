@@ -87,7 +87,9 @@ export const LONG_NIGHT_TEXT = {
   nextReady: 'The next page is ready. Ama will read it when tonight’s descent is over.',
   done: 'That is every page Ama has. The rest of the book is blank.',
   chapterHead: (n, title, night) => `${roman(n)}. ${title}`,
-  chapterNight: (night) => (night ? `read on night ${night}` : ''),
+  // The night a page was read on is the night that had just ended (the Line's and
+  // the Chronicle's night); the Night card is headed with the night to come.
+  chapterNight: (night) => (night ? `read as night ${night} ended` : ''),
 };
 
 export function roman(n) {

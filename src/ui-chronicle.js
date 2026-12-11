@@ -6,7 +6,7 @@
 import { Renderer } from './render.js';
 import { store, META_KEY } from './store.js';
 import { CHRONICLE_KEY, backupChronicleText, readChronicleText, advanceChronicle, chronicleFromMeta, CHRONICLE_VERSION } from './chronicle.js';
-import { memoryFor, memoriesFor, aName } from './data/memories.js';
+import { memoryFor, memoriesFor, aName, causeName } from './data/memories.js';
 import { GUTTER_NIGHTS } from './flame.js';
 import { MAX_DEPTH } from './game.js';
 import { foldNightLines } from './lore.js';
@@ -245,7 +245,7 @@ export function installChronicleUi(UI) {
     // The Long Night (src/longnight.js): a page turned tonight is read under the news.
     const page = this.nightPage || null;
     if (!lines.length && !page) lines.push('The chapel bell counts another night. Nobody below is listening.');
-    const pageHtml = page ? `<div class="lnpage" style="animation-delay:${0.35 + lines.length * 0.35}s"><h3>${esc(LN.cardHead(page.n, page.title))}</h3><p>${esc(page.text)}</p></div>` : '';
+    const pageHtml = page ? `<div class="lnpage" style="animation-delay:${0.35 + lines.length * 0.35}s"><h3>${esc(LN.cardHead(page.n, page.title))}${page.night ? ` <small>${esc(LN.chapterNight(page.night))}</small>` : ''}</h3><p>${esc(page.text)}</p></div>` : '';
     let done = false;
     const go = () => { if (done) return; done = true; then(); };
     this.openModal(`
@@ -362,7 +362,7 @@ export function installChronicleUi(UI) {
     else recs.sort((a, b) => (b.night || 0) - (a.night || 0));
     const kin = (r) => [reg.ancestry?.[r.ancestry]?.name, reg.calling?.[r.calling || r.kit]?.name].filter(Boolean).join(' ');
     // group 7: a dawn win (the stone carried to Emberwell), and a win that fell on the road home.
-    const cause = (r) => (r.dawn ? 'Carried the Dawnstone home at dawn' : r.ending === 'road' ? `Lifted the Dawnstone, fell on the road home${r.road?.fell?.depth ? ` at depth ${r.road.fell.depth}` : ''}` : r.won ? 'Lifted the Dawnstone' : r.deathBy ? `Taken by ${['poison', 'flames'].includes(r.deathBy) ? r.deathBy : aName(r.deathBy)}` : 'Lost in the dark');
+    const cause = (r) => (r.dawn ? 'Carried the Dawnstone home at dawn' : r.ending === 'road' ? `Lifted the Dawnstone, fell on the road home${r.road?.fell?.depth ? ` at depth ${r.road.fell.depth}` : ''}` : r.won ? 'Lifted the Dawnstone' : r.deathBy ? `Taken by ${causeName(r.deathBy)}` : 'Lost in the dark');
     const rows = recs.map((r) => `<tr class="${r.dawn ? 'won dawn' : r.won ? 'won' : ''}"><td>${esc(r.name || 'Someone')}<small>${esc(kin(r))}</small></td><td class="n">${r.night ?? ''}</td>
       <td>${esc(r.deepestName || `Depth ${r.deepest ?? r.depth ?? '?'}`)}<small>depth ${r.deepest ?? '?'} · level ${r.level ?? '?'}</small></td><td>${esc(cause(r))}</td><td class="n">${r.score ?? 0}</td></tr>`).join('');
     const b = (id, name) => `<button data-sort="${id}" aria-pressed="${sort === id}">${name}</button>`;
@@ -383,7 +383,7 @@ export function installChronicleUi(UI) {
     const mems = live ? g.s.memories || [] : memoriesFor(c.line);
     const given = new Map(memoriesFor(c.line).map((m) => [m.from + ':' + m.night, m]));
     const kin = (r) => [reg.ancestry?.[r.ancestry]?.name, reg.calling?.[r.calling]?.name].filter(Boolean).join(' ');
-    const how = (r) => (r.killerName ? `taken by ${aName(r.killerName)}` : r.deathBy ? `taken by ${r.deathBy}` : 'lost');
+    const how = (r) => (r.killerName ? `taken by ${aName(r.killerName)}` : r.deathBy ? `taken by ${causeName(r.deathBy)}` : 'lost');
     const chain = c.line.map((r, i) => {
       const m = given.get(r.name + ':' + r.night);
       const walked = r.walked && typeof r.walked === 'object' ? `<div class="walked">Avenged: ${esc(r.walked.by || 'Someone')} walked their road, night ${esc(r.walked.night ?? '?')}.</div>` : '';

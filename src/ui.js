@@ -44,6 +44,7 @@ import { installLanternArtsUi } from './ui-lanternarts.js';
 // Every lasting key, and the one way to them (src/store.js).
 import { store, SAVE_KEY, OLD_SAVE_KEY, META_KEY } from './store.js';
 import { BREW_TEXT } from './data/brews.js';
+import { causeName } from './data/memories.js';
 export { OLD_SAVE_KEY };
 // The title's note on a save that can't be continued: which = 'older' or
 // 'newer' (than this game), kept = whether the copy under OLD_SAVE_KEY was written.
@@ -1404,7 +1405,7 @@ export class UI {
         <p class="greet">${esc(shop.greet || '')}</p>
         <h3>Posted ${full ? '<small>(you already hold two contracts)</small>' : ''}</h3>
         ${B.offers.length ? `<div class="perks">${B.offers.map(offer).join('')}</div>` : '<p class="k">Nothing new posted. Come back after your next trip down.</p>'}
-        ${standing.length ? `<h3>${esc(CARRIED_TEXT.standingHead)}</h3><ul class="effects">${standing.map((c) => { const pr = g.bountyProgress(c); return `<li><b>${esc(g.bountyTitle(c))}</b> <span class="${pr.done ? 'good' : 'k'}">${pr.done ? 'done: collect your reward' : 'still carried'}</span> <small>(${esc(g.bountyReward(c))})</small><br><small class="k">${esc(c.note || '')}</small></li>`; }).join('')}</ul>` : ''}
+        ${standing.length ? `<h3>${esc(CARRIED_TEXT.standingHead)}</h3><ul class="effects">${standing.map((c) => { const pr = g.bountyProgress(c); return `<li><b>${esc(g.bountyTitle(c))}</b> <small>(${esc(g.bountyReward(c))})</small> <span class="state ${pr.done ? 'good' : 'k'}">${pr.done ? 'Done: collect your reward' : 'Not yet: the lantern is still carried'}</span><br><small class="k">${esc(c.note || '')}</small></li>`; }).join('')}</ul>` : ''}
         <h3>Your contracts</h3>
         ${B.active.length ? `<ul class="effects">${B.active.map(held).join('')}</ul>` : '<p class="k">None. Take up to two.</p>'}
         <div class="btns">
@@ -1452,7 +1453,7 @@ export class UI {
       : fell ? `${s.name ? esc(s.name) + ' lifted' : 'You lifted'} the Dawnstone and won the night, then fell on the road home in ${esc(g.depthName(fell.depth, true))}${fell.by ? ` to ${esc(['poison', 'flames'].includes(fell.by) ? fell.by : withArticle(fell.by))}` : ''}, after ${turns}. The win stands.`
       : s.won
       ? `${s.name ? esc(s.name) + ' carried' : 'You carried'} the light out of the dark after ${turns}.`
-      : `Killed by ${esc(s.deathBy && !['poison', 'flames'].includes(s.deathBy) ? withArticle(s.deathBy) : s.deathBy || 'the dark')} after ${s.turn} turn${s.turn === 1 ? '' : 's'}.`);
+      : `Killed by ${esc(s.deathBy ? causeName(s.deathBy) : 'the dark')} after ${s.turn} turn${s.turn === 1 ? '' : 's'}.`);
     // The same character as this run (older saves made before characters: the last one made).
     const b = g.s.build ? { ...g.s.build, attr: { ...g.s.build.attr }, name: g.player.name } : this.lastBuild();
     const fresh = () => this.showNightCard(() => this.showCreate({ begin: (b) => this.newRun(undefined, b), back: () => this.showGameOver() }));

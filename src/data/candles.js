@@ -40,7 +40,10 @@ export const CANDLE_TEXT = {
   riteTitle: 'The rite of the chosen flame',
   riteText: 'Ama holds your lantern up to the wall, and its flame leans towards one candle, then another. "Whose memory will you carry down tonight?"',
   riteLeave: 'Ama lowers your lantern and presses your coins back into your hand. "Another time, then."',
-  riteOption: (rec) => `${rec.name}, night ${rec.night}`,
+  // The option's title is the name alone (a narrow card wraps 'night 6' onto a
+  // line of its own); the night opens its description (riteWhen).
+  riteOption: (rec) => `${rec.name}`,
+  riteWhen: (rec) => (rec.night != null ? `Fell on night ${rec.night}.` : ''),
   riteGain: (names) => `Carry: ${names}.`,
   riteLose: (names) => `Let go: ${names}.`,
   riteDone: (from, mem) => `Ama touches your wick to ${from}'s candle. Your flame bends, and remembers: ${mem}.`,

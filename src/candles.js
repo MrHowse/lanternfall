@@ -1,13 +1,15 @@
 // Sister Ama's candle wall: the engine side (mixed into Game.prototype; `this`
-// is the game). The numbers and words are in src/data/candles.js; the names come
-// from the Chronicle (chron.flags.ama, written by burnOut in src/chronicle.js);
-// the wall itself is drawn by src/ui-candles.js in the Chapel's sheet.
+// is the game). The numbers and words are in src/data/candles.js; the candles
+// come from the Chronicle (chron.flags.candles, one for every lantern burnt
+// down, written by burnOut in src/chronicle.js; a Chronicle the wall has not
+// been written to yet falls back to Ama's old name list, chron.flags.ama); the
+// wall itself is drawn by src/ui-candles.js in the Chapel's sheet.
 //
 // Two services in the Chapel of the Last Candle (src/data/shops.js) open as
-// the wall fills:
-//   'epitaph'  (EPITAPH_AT names) a choice of kind 'epitaph': pick a name, and
-//              Ama tells you about them. Free, no turn, changes nothing.
-//   'rite'     (RITE_AT names) a choice of kind 'rite': pick a death from the
+// the wall fills (candleRites counts the candles):
+//   'epitaph'  (EPITAPH_AT candles) a choice of kind 'epitaph': pick a candle,
+//              and Ama tells you about them. Free, no turn, changes nothing.
+//   'rite'     (RITE_AT candles) a choice of kind 'rite': pick a death from the
 //              Line of the Flame. Its memory is carried first and the rest are
 //              filled from the newest deaths as usual (memoriesFor), so the
 //              oldest of the three is let go. RITE_COST gold, paid when the
@@ -18,7 +20,7 @@
 // Run state: s.flame.rite = { name, night, cost } once the rite is done; the
 // memories it gives live in s.memories like any others. Both are in the save
 // already (s is saved whole), so there is no new per-level state.
-import { memoriesFor, memoryFor, aName, MEMORIES, MEMORY_COUNT } from './data/memories.js';
+import { memoriesFor, memoryFor, causeName, MEMORIES, MEMORY_COUNT } from './data/memories.js';
 import { hashSeed } from './rng.js';
 import { WALL_MAX, EPITAPH_AT, RITE_AT, RITE_COST, EPITAPH_CHOICES, CANDLE_TEXT as T, EPITAPHS, AMA_AFTER } from './data/candles.js';
 
@@ -50,7 +52,7 @@ export const candleMethods = {
     const name = e.name, h = hashSeed(`ama:${name}:${e.night ?? ''}`) >>> 0;
     const after = AMA_AFTER[h % AMA_AFTER.length];
     if (e.night != null || e.place || e.last) {
-      const by = e.by ? (['poison', 'flames'].includes(e.by) ? e.by : aName(e.by)) : null;
+      const by = e.by ? causeName(e.by) : null;
       return `${T.epitaphKnown(name, { first: first(name), night: e.night ?? '?', place: e.place || 'the dark', by, last: e.last || '' })} ${after}`;
     }
     return `Ama touches the candle for ${name}. "${EPITAPHS[h % EPITAPHS.length](first(name))}" ${after}`;
@@ -118,7 +120,7 @@ export const candleMethods = {
     const names = (ms) => ms.map((m) => m.name).join('; ');
     this.s.pendingChoice = {
       kind: 'rite', title: T.riteTitle, text: T.riteText, leave: T.riteLeave, paid,
-      options: opts.map((o) => ({ id: `${o.rec.night}:${o.rec.name}`, i: o.i, name: T.riteOption(o.rec), desc: `${T.riteGain(names(o.gain))}${o.lose.length ? ` ${T.riteLose(names(o.lose))}` : ''}` })),
+      options: opts.map((o) => ({ id: `${o.rec.night}:${o.rec.name}`, i: o.i, name: T.riteOption(o.rec), desc: `${T.riteWhen(o.rec) ? `${T.riteWhen(o.rec)} ` : ''}${T.riteGain(names(o.gain))}${o.lose.length ? ` ${T.riteLose(names(o.lose))}` : ''}` })),
     };
     return true;
   },

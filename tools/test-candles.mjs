@@ -283,5 +283,38 @@ test('candles: sounds, hint, Help, What\'s new, MODDING and CHANGELOG', () => {
   assert.match(root('CHANGELOG.md'), /candle wall/);
 });
 
+test('review: an old list of names does not make the first new candle announce the wrong count', () => {
+  for (const n of [2, 4, 7, 12, 40]) {
+    const c = emptyChronicle();
+    c.flags.ama = Array.from({ length: n }, (_, k) => `Old ${k}`);
+    const out = [].concat(burnOut(c, { name: 'New Tam', night: 3, depth: 4, place: 'Depth 4', epitaph: [] }));
+    const len = c.flags.candles.length;
+    assert.equal(len, n + 1);
+    const told = out.filter((l) => Object.values(C.CANDLE_TEXT.milestone).includes(l));
+    if (C.WALL_MILESTONES.includes(len)) assert.deepEqual(told, [C.CANDLE_TEXT.milestone[len]], `${len} candles: its own milestone`);
+    else assert.deepEqual(told, [], `${len} candles: no milestone with another number`);
+  }
+});
+
+test('review: an epitaph says what took them, with an article only for a monster', () => {
+  const g = new Game(reg).newRun('cw-ep-by', 'wanderer', { chronicle: emptyChronicle() });
+  const e = (by) => g.epitaphFor({ name: 'Ada Vell', night: 4, place: 'the Cellars', by });
+  assert.match(e('lightning'), /taken by lightning\./);
+  assert.match(e('cold'), /taken by the cold\./);
+  assert.match(e('spores'), /taken by spores\./);
+  assert.match(e('shove'), /taken by a hard fall\./);
+  assert.match(e('flames'), /taken by flames\./);
+  assert.match(e('tunnel goblin'), /taken by a tunnel goblin\./);
+  assert.match(e('ash wraith'), /taken by an ash wraith\./);
+  assert.match(e('Old Tallowmouth'), /taken by Old Tallowmouth\./);
+});
+
+test('review: a rite option is titled by the name alone; the night opens its description', () => {
+  const rec = { name: 'Bram Coller', night: 6 };
+  assert.equal(C.CANDLE_TEXT.riteOption(rec), 'Bram Coller');
+  assert.equal(C.CANDLE_TEXT.riteWhen(rec), 'Fell on night 6.');
+  assert.equal(C.CANDLE_TEXT.riteWhen({ name: 'X' }), '');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;
