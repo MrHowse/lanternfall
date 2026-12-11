@@ -143,7 +143,8 @@ test('a cursed piece takes hold once worn: it will not come off, be swapped, dro
   assert.ok(g.toggleEquip(it.id));
   assert.equal(g.equipped('armour'), it);
   assert.equal(g.itemName(it), 'sooty chain mail -2 (cursed)');
-  assert.ok(g.s.log.some((e) => e.text === CURSE_TEXT.clamps('sooty chain mail -2 (cursed)')));
+  assert.ok(g.s.log.some((e) => e.text === CURSE_TEXT.clamps('sooty chain mail -2')), 'no doubled curse in the log line');
+  assert.ok(!g.s.log.some((e) => /\(cursed\)[^.]*(is cursed|tightens|curse)/i.test(e.text)), 'no line tags a curse it already names');
   assert.ok(g.fx.some((f) => f.t === 'curse'), 'heard');
   assert.ok(g.loreKnown('cursed'), 'the Lore of Ruin');
   const turn = g.s.turn;
@@ -153,7 +154,7 @@ test('a cursed piece takes hold once worn: it will not come off, be swapped, dro
   assert.equal(g.throwItem(it.id, p.x + 1, p.y), false);
   assert.equal(g.s.turn, turn, 'no turn spent on a refusal');
   assert.equal(g.equipped('armour'), it);
-  assert.ok(g.s.log.some((e) => e.text === CURSE_TEXT.stuck(g.itemName(it))));
+  assert.ok(g.s.log.some((e) => e.text === CURSE_TEXT.stuck('sooty chain mail -2')));
   assert.match(g.gearNotes(it), /Cursed/);
   assert.match(g.gearNotes(it), /Downside: light 1 shorter/);
   // Carried but not worn, a cursed piece can be dropped like anything else.

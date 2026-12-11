@@ -275,6 +275,7 @@ test('the bad scrolls: tolling wakes the level, the grasping dark curses, thirst
   const w = give(g, 'shortsword'); p.equip.weapon = w.id;
   g.useItem(give(g, 's_grasp').id);
   assert.ok(w.cursed && g.isStuck(w));
+  assert.ok(g.s.log.some((e) => e.text === BREW_TEXT.grasp('short sword')), 'the line names it once, with no (cursed) tag');
   assert.equal(g.toggleEquip(w.id), false, 'it will not come off');
   p.oil = 1000;
   g.useItem(give(g, 's_thirst').id);

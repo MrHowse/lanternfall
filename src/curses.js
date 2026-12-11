@@ -52,6 +52,8 @@ export const curseMethods = {
     return pool.length ? rng.weighted(pool, (a) => a.freq ?? 1) : null;
   },
 
+  // The name without its "(cursed)" tag, for log lines that already say it is cursed.
+  curseName(it) { return this.itemName(it, true, this.isKnown(it), false); },
   // Show what an untried piece really is. quiet: no log line.
   unveil(it, quiet = false) {
     if (!it?.veiled) return false;
@@ -63,7 +65,7 @@ export const curseMethods = {
   wornNow(it) {
     this.unveil(it);
     if (!it.cursed) return;
-    this.msg(CURSE_TEXT.clamps(this.itemName(it)), 'bad');
+    this.msg(CURSE_TEXT.clamps(this.curseName(it)), 'bad');
     this.fx.push({ t: 'curse', x: this.player.x, y: this.player.y });
     this.callout?.(this.player.x, this.player.y, 'CURSED', '#b07aff', 2);
     this.discover?.('cursed');
@@ -86,7 +88,7 @@ export const curseMethods = {
   },
   // The log line and refusal when a cursed worn item is asked to come off.
   refuseStuck(it) {
-    this.msg(CURSE_TEXT.stuck(this.itemName(it)), 'warn');
+    this.msg(CURSE_TEXT.stuck(this.curseName(it)), 'warn');
     this.fx.push({ t: 'curse', x: this.player.x, y: this.player.y, held: true });
     return false;
   },

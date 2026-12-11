@@ -156,7 +156,7 @@ export const brewMethods = {
   brewKilnmark() {
     const it = this.equipped('weapon') || this.equipped('armour');
     if (!it) { this.msg(BREW_TEXT.kilnmarkNone, 'magic'); return null; }
-    if (it.cursed) { this.fx.push({ t: 'curse', x: this.player.x, y: this.player.y, held: true }); this.msg(BREW_TEXT.kilnmarkCursed(this.itemName(it)), 'warn'); return null; }
+    if (it.cursed) { this.fx.push({ t: 'curse', x: this.player.x, y: this.player.y, held: true }); this.msg(BREW_TEXT.kilnmarkCursed(this.curseName(it)), 'warn'); return null; }
     const kind = this.idef(it).kind;
     let a = null;
     for (let k = 0; k < 6; k++) { a = this.pickAffix(kind, 'good'); if (!a || a.id !== it.affix) break; }
@@ -272,7 +272,7 @@ export const brewMethods = {
     const it = pool[this.rng.int(0, pool.length - 1)];
     this.unveil?.(it, true);
     it.cursed = true;
-    this.msg(BREW_TEXT.grasp(this.itemName(it)), 'bad');
+    this.msg(BREW_TEXT.grasp(this.curseName(it)), 'bad');
     this.fx.push({ t: 'curse', x: this.player.x, y: this.player.y });
     this.callout?.(this.player.x, this.player.y, 'CURSED', '#b07aff', 2);
     this.discover?.('cursed');

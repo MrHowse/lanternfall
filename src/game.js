@@ -765,7 +765,8 @@ export class Game {
   }
 
   // `known` overrides whether the player knows what it is (shops label their goods).
-  itemName(it, withQty = true, known = this.isKnown(it)) {
+  // `tag` false leaves off the "(cursed)" tag, for sentences that already say so.
+  itemName(it, withQty = true, known = this.isKnown(it), tag = true) {
     const d = this.idef(it);
     if (d.kind === 'gold') return `${it.qty} gold`;
     let base;
@@ -781,7 +782,7 @@ export class Game {
     const many = withQty && it.qty > 1;
     if (many) base = pluralName(base);
     if (it.ench && !veiled) base += ` ${it.ench > 0 ? '+' : ''}${it.ench}`;
-    if (it.cursed && !veiled) base += ' (cursed)';
+    if (it.cursed && !veiled && tag) base += ' (cursed)';
     if (d.kind === 'wand' && known) base += ` (${it.charges ?? 0})`;
     if (d.kind === 'staff') base += ` (${it.charges ?? 0}/${this.staffMax(it)})`;
     if (d.label) { const l = d.label(this, it); if (l) base += ` ${l}`; }
