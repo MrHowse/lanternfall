@@ -16,6 +16,8 @@ import { CARRIED_TEXT } from './data/carried.js';
 import { TOWN_NAME } from './data/shops.js';
 import { idx, inside } from './mapgen.js';
 import { landmarkMarker } from './ui-landmarks.js';
+import { walkable, roadsWalked } from './walkroad.js';
+import { WALK_TEXT, WALK_GLYPH, WALK_COLOUR } from './data/walkroad.js';
 
 // Later chunks add marks to the Shaft: SHAFT_MARKERS.push((game, depth, chron) => html).
 // game is the descent in progress (or the one just ended), or null on the title screen.
@@ -125,6 +127,8 @@ const CSS = `
 .nightcard .ch{list-style:none;padding:0;margin:14px 0 6px}
 .nightcard .ch li{margin:6px 0;color:#e8dcc4;font-style:italic;opacity:0;animation:chronIn .6s ease forwards}
 .nightcard .any{color:var(--dim);font-size:14px;margin-top:16px}
+.candle .walked{color:#e8d8b0;font-size:13px;margin-top:2px}
+.candle .btn.walk{margin-top:6px;padding:2px 10px;font-size:13px}
 .flameline{border-left:3px solid #ffb347;padding:4px 10px;background:#2a221633;color:#ffe0b0}
 .flameblock{background:#1d1812;border:1px solid #3a2e20;border-radius:8px;padding:6px 9px;font-size:14px}
 .flameblock h4{margin:0 0 3px;font:400 15px "IM Fell English SC",serif;color:#ffb860;display:flex;gap:6px;align-items:center}
@@ -211,6 +215,7 @@ export function installChronicleUi(UI) {
     }
     const ev = (g.s.chronOut || []).find((e) => e.t === 'death');
     if (!ev) return '';
+    const unwalked = g.s.walk && g.s.walk.passed == null ? ` <span style="color:var(--dim)">${esc(WALK_TEXT.short(g.s.walk))}</span>` : '';
     const rec = ev.rec, mem = memoryFor(rec);
     const parts = [];
     const grudge = mem?.id === 'grudge-unique';
@@ -218,6 +223,7 @@ export function installChronicleUi(UI) {
     else if (mem) parts.push(`Your flame will remember: <b>${esc(mem.name)}</b>.`);
     if (rec.depth > 0 && !(grudge && rec.killerUnique)) parts.push(rec.killerUnique ? `${esc(rec.killerName)} takes your lantern.` : `Your lantern will burn on at depth ${rec.depth} for ${GUTTER_NIGHTS} nights.`);
     if (g.s.daily) parts.push('<span style="color:var(--dim)">(Today’s descent has no memories and no fallen lanterns in it, so everyone plays the same one.)</span>');
+    if (unwalked) parts.push(unwalked);
     return parts.length ? `<p class="flameline">${parts.join(' ')}</p>` : '';
   };
 
@@ -268,6 +274,8 @@ export function installChronicleUi(UI) {
       const box = sheet.querySelector('.scrollbox'); if (box) box.scrollTop = y;
       for (const b of sheet.querySelectorAll('[data-tab]')) b.onclick = () => { tab = b.dataset.tab; draw(); };
       for (const b of sheet.querySelectorAll('[data-sort]')) b.onclick = () => { sort = ui.chronSort = b.dataset.sort; draw(); };
+      // Walk their road (src/walkroad.js): Back from making the character returns here.
+      for (const b of sheet.querySelectorAll('[data-walk]')) b.onclick = () => { const r = ui.chronicle().line[Number(b.dataset.walk)]; if (r) ui.walkRoad(r, () => ui.showChronicle(back, 'line')); };
       $('ch-back').onclick = back;
       this.labelSheet();
     };
@@ -355,19 +363,30 @@ export function installChronicleUi(UI) {
     const how = (r) => (r.killerName ? `taken by ${aName(r.killerName)}` : r.deathBy ? `taken by ${r.deathBy}` : 'lost');
     const chain = c.line.map((r, i) => {
       const m = given.get(r.name + ':' + r.night);
+      const walked = r.walked && typeof r.walked === 'object' ? `<div class="walked">Avenged: ${esc(r.walked.by || 'Someone')} walked their road, night ${esc(r.walked.night ?? '?')}.</div>` : '';
+      const road = walkable(r) ? `<button class="btn walk" data-walk="${i}" title="A new descent on ${esc(r.name)}’s seed: the same streets, a mark where they fell (depth ${r.depth}). Go deeper to avenge them. No memories on another’s road.">Walk their road</button>` : '';
       return `<div class="candle${i >= 3 ? ' old' : ''}"><b>${esc(r.name)}</b><small>${esc(kin(r))}${kin(r) ? ' · ' : ''}night ${r.night}</small>
-        <small>${esc(r.place || `Depth ${r.depth}`)}, ${esc(how(r))}</small>${m ? `<div class="gives">Gives: ${esc(m.name)}</div>` : ''}</div>`;
+        <small>${esc(r.place || `Depth ${r.depth}`)}, ${esc(how(r))}</small>${m ? `<div class="gives">Gives: ${esc(m.name)}</div>` : ''}${walked}${road}</div>`;
     }).join('');
     const ama = c.flags.ama || [];
     return `<div class="line">
       <div class="scrollbox"><div class="chain">${chain || '<p class="k" style="color:var(--dim)">The line is empty. Your flame was lit fresh at the Chapel of the Last Candle, and remembers nothing.</p>'}</div></div>
       <div class="mems"><h3>${live ? 'Your flame remembers' : 'The next flame will remember'}</h3>
-        ${mems.length ? mems.map((m) => `<div class="mem"><b>${esc(m.name)}</b><p>${esc(m.desc)}</p><p style="color:var(--dim)">From ${esc(m.from)}, night ${m.night}.</p></div>`).join('') : `<p class="none">${g?.s.daily ? 'Nothing. Today’s descent is the same for everyone, so the flame keeps its memories to itself.' : 'Nothing yet. Memories come from the three most recent deaths in the line.'}</p>`}
+        ${mems.length ? mems.map((m) => `<div class="mem"><b>${esc(m.name)}</b><p>${esc(m.desc)}</p><p style="color:var(--dim)">From ${esc(m.from)}, night ${m.night}.</p></div>`).join('') : `<p class="none">${g?.s.daily ? 'Nothing. Today’s descent is the same for everyone, so the flame keeps its memories to itself.' : live && g.s.walk ? `Nothing. On ${esc(g.s.walk.name)}’s road the flame keeps its memories to itself.` : 'Nothing yet. Memories come from the three most recent deaths in the line.'}</p>`}
         <p style="color:var(--dim);font-size:14px">Each death passes a warning to the next flame, not a gift. A win frees the flame, and the line starts again.${c.flags.freedLines ? ` Lines freed so far: <b>${c.flags.freedLines}</b>.` : ''}</p>
         ${takersHtml(c)}
+        ${roadsHtml(c)}
         ${ama.length ? `<p class="ama">Sister Ama's candle wall, in the Chapel of the Last Candle, for lanterns burnt down: ${esc(ama.slice(-12).join(', '))}${ama.length > 12 ? `, and ${ama.length - 12} more` : ''}.</p>` : ''}
       </div></div>`;
   };
+
+  // Roads walked past, lifetime (src/walkroad.js): the newest few.
+  function roadsHtml(c) {
+    const all = roadsWalked(c);
+    if (!all.length) return '';
+    const rows = all.slice(-6).reverse().map((r) => `${esc(r.by)} walked ${esc(r.name)}’s road past depth ${esc(r.depth ?? '?')} (night ${esc(r.on ?? '?')})`);
+    return `<p class="roads" style="font-size:14px"><b>Roads walked: ${all.length}.</b> ${rows.join('; ')}${all.length > 6 ? '; and more' : ''}.</p>`;
+  }
 
   // The uniques that have taken lanterns from the line, with their titles (src/carried.js).
   function takersHtml(c) {
@@ -381,6 +400,8 @@ export function installChronicleUi(UI) {
     id: 'flame', order: 30,
     html(g) {
       const mems = g?.s?.memories || [];
+      const w = g?.s?.walk;
+      if (w) return `<div class="flameblock walkblock" title="${esc(w.passed != null ? WALK_TEXT.tipPassed(w) : WALK_TEXT.tip(w))}"><h4><i></i>${esc(w.name)}’s road</h4><span>${w.passed != null ? 'Walked: avenged' : `Their mark: depth ${w.depth}`}</span></div>`;
       if (!mems.length) return '';
       const shudder = g.player.flameShudder != null && g.s.turn - g.player.flameShudder <= 1;
       return `<div class="flameblock${shudder ? ' shudder' : ''}" title="Press ; for the Line of the Flame"><h4><i></i>The flame remembers</h4>${mems.map((m) => `<span title="${esc(m.desc)}">${esc(m.name)}</span>`).join('')}</div>`;
@@ -408,6 +429,13 @@ export function installChronicleUi(UI) {
     origTip.call(this, c, e);
     const g = this.game, lv = g?.level, tip = $('tip');
     if (!lv || !inside(lv, c.x, c.y) || !lv.seen[idx(lv, c.x, c.y)]) return;
+    const mk = g.walkMark?.(), w = g.s.walk;
+    if (mk && mk.x === c.x && mk.y === c.y && !(c.x === g.player.x && c.y === g.player.y) && !(g.monsterAt(c.x, c.y) && g.canSee(g.monsterAt(c.x, c.y)))) {
+      tip.innerHTML = `<h4><span class="g" style="color:${WALK_COLOUR}">${WALK_GLYPH}</span> ${esc(w.name)}’s mark</h4><p>${esc(w.passed != null ? WALK_TEXT.tipPassed(w) : WALK_TEXT.tip(w))}</p>`;
+      tip.hidden = false;
+      placeTip(tip, e);
+      return;
+    }
     const gu = (lv.gutters || []).find((q) => q.x === c.x && q.y === c.y);
     if (!gu || (c.x === g.player.x && c.y === g.player.y)) return;
     const m = g.monsterAt(c.x, c.y);
@@ -419,13 +447,16 @@ export function installChronicleUi(UI) {
       : `<h4><span class="g" style="color:#ffb347">¤</span> ${esc(d.name)}'s lantern</h4><p>${esc(g.gutterText(gu))}</p>
         <p class="k">${done ? 'You have done what you came to do here.' : 'Step on it, or press g there, to take its oil, take the heirloom, or tend it.'}${gu.state === 'tended' ? ' You tended it.' : ''}</p>`;
     tip.hidden = false;
+    placeTip(tip, e);
+  };
+  function placeTip(tip, e) {
     const st = $('stage').getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
     let x = e.clientX - st.left + 16, y = e.clientY - st.top + 16;
     if (x + w > st.width - 4) x = e.clientX - st.left - w - 12;
     if (y + h > st.height - 4) y = e.clientY - st.top - h - 10;
     tip.style.left = Math.max(4, Math.min(x, st.width - w - 4)) + 'px';
     tip.style.top = Math.max(4, Math.min(y, st.height - h - 4)) + 'px';
-  };
+  }
 
   installChronicleRender(Renderer);
 }
@@ -449,6 +480,9 @@ export function installChronicleRender(R) {
         const col = e.act === 'oil' ? '#ffd27a' : e.act === 'tend' ? '#fff1a8' : e.act === 'avenged' ? '#ffb347' : '#ffe9c0';
         this.flashes.push({ x: e.x, y: e.y, r: e.act === 'avenged' ? 3 : 2, colour: col, t0: now, dur: 900 });
         this.burst(e.x, e.y, col, e.act === 'oil' ? 16 : 22, now, e.act === 'oil' ? 0.6 : 1.1);
+      } else if (e.t === 'walkmark' || e.t === 'walkpassed') {
+        this.flashes.push({ x: e.x, y: e.y, r: e.t === 'walkpassed' ? 2.5 : 1.5, colour: WALK_COLOUR, t0: now, dur: 900 });
+        if (e.t === 'walkpassed') this.burst(e.x, e.y, '#ffd9a0', 14, now, 0.9);
       } else if (e.t === 'ember') {
         (e.cells || []).forEach(([x, y], i) => this.burst(x, y, '#ffb347', 3, now + i * 90, 0.35));
       }
@@ -473,6 +507,8 @@ export function installChronicleRender(R) {
       if (!lv.seen[idx(lv, gu.x, gu.y)] || gu.state === 'dark') continue;
       c.fillStyle = '#ffb347'; c.fillRect(gu.x * s - 1, gu.y * s - 1, s + 2, s + 2);
     }
+    const mk = g.walkMark?.();
+    if (mk && lv.seen[idx(lv, mk.x, mk.y)]) { c.fillStyle = WALK_COLOUR; c.fillRect(mk.x * s - 1, mk.y * s - 1, s + 2, s + 2); }
     for (const m of g.mireMarks?.() || []) {
       c.strokeStyle = m.kind === 'vent' ? '#b48cff' : '#9ac86a';
       c.lineWidth = 1;
@@ -519,6 +555,20 @@ function drawFlame(R, g, lv, X, Y, cs) {
     ctx.fillStyle = vis ? `rgba(255,${Math.round(170 + 40 * fl)},80,1)` : '#8a6a3a';
     ctx.fillText('¤', px, py + 1);
     if (vis && !reduced && hashf(gu.x, gu.y, Math.floor(now / 140)) < 0.18) R.burst(gu.x, gu.y - 0.2, '#ffcf7a', 1, now, 0.25);
+  }
+  // Walk their road: the mark where they fell, under whatever stands on it.
+  const mk = g.walkMark?.();
+  if (mk && inside(lv, mk.x, mk.y) && lv.seen[idx(lv, mk.x, mk.y)] && !(mk.x === g.player.x && mk.y === g.player.y)) {
+    const vis = g.vis?.[idx(lv, mk.x, mk.y)], px = X(mk.x) + cs / 2, py = Y(mk.y) + cs / 2;
+    ctx.strokeStyle = vis ? 'rgba(232,216,176,.55)' : 'rgba(232,216,176,.25)';
+    ctx.lineWidth = Math.max(1, cs * 0.06);
+    ctx.beginPath(); ctx.arc(px, py, cs * 0.42, 0, 7); ctx.stroke();
+    const busy = g.itemsAt?.(mk.x, mk.y)?.length || (vis && g.monsterAt(mk.x, mk.y)); // then the ring alone
+    if (!busy) {
+      ctx.font = `700 ${Math.round(cs * 0.7)}px "JetBrains Mono",monospace`;
+      ctx.fillStyle = vis ? WALK_COLOUR : '#7a705c';
+      ctx.fillText(WALK_GLYPH, px, py + 1);
+    }
   }
   // A unique carrying a stolen lantern: its light goes with it.
   for (const m of s.monsters || []) {

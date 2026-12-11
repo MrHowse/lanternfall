@@ -25,6 +25,7 @@ Object.assign(KEYMAP, { e: 'flash', a: 'lance' }); // group 6: lantern arts (src
 import { installDistrictsUi } from './ui-districts.js';
 import { installChronicleUi } from './ui-chronicle.js';
 import { unreadableNote, descentRates, DESCENTS_LAST } from './chronicle.js';
+import { walkable as canWalkRoad, walkableRoads } from './walkroad.js';
 import { installUmbralUi } from './ui-umbral.js';
 import { installLoreUi, mergeLog } from './ui-lore.js';
 import { installWaterglassUi } from './ui-waterglass.js';
@@ -157,14 +158,15 @@ export class UI {
     return [a?.name, c?.name].filter(Boolean).join(' ');
   }
 
-  newRun(seed, build = this.lastBuild()) {
+  // opts.walk: a death record from the Line of the Flame, to walk their road (src/walkroad.js).
+  newRun(seed, build = this.lastBuild(), opts = {}) {
     this.closeModal();
     // A new descent: the title's notes about the last save are old news.
     this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false;
     this.meta.build = { ancestry: build.ancestry, calling: build.calling, attr: { ...build.attr }, name: build.name };
     this.meta.kit = build.calling;
     this.persist(META_KEY, this.meta);
-    this.setGame(new Game(this.reg).newRun(seed, build, { chronicle: this.chronicle() }));
+    this.setGame(new Game(this.reg).newRun(seed, build, { chronicle: this.chronicle(), ...(opts.walk ? { walk: opts.walk } : {}) }));
     this.save(true);
   }
 
@@ -819,7 +821,7 @@ export class UI {
     const at = live ? this.game.s : save;
     const start = (seed, build) => (hasSave && at ? this.confirmAbandon(() => this.newRun(seed, build), at.depth, at.player?.level) : this.newRun(seed, build));
     const who = (r) => { const kin = this.buildLabel({ ancestry: r.ancestry, calling: r.calling || r.kit }); return `${esc(r.name || '-')}${kin ? `<small>${esc(kin)}</small>` : ''}`; };
-    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.dawn ? 'Won at dawn' : r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}</td><td class="depth">${r.deepestName ? `${esc(r.deepestName)}<small>depth ${r.deepest}</small>` : r.deepest != null ? `Depth ${esc(r.deepest)}` : ''}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td class="seed">${esc(r.seed ?? '')}</td></tr>`).join('');
+    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.dawn ? 'Won at dawn' : r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}${r.walk?.name ? `<small>${r.walk.passed ? 'avenged' : 'walked'} ${esc(r.walk.name)}’s road</small>` : ''}</td><td class="depth">${r.deepestName ? `${esc(r.deepestName)}<small>depth ${r.deepest}</small>` : r.deepest != null ? `Depth ${esc(r.deepest)}` : ''}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td class="seed">${esc(r.seed ?? '')}</td></tr>`).join('');
     const rates = descentRates(runs, this.chronicle().totals);
     const frac = (o) => (o.runs ? `${o.wins} of ${o.runs} <small>${Math.round((100 * o.wins) / o.runs)}%</small>` : '<small>-</small>');
     const callName = (id) => this.reg.calling?.[id]?.name || id;
@@ -843,6 +845,7 @@ export class UI {
         <button class="btn ${hasSave ? '' : 'main'}" id="t-new">New descent</button>
         ${last ? `<button class="btn" id="t-again" title="Start at once with the character you made last time">Again as ${esc(last.name)}</button>` : ''}
         <button class="btn" id="t-daily">Today’s descent</button>
+        ${walkableRoads(this.chronicle()).length ? '<button class="btn" id="t-walk" title="Start a descent on the seed of a recent death, with a mark where they fell">Walk their road</button>' : ''}
         <button class="btn" id="t-help">How to play</button>
         <button class="btn" id="t-chron" title="The Shaft, the Wall of Names and the Line of the Flame (;)">The Chronicle</button>
       </div>
@@ -868,9 +871,22 @@ export class UI {
     $('t-new').onclick = () => create();
     if ($('t-again')) $('t-again').onclick = () => start(undefined, last);
     $('t-daily').onclick = () => create(daily, 'Today’s descent');
+    if ($('t-walk')) $('t-walk').onclick = () => this.showChronicle(() => this.showTitle(), 'line');
     $('t-help').onclick = () => this.showHelp(() => this.showTitle());
     $('t-chron').onclick = () => this.showChronicle(() => this.showTitle());
     $('t-seedgo').onclick = () => { const v = $('t-seed').value.trim() || undefined; create(v, v ? `Seed ${v}` : null); };
+  }
+
+  // Walk a fallen delver's road (src/walkroad.js): make a character on their
+  // seed, then start (asking first if a descent is in progress).
+  walkRoad(rec, back = () => this.showChronicle(() => this.showTitle(), 'line')) {
+    if (!canWalkRoad(rec)) return;
+    const save = store.get(SAVE_KEY, null);
+    const live = this.game && !this.game.s.over;
+    const at = live ? this.game.s : save && !save.over && save.v === SAVE_VERSION ? save : null;
+    const go = (b) => this.newRun(rec.seed, b, { walk: rec });
+    this.showCreate({ seed: rec.seed, label: `${rec.name}’s road`, back, guided: false,
+      begin: (b) => (at ? this.confirmAbandon(() => go(b), at.depth, at.player?.level) : go(b)) });
   }
 
   confirmAbandon(go, depth, level) {
