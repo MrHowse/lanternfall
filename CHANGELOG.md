@@ -64,6 +64,13 @@ What changed, newest first, written for players. Each entry ends with a short
   The ground before a reliquary is holy. *For modders:* the item fields
   `holy`, `faith` and `faithAt`, `game.holyHeld(id)`, the `'reliquary'` event,
   tiles 50-51 and `level.reliquary` (MODDING.md, "Reliquaries and holy relics").
+- **Tuning the two new callings.** Small Mercy now heals 4 + your level (it
+  was 4 + half your level), so a votary's prayers carry it the way a potion
+  carries everyone else. A wayside candle gives 2 devotion (a votary 3), up
+  from 1. *For modders:* the sim's bot keeps Ember Dart and Ember-strew away
+  from oil barrels (`Bot.barrelNear`), saves devotion for Vigil from depth 14
+  (`Bot.prayKeep`), and its stuck guard also catches three-tile loops and
+  stairs travel (`Bot.flipWatch`).
 
 ## Long game I: every night leaves a mark (December 2026)
 

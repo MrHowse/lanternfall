@@ -161,6 +161,8 @@ export const RELIQ_STEPS = 24;
 export const SPELL_BARREL_GAP = 1;
 // Item 5: from this depth a votary bot keeps Vigil's cost back (Bot.prayKeep); it says a Hallowed Ring before resting with this much devotion.
 export const VIGIL_KEEP_DEPTH = 14, RING_BOT_DEVOTION = 6;
+// Item 5: turns the bot waits after something in sight stopped its walk to a lamp (Bot.relight; sim-297).
+export const LAMP_BAIL_TURNS = 10, LAMP_BAIL_MAX = 6;
 export const CAST_FLOOR = 250, EMBER_BOT_OIL = 400, WARD_BOT_OIL = 300, MEND_BOT_OIL = 300, SEAR_BOT_OIL = 500;
 const SPELL_DRINK_CELLS = (g, def) => SPELL_ACTS.drink.cells(g, def);
 // group 6: the one lens the bot buys (the verdant lens: noticed from nearer while
@@ -767,7 +769,16 @@ export class Bot {
     if (s.kindle) { if (cheb(p.x, p.y, s.kindle.x, s.kindle.y) <= 1) { this.log('coax lamp'); return g.wait(); } return false; }
     if (!l || l.lit || this.lampSkip === s.depth || !lv.seen[idx(lv, l.x, l.y)]) return false;
     if (!l.paid && this.countOil() <= 2 && !g.blessLampReady?.()) return false; // the Lit Path needs no flask
-    if (p.hp < p.maxHp * 0.7 || g.visibleMonsters().some((m) => !g.mdef(m).townsfolk)) return false;
+    if (p.hp < p.maxHp * 0.7) return false;
+    // Magic and the Chapel, item 5 (sim-297): something in sight stops the walk to
+    // the lamp; after that, wait LAMP_BAIL_TURNS before walking there again, or a
+    // thing seen from one tile and not the next makes the bot step to and fro.
+    // After LAMP_BAIL_MAX such stops on a level, it leaves the lamp for this level.
+    if (g.visibleMonsters().some((m) => !g.mdef(m).townsfolk)) {
+      if (this.lampBail !== s.turn - 1) { if (this.lampBailDepth !== s.depth) { this.lampBailDepth = s.depth; this.lampBails = 0; } if (++this.lampBails >= LAMP_BAIL_MAX) this.lampSkip = s.depth; }
+      this.lampBail = s.turn; return false;
+    }
+    if (this.lampBail != null && s.turn - this.lampBail < LAMP_BAIL_TURNS && cheb(p.x, p.y, l.x, l.y) > 1) return false;
     if (cheb(p.x, p.y, l.x, l.y) === 1) {
       g.interact();
       if (g.s.pendingChoice?.kind === 'lamp') { this.notes.relit = (this.notes.relit || 0) + 1; this.lampChoice(); }
