@@ -352,6 +352,24 @@ test('sounds: every new effect is heard, the new kinds have recipes of their own
   assert.equal(typeof ARMS_TEXT.burn('X'), 'string');
 });
 
+test('lasting light never holds on umbral ground, so a night cache cannot seal you in (sim-296)', () => {
+  let done = false;
+  for (let k = 0; k < 40 && !done; k++) {
+    const g = new Game(reg).newRun(`arms-umbral-${k}`);
+    for (let d = 4; d <= 12 && !done; d++) {
+      g.enterLevel(d);
+      const lv = g.level, list = g.umbralList();
+      if (!list.length) continue;
+      const i = list[0], x = i % lv.w, y = (i / lv.w) | 0;
+      g.lightArea(x, y, 3);
+      assert.equal(lv.lit[i], 0, 'the umbral tile stays dark');
+      assert.ok(lv.lit.some((v, j) => v && Math.abs((j % lv.w) - x) <= 3 && Math.abs(((j / lv.w) | 0) - y) <= 3), 'the ground round it is lit');
+      done = true;
+    }
+  }
+  assert.ok(done, 'found a level with umbral ground');
+});
+
 test('teaching: the arms hint, Help, What\'s new, MODDING, CHANGELOG and the roadmap', () => {
   const h = HINTS.find((x) => x.id === 'arms');
   assert.ok(h);

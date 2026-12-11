@@ -1729,10 +1729,13 @@ export class Game {
     }
   }
 
+  // Lasting light (a scroll of radiance, a beaconstaff). Umbral ground does not
+  // hold it (TILE.umbral): lit for good, a night cache's arch would seal you in
+  // for ever (sim-296, the variety sweep, item 4).
   lightArea(cx, cy, r) {
     const lv = this.level;
     for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
-      if (inside(lv, x, y) && edist(x, y, cx, cy) <= r) lv.lit[idx(lv, x, y)] = 1;
+      if (inside(lv, x, y) && edist(x, y, cx, cy) <= r && !TILE[tileAt(lv, x, y)]?.umbral) lv.lit[idx(lv, x, y)] = 1;
     }
     this.fx.push({ t: 'radiance', x: cx, y: cy, r });
   }
