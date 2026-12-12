@@ -320,6 +320,8 @@ export const tellMethods = {
     const out = [];
     for (const m of this.s.monsters || []) {
       if (!m.tell || m.hp <= 0 || (!all && !m.tell.seen && !this.canSee(m))) continue;
+      // Asleep, or past the turn tellHold forgets it: no blow is coming.
+      if (m.asleep || m.status?.asleep || this.s.turn > m.tell.due + 2) continue;
       const tell = this.tellDef(m);
       if (tell && tell.effect !== 'guard') out.push({ m, tell, cells: m.tell.cells, due: m.tell.due });
     }
