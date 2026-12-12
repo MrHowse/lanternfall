@@ -61,7 +61,12 @@ button.row:hover,button.row:focus-visible{background:var(--panel2);border-color:
 #gear .row .g{font-size:15px}
 #gear .row.cur,#gear .row.free{grid-column:1/-1}
 #pack .row{padding:1px 6px}
-.row.eq .nm::after{content:" (in use)";color:var(--dim);font-size:13px}
+/* In use: the pack and shop screens list worn pieces first under "In use", each with its slot as a tag */
+.row.eq{border-left:3px solid var(--amber)}
+.row .tag{display:inline-block;margin-right:8px;padding:0 6px;border:1px solid #6a5226;border-radius:8px;color:#ffcf8a;background:#2a2216;font:600 12px "Alegreya Sans",sans-serif;line-height:16px;vertical-align:1px}
+.row .iu{color:var(--dim);font:13px "Alegreya Sans",sans-serif}
+.list .grp{color:var(--dim);font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:6px 6px 2px}
+.list .grp:first-child{padding-top:0}
 .mhp{height:4px;background:#0008;border-radius:2px;margin-top:2px}.mhp i{display:block;height:100%;border-radius:2px}
 .empty{color:var(--dim);font-size:14px;padding:2px 6px}
 #mini{width:100%;height:auto;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;margin-top:6px;background:#07090b}

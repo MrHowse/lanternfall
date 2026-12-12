@@ -95,6 +95,15 @@ What changed, newest first, written for players. Each entry ends with a short
   `s.faith.prayers` is gone (prayers are counted in `s.magic.n`); the sim has a
   `--chronicle veteran-magic` fixture whose Warden remembers a wickwright and a
   votary.
+- **An easier pack to read, and your gear kept safe.** The pack (`i`) and the
+  shops list what you are using first, under *In use*, each with a tag for its
+  slot (weapon, armour, ring, charm, lens), then the rest under *Pack*. Every
+  item keeps its letter. A shop will no longer buy what you are using: the
+  button says *In use: take it off first*, and *Take it off* (`R`) puts it
+  away without leaving the shop, so you can then sell it. Your chest at home
+  takes worn gear as before. *For modders:* `ui.inUseFirst(list)`,
+  `ui.slotWord(it)` and `ui.groupedRows(list, row)` in `src/ui.js`; the engine's
+  `game.sell()` is unchanged (the sim's bot and mods can still sell worn gear).
 - **A sleeping monster no longer threatens a blow.** A monster put to sleep in
   the middle of a wind-up (a wand of drowse, a lullaby) used to leave its
   hatched tiles on the floor for the rest of the visit, though the blow could

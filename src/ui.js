@@ -1155,6 +1155,29 @@ export class UI {
     $('c-leave').onclick = leave;
   }
 
+  // The pack as the pack and shop screens list it: what you are using first, in
+  // slot order (weapon, armour, rings, charm, lens), then the rest as it lies.
+  // Display order only: each item keeps its letter, its place in player.inv.
+  inUseFirst(list) {
+    const g = this.game, slot = (it) => EQUIP_SLOTS.findIndex((k) => g.player.equip[k] === it.id);
+    const worn = list.filter((it) => g.isEquipped(it)).sort((a, b) => slot(a) - slot(b));
+    return [...worn, ...list.filter((it) => !g.isEquipped(it))];
+  }
+  // The slot an item is worn in, as a word ('weapon', 'ring'), or '' if it is not worn.
+  slotWord(it) {
+    const k = EQUIP_SLOTS.find((s) => this.game.player.equip[s] === it.id);
+    return k ? SLOT_NAMES[k] || k : '';
+  }
+  // Rows under two small headings, "In use" and "Pack", when anything is in use.
+  // row(item, i) is one row's HTML; i is its place in `list` (already inUseFirst).
+  groupedRows(list, row) {
+    const g = this.game, used = list.filter((it) => g.isEquipped(it)).length;
+    if (!used) return list.map(row).join('');
+    const rest = list.length - used;
+    return `<div class="grp">In use</div>${list.slice(0, used).map((it, i) => row(it, i)).join('')}`
+      + (rest ? `<div class="grp">Pack</div>${list.slice(used).map((it, i) => row(it, used + i)).join('')}` : '');
+  }
+
   showInventory(mode = 'use', selectId = null) {
     const g = this.game; if (!g || g.s.over) return;
     if (this.targeting) this.endTarget();
@@ -1163,7 +1186,7 @@ export class UI {
     // Zapping lists only wands and staves; using and throwing list everything.
     // Items keep the letters they have in the side panel.
     const zappy = (it) => ['wand', 'staff'].includes(g.idef(it).kind);
-    const list = mode === 'zap' ? inv.filter(zappy) : inv.slice();
+    const list = this.inUseFirst(mode === 'zap' ? inv.filter(zappy) : inv.slice());
     if (mode === 'zap') {
       if (!list.length) { g.msg('You have no wand or staff to zap.', 'dim'); this.after(); return; }
       if (list.length === 1) { this.startZap(list[0].id); return; }
@@ -1183,7 +1206,7 @@ export class UI {
       $('sheet').innerHTML = `
         <h2>${{ throw: 'Throw what?', zap: 'Zap which wand or staff?' }[mode] || 'Your pack'}</h2>
         <div class="inv">
-          <div class="list">${list.map((x, i) => `<button class="row${i === sel ? ' sel' : ''}${g.isEquipped(x) ? ' eq' : ''}" data-i="${i}"${i === sel ? ' aria-current="true"' : ''}><span class="g" style="color:${g.itemColour(x)}">${esc(g.idef(x).glyph)}</span><span class="nm">${esc(g.itemName(x))}</span><span class="r">${letter(x)}</span></button>`).join('')}</div>
+          <div class="list">${this.groupedRows(list, (x, i) => `<button class="row${i === sel ? ' sel' : ''}${g.isEquipped(x) ? ' eq' : ''}" data-i="${i}"${i === sel ? ' aria-current="true"' : ''}><span class="g" style="color:${g.itemColour(x)}">${esc(g.idef(x).glyph)}</span><span class="nm">${esc(g.itemName(x))}</span><span class="r">${g.isEquipped(x) ? `<span class="tag">${esc(this.slotWord(x))}</span>` : ''}${letter(x)}</span></button>`)}</div>
           <div class="detail">${it ? `
             <h3><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span>${esc(g.itemName(it))}</h3>
             ${facts ? `<p class="k">${facts}</p>` : ''}
@@ -1288,7 +1311,10 @@ export class UI {
     if (!shop) { g.leaveShop(); return; }
     if (shop.board) { this.showBoard(); return; }
     const home = !!shop.stash, p = g.player;
-    const lists = { left: () => (home ? g.stash() : g.shopStock(id)), right: () => p.inv };
+    const lists = { left: () => (home ? g.stash() : g.shopStock(id)), right: () => this.inUseFirst(p.inv) };
+    // What you are using is never sold from under you: take it off first (the
+    // Take it off button, or the pack screen). Your chest takes it as before.
+    const inUse = (it, s) => !home && s === 'right' && g.isEquipped(it);
     let side = home || !lists.left().length ? 'right' : 'left';
     const sel = { left: 0, right: 0 };
     let note = '';
@@ -1305,23 +1331,38 @@ export class UI {
         const unit = lot > 1 ? `<small>/${lot}</small>` : it.qty > 1 ? '<small> each</small>' : '';
         return `<span class="${c > (p.gold || 0) ? 'dear' : ''}">${c}${unit}</span>`;
       }
+      if (inUse(it, s)) return `<span class="tag">${esc(this.slotWord(it))}</span><span class="iu">in use</span>`;
       const c = g.sellPrice(it, id);
       return c ? `+${c}` : '<span class="no">—</span>';
     };
     const rows = (s) => {
       const list = lists[s]();
       if (!list.length) return `<div class="empty">${s === 'left' ? (home ? 'The chest is empty.' : 'Sold out until your next trip down.') : 'Your pack is empty.'}</div>`;
-      return list.map((it, i) => `<button class="row${s === side && i === sel[s] ? ' sel' : ''}${s === 'right' && g.isEquipped(it) ? ' eq' : ''}" data-side="${s}" data-i="${i}"${s === side && i === sel[s] ? ' aria-current="true"' : ''}><span class="g" style="color:${colourOf(it, s)}">${esc(g.idef(it).glyph)}</span><span class="nm">${nameOf(it, s)}</span><span class="r">${price(it, s)}</span></button>`).join('');
+      const row = (it, i) => `<button class="row${s === side && i === sel[s] ? ' sel' : ''}${s === 'right' && g.isEquipped(it) ? ' eq' : ''}" data-side="${s}" data-i="${i}"${s === side && i === sel[s] ? ' aria-current="true"' : ''}><span class="g" style="color:${colourOf(it, s)}">${esc(g.idef(it).glyph)}</span><span class="nm">${nameOf(it, s)}</span><span class="r">${home && s === 'right' && g.isEquipped(it) ? `<span class="tag">${esc(this.slotWord(it))}</span>` : ''}${price(it, s)}</span></button>`;
+      return s === 'right' ? this.groupedRows(list, row) : list.map(row).join('');
     };
     const act = () => {
       const list = lists[side](), it = list[sel[side]];
       if (!it) return;
+      if (inUse(it, side)) { note = g.isStuck?.(it) ? `Your ${g.itemName(it)} is cursed: it will not come off to be sold.` : `You are using your ${g.itemName(it)}. Take it off first if you mean to sell it.`; draw(); return; }
       const n = g.s.log.length;
       if (home) (side === 'left' ? g.stashTake(it.id) : g.stashPut(it.id));
       else if (side === 'left') g.buy(id, it.id);
       else if (!g.sell(id, it.id)) g.msg(`${shop.keeper || 'The keeper'} won’t buy that.`, 'dim');
       note = g.s.log.length > n || g.s.log[g.s.log.length - 1]?.n > 1 ? g.s.log[g.s.log.length - 1].text : '';
       sel[side] = Math.max(0, Math.min(sel[side], lists[side]().length - 1));
+      this.after(); draw();
+    };
+    // Take off the piece chosen in your pack, and keep it chosen where it moves to.
+    const takeOff = () => {
+      const it = lists.right()[sel.right];
+      if (!it || !inUse(it, 'right') || g.isStuck?.(it)) return;
+      const n = g.s.log.length;
+      g.toggleEquip(it.id);
+      // A turn spent (act) counts as walking out of the shop; we are still in its doorway.
+      if (!g.s.shop && g.shopAt(p.x, p.y)?.id === id) g.s.shop = id;
+      note = g.s.log.length > n ? g.s.log[g.s.log.length - 1].text : '';
+      sel.right = Math.max(0, lists.right().indexOf(it));
       this.after(); draw();
     };
     const pay = (k) => {
@@ -1342,7 +1383,9 @@ export class UI {
       let verb = '', cost = 0, can = true;
       if (it && home) verb = side === 'left' ? 'Take' : 'Put in the chest';
       else if (it && side === 'left') { const lot = g.buyLot(it); cost = g.buyPrice(it, id) * lot; verb = `Buy ${lot > 1 ? lot + ' ' : ''}for ${cost} gold`; can = cost <= (p.gold || 0); }
+      else if (it && inUse(it, side)) { verb = g.isStuck?.(it) ? 'Cursed: it will not come off' : 'In use: take it off first'; can = false; }
       else if (it) { cost = g.sellPrice(it, id); verb = cost ? `Sell for ${cost} gold` : 'Not wanted here'; can = cost > 0; }
+      const canTakeOff = it && inUse(it, side) && !g.isStuck?.(it);
       const stashFull = home && side === 'right' && g.stash().length >= STASH_MAX;
       $('sheet').innerHTML = `
         <div class="shop-head"><h2 style="color:${shop.colour}">${esc(shop.name)}</h2><span class="purse">${p.gold || 0} gold</span></div>
@@ -1358,6 +1401,7 @@ export class UI {
           <p>${esc(known ? d.desc : 'You don’t know what this does yet.')}</p>` : '<p class="k">Nothing chosen.</p>'}
           <div class="btns">
             ${it ? `<button class="btn main" id="s-act"${can && !stashFull ? '' : ' disabled'}><kbd>Enter</kbd> ${esc(stashFull ? 'The chest is full' : verb)}</button>` : ''}
+            ${canTakeOff ? '<button class="btn" id="s-off"><kbd>R</kbd> Take it off</button>' : ''}
             ${svcs.map((v, k) => { const c = v.cost(g); return `<button class="btn svc" data-k="${k}" title="${esc(v.desc || '')}"${c == null || c > (p.gold || 0) ? ' disabled' : ''}><kbd>${k + 1}</kbd> ${esc(v.name)}${noteOf(v) ? ` <small>(${esc(noteOf(v))})</small>` : c == null ? ' <small>(not needed)</small>' : c ? ` <small>${c} gold</small>` : ' <small>free</small>'}</button>`; }).join('')}
             <button class="btn" id="s-leave"><kbd>Esc</kbd> Leave</button>
           </div>
@@ -1367,6 +1411,7 @@ export class UI {
       for (const b of document.querySelectorAll('.trade .row')) b.onclick = () => { side = b.dataset.side; sel[side] = Number(b.dataset.i); note = ''; draw(); };
       for (const b of document.querySelectorAll('.btn.svc')) b.onclick = () => pay(Number(b.dataset.k));
       if ($('s-act')) $('s-act').onclick = act;
+      if ($('s-off')) $('s-off').onclick = takeOff;
       $('s-leave').onclick = () => this.closeModal();
       this.labelSheet();
       const cur = document.querySelector('.trade .row.sel');
@@ -1380,6 +1425,7 @@ export class UI {
       const list = lists[side]();
       if (e.key === 'Escape') { e.preventDefault(); this.closeModal(); return; }
       if (e.key === 'Enter') { e.preventDefault(); act(); return; }
+      if (e.key === 'r' || e.key === 'R') { e.preventDefault(); takeOff(); return; }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel[side] = Math.max(0, Math.min(list.length - 1, sel[side] + (e.key === 'ArrowDown' ? 1 : -1))); note = ''; draw(); return; }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); side = e.key === 'ArrowLeft' ? 'left' : 'right'; note = ''; draw(); return; }
       const n = Number(e.key);
