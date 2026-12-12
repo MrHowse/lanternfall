@@ -1064,8 +1064,10 @@ by both the Dawn Road's 2 and this. The `keeperWin` reducer adds to
 keeper in `chron.flags.keeperFirst = { night, name, calling }`; the Night card
 says Tamsin Reed writes the name into the Codex. The ordinary `win` event
 already teaches the Warden the calling, so there is no `@keeper` memory. The
-Codex's foot counts the pages still to find, or says the stone may be set back,
-and names the first keeper.
+Codex's foot (`codexTabHtml(codex, events, flags, barred)` in
+`src/ui-codex.js`) counts the pages still to find, or says the stone may be set
+back (in today's descent or a walked road, `barred`, it says not here), and
+names the first keeper.
 
 The Archivist (`archivist`, unlock `keeperWins` 1) knows every scroll on sight
 and has `trait.echoSight: 3`: `game.lastNightShown()` reads

@@ -12,8 +12,8 @@ What changed, newest first, written for players. Each entry ends with a short
   line on the Night card. Pages found that same night count; not in today's
   descent or a walked road. Your first keeper's win opens a new calling, the
   Archivist: Tamsin Reed's apprentice, who knows every scroll on sight and
-  reads echoes by Wick light, with a dagger, leather, a scroll of mapping, two
-  potions of healing and a flask of oil. The Codex now says how many pages are
+  reads echoes by Wick light, with a dagger, leather, a scroll of mapping, one
+  potion of healing and a flask of oil. The Codex now says how many pages are
   left before the stone may be set back. Your Chronicle is upgraded (version
   5); nothing is lost and old wins stay ordinary wins. *For modders:* the
   ending is an `api.addEnding` with an `ok` (`src/packs/keeper.js`); a

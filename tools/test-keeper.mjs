@@ -23,7 +23,8 @@ import { HELP_TABS, tabText } from '../src/ui-help.js';
 import { v1VeteranText, veteranChronicle } from './chronicle-fixtures.mjs';
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 };
-const { codexTabHtml } = await import('../src/ui-codex.js');
+const { codexTabHtml, installCodexUi } = await import('../src/ui-codex.js');
+const { wonHow } = await import('../src/ui-chronicle.js');
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -175,13 +176,13 @@ test('the Archivist: locked until the first keeper win, then open; the Warden na
   assert.equal(Object.keys(v.codex).length, CODEX.length, 'every Codex page');
 });
 
-test('the Archivist\'s start: dagger, leather, mapping, two healing, one oil; every scroll known; echoes by Wick light', () => {
+test('the Archivist\'s start: dagger, leather, mapping, one healing, one oil; every scroll known; echoes by Wick light', () => {
   const g = new Game(reg).newRun('kp-arch', botBuild(reg, 'kp-arch', { calling: 'archivist' }));
   const p = g.player;
   assert.equal(g.s.kit, 'archivist');
   const inv = Object.fromEntries(p.inv.map((it) => [it.type, it.qty || 1]));
   assert.deepEqual(Object.keys(inv).sort(), ['dagger', 'leather', 'oil', 'p_heal', 's_map'].sort());
-  assert.equal(inv.p_heal, 2);
+  assert.equal(inv.p_heal, 1);
   assert.equal(inv.s_map, 1);
   assert.equal(g.idef(p.inv.find((it) => it.id === p.equip.weapon)).id, 'dagger');
   assert.equal(g.idef(p.inv.find((it) => it.id === p.equip.armour)).id, 'leather');
@@ -283,12 +284,31 @@ test('the teaching: a hint below the town once ready, the Codex\'s foot, What\'s
   const first = { night: 7, name: 'Ada', calling: 'wanderer' };
   assert.ok(codexTabHtml(ALL, [], { keeperFirst: first }).includes(KEEPER_TEXT.codexFirst(first)));
   assert.ok(!codexTabHtml(ALL, [], { keeperFirst: 'junk' }).includes('First set back'));
+  // ...but not in today's descent or a walked road, where the stone is not offered.
+  const barred = codexTabHtml(ALL, [], {}, true);
+  assert.ok(barred.includes(KEEPER_TEXT.codexBarred) && !barred.includes(KEEPER_TEXT.codexDone));
+  assert.ok(codexTabHtml(BUT_ONE, [], {}, true).includes(KEEPER_TEXT.codexLeft(1)));
+  // The Chronicle's Codex tab during a run passes the bar from the live game.
+  class FakeUi { chronicle() { return { ...emptyChronicle(), codex: ALL }; } }
+  installCodexUi(FakeUi);
+  const ui = new FakeUi();
+  ui.game = new Game(reg).newRun('kp-foot', 'wanderer', { chronicle: { ...emptyChronicle(), codex: ALL } });
+  assert.ok(ui.codexHtml().includes(KEEPER_TEXT.codexDone));
+  ui.game.s.daily = true;
+  assert.ok(ui.codexHtml().includes(KEEPER_TEXT.codexBarred), 'daily');
+  ui.game.s.daily = false; ui.game.s.walk = { seed: 'x', name: 'Wren', depth: 5 };
+  assert.ok(ui.codexHtml().includes(KEEPER_TEXT.codexBarred), 'walk');
+  // The Chronicle's head: one parenthetical.
+  assert.equal(wonHow({ wins: 3 }), '');
+  assert.equal(wonHow({ dawnWins: 1, keeperWins: 2 }), ' (<b>1</b> at dawn, <b>2</b> kept)');
+  assert.equal(wonHow({ keeperWins: 1 }), ' (<b>1</b> kept)');
   // What's new and Help.
   assert.match(WHATS_NEW_ID, /^knowledge-\d+$/);
   assert.match(WHATS_NEW.find((b) => b.id === 'dawn').text, /set it back/);
   const between = HELP_TABS.find((t) => t.id === 'between');
   const words = tabText(between, {});
   assert.match(words, /Set it back/);
+  assert.match(words, /At \d+ candles she tells of the fallen \(free\); at \d+, for \d+ gold once a descent/, 'the candle wall keeps its rules');
   assert.ok(words.split(' ').length < 280, `${words.split(' ').length} words`);
   // --tune reaches it.
   assert.equal(TUNING.KEEPER, KEEPER);

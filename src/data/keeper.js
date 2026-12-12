@@ -32,6 +32,8 @@ export const KEEPER_TEXT = {
   night: (name) => `The Dawnstone is back in its cradle. Tamsin Reed writes ${name || 'a keeper'} into the Codex.`,
   // The Codex's foot.
   codexDone: 'Every page. Lift the Dawnstone and you may set it back.',
+  // ...in today's descent or a walked road, where the stone is not offered.
+  codexBarred: 'Every page. The Dawnstone may be set back, but not in today’s descent or a walked road.',
   codexLeft: (n) => `${n} more ${n === 1 ? 'page' : 'pages'} and the Dawnstone may be set back.`,
   codexFirst: (f) => `First set back on night ${f.night}${f.name ? ` by ${f.name}` : ''}.`,
   // The once-only hint (src/data/hints.js), when every page is known below the town.

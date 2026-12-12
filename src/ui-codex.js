@@ -39,8 +39,10 @@ function addCss() {
 // The Codex as HTML: every chapter, its pages found (newest this descent
 // marked), the rest as ???. `codex` is chron.codex; `events` are this descent's
 // Chronicle events not yet folded in (pages found tonight); `flags` is
-// chron.flags (the Keeper ending's foot reads flags.keeperFirst).
-export function codexTabHtml(codex = {}, events = [], flags = {}) {
+// chron.flags (the Keeper ending's foot reads flags.keeperFirst); `barred` is
+// true in today's descent or a walked road, where the stone is never set back
+// (src/keeper.js keeperReady), so the foot does not promise it.
+export function codexTabHtml(codex = {}, events = [], flags = {}, barred = false) {
   const before = codexFound(codex), found = codexFound(codex, events);
   const total = CODEX_DISTRICTS.reduce((n, d) => n + chapterPages(d).length, 0);
   const chapters = CODEX_DISTRICTS.map((d) => {
@@ -53,7 +55,7 @@ export function codexTabHtml(codex = {}, events = [], flags = {}) {
   }).join('');
   // The Keeper ending (src/keeper.js): every page lets the Dawnstone be set back.
   const first = flags?.keeperFirst && typeof flags.keeperFirst === 'object' ? flags.keeperFirst : null;
-  const keeper = `<p class="keeper">${esc(found.size >= total ? KT.codexDone : KT.codexLeft(total - found.size))}${first ? ` ${esc(KT.codexFirst(first))}` : ''}</p>`;
+  const keeper = `<p class="keeper">${esc(found.size >= total ? (barred ? KT.codexBarred : KT.codexDone) : KT.codexLeft(total - found.size))}${first ? ` ${esc(KT.codexFirst(first))}` : ''}</p>`;
   return `<div class="codex"><p class="cintro">${esc(CT.intro)} ${esc(CT.count(found.size, total))}</p>
     <div class="scrollbox">${found.size ? '' : `<p class="left">${esc(CT.none)}</p>`}${chapters}${keeper}</div></div>`;
 }
@@ -73,7 +75,7 @@ export function installCodexUi(UI) {
     this.openModal(`
       <div class="shop-head"><h2 style="color:${shop.colour}">${esc(shop.name)}</h2></div>
       <p class="greet">${esc(shop.greet || '')}</p>
-      ${codexTabHtml(c.codex, events, c.flags)}
+      ${codexTabHtml(c.codex, events, c.flags, !!(g.s.daily || g.s.walk))}
       <div class="btns"><button class="btn main" id="cx-leave"><kbd>Esc</kbd> Leave</button></div>`,
     (e) => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); this.closeModal(); } });
     $('sheet').classList.add('wide');
@@ -88,7 +90,7 @@ export function installCodexUi(UI) {
     addCss();
     const g = this.game?.s && this.chronRecorded !== this.game ? this.game : null;
     const c = this.chronicle();
-    return codexTabHtml(c.codex, g?.s.chronOut || [], c.flags);
+    return codexTabHtml(c.codex, g?.s.chronOut || [], c.flags, !!(g?.s.daily || g?.s.walk));
   };
 
   // The tooltip: an echo in your light, and the Archive's door.
