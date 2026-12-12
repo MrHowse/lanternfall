@@ -204,6 +204,8 @@ test('M opens Sound and motion, next to m for mute; it keeps an aim (11c)', () =
   assert.equal(lookLists.length, 3, 'three look-only lists');
   for (const l of lookLists) assert.ok(l.includes("'soundsheet'"), l);
   assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /title="Sound \(m\) · settings \(M\)"/);
+  // A focused volume slider still lets m and M through to the sheet (clicking a slider focuses it).
+  assert.ok(src.includes("e.target.type === 'range' && (e.key === 'm' || e.key === 'M')"), 'm and M pass from a slider');
 });
 
 test('seven help tabs, each short, in the game’s spelling', () => {

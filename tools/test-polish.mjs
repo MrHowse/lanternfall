@@ -327,6 +327,8 @@ test('Text size reaches the whole screen: log, side panel, action bar, banner, s
   // Large text keeps a sheet inside the window (zoom scales its max-height too).
   assert.ok(/html\[data-fs="large"\] #sheet\{max-height:calc\(\(100vh - 40px\) \/ 1\.12\)\}/.test(src));
   assert.ok(src.includes('Changes all text'), 'the setting says it changes all text');
+  // Under Large on an ordinary laptop width the action bar drops its key chips to stay on one row.
+  assert.ok(src.includes('@media (min-width:901px) and (max-width:1439px){html[data-fs="large"] #actions kbd{display:none}}'), 'large bar stays one row');
 });
 
 test('the lamplighter’s speech bubble wraps at 28 characters and fades only with motion on (11i)', () => {

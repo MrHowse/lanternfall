@@ -100,6 +100,8 @@ html[data-fs="large"] #tip{font-size:16px}
 html[data-fs="small"] :is(#actions,#banner,#sheet,#hint-toast,#guide-card,#hud-tip){zoom:.9}
 html[data-fs="large"] :is(#actions,#banner,#sheet,#hint-toast,#guide-card,#hud-tip){zoom:1.12}
 html[data-fs="large"] #sheet{max-height:calc((100vh - 40px) / 1.12)}
+/* Large text keeps the action bar on one row on an ordinary laptop: below 1440 px the key chips go (the keys are in Help). */
+@media (min-width:901px) and (max-width:1439px){html[data-fs="large"] #actions kbd{display:none}}
 @media (min-width:901px){html[data-fs="large"] #play{grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr) auto 180px}
   html[data-fs="small"] #play{grid-template-columns:minmax(0,1fr) 280px;grid-template-rows:minmax(0,1fr) auto 135px}}
 #sheet .firstrun{border:1px solid var(--amber);border-radius:12px;background:linear-gradient(135deg,#2a2216,#14181b 70%);padding:16px 18px;margin:8px 0 14px;display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:center}

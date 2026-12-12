@@ -12,7 +12,8 @@ What changed, newest first, written for players. Each entry ends with a short
 - **Text size changes all the text.** Small and Large under *Text and hints* now
   scale the action bar, the banner, every sheet, the hint toast and the guide card
   as well as the log and the side panel; under Large a sheet still fits the
-  window. *For modders:* the selectors are listed in the `html[data-fs]` rules in
+  window, and on a laptop-width screen the action bar drops its key letters to
+  stay on one row. *For modders:* the selectors are listed in the `html[data-fs]` rules in
   `src/ui-guide.js`.
 - **Damage to you stays red.** Fire, frost, poison or a shove hurting you used
   to show in the same colour as the same damage you deal. Damage to you is now
