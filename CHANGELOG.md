@@ -100,7 +100,8 @@ What changed, newest first, written for players. Each entry ends with a short
   slot (weapon, armour, ring, charm, lens), then the rest by kind, under
   *Potions*, *Scrolls*, *Wands and staves*, *Oil and tools*, *Ammunition*,
   *Weapons*, *Armour*, *Rings*, *Charms* and *Lenses*. Every item keeps its
-  letter, and the list scrolls to keep the one you choose in view. A shop will no longer buy what you are using: the
+  letter, and the list scrolls to keep the one you choose in view. The pack
+  in the side panel is grouped by kind the same way. A shop will no longer buy what you are using: the
   button says *In use: take it off first*, and *Take it off* (`R`) puts it
   away without leaving the shop, so you can then sell it. Your chest at home
   takes worn gear as before. *For modders:* a kind of your own goes under

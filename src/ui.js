@@ -765,12 +765,13 @@ export class UI {
     $('gear').innerHTML = gear.join('');
     const pack = p.inv.filter((it) => !g.isEquipped(it));
     $('pack-count').textContent = `${p.inv.length} / ${INV_MAX}`;
-    $('pack').innerHTML = pack.length ? pack.map((it) => {
+    // By kind, under small headings, as the pack screen lists it (PACK_GROUPS); letters unchanged.
+    $('pack').innerHTML = pack.length ? this.groupedRows(this.inUseFirst(pack), (it) => {
       const d = g.idef(it);
       // A staff says when its next charge comes back (src/staves.js).
       const tip = d.kind === 'staff' ? ` title="${esc(g.staffFacts(it))}"` : '';
       return `<button class="row" data-item="${it.id}"${tip}><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${LETTERS[p.inv.indexOf(it)]}</span></button>`;
-    }).join('') : '<div class="empty">Empty.</div>';
+    }) : '<div class="empty">Empty.</div>';
     this.r.minimap($('mini'));
   }
 

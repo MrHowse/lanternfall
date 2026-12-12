@@ -61,6 +61,8 @@ button.row:hover,button.row:focus-visible{background:var(--panel2);border-color:
 #gear .row .g{font-size:15px}
 #gear .row.cur,#gear .row.free{grid-column:1/-1}
 #pack .row{padding:1px 6px}
+#pack .grp{color:var(--dim);font:700 11px "Alegreya Sans",sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:4px 6px 0}
+#pack .grp:first-child{padding-top:0}
 /* In use: the pack and shop screens list worn pieces first under "In use", each with its slot as a tag */
 .row.eq{border-left:3px solid var(--amber)}
 .row .tag{display:inline-block;margin-right:8px;padding:0 6px;border:1px solid #6a5226;border-radius:8px;color:#ffcf8a;background:#2a2216;font:600 12px "Alegreya Sans",sans-serif;line-height:16px;vertical-align:1px}
