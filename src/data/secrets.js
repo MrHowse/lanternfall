@@ -24,8 +24,10 @@ export const SECRET_HOMES = Object.freeze({
 });
 
 // Live entries with no home, on purpose: the Warden's Hall and the Dawn Road
-// (found only in the Hall or after a win), and the two a single calling learns.
-export const SECRET_UNHOMED = Object.freeze(['warden-starved', 'dawn-road', 'refuge', 'wickwrights', 'votaries']);
+// (found only in the Hall or after a win), the two a single calling learns, and
+// parley (the Remnants, group 9 item 4: live after the map was frozen, so it
+// opens no district).
+export const SECRET_UNHOMED = Object.freeze(['warden-starved', 'dawn-road', 'refuge', 'wickwrights', 'votaries', 'parley']);
 
 // The numbers.
 export const SECRET = {

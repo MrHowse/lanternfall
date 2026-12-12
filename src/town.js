@@ -353,7 +353,7 @@ export const townMethods = {
     s.levelPop = kept.pop ?? this.hostileCount();
     for (const m of s.monsters) { m.hunting = false; m.target = null; m.lost = 0; }
   },
-  hostileCount() { return this.s.monsters.filter((m) => m.hp > 0 && !this.mdef(m)?.townsfolk).length; },
+  hostileCount() { return this.s.monsters.filter((m) => m.hp > 0 && !this.mdef(m)?.townsfolk && !m.peaceful).length; }, // not the Remnants at peace (src/remnants.js)
   // After the player has been placed on a revisited level.
   moveIn(away) {
     const s = this.s, depth = s.depth, lv = this.level, p = this.player;

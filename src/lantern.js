@@ -444,7 +444,7 @@ export const lanternMethods = {
   ambushes(att, def) {
     if (att !== this.player || def === this.player || def.asleep || def.hunting) return false;
     const d = this.mdef(def);
-    if (d.boss || d.townsfolk) return false;
+    if (d.boss || d.townsfolk || def.peaceful) return false;
     const st = this.stats();
     if (st.lit && st.dial > 1) return false;
     return this.unlitAt(att.x, att.y, true);

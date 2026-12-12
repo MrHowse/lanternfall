@@ -377,7 +377,7 @@ export const SPELL_ACTS = {
       const keep = (lv.sear || []).filter(([a, b, t]) => t > s.turn && !z.path.some(([c, d]) => c === a && d === b));
       const lit = z.path.filter(([a, b]) => g.spellLightHolds(a, b)).map(([a, b]) => [a, b, until]);
       if (keep.length || lit.length) lv.sear = [...keep, ...lit];
-      const hit = z.monsters.filter((m) => m.hp > 0 && !g.mdef(m).townsfolk);
+      const hit = z.monsters.filter((m) => m.hp > 0 && !g.harmless(m));
       if (hit.length) g.msg(MAGIC_TEXT.searHit(hit.length), 'hit');
       for (const m of hit) {
         const d = g.mdef(m);

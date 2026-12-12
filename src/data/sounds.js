@@ -390,6 +390,15 @@ export const SOUNDS = {
   fingerBite: { type: 'tone', wave: 'sine', freq: 1175, to: 1100, dur: 0.25, gain: 0.03, rev: 0.3 },
   relicWake: { type: 'tone', wave: 'sine', freq: 784, to: 1046, dur: 0.7, attack: 0.1, gain: 0.03, rev: 0.5 },
   relicCold: { type: 'tone', wave: 'sine', freq: 784, to: 523, dur: 0.7, attack: 0.05, gain: 0.02, rev: 0.5 },
+  // The Remnants (src/remnants.js): a parley opening (low voices, a hummed
+  // note), oil poured into their lamp for a trade, and a people turning on you
+  // (a pot dropped, a sour chord).
+  parley: { type: 'noise', color: 'brown', filter: 'bandpass', freq: 260, to: 220, q: 3, dur: 0.6, attack: 0.12, gain: 0.035, wobble: 4, depth: 0.1,
+    also: [{ type: 'tone', wave: 'sine', freq: 220, to: 220, dur: 0.7, attack: 0.15, gain: 0.02, delay: 0.1, rev: 0.4 }] },
+  trade: { type: 'noise', color: 'pink', filter: 'lowpass', freq: 900, to: 400, dur: 0.4, attack: 0.03, gain: 0.04,
+    also: [{ type: 'pluck', freqs: [659, 988], step: 0.08, dur: 0.4, gain: 0.03, bright: 2600, delay: 0.25 }] },
+  angered: { type: 'noise', color: 'white', filter: 'bandpass', freq: 1400, q: 1.5, dur: 0.18, gain: 0.06,
+    also: [{ type: 'chord', wave: 'sawtooth', freqs: [185, 196, 277], step: 0.02, dur: 0.7, gain: 0.03, lp: 1600, delay: 0.08 }] },
 };
 
 // game.fx entry type -> sound key. A few types pick a variant in src/audio.js
@@ -478,6 +487,8 @@ export const FX_SOUNDS = {
   blessing: 'blessing', blessingEnd: 'blessingEnd',
   // Magic and the Chapel, item 4 (src/faith.js): a reliquary opened, the censer, the Finger, a held relic waking or cold.
   reliquary: 'reliquary', censer: 'censer', fingerBite: 'fingerBite', relicWake: 'relicWake', relicCold: 'relicCold',
+  // The Remnants (src/remnants.js): a parley opened, a trade made, a people turned on you.
+  parley: 'parley', trade: 'trade', angered: 'angered',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes

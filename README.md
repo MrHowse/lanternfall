@@ -210,6 +210,17 @@ slowly and shuttered, and most things hunting you cannot follow. The Glass Nave
 is a mirrored cathedral with walls of coloured glass you can see through but not
 cross.
 
+**The Remnants.** Three peoples never left: the Tallow-Widows in the Chandlers'
+Ward, the Punt-folk in Bellwater and the Dimmed Choir in the Glass Nave. Each
+keeps one hold a descent, a dead-end room on one of its district's depths. They
+are not hunting you (a `~` over their heads). Turn your lantern down to Wick, or
+shut it, and walk into one to talk: they trade help for lantern oil, never
+gold. The widows sell tallow bombs that slick the floor with grease and set it
+burning, the punt-folk eel stew and a ride to the stairs down, the choir a
+lullaby scroll, a potion of the unseen and what the Warden is tonight; all
+three let you sleep safe among them. Bright, they will not talk, and walking
+into one again attacks: then all of them turn on you and the trade is gone.
+
 **Uniques, relics and the Warden.** Six named monsters, each with a trick and a
 relic, turn up at most once a run in their own districts. Relics change how you
 play: a sword that grows with every kill, a cloak that hides you whenever
@@ -316,6 +327,7 @@ in Node too (the tests and the bot use it there).
 | `src/chronicle.js`, `src/flame.js` | The Chronicle (the lifetime store, pure) and the Line of the Flame: memories and gutterlights. |
 | `src/echoes.js`, `src/ui-codex.js` | Echoes of the last night and the Codex: placing and playing echoes, filing pages; the Archive and the book. |
 | `src/keeper.js`, `src/data/keeper.js`, `src/packs/keeper.js` | The Keeper ending: SET IT BACK, offered with every Codex page known; the keeper's win and its score; the Chronicle's `keeperWins` (the Archivist's unlock). |
+| `src/remnants.js`, `src/data/remnants.js`, `src/packs/remnants.js` | The Remnants: the three peoples' holds (placed on their own seed stream), the parley and its trades for oil, `game.harmless(m)`. |
 | `src/secrets.js`, `src/data/secrets.js`, `src/packs/secrets.js` | District secrets: each Lore of Ruin entry's home district, and the guarded vault an open district gets once a descent (dug, taken over or raised on its own seed stream). |
 | `src/monsterpages.js` | Monster pages: what you have learnt about each kind, counted per run, kept in the Chronicle, shown in tooltips. |
 | `src/gen/` | District map generators: `cellarways.js`, `chandlers.js` (the Chandlers' Ward), `bellwater.js` (canals), `wickworks.js` (the Wickworks foundry), `nave.js` (the Glass Nave), `rootward.js` (Rootward's roots). |
@@ -443,7 +455,8 @@ candles on her wall and a line of the flame, so measure it with
 a prayer, so a wickwright's or votary's A/B shows what its spells or prayers
 are worth; `--no-chapel` takes the wayside candles and all devotion out of the
 world (a votary then cannot pray at all); `--no-bless` never buys one of
-Sister Ama's blessings; `--calling a,b,c` spreads the
+Sister Ama's blessings; `--no-remnants` takes the Remnants' holds out of the
+world (the bot never trades with them and walks round them, so expect about 0); `--calling a,b,c` spreads the
 runs over just those callings, as `--calling all` does over every one
 (`--calling wanderer,lamplighter,sellsword,alchemist,shade,veteran,sapper` replays
 the seven callings from before the Wickwright, seed for seed); `--bot-lens <id>` makes

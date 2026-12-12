@@ -148,7 +148,7 @@ export const lanternArtMethods = {
       lv.lance = [...keep, ...z.path.map(([x, y]) => [x, y, until])];
       this.msg(ARTS_TEXT.lance, 'info');
       this.fx.push({ t: 'lance', from: [p.x, p.y], path: z.path.map(([x, y]) => [x, y]), colour: '#fff4c8' });
-      const marked = z.monsters.filter((m) => m.hp > 0 && !m.disguised && !this.mdef(m).townsfolk);
+      const marked = z.monsters.filter((m) => m.hp > 0 && !m.disguised && !this.harmless(m));
       const mark = this.lanceMarkTurns ? this.lanceMarkTurns(LANCE.mark) : LANCE.mark; // a bullseye lens (src/charms.js)
       for (const m of marked) m.status.marked = Math.max(m.status.marked || 0, mark + 1);
       this.lightDirty();

@@ -15,8 +15,9 @@ export default {
       id: 'secret_vault', name: 'district vault', weight: 0, depth: [1, 14], loot: 0,
       found: (r) => SECRET_VAULTS[r?.district]?.found || SECRET_TEXT.found,
     });
-    // Dug on a first arrival only, on its own seed stream, after every other
-    // pack's levelStart has had its say (this pack comes last).
+    // Dug on a first arrival only, on its own seed stream, after every earlier
+    // pack's levelStart has had its say (only the Remnants' hold comes after it,
+    // src/packs/remnants.js, and keeps clear of the vault).
     api.on('levelStart', (g, info) => { if (!info?.revisit) g.placeSecretVault(); });
   },
 };

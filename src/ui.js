@@ -565,7 +565,7 @@ export class UI {
     const d = g.idef(it), kind = d.kind;
     if (mode === 'zap' && g.isKnown(it) && !(it.charges > 0)) { g.msg(kind === 'staff' ? g.staffEmptyText(it) : `Your ${g.itemName(it, false)} is out of charges.`, 'dim'); this.after(); return; }
     const reach = mode === 'zap' ? d.range ?? 8 : mode === 'fire' ? g.shotRange() : mode === 'hook' ? g.hookReach() : g.throwRange();
-    const list = g.visibleMonsters().filter((m) => cheb(m.x, m.y, p.x, p.y) <= reach && !m.disguised && !g.mdef(m).townsfolk && (mode !== 'hook' || !!g.hookPath(m.x, m.y).target))
+    const list = g.visibleMonsters().filter((m) => cheb(m.x, m.y, p.x, p.y) <= reach && !m.disguised && !g.harmless(m) && (mode !== 'hook' || !!g.hookPath(m.x, m.y).target))
       .sort((a, b) => (a.asleep - b.asleep) || cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
     const shape = mode === 'zap' ? g.zapShape(it) : null;
     this.targeting = { mode, itemId, shape, list, i: 0, radius: mode === 'throw' && (kind === 'potion' || kind === 'oil') ? 1 : 0 };
@@ -1172,7 +1172,8 @@ export class UI {
   showChoice() {
     const g = this.game, c = g.s.pendingChoice;
     if (!c) return;
-    const pick = (i) => { g.choose(i); if (!g.s.pendingChoice) this.closeModal(); };
+    // A parley (src/remnants.js) stays open after a trade: closing redraws it with the stock as it is now.
+    const pick = (i) => { g.choose(i); if (!g.s.pendingChoice || g.s.pendingChoice.kind === 'parley') this.closeModal(); };
     const leave = () => { g.declineChoice(); this.closeModal(); };
     // The Dawnstone (group 7): the stone stays lifted, so there is no walking
     // away. Esc takes END HERE, and the button says so.

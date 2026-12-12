@@ -5,7 +5,7 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
-//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-secrets] [--no-ab] [--chronicle empty|veteran|veteran-magic|veteran-v1|file.json] [--band]
+//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-secrets] [--no-remnants] [--no-ab] [--chronicle empty|veteran|veteran-magic|veteran-v1|file.json] [--band]
 //                     [--unlocks] [--campaign N] [--campaigns K] [--dawn] [--census]
 //
 // --census (variety sweep item 7) adds the content census to the report
@@ -48,7 +48,11 @@
 // is the world too: no district vaults (game.noSecrets, src/secrets.js), so
 // `--chronicle veteran --no-secrets` A/Bs the vaults alone on paired seeds (the
 // bot has no rule for them: a vault's door is a plain door, and exploreStep
-// walks in when it explores that part of the level, not always). With one, the same seeds are played with the
+// walks in when it explores that part of the level, not always). --no-remnants
+// (group 9, item 4) is the world too: no Remnants' holds (game.noRemnants,
+// src/remnants.js). The bot never trades with them: it declines a parley, treats
+// a member at peace as a wall (bfs) and never bumps one twice (Bot.step), so the
+// A/B should come out near 0. With one, the same seeds are played with the
 // default bot too and the report ends with the A/B line (abLine); --no-ab skips that.
 //
 // --dawn (group 7): when the bot lifts the Dawnstone it takes THE DAWN ROAD
@@ -304,6 +308,10 @@ export class Bot {
     if (g.s.pendingChoice?.kind === 'gutter') { this.pickGutter(); return true; }
     if (g.s.pendingChoice?.kind === 'dawnstone') { this.pickEnding(); return true; } // group 7: END HERE
     if (g.s.pendingChoice?.kind === 'rite' || g.s.pendingChoice?.kind === 'epitaph' || g.s.pendingChoice?.kind === 'blessing') { g.declineChoice(); return true; } // group 8: never left open (pickRite answers its own)
+    // The Remnants (group 9, item 4): the bot never trades. A bump at Open warned
+    // us (no turn): wait a turn, so the next bump cannot be the attacking one.
+    if (g.s.pendingChoice?.kind === 'parley') { g.declineChoice(); this.notes.parley = (this.notes.parley || 0) + 1; return true; }
+    if (g.interrupt === 'parley' || g.s.parleyWarn != null) { this.notes.remnantBlock = (this.notes.remnantBlock || 0) + 1; g.interrupt = null; return g.wait() || true; }
     if (g.s.pendingChoice?.kind === 'reliquary') { if (g.choose(0)) { this.notes.reliquaries = (this.notes.reliquaries || 0) + 1; this.log('reliquary'); } else g.declineChoice(); return true; } // Magic and the Chapel, item 4: always pray it open
     if (this.lampChoice()) return true; // w3-lamps
     if (g.s.pendingChoice?.lm) { this.lmChoice(); return true; } // r0-tools: the kiln and the bucket (--landmarks)
@@ -780,7 +788,7 @@ export class Bot {
     // the lamp; after that, wait LAMP_BAIL_TURNS before walking there again, or a
     // thing seen from one tile and not the next makes the bot step to and fro.
     // After LAMP_BAIL_MAX such stops on a level, it leaves the lamp for this level.
-    if (g.visibleMonsters().some((m) => !g.mdef(m).townsfolk)) {
+    if (g.visibleMonsters().some((m) => !g.harmless(m))) {
       if (this.lampBail !== s.turn - 1) { if (this.lampBailDepth !== s.depth) { this.lampBailDepth = s.depth; this.lampBails = 0; } if (++this.lampBails >= LAMP_BAIL_MAX) this.lampSkip = s.depth; }
       this.lampBail = s.turn; return false;
     }
@@ -861,7 +869,7 @@ export class Bot {
     const g = this.g, p = g.player, s = g.s;
     if (this.lmSkip === s.depth) return false;
     if (s.kindle) return false; // r0-merge: never walk off a lamp mid-kindle (stepping away puts it out)
-    if (g.visibleMonsters().some((m) => !g.mdef(m).townsfolk && !m.asleep)) return false;
+    if (g.visibleMonsters().some((m) => !g.harmless(m) && !m.asleep)) return false;
     const want = this.lmWant();
     if (!want) return false;
     // Give up on this level's landmark after a while (an unreachable lever, a loop).
@@ -895,7 +903,7 @@ export class Bot {
   // In a fight: the bellows, a brazier, a barrel. True if it acted.
   landmarkFight(threats, near) {
     const g = this.g, p = g.player, lv = g.level, s = g.s;
-    const foes = threats.filter((m) => !g.mdef(m).townsfolk);
+    const foes = threats.filter((m) => !g.harmless(m));
     const worth = (list) => list.length >= 2 || list.reduce((a, m) => a + this.danger(m), 0) >= 40;
     const barrelsNear = (x, y, r) => { const out = []; for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) if (xx >= 0 && yy >= 0 && xx < lv.w && yy < lv.h && lv.tiles[idx(lv, xx, yy)] === T.BARREL) out.push([xx, yy]); return out; };
     const R = BARREL_BLAST.r;
@@ -1405,7 +1413,7 @@ export class Bot {
     if (g.onDawnRoad?.()) return this.climb(inFight); // group 7: --dawn
     // Kill sleeping things that are next to us (free critical hit) unless they are terrifying.
     for (const m of g.visibleMonsters()) {
-      if (m.asleep && cheb(m.x, m.y, p.x, p.y) <= 1 && (this.danger(m) < 300 || p.hp > p.maxHp * 0.8)) return g.move(m.x - p.x, m.y - p.y);
+      if (m.asleep && !m.peaceful && cheb(m.x, m.y, p.x, p.y) <= 1 && (this.danger(m) < 300 || p.hp > p.maxHp * 0.8)) return g.move(m.x - p.x, m.y - p.y);
     }
     const lowOil = p.oil < 250 && !this.inv('oil');
     const stairsKnown = lv.stairs && lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)];
@@ -1710,7 +1718,7 @@ export class Bot {
   attackBlocker() {
     const g = this.g, p = g.player;
     const m = g.blocker;
-    if (m && m.hp > 0) {
+    if (m && m.hp > 0 && !m.peaceful) { // never the Remnants at peace (group 9, item 4)
       if (cheb(m.x, m.y, p.x, p.y) <= 1) return g.move(m.x - p.x, m.y - p.y);
       const path = g.pathTo((x, y) => cheb(x, y, m.x, m.y) <= 1);
       if (path && g.stepAlong(path)) return true;
@@ -1826,7 +1834,7 @@ export class Bot {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const x = p.x + dx, y = p.y + dy;
       if ((!dx && !dy) || !g.isFree(x, y) || cells.has(idx(lv, x, y)) || trapKind(lv.tiles[idx(lv, x, y)])) continue;
-      const score = -g.s.monsters.filter((m) => m.hp > 0 && !m.asleep && cheb(m.x, m.y, x, y) <= 1).length;
+      const score = -g.s.monsters.filter((m) => m.hp > 0 && !m.asleep && !m.peaceful && cheb(m.x, m.y, x, y) <= 1).length;
       if (score > bestScore) { bestScore = score; best = [dx, dy]; }
     }
     if (!best) return false;
@@ -1853,7 +1861,7 @@ export class Bot {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const x = p.x + dx, y = p.y + dy;
       if ((!dx && !dy) || !g.isFree(x, y) || g.surfaceAt(x, y) === 'fire' || trapKind(lv.tiles[idx(lv, x, y)])) continue;
-      const score = -g.s.monsters.filter((m) => m.hp > 0 && !m.asleep && cheb(m.x, m.y, x, y) <= 1).length - (this.tellCells?.has(idx(lv, x, y)) ? 5 : 0);
+      const score = -g.s.monsters.filter((m) => m.hp > 0 && !m.asleep && !m.peaceful && cheb(m.x, m.y, x, y) <= 1).length - (this.tellCells?.has(idx(lv, x, y)) ? 5 : 0);
       if (score > bestScore) { bestScore = score; best = [dx, dy]; }
     }
     if (!best) return false;
@@ -1982,6 +1990,10 @@ export class Bot {
     // step d turns from now onto a grate whose line blasts d-1, d or d+1 turns
     // from now is skipped, goal or not (the bfs depth is the turn we get there).
     const vents = lv.works?.runs?.length && g.ventDue ? lv.works : null, depth = vents ? new Int16Array(n) : null;
+    // The Remnants at peace (group 9, item 4) are walls: walking through one is a
+    // bump, and a second bump attacks.
+    const calm = new Set();
+    for (const m of g.s.monsters) if (m.peaceful && m.hp > 0) calm.add(idx(lv, m.x, m.y));
     const q = [start];
     for (let h = 0; h < q.length; h++) {
       const i = q[h], x = i % lv.w, y = (i / lv.w) | 0;
@@ -1995,7 +2007,7 @@ export class Bot {
         if (nx < 0 || ny < 0 || nx >= lv.w || ny >= lv.h) continue;
         const j = idx(lv, nx, ny);
         const t = lv.tiles[j];
-        if (prev[j] >= 0 || !lv.seen[j] || !g.walkableAt(nx, ny)) continue;
+        if (prev[j] >= 0 || !lv.seen[j] || !g.walkableAt(nx, ny) || calm.has(j)) continue;
         if (avoidTraps && (trapKind(t) || t === T.ALTAR)) continue;
         if (avoidTraps && fire && fire[j] === FIRE_CODE && !isGoal(nx, ny, j)) continue; // group 4: round burning ground when there is a way
         if (ice && ice[j] === T.CANAL && (g.avoidWater || iceT[j] <= ICE.thin + 1) && !isGoal(nx, ny, j)) continue;
@@ -2040,6 +2052,8 @@ export function playRun(reg, seed, opts = {}) {
   g.noChapel = !!opts.noChapel;
   // Long game II, item 3: --no-secrets (the world): no district vaults (src/secrets.js).
   g.noSecrets = !!opts.noSecrets;
+  // Long game II, item 4: --no-remnants (the world): no Remnants' holds (src/remnants.js).
+  g.noRemnants = !!opts.noRemnants;
   const unlockTotals = opts.unlocks ? withLoreTotal(opts.chronicle?.totals, opts.chronicle, reg) : null; // --unlocks
   // group 8: opts.walk (a death record) walks a fallen delver's road on its seed (src/walkroad.js); the CLI never does.
   g.newRun(seed, opts.build ?? botBuild(reg, seed, { ...opts, unlockTotals }), { chronicle: opts.chronicle, ...(opts.walk ? { walk: opts.walk } : {}) }); // w1-chronicle: --campaign carries one
@@ -2253,7 +2267,7 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
 // Given one, the sim plays the same seeds with the default bot as well and
 // prints the A/B line (--no-ab plays the flagged bot only). Later flags
 // (--ride) join this list.
-export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets'];
+export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets', '--no-remnants'];
 // The long-game budget (roadmap.md): a veteran may win at most this much more often.
 export const BUDGET_PTS = 2;
 export const BAND = [0.08, 0.12];
@@ -2400,7 +2414,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), noSecrets: f('--no-secrets'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
+      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), noSecrets: f('--no-secrets'), noRemnants: f('--no-remnants'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).

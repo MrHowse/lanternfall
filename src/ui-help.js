@@ -125,14 +125,15 @@ export const HELP_TABS = [
   {
     id: 'city', name: 'The City',
     html: (ctx = {}) => `
-      <p>Fifteen depths, one sunken city, always in this order; only street names change.</p>
+      <p>One sunken city, in this order.</p>
       <dl class="help-districts">${DISTRICTS.map((d) => `<dt>${esc(d.name)} <small>${d.depths[0] === d.depths[1] ? `depth ${d.depths[0]}` : `depths ${d.depths[0]}-${d.depths[1]}`}</small></dt><dd>${esc(d.lore || '')}</dd>`).join('')}</dl>
-      <p><b>Umbral ground</b> (bridges, arches, stairs) exists only in the dark: shuttered, it holds you; lit, it lets go.</p>
-      <p>In the Chandlers’ Ward, fight just inside a shop’s <b>door</b>, not in it; <b>grease</b> burns like oil, and dying goblins drop torches.</p>
-      <p>In the Wickworks, glowing <b>vents</b> count down, then blast flame; <b>kilns</b> refill your lantern once each.</p>
-      <p>In Rootward, <b>root walls</b> burn (g beside one); <b>hanging roots</b> hide whoever stands in them; burnt roots regrow while you are away.</p>
-      <p><b>Canals</b> can be swum, slowly; frost breath freezes them to <b>ice</b> for ${FREEZE_TURNS} turns. <b>Glass</b> lets light through, not you.${T.LAMP_DEAD != null ? ' <b>Dead city lamps</b> take oil, then your flame; their first light staggers what stands near.' : ''}</p>
-      ${hasLandmarks(ctx) ? '<p><b>Landmarks.</b> At most one set piece of the old city a level: hover to learn what it was; walk into its odd parts.</p>' : ''}`,
+      <p><b>Umbral ground</b> exists only in the dark: shuttered, it holds you; lit, it lets go.</p>
+      <p>In the Chandlers’ Ward, fight just inside a shop’s <b>door</b>, not in it; <b>grease</b> burns like oil; dying goblins drop torches.</p>
+      <p>Wickworks: glowing <b>vents</b> count down, then blast flame; <b>kilns</b> refill your lantern once.</p>
+      <p>Rootward: <b>root walls</b> burn (g beside one); <b>hanging roots</b> hide those in them; burnt roots regrow.</p>
+      <p><b>Canals</b> can be swum, slowly; frost freezes them to <b>ice</b> for ${FREEZE_TURNS} turns. <b>Glass</b> lets light through, not you.${T.LAMP_DEAD != null ? ' <b>Dead city lamps</b> take oil, then flame; first light staggers those near.' : ''}</p>
+      <p><b>The Remnants</b>: Tallow-Widows (Chandlers), Punt-folk (Bellwater), the Dimmed Choir (Nave). At Wick or darker, walk into one to trade oil (40-200) for help; brighter, a second bump attacks.</p>
+      ${hasLandmarks(ctx) ? '<p><b>Landmarks.</b> One a level at most: hover to learn what it was; walk into its odd parts.</p>' : ''}`,
   },
   {
     id: 'fighting', name: 'Fighting',

@@ -206,7 +206,7 @@ export const surfaceMethods = {
     const p = this.player;
     for (const m of [p, ...s.monsters]) {
       if (m.hp <= 0 || sf[idx(lv, m.x, m.y)] !== FIRE_CODE) continue;
-      if (m !== p && this.mdef(m).townsfolk) continue; // townsfolk step round it, as they do a splash
+      if (m !== p && this.harmless(m)) continue; // townsfolk step round it, as they do a splash
       const was = !!m.status.burning;
       if (!this.addStatus(m, 'burning', FIRE.burning)) continue;
       if (m === p && !was) this.msg('The burning ground sets you alight.', 'bad');
@@ -276,7 +276,7 @@ export const surfaceMethods = {
     const p = this.player, lv = this.level, out = [];
     const ok = (x, y) => { const k = this.surfaceAt(x, y); return !this.flammable(k) && k !== 'fire' && this.surfaceFits(x, y, 'oil'); };
     if (ok(p.x, p.y)) out.push([p.x, p.y]);
-    const seen = (this.visibleMonsters?.() || []).filter((m) => !this.mdef(m).townsfolk);
+    const seen = (this.visibleMonsters?.() || []).filter((m) => !this.harmless(m));
     let foe = null, fd = Infinity;
     for (const m of seen) { const d = dist(m.x, m.y, p.x, p.y); if (d < fd) { fd = d; foe = m; } }
     const near = N8.map(([dx, dy]) => [p.x + dx, p.y + dy]).filter(([x, y]) => inside(lv, x, y) && ok(x, y));
@@ -395,7 +395,7 @@ export const surfaceMethods = {
     if (!this._shocked || this._shocked.turn !== s.turn) this._shocked = { turn: s.turn, who: new Set() };
     const who = this._shocked.who;
     who.add(target);
-    const hurt = [p, ...s.monsters].filter((m) => m.hp > 0 && m !== target && !who.has(m) && cells.has(idx(lv, m.x, m.y)) && (m === p || !this.mdef(m).townsfolk));
+    const hurt = [p, ...s.monsters].filter((m) => m.hp > 0 && m !== target && !who.has(m) && cells.has(idx(lv, m.x, m.y)) && (m === p || !this.harmless(m)));
     // The effect shows only the water you can see (a flash out of sight would give it away).
     const shown = [...cells].filter((i) => this.vis?.[i]).map((i) => [i % lv.w, (i / lv.w) | 0]);
     const inSight = shown.length > 0;

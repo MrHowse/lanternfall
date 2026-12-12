@@ -217,7 +217,7 @@ export const ITEMS = [
 
   { id: 's_binding', kind: 'scroll', value: 70, name: 'scroll of binding', glyph: '?', freq: 2, depth: [2, 15],
     desc: 'Grey threads lash every monster in sight, slowing it for 12 turns.',
-    use(g) { const ms = g.visibleMonsters().filter((m) => !g.mdef(m).townsfolk); for (const m of ms) if (!g.mdef(m).boss) g.addStatus(m, 'slow', 12); g.msg(ms.length ? 'Grey threads leap from the page and wind around your foes.' : 'Grey threads leap from the page, find nothing, and fall.', 'magic'); } },
+    use(g) { const ms = g.visibleMonsters().filter((m) => !g.harmless(m)); for (const m of ms) if (!g.mdef(m).boss) g.addStatus(m, 'slow', 12); g.msg(ms.length ? 'Grey threads leap from the page and wind around your foes.' : 'Grey threads leap from the page, find nothing, and fall.', 'magic'); } },
   { id: 's_kindling', kind: 'scroll', value: 80, name: 'scroll of kindling', glyph: '?', freq: 2, depth: [3, 15],
     desc: 'A ring of fire bursts out around you, burning every creature within 2 tiles (but not you).',
     use(g) {
@@ -243,7 +243,7 @@ export const ITEMS = [
   { id: 's_lampblack', kind: 'scroll', value: 85, name: 'scroll of lampblack', glyph: '?', freq: 2, depth: [2, 15],
     desc: 'Throws a hood of dark over every creature in sight: each loses track of you, and for 10 turns cannot pick you out unless it is right beside you. Blind hunters and the great ones shrug it off.',
     use(g) {
-      const ms = g.visibleMonsters().filter((m) => !g.mdef(m).townsfolk);
+      const ms = g.visibleMonsters().filter((m) => !g.harmless(m));
       let n = 0;
       for (const m of ms) if (g.hoodMonster(m, STAFF.hood) === true) n++;
       g.msg(n ? `Soot pours off the page and folds over ${n === 1 ? 'the eyes of the thing' : `the eyes of ${n} creatures`} watching you. They have lost you.` : 'Soot pours off the page, finds no eyes to cover, and settles.', 'magic');
@@ -251,7 +251,7 @@ export const ITEMS = [
   { id: 's_undertow', kind: 'scroll', value: 60, name: 'scroll of the undertow', glyph: '?', freq: 2, depth: [2, 15],
     desc: 'A surge of black water bursts out around you and knocks every creature within 2 tiles two steps away: into walls, into each other, over edges. The great ones keep their feet.',
     use(g) {
-      const p = g.player, near = g.s.monsters.filter((m) => m.hp > 0 && !m.disguised && !g.mdef(m).townsfolk && Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y)) <= 2)
+      const p = g.player, near = g.s.monsters.filter((m) => m.hp > 0 && !m.disguised && !g.harmless(m) && Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y)) <= 2)
         .sort((a, b) => Math.max(Math.abs(b.x - p.x), Math.abs(b.y - p.y)) - Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)));
       g.fx.push({ t: 'surge', x: p.x, y: p.y, r: 2 });
       g.msg(near.length ? 'Black water bursts from the page and throws everything back!' : 'Black water bursts from the page, slaps the walls and drains away.', 'magic');
@@ -260,7 +260,7 @@ export const ITEMS = [
   { id: 's_hoarfrost', kind: 'scroll', value: 80, name: 'scroll of hoarfrost', glyph: '?', freq: 2, depth: [4, 15],
     desc: 'Frost bursts out to 3 tiles around you: every creature it reaches takes 2-8 cold and is slowed for 4 turns, and water there freezes hard for 12 turns (anything swimming in it, you too, is forced out).',
     use(g) {
-      const p = g.player, hit = g.s.monsters.filter((m) => m.hp > 0 && !m.disguised && !g.mdef(m).townsfolk && Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y)) <= 3 && g.blastReaches(p.x, p.y, m.x, m.y));
+      const p = g.player, hit = g.s.monsters.filter((m) => m.hp > 0 && !m.disguised && !g.harmless(m) && Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y)) <= 3 && g.blastReaches(p.x, p.y, m.x, m.y));
       g.msg(hit.length ? 'Frost bursts from the page and bites everything near you!' : 'Frost bursts from the page and whitens the floor.', 'magic');
       g.freezeWater?.(g.cellsNear(p.x, p.y, 3).filter(([x, y]) => g.blastReaches(p.x, p.y, x, y)), STAFF.rimeTurns, 'frost');
       if (!g.s.over) for (const m of hit) if (m.hp > 0) { g.provoke(m); g.chillMonster(m, g.rng.roll('2d4')); }
@@ -412,7 +412,7 @@ export const ITEMS = [
     zap(g, z) {
       const [x, y] = z.end;
       g.lightArea(x, y, STAFF.beaconLight);
-      const hit = g.s.monsters.filter((m) => m.hp > 0 && !m.disguised && !g.mdef(m).townsfolk && Math.max(Math.abs(m.x - x), Math.abs(m.y - y)) <= STAFF.beaconLight && g.blastReaches(x, y, m.x, m.y));
+      const hit = g.s.monsters.filter((m) => m.hp > 0 && !m.disguised && !g.harmless(m) && Math.max(Math.abs(m.x - x), Math.abs(m.y - y)) <= STAFF.beaconLight && g.blastReaches(x, y, m.x, m.y));
       const reel = hit.filter((m) => g.flashDaze?.(g.mdef(m))).length;
       g.msg(`The beacon bursts, and lamplight floods the ground${reel ? `. ${reel === 1 ? 'Something reels' : `${reel} creatures reel`} in the glare` : ''}.`, 'magic');
       for (const m of hit) {
