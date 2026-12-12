@@ -18,7 +18,7 @@ Wanderer, steady at everything) in one click, a lamplighter in Emberwell has thr
 things to tell you, and a small card at the top right of the map lists six things
 to try on the first two depths. After that, short hints turn up the first time you
 meet something new: a sleeping monster, a wind-up, a chasm, low oil. Each shows
-once, ever. Press `?` for help in six short tabs, and hover over any number on the
+once, ever. Press `?` for help in seven short tabs, and hover over any number on the
 screen to see where it comes from. *Text and hints* on the title screen sets the
 text size and turns hints or the guide off; *Guided descent* brings the guide back.
 
@@ -99,15 +99,16 @@ In the order you meet them.
 
 **A friendly door in.** A guided first descent (a recommended delver in one
 click, a lamplighter's advice, six small objectives), three dozen one-time hints
-that teach by doing, help in six tabs whose key list is built from the game's own
+that teach by doing, help in seven tabs whose key list is built from the game's own
 keymap, tooltips with the real numbers on every stat, personal bests on the
 game-over screen, and a text size setting.
 
 **Making a delver.** Pick a name, an ancestry (Wickfolk, Mirefolk, Gloamling,
 and two more to unlock), each with attribute changes and one trait, and a
 calling (Wanderer, Lamplighter, Sellsword, Alchemist, Night walker, Veteran,
-and the Sapper once you know enough of the Lore of Ruin) that sets your
-starting gear. Then spend points on **Might** (melee, throws), **Agility**
+the Sapper once you know enough of the Lore of Ruin, the Wickwright once you
+have relit 4 city lamps, and the Votary once you have lit 6 wayside candles)
+that sets your starting gear. Then spend points on **Might** (melee, throws), **Agility**
 (accuracy, dodge), **Wits** (oil, traps, wands, experience) and **Grit**
 (health, healing, poison). Ten in everything is the plain average delver.
 
@@ -133,6 +134,19 @@ glass, one at a time: among them verdant (you are noticed from nearer), amber
 (a cheaper, quicker Flash), pale (a longer Lance), bullseye (a cheaper Lance)
 and burning-glass (the Lance sets alight what it marks). Fit one from your
 pack (`i`).
+
+**Magic and the Chapel.** Two callings play without a sword first. The
+**Wickwright** casts spells (`s`, and `S` repeats the last) paid in lantern
+oil: Ember Dart, a ward of flame, a veil of soot, fires drunk back into the
+lantern, a searing beam and more, learnt as they go up in level. A brighter
+dial makes a spell land harder and carry further. The **Votary** prays (`s`)
+with **devotion** (✝, up to 20 a descent), which anyone earns by giving light
+away: lighting wayside candles (¡), relighting city lamps, tending the fallen
+and keeping vigil in Sister Ama's Chapel of the Last Candle, never by killing.
+Prayers cost less in the dark and on holy ground. Anyone can buy one of Sister
+Ama's seven **blessings** (30-60 gold) for the descent ahead, and pray open the
+sealed **reliquaries** (†) below for three holy relics that work only while you
+keep enough devotion. Help's *Magic and the Chapel* tab has the rules.
 
 **What you wear and carry.** Six slots: a weapon, armour, a ring on each hand,
 a charm (an amulet, talisman or token, some with strange gifts: the ferryman's
