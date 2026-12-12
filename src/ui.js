@@ -38,6 +38,7 @@ import { installHelpUi } from './ui-help.js';
 import { installGuideUi } from './ui-guide.js';
 import { installPaceUi } from './ui-pace.js';
 import { installWhatsNewUi } from './ui-whatsnew.js';
+import { installVersionUi } from './ui-version.js';
 import { installSavesUi } from './ui-saves.js';
 import { installLightviewUi } from './ui-lightview.js';
 import { installLanternArtsUi } from './ui-lanternarts.js';
@@ -1748,3 +1749,5 @@ export { KEYMAP };
 installPaceUi(UI);
 // The "Lanternfall has changed" card and the title screen's What's new button (src/ui-whatsnew.js).
 installWhatsNewUi(UI);
+// The version line on the title screen, and the newer-version note (src/ui-version.js).
+installVersionUi(UI);

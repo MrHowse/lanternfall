@@ -95,6 +95,14 @@ What changed, newest first, written for players. Each entry ends with a short
   `s.faith.prayers` is gone (prayers are counted in `s.magic.n`); the sim has a
   `--chronicle veteran-magic` fixture whose Warden remembers a wickwright and a
   votary.
+- **Which version you are playing.** The foot of the title screen names the
+  version the site is running (*Version c2f51c2 · 2026-12-12*: the commit and
+  its date), or *Local copy* for a copy you run yourself. If a newer version
+  has been published since the page loaded, it says so and offers a reload, so
+  you never play a mix of old and new files without knowing. *For modders:*
+  `VERSION`, `versionText()` and `newerVersion()` in `src/version.js`; the site
+  is published by `.github/workflows/pages.yml`, which stamps its copy with
+  `tools/stamp-version.mjs` (the repository itself always says `local`).
 - **An easier pack to read, and your gear kept safe.** The pack (`i`) and the
   shops list what you are using first, under *In use*, each with a tag for its
   slot (weapon, armour, ring, charm, lens), then the rest by kind, under

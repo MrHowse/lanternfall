@@ -502,7 +502,7 @@ Order and size: L in all, made of small items.
 Order and size: M in all.
 
 - [ ] **Self-host the fonts.** Three fonts load from Google Fonts. *Size S. Source: `index.html:8-10`. (unverified: check each licence before copying)*
-- [ ] **Cache-busting version stamp.** A returning player could get a mix of old and new modules after a deploy. Show one version string on the title screen. *Size S. Source: `index.html:60`. (unverified: not reported, and Pages cache headers not checked)*
+- [x] **Version stamp.** *Done (December 2026).* The site is now published by `.github/workflows/pages.yml` (Pages source: GitHub Actions), which copies the committed files and stamps `src/version.js` and `version.json` with the commit and its date (`tools/stamp-version.mjs`; the repository copy always says `local`). The title screen shows *Version <commit> · <date>* or *Local copy*, and fetches `version.json` uncached to say when a newer version is out, with a Reload button (`src/ui-version.js`, tests in `tools/test-version.mjs`). *Not cache-busting:* it detects stale files and asks for a reload; it cannot stop a browser using cached modules (Pages sends `cache-control: max-age=600`, checked December 2026). Forcing fresh files is left to the service worker below.
 - [ ] **Installable and offline.** A web manifest and a hand-written service worker that swaps its cache whole. *Size M. Needs: version stamp. Source: `index.html:6-13`.*
 
 ---
@@ -560,6 +560,8 @@ The headline sim runs with no Chronicle (`tools/sim.mjs:977`), so it cannot see 
 - **New-player experience:** a one-click first delver, the Emberwell lamplighter guide, the first-depths card, once-only hints, six-tab help, Text and hints settings including text size (see README).
 - **Wave 3:** city lamps and the lamp line, the starved Warden and its memory, twelve ASCII landmarks with props, `NOISE_SOUNDS`, save version 6, Warden retune to 300 HP (17.3% -> 10.8% over 400 runs, `--calling all`, 40ac95c). Review fixes (ee96d2b): lamps never light umbral ground, braziers can be tipped, the well bucket pages, unseen barrel chains are logged, the death summary counts lamps and landmarks, Shaft marks redone; 10.8% over 400 runs, 0 stuck.
 - **r0 (Now, the measuring stick and two promises):** kindling with first light; the sim counts every run; the sleeper hint, the corrupt Chronicle backup, load as a true no-op, the fire line; GitHub Actions tests and a weekly balance guard; the Warden's health on `--tune`; the veteran fixture with `--band`, `--unlocks` and `--campaigns`; the A/B line and `--landmarks`; parallel tests; Your descents and street names on the records table; the Lore's *Still to come*; a sound for every effect. Merge fixes: the `--landmarks` bot stays at a kindling lamp, the veteran fixture finds only live lore, the bot stops waiting for a hunter that cannot reach it (sim-625), `WHATS_NEW_ID` is `city-of-light-2`. Balance guard 10.5% over 1000 runs, 0 stuck.
+- **Pack and shop screens (December 2026):** in-use gear first and tagged by slot, the rest grouped by kind (also in the side panel), letters unchanged; shops refuse to buy what you are using (Take it off, `R`); gear compared with what you wear from `game.stats()`, hiding untried pluses (`tools/test-pack.mjs`).
+- **Version stamp (group 12):** the title screen's version line and newer-version reload, published by the `pages` workflow.
 - **Fixed since the wave reports:** bone-priest cages no longer bury items (`src/tells.js:270`); lit lamps glow; `addLore` lives in `buildRegistry`; help has a Tells section.
 
 ---

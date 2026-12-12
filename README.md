@@ -53,6 +53,11 @@ export, or is damaged, is refused and nothing changes. Nothing is sent anywhere.
 
 **Play online:** https://mrhowse.github.io/lanternfall/ (saves stay in your own browser).
 
+The foot of the title screen says which version you are playing: on the site,
+`Version <commit> · <date>`, the commit on `main` it was published from. If a
+newer version has been published since the page loaded, it says so, with a
+button to reload. A copy you run yourself says *Local copy*.
+
 To run it locally, open `index.html` through any static web server (ES modules
 don't load from `file://`). For example, from this folder:
 
@@ -327,7 +332,12 @@ node tools/test-smoke.mjs        # just the smoke test: 30 seeded runs, save/loa
 ```
 
 GitHub Actions runs `node tools/test-all.mjs` on every push and pull request
-(`.github/workflows/test.yml`). The balance guard below is too slow for that:
+(`.github/workflows/test.yml`). Every push to `main` is also published to the site by
+`.github/workflows/pages.yml`: it copies the committed files, stamps
+`src/version.js` and `version.json` with the commit and its date
+(`tools/stamp-version.mjs`, only in the copy it publishes), and deploys that.
+It needs the repository's Pages source set to *GitHub Actions* (Settings →
+Pages). The balance guard below is too slow for that:
 run it by hand before a merge.
 
 The sim plays whole descents with a bot and reports what happened: the win rate

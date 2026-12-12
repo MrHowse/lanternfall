@@ -1,0 +1,47 @@
+# Publishes the site to GitHub Pages on every push to main, stamped with the
+# commit it was built from (roadmap group 12, the version stamp): the title
+# screen shows "Version <commit> · <date>", and src/version.js explains the rest.
+#
+# The copy published is exactly the committed files (git archive), so nothing
+# that is not in the repository ends up on the site. The repository's own
+# src/version.js keeps saying 'local'; only the published copy is stamped.
+#
+# Needs, once: Settings → Pages → Build and deployment → Source: "GitHub Actions".
+# (Until then the site keeps publishing from the branch, unstamped, and the
+# deploy step of this workflow fails.)
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+# One publish at a time; a newer push waits for the one in progress rather than cancelling it.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Copy the committed files and stamp the version
+        run: |
+          mkdir _site
+          git archive HEAD | tar -x -C _site
+          node tools/stamp-version.mjs _site "$GITHUB_SHA" "$(git log -1 --format=%cs)"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -243,3 +243,6 @@ table.rates th:not(:first-child){text-align:right}
   #actions button{font-size:14px;padding:4px 8px}
   #actions kbd{display:none}
 }
+/* The version line at the foot of the title screen (src/ui-version.js) */
+#t-version{color:var(--dim);font-size:13px;margin-top:10px}
+#t-version b{color:#ffcf8a}
