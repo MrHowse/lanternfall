@@ -2336,6 +2336,9 @@ Object.assign(Game.prototype, remnantsMethods);
 Object.assign(Game.prototype, candleMethods);
 // Carried lanterns: the lifetime tally, titles and the standing grudge contract (src/carried.js).
 Object.assign(Game.prototype, carriedMethods);
+// The Wick Ledger remembers you (long game III): standing and the contracts it opens (src/ledger.js).
+import { ledgerMethods } from './ledger.js';
+Object.assign(Game.prototype, ledgerMethods);
 // Umbral ground, chasms and falls (src/umbral.js); the knock (src/echo.js).
 import { umbralMethods } from './umbral.js';
 import { echoMethods } from './echo.js';

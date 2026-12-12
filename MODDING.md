@@ -530,8 +530,9 @@ an entry in the bot's `AMMO_BASE` for its worth, or counts as 1d4).
 instead of shelves. Each trip home it posts three offers from its own seeded RNG; you may hold
 two (`game.acceptBounty(i)`, `game.dropBounty(id)`), and collect at the board
 (`game.claimBounties()`). Contracts are `{ id, kind, target, n, gold, item }` with kind
-`'slay'` (kill `n` of monster `target`), `'unique'` (kill the unique `target`) or `'depth'`
-(reach depth `n`). State is in `game.s.bounty`; saves from before the board get it on their
+`'slay'` (kill `n` of monster `target`), `'unique'` (kill the unique `target`), `'depth'`
+(reach depth `n`) or `'relight'` (relight the lamp on depth `n`), and with standing the
+Ledger's own three (below). State is in `game.s.bounty`; saves from before the board get it on their
 next visit to town.
 
 **Standing contracts.** `game.standingBounties()` lists contracts that are always held and
@@ -545,6 +546,39 @@ and `game.claimBounties()` pays it with the others. `game.s.bounty.grudgePaid` a
 `grudgeTold` (`{ contract id: true }`) record what was paid and told this descent. A mod
 adds its own standing contracts by wrapping `standingBounties`, and gives their kind a
 title in `bountyTitle` and progress in `bountyProgress`.
+
+**The Wick Ledger remembers you** (long game III, `src/ledger.js`, numbers and words in
+`src/data/ledger.js`). Every contract finished sends one Chronicle event
+`{ t: 'contract', act: 'done', kind, id }`, when `checkBounties` first marks it done (a
+standing one: `grudgeTold`), or when `claimBounties` pays one that was never marked
+(`game.contractDone(c)` does both, once). Every one paid sends
+`{ t: 'contract', act: 'paid', kind, id }`. The `'contract'` reducer counts them into
+`chron.ledger = { finished, paid, kinds: { kind: n }, title }`: finishing is what counts, so a
+contract done on a descent that never comes home still counts. `game.ledgerStanding()` is
+`chron.ledger.finished` as the descent began (it never changes inside a run).
+`LEDGER_TITLES` names you as it grows (`[[0, 'a stranger'], [3, 'a known hand'], [8,
+'a regular'], [15, 'trusted'], [25, 'Ledger-sworn']]`; each new one is told once on the
+Night card, and the board's head shows it, from `game.ledgerHead()`). At `LEDGER_UNLOCK`
+(`{ tend: 3, landmark: 8, avenge: 15 }`) the board's draw gains, after its own kinds:
+
+- `'tend'`: `{ target: gutter id, name, n: depth }`, tend that gutterlight (a `'gutter'`
+  event with `act: 'tend'` and that id this descent). Not in today's descent or on a walked
+  road (no gutterlights there), nor for a lantern a unique carries or one already dealt with.
+- `'landmark'`: `{ target: district id, place, depths: [a, b], n: 1 }`, for a district wholly
+  within the board's reach, with a depth not yet walked this descent and a landmark of its
+  own not yet set down. Taking it keeps `base`, the `'landmark'` events at its depths so far;
+  it is done at one more. Landmarks are chance-placed, so it can come to nothing.
+- `'avenge'`: `{ target: monster id, name, n: 1 }`, one kill (like slay, from `base`) of the
+  ordinary kind that took someone in the Line of the Flame. Uniques are the standing grudge
+  contracts' business.
+
+Purses are `LEDGER_GOLD` (`[base, per depth]`: tend by the gutterlight's depth, landmark by
+the district's deepest, avenge on top of a one-kill slay's price). `game.ledgerOffer(kind,
+rng, lo, hi)` builds an offer on the board's own RNG, so below every unlock the draw is
+exactly the old one and no standing moves the dungeon's dice; `ledgerTitle`,
+`ledgerProgress` and `ledgerAccept` give the new kinds their title, progress and `base`. A
+mod changes the thresholds by editing `LEDGER_UNLOCK`, or wraps `ledgerKinds` and
+`ledgerOffer` to add a kind of its own.
 
 ## Town and shops
 
@@ -2264,6 +2298,7 @@ JSON in the backup and put it back under the main key.
   mods: {},  // yours: keep anything here, under your mod's name
   legends: { met: {}, slain: {}, relics: {} },  // uniques met and slain, relics found: { id: runs }
   monsters: {},  // monster pages (version 4): { kind: { seen, fought, slain, slainBy, how } }
+  ledger: { finished, paid, kinds: {}, title },  // the Wick Ledger (version 6): contracts finished, paid, by kind (see Bounties)
 }
 ```
 
@@ -2362,11 +2397,14 @@ Other things to know:
 ### Versions and migrations
 
 The Chronicle carries its own schema version in `v` (`CHRONICLE_VERSION` in
-`src/chronicle.js`, now 5). The storage key keeps its `.v1` for good; only `v`
+`src/chronicle.js`, now 6). The storage key keeps its `.v1` for good; only `v`
 inside changes. Every way a Chronicle comes in (storage, an imported file, the
 sim's `--chronicle file.json`) goes through `migrateChronicle(c, ctx)`, which runs
 the steps in `CHRONICLE_MIGRATIONS` one version at a time: `CHRONICLE_MIGRATIONS[1]`
-turns a version 1 Chronicle into version 2, and so on. Version 5 (the Keeper
+turns a version 1 Chronicle into version 2, and so on. Version 6 (long game III,
+step 5 → 6) added `ledger`, the Wick Ledger's book (see Bounties): step 5 starts it at
+zero, since no record ever held a contract, keeping only finite counts a hand-edited
+file may have put there (`cleanLedger` in `src/data/ledger.js`). Version 5 (the Keeper
 ending) added the totals `keeperWins` and `dawnWins` (`ENDING_TOTAL_KEYS`):
 step 4 sets each to 0 unless a finite count of 0 or more is already there.
 `dawnWins` had been counted since the Dawn Road without a step; old records

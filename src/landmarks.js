@@ -327,6 +327,7 @@ export const landmarkMethods = {
     if (def.found) this.msg(def.found, 'story');
     this.callout?.(lm.x + (lm.w >> 1), lm.y + (lm.h >> 1), def.name, '#ffe2a0', 2);
     this.chronEvent?.({ t: 'landmark', id: def.id, depth: this.s.depth });
+    this.checkBounties?.(); // a landmark contract is done now (src/ledger.js)
     this.interrupt = 'room';
   },
 

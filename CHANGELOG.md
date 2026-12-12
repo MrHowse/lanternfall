@@ -3,6 +3,24 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Long game III: answers (December 2026)
+
+- **The Wick Ledger remembers you.** Every contract you finish now counts, over
+  every night, paid or not: one you finished on a descent you never came home
+  from still goes in the book. Clerk Odalys Penn calls you by what you have
+  done (a stranger, a known hand, a regular, trusted, Ledger-sworn), the board
+  says how many you have finished, and each new title is told on the Night card.
+  A regular is trusted with more work: at 3 contracts finished she posts a
+  fallen delver's lantern to tend, at 8 a landmark to find in a district, and at
+  15 a kill to avenge someone from your line, on the kind that took them. Purses
+  are at today's rates; still three offers, still two held. The Chronicle shows
+  your count. Help has a new Emberwell tab (the Ledger, carried lanterns and
+  Sister Ama's blessings), and a once-only hint at the board. Your Chronicle
+  carries over (Chronicle version 6). *For modders:* `chron.ledger`, the
+  `'contract'` Chronicle event (`act: 'done'` or `'paid'`), and
+  `LEDGER_TITLES`, `LEDGER_UNLOCK` and `LEDGER_GOLD` in `src/data/ledger.js`;
+  the new kinds `'tend'`, `'landmark'` and `'avenge'` (MODDING.md, "Bounties").
+
 ## Long game II: knowledge you keep (December 2026)
 
 - **The Remnants.** Three peoples never left the city: the Tallow-Widows in

@@ -122,7 +122,10 @@ that sets your starting gear. Then spend points on **Might** (melee, throws), **
 smith who hones and tempers, an apothecary who names your unknowns, a chapel
 that tends wounds, a salvage exchange that buys anything, your lodging with a
 24-slot chest, and the **Wick Ledger**, a bounty board with three contracts each
-trip home. A **scroll of recall** brings you back up from any depth and takes
+trip home. The Ledger remembers every contract you finish, paid or not, over every
+night: Clerk Odalys Penn gives you a title as the count grows, and trusts a
+regular with more work (a fallen delver's lantern to tend at 3, a landmark to find
+at 8, someone from your line to avenge at 15). A **scroll of recall** brings you back up from any depth and takes
 you down again to the deepest.
 
 **The lantern.** It burns oil every turn below ground. It is a dial (`[` `]`):
@@ -313,6 +316,7 @@ in Node too (the tests and the bot use it there).
 | `src/legends.js` | Uniques, relics and boss phases. |
 | `src/archery.js` | Slings, bows and crossbows. |
 | `src/bounties.js` | The Wick Ledger. |
+| `src/ledger.js` | The Wick Ledger remembers you: standing, titles and the contracts it opens. |
 | `src/districts.js` | Districts, seeded street names and the arrival card (engine side). |
 | `src/umbral.js`, `src/echo.js` | Umbral ground, chasms, falls and gloamglass; the knock. |
 | `src/photic.js` | Photic temperaments (moths, shy things, eaters, blind hunters, kindled glow), habits and grudges. |

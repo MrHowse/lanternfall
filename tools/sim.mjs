@@ -84,6 +84,12 @@
 // It prints win rate, depth distribution, causes of death, oil trouble, and a
 // list of "stuck" runs (no progress for a long time) with seed and depth, which
 // are almost always engine or map bugs worth looking at.
+//
+// Long game III: the bot ignores the Wick Ledger. It never opens the board
+// (Bot.inTown's town plan), so the Wick Ledger's standing (src/ledger.js), its titles
+// and the tend, landmark and avenge contracts it opens change nothing it does: a
+// run plays the same at any standing (tools/test-ledger.mjs checks it). A standing
+// grudge contract it finishes by chance still sends the Chronicle its 'contract' event.
 import { runCountArg } from './args.mjs';
 import { Game, buildRegistry, MAX_DEPTH, INV_MAX, recommendedAttr } from '../src/game.js';
 import { hashSeed, diceRange } from '../src/rng.js';

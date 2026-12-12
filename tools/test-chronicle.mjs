@@ -63,7 +63,7 @@ const stepOn = (g, gl) => {
 
 test('chronicle: empty chronicle has the reserved keys and survives a JSON round trip', () => {
   const c = emptyChronicle();
-  for (const k of ['v', 'night', 'totals', 'records', 'line', 'gutters', 'lore', 'codex', 'wardenMemory', 'hints', 'flags', 'mods', 'legends']) assert.ok(k in c, k);
+  for (const k of ['v', 'night', 'totals', 'records', 'line', 'gutters', 'lore', 'codex', 'wardenMemory', 'hints', 'flags', 'mods', 'legends', 'monsters', 'ledger']) assert.ok(k in c, k);
   const { chron } = advanceChronicle(c, SUM(), [death(REC())]);
   const back = normaliseChronicle(JSON.parse(JSON.stringify(chron)));
   assert.deepEqual(back, chron);
@@ -454,7 +454,7 @@ test('grudge: a unique that took a lantern carries it, is tougher, lights up, an
   g.damage(m, 9999, 'melee', g.player);
   const drops = g.s.items.slice(items).map((it) => it.type);
   assert.ok(drops.includes('mace') && drops.includes('oil'));
-  assert.equal(g.s.chronOut.at(-1).act, 'avenged');
+  assert.equal(g.s.chronOut.filter((e) => e.t === 'gutter').at(-1).act, 'avenged'); // (the Wick Ledger's 'contract' event for the standing grudge follows it)
   const r = advanceChronicle(g.s.chron, g.summary(), g.s.chronOut);
   assert.equal(r.chron.gutters.length, 0);
   assert.equal(memoriesFor(r.chron.line)[0]?.id !== 'grudge-unique', true, 'the grudge is settled');

@@ -17,6 +17,7 @@ import { T } from './tiles.js';
 import { STAGGER_FRAC, FREEZE_TURNS } from './data/tells.js';
 import { SPILL } from './data/surfaces.js';
 import { FLASH, LANCE } from './data/lanternarts.js';
+import { LEDGER_UNLOCK, LEDGER_TITLES } from './data/ledger.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const k = (s) => `<kbd>${esc(s)}</kbd>`;
@@ -170,7 +171,6 @@ export const HELP_TABS = [
         <li>New spells come at levels 1-6, 8 and 10. Expect to go home for oil often.</li>
         <li><b>Devotion</b> (✝, up to 20, one descent) is earned by giving light away: light a wayside candle (¡: walk into it, 5 oil or a tinderstick), relight a city lamp, tend a fallen delver’s lantern, kneel at an altar, keep vigil in the Chapel (free after a new depth). Never from killing or resting.</li>
         <li><b>The Votary</b> prays with it. Prayers need no lantern, and cost 1 less in the dark or on <b>holy ground</b>: beside a lit candle, on an altar, in a relit lamp’s ring or a Hallowed Ring, or before a reliquary. New prayers come at levels 1-6, 8 and 10: turn the dark, small mercy, a blessed blade, rebuke, a hallowed ring, a still flame, the way down, a vigil against death, a lamp lit by prayer.</li>
-        <li><b>Blessings:</b> Sister Ama blesses anyone for 30-60 gold, one at a time, until you next come home.</li>
         <li><b>Reliquaries</b> (†, from depth 4): pray one open with 4 devotion for a holy relic. A holy relic works only while you hold enough devotion, and asks less of a votary.</li>
       </ul>`,
   },
@@ -184,11 +184,21 @@ export const HELP_TABS = [
         <li><b>The Relit City register:</b> the Shaft shows every city lamp ever relit, how often and by whom. Each descent’s lamps start dark.</li>
         <li><b>The flame remembers.</b> Your lantern is lit from the last delver who died, and carries up to three memories of how it went: warnings, not gifts.</li>
         <li><b>Gutterlights.</b> Where someone died, their lantern burns on for a few nights. Step on one for its oil or heirloom, or to tend it.</li>
-        <li><b>Carried lanterns.</b> A unique that takes lanterns earns a title (see its tooltip). While one carries yours, the Wick Ledger pays to bring it home.</li>
         <li><b>Sister Ama’s candle wall.</b> A burnt-down gutterlight gets a candle. At ${EPITAPH_AT} candles she tells of the fallen (free); at ${RITE_AT}, for ${RITE_COST} gold once a descent, your flame can carry a death you pick.</li>
         <li><b>The Lore of Ruin.</b> What you learn of the city is kept for good: ${k('c')}, then the Lore of Ruin tab. Know all but one of a district’s entries and a guarded <b>vault</b> waits there each descent.</li>
         <li><b>Walk their road:</b> from the Line of the Flame, a recent death’s seed and streets, no memories. Get past their mark to avenge them.</li>
         <li><b>Unlocks</b> open over many descents. <b>Today’s descent</b> is the same for everyone, with no memories, fallen lanterns or vaults.</li>
+      </ul>`,
+  },
+  {
+    id: 'emberwell', name: TOWN_NAME,
+    html: () => `
+      <p>${TOWN_NAME} is the last lit street, and it remembers you too. Its shops buy as well as sell; walk into a doorway.</p>
+      <ul class="help-list">
+        <li><b>The Wick Ledger</b> (¶) posts three contracts each time you come home: slay a kind of monster, bring down a unique, reach a depth, relight a lamp. Hold two at once; finish one below, then come back to the board to be paid.</li>
+        <li><b>Standing.</b> The Ledger counts every contract you finish, paid or not, over every night. Odalys Penn gives you a title as the count grows (${LEDGER_TITLES.map(([, t]) => t).join(', ')}), and trusts you with more as it grows: at ${LEDGER_UNLOCK.tend} she posts a fallen delver’s lantern to tend, at ${LEDGER_UNLOCK.landmark} a landmark to find in a district, at ${LEDGER_UNLOCK.avenge} a kill to avenge someone in your line.</li>
+        <li><b>Carried lanterns.</b> A unique that takes lanterns earns a title (see its tooltip). While one carries yours, the Wick Ledger pays to bring it home.</li>
+        <li><b>Blessings:</b> Sister Ama, at the Chapel, blesses anyone for 30-60 gold, one at a time, until you next come home.</li>
       </ul>`,
   },
 ];

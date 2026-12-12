@@ -24,6 +24,7 @@ import { addPages, bookKinds, pageSectionsFor, pageLocks, tellsOfDef } from './m
 import { PAGE_TEXT as MP } from './data/monsterpages.js';
 import { CODEX_TEXT } from './data/echoes.js';
 import { KEEPER_TEXT } from './data/keeper.js';
+import { LEDGER_TEXT, cleanLedger, ledgerTitle } from './data/ledger.js';
 
 // Later chunks add marks to the Shaft: SHAFT_MARKERS.push((game, depth, chron) => html).
 // game is the descent in progress (or the one just ended), or null on the title screen.
@@ -38,6 +39,15 @@ const NIGHT_LINES = 4; // change lines on the Night card
 export function wonHow(t = {}) {
   const parts = [t.dawnWins ? `<b>${t.dawnWins}</b> at dawn` : '', t.keeperWins ? `<b>${t.keeperWins}</b> kept` : ''].filter(Boolean);
   return parts.length ? ` (${parts.join(', ')})` : '';
+}
+
+// The head's Wick Ledger note (long game III, src/ledger.js): contracts finished
+// and the title Odalys gives you, once there is at least one.
+export function ledgerNote(ledger) {
+  const n = cleanLedger(ledger).finished;
+  if (!n) return '';
+  const [k, title] = LEDGER_TEXT.chronHead(ledgerTitle(n), n).split(/ (?=contracts? finished)/);
+  return ` · <b>${esc(k)}</b> ${esc(title)}`;
 }
 
 // The city's strata, for when the districts module (game.districtFor) is not there.
@@ -306,7 +316,7 @@ export function installChronicleUi(UI) {
       const y = sheet.querySelector('.scrollbox')?.scrollTop || 0;
       sheet.innerHTML = `
         <h2>The Chronicle</h2>
-        <p class="head">Night <b>${ui.nightNow()}</b> · <b>${t.runs || 0}</b> ${t.runs === 1 ? 'descent' : 'descents'} · <b>${t.wins || 0}</b> won${wonHow(t)} · deepest <b>${t.deepest || 0}</b> · <b>${t.kills || 0}</b> slain${t.lampsLit ? ` · <b>${t.lampsLit}</b> ${t.lampsLit === 1 ? 'lamp' : 'lamps'} relit` : ''}${t.landmarks ? ` · <b>${t.landmarks}</b> ${t.landmarks === 1 ? 'landmark' : 'landmarks'} found` : ''}</p>
+        <p class="head">Night <b>${ui.nightNow()}</b> · <b>${t.runs || 0}</b> ${t.runs === 1 ? 'descent' : 'descents'} · <b>${t.wins || 0}</b> won${wonHow(t)} · deepest <b>${t.deepest || 0}</b> · <b>${t.kills || 0}</b> slain${t.lampsLit ? ` · <b>${t.lampsLit}</b> ${t.lampsLit === 1 ? 'lamp' : 'lamps'} relit` : ''}${t.landmarks ? ` · <b>${t.landmarks}</b> ${t.landmarks === 1 ? 'landmark' : 'landmarks'} found` : ''}${ledgerNote(c.ledger)}</p>
         <div class="tabs" role="tablist">${tabs.map(([id, name], i) => `<button role="tab" data-tab="${id}" aria-selected="${tab === id}"><kbd>${i + 1}</kbd>${name}</button>`).join('')}</div>
         <div role="tabpanel">${body}</div>
         <div class="btns"><button class="btn main" id="ch-back"><kbd>Esc</kbd> Back</button></div>`;

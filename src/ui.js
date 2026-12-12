@@ -1542,6 +1542,7 @@ export class UI {
       const full = B.active.length >= 2;
       const standing = g.standingBounties?.() || [];
       const ready = [...B.active, ...standing].filter((c) => g.bountyProgress(c).done).length;
+      const led = g.ledgerHead?.(); // long game III: what Odalys calls you (src/ledger.js)
       const offer = (c, i) => `<button class="perk" data-i="${i}"${full ? ' disabled' : ''}><kbd>${i + 1}</kbd><b>${esc(g.bountyTitle(c))}</b><span>${esc(c.note || '')}</span><span class="k">Reward: ${esc(g.bountyReward(c))}</span></button>`;
       // Giving up is for good, so it takes two presses: the first arms the button.
       const held = (c) => {
@@ -1552,6 +1553,7 @@ export class UI {
       $('sheet').innerHTML = `
         <div class="shop-head"><h2 style="color:${shop.colour}">${esc(shop.name)}</h2><span class="purse">${p.gold || 0} gold</span></div>
         <p class="greet">${esc(shop.greet || '')}</p>
+        ${led ? `<p class="ledger-standing"><b>${esc(led.head)}</b><br><small class="k">${esc(led.next)}</small></p>` : ''}
         <h3>Posted ${full ? '<small>(you already hold two contracts)</small>' : ''}</h3>
         ${B.offers.length ? `<div class="perks">${B.offers.map(offer).join('')}</div>` : '<p class="k">Nothing new posted. Come back after your next trip down.</p>'}
         ${standing.length ? `<h3>${esc(CARRIED_TEXT.standingHead)}</h3><ul class="effects">${standing.map((c) => { const pr = g.bountyProgress(c); return `<li><b>${esc(g.bountyTitle(c))}</b> <small>(${esc(g.bountyReward(c))})</small> <span class="state ${pr.done ? 'good' : 'k'}">${pr.done ? 'Done: collect your reward' : 'Not yet: the lantern is still carried'}</span><br><small class="k">${esc(c.note || '')}</small></li>`; }).join('')}</ul>` : ''}
