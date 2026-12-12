@@ -7,6 +7,7 @@
 import { Renderer } from './render.js';
 import { ECHO, ECHO_TEXT, CODEX_TEXT as CT } from './data/echoes.js';
 import { CODEX_DISTRICTS, chapterPages, codexFound, chapterDone, districtName } from './echoes.js';
+import { KEEPER_TEXT as KT } from './data/keeper.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => document.getElementById(id);
@@ -25,6 +26,7 @@ const CSS = `
 .codex .pg.unread b{color:var(--dim);font-weight:400;font-size:14px}
 .codex .pg .new{color:#9fc4e8;font-size:12px;margin-left:6px}
 .codex .left{color:var(--dim);font-style:italic;font-size:13px}
+.codex .keeper{color:#9fc4e8;font-size:14px;margin:10px 0 0}
 `;
 function addCss() {
   if (typeof document === 'undefined' || $('codex-css')) return;
@@ -36,8 +38,9 @@ function addCss() {
 
 // The Codex as HTML: every chapter, its pages found (newest this descent
 // marked), the rest as ???. `codex` is chron.codex; `events` are this descent's
-// Chronicle events not yet folded in (pages found tonight).
-export function codexTabHtml(codex = {}, events = []) {
+// Chronicle events not yet folded in (pages found tonight); `flags` is
+// chron.flags (the Keeper ending's foot reads flags.keeperFirst).
+export function codexTabHtml(codex = {}, events = [], flags = {}) {
   const before = codexFound(codex), found = codexFound(codex, events);
   const total = CODEX_DISTRICTS.reduce((n, d) => n + chapterPages(d).length, 0);
   const chapters = CODEX_DISTRICTS.map((d) => {
@@ -48,8 +51,11 @@ export function codexTabHtml(codex = {}, events = []) {
     const foot = chapterDone(d, found) ? `<p class="done">${esc(CT.done)}</p>` : `<p class="left">${esc(CT.left(pages.length - have))}</p>`;
     return `<div class="chap"><h3>${esc(districtName(d))}<small>${have} / ${pages.length}</small></h3>${chapterDone(d, found) ? foot : ''}${body}${chapterDone(d, found) ? '' : foot}</div>`;
   }).join('');
+  // The Keeper ending (src/keeper.js): every page lets the Dawnstone be set back.
+  const first = flags?.keeperFirst && typeof flags.keeperFirst === 'object' ? flags.keeperFirst : null;
+  const keeper = `<p class="keeper">${esc(found.size >= total ? KT.codexDone : KT.codexLeft(total - found.size))}${first ? ` ${esc(KT.codexFirst(first))}` : ''}</p>`;
   return `<div class="codex"><p class="cintro">${esc(CT.intro)} ${esc(CT.count(found.size, total))}</p>
-    <div class="scrollbox">${found.size ? '' : `<p class="left">${esc(CT.none)}</p>`}${chapters}</div></div>`;
+    <div class="scrollbox">${found.size ? '' : `<p class="left">${esc(CT.none)}</p>`}${chapters}${keeper}</div></div>`;
 }
 
 export function installCodexUi(UI) {
@@ -67,7 +73,7 @@ export function installCodexUi(UI) {
     this.openModal(`
       <div class="shop-head"><h2 style="color:${shop.colour}">${esc(shop.name)}</h2></div>
       <p class="greet">${esc(shop.greet || '')}</p>
-      ${codexTabHtml(c.codex, events)}
+      ${codexTabHtml(c.codex, events, c.flags)}
       <div class="btns"><button class="btn main" id="cx-leave"><kbd>Esc</kbd> Leave</button></div>`,
     (e) => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); this.closeModal(); } });
     $('sheet').classList.add('wide');
@@ -81,7 +87,8 @@ export function installCodexUi(UI) {
   P.codexHtml = function codexHtml() {
     addCss();
     const g = this.game?.s && this.chronRecorded !== this.game ? this.game : null;
-    return codexTabHtml(this.chronicle().codex, g?.s.chronOut || []);
+    const c = this.chronicle();
+    return codexTabHtml(c.codex, g?.s.chronOut || [], c.flags);
   };
 
   // The tooltip: an echo in your light, and the Archive's door.

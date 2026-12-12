@@ -817,6 +817,12 @@ export class Renderer {
         for (let k = 0; k < 5; k++) ring(e.x, e.y, '#ffe08a', 40, 2800, now + k * 320, 6);
         this.burst(e.x, e.y, '#ffe08a', 70, now, 3);
         break;
+      // The Keeper ending (src/keeper.js): the stone set back, its light drawing in.
+      case 'keeper':
+        this.screens.push({ colour: '207,228,255', peak: 0.45, t0: now, dur: 3200, mode: 'swell' });
+        for (let k = 0; k < 3; k++) ring(e.x, e.y, '#9fc4e8', 24 - k * 8, 2000, now + k * 360, 5);
+        this.burst(e.x, e.y, '#e8f2ff', 40, now, 1.6);
+        break;
       case 'roadStart': for (let k = 0; k < 2; k++) ring(e.x, e.y, '#ffe08a', 12, 1400, now + k * 300, 3); break;
       case 'hollow': this.burst(e.x, e.y, '#ff8aa0', 18, now, 1.2); ring(e.x, e.y, '#ff5a7a', 2, 600); break;
       case 'refuge': ring(e.x, e.y, '#ffd27a', 7, 1200); break;

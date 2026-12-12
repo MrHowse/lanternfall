@@ -38,6 +38,7 @@ You can change the game in two ways:
 - [Shrine gifts](#shrine-gifts)
 - [The Dawnstone's endings](#the-dawnstones-endings)
 - [The Dawn Road home](#the-dawn-road-home)
+- [The Keeper ending](#the-keeper-ending)
 - [Useful game methods for mods](#useful-game-methods-for-mods)
 - [Testing your mod](#testing-your-mod)
 - [Filters and events](#filters-and-events)
@@ -191,6 +192,7 @@ Trait fields the engine reads (through `game.trait(name)`):
 | `darkSight: 2.5` | Sight radius with the lantern shuttered or empty (normally 1.5). |
 | `oilGain: 1.5` | Oil flasks refill this many times as much. |
 | `drainResist: 0.5` | Wisps drink this much less oil from your lantern. |
+| `echoSight: 3` | The light an echo of the last night needs to show (normally `ECHO.sight`, 4). The Archivist's is 3, so Wick shows them. |
 
 A mod can read its own trait fields with `game.trait('myField')` in an event hook.
 
@@ -467,6 +469,7 @@ api.addItem({
 | `death`, `win` | (`win` comes when an ending is taken, not when the stone is lifted; a fall on the Dawn Road is a `win`, not a `death`) |
 | `dawnRoad` | `depth`: THE DAWN ROAD was taken on this depth (see The Dawn Road home) |
 | `dawnWin` | (the stone reached Emberwell: after `win`, with `game.s.ending === 'dawn'`) |
+| `keeperWin` | (the stone was set back: after `win`, with `game.s.ending === 'keeper'`; see The Keeper ending) |
 
 ## Monster abilities
 
@@ -1030,6 +1033,47 @@ climbs: `Bot.climb` walks to each depth's stairs up (exploring first if it never
 saw them), rests on the stairs below `ROAD_REST` of its health when nothing is in
 sight, and goes up. The report then has a Dawn Road line (taken, reached
 Emberwell, fell, by depth).
+
+## The Keeper ending
+
+The game's own third ending (`src/packs/keeper.js`, engine `src/keeper.js`,
+numbers and words `src/data/keeper.js`), and the plainest example of an ending
+with an `ok`:
+
+```js
+api.addEnding({ ...KEEPER_ENDING, ok: (g) => !!g.keeperReady?.(), take: (g) => g.takeKeeper() });
+```
+
+SET IT BACK (`id: 'keeper'`) is offered when `game.keeperReady()` is true: every
+page of the Codex (`CODEX`, all eighteen) is in `chron.codex` or was found
+tonight (a `{ t: 'codex' }` event in `game.s.chronOut`), and the descent is not
+today's (`s.daily`) or a walked road (`s.walk`), which everyone plays alike.
+The packs are applied in order, so the choice reads END HERE, THE DAWN ROAD,
+SET IT BACK. `game.takeKeeper()` sets `s.dawn.carrying = false` and
+`s.dawn.setBack = true`, puts a `dawnstone` back on the floor where you stand
+(for the final map), logs the line, pushes the `keeper` fx (its own sound,
+heard everywhere, and a burst), calls `winDescent('keeper')` and then writes
+the Chronicle event `{ t: 'keeperWin', calling, name }` and emits `keeperWin`.
+
+`s.won` stays `true` (a boolean, as for every win): the ending is told only by
+`s.ending === 'keeper'`. `summary()` carries `ending` and `keeper: true`, and
+the score is `Math.round(score * KEEPER.scoreMult)` (1.5, on `--tune` as
+`KEEPER.scoreMult`). The endings are exclusive, so a score is never multiplied
+by both the Dawn Road's 2 and this. The `keeperWin` reducer adds to
+`chron.totals.keeperWins` (the Archivist calling's unlock) and keeps the first
+keeper in `chron.flags.keeperFirst = { night, name, calling }`; the Night card
+says Tamsin Reed writes the name into the Codex. The ordinary `win` event
+already teaches the Warden the calling, so there is no `@keeper` memory. The
+Codex's foot counts the pages still to find, or says the stone may be set back,
+and names the first keeper.
+
+The Archivist (`archivist`, unlock `keeperWins` 1) knows every scroll on sight
+and has `trait.echoSight: 3`: `game.lastNightShown()` reads
+`game.trait('echoSight') ?? ECHO.sight`, so a mod calling or ancestry can lower
+(or raise) the light an echo needs the same way. No save change: everything
+is run state in `game.s.dawn` and `game.s.ending`. The bot never takes SET IT
+BACK (`Bot.pickEnding` takes END HERE, or the road with `--dawn`) and never
+collects Codex pages, so there is no sim flag for it.
 
 ## Useful game methods for mods
 
@@ -1970,7 +2014,7 @@ no turn. The numbers live at the top of
 Echoes of the last night (roadmap group 9) are pale shimmers left on some levels
 from depth 1 to 14. Only your own lantern shows one, and only when its light
 reaches `ECHO.sight` (4) tiles: Open or Blaze, or Wick with a lens that adds
-enough. Step into it and a short scene plays: a figure walks a few tiles and
+enough (or a trait `echoSight` that asks for less: the Archivist's 3). Step into it and a short scene plays: a figure walks a few tiles and
 the scene ends in a **cache** (one or two items from `ECHO.cache` where it
 stopped), a **warning** (the traps within `ECHO.warnRadius` of the end are
 shown; with none, it looks towards the strongest monster on the level) or a
@@ -2007,7 +2051,8 @@ To add scenes to a district, push strings onto `ECHO_SCENES[districtId]`
 (`{Who}` and `{who}` are filled in). A mod that adds a district can give it
 scenes and pages the same way: pages need a unique `id` and the district's `id`.
 The bot ignores echoes: it never goes looking for one, and plays one only if it
-happens to walk onto it with its light up. Hints: `echo`, `codex`. Lore: `echo`.
+happens to walk onto it with its light up. Hints: `echo`, `codex`, `keeper`. Lore: `echo`.
+With every page found, lifting the Dawnstone also offers SET IT BACK: see The Keeper ending.
 
 ## District secrets
 
@@ -2104,7 +2149,7 @@ JSON in the backup and put it back under the main key.
 ```js
 {
   v: 2, night: 13,  // v: the schema version (CHRONICLE_VERSION); see "Versions and migrations" below
-  totals: { runs, kills, deepest, wins, gold, potions, scrolls, turns },  // unlocks read these
+  totals: { runs, kills, deepest, wins, gold, potions, scrolls, turns, dawnWins, keeperWins },  // unlocks read these
   records: [ /* run summaries, newest first, at most 100 */ ],
   line: [ /* the Line of the Flame: death records, newest first, at most 12 */ ],
   gutters: [ /* gutterlights still burning, at most 6 */ ],
@@ -2210,11 +2255,16 @@ Other things to know:
 ### Versions and migrations
 
 The Chronicle carries its own schema version in `v` (`CHRONICLE_VERSION` in
-`src/chronicle.js`, now 4). The storage key keeps its `.v1` for good; only `v`
+`src/chronicle.js`, now 5). The storage key keeps its `.v1` for good; only `v`
 inside changes. Every way a Chronicle comes in (storage, an imported file, the
 sim's `--chronicle file.json`) goes through `migrateChronicle(c, ctx)`, which runs
 the steps in `CHRONICLE_MIGRATIONS` one version at a time: `CHRONICLE_MIGRATIONS[1]`
-turns a version 1 Chronicle into version 2, and so on. Version 4 (monster pages)
+turns a version 1 Chronicle into version 2, and so on. Version 5 (the Keeper
+ending) added the totals `keeperWins` and `dawnWins` (`ENDING_TOTAL_KEYS`):
+step 4 sets each to 0 unless a finite count of 0 or more is already there.
+`dawnWins` had been counted since the Dawn Road without a step; old records
+cannot say whether a win was a keeper's, so nothing is guessed, and
+`flags.keeperFirst` needs no step (see below). Version 4 (monster pages)
 added `monsters`: step 3 starts it empty, keeping only the counts in a stray
 `monsters` key a hand-edited file may have. Version 3 (Magic and the
 Chapel) added the totals `votives`, `spells`, `prayers` and `devotion`: step 2
@@ -2244,6 +2294,7 @@ Chronicle without it has no tally yet, and lanterns taken before it existed are
 not guessed at. The roads walked (`flags.roads`) are a fourth: none yet. The Long
 Night (`flags.longNight`) is a fifth: a Chronicle without it has read no pages,
 and an older player catches up one page a night from the next night on. The
+first keeper (`flags.keeperFirst`) is a sixth: none yet. The
 death records in `line` gained `seed`, `x`, `y` and `levels` the same way: a
 record without them is simply not offered as a road.
 

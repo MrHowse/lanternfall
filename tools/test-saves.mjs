@@ -5,9 +5,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { Game } from '../src/game.js';
-import { emptyChronicle, CHRONICLE_KEY, CHRONICLE_VERSION, readChronicleText, chronicleFromMeta, migrateChronicle, chronicleBackupKey, CHRONICLE_BACKUP_KEY, FAITH_TOTAL_KEYS } from '../src/chronicle.js';
-// Totals as a v3 Chronicle holds them: Magic and the Chapel's (votives, spells, prayers, devotion) start at 0.
-const withFaith = (t) => ({ ...Object.fromEntries(FAITH_TOTAL_KEYS.map((k) => [k, 0])), ...t });
+import { emptyChronicle, CHRONICLE_KEY, CHRONICLE_VERSION, readChronicleText, chronicleFromMeta, migrateChronicle, chronicleBackupKey, CHRONICLE_BACKUP_KEY, FAITH_TOTAL_KEYS, ENDING_TOTAL_KEYS } from '../src/chronicle.js';
+// Totals as an up-to-date Chronicle holds them: Magic and the Chapel's (v3: votives, spells, prayers,
+// devotion) and the endings' (v5: dawnWins, keeperWins) start at 0.
+const withFaith = (t) => ({ ...Object.fromEntries([...FAITH_TOTAL_KEYS, ...ENDING_TOTAL_KEYS].map((k) => [k, 0])), ...t });
 import { store, LASTING_KEYS, isLastingKey, SAVE_KEY, META_KEY, OLD_SAVE_KEY, BACKUP_KEY, PROBE_KEY } from '../src/store.js';
 import { installChronicleUi } from '../src/ui-chronicle.js';
 import { v1VeteranText } from './chronicle-fixtures.mjs';

@@ -26,7 +26,11 @@
 // 3 (Magic and the Chapel) adds the totals `votives` (wayside candles lit: the
 // Votary's unlock), `spells`, `prayers` and `devotion` (earned), filled from
 // summary.tally. None of them gives anything inside a run; 4 adds `monsters`,
-// the monster pages, which start empty (nothing earlier counted them).
+// the monster pages, which start empty (nothing earlier counted them); 5 (the
+// Keeper ending) adds the totals `keeperWins` (the Archivist's unlock) and
+// `dawnWins` (counted since the Dawn Road, but never filled in by a step), both
+// 0 when missing. Old records cannot say whether a win was a keeper's, so
+// nothing is guessed. `flags.keeperFirst` needs no step (flags is free-form).
 
 // The storage key keeps its '.v1' for good: the schema version lives inside the
 // Chronicle, in `v`, so an upgrade never has to move it to a new key.
@@ -37,7 +41,7 @@ export const CHRONICLE_KEY = 'lanternfall.chronicle.v1';
 // The schema version this game writes. Raise it by one whenever a new Chronicle
 // key needs filling in or an old one changes shape, and add the step that gets
 // there to CHRONICLE_MIGRATIONS.
-export const CHRONICLE_VERSION = 4;
+export const CHRONICLE_VERSION = 5;
 export const RECORDS_MAX = 100;
 export const LINE_MAX = 12;
 export const GUTTERS_MAX = 6;
@@ -45,7 +49,7 @@ export const GUTTERS_MAX = 6;
 export function emptyChronicle() {
   return {
     v: CHRONICLE_VERSION, night: 0,
-    totals: { runs: 0, kills: 0, deepest: 0, wins: 0, gold: 0, potions: 0, scrolls: 0, turns: 0, ...FAITH_TOTALS() },
+    totals: { runs: 0, kills: 0, deepest: 0, wins: 0, gold: 0, potions: 0, scrolls: 0, turns: 0, ...FAITH_TOTALS(), ...ENDING_TOTALS() },
     records: [], line: [], gutters: [],
     lore: {}, codex: {}, wardenMemory: [], hints: {}, flags: {}, mods: {},
     legends: emptyLegends(),
@@ -135,6 +139,12 @@ export function readChronicleText(text, ctx = {}) {
 // The lifetime totals Magic and the Chapel counts (version 3).
 export const FAITH_TOTAL_KEYS = ['votives', 'spells', 'prayers', 'devotion'];
 function FAITH_TOTALS() { return Object.fromEntries(FAITH_TOTAL_KEYS.map((k) => [k, 0])); }
+// The lifetime totals the endings count (version 5): dawn wins (the Dawn Road)
+// and keeper wins (the Keeper ending, src/keeper.js).
+export const ENDING_TOTAL_KEYS = ['dawnWins', 'keeperWins'];
+function ENDING_TOTALS() { return Object.fromEntries(ENDING_TOTAL_KEYS.map((k) => [k, 0])); }
+// A count kept if it is a finite number 0 or more, else 0.
+const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
 
 export const CHRONICLE_MIGRATIONS = {
   // 1 -> 2: legends (uniques met and slain, relics found) move in from the
@@ -155,6 +165,13 @@ export const CHRONICLE_MIGRATIONS = {
   // key (a hand-edited file's) are kept where they are counts.
   3(c) {
     c.monsters = addPages({}, c.monsters);
+  },
+  // 4 -> 5: the endings' totals. keeperWins starts at 0 (the Keeper ending is
+  // new), and dawnWins, counted since the Dawn Road with no step of its own,
+  // is filled in too. A finite count already there is kept.
+  4(c) {
+    c.totals = c.totals && typeof c.totals === 'object' && !Array.isArray(c.totals) ? c.totals : {};
+    for (const k of ENDING_TOTAL_KEYS) c.totals[k] = count(c.totals[k]);
   },
 };
 

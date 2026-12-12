@@ -509,7 +509,7 @@ test('teaching: a hint, a Help line, the What’s new line', () => {
   const between = tabText(HELP_TABS.find((t) => t.id === 'between'), {});
   assert.match(between, /all but one of a district’s entries/);
   assert.match(between, /no memories, fallen lanterns or vaults/);
-  assert.match(WHATS_NEW_ID, /^knowledge-3$/);
+  assert.match(WHATS_NEW_ID, /^knowledge-\d+$/);
   assert.ok(whatsNewLines().find((b) => b.id === 'chronicle').text.includes('a guarded vault waits'));
 });
 

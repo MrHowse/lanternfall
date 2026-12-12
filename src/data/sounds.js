@@ -319,6 +319,10 @@ export const SOUNDS = {
   // Emberwell sees the dawn: a long rising chord in two voices, then a bell.
   dawnHome: { type: 'chord', wave: 'triangle', freqs: [262, 330, 392, 523, 659, 784], step: 0.3, dur: 2.4, gain: 0.07, rev: 0.5,
     also: [{ type: 'tone', wave: 'sine', freq: 1046, to: 1040, dur: 2, gain: 0.03, delay: 1.6, rev: 0.5 }] },
+  // The Keeper ending (src/keeper.js): the stone set back in its cradle. A
+  // softer, falling cousin of dawnHome, then a low stone settling.
+  keeper: { type: 'chord', wave: 'sine', freqs: [784, 659, 523, 392, 330], step: 0.32, dur: 2, attack: 0.1, gain: 0.05, rev: 0.55,
+    also: [{ type: 'tone', wave: 'triangle', freq: 131, to: 123, dur: 1.4, gain: 0.03, lp: 600, delay: 1.5, rev: 0.4 }] },
 
   // Magic and the Chapel, item 1: the Wickwright's spells (src/magic.js). Each
   // has a breath of the flame in it: a soft whoosh under its own colour.
@@ -457,6 +461,8 @@ export const FX_SOUNDS = {
   // stairs, hollows held off by a relit lamp, the line or a scroll refusing the
   // stone, and Emberwell's first morning.
   roadStart: 'roadStart', hollow: 'hollow', refuge: 'refuge', refuse: 'refuse', dawnHome: 'dawnHome',
+  // The Keeper ending (src/keeper.js): the Dawnstone set back.
+  keeper: 'keeper',
   // Sister Ama's candle wall (src/candles.js): an epitaph told, the rite of the chosen flame.
   epitaph: 'epitaph', rite: 'rite',
   // Walk their road (src/walkroad.js): their mark seen, and gone past it.
@@ -481,7 +487,7 @@ export const SILENT_FX = [];
 
 // Effects heard wherever they happen, unpanned: announcements, not noises in
 // a place (a unique arriving far off, a boss's turn, the dawn).
-export const EVERYWHERE_FX = ['unique', 'phase', 'toll', 'relic', 'dawn', 'lore', 'roadStart', 'dawnHome', 'vigilSave'];
+export const EVERYWHERE_FX = ['unique', 'phase', 'toll', 'relic', 'dawn', 'lore', 'roadStart', 'dawnHome', 'keeper', 'vigilSave'];
 
 // game event -> sound key. Only events with no sounding fx of their own are
 // listed, so nothing plays twice (setting the lantern down pushes a kindle fx

@@ -7,6 +7,7 @@ import { Game, buildRegistry, MAX_DEPTH } from '../src/game.js';
 import { T } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import { ENDINGS } from '../src/data/endings.js';
+import { CODEX } from '../src/data/echoes.js';
 import { hasDawnRoad } from '../src/ui-whatsnew.js';
 import { makeRegistry, Bot } from './sim.mjs';
 import { MONSTERS } from '../src/data/monsters.js';
@@ -133,7 +134,7 @@ test('a pack can add an ending; END HERE stays first, ok() gates it, and one tha
     api.addEnding({ id: 'never', name: 'Never', desc: 'Not offered.', ok: () => false, take: () => {} });
   } };
   const r = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, [...mods, mod]);
-  assert.deepEqual(r.endings.map((e) => e.id), ['end', 'road', 'stay', 'never']);
+  assert.deepEqual(r.endings.map((e) => e.id), ['end', 'road', 'keeper', 'stay', 'never']);
   const g = stoneRoom('mod', r);
   g.move(1, 0);
   assert.deepEqual(g.s.pendingChoice.options.map((o) => o.id), ['end', 'road', 'stay']);
@@ -142,10 +143,19 @@ test('a pack can add an ending; END HERE stays first, ok() gates it, and one tha
   assert.ok(g.s.won && g.s.over, 'it did not set s.dawn.road, so the run ends');
 });
 
-test('the base list is END HERE alone; the Dawn Road comes from its pack, and brings in its What\'s new line', () => {
+test('the base list is END HERE alone; the Dawn Road and the Keeper come from their packs, and the road brings in its What\'s new line', () => {
   assert.deepEqual(ENDINGS.map((e) => e.id), ['end']);
-  assert.deepEqual(reg.endings.map((e) => e.id), ['end', 'road']);
+  assert.deepEqual(reg.endings.map((e) => e.id), ['end', 'road', 'keeper']);
   assert.equal(hasDawnRoad(), true);
+});
+
+test('with every Codex page known the stone offers END HERE, THE DAWN ROAD and SET IT BACK, in that order', () => {
+  const g = stoneRoom('order');
+  g.s.chron.codex = Object.fromEntries(CODEX.map((p) => [p.id, 1]));
+  g.move(1, 0);
+  assert.deepEqual(g.s.pendingChoice.options.map((o) => o.id), ['end', 'road', 'keeper']);
+  g.declineChoice();
+  assert.equal(g.s.ending, 'end', 'Esc still takes END HERE');
 });
 
 test('sim: the bot takes END HERE and the run ends as a win', () => {

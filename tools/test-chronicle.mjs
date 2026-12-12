@@ -141,6 +141,9 @@ test('chronicle versions: the frozen v1 veteran loads unchanged in meaning', () 
   // Totals: every v1 count as it was, and Magic and the Chapel's (v3) at 0.
   for (const [k, v] of Object.entries(raw.totals)) assert.equal(chron.totals[k], v, `totals.${k}`);
   for (const k of FAITH_TOTAL_KEYS) assert.equal(chron.totals[k], 0, `totals.${k} starts at 0`);
+  // The endings' totals (v5): no dawn or keeper wins in a v1 Chronicle.
+  assert.equal(chron.totals.keeperWins, 0, 'totals.keeperWins starts at 0');
+  assert.equal(chron.totals.dawnWins, 0, 'totals.dawnWins starts at 0');
   for (const d of reg.callings) if (d.unlock) assert.equal((chron.totals[d.unlock.stat] || 0) >= d.unlock.n, (raw.totals[d.unlock.stat] || 0) >= d.unlock.n, d.id);
   assert.deepEqual(descentRates(chron.records, chron.totals), descentRates(raw.records, raw.totals));
   // Loading again changes nothing (the chain runs once), and the next night folds the same.

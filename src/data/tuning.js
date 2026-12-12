@@ -15,7 +15,7 @@
 //               and wardenBaseHp, wardenPerLamp and wardenMinHp through 'wardenHp'.
 //
 // Flash and Lance (group 6) are in: FLASH and LANCE; the Inkdark (group 6): INK.
-// The Dawn Road (group 7): DAWN and HOLLOW.
+// The Dawn Road (group 7): DAWN and HOLLOW. The Keeper ending (group 9): KEEPER.
 // Surfaces (group 4) are in: FIRE, SURFACES, SPILL, FLASK, TINDER and CONDUCT
 // (and GREASE, group 5);
 // the weapon arts add SHOVE and HOOK; ice adds ICE; the Wickworks adds WORKS;
@@ -47,6 +47,7 @@ import * as armsData from './arms.js';
 import * as charmsData from './charms.js';
 import * as brews from './brews.js';
 import * as secrets from './secrets.js';
+import * as keeper from './keeper.js';
 import { WATER } from '../waterways.js';
 import { CELLARS } from '../gen/cellarways.js';
 import { BELLWATER } from '../gen/bellwater.js';
@@ -164,6 +165,9 @@ export const TUNING = {
   // (finds, findsDeeper, gold, oil, relic, relicFrom), its size and guards' sleep.
   // A/B them on paired seeds: --chronicle veteran --no-secrets --tune SECRET.finds=1
   SECRET: secrets.SECRET,
+  // src/data/keeper.js: the Keeper ending (group 9, item 5): scoreMult, a keeper
+  // win's score as a multiple of an ordinary win's. The bot never takes it.
+  KEEPER: keeper.KEEPER,
   // Single items: --tune item.<id>.<field>=value (e.g. item.ring_regen.regen=1.5,
   // item.s_thirst.freq=1), and freqKind.<kind>=x multiplies every <kind>'s freq.
 };

@@ -49,6 +49,7 @@ import { installRitesUi } from './ui-rites.js';
 import { store, SAVE_KEY, OLD_SAVE_KEY, META_KEY } from './store.js';
 import { BREW_TEXT } from './data/brews.js';
 import { causeName } from './data/memories.js';
+import { KEEPER_TEXT } from './data/keeper.js';
 export { OLD_SAVE_KEY };
 // The title's note on a save that can't be continued: which = 'older' or
 // 'newer' (than this game), kept = whether the copy under OLD_SAVE_KEY was written.
@@ -864,7 +865,7 @@ export class UI {
     const at = live ? this.game.s : save;
     const start = (seed, build) => (hasSave && at ? this.confirmAbandon(() => this.newRun(seed, build), at.depth, at.player?.level) : this.newRun(seed, build));
     const who = (r) => { const kin = this.buildLabel({ ancestry: r.ancestry, calling: r.calling || r.kit }); return `${esc(r.name || '-')}${kin ? `<small>${esc(kin)}</small>` : ''}`; };
-    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.dawn ? 'Won at dawn' : r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}${r.walk?.name ? `<small>${r.walk.passed ? 'avenged' : 'walked'} ${esc(r.walk.name)}’s road</small>` : ''}</td><td class="depth">${r.deepestName ? `${esc(r.deepestName)}<small>depth ${r.deepest}</small>` : r.deepest != null ? `Depth ${esc(r.deepest)}` : ''}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td class="seed">${esc(r.seed ?? '')}</td></tr>`).join('');
+    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.dawn ? 'Won at dawn' : r.keeper ? KEEPER_TEXT.record : r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}${r.walk?.name ? `<small>${r.walk.passed ? 'avenged' : 'walked'} ${esc(r.walk.name)}’s road</small>` : ''}</td><td class="depth">${r.deepestName ? `${esc(r.deepestName)}<small>depth ${r.deepest}</small>` : r.deepest != null ? `Depth ${esc(r.deepest)}` : ''}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td class="seed">${esc(r.seed ?? '')}</td></tr>`).join('');
     const rates = descentRates(runs, this.chronicle().totals);
     const frac = (o) => (o.runs ? `${o.wins} of ${o.runs} <small>${Math.round((100 * o.wins) / o.runs)}%</small>` : '<small>-</small>');
     const callName = (id) => this.reg.calling?.[id]?.name || id;
@@ -1591,10 +1592,11 @@ export class UI {
     const who = s.name || 'You', kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit });
     // The Dawn Road (group 7): a dawn win, or a win that fell on the road home.
     const fell = s.ending === 'road' ? g.s.dawn?.fell : null;
-    const title = s.dawn ? 'Dawn over Emberwell' : s.won ? 'The Dawnstone is yours' : `${esc(who)} died in ${esc(g.depthName(s.depth, true))}`;
+    const title = s.dawn ? 'Dawn over Emberwell' : s.keeper ? KEEPER_TEXT.title : s.won ? 'The Dawnstone is yours' : `${esc(who)} died in ${esc(g.depthName(s.depth, true))}`;
     const turns = `${s.turn} turn${s.turn === 1 ? '' : 's'}`;
     const line = (kin ? `${esc(who)}, ${esc(withArticle(kin))}. ` : '') + (s.dawn
       ? `${s.name ? esc(s.name) + ' carried' : 'You carried'} the Dawnstone up every depth to Emberwell after ${turns}, and the city saw its first morning in an age. A dawn win: the score counts double.`
+      : s.keeper ? KEEPER_TEXT.line(s.name ? esc(s.name) : '', turns)
       : fell ? `${s.name ? esc(s.name) + ' lifted' : 'You lifted'} the Dawnstone and won the night, then fell on the road home in ${esc(g.depthName(fell.depth, true))}${fell.by ? ` to ${esc(['poison', 'flames'].includes(fell.by) ? fell.by : withArticle(fell.by))}` : ''}, after ${turns}. The win stands.`
       : s.won
       ? `${s.name ? esc(s.name) + ' carried' : 'You carried'} the light out of the dark after ${turns}.`

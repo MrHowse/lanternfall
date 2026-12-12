@@ -183,7 +183,7 @@ export const BOT_LENS = 'lens_verdant', LENS_BOT_SPARE = 100;
 // lens that suits how the calling's bot plays. A bot that keeps a long bow (an
 // arrow launcher reaching BOW_LENS_RANGE or more) wants the lighthouse lens
 // instead, to see what it could shoot. --bot-lens <id> makes every bot want <id>.
-export const LENS_BY_CALLING = { wanderer: 'lens_verdant', alchemist: 'lens_verdant', shade: 'lens_smoked', lamplighter: 'lens_bullseye', sellsword: 'lens_cinder', veteran: 'lens_fisheye', sapper: 'lens_burning', wickwright: 'lens_verdant', votary: 'lens_verdant' };
+export const LENS_BY_CALLING = { wanderer: 'lens_verdant', alchemist: 'lens_verdant', shade: 'lens_smoked', lamplighter: 'lens_bullseye', sellsword: 'lens_cinder', veteran: 'lens_fisheye', sapper: 'lens_burning', wickwright: 'lens_verdant', votary: 'lens_verdant', archivist: 'lens_verdant' };
 export const BOW_LENS = 'lens_lighthouse', BOW_LENS_RANGE = 9;
 // With a cinder or smoked lens the bot also flashes at LENS_PACK or more things
 // of any kind within LENS_NEAR tiles (Bot.flashPack); with a bullseye or the
@@ -215,7 +215,7 @@ const MAX_HEAL = 5, RESERVE = 80, HOME_GOLD = 300, SELL_CARRY = 3;
 // (dark); the night walker already lives by not waking things (hush); the
 // sapper relights lamps (path); the votary prays (candle). Warm Hands and Clear
 // Sight are for players: the bot rests anyway and walks round the traps it sees.
-export const BLESS_BY_CALLING = { wanderer: 'steady', alchemist: 'steady', lamplighter: 'steady', wickwright: 'steady', sellsword: 'dark', veteran: 'dark', shade: 'hush', sapper: 'path', votary: 'candle' };
+export const BLESS_BY_CALLING = { wanderer: 'steady', alchemist: 'steady', lamplighter: 'steady', wickwright: 'steady', sellsword: 'dark', veteran: 'dark', shade: 'hush', sapper: 'path', votary: 'candle', archivist: 'steady' };
 export const BLESS_SPARE = 60;
 // Group 8, Sister Ama's candle wall: what each flame memory is worth to the bot
 // when it chooses at the rite of the chosen flame (Bot.pickRite). A stolen

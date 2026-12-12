@@ -5,6 +5,21 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Long game II: knowledge you keep (December 2026)
 
+- **The Keeper ending and the Archivist.** Find every page of the Codex and
+  lifting the Dawnstone offers a third ending, SET IT BACK: the stone goes back
+  in its cradle for the next age to find. It is a win like END HERE, worth
+  half again, with its own end screen, its own line on the Wall of Names and a
+  line on the Night card. Pages found that same night count; not in today's
+  descent or a walked road. Your first keeper's win opens a new calling, the
+  Archivist: Tamsin Reed's apprentice, who knows every scroll on sight and
+  reads echoes by Wick light, with a dagger, leather, a scroll of mapping, two
+  potions of healing and a flask of oil. The Codex now says how many pages are
+  left before the stone may be set back. Your Chronicle is upgraded (version
+  5); nothing is lost and old wins stay ordinary wins. *For modders:* the
+  ending is an `api.addEnding` with an `ok` (`src/packs/keeper.js`); a
+  `keeperWin` event and Chronicle event, `totals.keeperWins`, `totals.dawnWins`
+  now filled in by a migration step, and a trait `echoSight` (MODDING.md, "The
+  Keeper ending").
 - **District secrets.** Every entry in the Lore of Ruin now belongs to a
   district. Know all but one of a district's entries and, once a descent, a
   guarded vault waits on one of its depths, behind a plain door: a flooded wine
