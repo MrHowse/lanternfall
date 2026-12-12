@@ -21,7 +21,8 @@ export default {
     // Lit ones are small lights.
     api.filter('lightSources', (g, list) => g.faithLights(list));
     // Devotion for giving light away.
-    api.on('lampLit', (g) => g.addDevotion(FAITH.lamp, FAITH_TEXT.whyLamp));
+    // (Not for a lamp lit by Hallow the Lamp: that prayer is spent, not repaid.)
+    api.on('lampLit', (g) => { if (!g.hallowing) g.addDevotion(FAITH.lamp, FAITH_TEXT.whyLamp); });
     api.on('gutterTend', (g) => g.addDevotion(FAITH.gutter, FAITH_TEXT.whyGutter));
     api.on('boon', (g) => g.addDevotion(FAITH.altar, FAITH_TEXT.whyAltar));
     // Bless the Blade: light on every blow that lands.

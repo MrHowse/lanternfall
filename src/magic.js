@@ -192,7 +192,8 @@ export const magicMethods = {
       if (keep.length !== lv.sear.length) { if (keep.length) lv.sear = keep; else delete lv.sear; this.lightDirty(); }
     }
   },
-  // 'playerDamage': a wick-ward soaks up what it can.
+  // A wick-ward soaks up what it can. Called by game.damage() after the
+  // 'playerDamage' filter and resistances, so it pays only what would reach you.
   wardSoak(n, target) {
     const p = this.player;
     if (target !== p || !(n > 0) || !p.status.warded || !(p.ward > 0)) return n;

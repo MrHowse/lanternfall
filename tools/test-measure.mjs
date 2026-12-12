@@ -229,6 +229,10 @@ test('the veteran Chronicle: lore, landmarks, lamps, three callings remembered, 
   // A run from it: the Warden remembers, the flame remembers.
   g.newRun('vet-1', 'wanderer', { chronicle: v });
   assert.ok(g.s.memories.length >= 1, 'flame memories from the line');
+  // veteran-magic: the Warden remembers a wickwright and a votary (the plain veteran does not).
+  const m = chronicleFor('veteran-magic', reg);
+  assert.ok(m.wardenMemory.includes('wickwright') && m.wardenMemory.includes('votary'), m.wardenMemory.join());
+  assert.ok(!v.wardenMemory.includes('wickwright') && !v.wardenMemory.includes('votary'));
 });
 test('--unlocks: from an empty Chronicle --calling all plays the Wanderer only; from the veteran, every calling', () => {
   const reg = makeRegistry(true);

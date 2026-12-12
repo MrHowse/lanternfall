@@ -797,6 +797,13 @@ export class Game {
     return cap ? s[0].toUpperCase() + s.slice(1) : s;
   }
 
+  // "your lantern", but "the Lamplighters' Rosary" for a name that already has
+  // its article (the holy relics, src/data/faith.js), not "your the ...".
+  yourItem(it) {
+    const n = this.itemName(it);
+    return /^the /i.test(n) ? n : `your ${n}`;
+  }
+
   // `known` overrides whether the player knows what it is (shops label their goods).
   // `tag` false leaves off the "(cursed)" tag, for sentences that already say so.
   itemName(it, withQty = true, known = this.isKnown(it), tag = true) {
@@ -1018,7 +1025,9 @@ export class Game {
     // Resistances: { fire: 0.5 } takes half from fire. The ancestry's and worn
     // armour's (a kiln apron, src/arms.js) combine.
     const resist = isP && this.resistOf(kind);
-    if (resist) n = Math.max(1, Math.round(n * (1 - resist)));
+    if (resist && n > 0) n = Math.max(1, Math.round(n * (1 - resist)));
+    // A wick-ward (src/magic.js) soaks last: it pays only what would reach you.
+    if (isP && n > 0 && this.wardSoak) n = this.wardSoak(n, target);
     target.hp -= n;
     this.fx.push({ t: 'dmg', x: target.x, y: target.y, n, crit, kind, player: isP });
     if (isP) {
@@ -1486,11 +1495,11 @@ export class Game {
     if (slots.length > 1) return this.act(() => {
       // Rings: two at once (src/data/lenses.js SLOT_KINDS).
       const eq = this.player.equip;
-      if (worn) { eq[slot] = null; this.msg(`You take off your ${this.itemName(it)}.`); this.fx.push({ t: 'ring', x: this.player.x, y: this.player.y, on: false }); return true; }
+      if (worn) { eq[slot] = null; this.msg(`You take off ${this.yourItem(it)}.`); this.fx.push({ t: 'ring', x: this.player.x, y: this.player.y, on: false }); return true; }
       const old = this.equipped(slot);
       eq[slot] = id;
       this.fx.push({ t: 'ring', x: this.player.x, y: this.player.y, on: true });
-      this.msg(old ? `You slip off your ${this.itemName(old)} and put on your ${this.itemName(it)}.` : `You put on your ${this.itemName(it)}.`, 'info');
+      this.msg(old ? `You slip off ${this.yourItem(old)} and put on ${this.yourItem(it)}.` : `You put on ${this.yourItem(it)}.`, 'info');
       this.wornNow(it);
       this.lightDirty?.();
       return true;
@@ -1507,7 +1516,7 @@ export class Game {
       }
       if (this.player.equip[slot] === id) {
         this.player.equip[slot] = null;
-        this.msg(`You ${slot === 'weapon' ? 'put away' : 'take off'} your ${this.itemName(it)}.`);
+        this.msg(`You ${slot === 'weapon' ? 'put away' : 'take off'} ${this.yourItem(it)}.`);
         if (slot === 'charm') this.fx.push({ t: 'charm', x: this.player.x, y: this.player.y, on: false });
       }
       else {
@@ -1515,7 +1524,7 @@ export class Game {
         const d = this.idef(it);
         let hint = '';
         if (d.launcher) hint = this.ammoFor(it).length ? ' Press v to shoot.' : ` It shoots ${AMMO_NAMES[d.launcher] || 'ammunition'}, and you have none.`;
-        this.msg(`You ${slot === 'weapon' ? 'wield' : 'put on'} your ${this.itemName(it)}.${hint}`, 'info');
+        this.msg(`You ${slot === 'weapon' ? 'wield' : 'put on'} ${this.yourItem(it)}.${hint}`, 'info');
         if (slot === 'charm') this.fx.push({ t: 'charm', x: this.player.x, y: this.player.y, on: true }); // a chain over your head (variety sweep item 5)
         this.wornNow(it);
         this.lightDirty?.(); // an affix may change your light

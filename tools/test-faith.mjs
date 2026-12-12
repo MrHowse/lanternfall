@@ -265,7 +265,7 @@ test('Turn the Dark: things of the dark flee, a unique briefly, others are untou
   assert.ok(logHas(g, FAITH_TEXT.turn(1)));
 });
 
-test('Small Mercy heals 5 + level and draws out poison; not when whole', () => {
+test('Small Mercy heals healBase + level x perLevel and draws out poison; not when whole', () => {
   const g = arena('mercy', 5, 4), p = g.player;
   assert.equal(g.cast('mercy'), false);
   assert.equal(last(g), FAITH_TEXT.notHurt);
@@ -289,7 +289,7 @@ test('Bless the Blade: blows that land carry light, more against the dark', () =
   assert.equal(ogre.hp, hp - PRAYERS.blade.light, 'a blow that missed carries nothing');
 });
 
-test('Rebuke: 2d6 + level at the first thing on its line, double to a thing of the dark', () => {
+test('Rebuke: 2d6 + level x perLevel at the first thing on its line, double to a thing of the dark', () => {
   const g = arena('rebuke', 5, 3), p = g.player;
   const ogre = put(g, 'ogre', 26, 19, { }), hp = ogre.hp;
   assert.equal(g.cast('rebuke', 26, 19), true);
@@ -386,7 +386,7 @@ test('Hallow the Lamp: a dead lamp beside you catches at once, with no oil', () 
   assert.ok(l.lit);
   assert.equal(tileAt(lv, l.x, l.y), T.LAMP_LIT);
   assert.ok(p.oil >= oil - 2, 'no lamp oil spent');
-  assert.equal(p.devotion, 10 - PRAYERS.hallow.cost + FAITH.lamp + 1, 'the lamp still gives devotion');
+  assert.equal(p.devotion, 10 - PRAYERS.hallow.cost, 'a lamp lit by prayer gives no devotion back');
 });
 
 test('the Warden that remembers a votary swallows the first prayer each phase', () => {
@@ -492,6 +492,128 @@ test('teaching: sounds for every effect, hints, Help, What’s new, lore, tuning
   assert.ok(SOURCE_NAMES.votive);
   assert.equal(TILE[T.VOTIVE].walk, false);
   assert.ok(TILE[T.VOTIVE].desc.includes('devotion'));
+});
+
+test('the Chapel’s vigil cannot be farmed: a hop down and back opens nothing; a new depth does', () => {
+  for (const calling of ['wanderer', 'votary']) {
+    const g = new Game(reg).newRun('farm-' + calling, botBuild(reg, 'farm-' + calling, { calling }));
+    assert.ok(g.vigilOpen(), 'the first vigil, before any descent');
+    g.keepVigil();
+    // Depth 1 reached for the first time: that trip is a new depth, once.
+    g.enterLevel(1); g.enterLevel(0, { arrive: 'up' });
+    assert.ok(g.vigilOpen(), 'depth 1 for the first time');
+    g.keepVigil();
+    const dev = g.devotion();
+    for (let i = 0; i < 6; i++) {
+      g.enterLevel(1); g.enterLevel(0, { arrive: 'up' });
+      assert.ok(!g.vigilOpen(), `${calling}: hop ${i} opens no vigil`);
+      g.keepVigil();
+    }
+    assert.equal(g.devotion(), dev, `${calling}: no devotion from hopping`);
+    g.enterLevel(1); g.enterLevel(2); g.enterLevel(0, { arrive: 'up' });
+    assert.ok(g.vigilOpen(), 'after reaching depth 2 for the first time');
+    g.keepVigil();
+    assert.ok(g.devotion() > dev);
+    g.enterLevel(2); g.enterLevel(0, { arrive: 'up' });
+    assert.ok(!g.vigilOpen(), 'depth 2 again is not new');
+    // The new field survives a save.
+    const g2 = new Game(reg, JSON.parse(JSON.stringify(g)));
+    assert.equal(g2.s.faith.vigilDeep, 2);
+    assert.ok(!g2.vigilOpen());
+  }
+});
+
+test('Vigil holds after the ferryman’s token: the token is spent first, the vigil kept', () => {
+  const g = arena('vigil-token', 5, 8), p = g.player;
+  const tok = g.makeItem('token_ferry'); p.inv.push(tok); g.toggleEquip(tok.id);
+  assert.ok(g.wornWith('deathWard'));
+  assert.equal(g.cast('vigil'), true);
+  const ogre = put(g, 'ogre', 23, 19);
+  g.damage(p, p.hp + 50, 'melee', ogre);
+  assert.ok(!g.wornWith('deathWard'), 'the token went first');
+  assert.ok(p.status.vigil, 'the vigil is still kept');
+  assert.ok(!g.fx.some((f) => f.t === 'vigilSave'));
+  g.damage(p, p.hp + 50, 'melee', ogre);
+  assert.ok(!g.s.over && !p.status.vigil, 'then the vigil holds');
+  assert.equal(p.hp, Math.ceil(p.maxHp * PRAYERS.vigil.keep));
+});
+
+test('placing wayside candles never touches the game’s dice', () => {
+  for (const seed of ['dice-1', 'dice-2']) {
+    const g = new Game(reg).newRun(seed, botBuild(reg, seed, { calling: 'votary' }));
+    for (let d = 1; d <= 14; d++) {
+      g.enterLevel(d);
+      delete g.level.faithPlaced; delete g.level.votives;
+      const before = g.rng.s;
+      g.placeVotives();
+      assert.equal(g.rng.s, before, `${seed} depth ${d}`);
+    }
+  }
+});
+
+test('Hallow the Lamp is spent: the lamp it lights gives no devotion back', () => {
+  for (const dark of [false, true]) {
+    const g = new Game(reg).newRun('hallow-net', botBuild(reg, 'hallow-net', { calling: 'votary' }));
+    let l = null;
+    for (let d = 2; d <= 10 && !l; d++) { g.enterLevel(d); l = g.level.lamp; }
+    const p = g.player;
+    g.s.monsters = []; p.level = 10; p.devotion = 10;
+    const spot = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dy]) => [l.x + dx, l.y + dy]).find(([x, y]) => g.walkableAt(x, y));
+    p.x = spot[0]; p.y = spot[1]; g.afterMove();
+    if (dark) g.setDial(0, true);
+    const cost = g.prayerCost(g.spellDef('hallow'));
+    assert.equal(g.cast('hallow'), true);
+    assert.ok(l.lit);
+    assert.equal(p.devotion, 10 - cost, `dark ${dark}: paid ${cost}, nothing back`);
+    assert.ok(!g.hallowing);
+  }
+  // A lamp lit the ordinary way still gives devotion.
+  const g = arena('lamp-dev', 5, 1, 'votary', 0);
+  g.emit('lampLit', 5, {});
+  assert.equal(g.devotion(), FAITH.lamp + 1);
+});
+
+test('Turn the Dark is refused, at no cost, with nothing of the dark in reach', () => {
+  const g = arena('turn-none'), p = g.player;
+  put(g, 'rat', 24, 19);
+  const t = g.s.turn;
+  assert.equal(g.cast('turn'), false);
+  assert.equal(p.devotion, 10);
+  assert.equal(g.s.turn, t);
+  assert.equal(last(g), FAITH_TEXT.noDark);
+});
+
+test('Candle’s Way also shows a reliquary', () => {
+  const g = new Game(reg).newRun('way-rel', botBuild(reg, 'way-rel', { calling: 'votary' }));
+  g.enterLevel(6);
+  const lv = g.level, p = g.player;
+  p.level = 6; p.devotion = 10;
+  g.s.monsters = [];
+  let spot = null;
+  for (let y = 1; y < lv.h - 1 && !spot; y++) for (let x = 1; x < lv.w - 1 && !spot; x++) if (tileAt(lv, x, y) === T.WALL) spot = [x, y];
+  lv.reliquary = spot;
+  lv.seen.fill(0);
+  assert.equal(g.cast('way'), true);
+  assert.equal(lv.seen[idx(lv, spot[0], spot[1])], 1);
+});
+
+test('a holy relic is put on and taken off with its own article, not “your the …”', () => {
+  const g = arena('relic-words', 5, 1, 'votary', 10);
+  const it = g.makeItem('r_rosary'); g.player.inv.push(it);
+  g.toggleEquip(it.id);
+  assert.ok(g.s.log.some((l) => l.text.startsWith('You put on the Lamplighters')), g.s.log.at(-1).text);
+  g.toggleEquip(it.id);
+  assert.ok(!g.s.log.some((l) => /your the /i.test(l.text)));
+  assert.ok(g.s.log.some((l) => l.text.startsWith('You take off the Lamplighters')));
+});
+
+test('the Prayers sheet keeps the discount out of the cost column; the side panel line stays short', () => {
+  const g = arena('sheet-ease', 5, 10, 'votary', 9);
+  g.setDial(0, true);
+  assert.equal(g.prayerEase(), 'dark');
+  const d = g.spellDef('mercy');
+  assert.equal(costText(g, d, g.spellCost(d), false), `${g.spellCost(d)} devotion`);
+  assert.ok(costText(g, d).includes(FAITH_TEXT.dark), 'the banner still says why');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

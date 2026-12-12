@@ -15,7 +15,8 @@
 // and the Chapel's free vigil (keepVigil). With game.noChapel (sim --no-chapel)
 // there is none, and no wayside candles.
 //
-// Per-run state: p.devotion; s.faith { earned, votives, prayers, vigilTrip }.
+// Per-run state: p.devotion; s.faith { earned, votives, vigilTrip, vigilDeep }
+// (prayers said are counted in s.magic.n, with the spells).
 // Per-level state (plain JSON, saved with the level): lv.faithPlaced (the
 // candles are placed once), lv.votives [[x, y]] (where they are; the tile says
 // whether one is lit), lv.hallow { x, y, r, until } (a Hallowed Ring),
@@ -34,7 +35,7 @@ const N4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 export const faithMethods = {
   // ---------- devotion ----------
-  faithState() { return (this.s.faith ||= { earned: 0, votives: 0, prayers: 0, vigilTrip: -1 }); },
+  faithState() { return (this.s.faith ||= { earned: 0, votives: 0, vigilTrip: -1 }); },
   devotion() { return Math.max(0, this.player?.devotion || 0); },
   // Add n devotion for a reason (a FAITH_TEXT.why* line). The calling's devout
   // trait adds to it, then the 'devotionGain' filter. Never past FAITH.max.
@@ -494,12 +495,26 @@ export const faithMethods = {
       if (this.player && this.s.depth) this.msg(FAITH_TEXT.ringGone, 'info');
     }
   },
-  // The Chapel's free vigil: once a trip home.
-  vigilOpen() { const F = this.faithState(); return !this.noChapel && this.s.depth === 0 && F.vigilTrip !== (this.s.town?.trips ?? 0); },
+  // The Chapel's free vigil: once a trip home, and only after a trip that went
+  // deeper than ever before (so a hop down the stairs and back earns nothing).
+  // The first vigil of a run, before any descent, is always open.
+  // vigilDepth(): the deepest level actually reached (0 before the first descent;
+  // stats.deepest starts at 1).
+  vigilDepth() {
+    const s = this.s;
+    const been = s.depth > 0 || Object.keys(s.levels || {}).some((d) => +d > 0);
+    return been ? s.stats?.deepest || 0 : 0;
+  },
+  vigilOpen() {
+    const F = this.faithState();
+    if (this.noChapel || this.s.depth !== 0 || F.vigilTrip === (this.s.town?.trips ?? 0)) return false;
+    return F.vigilDeep == null || this.vigilDepth() > F.vigilDeep;
+  },
   keepVigil() {
     if (!this.vigilOpen()) return '';
     const F = this.faithState(), p = this.player;
     F.vigilTrip = this.s.town?.trips ?? 0;
+    F.vigilDeep = this.vigilDepth();
     this.fx.push({ t: 'vigilKeep', x: p.x, y: p.y });
     this.msg(FAITH_TEXT.vigilDone, 'good');
     // A votary is topped up to FAITH.vigilFloor (the devout trait counts towards it).
@@ -542,6 +557,8 @@ const foes = (g, reach) => {
 };
 export const PRAYER_ACTS = {
   turn: {
+    // Refused, at no cost, with nothing of the dark in reach to hear it.
+    check(g, def) { return foes(g, def.reach).some((m) => g.darkThing?.(g.mdef(m))) ? null : FAITH_TEXT.noDark; },
     cast(g, def) {
       const p = g.player;
       let n = 0, great = 0;
@@ -630,6 +647,7 @@ export const PRAYER_ACTS = {
       if (lv.stairs) show(lv.stairs.x, lv.stairs.y);
       if (lv.lamp) show(lv.lamp.x, lv.lamp.y);
       for (const [x, y] of lv.votives || []) show(x, y);
+      if (lv.reliquary) show(lv.reliquary[0], lv.reliquary[1]);
       g.msg(FAITH_TEXT.way, 'magic');
       g.fx.push({ t: 'candleWay', x: p.x, y: p.y });
     },
@@ -653,7 +671,10 @@ export const PRAYER_ACTS = {
       g.msg(FAITH_TEXT.hallow, 'story');
       g.fx.push({ t: 'hallowLamp', x: l.x, y: l.y });
       g.s.kindle = null;
-      g.lightLamp(l);
+      // A lamp lit by prayer gives no devotion back: the prayer is spent
+      // (the faith pack's 'lampLit' handler reads g.hallowing).
+      g.hallowing = true;
+      try { g.lightLamp(l); } finally { g.hallowing = false; }
       g.firstLight?.(l);
     },
   },

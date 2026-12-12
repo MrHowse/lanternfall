@@ -7,6 +7,12 @@
 //             remembers three callings and every calling is open), and three
 //             deaths since the last win (a line of the flame, flame memories and
 //             gutterlights below)
+//   veteran-magic  the veteran, but its last two wins were a wickwright and a
+//             votary, so the Warden remembers both (Magic and the Chapel: the
+//             spellWard and shrugPrayer memories; the plain veteran never meets
+//             them). Not part of --band, which stays as it was; measure with
+//             --calling wickwright,votary --chronicle veteran-magic against
+//             --chronicle empty on the same seeds.
 //   veteran-v1  the veteran as the game stored it at Chronicle schema version 1
 //             (tools/fixtures/chronicle-v1-veteran.json, frozen: never
 //             regenerate it), brought up to date by the migration chain
@@ -26,6 +32,7 @@ import { WARDEN_MEMORY_MAX } from '../src/data/warden-memory.js';
 export const VETERAN_NIGHTS = 40;
 // The wins, by night and calling. The last three wins are what the Warden remembers.
 export const VETERAN_WINS = { 25: 'alchemist', 31: 'veteran', 37: 'sapper' };
+export const MAGIC_VETERAN_WINS = { 25: 'sapper', 31: 'wickwright', 37: 'votary' };
 // The deaths after the last win (nights 38-40): the line of the flame. Killers
 // are monster ids; any the registry lacks are left out of the record.
 const LAST_DEATHS = [
@@ -47,14 +54,14 @@ function deathRec(reg, d) {
   };
 }
 
-export function veteranChronicle(reg) {
+export function veteranChronicle(reg, wins = VETERAN_WINS) {
   const g = new Game(reg);
   const lore = g.loreLiveList().map((e) => e.id); // only what a player can find; "still to come" entries stay unfound
   const landmarks = (reg.landmarks || []).map((d) => d.id);
   const callings = reg.callings.map((c) => c.id);
   let chron = emptyChronicle();
   for (let night = 1; night <= VETERAN_NIGHTS; night++) {
-    const won = VETERAN_WINS[night] && callings.includes(VETERAN_WINS[night]) ? VETERAN_WINS[night] : null;
+    const won = wins[night] && callings.includes(wins[night]) ? wins[night] : null;
     const death = LAST_DEATHS.find((d) => d.night === night);
     const calling = won || death?.calling || callings[night % callings.length];
     const deepest = won ? 15 : death ? death.depth : 2 + (night % 11);
@@ -87,6 +94,7 @@ export function v1VeteranText() { return readFileSync(V1_VETERAN_PATH, 'utf8'); 
 export function chronicleFor(name, reg) {
   if (!name || name === 'empty') return emptyChronicle();
   if (name === 'veteran') return veteranChronicle(reg);
+  if (name === 'veteran-magic') return veteranChronicle(reg, MAGIC_VETERAN_WINS);
   if (name === 'veteran-v1') return normaliseChronicle(JSON.parse(v1VeteranText()));
   return normaliseChronicle(JSON.parse(readFileSync(name, 'utf8')));
 }

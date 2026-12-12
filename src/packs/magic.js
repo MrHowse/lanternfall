@@ -15,8 +15,8 @@ export default {
     api.filter('lightSources', (g, list) => g.magicLights(list));
     // ...and go out on time; a wick-ward that ran out lets go.
     api.on('turn', (g) => g.magicTurn());
-    // A wick-ward takes blows before you do.
-    api.filter('playerDamage', (g, n, target) => g.wardSoak(n, target));
+    // A wick-ward takes blows before you do: game.damage() calls g.wardSoak()
+    // itself, after the 'playerDamage' filter and resistances.
     // Each level reached may teach the flame a new word.
     api.on('levelUp', (g, level) => g.learnWorkings(level));
     api.addLore?.({ id: 'wickwrights', name: 'Wickwrights', text: 'Some of the Line learnt to speak through the flame. Every word costs oil, and the brighter the wick, the louder it is said.',

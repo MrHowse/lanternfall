@@ -367,5 +367,29 @@ test('teaching and docs: sounds, hints, help, keys, What\'s new, tuning, MODDING
   assert.ok(!TILE[T.FLOOR]?.umbral);
 });
 
+test('Wick-ward soaks last: after resistances and the other cuts, and a blow it soaks whole deals nothing', () => {
+  // A cinderkin takes half from fire: a 4 fire blow is 2, so the ward pays 2 and you none.
+  const g = arena('ward-resist'), p = g.player;
+  g.s.ancestry = 'cinderkin';
+  assert.equal(g.resistOf('fire'), 0.5, 'cinderkin resist fire');
+  g.setDial(2, true);
+  assert.equal(g.cast('ward'), true);
+  const ward = p.ward, hp = p.hp;
+  g.damage(p, 4, 'fire', null);
+  assert.equal(p.ward, ward - 2, 'the ward pays only what gets past the resistance');
+  assert.equal(p.hp, hp, 'and nothing reaches you');
+  // The Finger of the Tallow Saint takes its 2 off a thing of the dark's blow before the ward does.
+  const h = arena('ward-finger'), q = h.player;
+  q.devotion = 10;
+  const it = h.makeItem('r_finger'); q.inv.push(it); h.toggleEquip(it.id);
+  h.setDial(2, true);
+  assert.equal(h.cast('ward'), true);
+  const w2 = q.ward, hp2 = q.hp;
+  const wisp = put(h, 'wisp', 23, 19);
+  h.damage(q, 5, 'melee', wisp);
+  assert.equal(q.ward, w2 - 3, 'the Finger cut the blow to 3 first');
+  assert.equal(q.hp, hp2);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

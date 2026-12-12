@@ -1377,8 +1377,10 @@ you aimed it if it meets nothing first), `game.spellTargets(def)`,
 every level reached, which is how a calling learns (`game.learnWorkings`).
 
 **State.** `s.magic = { last: { id, x, y, target }, n: { id: casts } }`;
-`player.ward` with the status `warded` (Wick-ward's pool, taken first by the
-`'playerDamage'` filter); per level, `level.motes` and `level.sear`, both
+`player.ward` with the status `warded` (Wick-ward's pool, taken last:
+`game.damage()` calls `game.wardSoak(n)` after the `'playerDamage'` filter and
+resistances, so the ward pays only what would reach you, and a blow it soaks
+whole deals 0); per level, `level.motes` and `level.sear`, both
 `[[x, y, untilTurn], ...]`, plain JSON saved with the level (`SAVE_VERSION` 11),
 added as lights of kind `'mote'` (radius 1) and `'sear'` (radius 0). No spell's
 light holds on umbral ground.
@@ -1431,8 +1433,10 @@ The faith pack calls it for: a wayside candle lit (`FAITH.votive`, 2), the
 `'lampLit'` event (`FAITH.lamp`, 3), the new `'gutterTend'` event, emitted by
 `chooseGutter` when you tend a fallen delver's lantern (`FAITH.gutter`, 3), the
 `'boon'` event (a dawn altar's gift, `FAITH.altar`, 2), and the Chapel's free
-`vigil` service (`FAITH.vigil`, 1, once a trip home: `game.keepVigil()`; a
-calling of school `'candle'` leaves with at least `FAITH.vigilFloor`, 6). No
+`vigil` service (`FAITH.vigil`, 1, once a trip home, and only when that trip
+reached a new deepest level, so a hop down the stairs and back earns nothing:
+`game.vigilOpen()`, `game.keepVigil()`; the first vigil of a run, before any
+descent, is always open; a calling of school `'candle'` leaves with at least `FAITH.vigilFloor`, 6). No
 devotion from kills or rest. `game.noChapel` (sim `--no-chapel`) turns all of it
 off, and places no candles.
 
@@ -1465,7 +1469,8 @@ lists where they are. Walking into one (the `'bump'` filter) lights it for
 turn, pushes fx `votive`, emits `'votive'` (`x, y`), counts `s.faith.votives`
 and gives devotion. A lit one is a light of kind `'votive'`, radius 1.
 
-**State.** `player.devotion`; `s.faith = { earned, votives, prayers, vigilTrip }`;
+**State.** `player.devotion`; `s.faith = { earned, votives, vigilTrip, vigilDeep }`
+(prayers said are counted with the spells in `s.magic.n`);
 per level `level.faithPlaced`, `level.votives` `[[x, y]]` and `level.hallow`
 `{ x, y, r, until }` (plain JSON, saved with the level, `SAVE_VERSION` 11);
 player statuses `hallowed`, `stillflame` and `vigil`. `game.faithTally()` gives
@@ -1477,15 +1482,15 @@ to the Chronicle's lifetime totals (version 3). The Votary unlocks on
 
 | Lv | Prayer | Devotion | Aim | What it does |
 |---|---|---|---|---|
-| 1 | Turn the Dark | 2 | self | every thing of the dark (`darkThing`) within 6 on a clear line drops its tell and is afraid 8 turns (a unique 2; a boss is dazzled 1; `noDazzle` shrugs) |
+| 1 | Turn the Dark | 2 | self | every thing of the dark (`darkThing`) within 6 on a clear line drops its tell and is afraid 8 turns (a unique 2; a boss is dazzled 1; `noDazzle` shrugs); refused, at no cost, with none in reach |
 | 1 | Small Mercy | 2 | self | heal 4 + your level (`healBase` + level x `perLevel`), cure poison; refused when whole and well |
 | 2 | Bless the Blade | 3 | self | status `hallowed` 25 turns: each melee blow that lands adds 2 light damage, 4 to a thing of the dark (the `'hit'` event) |
 | 3 | Rebuke | 3 | bolt, 7 | 2d6 + half your level light at the first thing hit; double, and afraid 4, for a thing of the dark that is not a boss (uniques are not frightened) |
 | 4 | Hallowed Ring | 4 | self | `level.hallow`, radius 3, 40 turns, one a level: a thing of the dark outside cannot step in (`canStep`), ink cannot spread in, no wanderer turns up while you stand in it, you heal twice as fast (`hallowRegen`), holy ground |
 | 5 | Still Flame | 2 | self | status `stillflame` 50 turns: the `'oilBurn'` filter makes Wick and Open burn nothing (it now gets the setting as a third argument) |
-| 6 | Candle's Way | 2 | self | the flame leans `tiles` (40) steps to the stairs down (`leanCells`, drawn as the flame memory's trail, 60 turns); the stairs, the lamp and the wayside candles become seen |
+| 6 | Candle's Way | 2 | self | the flame leans `tiles` (40) steps to the stairs down (`leanCells`, drawn as the flame memory's trail, 60 turns); the stairs, the lamp, the wayside candles and any reliquary become seen |
 | 8 | Vigil | 6 | self | status `vigil` 80 turns: a killing blow leaves you on 30% health and ends it (`vigilRescue`, checked after the ferryman's token) |
-| 10 | Hallow the Lamp | 4 | self | a dead city lamp beside you catches at once (`lightLamp` and `firstLight`), no lamp oil |
+| 10 | Hallow the Lamp | 4 | self | a dead city lamp beside you catches at once (`lightLamp` and `firstLight`), no lamp oil; the `'lampLit'` devotion is not paid for it (`game.hallowing`) |
 
 **The Warden remembers a votary** (`WARDEN_ADAPT.votary`): `m.memory.shrugPrayer`;
 the first prayer said with the Warden in sight in each of its phases is spent,

@@ -29,7 +29,7 @@ export const FAITH = {
   lamp: 3,          // relighting a city lamp
   gutter: 3,        // tending a fallen delver's lantern
   altar: 2,         // taking a dawn altar's gift
-  vigil: 1,         // keeping vigil in the Chapel (free, once a trip home)
+  vigil: 1,         // keeping vigil in the Chapel (free, once a trip home that went deeper than before)
   vigilFloor: 6,    // ...and a Votary who keeps vigil leaves with at least this much
   votaryStart: 6,   // a Votary starts each descent with this much
 };
@@ -84,9 +84,9 @@ export const PRAYER_DESC = {
   rebuke: (S) => `A word of light at the first thing in its path (range ${S.range}): ${S.dice} + ${S.perLevel === 1 ? 'your level' : S.perLevel === 0.5 ? 'half your level' : `your level x ${S.perLevel}`}. Things of the dark take double and flee.`,
   ring: (S) => `A hallowed ring (radius ${S.r}) round where you stand, for ${S.turns} turns. Things of the dark cannot step in, ink cannot spread in, nothing new turns up, and you heal twice as fast inside.`,
   still: (S) => `For ${S.turns} turns your lantern burns no oil at Wick or Open.`,
-  way: () => 'Your flame leans towards the stairs down, and you know where this level’s stairs, lamp and wayside candles are.',
+  way: () => 'Your flame leans towards the stairs down, and you know where this level’s stairs, lamp, wayside candles and any reliquary are.',
   vigil: (S) => `For ${S.turns} turns, a blow that would kill you leaves you on ${Math.round(S.keep * 100)}% of your health instead. Once.`,
-  hallow: () => 'A dead city lamp beside you catches at once: no oil, no kindling, and its first light still burns.',
+  hallow: () => 'A dead city lamp beside you catches at once: no oil, no kindling, and its first light still burns. A lamp lit this way gives no devotion back.',
 };
 
 export const FAITH_TEXT = {
@@ -101,6 +101,7 @@ export const FAITH_TEXT = {
   // A line for each prayer.
   turn: (n) => (n ? `You speak the old words. ${n === 1 ? 'One thing of the dark turns' : `${n} things of the dark turn`} from you.` : 'You speak the old words. Nothing of the dark is near enough to hear them.'),
   turnGreat: 'Something great only blinks at the words.',
+  noDark: 'Nothing of the dark is near enough to hear the old words.',
   mercy: (n) => `A small mercy: you heal ${n}.`,
   mercyPoison: 'The poison leaves you.',
   notHurt: 'You are not hurt, and nothing ails you.',
@@ -133,7 +134,7 @@ export const FAITH_TEXT = {
   votiveAgain: 'The wayside candle burns in its niche. Someone has already lit it: you.',
   // The Chapel's free vigil.
   vigilName: 'Keep vigil',
-  vigilDesc: 'Kneel a while before the Last Candle. Free, once each time you come home: +1 devotion (a votary leaves with at least 6).',
+  vigilDesc: 'Kneel a while before the Last Candle. Free, once each time you come home from deeper than you have been before: +1 devotion (a votary leaves with at least 6).',
   vigilDone: 'You kneel before the Last Candle. Sister Ama kneels beside you, and says nothing, which helps.',
   // The status that ends.
   ends: { hallowed: 'The light leaves your blows.', stillflame: 'Your flame drinks again.', vigil: 'Your vigil ends.' },
@@ -158,13 +159,13 @@ export const BLESSINGS = {
   steady: { id: 'steady', name: 'Blessing of the Steady Wick', short: 'Steady Wick', gold: 45, oilSave: 0.15,
     desc: 'Your lantern burns 15% less oil (the lantern only: spells still cost what they cost).' },
   warm: { id: 'warm', name: 'Blessing of Warm Hands', short: 'Warm Hands', gold: 40, regen: 1,
-    desc: 'You heal faster, as though you had the Mending perk once more.' },
+    desc: 'You heal faster, as though you had the Second wind perk once more.' },
   hush: { id: 'hush', name: 'Blessing of Quiet Feet', short: 'Quiet Feet', gold: 40, stealth: 0.5,
     desc: 'Sleeping things wake less easily as you pass.' },
   dark: { id: 'dark', name: 'Blessing against the Dark', short: 'against the Dark', gold: 60, darkBlow: 2,
     desc: 'Things of the dark (shades, umbral things, the shy and the light-eaters) deal 2 less with every blow, never less than 1.' },
   sight: { id: 'sight', name: 'Blessing of Clear Sight', short: 'Clear Sight', gold: 30, trapSense: 4,
-    desc: 'You sense traps two tiles further off, even in the dark.' },
+    desc: 'Your sense for traps sharpens, even in the dark: two tiles further off if you already sense them, and within a tile or more if you did not.' },
   path: { id: 'path', name: 'Blessing of the Lit Path', short: 'the Lit Path', gold: 35, lampCatch: 4,
     desc: 'The next city lamp you kindle takes no oil, and catches sooner (4 heat, not 6). Used up on that lamp.' },
   candle: { id: 'candle', name: 'Candle Blessing', short: 'the Candle', gold: 30, devotionNow: 3, devotionEach: 1,
