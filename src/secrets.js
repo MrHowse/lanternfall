@@ -371,6 +371,18 @@ export const secretsMethods = {
       s.items.push(it);
       return it;
     };
+    // Gather loose finds from elsewhere on the level (out of sight, outside
+    // other special rooms), the vault's own stream choosing which.
+    const loose = s.items.filter((it) => it.x != null && it.y != null && this.reg.item[it.type]
+      && SECRET.kinds.includes(this.reg.item[it.type].kind) && !inSpecial(lv, it.x, it.y)
+      && !this.vis?.[idx(lv, it.x, it.y)]);
+    room.gathered = 0;
+    for (const it of rng.shuffle(loose).slice(0, SECRET.gather || 0)) {
+      const at = this.spotIn(room, (x, y) => plain(x, y) && !this.itemsAt(x, y).length);
+      if (!at) break;
+      it.x = at.x; it.y = at.y;
+      room.gathered++;
+    }
     for (let k = 0; k < SECRET.finds; k++) {
       const loot = this.rollLoot(depth + SECRET.findsDeeper, (d) => SECRET.kinds.includes(d.kind));
       if (loot) put(loot.type, loot.extra);

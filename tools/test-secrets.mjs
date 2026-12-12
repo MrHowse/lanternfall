@@ -194,7 +194,11 @@ test('placing is on its own stream: the level, its monsters, its items and the g
     const mons = (g) => g.s.monsters.filter((m) => !inVault(r, m.x, m.y)).map((m) => `${m.type}@${m.x},${m.y}:${m.asleep}:${m.energy}`).sort();
     const items = (g) => g.s.items.filter((it) => !inVault(r, it.x, it.y)).map((it) => { const c = { ...it }; delete c.id; return JSON.stringify(c); }).sort();
     assert.deepEqual(mons(a), mons(b), `${district}: monsters`);
-    assert.deepEqual(items(a), items(b), `${district}: items`);
+    // Outside the vault, everything is as without it, but for the finds it
+    // gathered in from elsewhere on the level.
+    const ia = items(a), ib = items(b), left = ib.slice();
+    for (const k of ia) { const j = left.indexOf(k); assert.ok(j >= 0, `${district}: ${k} is where it was`); left.splice(j, 1); }
+    assert.equal(left.length, r.gathered, `${district}: only the gathered finds moved`);
     assert.deepEqual(a.level.start, b.level.start); assert.deepEqual(a.level.stairs, b.level.stairs);
     compared++;
   }
@@ -206,6 +210,8 @@ test('placing is on its own stream: the level, its monsters, its items and the g
 // relic twice a run). Tiles, monsters, other items and the rng stay the same.
 test('a vault relic: a deeper treasure vault rolls another relic in its place, and nothing else changes', () => {
   const seed = 'rl155', isRelic = (it) => !!reg.item[it.type]?.relic;
+  const was = SECRET.relic; SECRET.relic = 1; // a relic in every vault from Bellwater down
+  try {
   const a = new Game(reg); a.newRun(seed, 'wanderer', { chronicle: knowing() });
   const b = new Game(reg); b.noSecrets = true; b.newRun(seed, 'wanderer', { chronicle: knowing() });
   let held = null, differed = 0;
@@ -217,13 +223,15 @@ test('a vault relic: a deeper treasure vault rolls another relic in its place, a
     if (!held) continue;
     assert.deepEqual([...a.level.tiles], [...b.level.tiles], `depth ${d}: tiles`);
     const key = (it) => { const c = { ...it }; delete c.id; if (isRelic(it)) c.type = 'relic'; return JSON.stringify(c); };
-    assert.deepEqual(a.s.items.map(key).sort(), b.s.items.map(key).sort(), `depth ${d}: the same items, but which relic`);
+    // (Once every vault relic is made, a deeper treasure vault rolls none.)
+    assert.deepEqual(a.s.items.filter((it) => !isRelic(it)).map(key).sort(), b.s.items.filter((it) => !isRelic(it)).map(key).sort(), `depth ${d}: the same items, but which relic`);
     const ra = a.s.items.filter(isRelic).map((it) => it.type).sort(), rb = b.s.items.filter(isRelic).map((it) => it.type).sort();
     assert.ok(!ra.includes(held), `depth ${d}: ${held} is not made twice`);
     if (ra.join() !== rb.join()) differed++;
   }
   assert.ok(held, `${seed}: a vault holds a relic`);
   assert.ok(differed >= 1, `${seed}: a deeper treasure vault rolled another relic`);
+  } finally { SECRET.relic = was; }
 });
 
 test('every district, many seeds: one door, nothing cut off, the way down no shorter; the carve rate', () => {
@@ -315,7 +323,8 @@ test('guards from the district’s own monsters, inside, some asleep; loot insid
     const h = new Game(reg); h.noSecrets = true;
     h.newRun(g.s.seed, 'wanderer', { chronicle: knowing() });
     for (let d = D[district].depths[0]; d <= g.s.depth; d++) h.enterLevel(d);
-    assert.equal(h.s.items.length + loot.length, g.s.items.length);
+    assert.equal(h.s.items.length + loot.length - r.gathered, g.s.items.length, 'new finds on top; gathered ones moved');
+    assert.ok(r.gathered <= SECRET.gather);
     assert.equal(g.reg.room.secret_vault.loot, 0);
   }
 });

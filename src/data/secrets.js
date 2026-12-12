@@ -41,12 +41,19 @@ export const SECRET = {
   ground: ['FLOOR', 'RUBBLE', 'QUAY'], // tiles (names in T) a dug vault's door may open onto
   plain: ['FLOOR', 'RUBBLE'], // tiles a vault may take over or be raised on
   asleep: 0.6, // each guard's chance to be asleep (the first always is)
-  finds: 2, // items, rolled this much deeper than the level
-  findsDeeper: 3,
+  // The hoard mostly gathers what the level already holds, so a vault puts
+  // the level's best finds behind guards rather than adding many more: up to
+  // `gather` loose items lying out of sight elsewhere on the level are moved in,
+  // then `finds` new ones are rolled `findsDeeper` deeper. Measured against the
+  // +2 veteran budget (roadmap.md): the first tuning (2 new finds 3 deeper, 2
+  // gold piles, oil 0.5, relic 0.22) added about +5 to +8 points on its own.
+  gather: 2,
+  finds: 1, // items, rolled this much deeper than the level
+  findsDeeper: 2,
   kinds: ['weapon', 'armour', 'ring', 'charm', 'potion', 'scroll'],
-  gold: 2, // piles of 20 + depth x 6..12, as the treasure vault
-  oil: 0.5,
-  relic: 0.22, relicFrom: 6, // a vault relic's chance, from Bellwater down
+  gold: 1, // piles of 20 + depth x 6..12, as the treasure vault
+  oil: 0.25,
+  relic: 0.1, relicFrom: 6, // a vault relic's chance, from Bellwater down
 };
 
 // One vault per district. `guards` come from the district's own monsters (its
