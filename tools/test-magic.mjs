@@ -284,8 +284,8 @@ test('the Warden that remembers a wickwright: spells deal half in its first phas
   assert.equal(g.spellHurt(m, 10), 10);
 });
 
-test('save and load mid-spell: motes, searing glass, the ward and the last cast come back, and play goes on the same (SAVE_VERSION 11)', () => {
-  assert.equal(SAVE_VERSION, 11);
+test('save and load mid-spell: motes, searing glass, the ward and the last cast come back, and play goes on the same (SAVE_VERSION 12)', () => {
+  assert.equal(SAVE_VERSION, 12);
   const g = arena('save', 5, 8), p = g.player;
   put(g, 'ogre', 30, 19);
   assert.equal(g.cast('ward'), true);

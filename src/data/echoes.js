@@ -149,7 +149,7 @@ export const CODEX_TEXT = {
 
 // The Drowned Archive (town plot 7): a shop definition with `codex: true`.
 export const ARCHIVE = {
-  id: 'archive', name: 'The Drowned Archive', keeper: 'Archivist Tamsin Reed', plot: 7, glyph: '≡', colour: '#9fc4e8', codex: true,
+  id: 'archive', name: 'The Drowned Archive', keeper: 'Archivist Tamsin Reed', plot: 7, yields: true, glyph: '≡', colour: '#9fc4e8', codex: true,
   enter: 'You step into the Drowned Archive, out of the lamp light and into the damp.',
   greet: 'Shelves of swollen books, and one dry table under a lamp. Tamsin Reed looks up. "Pages come in from below, now and then. I keep them flat."',
   sells: () => false, stock: 0, services: [],

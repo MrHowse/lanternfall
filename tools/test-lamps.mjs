@@ -570,7 +570,7 @@ test('lamp hints: dead-lamp not once your oil is in; the kindling toast goes whe
 
 test('the Lore count and the lore unlock total count live entries only', () => {
   const g = onDepth(3, 'lore-live');
-  g.s.chron.lore = { 'first-light': 1, 'lamp-lit': 1, 'a-removed-mod-entry': 2, echo: 3 };
+  g.s.chron.lore = { 'first-light': 1, 'lamp-lit': 1, 'a-removed-mod-entry': 2, tide: 3 };
   g.s.loreFound = { 'another-gone-one': 5 };
   assert.equal(g.loreCount(), 2, 'only first-light and lamp-lit are live');
   assert.equal(withLoreTotal({}, g.s.chron, reg).lore, 2);

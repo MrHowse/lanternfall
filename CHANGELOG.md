@@ -16,7 +16,8 @@ What changed, newest first, written for players. Each entry ends with a short
   descent). Saves from before this update cannot be continued (save version
   12); your Chronicle carries over. *For modders:* `ECHO_SCENES` and `CODEX` in
   `src/data/echoes.js`, the `'lastNight'` event (MODDING.md, "Echoes and the
-  Codex").
+  Codex"). The Archive stands on the town's last free plot, so it has the new
+  shop flag `yields`: a mod's shop with no plot takes the Archive's place.
 - **Monster pages.** Every kind of monster now has a page that fills in over
   many nights. Trade blows with one and its tooltip gains its accuracy and
   dodge, and how often it hits you. Kill three and it shows how that kind

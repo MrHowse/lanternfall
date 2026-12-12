@@ -399,6 +399,8 @@ export const FX_SOUNDS = {
   // Effects later features add (contracts, section 7).
   noise: 'noise', callout: 'callout', card: 'card', flash: 'flash', lance: 'lance', tell: 'tell',
   ripple: 'knock', ink: 'ink', kindle: 'kindle', echo: 'echo', unweave: 'unweave',
+  // Echoes and the Codex (src/echoes.js): the shimmer, the scene, a page found.
+  echoShimmer: 'echo', echoScene: 'echo', codexPage: 'page',
   // Wave 2: a telegraphed blow landing (src/tells.js).
   tellHit: 'dust',
   // The Chronicle (src/flame.js): a gutterlight choice, a dread shudder, the ember trail.

@@ -12,6 +12,12 @@ import { codexFound, chapterDone, nextPage, chapterPages, CODEX_DISTRICTS, scene
 import { DISTRICTS } from '../src/data/districts.js';
 import { TOWN_PLOTS } from '../src/mapgen.js';
 import { makeRegistry } from './sim.mjs';
+import { buildRegistry } from '../src/game.js';
+import { MONSTERS } from '../src/data/monsters.js';
+import { ITEMS } from '../src/data/items.js';
+import { PERKS } from '../src/data/perks.js';
+import { CALLINGS } from '../src/data/callings.js';
+import mods from '../mods/index.js';
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 };
 const { codexTabHtml } = await import('../src/ui-codex.js');
@@ -217,6 +223,23 @@ test('the Drowned Archive takes town plot 7', () => {
   const g = new Game(reg).newRun('ech-town');
   assert.ok(g.level.shops.some((s) => s.id === 'archive'));
   assert.ok(g.shopDef('archive').codex);
+});
+
+test('the Archive yields its plot to a mod shop when the town is full, and hands over its door in a kept town', () => {
+  const tinker = { name: 'tinker', setup(api) { api.addShop({ id: 'tinker', name: 'The Tinker', keeper: 'Bram', glyph: '&', colour: '#9cf', greet: 'Clink.', stock: 0 }); } };
+  const r2 = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, [...mods, tinker]);
+  const g = new Game(r2).newRun('ech-yield');
+  const t = g.level.shops.find((s) => s.id === 'tinker');
+  assert.ok(t, 'the mod shop gets a plot');
+  assert.equal(t.x, TOWN_PLOTS[7].x + 4, 'the Archive\u2019s plot');
+  assert.ok(!g.level.shops.some((s) => s.id === 'archive'), 'and the Archive steps aside');
+  assert.equal(g.level.shops.length, 8);
+  // A town saved with the Archive, loaded with the mod: the tinker takes its door.
+  const old = new Game(reg).newRun('ech-yield-2');
+  const g2 = new Game(r2, JSON.parse(JSON.stringify(old.toJSON())));
+  assert.equal(g2.level.shops.find((s) => s.id === 'tinker')?.x, TOWN_PLOTS[7].x + 4);
+  assert.ok(!g2.level.shops.some((s) => s.id === 'archive'));
+  assert.equal(g2.fitShops(g2.level), 0, 'again changes nothing');
 });
 
 test('the Codex tab: found pages, ??? for the rest, pages found tonight marked, a chapter done', () => {

@@ -570,7 +570,8 @@ api.editItem('w_sparks', { shop: 'tinker', shopQty: 1 }); // an item can ask to 
 
 | Field | Meaning |
 |---|---|
-| `plot` | Which of the town's eight building plots it takes (0-7). The base shops use 0-6; a new shop takes the first free plot. Shops beyond eight don't appear. A town kept in a save from before the shop existed gets a door for it on load. |
+| `plot` | Which of the town's eight building plots it takes (0-7). The base shops use 0-6 and the Drowned Archive 7; a new shop takes the first free plot. Shops beyond eight don't appear. A town kept in a save from before the shop existed gets a door for it on load. |
+| `yields` | `true`: the shop gives up its plot to a shop without one when the town is full, or to a shop that asks for the same plot. The Drowned Archive yields (its Codex is also in the Chronicle), so a mod's shop always finds a plot. |
 | `enter` | The log line when you walk in (default `You step into <name>.`). |
 | `pool(def)` | Narrows the random stock further than `sells`. |
 | `buysAll` | Buys anything (the Salvage Exchange). |
@@ -1993,7 +1994,7 @@ gives the next page of that district you have not found, as a Chronicle event
 `chron.codex = { pageId: night }` and the Night card says so. `codex` has been a
 reserved Chronicle key since version 1, so this needed no version step. A page's
 `id` is what the Chronicle keeps: never change one that has shipped. Read the
-Codex at the **Drowned Archive** (town plot 7, a shop with `codex: true`) or in
+Codex at the **Drowned Archive** (town plot 7, a shop with `codex: true` and `yields: true`, so it gives its plot to a mod's shop when the town is full) or in
 the Chronicle's sixth tab.
 
 A district whose whole chapter the Chronicle holds has its stairs down marked

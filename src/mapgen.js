@@ -408,7 +408,14 @@ export function generateTown(rng, shops = []) {
   // Fountain in the middle of the square.
   for (let y = 18; y <= 20; y++) for (let x = 33; x <= 39; x++) set(lv, x, y, T.WATER);
   // Buildings.
+  // A shop that `yields` (the Drowned Archive) gives up its plot when the town
+  // has more shops than plots, or when another shop asks for the same plot, so a
+  // mod's shop always has somewhere to stand.
   const free = shops.slice();
+  for (const y of shops.filter((s) => s.yields).reverse()) {
+    const clash = y.plot != null && shops.some((s) => s !== y && !s.yields && s.plot === y.plot);
+    if (clash || free.length > TOWN_PLOTS.length) free.splice(free.indexOf(y), 1);
+  }
   TOWN_PLOTS.forEach((pl, i) => {
     for (let y = pl.y; y < pl.y + 6; y++) for (let x = pl.x; x < pl.x + 9; x++) set(lv, x, y, T.HOUSE);
     const shop = free.find((s) => s.plot === i) || free.find((s) => s.plot == null);

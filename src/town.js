@@ -151,13 +151,22 @@ export const townMethods = {
       if (lv.shops.some((sh) => sh.id === shop.id)) continue;
       if (this.s.town) (this.s.town.stock ||= {})[shop.id] ||= []; // filled at the next restock
       const plots = [TOWN_PLOTS[shop.plot], ...TOWN_PLOTS].filter((pl) => pl && !used(pl));
+      let placed = false;
       for (const pl of plots) {
         const door = { x: pl.x + 4, y: pl.top ? pl.y + 5 : pl.y };
-        if (tileAt(lv, door.x, door.y) !== T.HOUSE) continue;
+        // A plain building, or a doorway whose shop is gone.
+        const t = tileAt(lv, door.x, door.y);
+        if (t !== T.HOUSE && t !== T.SHOP) continue;
         lv.tiles[door.y * lv.w + door.x] = T.SHOP;
         lv.shops.push({ id: shop.id, x: door.x, y: door.y, rect: { x: pl.x, y: pl.y, w: 9, h: 6 } });
         added++;
+        placed = true;
         break;
+      }
+      // No plot left: a shop that yields (the Drowned Archive) hands over its door.
+      if (!placed && !shop.yields) {
+        const y = lv.shops.find((sh) => this.reg.shops.find((d) => d.id === sh.id)?.yields);
+        if (y) { y.id = shop.id; added++; }
       }
     }
     return added;

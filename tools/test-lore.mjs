@@ -120,7 +120,7 @@ test('identical log lines in a row merge with a count', () => {
 // ignition and smoke went live with the surfaces pack, group 4; spill and
 // conduction with group 4's item 2; slammed, collided, dropped and hooked with
 // the weapon arts, item 3; flash and lance with the lantern arts, group 6).
-const STILL_TO_COME = ['echo', 'tide', 'parley']; // ink-burnt went live with the Inkdark (group 6)
+const STILL_TO_COME = ['tide', 'parley']; // ink-burnt went live with the Inkdark (group 6), echo with Echoes and the Codex (group 9)
 
 test('still to come: exactly the entries nothing can discover yet, each with the words to keep out of player text', () => {
   const g = run('later-1');
@@ -144,7 +144,7 @@ test('still to come: never found, never counted, and the milestones are reachabl
   for (const id of STILL_TO_COME) assert.equal(g.discover(id), false, id);
   assert.equal(g.loreCount(), 0);
   const live = g.loreLiveList().length;
-  assert.equal(live, 50); // 21 base entries, the magic pack's wickwrights and the faith pack's votaries, wayside and reliquaries (Magic and the Chapel), the brews pack's forgot and swapped (variety sweep item 6), the charms pack's ferried and relit (variety sweep item 5), the curses pack's cursed and unbound (variety sweep), the dawn road pack's dawn-road and refuge (group 7), the inkdark pack's ink-burnt (group 6), the lantern arts pack's flash and lance (group 6), the roots pack's root-fire and regrowth (group 5), the lamps pack's first-light, the surfaces pack's ignition, smoke, spill, conduction and tallow (group 5), the arts pack's slammed, collided, dropped and hooked, the ice pack's frozen, the photic pack's at-bay
+  assert.equal(live, 51); // 21 base entries, the echoes pack's echo (group 9), the magic pack's wickwrights and the faith pack's votaries, wayside and reliquaries (Magic and the Chapel), the brews pack's forgot and swapped (variety sweep item 6), the charms pack's ferried and relit (variety sweep item 5), the curses pack's cursed and unbound (variety sweep), the dawn road pack's dawn-road and refuge (group 7), the inkdark pack's ink-burnt (group 6), the lantern arts pack's flash and lance (group 6), the roots pack's root-fire and regrowth (group 5), the lamps pack's first-light, the surfaces pack's ignition, smoke, spill, conduction and tallow (group 5), the arts pack's slammed, collided, dropped and hooked, the ice pack's frozen, the photic pack's at-bay
   assert.ok(LORE_SAPPER <= live && LORE_TITLE <= live, `${LORE_SAPPER} and ${LORE_TITLE} need at most ${live}`);
   // Even with no packs at all, the base list alone reaches the title.
   const bare = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES }, []);
@@ -163,7 +163,7 @@ test('still to come: a system flips its entry live by registering the id', () =>
   assert.equal(g.loreEntry('tide').text, 'New words.');
   assert.equal(g.loreLiveList().length, 52);
   assert.equal(g.discover('echo'), true);
-  assert.equal(g.loreLaterList().length, STILL_TO_COME.length - 2);
+  assert.equal(g.loreLaterList().length, 1, 'parley still to come in a registry with no packs');
 });
 
 test('still to come: live entries never point at them, in their text or their hint', () => {
@@ -182,8 +182,8 @@ test('the Lore tab: found of live entries, ??? only for live ones, and a labelle
   g.discover('grudge');
   const ui = new Fake(g);
   const html = ui.loreHtml();
-  assert.ok(html.includes('1 of 50 found'), 'counted against live entries only');
-  assert.equal((html.match(/<span>\?\?\?<\/span>/g) || []).length, 49, 'forty-nine live entries left to find');
+  assert.ok(html.includes('1 of 51 found'), 'counted against live entries only');
+  assert.equal((html.match(/<span>\?\?\?<\/span>/g) || []).length, 50, 'fifty live entries left to find');
   assert.ok(html.includes('Still to come') && html.includes('not counted against you'));
   for (const e of g.loreLaterList()) assert.ok(html.includes(`<li>${e.name.replace(/’/g, '’')}</li>`), e.id);
   assert.ok(!/The tide<\/b>/.test(html), 'no entry still to come shows its text');

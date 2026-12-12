@@ -162,8 +162,7 @@ export const echoesMethods = {
     this.msg(ECHO_TEXT.start, 'story');
     if (scenes[e.scene]) this.msg(sceneText(scenes[e.scene], e.who), 'story');
     const [ex, ey] = e.path[e.path.length - 1] || [e.x, e.y];
-    this.fx.push({ t: 'echo', x: e.x, y: e.y });
-    this.fx.push({ t: 'echoScene', path: e.path.map((c) => [...c]) });
+    this.fx.push({ t: 'echoScene', x: e.x, y: e.y, path: e.path.map((c) => [...c]) });
     this.discover?.('echo');
     let ending = e.end;
     if (ending === 'cache') {
