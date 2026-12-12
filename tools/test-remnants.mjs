@@ -588,7 +588,7 @@ test('teaching: the hints, Parley live, a Help line, the What’s new line, the 
   assert.match(city, /Remnants/);
   assert.match(city, /Wick/);
   for (const t of HELP_TABS) assert.ok(tabText(t, {}).split(' ').length < (t.id === 'keys' ? 400 : 280), t.id);
-  assert.equal(WHATS_NEW_ID, 'knowledge-5');
+  assert.match(WHATS_NEW_ID, /^(knowledge-5|access-\d+)$/); // the Remnants bumped it to knowledge-5; group 11 bumps it on
   assert.match(whatsNewLines().find((b) => b.id === 'chronicle').text, /Remnants/);
   for (const t of ['parley', 'trade', 'angered']) assert.ok(SOUNDS[FX_SOUNDS[t]], `${t} has a sound`);
 });

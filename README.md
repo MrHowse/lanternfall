@@ -20,7 +20,7 @@ to try on the first two depths. After that, short hints turn up the first time y
 meet something new: a sleeping monster, a wind-up, a chasm, low oil. Each shows
 once, ever. Press `?` for help in seven short tabs, and hover over any number on the
 screen to see where it comes from. *Text and hints* on the title screen sets the
-text size and turns hints or the guide off; *Guided descent* brings the guide back.
+text size (all of it: log, side panel, action bar, sheets and hints) and turns hints or the guide off; *Guided descent* brings the guide back.
 
 Played before the big update? The title screen's **What's new** button has a
 one-page summary. Exploring too slow, or too quick? *Sound and motion* has an
@@ -88,7 +88,8 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `w` | Lightview on or off (no time passes): every tile in sight shaded by its light (0 dark, 1 lasting light, 2 lit), a dashed square for how far off you can be noticed, and the rules in words; hover a tile for why |
 | `e` | Flash (60 oil, a turn): everything in your light is dazzled for a few turns, missing more and unable to shoot; shy and shadow things burn and flee. The wick then needs 20 turns |
 | `a` | Lance (30 oil, a turn): aim a beam that lights its line for 50 turns and marks what it touches; a marked thing is seen in the dark and easier to hit |
-| `m` | Sound on or off (volumes: *Sound and motion* on the title screen) |
+| `m` | Sound on or off |
+| `M` | *Sound and motion*: volumes and reduce motion (also on the title screen) |
 | `+` `-` | Zoom |
 | `?` `esc` | Help, menu |
 | `Ctrl+Shift+P` | Performance meter (frame and turn times), for tinkerers |

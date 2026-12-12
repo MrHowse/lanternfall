@@ -2920,7 +2920,8 @@ capitals, popping in (scale 1.3 to 1) and drifting up over 900 ms.
 Use tier 1 for news, 2 for a hit that should feel heavy, 3 sparingly (a boss
 blow landing on you). A callout reading `AMBUSH` also teaches the Ambush lore
 entry. Damage numbers are coloured by damage kind (`DMG_COLOURS` in
-`src/data/tells.js`), and identical log lines in a row merge into one with a
+`src/data/tells.js`), except damage to you, which is always red with the kind's
+colour in its outline (`dmgFloatColour` in the same file), and identical log lines in a row merge into one with a
 count (`The goblin burns. ×3`).
 
 ```js
@@ -2970,7 +2971,8 @@ of a descent's finds share one line (`foldNightLines` in `src/lore.js`), after
 the lines about your death and your lantern. Systems that may not be
 loaded call it defensively: `game.discover?.('ignition')`.
 
-`api.addLore(entry)` works in any pack or mod. Underneath it is the `'lore'`
+`api.addLore(entry)` works in any pack or mod: `buildRegistry` (`src/game.js`)
+gives it to every api it builds. Underneath it is the `'lore'`
 filter, which you can use directly too:
 `api.filter('lore', (g, list) => [...list, entry])`.
 
@@ -3039,6 +3041,15 @@ api.filter('hints', (game, list) => [...list, {
 Your own keys can describe themselves in the help's Keys tab, which is built
 from the keymap: `UI.keyHelp.myAction = 'What it does.'` Without that, the row
 shows the action's name.
+
+The guide's lamplighter speaks in a speech bubble over their head while in
+town (`src/render-bubble.js`). The renderer draws one bubble at a time from
+`renderer.bubble = { id, text, t0, dur }`: the monster's id, the words (wrapped at
+`BUBBLE_CHARS`, 28), `performance.now()` when it starts, and how long it lasts
+(`BUBBLE_MS`, 6000). It shows only while you can see that monster and goes on a new
+level. From the browser console, `lanternfall.r.bubble = { id: m.id, text: 'Hello.',
+t0: performance.now(), dur: 4000 }` puts one over any monster `m`. It is drawing
+only: the log still carries the words.
 
 ## Writing a level generator
 

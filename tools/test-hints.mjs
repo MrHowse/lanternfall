@@ -191,6 +191,21 @@ test('the Keys tab is generated from the keymap and covers every mapped action',
   assert.deepEqual(keyRows({ ' ': 'wait', '.': 'wait' })[0].keys, ['space', '.']);
 });
 
+test('M opens Sound and motion, next to m for mute; it keeps an aim (11c)', () => {
+  assert.equal(KEYMAP.M, 'soundsheet');
+  assert.equal(KEYMAP.m, 'sound');
+  const row = keyRows(KEYMAP).find((r) => r.action === 'soundsheet');
+  assert.deepEqual(row.keys, ['M']);
+  assert.match(row.text, /Sound and motion/);
+  // The look-only lists (aiming, and the end of a run) let it through, and command() handles it.
+  const src = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(/case 'soundsheet': this\.showSound/.test(src), 'command() opens the sheet');
+  const lookLists = src.match(/\['help', 'sound'[^\]]*\]/g) || [];
+  assert.equal(lookLists.length, 3, 'three look-only lists');
+  for (const l of lookLists) assert.ok(l.includes("'soundsheet'"), l);
+  assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /title="Sound \(m\) · settings \(M\)"/);
+});
+
 test('seven help tabs, each short, in the game’s spelling', () => {
   assert.deepEqual(HELP_TABS.map((t) => t.name), ['Basics', 'The Lantern', 'The City', 'Fighting', 'Keys', 'Magic and the Chapel', 'Between Runs']);
   for (const t of HELP_TABS) {
@@ -316,6 +331,26 @@ test('leaving town early: the lamplighter calls down one line, not the town advi
   g.s.turn += 50; ui.lamplighter();
   assert.equal(guideLines().length, 2, 'and then it is done');
   assert.equal(g.s.guide.lamp.said, GUIDE_LINES.length);
+});
+
+test('the lamplighter speaks in a bubble in town, never down the stairs (11i)', () => {
+  const town = run('bubble-town', emptyChronicle(), 0);
+  const ui = guideUi(town); ui.r = {};
+  town.s.guide = { obj: {}, lamp: { id: null, said: 0, at: null, start: -100 }, hidden: false, done: null };
+  ui.lamplighter();
+  const lm = town.s.monsters.find((m) => m.id === town.s.guide.lamp.id);
+  assert.ok(lm && lm.type === 'lamplighter', 'a lamplighter came out');
+  assert.equal(town.s.guide.lamp.said, 1);
+  assert.equal(ui.r.bubble?.id, lm.id, 'the bubble is over that lamplighter');
+  assert.equal(ui.r.bubble.text, GUIDE_LINES[0]);
+  assert.ok(ui.r.bubble.dur > 0);
+  // Called down the stairs: the log has it, no bubble.
+  const below = run('bubble-below');
+  const ui2 = guideUi(below); ui2.r = {};
+  below.s.guide = { obj: {}, lamp: { id: null, said: 0, at: null, start: 0 }, hidden: false, done: null };
+  ui2.lamplighter();
+  assert.ok(below.s.log.some((l) => l.cls === 'guide'));
+  assert.equal(ui2.r.bubble, undefined);
 });
 
 test('no hint in the turn the lamplighter speaks', () => {

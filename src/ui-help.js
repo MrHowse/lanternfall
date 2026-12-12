@@ -32,7 +32,7 @@ export const KEY_TEXT = {
   pickup: 'Pick up, kneel at an altar, or use what you stand on.',
   inv: 'Your pack: use, wear, throw or drop things.',
   throw: 'Throw something. Tab picks a target.',
-  zap: 'Zap a wand or a staff. Tab picks a target. A staff gathers its charges back as you walk.',
+  zap: 'Zap a wand or a staff. Tab picks a target.', // staves recharging: the Fighting tab
   fire: 'Shoot the sling, bow or crossbow you wield, or reach two tiles with a lamphook.',
   lantern: 'Shutter or open the lantern. It reopens at the setting you left.',
   dialdown: 'Turn the lantern down a setting. Costs no time.',
@@ -50,6 +50,7 @@ export const KEY_TEXT = {
   chronicle: 'The Chronicle: past nights, the fallen and the flame.',
   help: 'This help.',
   sound: 'Sound on or off.',
+  soundsheet: 'Sound and motion: volumes, and reduce motion.',
   zoomin: 'Zoom the map in.',
   zoomout: 'Zoom the map out.',
   menu: 'The title screen (or cancel aiming).',

@@ -9,13 +9,14 @@ import { Atmos } from './atmos.js';
 import { installUmbralRender, UMBRAL_LOOK } from './render-umbral.js';
 import { photicGlow, photicMark } from './render-photic.js';
 import { installTellsRender } from './render-tells.js';
+import { installBubbleRender } from './render-bubble.js';
 import { installLandmarksRender } from './render-landmarks.js';
 import { installLampsRender } from './render-lamps.js';
 import { installSurfacesRender } from './render-surfaces.js';
 import { installWorksRender } from './render-works.js';
 import { installLightviewRender } from './render-lightview.js';
 import { installInkRender } from './render-inkdark.js';
-import { DMG_COLOURS } from './data/tells.js';
+import { dmgFloatColour } from './data/tells.js';
 
 const GLYPH_FONT = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
 const WARM = [1.0, 0.8, 0.55];
@@ -126,7 +127,7 @@ export class Renderer {
     return aim;
   }
 
-  setGame(g) { this.g = g; this.disp.clear(); this.cam = null; this.floats = []; this.parts = []; this.projs = []; this.beams = []; }
+  setGame(g) { this.g = g; this.disp.clear(); this.cam = null; this.bubble = null; this.floats = []; this.parts = []; this.projs = []; this.beams = []; }
 
   resize() {
     const r = this.c.getBoundingClientRect();
@@ -155,11 +156,14 @@ export class Renderer {
     for (const e of fx) {
       switch (e.t) {
         case 'bump': this.bumps.set(e.id, { dx: e.dx, dy: e.dy, t0: now }); break;
-        case 'dmg':
-          this.floats.push({ x: e.x, y: e.y, text: String(e.n), colour: DMG_COLOURS[e.kind] || (e.player ? '#ff5d5d' : e.crit ? '#ffe066' : '#fff4e0'), size: e.crit ? 1.25 : 1, t0: now + delay, dur: 900 });
-          this.burst(e.x, e.y, e.player ? '#ff4d4d' : '#ffcf99', e.crit ? 14 : 7, now + delay);
+        case 'dmg': {
+          // Damage to you stays red; its kind shows in the outline and the burst (11d).
+          const c = dmgFloatColour(e);
+          this.floats.push({ x: e.x, y: e.y, text: String(e.n), colour: c.fill, edge: c.edge, size: e.crit ? 1.25 : 1, t0: now + delay, dur: 900 });
+          this.burst(e.x, e.y, c.burst, e.crit ? 14 : 7, now + delay);
           if (e.player) this.shake = Math.min(9, 2 + e.n * 0.8);
           break;
+        }
         case 'miss': this.floats.push({ x: e.x, y: e.y, text: 'miss', colour: '#8f8a80', size: 0.7, t0: now + delay, dur: 700 }); break;
         case 'heal': this.floats.push({ x: e.x, y: e.y, text: '+' + e.n, colour: '#7dff9a', size: 1, t0: now, dur: 900 }); break;
         case 'death': this.burst(e.x, e.y, e.colour || '#ff4d4d', 22, now + delay, 1.6); break;
@@ -227,7 +231,7 @@ export class Renderer {
         case 'learn': this.flashes.push({ x: e.x, y: e.y, r: 2, colour: '#ffd27a', t0: now, dur: 900 }); this.burst(e.x, e.y, '#ffe9a8', 10, now, 0.6); break;
         case 'win': this.flashes.push({ x: e.x, y: e.y, r: 12, colour: '#fff1a8', t0: now, dur: 2500 }); break;
         // A new map: drop effects still queued for the old one (a fall's damage number, say).
-        case 'level': this.disp.clear(); this.cam = null; this.floats = []; this.parts = []; this.flashes = []; this.projs = []; this.beams = []; break;
+        case 'level': this.disp.clear(); this.cam = null; this.bubble = null; this.floats = []; this.parts = []; this.flashes = []; this.projs = []; this.beams = []; break;
         case 'spot': this.flashes.push({ x: e.x, y: e.y, r: 0.6, colour: '#ffb860', t0: now, dur: 600 }); break;
         case 'trap': this.flashes.push({ x: e.x, y: e.y, r: 1.5, colour: TRAP_FX[e.kind] || '#ff8a5a', t0: now, dur: 700 }); this.burst(e.x, e.y, TRAP_FX[e.kind] || '#ff8a5a', 18, now, 1.3); break;
         case 'noise': if (this.g?.vis?.[idx(this.g.level, e.x, e.y)] || Math.hypot(e.x - this.g.player.x, e.y - this.g.player.y) <= 8) (this.rings ||= []).push({ x: e.x, y: e.y, colour: '#d8cfb8', maxR: e.r, dur: 650 + e.r * 40, t0: now, width: 1.5 }); break;
@@ -576,13 +580,18 @@ export class Renderer {
     }
     ctx.globalAlpha = 1;
     this.parts = this.parts.filter((s) => s.age < s.life);
+    // The lamplighter's words on a guided descent, under the numbers (src/render-bubble.js).
+    this.drawBubble(g, X, Y, cs, now);
     this.floats = this.floats.filter((f) => now - f.t0 < f.dur);
     for (const f of this.floats) {
       const t = (now - f.t0) / f.dur; if (t < 0) continue;
       const px = X(f.x) + cs / 2, py = Y(f.y) + cs * (0.1 - t * 0.9);
       ctx.font = `800 ${Math.round(cs * 0.6 * f.size)}px ${GLYPH_FONT}`;
       ctx.globalAlpha = Math.min(1, 2.2 * (1 - t));
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.strokeText(f.text, px, py);
+      // Damage to you of a kind (fire, poison...) gets the kind's colour as a ring
+      // round the red, inside a wider dark edge.
+      ctx.lineWidth = f.edge ? 6 : 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.strokeText(f.text, px, py);
+      if (f.edge) { ctx.lineWidth = 3; ctx.strokeStyle = f.edge; ctx.strokeText(f.text, px, py); }
       ctx.fillStyle = f.colour; ctx.fillText(f.text, px, py);
     }
     ctx.globalAlpha = 1;
@@ -889,6 +898,8 @@ export class Renderer {
 installUmbralRender(Renderer);
 // Tells and callouts (src/render-tells.js).
 installTellsRender(Renderer);
+// The lamplighter's speech bubble (src/render-bubble.js).
+installBubbleRender(Renderer);
 // Landmark props and brazier glow (src/render-landmarks.js).
 installLandmarksRender(Renderer);
 // A lamp being kindled, and its first light (src/render-lamps.js).

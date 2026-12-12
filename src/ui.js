@@ -23,6 +23,7 @@ Object.assign(KEYMAP, { p: 'spill' }); // group 4: spill lantern oil (src/surfac
 Object.assign(KEYMAP, { w: 'lightview' }); // group 6: Lightview overlay, costs no turn (src/ui-lightview.js)
 Object.assign(KEYMAP, { e: 'flash', a: 'lance' }); // group 6: lantern arts (src/lanternarts.js, src/ui-lanternarts.js)
 Object.assign(KEYMAP, { s: 'rites', S: 'riteagain' }); // Magic and the Chapel: the Rites sheet, the last working again (src/ui-rites.js)
+Object.assign(KEYMAP, { M: 'soundsheet' }); // group 11: the Sound and motion sheet (src/audio.js), next to m for mute
 import { installDistrictsUi } from './ui-districts.js';
 import { installChronicleUi } from './ui-chronicle.js';
 import { unreadableNote, descentRates, DESCENTS_LAST } from './chronicle.js';
@@ -273,8 +274,8 @@ export class UI {
     const g = this.game; if (!g) return;
     if (this.auto) this.stopAuto();
     // Doing something else puts away a wand or throw you were aiming.
-    if (this.targeting && !['help', 'sound', 'zoomin', 'zoomout', 'menu', 'char', 'lightview'].includes(act)) this.endTarget();
-    if (g.s.over && !['help', 'sound', 'menu', 'char', 'lightview'].includes(act)) return;
+    if (this.targeting && !['help', 'sound', 'soundsheet', 'zoomin', 'zoomout', 'menu', 'char', 'lightview'].includes(act)) this.endTarget();
+    if (g.s.over && !['help', 'sound', 'soundsheet', 'menu', 'char', 'lightview'].includes(act)) return;
     switch (act) {
       case 'wait': this.do(() => g.wait()); break;
       case 'explore': this.runAuto(() => g.exploreStep(), 'Exploring'); break;
@@ -307,6 +308,7 @@ export class UI {
       case 'riteagain': this.castAgain(); break;
       case 'help': this.showHelp(); break;
       case 'sound': this.toggleSound(); break;
+      case 'soundsheet': this.showSound?.(() => this.closeModal()); break; // no turn passes
       case 'zoomin': this.zoomBy(2); break;
       case 'zoomout': this.zoomBy(-2); break;
       case 'menu': if (this.targeting) this.endTarget(); else this.showTitle(); break;
@@ -633,7 +635,7 @@ export class UI {
     if (e.altKey || e.repeat && !['+', '=', '-'].includes(e.key)) return;
     const act = KEYMAP[e.key];
     // Keys that would act (wait, explore, pick up...) only put the aim away; looking keys keep it.
-    if (act) { if (['help', 'sound', 'zoomin', 'zoomout', 'char', 'lightview'].includes(act)) this.command(act); else this.endTarget(); }
+    if (act) { if (['help', 'sound', 'soundsheet', 'zoomin', 'zoomout', 'char', 'lightview'].includes(act)) this.command(act); else this.endTarget(); }
   }
 
   fire() {

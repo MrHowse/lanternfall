@@ -672,13 +672,13 @@ export function installSoundUi(UI) {
     this.openModal(`
       <h2>Sound and motion</h2>
       <p>Everything you hear is made on the spot, as you play. Nothing is recorded, so nothing needs downloading.</p>
-      ${toggle('on', 'Sound', a.on, 'During play, <kbd>m</kbd> switches it on and off.')}
+      ${toggle('on', 'Sound', a.on, 'During play, <kbd>m</kbd> switches it on and off, and <kbd>M</kbd> opens this sheet.')}
       ${slider('master', 'Master', a.vol.master, 'All of it.')}
       ${slider('sfx', 'Effects', a.vol.sfx, 'Blows, doors, coins, your lantern.')}
       ${slider('amb', 'Ambience and music', a.vol.amb, 'Each part of the city sounds different. The title tune changes daily.')}
       ${toggle('motion', 'Reduce motion', !!this.meta.reduceMotion, 'No drifting dust, shimmering water, flickering flame or screen shake.')}
       <div class="btns"><button class="btn main" id="snd-done"><kbd>Esc</kbd> Done</button></div>`,
-    (e) => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); done(); } else if (e.key === 'm') { $('snd-on').click(); } }, true);
+    (e) => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === 'M') { e.preventDefault(); done(); } else if (e.key === 'm') { $('snd-on').click(); } }, true);
     const $ = (id) => document.getElementById(id);
     for (const k of ['master', 'sfx', 'amb']) {
       $(`snd-${k}`).oninput = (e) => {

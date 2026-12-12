@@ -3,6 +3,31 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Sound, sight and controls (December 2026)
+
+- **A key for Sound and motion.** `M` (shift and m) opens the Sound and motion
+  sheet during play, even while aiming; `m` still mutes, and `M` or Esc closes
+  the sheet again. No time passes. The Help Keys tab lists it. *For modders:* the
+  keymap action is `soundsheet`.
+- **Text size changes all the text.** Small and Large under *Text and hints* now
+  scale the action bar, the banner, every sheet, the hint toast and the guide card
+  as well as the log and the side panel; under Large a sheet still fits the
+  window. *For modders:* the selectors are listed in the `html[data-fs]` rules in
+  `src/ui-guide.js`.
+- **Damage to you stays red.** Fire, frost, poison or a shove hurting you used
+  to show in the same colour as the same damage you deal. Damage to you is now
+  always red, with the kind's colour in its outline and its sparks; damage you
+  deal is coloured by kind as before. *For modders:* `dmgFloatColour(e)` in
+  `src/data/tells.js`.
+- **The lamplighter speaks in a bubble.** On a guided descent the lamplighter's
+  advice in Emberwell now also shows in a speech bubble over their head for a few
+  seconds (no fade with reduced motion); lines called down the stairs after you
+  stay in the log. The bot ignores it (UI only). *For modders:* `renderer.bubble`
+  and `wrapBubble` in `src/render-bubble.js` (MODDING.md, "Hints").
+- **Tidier code.** The tells pack no longer carries an `api.addLore` fallback
+  that could never run: `buildRegistry` always provides it. *For modders:*
+  nothing changes; `api.addLore` works in every pack and mod.
+
 ## Long game II: knowledge you keep (December 2026)
 
 - **The Remnants.** Three peoples never left the city: the Tallow-Widows in

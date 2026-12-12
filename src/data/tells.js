@@ -95,3 +95,14 @@ export const DRAKE_RANGED_KEEP = 0.5;
 
 // Damage numbers coloured by kind (the renderer reads this).
 export const DMG_COLOURS = { fire: '#ff8a3a', burning: '#ff8a3a', scald: '#ff8a3a', poison: '#8fdc5a', cold: '#8ad8ff', shove: '#b0b0b0', light: '#fff0a0' };
+
+// A damage number's colours. Damage to you is always red, so "this hurt me"
+// reads at a glance; its kind (fire, poison...) moves to the outline. Damage
+// you or anything else deals is coloured by kind, as before. edge is null for
+// the plain dark outline; burst is the spark colour (the kind's, if it has one).
+export const DMG_PLAYER = '#ff5d5d';
+export function dmgFloatColour(e) {
+  const kind = DMG_COLOURS[e.kind] || null;
+  if (e.player) return { fill: DMG_PLAYER, edge: kind, burst: kind || '#ff4d4d' };
+  return { fill: kind || (e.crit ? '#ffe066' : '#fff4e0'), edge: null, burst: kind || '#ffcf99' };
+}

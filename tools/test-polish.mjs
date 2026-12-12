@@ -3,6 +3,9 @@
 // loot, old saves, the potion of the unseen, contracts, townsfolk, messages and
 // shop leaks. Run with: node tools/test-polish.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { wrapBubble, bubbleAlpha, BUBBLE_CHARS } from '../src/render-bubble.js';
+import { GUIDE_LINES } from '../src/data/hints.js';
 import { Game, buildRegistry, WANDER_MAX } from '../src/game.js';
 import { T } from '../src/tiles.js';
 import { idx, TOWN_PLOTS } from '../src/mapgen.js';
@@ -308,6 +311,41 @@ test('a magpie saved with gold in the old field still drops it', () => {
   assert.equal(m2.stolen, undefined);
   g2.damage(m2, 999, 'melee', g2.player);
   assert.equal(g2.itemsAt(m2.x, m2.y).find((it) => it.type === 'gold')?.qty, 16);
+});
+
+test('Text size reaches the whole screen: log, side panel, action bar, banner, sheets, hints (11b)', () => {
+  const src = readFileSync(new URL('../src/ui-guide.js', import.meta.url), 'utf8');
+  const zoomed = (size, z) => {
+    const m = src.match(new RegExp(`html\\[data-fs="${size}"\\] :is\\(([^)]*)\\)\\{zoom:${z.replace('.', '\\.')}\\}`));
+    return m ? m[1].split(',') : [];
+  };
+  for (const [size, z] of [['small', '.9'], ['large', '1.12']]) {
+    const sel = zoomed(size, z);
+    for (const id of ['#actions', '#banner', '#sheet', '#hint-toast', '#guide-card', '#hud-tip']) assert.ok(sel.includes(id), `${size} covers ${id}`);
+    assert.ok(src.includes(`html[data-fs="${size}"] #side{zoom:${z}}`), `${size} side panel`);
+  }
+  // Large text keeps a sheet inside the window (zoom scales its max-height too).
+  assert.ok(/html\[data-fs="large"\] #sheet\{max-height:calc\(\(100vh - 40px\) \/ 1\.12\)\}/.test(src));
+  assert.ok(src.includes('Changes all text'), 'the setting says it changes all text');
+});
+
+test('the lamplighter’s speech bubble wraps at 28 characters and fades only with motion on (11i)', () => {
+  assert.equal(BUBBLE_CHARS, 28);
+  assert.deepEqual(wrapBubble(''), []);
+  assert.deepEqual(wrapBubble('Buy oil.'), ['Buy oil.']);
+  assert.deepEqual(wrapBubble('aaaa bbbb cccc', 9), ['aaaa bbbb', 'cccc']);
+  assert.deepEqual(wrapBubble('abcdefghij xy', 4), ['abcd', 'efgh', 'ij', 'xy'], 'a long word is cut');
+  for (const line of GUIDE_LINES) {
+    const lines = wrapBubble(line);
+    assert.ok(lines.every((l) => l.length <= 28), line);
+    assert.equal(lines.join(' '), line.split(/\s+/).join(' '), 'no word lost');
+    assert.ok(lines.length <= 5, `${lines.length} lines`);
+  }
+  assert.equal(bubbleAlpha(3000, 6000, false), 1);
+  assert.ok(bubbleAlpha(50, 6000, false) < 1 && bubbleAlpha(5900, 6000, false) < 1, 'fades in and out');
+  assert.equal(bubbleAlpha(50, 6000, true), 1, 'reduced motion: no fade');
+  assert.equal(bubbleAlpha(5900, 6000, true), 1);
+  assert.equal(bubbleAlpha(6000, 6000, true), 0, 'gone when its time is up');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

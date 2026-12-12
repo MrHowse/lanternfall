@@ -8,7 +8,7 @@ import { ITEMS } from '../src/data/items.js';
 import { PERKS } from '../src/data/perks.js';
 import { CALLINGS } from '../src/data/callings.js';
 import { ANCESTRIES } from '../src/data/ancestries.js';
-import { TELLS, MONSTER_TELLS, STAGGER_FRAC, STAGGER_FRAC_BOSS } from '../src/data/tells.js';
+import { TELLS, MONSTER_TELLS, STAGGER_FRAC, STAGGER_FRAC_BOSS, DMG_COLOURS, DMG_PLAYER, dmgFloatColour } from '../src/data/tells.js';
 import { T } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import { makeRegistry } from './sim.mjs';
@@ -440,6 +440,21 @@ test('a blow that was never shown and misses you pushes no tellHit fx', () => {
   g.fx.length = 0;
   g.resolveTell(m);
   assert.ok(!g.fx.some((e) => e.t === 'tellHit'));
+});
+
+test('damage to you stays red; its kind moves to the outline (11d)', () => {
+  const mine = dmgFloatColour({ player: true, kind: 'fire', n: 3 });
+  assert.equal(mine.fill, DMG_PLAYER);
+  assert.equal(mine.edge, DMG_COLOURS.fire);
+  assert.equal(mine.burst, DMG_COLOURS.fire);
+  const theirs = dmgFloatColour({ player: false, kind: 'fire', n: 3 });
+  assert.equal(theirs.fill, DMG_COLOURS.fire);
+  assert.equal(theirs.edge, null);
+  // Plain hits are as before: red to you, gold for a crit, pale otherwise.
+  assert.deepEqual(dmgFloatColour({ player: true, n: 2 }), { fill: DMG_PLAYER, edge: null, burst: '#ff4d4d' });
+  assert.equal(dmgFloatColour({ crit: true, n: 9 }).fill, '#ffe066');
+  assert.equal(dmgFloatColour({ n: 1 }).fill, '#fff4e0');
+  for (const kind of Object.keys(DMG_COLOURS)) assert.equal(dmgFloatColour({ player: true, kind }).fill, DMG_PLAYER, kind);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

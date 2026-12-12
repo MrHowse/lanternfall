@@ -21,6 +21,7 @@ import { DIAL } from './lantern.js';
 import { META_KEY } from './store.js';
 import { OIL_FLASK } from './data/items.js';
 import { diceRange } from './rng.js';
+import { BUBBLE_MS } from './render-bubble.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => (typeof document === 'undefined' ? null : document.getElementById(id));
@@ -96,6 +97,9 @@ html[data-fs="small"] #side{zoom:.9}
 html[data-fs="large"] #log{font-size:18px}
 html[data-fs="large"] #side{zoom:1.12}
 html[data-fs="large"] #tip{font-size:16px}
+html[data-fs="small"] :is(#actions,#banner,#sheet,#hint-toast,#guide-card,#hud-tip){zoom:.9}
+html[data-fs="large"] :is(#actions,#banner,#sheet,#hint-toast,#guide-card,#hud-tip){zoom:1.12}
+html[data-fs="large"] #sheet{max-height:calc((100vh - 40px) / 1.12)}
 @media (min-width:901px){html[data-fs="large"] #play{grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr) auto 180px}
   html[data-fs="small"] #play{grid-template-columns:minmax(0,1fr) 280px;grid-template-rows:minmax(0,1fr) auto 135px}}
 #sheet .firstrun{border:1px solid var(--amber);border-radius:12px;background:linear-gradient(135deg,#2a2216,#14181b 70%);padding:16px 18px;margin:8px 0 14px;display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:center}
@@ -171,7 +175,7 @@ export function installGuideUi(UI) {
       $('sheet').innerHTML = `
         <h2>Text and hints</h2>
         <div class="setrow"><span>Text size</span><span class="seg" role="group" aria-label="Text size">${Object.entries(FONT_SIZES).map(([k, n]) => `<button class="btn" data-fs="${k}" aria-pressed="${fs === k}">${n}</button>`).join('')}</span>
-          <small>For the message log and the side panel.</small></div>
+          <small>Changes all text: the log, the side panel, the action bar, sheets and hints.</small></div>
         <div class="setrow"><span>Hints</span><span><button class="btn" id="rd-hints" aria-pressed="${!this.meta.hintsOff}" style="min-width:5em">${this.meta.hintsOff ? 'Off' : 'On'}</button></span>
           <small>A short note the first time you meet something new. Each one shows once, ever.${seen ? ` You have seen ${seen}.` : ''}</small></div>
         <div class="setrow"><span>The guide</span><span><button class="btn" id="rd-guide" aria-pressed="${!this.guideOff()}" style="min-width:5em">${this.guideOff() ? 'Off' : 'On'}</button></span>
@@ -380,11 +384,15 @@ export function installGuideUi(UI) {
   P.lamplighter = function () {
     const g = this.game, s = g.s, L = s.guide?.lamp;
     if (!L || L.said >= GUIDE_LINES.length) return;
+    let speaker = null; // set below in town: the lamplighter standing there, for the bubble
     const say = (i, prefix) => {
       g.msg(`${prefix || `${GUIDE_SPEAKER}:`} “${GUIDE_LINES[i]}”`, 'guide');
       L.said = i + 1; L.at = s.turn;
       this.guideSaid = GUIDE_LINES[i];
       this.guideSpoke = s.turn;
+      // A speech bubble over them (src/render-bubble.js), only in town and only
+      // from a lamplighter who is there: lines called down the stairs get none.
+      if (speaker && s.depth === 0 && this.r) this.r.bubble = { id: speaker.id, text: GUIDE_LINES[i], t0: typeof performance !== 'undefined' ? performance.now() : Date.now(), dur: BUBBLE_MS };
     };
     const m = L.id != null ? s.monsters.find((q) => q.id === L.id && q.hp > 0) : null;
     if (s.depth !== 0) {
@@ -399,6 +407,7 @@ export function installGuideUi(UI) {
       return;
     }
     const lm = m || this.findLamplighter();
+    speaker = lm;
     // Held still (its own turns would wander off) for a while; refreshed each turn, so it never sticks.
     if (lm) { L.id = lm.id; lm.status ||= {}; lm.status.asleep = 40; }
     const p = g.player;

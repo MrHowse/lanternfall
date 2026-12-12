@@ -96,12 +96,16 @@ test('pace delays', () => {
   assert.equal(paceDelay('instant', 0, true), PACE.brisk);
   assert.equal(paceDelay('instant', 0, false, true), PACE.reduced);
 });
-test('What\'s new: nine lines, skipping systems this build lacks, once per id, returning players only', () => {
+test('What\'s new: ten lines, skipping systems this build lacks, once per id, returning players only', () => {
   const lines = whatsNewLines();
   assert.equal(lines.length, WHATS_NEW_SHOWN);
   assert.ok(lines.every((b) => b.title && b.text && !/!/.test(b.title + b.text.replace(/<[^>]+>/g, ''))), 'no exclamation marks');
   assert.equal(new Set(WHATS_NEW.map((b) => b.id)).size, WHATS_NEW.length);
   assert.ok(lines.some((b) => b.id === 'dial'));
+  // Group 11's line (access-1): one line for the batch, on the card.
+  const access = lines.find((b) => b.id === 'access');
+  assert.ok(access, 'the access line is on the card');
+  for (const word of ['<kbd>M</kbd>', 'Text size', 'red', 'bubble']) assert.ok(access.text.includes(word), `access mentions ${word}`);
   const fakeList = [{ id: 'a', title: 'A', text: 'a', needs: () => false }, { id: 'b', title: 'B', text: 'b', needs: () => { throw new Error('x'); } }, { id: 'c', title: 'C', text: 'c' }];
   assert.deepEqual(whatsNewLines(fakeList, 8).map((b) => b.id), ['c']);
   assert.equal(shouldShowWhatsNew({}, 0), false);

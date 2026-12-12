@@ -1,9 +1,8 @@
-// Tells, stagger, callouts and the Lore of Ruin: wiring. The behaviour is in
-// src/tells.js (tellMethods) and src/lore.js (loreMethods); the numbers are in
-// src/data/tells.js and src/data/lore.js.
+// Tells, stagger, callouts and the Sapper's perk: wiring. The behaviour is in
+// src/tells.js (tellMethods); the numbers are in src/data/tells.js. (The Lore
+// of Ruin's api.addLore is buildRegistry's, in src/game.js.)
 import { TELLS, MONSTER_TELLS, DRAKE_RANGED_KEEP } from '../data/tells.js';
 import { MONSTERS } from '../data/monsters.js';
-import { addLoreFilter } from '../lore.js';
 
 // The base monsters that get tells here. Others named in MONSTER_TELLS (the
 // lamp-deaf ogre, if a pack adds it) pick theirs up by id in tellsOf(), so this
@@ -43,9 +42,6 @@ export default {
     // Bone cages crumble; nothing carries over to the next visit.
     api.on('turn', (g) => g.cageTurn());
     api.on('leaveLevel', (g) => g.tellsLeave());
-    // The Lore of Ruin. Packs and mods add entries with api.addLore({ id, name, text, hint })
-    // (buildRegistry's api has it; this fallback is for an api built elsewhere).
-    api.addLore ||= (entry) => api.filter('lore', addLoreFilter(entry));
     // The Sapper's perk: kept off the level-up list (max 0), granted by the calling.
     api.addPerk({
       id: 'kindler', name: 'Kindler', desc: 'Fires you start burn two turns longer.', max: 0, calling: true,
