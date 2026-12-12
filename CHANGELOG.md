@@ -26,7 +26,8 @@ What changed, newest first, written for players. Each entry ends with a short
   wayside candle (¡, a candle-end in a wall niche, one or two a level; walk into
   it, 5 oil or a tinderstick), relighting a city lamp, tending a fallen
   delver's lantern, kneeling at a dawn altar, or keeping vigil in Sister Ama's
-  Chapel (free, once each trip home). Never from killing or resting. A new
+  Chapel (free, once each trip home that went deeper than before). Never from
+  killing or resting. A new
   calling, the **Votary**, unlocked by lighting 6 wayside candles across your
   descents, spends it on prayers (`s`): Turn the Dark, Small Mercy, Bless the
   Blade, Rebuke, Hallowed Ring, Still Flame, Candle's Way, Vigil and Hallow the
@@ -76,6 +77,22 @@ What changed, newest first, written for players. Each entry ends with a short
   you know, and each worn holy relic with what it needs (awake, or cold until
   you hold enough devotion). *For modders:* `faithSheet(game)` in
   `src/ui-rites.js`.
+- **Fixes to magic and the Chapel.** Keeping vigil in the Chapel now needs a
+  trip that reached a new depth, so walking down one flight and back no longer
+  fills your devotion. A wick-ward now soaks up only what would reach you, after
+  resistances, the Finger of the Tallow Saint and the Blessing against the Dark,
+  and a blow it soaks whole costs no health. A lamp lit by Hallow the Lamp gives
+  no devotion back. Turn the Dark is refused, at no cost, with nothing of the
+  dark in reach. Candle's Way now also shows a reliquary. Putting on a holy
+  relic no longer reads "your the". The devotion line on the side panel and the
+  Prayers sheet are shorter, so neither spills over. Two blessing texts are
+  corrected (Warm Hands names the Second wind perk; Clear Sight says what it
+  does when you sense no traps yet). *For modders:* `game.wardSoak(n)` is now
+  called by `game.damage()` after resistances, not through the
+  `'playerDamage'` filter; `game.vigilOpen()` reads `s.faith.vigilDeep`;
+  `s.faith.prayers` is gone (prayers are counted in `s.magic.n`); the sim has a
+  `--chronicle veteran-magic` fixture whose Warden remembers a wickwright and a
+  votary.
 
 ## Long game I: every night leaves a mark (December 2026)
 

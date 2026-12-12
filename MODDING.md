@@ -2071,7 +2071,10 @@ Other things to know:
 - `--chronicle veteran` starts every run from a seeded veteran Chronicle
   (`tools/chronicle-fixtures.mjs`: forty nights, all lore and landmarks found, three
   wins remembered by the Warden, a line of three deaths). `--chronicle file.json`
-  starts from one you saved. `--band` compares empty and veteran on the same seeds:
+  starts from one you saved. `--chronicle veteran-magic` is the same veteran whose
+  last three wins were a sapper, a wickwright and a votary, so the Warden's
+  `spellWard` and `shrugPrayer` memories are in play (`MAGIC_VETERAN_WINS`; the
+  plain veteran never meets them). `--band` compares empty and veteran on the same seeds:
   if your Chronicle key makes a veteran stronger, this is where it shows. Add your
   key to the veteran there (fold an event through `advanceChronicle`, as it does)
   so the check sees it.

@@ -435,7 +435,7 @@ on `--tune` (`node tools/sim.mjs 1000 --calling all --dawn --no-ab --jobs 4 --tu
 The headline win rate is the same with or without it: lifting the stone is
 the win.
 
-**The long-game budget.** `--chronicle empty|veteran|veteran-v1|file.json` starts every
+**The long-game budget.** `--chronicle empty|veteran|veteran-magic|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty
 nights in: every Lore of Ruin entry you can find today (not the ones still to
 come) and every landmark found, 160 lamps lit, three
@@ -451,7 +451,13 @@ half only, and says so. `--unlocks` makes `--calling all` (and the
 ancestry) pick only from what that Chronicle has unlocked, as the character
 screen does; from an empty Chronicle that is the Wanderer alone. So
 `--band --unlocks` compares Wanderers against a veteran's mix of callings, and
-the budget line says so: leave `--unlocks` off for the budget check.
+the budget line says so: leave `--unlocks` off for the budget check. The
+veteran's remembered wins are an alchemist, a veteran and a sapper, so `--band`
+never meets the Warden's memories of a wickwright (half damage from spells in
+its first phase) or a votary (the first prayer each phase swallowed).
+`--chronicle veteran-magic` is the same veteran whose last wins were a sapper, a
+wickwright and a votary; compare it with `--chronicle empty` on the same seeds
+with `--calling wickwright,votary` to measure those two memories.
 
 ```bash
 node tools/sim.mjs 1000 --calling all --band --jobs 4       # the long-game budget check
