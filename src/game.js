@@ -18,6 +18,7 @@ import { archeryMethods, AMMO_NAMES } from './archery.js';
 import { bountyMethods } from './bounties.js';
 import { lanternMethods, NOISE, AMBUSH_MULT, compass } from './lantern.js';
 import { flameMethods } from './flame.js';
+import { monsterPageMethods } from './monsterpages.js';
 import { candleMethods } from './candles.js';
 import { carriedMethods } from './carried.js';
 import './longnight.js'; // the Long Night: turns its pages at night's end (no game methods)
@@ -748,6 +749,7 @@ export class Game {
       if (m.disguised || this.mdef(m).townsfolk) continue;
       if (!this.seenMonsters.has(m.id)) {
         const d = this.mdef(m);
+        this.pageSeen(m); // monster pages (src/monsterpages.js)
         if (this.announceUnique(m)) { /* first sight of a unique: its arrival message */ } else if (this.s.turn - (m.lastSeen ?? -99) > 8) {
           this.msg(`You see ${d.boss || d.unique ? d.name : 'a ' + d.name}${m.asleep ? ' (asleep)' : ''}.`, m.asleep ? 'info' : 'warn');
           if (!m.asleep) this.interrupt = 'monster';
@@ -972,6 +974,7 @@ export class Game {
     const rng = this.rng;
     if (def.disguised) this.revealMimic(def);
     const sleeping = def !== this.player && def.asleep;
+    this.pageFought(att === this.player ? def : def === this.player ? att : null); // monster pages
     this.fx.push({ t: 'bump', id: att.id, x: att.x, y: att.y, dx: Math.sign(def.x - att.x), dy: Math.sign(def.y - att.y) });
     if (!rng.chance(this.hitChance(att, def))) {
       this.fx.push({ t: 'miss', x: def.x, y: def.y });
@@ -1035,7 +1038,7 @@ export class Game {
       // Poison or flames ticking away interrupt as 'poison' / 'burning', so the UI
       // can rest (or keep exploring) through them; anything else is 'hurt'.
       this.interrupt = !source && (kind === 'poison' || kind === 'burning') ? this.interrupt || kind : 'hurt';
-      if (source && source !== this.player) this.s.hurtTurn = this.s.turn;
+      if (source && source !== this.player) { this.s.hurtTurn = this.s.turn; this.pageFought(source); this.pageHurt(source, kind); }
       if (target.status.asleep) delete target.status.asleep;
       // Worn charms that answer a blow (src/charms.js): the ferryman's token turns
       // a killing one back; the soot-cat talisman smokes when one leaves you low.
@@ -1043,7 +1046,7 @@ export class Game {
       if (target.hp <= 0 && (this.ferryRescue?.() || this.vigilRescue?.())) return;
       if (target.hp > 0) this.charmHurt?.(n, kind, source);
     } else {
-      if (source === this.player) this.s.stats.dmgDealt += n;
+      if (source === this.player) { this.s.stats.dmgDealt += n; this.pageFought(target); }
       target.asleep = false;
       target.hunting = true;
       target.target = { x: this.player.x, y: this.player.y };
@@ -1073,6 +1076,7 @@ export class Game {
       // source is the player when you catch yourself in your own blast.
       this.s.deathBy = source && source !== this.player ? this.mdef(source).name : { poison: 'poison', burning: 'flames', fire: 'flames' }[kind] || kind;
       this.flameDeath(source, kind); // the Line of the Flame (src/flame.js)
+      this.pageDeath(source, kind); // monster pages (src/monsterpages.js)
       this.msg(`You die in ${this.placeName(this.s.depth)}...`, 'bad');
       this.fx.push({ t: 'death', x: a.x, y: a.y, player: true });
       this.emit('death');
@@ -2177,6 +2181,8 @@ export class Game {
     }
     // A unique that has taken lanterns over many nights has a title (src/carried.js).
     this.carriedSection?.(m, info, addSection);
+    // Monster pages: what fighting, killing and dying to this kind has taught you (src/monsterpages.js).
+    this.pageSections(m, info, addSection);
     return info;
   }
 
@@ -2185,7 +2191,8 @@ export class Game {
     const kills = Object.values(s.stats.kills).reduce((a, b) => a + b, 0);
     const score = s.stats.gold + s.stats.deepest * 100 + p.xp * 2 + (s.won ? 3000 : 0);
     const L = this.legend();
-    return { uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', calling: s.kit || 'wanderer', ancestry: s.ancestry || null, name: p.name || '', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, deepestName: this.depthName(s.stats.deepest), place: this.placeName(s.depth), level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now(), ...(this.faithTally ? { tally: this.faithTally() } : {}) };
+    // monsters: this run's monster pages (src/monsterpages.js), folded into the Chronicle and not kept in its records.
+    return { monsters: this.runPages(), uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', calling: s.kit || 'wanderer', ancestry: s.ancestry || null, name: p.name || '', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, deepestName: this.depthName(s.stats.deepest), place: this.placeName(s.depth), level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now(), ...(this.faithTally ? { tally: this.faithTally() } : {}) };
   }
 }
 
@@ -2286,6 +2293,8 @@ Object.assign(Game.prototype, bestiaryMethods, archeryMethods, bountyMethods);
 Object.assign(Game.prototype, districtMethods);
 // The Line of the Flame and gutterlights (src/flame.js).
 Object.assign(Game.prototype, flameMethods);
+// Monster pages: seen, fought, slain and killed-by counts, and the tooltip sections they open (src/monsterpages.js).
+Object.assign(Game.prototype, monsterPageMethods);
 // Sister Ama's candle wall: epitaphs and the rite of the chosen flame (src/candles.js).
 Object.assign(Game.prototype, candleMethods);
 // Carried lanterns: the lifetime tally, titles and the standing grudge contract (src/carried.js).

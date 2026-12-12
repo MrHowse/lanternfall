@@ -889,7 +889,7 @@ export class UI {
         <button class="btn" id="t-daily">Today’s descent</button>
         ${walkableRoads(this.chronicle()).length ? '<button class="btn" id="t-walk" title="Start a descent on the seed of a recent death, with a mark where they fell">Walk their road</button>' : ''}
         <button class="btn" id="t-help">How to play</button>
-        <button class="btn" id="t-chron" title="The Shaft, the Wall of Names, the Line of the Flame and the Long Night (;)">The Chronicle</button>
+        <button class="btn" id="t-chron" title="The Shaft, the Wall of Names, the Line of the Flame, the Long Night and Monsters (;)">The Chronicle</button>
       </div>
       ${last ? `<p class="lastchar">Last character: <b>${esc(last.name)}</b>, ${esc(this.buildLabel(last))} · ${ATTRS.map((k) => `${ATTR_NAMES[k]} ${applyAncestry(last.attr, this.reg.ancestry[last.ancestry])[k]}`).join(' · ')}</p>` : ''}
       <div class="field"><label for="t-seed">Seed</label><input id="t-seed" maxlength="40" placeholder="random" autocomplete="off"><button class="btn" id="t-seedgo">Start with this seed</button></div>

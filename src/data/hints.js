@@ -235,6 +235,9 @@ export const HINTS = [
   // ---- what lives down here ----
   { id: 'unique', when: (g, e) => tick(e) && seesMon(g, (m, d) => d.unique),
     text: 'That one has a name. Uniques hit harder and carry relics. Nobody says you must fight it now.' },
+  // Monster pages (src/monsterpages.js): the first page opens on the first fight.
+  { id: 'monster-page', when: (g, e) => tick(e) && typeof g.pageCounts === 'function' && seesMon(g, (m) => (g.pageCounts(m.type).fought || 0) > 0),
+    text: 'You know this kind a little now: hover over it to read its page. Every page you fill is kept in the Chronicle, under Monsters.', key: ';' },
   { id: 'moth', when: (g, e) => tick(e) && seesMon(g, (m, d) => d.photic === 'moth'),
     text: 'Moths love a bright lantern and circle it rather than bite. Turn the dial down and they lose interest.', key: '[' },
   { id: 'shy', when: (g, e) => tick(e) && seesMon(g, (m, d) => d.photic === 'shy'),

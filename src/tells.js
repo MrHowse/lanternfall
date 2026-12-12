@@ -186,7 +186,8 @@ export const tellMethods = {
         let n = rng.roll(tell.dmg);
         n = Math.max(1, n - rng.int(0, Math.floor(this.combatOf(p).ac / 2)));
         this.callout(p.x, p.y, (tell.name || 'Hit').split(' ').pop(), tell.colour || '#ff6a3a', this.mdef(m).boss ? 3 : 2);
-        this.damage(p, n, tell.kind || 'melee', m);
+        m.landing = tell.id; // a death now is this wind-up's doing (monster pages, src/monsterpages.js)
+        try { this.damage(p, n, tell.kind || 'melee', m); } finally { delete m.landing; }
         if (p.hp > 0 && tell.status) { if (this.addStatus(p, tell.status, tell.turns || 3)) this.msg(this.statusMsg(tell.status), 'bad'); }
       } else if (aimed && p.hp > 0) {
         this.callout(p.x, p.y, 'DODGED', '#bfe6ff', 1);

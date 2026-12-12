@@ -17,22 +17,27 @@
 //   flags        { ... }                 mods     { modName: anything }
 //   legends      { met: { uniqueId: n }, slain: { uniqueId: n }, relics: { relicId: n } }
 //                (from v2: before that they lived in the settings, meta.legends)
+//   monsters     monster pages (from v4): { kind: { seen, fought, slain, slainBy, how } },
+//                descents seen and fought in, kills, deaths to it, and how the last
+//                death happened (src/monsterpages.js). `codex` stays for Echoes.
 //
 // Versions: 1 the first Chronicle (wave 1); 2 adds `legends`, carried over
 // from lanternfall.meta.v1 so nobody loses the uniques and relics they found;
 // 3 (Magic and the Chapel) adds the totals `votives` (wayside candles lit: the
 // Votary's unlock), `spells`, `prayers` and `devotion` (earned), filled from
-// summary.tally. None of them gives anything inside a run.
+// summary.tally. None of them gives anything inside a run; 4 adds `monsters`,
+// the monster pages, which start empty (nothing earlier counted them).
 
 // The storage key keeps its '.v1' for good: the schema version lives inside the
 // Chronicle, in `v`, so an upgrade never has to move it to a new key.
 import { WALL_MAX, WALL_MILESTONES, CANDLE_TEXT } from './data/candles.js';
+import { addPages } from './monsterpages.js';
 
 export const CHRONICLE_KEY = 'lanternfall.chronicle.v1';
 // The schema version this game writes. Raise it by one whenever a new Chronicle
 // key needs filling in or an old one changes shape, and add the step that gets
 // there to CHRONICLE_MIGRATIONS.
-export const CHRONICLE_VERSION = 3;
+export const CHRONICLE_VERSION = 4;
 export const RECORDS_MAX = 100;
 export const LINE_MAX = 12;
 export const GUTTERS_MAX = 6;
@@ -44,6 +49,7 @@ export function emptyChronicle() {
     records: [], line: [], gutters: [],
     lore: {}, codex: {}, wardenMemory: [], hints: {}, flags: {}, mods: {},
     legends: emptyLegends(),
+    monsters: {},
   };
 }
 
@@ -145,6 +151,11 @@ export const CHRONICLE_MIGRATIONS = {
     c.totals = c.totals && typeof c.totals === 'object' && !Array.isArray(c.totals) ? c.totals : {};
     for (const k of FAITH_TOTAL_KEYS) { const v = c.totals[k]; c.totals[k] = typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0; }
   },
+  // 3 -> 4: monster pages start empty. Pages already under a stray `monsters`
+  // key (a hand-edited file's) are kept where they are counts.
+  3(c) {
+    c.monsters = addPages({}, c.monsters);
+  },
 };
 
 // The schema version a stored Chronicle says it has. Chronicles from before
@@ -190,6 +201,7 @@ function fillChronicle(c) {
   const L = out.legends && typeof out.legends === 'object' && !Array.isArray(out.legends) ? out.legends : {};
   out.legends = { ...L };
   for (const k of ['met', 'slain', 'relics']) if (!L[k] || typeof L[k] !== 'object' || Array.isArray(L[k])) out.legends[k] = {};
+  out.monsters = addPages({}, out.monsters);
   out.v = Math.max(CHRONICLE_VERSION, chronicleVersion(c));
   out.night = Number(out.night) || 0;
   return out;
@@ -249,7 +261,11 @@ export function advanceChronicle(chron, summary = {}, events = []) {
   if (summary.won) t.wins = (t.wins || 0) + 1;
   // Anything else a mod or later system counts: summary.tally = { key: n } adds up.
   for (const [k, v] of Object.entries(summary.tally || {})) if (typeof v === 'number') t[k] = (t[k] || 0) + v;
+  // Monster pages (src/monsterpages.js): this run's counts join the lifetime ones,
+  // and are not kept in the run's record.
+  addPages(c.monsters, summary.monsters);
   const rec = structuredClone({ ...summary, night: c.night });
+  delete rec.monsters;
   c.records.unshift(rec);
   if (c.records.length > RECORDS_MAX) c.records.length = RECORDS_MAX;
   // Gutters this night touched (taken from, tended) don't burn down tonight.

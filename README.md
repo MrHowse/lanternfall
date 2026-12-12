@@ -82,7 +82,7 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `g` `,` | Pick up, or use what is here or beside you (a gutterlight, your lantern, a city lamp, a lamp post, a landmark's lever, bell or kiln); beside a dark city lamp it goes to the lamp even with your lantern at your feet, so you can kindle by hand (`d` picks the lantern up) |
 | `i` `t` `z` `v` | Pack, throw, zap a wand, shoot (or, with a lamphook, strike two tiles off and pull it in) |
 | `c` | Character sheet; `→` (or `r`) opens the Lore of Ruin tab |
-| `;` | The Chronicle: the Shaft, the Wall of Names, the Line of the Flame and the Long Night |
+| `;` | The Chronicle: the Shaft, the Wall of Names, the Line of the Flame, the Long Night and Monsters |
 | `q` | Knock on the lantern: the echo maps the walls and rings hollow on umbral ground (loud, one turn) |
 | `p` | Spill 60 lantern oil onto your tile and the one beside you (takes a turn); a thrown tinderstick or flask lights it |
 | `w` | Lightview on or off (no time passes): every tile in sight shaded by its light (0 dark, 1 lasting light, 2 lit), a dashed square for how far off you can be noticed, and the rules in words; hover a tile for why |
@@ -261,7 +261,9 @@ burning ground or a brazier, so a thrown flask between you in a corridor holds t
 game keeps them all (`;`). Your flame is lit from the last delver who died and
 remembers how they went: dread of their killer, the way down they found, the
 hush that snuffed them. Their lantern burns on where they fell for a few nights:
-take its oil, take their heirloom, or tend it for the next one.
+take its oil, take their heirloom, or tend it for the next one. And every kind
+of monster gets a page that fills in as you fight it, kill it and die to it:
+its tooltip says more each time, and the Chronicle's Monsters tab keeps them all.
 
 **Sound and atmosphere, made on the spot.** No audio files: every sound is made
 in code as it plays. Each district has its own bed (cellar drips, a guttering
@@ -302,6 +304,7 @@ in Node too (the tests and the bot use it there).
 | `src/ice.js`, `src/data/ice.js` | Ice: water frozen by a drake's breath (the `'freeze'` event), saved per level; swimmers forced out, the thaw, fire melting it. |
 | `src/arts.js`, `src/data/arts.js` | Weapon arts on the `hit` event: the mace's and great hammer's shove (walls, other monsters, chasms, fire, oil) and the lamphook's reach and pull (`v`). |
 | `src/chronicle.js`, `src/flame.js` | The Chronicle (the lifetime store, pure) and the Line of the Flame: memories and gutterlights. |
+| `src/monsterpages.js` | Monster pages: what you have learnt about each kind, counted per run, kept in the Chronicle, shown in tooltips. |
 | `src/gen/` | District map generators: `cellarways.js`, `chandlers.js` (the Chandlers' Ward), `bellwater.js` (canals), `wickworks.js` (the Wickworks foundry), `nave.js` (the Glass Nave), `rootward.js` (Rootward's roots). |
 | `src/packs/` | The game's own content packs (`index.js` lists them), set up through the mod api before any mods: `lantern`, `districts`, `flame`, `umbral`, `photic`, `tells`, `waterglass`, `lamps`, `landmarks`, `surfaces`, `ice`, `arts`, `works`, `roots`. |
 | `src/data/` | Plain data: monsters, items, perks, ancestries, callings, rooms, shops, districts, memories, sounds, umbral rooms, photic numbers, tells, lore, lamps, the Warden's memory, landmarks (their ASCII maps), and `tuning.js` (the main balance numbers, gathered in one place). |

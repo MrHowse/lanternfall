@@ -197,7 +197,7 @@ export function installGuideUi(UI) {
     this.wantGuide = false;
     const r = title.apply(this, a);
     const chron = $('t-chron');
-    if (chron) { chron.textContent = 'Records and the Chronicle'; chron.title = 'Past descents and personal bests, the Wall of Names, the Line of the Flame and the Long Night (;)'; }
+    if (chron) { chron.textContent = 'Records and the Chronicle'; chron.title = 'Past descents and personal bests, the Wall of Names, the Line of the Flame, the Long Night and Monsters (;)'; }
     const nb = $('t-new');
     // (A first descent is guided anyway, so the button waits until there has been one.)
     const firstEver = (this.chronicle?.().totals?.runs || 0) === 0 && !this.guideOff();

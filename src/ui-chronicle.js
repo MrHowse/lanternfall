@@ -20,6 +20,8 @@ import { walkable, roadsWalked } from './walkroad.js';
 import { WALK_TEXT, WALK_GLYPH, WALK_COLOUR } from './data/walkroad.js';
 import { longNightPage, longNightTold, nextChapter, needWords, chapterMet, longNightProgress } from './longnight.js';
 import { LONG_NIGHT_TEXT as LN } from './data/longnight.js';
+import { addPages, bookKinds, pageSectionsFor, pageLocks, tellsOfDef } from './monsterpages.js';
+import { PAGE_TEXT as MP } from './data/monsterpages.js';
 
 // Later chunks add marks to the Shaft: SHAFT_MARKERS.push((game, depth, chron) => html).
 // game is the descent in progress (or the one just ended), or null on the title screen.
@@ -137,6 +139,18 @@ const CSS = `
 .lnchap h3 small{font:13px var(--ui,inherit);color:var(--dim);margin-left:6px}
 .lnchap p{margin:0;color:#d9cdb4;line-height:1.5}
 .longnight .lnnext{color:var(--dim);font-style:italic}
+.monbook .lnintro{color:var(--dim);font-size:14px;margin:0 0 10px}
+.monbook .lnnext{color:var(--dim);font-style:italic}
+.monbook .mpage{border-bottom:1px solid var(--line);padding:8px 0}
+.monbook .mpage:last-child{border-bottom:0}
+.monbook .mpage h3{margin:0 0 4px;font-size:17px}
+.monbook .mpage .g{font:800 17px var(--glyph);margin-right:6px}
+.monbook .mpage p{margin:3px 0;font-size:14px}
+.monbook .mpage .cnt{color:var(--dim);font-size:13px}
+.monbook .mpage .lock{color:var(--dim);font-style:italic}
+.monbook .unmet{padding:3px 0}
+.monbook .unmet h3{color:var(--dim);font-size:15px;margin:0}
+.monbook .unmet .g{color:var(--dim)}
 .candle .walked{color:#e8d8b0;font-size:13px;margin-top:2px}
 .candle .btn.walk{margin-top:6px;padding:2px 10px;font-size:13px;min-height:0;line-height:1.4}
 .flameline{border-left:3px solid #ffb347;padding:4px 10px;background:#2a221633;color:#ffe0b0}
@@ -273,12 +287,12 @@ export function installChronicleUi(UI) {
   P.showChronicle = function showChronicle(back, tab = this.chronTab || 'shaft') {
     const ui = this;
     back ||= () => this.closeModal();
-    const tabs = [['shaft', 'The Shaft'], ['names', 'The Wall of Names'], ['line', 'The Line of the Flame'], ['night', LN.name]];
+    const tabs = [['shaft', 'The Shaft'], ['names', 'The Wall of Names'], ['line', 'The Line of the Flame'], ['night', LN.name], ['monsters', MP.tabName]];
     let sort = this.chronSort || 'night';
     const draw = () => {
       this.chronTab = tab;
       const c = this.chronicle(), t = c.totals;
-      const body = tab === 'shaft' ? this.shaftHtml() : tab === 'names' ? this.namesHtml(sort) : tab === 'night' ? this.longNightHtml() : this.lineHtml();
+      const body = tab === 'shaft' ? this.shaftHtml() : tab === 'names' ? this.namesHtml(sort) : tab === 'night' ? this.longNightHtml() : tab === 'monsters' ? this.monsterBookHtml() : this.lineHtml();
       const sheet = $('sheet');
       const y = sheet.querySelector('.scrollbox')?.scrollTop || 0;
       sheet.innerHTML = `
@@ -298,7 +312,7 @@ export function installChronicleUi(UI) {
     };
     this.openModal('<h2>The Chronicle</h2>', (e) => {
       if (e.key === 'Escape' || e.key === ';') { e.preventDefault(); back(); return; }
-      const i = ['1', '2', '3', '4'].indexOf(e.key);
+      const i = ['1', '2', '3', '4', '5'].indexOf(e.key);
       const cur = tabs.findIndex(([id]) => id === tab);
       if (i >= 0) { tab = tabs[i][0]; draw(); return; }
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); tab = tabs[(cur + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length][0]; draw(); }
@@ -375,6 +389,14 @@ export function installChronicleUi(UI) {
   // (4) The Long Night: every page read so far, and what turns the next.
   P.longNightHtml = function longNightHtml() {
     return longNightTabHtml(this.chronicle());
+  };
+
+  // (5) Monsters: every kind met, with its page (src/monsterpages.js). A descent
+  // under way (not yet folded into the Chronicle) counts too.
+  P.monsterBookHtml = function monsterBookHtml() {
+    const g = this.game?.s && this.chronRecorded !== this.game ? this.game : null;
+    const pages = addPages(addPages({}, this.chronicle().monsters), g?.runPages?.());
+    return monsterBookTabHtml(this.reg?.monsters || [], pages);
   };
 
   P.lineHtml = function lineHtml() {
@@ -612,4 +634,21 @@ export function longNightTabHtml(c) {
   const foot = `<p class="lnnext">${esc(!next ? LN.done : ready ? LN.nextReady : LN.next(needWords(next.chapter)))}</p>`;
   return `<div class="longnight"><p class="lnintro">${esc(LN.tabIntro)}</p>
     <div class="scrollbox">${pages || `<p class="lnnext">${esc(LN.none)}</p>`}${told.length ? foot : ''}</div></div>`;
+}
+
+// The Monsters tab (pure HTML from the monster defs and the pages, for the tests too).
+export function monsterBookTabHtml(monsters, pages) {
+  const kinds = bookKinds(monsters);
+  const met = (d) => (pages[d.id]?.seen || 0) > 0;
+  const n = kinds.filter(met).length;
+  const rows = kinds.map((d) => {
+    if (!met(d)) return `<div class="mpage unmet"><h3><span class="g">?</span> ${esc(MP.unmet)}</h3></div>`;
+    const c = pages[d.id];
+    const secs = pageSectionsFor(d, c, tellsOfDef(d)).map((x) => `<p><b>${esc(x.title)}.</b> ${esc(x.text)}</p>`).join('');
+    const locks = pageLocks(c).map((t) => `<p class="lock">${esc(t)}</p>`).join('');
+    return `<div class="mpage"><h3><span class="g" style="color:${esc(d.colour)}">${esc(d.glyph)}</span> ${esc(d.name)}</h3>
+      <p class="cnt">${esc(MP.counts(c))}</p>${secs}${locks}</div>`;
+  }).join('');
+  return `<div class="monbook"><p class="lnintro">${esc(MP.tabIntro)} ${esc(MP.metCount(n, kinds.length))}</p>
+    <div class="scrollbox">${n ? rows : `<p class="lnnext">${esc(MP.none)}</p>${rows}`}</div></div>`;
 }

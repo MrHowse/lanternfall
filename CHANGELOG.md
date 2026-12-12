@@ -3,6 +3,19 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Long game II: knowledge you keep (December 2026)
+
+- **Monster pages.** Every kind of monster now has a page that fills in over
+  many nights. Trade blows with one and its tooltip gains its accuracy and
+  dodge, and how often it hits you. Kill three and it shows how that kind
+  fights: each wind-up, how to step out of it, how hard you must hit to break
+  it, and when it runs. Die to one and it says how, with a tip for next time.
+  The Chronicle (`;`) has a fifth tab, Monsters, with every kind you have met,
+  how often you have seen, fought, slain and died to it, and its pages; the
+  rest show as ???. Your Chronicle moves to version 4 and keeps everything; the
+  counting starts now. *For modders:* `chron.monsters` (MODDING.md, "Monster
+  pages"); a monster can carry `tip`, and a tell `dodge`, to say it better.
+
 ## Magic and the Chapel (December 2026)
 
 - **The Wickwright, and spells that burn oil.** A new calling, unlocked by

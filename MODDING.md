@@ -229,6 +229,7 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 | `drainOil`, `splits`, `regen`, `shadow`, `mimic`, `summon` | Special powers. |
 | `reflect` | Wand bolts and fireballs bounce off it and back at the zapper (see Uniques). |
 | `noLoot` | Never drops a random item when it dies. |
+| `tip` | One sentence of advice for its monster page, shown once it has killed you (see *Monster pages*). Without one, a tip is picked from its traits. |
 | `steal`, `leech`, `burst`, `blink`, `snuff`, `deathLight`, `ranged.drainOil` | Abilities; see Monster abilities below. |
 | `unique`, `act`, `onHitPlayer`, `onDeath`, `phases`, ... | See Uniques and Boss phases below. |
 | `steady` | No weapon art moves it: a shove or a hook leaves it where it stands (every boss is steady already). See *Weapon arts*. |
@@ -1984,6 +1985,7 @@ JSON in the backup and put it back under the main key.
   lore: {}, codex: {}, wardenMemory: [], hints: {}, flags: {},
   mods: {},  // yours: keep anything here, under your mod's name
   legends: { met: {}, slain: {}, relics: {} },  // uniques met and slain, relics found: { id: runs }
+  monsters: {},  // monster pages (version 4): { kind: { seen, fought, slain, slainBy, how } }
 }
 ```
 
@@ -2082,11 +2084,13 @@ Other things to know:
 ### Versions and migrations
 
 The Chronicle carries its own schema version in `v` (`CHRONICLE_VERSION` in
-`src/chronicle.js`, now 3). The storage key keeps its `.v1` for good; only `v`
+`src/chronicle.js`, now 4). The storage key keeps its `.v1` for good; only `v`
 inside changes. Every way a Chronicle comes in (storage, an imported file, the
 sim's `--chronicle file.json`) goes through `migrateChronicle(c, ctx)`, which runs
 the steps in `CHRONICLE_MIGRATIONS` one version at a time: `CHRONICLE_MIGRATIONS[1]`
-turns a version 1 Chronicle into version 2, and so on. Version 3 (Magic and the
+turns a version 1 Chronicle into version 2, and so on. Version 4 (monster pages)
+added `monsters`: step 3 starts it empty, keeping only the counts in a stray
+`monsters` key a hand-edited file may have. Version 3 (Magic and the
 Chapel) added the totals `votives`, `spells`, `prayers` and `devotion`: step 2
 sets each to 0 when missing (a finite count already there is kept). Version 2 added `legends`,
 which older games kept in the settings (`meta.legends`): step 1 carries them over
@@ -2147,6 +2151,48 @@ that has shipped (an unknown id in `told` is kept and skipped, so a page from a
 newer game is not lost). Titles and text may be reworded freely. There is no
 `api` call for chapters yet; a mod that wants its own story can keep it in
 `chron.mods` with a `registerNightEnd` hook of its own.
+
+### Monster pages
+
+Every kind of monster has a page that fills in over many nights (roadmap group
+9). The counts are in `chron.monsters` (Chronicle version 4), one
+`{ seen, fought, slain, slainBy, how }` per kind: descents you saw one in,
+descents you traded blows with one in, how many you have killed, how many times
+one killed you, and how the last of those went (`'melee'`, `'ranged'`,
+`'poison'`, `'burning'`, `'tell:smash'` and so on). The `codex` key stays free
+for Echoes. The engine is `src/monsterpages.js`; every word and the thresholds
+are in `src/data/monsterpages.js`.
+
+During a descent the game counts in `s.stats` (`met`, `fought`, `kills`,
+`killer`, and `hurtBy` so that poison or flames a monster left in you still name
+it). `game.runPages()` turns that into pages, `game.summary()` hands them over as
+`summary.monsters`, and `advanceChronicle` adds them in and leaves them out of
+the run's record. `game.pageCounts(kind)` is the Chronicle's page plus this
+descent so far, so a page opens the moment you earn it.
+
+Each stage adds a tooltip section through `addSection` (order 30 to 32), and only
+says what the tooltip does not already show:
+
+| Stage | When | It shows |
+| --- | --- | --- |
+| `page-fought` | fought it once (`PAGE_FOUGHT`) | its accuracy and dodge, and how often it hits you as you are now |
+| `page-ways` | slain 3 (`PAGE_SLAIN`) | its wind-ups (from its `tells`), how to step out of each, the stagger rule, and when it flees; or that it gives no warning |
+| `page-killer` | it killed you (`PAGE_KILLER`) | how many times, how the last went, and one tip |
+
+The tip is chosen by how it killed you (`TIP_BY_HOW`), then by the monster's own
+`tip`, then by the first of its traits in `TIP_BY_TRAIT`, then `TIP_DEFAULT`. So
+a mod's monster can carry its own:
+
+```js
+api.addMonster({ id: 'lampmoth', name: 'lamp moth', /* ... */ tip: 'It follows the brightest light: set your lantern down and walk away.' });
+```
+
+A tell can carry `dodge: '...'` (one sentence) to replace the words its shape
+would get (`TELL_DODGE`). The Chronicle's fifth tab, *Monsters*, lists every kind
+but townsfolk, the shallowest first, with its counts and open pages; kinds you
+have not met show as ???. It has no hit chance, since there is no descent to
+measure against. Nothing in it changes a descent, and the bot ignores it. Hint:
+`monster-page`.
 
 ### Where lasting data lives, and what an export carries
 
