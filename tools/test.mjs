@@ -1835,8 +1835,8 @@ test('save/load with several kept levels round-trips and continues identically',
   old.v = 1;
   assert.throws(() => new Game(reg, old));
   // ...and so are saves from before wave 1 (version 3), wave 2 (version 4), wave 3 (version 5), surfaces (version 6), the lantern arts (version 7), the Inkdark (version 8) and the two ring slots (version 9).
-  assert.equal(SAVE_VERSION, 12);
-  for (const v of [3, 4, 5, 6, 7, 8, 9, 10, 11]) { old.v = v; assert.throws(() => new Game(reg, old)); } // 10: before Magic and the Chapel; 11: before Long game II
+  assert.equal(SAVE_VERSION, 13);
+  for (const v of [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) { old.v = v; assert.throws(() => new Game(reg, old)); } // 10: before Magic and the Chapel; 11: before Long game II; 12: before district secrets
 });
 
 test('save size: all fifteen depths visited and fully mapped stays small', () => {

@@ -20,6 +20,7 @@ import { lanternMethods, NOISE, AMBUSH_MULT, compass } from './lantern.js';
 import { flameMethods } from './flame.js';
 import { monsterPageMethods } from './monsterpages.js';
 import { echoesMethods } from './echoes.js';
+import { secretsMethods } from './secrets.js';
 import { candleMethods } from './candles.js';
 import { carriedMethods } from './carried.js';
 import './longnight.js'; // the Long Night: turns its pages at night's end (no game methods)
@@ -59,7 +60,10 @@ export const MAX_DEPTH = 15;
 // 12: Long game II (group 9): lv.echoPlaced and lv.lastNight (echoes of the
 //     last night, src/echoes.js); s.stats.met, fought, hurtBy and killer
 //     (monster pages, src/monsterpages.js: an older save simply lacks them).
-export const SAVE_VERSION = 12;
+// 13: Long game II, item 3: district secrets (src/secrets.js): lv.secretPlaced,
+//     a 'secret_vault' entry in lv.specials, and s.secrets (per run: which
+//     district's vault went where).
+export const SAVE_VERSION = 13;
 export const INV_MAX = 18;
 // How far a wand reaches unless its definition says otherwise, and the most
 // charges a wand can hold after recharging.
@@ -1999,7 +2003,9 @@ export class Game {
       if (!inside && !this.vis[idx(lv, cx, cy)]) continue;
       r.found = true;
       const def = this.reg.room[r.id];
-      if (def?.found) { this.msg(def.found, 'story'); this.interrupt = 'room'; }
+      // `found` is a line, or a function of the room (and the game) giving one.
+      const text = typeof def?.found === 'function' ? def.found(r, this) : def?.found;
+      if (text) { this.msg(text, 'story'); this.interrupt = 'room'; }
     }
   }
 
@@ -2302,6 +2308,8 @@ Object.assign(Game.prototype, flameMethods);
 Object.assign(Game.prototype, monsterPageMethods);
 // Echoes of the last night and the Codex (src/echoes.js).
 Object.assign(Game.prototype, echoesMethods);
+// District secrets: a guarded vault for a district whose Lore you know (src/secrets.js).
+Object.assign(Game.prototype, secretsMethods);
 // Sister Ama's candle wall: epitaphs and the rite of the chosen flame (src/candles.js).
 Object.assign(Game.prototype, candleMethods);
 // Carried lanterns: the lifetime tally, titles and the standing grudge contract (src/carried.js).

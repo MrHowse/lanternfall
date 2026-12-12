@@ -122,7 +122,7 @@ test('the Night walker keeps the ring of shadows, on one hand', () => {
 });
 
 test('save and load: two rings and a charm come back, and play goes on the same', () => {
-  assert.equal(SAVE_VERSION, 12); // 12: Long game II
+  assert.equal(SAVE_VERSION, 13); // 12: Long game II; 13: district secrets
   const mk = () => {
     const g = run('rings-save');
     g.toggleEquip(give(g, 'ring_might').id); g.toggleEquip(give(g, 'ring_ward').id); g.toggleEquip(give(g, 'locket_cinder').id);
