@@ -206,13 +206,16 @@ export const echoesMethods = {
   },
 
   // ---------- the chapter's reward ----------
-  // On arrival (first or not): a district whose whole chapter the Chronicle
-  // holds has its stairs down on your map. Not in today's descent or a walked road.
+  // On arrival (first or not) at the first depth of a district whose whole
+  // chapter the Chronicle holds, that depth's stairs down are on your map.
+  // Only the district's first depth: every depth cost a veteran about 2 points.
+  // Not in today's descent or a walked road.
   chapterStairs() {
     const s = this.s, lv = this.level;
     if (!lv || !s.depth || s.daily || s.walk || !lv.stairs) return false;
-    const d = this.districtFor?.(s.depth)?.id;
-    if (!d || !chapterDone(d, codexFound(s.chron?.codex))) return false;
+    const dist = this.districtFor?.(s.depth);
+    const d = dist?.id;
+    if (!d || s.depth !== dist.depths?.[0] || !chapterDone(d, codexFound(s.chron?.codex))) return false;
     const i = idx(lv, lv.stairs.x, lv.stairs.y);
     if (lv.seen[i]) return false;
     lv.seen[i] = 1;

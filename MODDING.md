@@ -2045,7 +2045,7 @@ Codex at the **Drowned Archive** (town plot 7, a shop with `codex: true` and `yi
 the Chronicle's sixth tab.
 
 A district whose whole chapter the Chronicle holds has its stairs down marked
-on your map whenever you arrive on one of its depths (`game.chapterStairs()`),
+on your map when you arrive on its first depth (`game.chapterStairs()`),
 except in today's descent and a walked road, which everyone plays alike. That is
 the only thing the Codex changes in a descent.
 

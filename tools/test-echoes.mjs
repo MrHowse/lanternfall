@@ -199,13 +199,16 @@ test('the night files pages in chron.codex and says so on the Night card', () =>
   assert.equal(nextPage(d, codexFound(r.chron.codex)), null);
 });
 
-test('a finished chapter marks its district’s stairs on arrival; not before, not in today’s descent', () => {
+test('a finished chapter marks the stairs on its district’s first depth; not before, not in today’s descent', () => {
   const all = Object.fromEntries(chapterPages('chandlers').map((p) => [p.id, 1]));
   const g = new Game(reg).newRun('ech-stairs', undefined, { chronicle: chronWith({ codex: all }) });
   g.enterLevel(3);
   const lv = g.level;
   assert.equal(lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)], 1);
   assert.ok(g.s.log.some((l) => l.text === ECHO_TEXT.stairsKnown('The Chandlers’ Ward')));
+  const n = g.s.log.filter((l) => /from the Codex/.test(l.text)).length;
+  g.enterLevel(4); // the Ward's second depth: only the first is marked
+  assert.equal(g.s.log.filter((l) => /from the Codex/.test(l.text)).length, n, 'only the district’s first depth');
   g.enterLevel(1); // the Cellarways: no chapter
   assert.ok(!g.s.log.slice(-4).some((l) => /from the Codex/.test(l.text)));
   const two = Object.fromEntries(chapterPages('chandlers').slice(0, 2).map((p) => [p.id, 1]));

@@ -15,9 +15,9 @@
 // The Codex is the city's history by district: CODEX, three pages a district,
 // kept in the Chronicle (chron.codex = { pageId: night }). Read it at the
 // Drowned Archive in Emberwell (town plot 7) or in the Chronicle's Codex tab.
-// A district's whole chapter marks its stairs down on your map whenever you
-// arrive on one of its depths (not in today's descent or a walked road, which
-// everyone plays alike).
+// A district's whole chapter marks the stairs down on its first depth when you
+// arrive there (not in today's descent or a walked road, which everyone plays
+// alike).
 //
 // A page's `id` is what the Chronicle keeps: never change one that has shipped.
 
@@ -84,7 +84,7 @@ export const ECHO_TEXT = {
   },
   traps: (n) => (n === 1 ? 'You see where the trap is now.' : `You see where ${n} traps are now.`),
   pageFound: (title) => `A page of the Codex: “${title}”. The Drowned Archive in Emberwell will keep it.`,
-  chapterDone: (name) => `That is the whole of ${name}’s chapter. From now on its stairs down are on your map when you arrive.`,
+  chapterDone: (name) => `That is the whole of ${name}’s chapter. From now on its first stairs down are on your map when you arrive.`,
   stairsKnown: (name) => `You know ${name} from the Codex: the stairs down are on your map.`,
   tooltip: 'An echo of the last night. Step into it to watch what it remembers.',
   // The Night card.
@@ -138,9 +138,9 @@ export const CODEX = [
 export const CODEX_TEXT = {
   name: 'The Codex',
   tabName: 'Codex',
-  intro: 'The city’s history, one district at a time, dropped by the echoes of the last night. A whole chapter marks that district’s stairs down on your map when you arrive.',
+  intro: 'The city’s history, one district at a time, dropped by the echoes of the last night. A whole chapter marks the stairs down on that district’s first depth when you arrive.',
   unread: '???',
-  done: 'Chapter complete: its stairs down are on your map when you arrive.',
+  done: 'Chapter complete: its first stairs down are on your map when you arrive.',
   left: (n) => `${n} ${n === 1 ? 'page' : 'pages'} still to find.`,
   count: (n, of) => `${n} of ${of} pages found.`,
   none: 'No pages yet. Echoes show only in a light of Open or brighter.',

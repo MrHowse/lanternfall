@@ -42,8 +42,9 @@ What changed, newest first, written for players. Each entry ends with a short
   waiting, or a page of the city's history. The pages go to the Drowned
   Archive, Emberwell's new building, and to the Chronicle's new Codex tab:
   three for each district, eighteen in all. Find a district's whole chapter and
-  its stairs down are on your map whenever you arrive there (not in today's
-  descent). Saves from before this update cannot be continued (save version
+  the stairs down on its first depth are on your map when you arrive there (not
+  in today's descent; at first every depth was marked, which gave a veteran
+  about 2 points of wins). Saves from before this update cannot be continued (save version
   12); your Chronicle carries over. *For modders:* `ECHO_SCENES` and `CODEX` in
   `src/data/echoes.js`, the `'lastNight'` event (MODDING.md, "Echoes and the
   Codex"). The Archive stands on the town's last free plot, so it has the new
