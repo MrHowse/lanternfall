@@ -322,7 +322,7 @@ test('sounds, hints, help, What\'s new, Lore, MODDING and CHANGELOG', () => {
   assert.match(hc.text, /absolution/); assert.match(hc.text, /Sister Ama/);
   assert.ok(HELP_TABS.some((t) => /Cursed/.test(tabText(t, {})) && /absolution/.test(tabText(t, {}))), 'help');
   assert.match(WHATS_NEW[0].text, /untried/);
-  assert.match(WHATS_NEW_ID, /^(variety|longgame|chapel)-/); // later sweep pieces bump it
+  assert.match(WHATS_NEW_ID, /^(variety|longgame|chapel|knowledge)-/); // later sweep pieces bump it
   assert.ok(g.loreEntry('cursed') && g.loreEntry('unbound'));
   assert.ok(reg.item.s_absolve.freq > 0, 'found below');
   assert.ok(reg.shop.alchemist.sells(reg.item.s_absolve), 'and on the Apothecary shelves');

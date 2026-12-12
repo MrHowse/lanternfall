@@ -326,7 +326,7 @@ test('teaching: sounds, hints, Help, What’s new, lore, tuning, tiles', () => {
   const help = tabText(HELP_TABS.find((t) => t.id === 'faith'), {});
   assert.match(help, /Reliquaries/);
   assert.match(WHATS_NEW.find((l) => l.id === 'magic').text, /reliquar/);
-  assert.equal(WHATS_NEW_ID, 'chapel-4');
+  assert.match(WHATS_NEW_ID, /^(chapel-4|knowledge-\d+)$/); // group 9 bumps it on
   assert.ok(new Game(reg).loreLiveList().some((e) => e.id === 'reliquaries'));
   assert.ok(TUNING.RELIQUARY);
   for (const t of [T.RELIQUARY, T.RELIQUARY_OPEN]) { assert.equal(TILE[t].walk, false); assert.match(TILE[t].desc, /holy/); }

@@ -486,7 +486,7 @@ test('teaching: sounds for every effect, hints, Help, What’s new, lore, tuning
   const help = tabText(HELP_TABS.find((t) => t.id === 'faith'), {});
   assert.match(help, /Votary/); assert.match(help, /devotion/i); assert.match(help, /holy ground/);
   assert.match(WHATS_NEW.find((l) => l.id === 'magic').text, /Votary/);
-  assert.match(WHATS_NEW_ID, /^chapel-[2-9]$/); // item 3 bumped it to chapel-3
+  assert.match(WHATS_NEW_ID, /^(chapel-[2-9]|knowledge-\d+)$/); // item 3 bumped it to chapel-3
   for (const id of ['votaries', 'wayside']) assert.ok(new Game(reg).loreLiveList().some((e) => e.id === id), `lore ${id}`);
   assert.ok(TUNING.PRAYERS && TUNING.FAITH && TUNING.VOTIVE);
   assert.ok(SOURCE_NAMES.votive);

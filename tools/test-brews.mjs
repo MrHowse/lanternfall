@@ -414,7 +414,7 @@ test('teaching: the brews hint, Help, What\'s new, Lore, MODDING, CHANGELOG and 
   const fight = tabText(HELP_TABS.find((t) => t.id === 'fighting'), {});
   assert.match(fight, /pitch and gall are for throwing/);
   assert.match(WHATS_NEW.find((b) => b.id === 'dial').text, /new potions, scrolls and wands/);
-  assert.match(WHATS_NEW_ID, /^(variety|longgame|chapel)-/);
+  assert.match(WHATS_NEW_ID, /^(variety|longgame|chapel|knowledge)-/);
   for (const id of ['forgot', 'swapped']) assert.ok(g.loreLiveList().some((e) => e.id === id), `Lore ${id} is live`);
   const s = still(run('lore-swap'));
   const m = at(s, 'goblin', 3, 0);
