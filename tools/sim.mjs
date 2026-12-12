@@ -159,6 +159,8 @@ export const VOTIVE_STEPS = 12, VOTIVE_BOT_OIL = 150;
 export const RELIQ_STEPS = 24;
 // Magic and the Chapel, item 5: how much further than a barrel's blast the bot keeps its fire spells (Bot.barrelNear).
 export const SPELL_BARREL_GAP = 1;
+// A kiln walk that has not got closer in this many tries is given up for the level (Bot.drawKiln).
+const KILN_STALL = 30;
 // Item 5: from this depth a votary bot keeps Vigil's cost back (Bot.prayKeep); it says a Hallowed Ring before resting with this much devotion.
 export const VIGIL_KEEP_DEPTH = 14, RING_BOT_DEVOTION = 6;
 // Item 5: turns the bot waits after something in sight stopped its walk to a lamp (Bot.relight; sim-297).
@@ -1791,12 +1793,18 @@ export class Bot {
     const next = kilns.find(([x, y]) => cheb(p.x, p.y, x, y) === 1);
     if (next) {
       const ok = g.move(next[0] - p.x, next[1] - p.y);
-      if (ok) this.notes.kilnsDrawn = (this.notes.kilnsDrawn || 0) + 1;
+      if (ok) { this.notes.kilnsDrawn = (this.notes.kilnsDrawn || 0) + 1; this.kilnWalk = null; }
       else this.kilnSkip = g.s.depth;
       return ok;
     }
     const path = this.pathIgnoringMonsters((x, y) => kilns.some(([kx, ky]) => cheb(x, y, kx, ky) === 1));
     if (!path || !path.length || path.length > 60) return false;
+    // Give the kiln up on this level if the walk stops getting closer: a path
+    // that never shortens over KILN_STALL tries is a loop with something else
+    // (rv-188: kiln and explore took turns for 1000 turns).
+    const K = (this.kilnWalk ||= {});
+    if (K.depth !== g.s.depth || path.length < K.best) { K.depth = g.s.depth; K.best = path.length; K.n = 0; }
+    else if (++K.n >= KILN_STALL) { this.kilnSkip = g.s.depth; this.notes.kilnStall = (this.notes.kilnStall || 0) + 1; return false; }
     this.log('to kiln');
     return g.stepAlong(path) || ((this.kilnSkip = g.s.depth), false);
   }
