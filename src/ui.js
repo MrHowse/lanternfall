@@ -1106,6 +1106,7 @@ export class UI {
           <ul class="effects">${EQUIP_SLOTS.map((slot) => { const it = g.equipped(slot); return `<li><b>${esc(SLOT_NAMES[slot] || slot)}:</b> ${it ? esc(g.itemName(it)) : '<span class="k">nothing</span>'}</li>`; }).join('')}</ul>
           <h3 class="sect">Perks</h3>
           ${perks ? `<ul class="effects">${perks}</ul>` : '<p class="k">None yet. You choose one each level.</p>'}
+          ${this.faithSheet?.() || ''}
         </div>
       </div>
       <div class="btns"><button class="btn main" id="ch-close"><kbd>Esc</kbd> Close</button></div>`,

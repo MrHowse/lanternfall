@@ -16,6 +16,7 @@ import { HINTS } from '../src/data/hints.js';
 import { HELP_TABS, tabText } from '../src/ui-help.js';
 import { WHATS_NEW, WHATS_NEW_ID } from '../src/ui-whatsnew.js';
 import { TUNING } from '../src/data/tuning.js';
+import { faithSheet } from '../src/ui-rites.js';
 import { makeRegistry, botBuild, playRun, Bot } from './sim.mjs';
 
 const reg = makeRegistry();
@@ -249,6 +250,25 @@ test('the finger: with 6 devotion (votary 4), +3 light on a thing of the dark, a
   const v = arena('finger-v', 6, 'votary', 4);
   wear(v, 'r_finger');
   assert.ok(v.holyHeld('r_finger'));
+});
+
+test('the character sheet: a Faith section with devotion, the blessing, workings known and each worn holy relic', () => {
+  const plain = arena('sheet-0', 6, 'wanderer', 0);
+  assert.equal(faithSheet(plain), ''); // nothing to say
+  const g = arena('sheet', 6, 'wanderer', 7);
+  wear(g, 'r_finger');
+  (g.s.faith ||= {}).blessing = { id: 'steady' };
+  const h = faithSheet(g);
+  assert.match(h, /Devotion:<\/b> 7 of 20/);
+  assert.match(h, /Blessed:<\/b> Blessing of the Steady Wick/);
+  assert.match(h, /<b>The Finger of the Tallow Saint:<\/b> awake \(needs 6 devotion held\)/);
+  const r = arena('sheet-r', 6, 'wanderer', 7);
+  wear(r, 'r_rosary');
+  assert.match(faithSheet(r), /Rosary:<\/b> cold until you hold 10 devotion/);
+  const v = arena('sheet-v', 6, 'votary', 3);
+  assert.match(faithSheet(v), /Prayers known:<\/b> Turn the Dark, Small Mercy/);
+  v.noChapel = true;
+  assert.equal(faithSheet(v), '');
 });
 
 test('save and load: a reliquary (sealed and opened), a warm relic and the counts come back', () => {

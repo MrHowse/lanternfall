@@ -48,6 +48,25 @@ const CSS = `
 #sheet .rites .k{color:var(--dim);font-size:14px}
 .rite-block{font-size:13px;color:#f0dcb8}`;
 
+// The character sheet's (c) "Faith" section: devotion, the blessing you carry,
+// the workings you know and each worn holy relic with what it needs. Pure (a
+// game in, HTML out; '' when there is nothing to say). Tested in tools/test-holy.mjs.
+export function faithSheet(g) {
+  if (!g || g.noChapel) return '';
+  const school = g.magicSchool?.(), dev = g.devotion?.() || 0, bless = g.blessingDef?.();
+  const known = g.knownWorkings?.() || [];
+  const relics = (g.wornItems?.() || []).map((it) => g.idef(it)).filter((d) => d?.holy);
+  const rows = [];
+  if (school === 'candle' || dev > 0 || relics.length) rows.push(`<li><b>Devotion:</b> ${dev} of ${FAITH.max}${school === 'candle' ? ', spent on prayers' : ''}</li>`);
+  if (bless) rows.push(`<li><b>Blessed:</b> ${esc(bless.name)}, until you next come home. ${esc(bless.desc || '')}</li>`);
+  if (known.length) rows.push(`<li><b>${school === 'candle' ? 'Prayers' : 'Spells'} known:</b> ${known.map((d) => esc(d.name)).join(', ')}</li>`);
+  for (const d of relics) {
+    const need = g.faithNeed(d, d.faith ? 'faith' : 'faithAt');
+    rows.push(`<li><b>${esc(d.name.charAt(0).toUpperCase() + d.name.slice(1))}:</b> ${d.faith ? `a use costs ${need} devotion` : dev >= need ? `awake (needs ${need} devotion held)` : `cold until you hold ${need} devotion`}</li>`);
+  }
+  return rows.length ? `<h3 class="sect">Faith</h3><ul class="effects">${rows.join('')}</ul>` : '';
+}
+
 export function installRitesUi(UI) {
   const P = UI.prototype;
   if (P.showRites) return;
@@ -56,6 +75,9 @@ export function installRitesUi(UI) {
     st.id = 'rites-css'; st.textContent = CSS;
     document.head.appendChild(st);
   }
+
+  // c: the character sheet's Faith section (src/ui.js showCharacter).
+  P.faithSheet = function () { return faithSheet(this.game); };
 
   // s: the Rites sheet.
   P.showRites = function showRites() {
