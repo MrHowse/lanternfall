@@ -71,6 +71,11 @@ What changed, newest first, written for players. Each entry ends with a short
   from oil barrels (`Bot.barrelNear`), saves devotion for Vigil from depth 14
   (`Bot.prayKeep`), and its stuck guard also catches three-tile loops and
   stairs travel (`Bot.flipWatch`).
+- **Faith on the character sheet.** The character sheet (`c`) has a Faith
+  section: the devotion you hold, the blessing you carry, the spells or prayers
+  you know, and each worn holy relic with what it needs (awake, or cold until
+  you hold enough devotion). *For modders:* `faithSheet(game)` in
+  `src/ui-rites.js`.
 
 ## Long game I: every night leaves a mark (December 2026)
 
