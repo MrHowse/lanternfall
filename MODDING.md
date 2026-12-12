@@ -52,6 +52,7 @@ You can change the game in two ways:
 - [Trade-offs and curses](#trade-offs-and-curses)
 - [Umbral architecture](#umbral-architecture)
 - [The knock](#the-knock)
+- [Echoes and the Codex](#echoes-and-the-codex)
 - [The Chronicle](#the-chronicle)
 - [Flame memories](#flame-memories)
 - [Sounds](#sounds)
@@ -1962,6 +1963,50 @@ your hand: with it set down or lost, or in Emberwell, it does nothing and costs
 no turn. The numbers live at the top of
 `src/data/umbral.js`.
 
+## Echoes and the Codex
+
+Echoes of the last night (roadmap group 9) are pale shimmers left on some levels
+from depth 1 to 14. Only your own lantern shows one, and only when its light
+reaches `ECHO.sight` (4) tiles: Open or Blaze, or Wick with a lens that adds
+enough. Step into it and a short scene plays: a figure walks a few tiles and
+the scene ends in a **cache** (one or two items from `ECHO.cache` where it
+stopped), a **warning** (the traps within `ECHO.warnRadius` of the end are
+shown; with none, it looks towards the strongest monster on the level) or a
+**page** of the Codex. When your Line of the Flame has fallen delvers, the scene
+names one of them; in today's descent and a walked road it is "a delver". The
+engine is `src/echoes.js` (not `src/echo.js`, which is the knock), the numbers
+and words `src/data/echoes.js`, the wiring `src/packs/echoes.js` and the screens
+`src/ui-codex.js`.
+
+Placing happens once, on a first arrival (`levelStart`), on the echoes' own seed
+stream (`seed:echo:depth`), so the level and the game's random numbers are the
+same with or without it. The level keeps
+`lv.lastNight = { x, y, path, scene, end, who, district, shown, played, seed }`
+(save version 12). `game.lastNightShown()` says whether it is in your light now,
+`game.playLastNight()` plays it, and the engine emits `'lastNight'` (the echo
+and how it ended) for a mod to listen to.
+
+The Codex is the city's history by district, `CODEX` in the data file: three
+pages each for the six districts, `{ id, district, title, text }`. A page ending
+gives the next page of that district you have not found, as a Chronicle event
+`{ t: 'codex', id }`; at the night's end the reducer files it in
+`chron.codex = { pageId: night }` and the Night card says so. `codex` has been a
+reserved Chronicle key since version 1, so this needed no version step. A page's
+`id` is what the Chronicle keeps: never change one that has shipped. Read the
+Codex at the **Drowned Archive** (town plot 7, a shop with `codex: true`) or in
+the Chronicle's sixth tab.
+
+A district whose whole chapter the Chronicle holds has its stairs down marked
+on your map whenever you arrive on one of its depths (`game.chapterStairs()`),
+except in today's descent and a walked road, which everyone plays alike. That is
+the only thing the Codex changes in a descent.
+
+To add scenes to a district, push strings onto `ECHO_SCENES[districtId]`
+(`{Who}` and `{who}` are filled in). A mod that adds a district can give it
+scenes and pages the same way: pages need a unique `id` and the district's `id`.
+The bot ignores echoes: it never goes looking for one, and plays one only if it
+happens to walk onto it with its light up. Hints: `echo`, `codex`. Lore: `echo`.
+
 ## The Chronicle
 
 The Chronicle is everything Lanternfall remembers between descents. It is one
@@ -1982,7 +2027,7 @@ JSON in the backup and put it back under the main key.
   records: [ /* run summaries, newest first, at most 100 */ ],
   line: [ /* the Line of the Flame: death records, newest first, at most 12 */ ],
   gutters: [ /* gutterlights still burning, at most 6 */ ],
-  lore: {}, codex: {}, wardenMemory: [], hints: {}, flags: {},
+  lore: {}, codex: {}, wardenMemory: [], hints: {}, flags: {},  // codex: { pageId: night } (see Echoes and the Codex)
   mods: {},  // yours: keep anything here, under your mod's name
   legends: { met: {}, slain: {}, relics: {} },  // uniques met and slain, relics found: { id: runs }
   monsters: {},  // monster pages (version 4): { kind: { seen, fought, slain, slainBy, how } }

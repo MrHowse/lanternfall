@@ -115,10 +115,11 @@ export const HELP_TABS = [
         <li>${k('q')} knocks on the tin. You hear the shape of the walls round you, and umbral ground rings hollow. Everything near hears it too.</li>
         <li>Flasks of oil fill it from the pack. Wenna in ${TOWN_NAME} sells them.</li>
         <li>${k('p')} spills ${SPILL.oil} oil (a turn): a slick on your tile${SPILL.tiles > 1 ? ' and beside you, toward the nearest monster in sight' : ''}. Any flame lights it: a thrown tinderstick or flask, a fireball.</li>
-        <li>Monsters care about light. Some are drawn to it, some wait at its edge, some drink it, and some cannot see it at all.</li>
+        <li>Monsters care about light: some are drawn to it, some wait at its edge, some drink it, some cannot see it.</li>
         <li>${k('e')} flashes (${FLASH.oil} oil): all in your light is dazzled; shy and shadow things burn. ${k('a')} lances (${LANCE.oil} oil): a lit line that marks what it touches.</li>
         <li>A <b>lens</b> from the Apothecary changes your light, Flash or Lance. Some <b>charms</b> act alone: one relights a dry lantern.</li>
-        <li>${k('w')} turns Lightview on or off, which costs no time: every tile in sight shaded 0 dark, 1 lasting light, 2 lit, a dashed square for how far off you are noticed, and the rules in words. Hover a tile for why.</li>
+        <li>${k('w')} turns Lightview on or off: every tile in sight shaded 0 dark, 1 lasting light, 2 lit, and a dashed square for how far off you are noticed. Hover a tile for why.</li>
+        <li>At Open or brighter your light shows <b>echoes</b> of the last night: step into one to watch.</li>
       </ul>`,
   },
   {
@@ -177,9 +178,9 @@ export const HELP_TABS = [
     html: () => `
       <p>Every descent is a night, and the city keeps count. ${k(';')} opens the Chronicle.</p>
       <ul class="help-list">
-        <li><b>The Chronicle</b> keeps your descents, records, the fallen, and a page on each monster you fight, kill or die to.</li>
+        <li><b>The Chronicle</b> keeps your descents, records, the fallen, a page on each monster you fight, kill or die to, and the <b>Codex</b>.</li>
         <li><b>The Long Night:</b> nights, lamps, landmarks and lore turn its pages on the Night card. Reread them in the Chronicle.</li>
-        <li><b>The Relit City register:</b> the Shaft shows every city lamp ever relit, how often and by whom (hover over one). Each descent’s lamps still start dark.</li>
+        <li><b>The Relit City register:</b> the Shaft shows every city lamp ever relit, how often and by whom (hover over one). Each descent’s lamps start dark.</li>
         <li><b>The flame remembers.</b> Your lantern is lit from the last delver who died, and carries up to three memories of how it went. They are warnings, not gifts.</li>
         <li><b>Gutterlights.</b> Where someone died, their lantern burns on for a few nights. Step on one to take its oil or their heirloom, or to tend it.</li>
         <li><b>Carried lanterns.</b> A unique that takes lanterns earns a title (see its tooltip). While one carries yours, the Wick Ledger pays to bring it home.</li>

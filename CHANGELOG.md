@@ -5,6 +5,18 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Long game II: knowledge you keep (December 2026)
 
+- **Echoes of the last night, and the Codex.** With your lantern at Open or
+  brighter you may see a pale shimmer: an echo of the last night. Step into it
+  and a figure (one of your own fallen, if your line has any) plays out a short
+  scene that ends in what they hid, a warning about traps or something
+  waiting, or a page of the city's history. The pages go to the Drowned
+  Archive, Emberwell's new building, and to the Chronicle's new Codex tab:
+  three for each district, eighteen in all. Find a district's whole chapter and
+  its stairs down are on your map whenever you arrive there (not in today's
+  descent). Saves from before this update cannot be continued (save version
+  12); your Chronicle carries over. *For modders:* `ECHO_SCENES` and `CODEX` in
+  `src/data/echoes.js`, the `'lastNight'` event (MODDING.md, "Echoes and the
+  Codex").
 - **Monster pages.** Every kind of monster now has a page that fills in over
   many nights. Trade blows with one and its tooltip gains its accuracy and
   dodge, and how often it hits you. Kill three and it shows how that kind

@@ -19,6 +19,7 @@ import { bountyMethods } from './bounties.js';
 import { lanternMethods, NOISE, AMBUSH_MULT, compass } from './lantern.js';
 import { flameMethods } from './flame.js';
 import { monsterPageMethods } from './monsterpages.js';
+import { echoesMethods } from './echoes.js';
 import { candleMethods } from './candles.js';
 import { carriedMethods } from './carried.js';
 import './longnight.js'; // the Long Night: turns its pages at night's end (no game methods)
@@ -55,7 +56,10 @@ export const MAX_DEPTH = 15;
 //     p.devotion, s.faith, lv.faithPlaced, lv.votives, lv.hallow, tiles 48-49
 //     (wayside candles), statuses hallowed, stillflame and vigil (src/faith.js);
 //     lv.reliquary and tiles 50-51 (reliquaries), it.warm on a holy relic.
-export const SAVE_VERSION = 11;
+// 12: Long game II (group 9): lv.echoPlaced and lv.lastNight (echoes of the
+//     last night, src/echoes.js); s.stats.met, fought, hurtBy and killer
+//     (monster pages, src/monsterpages.js: an older save simply lacks them).
+export const SAVE_VERSION = 12;
 export const INV_MAX = 18;
 // How far a wand reaches unless its definition says otherwise, and the most
 // charges a wand can hold after recharging.
@@ -759,6 +763,7 @@ export class Game {
       m.seenAt = idx(lv, m.x, m.y);
     }
     this.seenMonsters = now;
+    this.lastNightCheck?.(); // an echo of the last night: first sight, and stepping in (src/echoes.js)
   }
 
   // perf: the distance map monsters chase you by. Waiting, resting and fighting
@@ -2295,6 +2300,8 @@ Object.assign(Game.prototype, districtMethods);
 Object.assign(Game.prototype, flameMethods);
 // Monster pages: seen, fought, slain and killed-by counts, and the tooltip sections they open (src/monsterpages.js).
 Object.assign(Game.prototype, monsterPageMethods);
+// Echoes of the last night and the Codex (src/echoes.js).
+Object.assign(Game.prototype, echoesMethods);
 // Sister Ama's candle wall: epitaphs and the rite of the chosen flame (src/candles.js).
 Object.assign(Game.prototype, candleMethods);
 // Carried lanterns: the lifetime tally, titles and the standing grudge contract (src/carried.js).

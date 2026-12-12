@@ -235,6 +235,11 @@ export const HINTS = [
   // ---- what lives down here ----
   { id: 'unique', when: (g, e) => tick(e) && seesMon(g, (m, d) => d.unique),
     text: 'That one has a name. Uniques hit harder and carry relics. Nobody says you must fight it now.' },
+  // Echoes of the last night and the Codex (src/echoes.js).
+  { id: 'echo', when: (g, e) => tick(e) && typeof g.lastNightShown === 'function' && g.lastNightShown(),
+    text: 'That shimmer is an echo of the last night. Step into it while your light is up and watch what it remembers.' },
+  { id: 'codex', when: (g, e) => tick(e) && (S(g).chronOut || []).some((x) => x?.t === 'codex'),
+    text: 'The Drowned Archive in Emberwell keeps that page. Read it there, or in the Chronicle under Codex.', key: ';' },
   // Monster pages (src/monsterpages.js): the first page opens on the first fight.
   { id: 'monster-page', when: (g, e) => tick(e) && typeof g.pageCounts === 'function' && seesMon(g, (m) => (g.pageCounts(m.type).fought || 0) > 0),
     text: 'You know this kind a little now: hover over it to read its page. Every page you fill is kept in the Chronicle, under Monsters.', key: ';' },

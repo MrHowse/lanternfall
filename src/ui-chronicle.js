@@ -22,6 +22,7 @@ import { longNightPage, longNightTold, nextChapter, needWords, chapterMet, longN
 import { LONG_NIGHT_TEXT as LN } from './data/longnight.js';
 import { addPages, bookKinds, pageSectionsFor, pageLocks, tellsOfDef } from './monsterpages.js';
 import { PAGE_TEXT as MP } from './data/monsterpages.js';
+import { CODEX_TEXT } from './data/echoes.js';
 
 // Later chunks add marks to the Shaft: SHAFT_MARKERS.push((game, depth, chron) => html).
 // game is the descent in progress (or the one just ended), or null on the title screen.
@@ -65,8 +66,8 @@ export function placeThisRun(game, depth) {
 
 const CSS = `
 #sheet.chron{width:min(1000px,100%);padding:20px 24px 18px}
-.chron .tabs{display:flex;gap:6px;margin:10px 0 12px;border-bottom:1px solid var(--line)}
-.chron .tabs button{background:none;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;padding:7px 14px;color:var(--dim);font:400 19px "IM Fell English SC",serif;margin-bottom:-1px}
+.chron .tabs{display:flex;flex-wrap:wrap;gap:2px 4px;margin:10px 0 12px;border-bottom:1px solid var(--line)}
+.chron .tabs button{background:none;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;padding:7px 11px;color:var(--dim);font:400 17px "IM Fell English SC",serif;margin-bottom:-1px;white-space:nowrap}
 .chron .tabs button[aria-selected="true"]{color:var(--amber);border-color:var(--line);background:var(--panel2)}
 .chron .tabs button:hover{color:var(--ink)}
 .chron .tabs kbd{margin-right:6px}
@@ -287,12 +288,12 @@ export function installChronicleUi(UI) {
   P.showChronicle = function showChronicle(back, tab = this.chronTab || 'shaft') {
     const ui = this;
     back ||= () => this.closeModal();
-    const tabs = [['shaft', 'The Shaft'], ['names', 'The Wall of Names'], ['line', 'The Line of the Flame'], ['night', LN.name], ['monsters', MP.tabName]];
+    const tabs = [['shaft', 'The Shaft'], ['names', 'The Wall of Names'], ['line', 'The Line of the Flame'], ['night', LN.name], ['monsters', MP.tabName], ['codex', CODEX_TEXT.tabName]];
     let sort = this.chronSort || 'night';
     const draw = () => {
       this.chronTab = tab;
       const c = this.chronicle(), t = c.totals;
-      const body = tab === 'shaft' ? this.shaftHtml() : tab === 'names' ? this.namesHtml(sort) : tab === 'night' ? this.longNightHtml() : tab === 'monsters' ? this.monsterBookHtml() : this.lineHtml();
+      const body = tab === 'shaft' ? this.shaftHtml() : tab === 'names' ? this.namesHtml(sort) : tab === 'night' ? this.longNightHtml() : tab === 'monsters' ? this.monsterBookHtml() : tab === 'codex' ? (this.codexHtml?.() || '') : this.lineHtml();
       const sheet = $('sheet');
       const y = sheet.querySelector('.scrollbox')?.scrollTop || 0;
       sheet.innerHTML = `
@@ -312,7 +313,7 @@ export function installChronicleUi(UI) {
     };
     this.openModal('<h2>The Chronicle</h2>', (e) => {
       if (e.key === 'Escape' || e.key === ';') { e.preventDefault(); back(); return; }
-      const i = ['1', '2', '3', '4', '5'].indexOf(e.key);
+      const i = ['1', '2', '3', '4', '5', '6'].indexOf(e.key);
       const cur = tabs.findIndex(([id]) => id === tab);
       if (i >= 0) { tab = tabs[i][0]; draw(); return; }
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); tab = tabs[(cur + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length][0]; draw(); }

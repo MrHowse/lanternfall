@@ -39,6 +39,7 @@ import { installGuideUi } from './ui-guide.js';
 import { installPaceUi } from './ui-pace.js';
 import { installWhatsNewUi } from './ui-whatsnew.js';
 import { installVersionUi } from './ui-version.js';
+import { installCodexUi } from './ui-codex.js';
 import { installSavesUi } from './ui-saves.js';
 import { installLightviewUi } from './ui-lightview.js';
 import { installLanternArtsUi } from './ui-lanternarts.js';
@@ -511,7 +512,7 @@ export class UI {
     const shop = !html && lv.tiles[i] === T.SHOP && g.shopDef((lv.shops || []).find((q) => q.x === c.x && q.y === c.y)?.id);
     if (shop) {
       html = `<h4><span class="g" style="color:${shop.colour}">${esc(shop.glyph)}</span> ${esc(shop.name)}</h4>
-        ${shop.keeper ? `<p class="k">Kept by ${esc(shop.keeper)}</p>` : ''}<p>${esc(shop.stash ? 'Your room, and the chest where you can leave things between trips. Step in to open it.' : shop.board ? 'The bounty board. Step into the doorway to read the contracts posted this trip.' : 'Step into the doorway to trade.')}</p>`;
+        ${shop.keeper ? `<p class="k">Kept by ${esc(shop.keeper)}</p>` : ''}<p>${esc(shop.stash ? 'Your room, and the chest where you can leave things between trips. Step in to open it.' : shop.board ? 'The bounty board. Step into the doorway to read the contracts posted this trip.' : shop.codex ? 'Pages of the city’s history, found below. Step into the doorway to read the Codex.' : 'Step into the doorway to trade.')}</p>`;
     } else if (!html) {
       const t = g.tileLook?.(c.x, c.y) || TILE[lv.tiles[i]]; // w2-umbral: unfound umbral ground looks like what is under it
       const lit = lv.lit[i] && lv.tiles[i] !== T.WALL ? (lv.warm ? '<p class="k">Lit by the town’s lamps.</p>' : '<p class="k">Lit by glowing moss.</p>') : '';
@@ -889,7 +890,7 @@ export class UI {
         <button class="btn" id="t-daily">Today’s descent</button>
         ${walkableRoads(this.chronicle()).length ? '<button class="btn" id="t-walk" title="Start a descent on the seed of a recent death, with a mark where they fell">Walk their road</button>' : ''}
         <button class="btn" id="t-help">How to play</button>
-        <button class="btn" id="t-chron" title="The Shaft, the Wall of Names, the Line of the Flame, the Long Night and Monsters (;)">The Chronicle</button>
+        <button class="btn" id="t-chron" title="The Shaft, the Wall of Names, the Line of the Flame, the Long Night, Monsters and the Codex (;)">The Chronicle</button>
       </div>
       ${last ? `<p class="lastchar">Last character: <b>${esc(last.name)}</b>, ${esc(this.buildLabel(last))} · ${ATTRS.map((k) => `${ATTR_NAMES[k]} ${applyAncestry(last.attr, this.reg.ancestry[last.ancestry])[k]}`).join(' · ')}</p>` : ''}
       <div class="field"><label for="t-seed">Seed</label><input id="t-seed" maxlength="40" placeholder="random" autocomplete="off"><button class="btn" id="t-seedgo">Start with this seed</button></div>
@@ -1751,3 +1752,5 @@ installPaceUi(UI);
 installWhatsNewUi(UI);
 // The version line on the title screen, and the newer-version note (src/ui-version.js).
 installVersionUi(UI);
+// Echoes of the last night on the map, the Drowned Archive and the Codex (src/ui-codex.js).
+installCodexUi(UI);
