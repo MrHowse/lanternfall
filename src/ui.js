@@ -75,6 +75,23 @@ const DIRS = {
   Numpad8: [0, -1], Numpad2: [0, 1], Numpad4: [-1, 0], Numpad6: [1, 0], Numpad7: [-1, -1], Numpad9: [1, -1], Numpad1: [-1, 1], Numpad3: [1, 1],
 };
 
+// The pack screen's and the shop's kinds, in order: what is not in use is listed
+// under these headings. A kind not named here (a mod's own) goes under Other.
+export const PACK_GROUPS = [
+  { name: 'Potions', kinds: ['potion'] },
+  { name: 'Scrolls', kinds: ['scroll'] },
+  { name: 'Wands and staves', kinds: ['wand', 'staff'] },
+  { name: 'Oil and tools', kinds: ['oil', 'tool'] },
+  { name: 'Ammunition', kinds: ['ammo'] },
+  { name: 'Weapons', kinds: ['weapon'] },
+  { name: 'Armour', kinds: ['armour'] },
+  { name: 'Rings', kinds: ['ring'] },
+  { name: 'Charms', kinds: ['charm'] },
+  { name: 'Lenses', kinds: ['lens'] },
+  { name: 'Other', kinds: [] },
+];
+export const packGroup = (kind) => { const i = PACK_GROUPS.findIndex((x) => x.kinds.includes(kind)); return i < 0 ? PACK_GROUPS.length - 1 : i; };
+
 // The side panel's numbers that differ between two stats() results, each with
 // whether the change is for the better (gearCompare).
 export function gearRows(now, then) {
@@ -1172,26 +1189,39 @@ export class UI {
   }
 
   // The pack as the pack and shop screens list it: what you are using first, in
-  // slot order (weapon, armour, rings, charm, lens), then the rest as it lies.
+  // slot order (weapon, armour, rings, charm, lens), then the rest by kind
+  // (PACK_GROUPS), each kind in the order it lies in the pack.
   // Display order only: each item keeps its letter, its place in player.inv.
   inUseFirst(list) {
     const g = this.game, slot = (it) => EQUIP_SLOTS.findIndex((k) => g.player.equip[k] === it.id);
     const worn = list.filter((it) => g.isEquipped(it)).sort((a, b) => slot(a) - slot(b));
-    return [...worn, ...list.filter((it) => !g.isEquipped(it))];
+    const rest = list.filter((it) => !g.isEquipped(it)), at = (it) => packGroup(g.idef(it).kind);
+    return [...worn, ...rest.map((it, i) => [it, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map(([it]) => it)];
+  }
+  // Scroll a chosen row into its list's view, with its kind's heading when it is
+  // the first under one (the heading first, so the row stays in view).
+  showRow(row) {
+    if (!row) return;
+    const head = row.previousElementSibling;
+    if (head?.classList.contains('grp')) head.scrollIntoView?.({ block: 'nearest' });
+    row.scrollIntoView?.({ block: 'nearest' });
   }
   // The slot an item is worn in, as a word ('weapon', 'ring'), or '' if it is not worn.
   slotWord(it) {
     const k = EQUIP_SLOTS.find((s) => this.game.player.equip[s] === it.id);
     return k ? SLOT_NAMES[k] || k : '';
   }
-  // Rows under two small headings, "In use" and "Pack", when anything is in use.
+  // Rows under small headings: "In use", then one per kind ("Potions", "Scrolls"...).
   // row(item, i) is one row's HTML; i is its place in `list` (already inUseFirst).
   groupedRows(list, row) {
-    const g = this.game, used = list.filter((it) => g.isEquipped(it)).length;
-    if (!used) return list.map(row).join('');
-    const rest = list.length - used;
-    return `<div class="grp">In use</div>${list.slice(0, used).map((it, i) => row(it, i)).join('')}`
-      + (rest ? `<div class="grp">Pack</div>${list.slice(used).map((it, i) => row(it, used + i)).join('')}` : '');
+    const g = this.game;
+    let last = null;
+    return list.map((it, i) => {
+      const head = g.isEquipped(it) ? 'In use' : PACK_GROUPS[packGroup(g.idef(it).kind)].name;
+      const out = (head !== last ? `<div class="grp">${esc(head)}</div>` : '') + row(it, i);
+      last = head;
+      return out;
+    }).join('');
   }
 
   showInventory(mode = 'use', selectId = null) {
@@ -1242,6 +1272,7 @@ export class UI {
       if (drop) drop.onclick = () => doDrop();
       $('i-close').onclick = () => this.closeModal();
       this.labelSheet();
+      this.showRow(document.querySelector('.inv .row.sel'));
       if (refocus || first) this.focusSheet();
       first = false;
     };
@@ -1472,8 +1503,7 @@ export class UI {
       if ($('s-off')) $('s-off').onclick = takeOff;
       $('s-leave').onclick = () => this.closeModal();
       this.labelSheet();
-      const cur = document.querySelector('.trade .row.sel');
-      cur?.scrollIntoView?.({ block: 'nearest' });
+      this.showRow(document.querySelector('.trade .row.sel'));
       // Keep focus on the dialog itself, so Enter always means buy or sell (not a focused button).
       if (refocus || first) { $('sheet').tabIndex = -1; $('sheet').focus({ preventScroll: true }); }
       first = false;

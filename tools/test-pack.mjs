@@ -7,7 +7,7 @@ import { Game } from '../src/game.js';
 import { makeRegistry } from './sim.mjs';
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 };
-const { UI } = await import('../src/ui.js');
+const { UI, PACK_GROUPS, packGroup } = await import('../src/ui.js');
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -26,14 +26,19 @@ function setup() {
   return { g, p, ui };
 }
 
-test('what you are using comes first, in slot order; the rest keep the order of the pack', () => {
+test('what you are using comes first, in slot order; the rest by kind, each kind in pack order', () => {
   const { g, p, ui } = setup();
   const list = ui.inUseFirst(p.inv);
   const used = list.filter((it) => g.isEquipped(it));
   assert.ok(used.length >= 2, 'a weapon or armour and the ring');
   assert.deepEqual(list.slice(0, used.length), used, 'in use first');
   assert.equal(list[used.length - 1].type, 'ring_light', 'the ring after the weapon and armour, though it lies last in the pack');
-  assert.deepEqual(list.slice(used.length), p.inv.filter((it) => !g.isEquipped(it)), 'the rest as they lie');
+  const rest = list.slice(used.length), at = (it) => packGroup(g.idef(it).kind);
+  for (let i = 1; i < rest.length; i++) {
+    assert.ok(at(rest[i - 1]) <= at(rest[i]), 'kinds in PACK_GROUPS order');
+    if (at(rest[i - 1]) === at(rest[i])) assert.ok(p.inv.indexOf(rest[i - 1]) < p.inv.indexOf(rest[i]), 'pack order within a kind');
+  }
+  assert.ok(rest.findIndex((it) => it.type === 'p_heal') < rest.findIndex((it) => it.type === 's_map'), 'potions before scrolls');
   assert.equal(list.length, p.inv.length);
   assert.notStrictEqual(list, p.inv, 'the pack itself is not reordered (letters stay put)');
 });
@@ -48,17 +53,26 @@ test('each piece in use names its slot; the rest name none', () => {
   assert.equal(ui.slotWord(p.inv.find((it) => it.type === 'ring_light')), 'ring');
 });
 
-test('rows come under "In use" and "Pack", numbered by their place in the list', () => {
+test('rows come under "In use" and a heading for each kind, numbered by their place in the list', () => {
   const { g, p, ui } = setup();
   const list = ui.inUseFirst(p.inv);
   const used = list.filter((it) => g.isEquipped(it)).length;
   const html = ui.groupedRows(list, (it, i) => `[${i}:${it.type}]`);
   assert.ok(html.startsWith('<div class="grp">In use</div>'));
-  assert.ok(html.indexOf('<div class="grp">Pack</div>') > html.indexOf(`[${used - 1}:`), 'Pack after the last piece in use');
+  assert.ok(html.indexOf('<div class="grp">Potions</div>') > html.indexOf(`[${used - 1}:`), 'kinds after the last piece in use');
+  assert.ok(html.indexOf('<div class="grp">Potions</div>') < html.indexOf('<div class="grp">Scrolls</div>'));
   list.forEach((it, i) => assert.ok(html.includes(`[${i}:${it.type}]`), `row ${i}`));
-  // Nothing in use: no headings at all.
+  assert.equal(html.split('<div class="grp">Potions</div>').length, 2, 'each heading once');
+  // Nothing in use: no "In use" heading, the kinds still.
   for (const k of Object.keys(p.equip)) p.equip[k] = null;
-  assert.ok(!ui.groupedRows(ui.inUseFirst(p.inv), (it) => it.type).includes('grp'));
+  const bare = ui.groupedRows(ui.inUseFirst(p.inv), (it) => it.type);
+  assert.ok(!bare.includes('In use') && bare.includes('<div class="grp">Weapons</div>'));
+});
+
+test('every kind in the game has its own heading; anything else goes under Other', () => {
+  const kinds = [...new Set(reg.items.map((d) => d.kind))].filter((k) => !['gold', 'quest'].includes(k));
+  for (const k of kinds) assert.notEqual(PACK_GROUPS[packGroup(k)].name, 'Other', k);
+  assert.equal(PACK_GROUPS[packGroup('a-mod-kind')].name, 'Other');
 });
 
 // ---------- comparing gear (ui.gearCompare) ----------

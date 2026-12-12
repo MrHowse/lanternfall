@@ -97,11 +97,14 @@ What changed, newest first, written for players. Each entry ends with a short
   votary.
 - **An easier pack to read, and your gear kept safe.** The pack (`i`) and the
   shops list what you are using first, under *In use*, each with a tag for its
-  slot (weapon, armour, ring, charm, lens), then the rest under *Pack*. Every
-  item keeps its letter. A shop will no longer buy what you are using: the
+  slot (weapon, armour, ring, charm, lens), then the rest by kind, under
+  *Potions*, *Scrolls*, *Wands and staves*, *Oil and tools*, *Ammunition*,
+  *Weapons*, *Armour*, *Rings*, *Charms* and *Lenses*. Every item keeps its
+  letter, and the list scrolls to keep the one you choose in view. A shop will no longer buy what you are using: the
   button says *In use: take it off first*, and *Take it off* (`R`) puts it
   away without leaving the shop, so you can then sell it. Your chest at home
-  takes worn gear as before. *For modders:* `ui.inUseFirst(list)`,
+  takes worn gear as before. *For modders:* a kind of your own goes under
+  *Other* unless you add it to `PACK_GROUPS` (`src/ui.js`); `ui.inUseFirst(list)`,
   `ui.slotWord(it)` and `ui.groupedRows(list, row)` in `src/ui.js`; the engine's
   `game.sell()` is unchanged (the sim's bot and mods can still sell worn gear).
 - **Gear compared with what you wear.** Choose a weapon, armour, ring, charm or
