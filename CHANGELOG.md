@@ -195,6 +195,15 @@ What changed, newest first, written for players. Each entry ends with a short
   on the title screen names the Long Night tab. Standing contracts show their
   state in a small box, and the rite's choices are titled by name, with the night
   they fell underneath.
+- **A sleeping monster no longer threatens a blow.** A monster put to sleep in
+  the middle of a wind-up (a wand of drowse, a lullaby) used to leave its
+  hatched tiles on the floor for the rest of the visit, though the blow could
+  never come. Now the wind-up is dropped when it falls asleep, and a wind-up long
+  past its turn is no longer marked. (In the sim, a bot on a dry lantern kept
+  stepping out of a sleeping priest's cage and back in, for 2,000 turns.)
+  *For modders:* `activeTells()` and `tellCellSet()` skip sleeping monsters and
+  tells more than two turns past `due`; `monsterTurn` calls `cancelTell` on a
+  sleeping or disguised monster that still holds a `tell`.
 
 ## After the variety sweep (December 2026)
 

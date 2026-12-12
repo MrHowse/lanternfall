@@ -300,6 +300,23 @@ test('a forgotten tell is dropped instead of landing on stale cells much later',
   assert.equal(g.player.hp, hp);
 });
 
+test('a monster put to sleep mid wind-up drops its tell (sim chk-14: a sleeping priest\'s cage stayed marked for ever)', () => {
+  const g = arena('tell-16');
+  const pr = hunter(g, 'priest', 26, 19);
+  g.startTell(pr, g.tellDef(pr, 'cage'));
+  assert.equal(g.activeTells().length, 1);
+  pr.asleep = true; pr.hunting = false; pr.target = null; // a drowse wand or a lullaby
+  assert.equal(g.activeTells().length, 0, 'no blow is coming from a sleeper');
+  assert.equal(g.tellCellSet().size, 0);
+  g.monsterTurn(pr);
+  assert.equal(pr.tell, undefined, 'its turn forgets the wind-up');
+  // A seen tell long past its due (its monster never got round to it) is not shown either.
+  const m = hunter(g, 'ogre', 20, 19);
+  g.startTell(m, g.tellDef(m, 'smash'));
+  m.tell.due = g.s.turn - 3;
+  assert.equal(g.activeTells().length, 0);
+});
+
 test('tells survive a save and load', () => {
   const g = arena('tell-16');
   const m = hunter(g, 'ogre', 23, 19);

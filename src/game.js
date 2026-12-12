@@ -1168,6 +1168,9 @@ export class Game {
     this.tickStatus(m);
     if (m.hp <= 0 || this.s.over) return;
     if (d.regen && m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + d.regen);
+    // A wind-up dies with the monster's attention: put to sleep (a drowse wand, a
+    // lullaby) it never reaches tellHold below, so its tell would stay on the floor.
+    if (m.tell && (m.asleep || m.status.asleep || m.disguised)) this.cancelTell?.(m);
     if (m.status.asleep) return;
     // Townsfolk potter about and never fight.
     if (d.townsfolk) { if (rng.chance(0.3)) this.randomStep(m); return; }
