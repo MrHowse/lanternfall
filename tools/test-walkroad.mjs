@@ -113,12 +113,18 @@ test('the same seed: what the Chronicle does add (gutterlights, grudge uniques, 
 
 test('a delver played by the bot and their road walked by another: the same streets', () => {
   // Snap every level the first time a run arrives on it.
+  // A depth something fell into from above (src/umbral.js pendingFalls) is play,
+  // not the city: the fallen land on it, and today they draw on the arrival's
+  // stream, so the lamps move too; and the Remnants' hold keeps clear of what
+  // lies there, so it can move as well (src/remnants.js). Such depths are left
+  // out of the comparison.
   const watch = (store) => (g) => {
     const enter = g.enterLevel;
     g.enterLevel = function watched(d, o) {
       const fresh = !this.s.levels?.[d] && !(this.s.level && this.s.depth === d);
+      const fell = !!this.s.pendingFalls?.[d]?.length;
       const r = enter.call(this, d, o);
-      if (fresh && d > 0 && !store[d]) store[d] = snap(this);
+      if (fresh && d > 0 && !store[d]) store[d] = fell ? { fell } : snap(this);
       return r;
     };
   };
@@ -139,7 +145,7 @@ test('a delver played by the bot and their road walked by another: the same stre
     assert.ok(!r2.stuck && !r2.error, `the walker played on (${r2.stuck?.kind || r2.error?.message})`);
     if (r2.walk.passed != null) walked++;
     for (const d of Object.keys(A)) {
-      if (!B[d]) continue;
+      if (!B[d] || A[d].fell || B[d].fell) continue;
       compared++;
       // (mods/example.js's lucky coin doubles the gold on arrival when worn: play, not the city)
       for (const k of ['tiles', 'monsters', 'lamp', 'landmark', 'name', 'kind']) assert.equal(B[d][k], A[d][k], `${seed} depth ${d}: ${k}`);

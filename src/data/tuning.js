@@ -48,6 +48,7 @@ import * as charmsData from './charms.js';
 import * as brews from './brews.js';
 import * as secrets from './secrets.js';
 import * as keeper from './keeper.js';
+import * as remnants from './remnants.js';
 import { WATER } from '../waterways.js';
 import { CELLARS } from '../gen/cellarways.js';
 import { BELLWATER } from '../gen/bellwater.js';
@@ -165,6 +166,12 @@ export const TUNING = {
   // (finds, findsDeeper, gold, oil, relic, relicFrom), its size and guards' sleep.
   // A/B them on paired seeds: --chronicle veteran --no-secrets --tune SECRET.finds=1
   SECRET: secrets.SECRET,
+  // src/data/remnants.js: the Remnants (group 9, item 4): REMNANT (members,
+  // the hold's size, idleStep, talkDial) and REMNANT_PEOPLES (each offer's price
+  // and stock). The bot never trades, so A/B prices with a human, not the sim.
+  // Try: --tune REMNANT_PEOPLES.punt.offers.1.price=300
+  REMNANT: remnants.REMNANT,
+  REMNANT_PEOPLES: remnants.REMNANT_PEOPLES,
   // src/data/keeper.js: the Keeper ending (group 9, item 5): scoreMult, a keeper
   // win's score as a multiple of an ordinary win's. The bot never takes it.
   KEEPER: keeper.KEEPER,

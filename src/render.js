@@ -68,7 +68,7 @@ const LOOK = {
   [T.LAMP]: { bg: '#3a3128', fg: '#ffe2a0', g: ['‡'], bold: true },
 };
 // The awareness badge over a monster: [glyph, colour].
-const BADGE = { asleep: ['z', 'rgba(190,210,255,.9)'], investigating: ['?', '#ffc24d'], hunting: ['!', '#ff5a4a'] };
+const BADGE = { asleep: ['z', 'rgba(190,210,255,.9)'], investigating: ['?', '#ffc24d'], hunting: ['!', '#ff5a4a'], peace: ['~', '#9fe0b8'] }; // peace: the Remnants (src/remnants.js)
 const TRAP_KIND = Object.fromEntries(Object.entries(TILE).filter(([, v]) => v.trap).map(([k, v]) => [k, v.trap]));
 const TRAP_FX = { dart: '#ff8a5a', alarm: '#e8d27a', gas: '#b48cff', collapse: '#c9a27a' };
 Object.assign(LOOK, UMBRAL_LOOK); // w2-umbral: what lies under umbral ground (src/render-umbral.js)
@@ -466,7 +466,7 @@ export class Renderer {
     ctx.font = `800 ${Math.round(cs * 0.45)}px ${GLYPH_FONT}`;
     for (const m of g.s.monsters) {
       if (m.hp <= 0 || m.disguised || !g.canSee(m) || g.mdef(m).townsfolk) continue;
-      const aw = g.awarenessOf ? g.awarenessOf(m) : m.asleep ? 'asleep' : 'idle';
+      const aw = m.peaceful ? 'peace' : g.awarenessOf ? g.awarenessOf(m) : m.asleep ? 'asleep' : 'idle';
       const b = BADGE[aw];
       if (!b) continue;
       const q = this.pos(m, 0);

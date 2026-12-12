@@ -74,7 +74,7 @@ export const photicMethods = {
     }
     if (!this.s.monsters.includes(source) || source.hp <= 0) return;
     const td = this.mdef(target);
-    if (!td || td.boss || td.townsfolk) return;
+    if (!td || td.boss || td.townsfolk || target.peaceful) return;
     const fresh = target.foe?.id !== source.id;
     target.foe = { id: source.id, t: P.GRUDGE_TURNS };
     delete target.feeding;
@@ -102,7 +102,7 @@ export const photicMethods = {
       const x = m.x + dx, y = m.y + dy;
       if (!inside(lv, x, y)) continue;
       const o = this.monsterAt(x, y);
-      if (o && o !== m && !this.mdef(o).townsfolk && !o.disguised) opts.push([x, y, o]);
+      if (o && o !== m && !this.harmless(o) && !o.disguised) opts.push([x, y, o]);
       else if (this.canStep(m, x, y)) opts.push([x, y, null]);
     }
     if (!opts.length) return false;

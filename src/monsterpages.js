@@ -42,7 +42,7 @@ export function tellsOfDef(d) {
 // the ones that only come of something else (depth 99) last. No townsfolk.
 export function bookKinds(monsters) {
   const at = (d) => (Array.isArray(d.depth) ? d.depth[0] : 99);
-  return monsters.map((d, i) => ({ d, i })).filter(({ d }) => !d.townsfolk)
+  return monsters.map((d, i) => ({ d, i })).filter(({ d }) => !d.townsfolk && !d.remnant)
     .sort((a, b) => at(a.d) - at(b.d) || a.i - b.i).map(({ d }) => d);
 }
 
@@ -148,14 +148,14 @@ export const monsterPageMethods = {
   // A monster has come into view (game.js, where "You see ..." is said).
   pageSeen(m) {
     const st = this.s.stats, d = this.mdef(m);
-    if (!d || d.townsfolk) return;
+    if (!d || d.townsfolk || d.remnant) return;
     (st.met ||= {})[m.type] = 1;
   },
   // Blows traded with a monster, either way (attack and damage in game.js).
   pageFought(m) {
     if (!m || m === this.player || !m.type) return;
     const d = this.mdef(m);
-    if (!d || d.townsfolk) return;
+    if (!d || d.townsfolk || d.remnant) return;
     const st = this.s.stats;
     (st.met ||= {})[m.type] = 1;
     (st.fought ||= {})[m.type] = 1;
@@ -189,7 +189,7 @@ export const monsterPageMethods = {
   // describeMonster's hook: the open pages as tooltip sections.
   pageSections(m, info, addSection) {
     const d = this.mdef(m);
-    if (!d || d.townsfolk) return;
+    if (!d || d.townsfolk || d.remnant) return;
     const hit = Math.round(this.hitChance(m, this.player) * 100);
     for (const sec of pageSectionsFor(d, this.pageCounts(m.type), this.tellsOf?.(m) || [], hit)) addSection(info, sec);
   },

@@ -9,6 +9,7 @@ import { POTION_LOOKS, SCROLL_WORDS, WAND_WOODS } from './data/items.js';
 import { BREW_TEXT } from './data/brews.js';
 import { MAGIC_TEXT } from './data/magic.js';
 import { FAITH_TEXT } from './data/faith.js';
+import { REMNANT_TEXT } from './data/remnants.js';
 import { ROOMS, THEMES, BOONS } from './data/rooms.js';
 import { legendMethods } from './legends.js';
 import { ANCESTRIES } from './data/ancestries.js';
@@ -21,6 +22,7 @@ import { flameMethods } from './flame.js';
 import { monsterPageMethods } from './monsterpages.js';
 import { echoesMethods } from './echoes.js';
 import { secretsMethods } from './secrets.js';
+import { remnantsMethods } from './remnants.js';
 import { candleMethods } from './candles.js';
 import { carriedMethods } from './carried.js';
 import './longnight.js'; // the Long Night: turns its pages at night's end (no game methods)
@@ -63,7 +65,11 @@ export const MAX_DEPTH = 15;
 // 13: Long game II, item 3: district secrets (src/secrets.js): lv.secretPlaced,
 //     a 'secret_vault' entry in lv.specials, and s.secrets (per run: which
 //     district's vault went where).
-export const SAVE_VERSION = 13;
+// 14: Long game II, item 4: the Remnants (src/remnants.js): lv.remnantPlaced, a
+//     'remnant_hold' entry in lv.specials, m.peaceful and m.remnant on its
+//     people, s.remnants (per run: which people's hold went where), s.parleyWarn
+//     and s.stats.remnantsAngered.
+export const SAVE_VERSION = 14;
 export const INV_MAX = 18;
 // How far a wand reaches unless its definition says otherwise, and the most
 // charges a wand can hold after recharging.
@@ -262,7 +268,7 @@ export class Game {
       v: SAVE_VERSION, seed, rngS: 0, depth: 0, turn: 0, nextId: 1,
       levelsMade: WALK_LEVELS, // how this descent's levels are made (src/walkroad.js); a save from before has none
       flavour, known: {}, ignore: {}, over: false, won: false, deathBy: null,
-      perkQueue: 0, pendingPerks: null, perksTaken: {}, pendingChoice: null, trapWarn: null,
+      perkQueue: 0, pendingPerks: null, perksTaken: {}, pendingChoice: null, trapWarn: null, parleyWarn: null,
       stats: { kills: {}, gold: 0, deepest: 1, potions: 0, scrolls: 0, zaps: 0, dmgDealt: 0, dmgTaken: 0 },
       log: [], monsters: [], items: [], level: null,
       player: {
@@ -374,6 +380,7 @@ export class Game {
     if (depth > 0) s.stats.deepest = Math.max(s.stats.deepest, depth);
     if (s.pendingChoice?.kind !== 'dawnstone') s.pendingChoice = null; // never drop the stone's choice
     s.trapWarn = null;
+    s.parleyWarn = null;
     s.shop = null;
     this.pendingOmen = null;
     const arrive = opts.fell ? 'fell' : opts.arrive || 'down';
@@ -689,7 +696,7 @@ export class Game {
   visibleMonsters() {
     return this.s.monsters.filter((m) => m.hp > 0 && !m.disguised && this.canSee(m));
   }
-  threats() { return this.visibleMonsters().filter((m) => !m.asleep && !this.mdef(m).townsfolk); }
+  threats() { return this.visibleMonsters().filter((m) => !m.asleep && !this.harmless(m)); }
   // The awake monsters in view that should stop auto-explore and resting: ones
   // hunting you, ones close by, and ranged ones that could already shoot you.
   // A bat flitting about on the far side of a lit hall doesn't count.
@@ -754,7 +761,7 @@ export class Game {
     for (const m of this.s.monsters) {
       if (m.hp <= 0 || !this.canSee(m)) continue;
       now.add(m.id);
-      if (m.disguised || this.mdef(m).townsfolk) continue;
+      if (m.disguised || this.harmless(m)) continue; // townsfolk, and the Remnants at peace (their hold says its words: noticeRooms)
       if (!this.seenMonsters.has(m.id)) {
         const d = this.mdef(m);
         this.pageSeen(m); // monster pages (src/monsterpages.js)
@@ -865,6 +872,7 @@ export class Game {
     const used = fn();
     if (!used) return false;
     this.s.trapWarn = null;
+    this.s.parleyWarn = null;
     // Doing anything else walks away from an open choice or shop (unless it opened a new one).
     if (choice && this.s.pendingChoice === choice) this.s.pendingChoice = null;
     if (shop && this.s.shop === shop) this.s.shop = null;
@@ -964,6 +972,7 @@ export class Game {
 
   // Returns false if the status could not take hold.
   addStatus(a, k, turns) {
+    if (a.peaceful) return false; // the Remnants at peace (src/remnants.js)
     if (a === this.player && k === 'poison' && this.stats().poisonImmune) return false;
     if (a === this.player) turns = this.statusTurns(k, turns);
     else if (k === 'burning') turns += (this.player?.bonus?.fireTurns || 0) + Math.max(0, this.wornSum?.('fireTurns') || 0); // the Sapper's Kindler; a tinderbox talisman (src/charms.js)
@@ -1031,7 +1040,7 @@ export class Game {
   }
 
   damage(target, n, kind, source, crit = false) {
-    if (target.hp <= 0) return;
+    if (target.hp <= 0 || target.peaceful) return; // the Remnants at peace take nothing (src/remnants.js)
     const isP = target === this.player;
     if (isP) n = this.ask('playerDamage', n, target, kind, source);
     // Resistances: { fire: 0.5 } takes half from fire. The ancestry's and worn
@@ -1185,6 +1194,8 @@ export class Game {
     // lullaby) it never reaches tellHold below, so its tell would stay on the floor.
     if (m.tell && (m.asleep || m.status.asleep || m.disguised)) this.cancelTell?.(m);
     if (m.status.asleep) return;
+    // The Remnants at peace keep to their hold, on a stream of their own (src/remnants.js).
+    if (m.peaceful) { this.remnantIdle?.(m); return; }
     // Townsfolk potter about and never fight.
     if (d.townsfolk) { if (rng.chance(0.3)) this.randomStep(m); return; }
     const st = this.stats();
@@ -1372,6 +1383,12 @@ export class Game {
         if (tileAt(this.level, x, y) === T.SHOP) this.openShop(x, y);
         return true;
       }
+      // The Remnants at peace: talk at Wick or darker; brighter, a warning, and
+      // a second bump attacks (src/remnants.js). A stumble only jostles them.
+      if (m && m.peaceful) {
+        if (stumbled) { this.msg(REMNANT_TEXT.stumble(this.mdef(m).name), 'dim'); return true; }
+        return this.bumpRemnant(m);
+      }
       if (m) { this.attack(p, m); return true; }
       const t = tileAt(this.level, x, y);
       if (t === T.DOOR) { this.level.tiles[idx(this.level, x, y)] = T.OPEN; this.fx.push({ t: 'door', x, y }); this.noise(x, y, NOISE.door, 'door'); return true; }
@@ -1440,6 +1457,7 @@ export class Game {
     }
   }
 
+  invMax() { return INV_MAX; } // for mixins that cannot import game.js (src/remnants.js)
   addToInventory(it) {
     const inv = this.player.inv, d = this.idef(it);
     const stacks = !!d.stack || ['potion', 'scroll', 'oil', 'ammo'].includes(d.kind);
@@ -1578,8 +1596,9 @@ export class Game {
   // Townsfolk are not fair game. Returns true (with a message, and no turn spent)
   // if `m` is one of them and you can see it.
   spareFolk(m, lower) {
-    if (!m || m.disguised || !this.mdef(m).townsfolk || !this.canSee(m)) return false;
-    this.msg(`${lower} ${this.name(m, true)} has done nothing to deserve that.`, 'dim');
+    if (!m || m.disguised || !this.harmless(m) || !this.canSee(m)) return false;
+    if (m.peaceful) this.msg(REMNANT_TEXT.spare(lower, this.mdef(m).name), 'dim'); // the Remnants (src/remnants.js)
+    else this.msg(`${lower} ${this.name(m, true)} has done nothing to deserve that.`, 'dim');
     return true;
   }
 
@@ -1766,7 +1785,7 @@ export class Game {
     this.fx.push({ t: 'splash', x, y, r, colour });
     const reaches = (a) => dist(a.x, a.y, x, y) <= r && this.blastReaches(x, y, a.x, a.y);
     // Townsfolk step out of the way of a splash (they never fight, and a throw at a rat beside one shouldn't scald them).
-    const hit = this.s.monsters.filter((m) => m.hp > 0 && !this.mdef(m).townsfolk && reaches(m));
+    const hit = this.s.monsters.filter((m) => m.hp > 0 && !this.harmless(m) && reaches(m));
     if (reaches(this.player)) hit.push(this.player);
     for (const m of hit) fn(m);
   }
@@ -1963,6 +1982,7 @@ export class Game {
     if (c.kind === 'epitaph') { const ok = this.chooseEpitaph(i); this.afterMove(); return ok; } // Sister Ama's candle wall (src/candles.js)
     if (c.kind === 'rite') { const ok = this.chooseRite(i); this.afterMove(); return ok; }
     if (c.kind === 'blessing') { const ok = this.chooseBlessing(i); this.afterMove(); return ok; } // Sister Ama's blessings (src/faith.js)
+    if (c.kind === 'parley') { const ok = this.chooseParley(i); this.afterMove(); return ok; } // the Remnants (src/remnants.js)
     if (c.kind === 'reliquary') { const ok = this.chooseReliquary(i); this.afterMove(); return ok; } // a reliquary prayed open (src/faith.js)
     if (c.kind === 'altar') {
       if (p.x !== c.x || p.y !== c.y || tileAt(this.level, c.x, c.y) !== T.ALTAR) { this.s.pendingChoice = null; return false; }
@@ -2114,7 +2134,7 @@ export class Game {
     if (!path) return null;
     for (const [x, y] of path) {
       const m = this.monsterAt(x, y);
-      if (m && this.knowsMonster(m)) {
+      if (m && this.knowsMonster(m) && !m.peaceful) { // the Remnants at peace keep out of the way: never named
         this.blocker = m;
         return this.lastBlock = m.asleep
           ? `${this.name(m, true)} is asleep across your path. Hit it while it sleeps (a sleeping monster takes double damage) or find another way round.`
@@ -2173,7 +2193,8 @@ export class Game {
     if (d.traits) traits.push(...d.traits);
     if (d.unique) traits.unshift('unique');
     if (d.townsfolk) traits.unshift('harmless');
-    let state = d.townsfolk ? 'going about their day' : m.asleep ? 'asleep' : m.status.rallied ? 'rallied' : m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee) ? 'fleeing' : m.status.confused ? 'confused' : m.hunting ? 'hunting you' : m.investigate ? 'looking about' : 'wandering';
+    if (m.peaceful) traits.unshift('peaceful');
+    let state = d.townsfolk ? 'going about their day' : m.peaceful ? 'at peace, talks at Wick or darker' : m.asleep ? 'asleep' : m.status.rallied ? 'rallied' : m.status.afraid || (d.flee && m.hp < m.maxHp * d.flee) ? 'fleeing' : m.status.confused ? 'confused' : m.hunting ? 'hunting you' : m.investigate ? 'looking about' : 'wandering';
     if (m.status.slow) state += ', slowed';
     if (m.status.dazzled) state += ', dazzled'; // src/lanternarts.js
     if (m.status.hooded) state += ', hooded'; // src/staves.js: cannot pick you out from further than a step
@@ -2310,6 +2331,7 @@ Object.assign(Game.prototype, monsterPageMethods);
 Object.assign(Game.prototype, echoesMethods);
 // District secrets: a guarded vault for a district whose Lore you know (src/secrets.js).
 Object.assign(Game.prototype, secretsMethods);
+Object.assign(Game.prototype, remnantsMethods);
 // Sister Ama's candle wall: epitaphs and the rite of the chosen flame (src/candles.js).
 Object.assign(Game.prototype, candleMethods);
 // Carried lanterns: the lifetime tally, titles and the standing grudge contract (src/carried.js).

@@ -93,7 +93,7 @@ export const echoMethods = {
       }
       // Whatever stands in the echo.
       for (const m of s.monsters) {
-        if (m.hp <= 0 || this.mdef(m).townsfolk || !field.has(idx(lv, m.x, m.y)) || (m.x === p.x && m.y === p.y)) continue;
+        if (m.hp <= 0 || this.harmless(m) || !field.has(idx(lv, m.x, m.y)) || (m.x === p.x && m.y === p.y)) continue;
         if (m.asleep && this.rng.chance(KNOCK_WAKE)) m.asleep = false;
         if (seenNow.has(m.id)) continue;
         shapes.push({ x: m.x, y: m.y, ...echoSize(m.hp) });

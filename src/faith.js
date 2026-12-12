@@ -606,7 +606,7 @@ export const PRAYER_ACTS = {
       g.msg(FAITH_TEXT.rebuke, 'info');
       g.fx.push({ t: 'proj', from: [p.x, p.y], to: z.end, glyph: def.glyph || '†', colour: def.colour, trail: true });
       g.fx.push({ t: 'rebuke', x: z.end[0], y: z.end[1] });
-      if (!m || g.mdef(m).townsfolk) { g.msg(FAITH_TEXT.rebukeMiss, 'dim'); return; }
+      if (!m || g.harmless(m)) { g.msg(FAITH_TEXT.rebukeMiss, 'dim'); return; }
       const d = g.mdef(m), dark = g.darkThing?.(d) && !d.boss;
       let n = g.rng.roll(def.dice) + Math.floor((p.level || 1) * (def.perLevel ?? 1));
       if (dark) n *= 2;

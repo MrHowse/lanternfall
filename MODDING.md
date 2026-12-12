@@ -55,6 +55,7 @@ You can change the game in two ways:
 - [The knock](#the-knock)
 - [Echoes and the Codex](#echoes-and-the-codex)
 - [District secrets](#district-secrets)
+- [The Remnants](#the-remnants)
 - [The Chronicle](#the-chronicle)
 - [Flame memories](#flame-memories)
 - [Sounds](#sounds)
@@ -2062,9 +2063,10 @@ What you know of the city opens its hiding places (roadmap group 9, item 3).
 Every live Lore of Ruin entry has a **home district** (`SECRET_HOMES` in
 `src/data/secrets.js`): eight in each of the Cellarways, the Chandlers' Ward,
 Bellwater and the Wickworks, seven in the Glass Nave and Rootward. The Warden's
-Hall has none. Five live entries are homed nowhere on purpose (`SECRET_UNHOMED`):
+Hall has none. Six live entries are homed nowhere on purpose (`SECRET_UNHOMED`):
 `warden-starved` (the Hall), `dawn-road` and `refuge` (the Dawn Road, after a
-win), `wickwrights` and `votaries` (one calling each). An entry is homed only
+win), `wickwrights` and `votaries` (one calling each), and `parley` (the
+Remnants, live after the map was frozen). An entry is homed only
 where it can really be learnt (`tools/test-secrets.mjs` checks the depths), and
 the hard ones are spread evenly, two or three to a district. The map is frozen data:
 an id it does not list (an entry still to come, a mod's entry) belongs nowhere
@@ -2117,7 +2119,8 @@ never the level's or the arrival's, so the rest of the level and the game's
 random numbers are the same with or without it. One thing below it changes: a
 relic in the vault is made (no relic twice a run), so a deeper treasure vault
 that would have rolled that relic rolls another on the same draw. The pack
-(`src/packs/secrets.js`) comes after every other pack's `levelStart`, registers
+(`src/packs/secrets.js`) comes after every earlier pack's `levelStart` (only the
+Remnants' hold is placed after it, and keeps clear of the vault), registers
 the room with `weight: 0` (never rolled by `addSpecials`) and a `found(room)`
 that gives the district's line on first sight. The engine emits
 `'secretVault'(room)` when one is dug.
@@ -2137,6 +2140,105 @@ Rootward). Measure them alone with
 `node tools/sim.mjs N --chronicle veteran --no-secrets` (the veteran knows every
 entry, so every district is open; `--no-secrets` is a behaviour flag, so the
 same seeds are played with and without). Hint: `secret-vault`. No new Lore entry.
+
+## The Remnants
+
+Three peoples never left the city (roadmap group 9, item 4): the
+**Tallow-Widows** in the Chandlers' Ward, the **Punt-folk** in Bellwater and the
+**Dimmed Choir** in the Glass Nave. The engine is `src/remnants.js`, the pack
+`src/packs/remnants.js` (before the secrets pack), the data
+`src/data/remnants.js`.
+
+**The hold.** Each people keeps one hold a descent: a dead-end room with one
+plain door, on a depth of its district picked by seed,
+`remnantDepth(seed, district)` (`seed:remnant:district`). On the first arrival
+at that depth or a deeper one of the district, `game.placeRemnants()` tries
+`REMNANT.ways` in turn with the same finders as district secrets (`roomSpot`,
+`digSpot`, `raiseSpot`, exported from `src/secrets.js`): take over a room of the
+level with one door and nothing in it (`'room'`, first because it changes the
+fewest tiles), dig it into rock (`'dig'`), or raise walls on open ground
+(`'raise'`). Each try is checked as a vault is (everything reachable stays
+reachable, the stairs no further, the hold reached only through its door) and
+keeps `REMNANT.fromUmbral` tiles from umbral ground or a chasm. Open ground it
+uses is out of sight of the level's start by a fixed reach, `REMNANT.sight` (8,
+plus lit ground in line of sight), not by the arriving lantern. Nothing the
+Chronicle adds moves it: the pack comes before the secrets pack, so a district
+vault is dug after the hold and keeps clear of it, and gutterlights are not
+avoided (one the hold lands on is set down again afterwards). A new player and
+a veteran on the same seed meet the same hold in the same spot. The depth is
+fixed by the seed alone. The spot is fixed by the seed and the streets, with
+one exception from play: the hold keeps clear of whatever lies on the level
+when you first arrive, so things that fell there from above (and the lamps,
+which today share the arrival's stream with them, `src/umbral.js`) can move it.
+When nothing fits, the next depth of the district tries; past its last,
+`s.remnants[people]` says `'none'`. Placing runs
+on its own stream (`game.onLevelStream(depth, 'remnant', ...)`), so the run's
+random numbers and every level above are the same with or without it. It is
+not tied to the Chronicle: holds appear in today's descent, walked roads and
+memories-off runs too. Switch them off with `game.noRemnants = true` or
+`registry.noRemnants = true` (the sim's `--no-remnants`).
+
+**The people** are monsters (`REMNANT_MONSTERS`: `tallow_widow`, `punter`,
+`chorister`, all `freq: 0`, `depth: [99, 99]`, `remnant: true`, `noLoot`) with
+`m.peaceful = true` and `m.remnant = 'tallow' | 'punt' | 'choir'`. While
+peaceful they take no damage and no statuses (`damage` and `addStatus` return
+early), never hunt, are not threats (`dangers`, auto-explore and resting carry
+on beside them), are spared by splashes and by aimed throws, zaps, shots and
+the hook (`spareFolk`), and shift about their hold on a stream of their own
+(`seed:remnant-idle:id:turn`), never stepping within a step of the doorway. One
+moved out (a wand of exchange from the dark) walks home. They have no Monster
+page and no Codex weight.
+
+**`game.harmless(m)`** is true for townsfolk and for the Remnants at peace. A mod
+that picks targets (an area spell, a rally, a scare) should skip
+`g.harmless(m)` rather than only `g.mdef(m).townsfolk`.
+
+**Talking.** Walk into one with your lantern at Wick or darker
+(`REMNANT.talkDial`; shut, set down or dry all count): no turn passes and
+`s.pendingChoice` becomes `{ kind: 'parley', people, member, title, text, leave,
+options }`; the first time, `discover('parley')`. Brighter, they refuse (no
+turn) and `s.parleyWarn` is set to the member's id; a second bump into the same
+one, with no turn spent and no parley between (either clears the warning),
+attacks: every one of that people on the level
+turns hostile for good, the hold is marked `angry`, `s.stats.remnantsAngered`
+counts it and `'remnantsAngered'(people, n)` is emitted. A confused stumble into
+one only jostles them.
+
+**Trading.** `choose(i)` on a parley runs `chooseParley(i)`: the offer must be in
+stock (`hold.sold[offerId]` against `stock`) and you must carry its `price` in
+lantern oil (never gold; flasks are not taken). Each trade is a free action,
+except a safe rest, which takes one turn; so the rest, the stew and the ride
+are refused with danger in sight (no turn-free heal or escape mid-fight). An
+offer you have no need of (full health, a map with nothing new for the gossip)
+is refused with no oil taken. The parley stays open with the stock as it now
+is, unless you were ferried off, and `c.note` holds what the last choice said
+(a refusal, or what you got), which the modal shows under the greeting. `'remnantTrade'(people, offerId)` is
+emitted. An offer is `{ id, name, desc, price, stock, do, item?, n?, ok? }`, and
+`do` is one of `'item'` (gives `item`, identified), `'rest'` (one turn: full
+health, poison and burning cured; refused with danger in sight), `'heal'` (half
+your health, poison cured), `'rumour'` (the stairs down, the landmark and the
+district vault on your map), `'ferry'` (set down within two of the stairs down;
+the stairs up on the Dawn Road), `'chart'` (every canal, bridge and quay on
+your map), `'devotion'` (`n` devotion through `addDevotion`) or `'warden'` (the
+Warden's health tonight and what it remembers). `ok(game)` hides an offer (the
+candle-tithe needs the Chapel). Prices and stock live in `REMNANT_PEOPLES` and
+are on `--tune` (`--tune REMNANT_PEOPLES.punt.offers.1.price=300`). The
+Tallow-Widows' **tallow bomb** (`tallowbomb`, never found or shelved) lays a 3x3
+of grease, bursts for 2d4 fire and sets it all burning (`game.tallowBomb`). Its
+`aoe: 1` makes the throw's aim show the 3x3 (any thrown item can set it).
+
+State (save version 14): `lv.remnantPlaced`; the hold as
+`{ id: 'remnant_hold', people, way, x, y, w, h, door, neck, inner, found, angry,
+sold, talks }` in `lv.specials`; `m.peaceful` and `m.remnant`; per run
+`s.remnants = { people: depth | 'none' }` and `s.parleyWarn`. The Chronicle is
+unchanged (no new key): the only lifetime trace is the `parley` Lore entry,
+which the pack turns live.
+
+The bot never trades: it declines a parley, treats a member at peace as a wall
+in its own paths, never names one as a blocker, and after a warning bump waits
+a turn so it cannot bump twice (`tools/sim.mjs`; `notes.parley` and
+`notes.remnantBlock` count both). Hints: `remnant`, `parley-bright`. Lore:
+`parley`.
 
 ## The Chronicle
 

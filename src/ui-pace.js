@@ -54,7 +54,7 @@ export function installPaceUi(UI) {
     for (let i = 0; i < lv.seen.length; i++) seen += lv.seen[i];
     const was = this._paceSeen && this._paceSeen.lv === lv ? this._paceSeen.n : seen;
     this._paceSeen = { lv, n: seen };
-    const anything = g.visibleMonsters().some((m) => !g.mdef(m).townsfolk);
+    const anything = g.visibleMonsters().some((m) => !g.harmless(m));
     return paceDelay(this.autoPace(), seen - was, anything, !!this.r?.reduced);
   };
 
@@ -70,7 +70,7 @@ export function installPaceUi(UI) {
       const t0 = performance.now();
       for (let k = 1; k < PACE.instantBatch && r === null && performance.now() - t0 < PACE.instantBudget; k++) {
         if (g.interrupt || g.s.over || g.s.pendingPerks || g.s.pendingChoice || g.s.shop || g.fx.some((e) => e.t === 'level' || e.t === 'card')) break;
-        if (g.visibleMonsters().some((m) => !g.mdef(m).townsfolk)) break;
+        if (g.visibleMonsters().some((m) => !g.harmless(m))) break;
         r = step();
       }
       return r;

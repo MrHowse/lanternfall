@@ -175,7 +175,7 @@ export const brewMethods = {
     for (const m of this.s.monsters) {
       if (m.hp <= 0 || m.disguised || m.asleep) continue;
       const d = this.mdef(m);
-      if (d.townsfolk || d.boss || cheb(m.x, m.y, p.x, p.y) > r || !this.blastReaches(p.x, p.y, m.x, m.y)) continue;
+      if (d.townsfolk || m.peaceful || d.boss || cheb(m.x, m.y, p.x, p.y) > r || !this.blastReaches(p.x, p.y, m.x, m.y)) continue;
       m.asleep = true; m.hunting = false; m.target = null; m.investigate = null;
       this.cancelTell?.(m);
       n++;
@@ -186,7 +186,7 @@ export const brewMethods = {
   },
   // The lamplit eye: every creature in sight is marked, as by a Lance.
   brewEye() {
-    const ms = this.visibleMonsters().filter((m) => !m.disguised && !this.mdef(m).townsfolk);
+    const ms = this.visibleMonsters().filter((m) => !m.disguised && !this.harmless(m));
     for (const m of ms) { m.status.marked = Math.max(m.status.marked || 0, BREWS.eye.turns + 1); this.fx.push({ t: 'mark', x: m.x, y: m.y }); }
     if (!ms.length) this.fx.push({ t: 'mark', x: this.player.x, y: this.player.y });
     this.msg(BREW_TEXT.eye(ms.length), 'magic');
@@ -201,7 +201,7 @@ export const brewMethods = {
   // Slipping: a free spot min..max tiles off, with nothing awake beside it.
   brewSlip() {
     const p = this.player, { min, max } = BREWS.slip;
-    const hostile = this.s.monsters.filter((m) => m.hp > 0 && !m.asleep && !m.disguised && !this.mdef(m).townsfolk);
+    const hostile = this.s.monsters.filter((m) => m.hp > 0 && !m.asleep && !m.disguised && !this.harmless(m));
     const ok = (x, y) => {
       const d = cheb(x, y, p.x, p.y);
       if (d < min || d > max || !this.walkableAt(x, y) || this.monsterAt(x, y)) return false;
@@ -291,7 +291,7 @@ export const brewMethods = {
   // False dawn: a Flash with no oil and no cooldown: dazzle by the Flash rules
   // (flashDaze), and light damage to what a Flash burns (flashBurns).
   brewDawn() {
-    const p = this.player, ms = this.visibleMonsters().filter((m) => !m.disguised && !this.mdef(m).townsfolk);
+    const p = this.player, ms = this.visibleMonsters().filter((m) => !m.disguised && !this.harmless(m));
     let burnt = 0;
     this.fx.push({ t: 'flash', x: p.x, y: p.y, r: Math.max(2, Math.round(this.stats().light)) });
     for (const m of ms) {

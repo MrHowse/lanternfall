@@ -5,6 +5,21 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Long game II: knowledge you keep (December 2026)
 
+- **The Remnants.** Three peoples never left the city: the Tallow-Widows in
+  the Chandlers' Ward, the Punt-folk in Bellwater and the Dimmed Choir in the
+  Glass Nave. Each keeps one hold a descent, behind a plain door. They are not
+  hunting you: turn your lantern down to Wick, or shut it, and walk into one to
+  talk. They trade for lantern oil, never gold: tallow bombs, eel stew, a punt
+  ride to the stairs down, a canal chart, a lullaby scroll, a potion of the
+  unseen, a candle-tithe for devotion, word of the Warden, and a safe night's
+  rest (the rest, stew and ride never with danger in sight). Bright, they will not talk, and walking into one again attacks: then
+  the whole people turns on you for good. Every descent has them, today's
+  descent too. Parley is now a Lore of Ruin entry you can find. Saves from
+  before this update cannot be continued (save version 14); your Chronicle
+  carries over. *For modders:* peoples, offers and prices are
+  `REMNANT_PEOPLES` in `src/data/remnants.js` (on `--tune`); a `parley`
+  pendingChoice kind; `game.harmless(m)` for target filters;
+  `game.noRemnants` and the sim's `--no-remnants` (MODDING.md, "The Remnants").
 - **The Keeper ending and the Archivist.** Find every page of the Codex and
   lifting the Dawnstone offers a third ending, SET IT BACK: the stone goes back
   in its cradle for the next age to find. It is a win like END HERE, worth

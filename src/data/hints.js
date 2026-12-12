@@ -19,6 +19,7 @@
 // every HINT_GAP turns. Mods add their own through the 'hints' filter (MODDING.md, "Hints").
 import { ARMS_FIELDS } from './arms.js';
 import { KEEPER_TEXT } from './keeper.js';
+import { REMNANT_TEXT } from './remnants.js';
 import { CHARM_FLAGS } from './charms.js';
 import { T, TILE } from '../tiles.js';
 import { INV_MAX } from '../game.js';
@@ -65,7 +66,7 @@ const S = (g) => g?.s || {};
 const below = (g) => (g?.s?.depth || 0) > 0;
 const def = (g, m) => g?.reg?.monster?.[m?.type] || {};
 const idef = (g, it) => g?.reg?.item?.[it?.type] || {};
-const seesMon = (g, fn) => facts(g).mons.some((m) => !def(g, m).townsfolk && fn(m, def(g, m)));
+const seesMon = (g, fn) => facts(g).mons.some((m) => !def(g, m).townsfolk && !m.peaceful && fn(m, def(g, m)));
 const seesTile = (g, id) => id != null && facts(g).tiles.has(id);
 const tick = (e) => e?.t === 'tick';
 // Tallow grease in view (src/surfaces.js; its code from the surfaces data).
@@ -247,6 +248,10 @@ export const HINTS = [
   // District secrets (src/secrets.js): the first vault you see.
   { id: 'secret-vault', when: (g, e) => tick(e) && typeof g.secretVault === 'function' && !!g.secretVault()?.found,
     text: 'You knew this vault would be here: know all but one of a district’s Lore of Ruin entries and, each descent, one waits on its depths. Mind its guards.', key: 'c' },
+  // The Remnants (src/remnants.js): the first of them you see, and the first time one will not talk to your light.
+  // (While the warning stands: s.parleyWarn, which the next turn spent clears; gap 0, the moment is short.)
+  { id: 'parley-bright', when: (g, e) => tick(e) && g.s?.parleyWarn != null, text: REMNANT_TEXT.hintBright, key: '[', gap: 0 },
+  { id: 'remnant', when: (g, e) => tick(e) && below(g) && facts(g).mons.some((m) => m.peaceful), text: REMNANT_TEXT.hint, key: '[' },
   // Monster pages (src/monsterpages.js): the first page opens on the first fight.
   { id: 'monster-page', when: (g, e) => tick(e) && typeof g.pageCounts === 'function' && seesMon(g, (m) => (g.pageCounts(m.type).fought || 0) > 0),
     text: 'You know this kind a little now: hover over it to read its page. Every page you fill is kept in the Chronicle, under Monsters.', key: ';' },

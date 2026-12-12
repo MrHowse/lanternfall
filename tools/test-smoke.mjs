@@ -264,6 +264,24 @@ const SETUPS = {
     assert.ok(g.cast('blade'), 'a blessed blade');
     assert.ok(lv.hallow && p.status.vigil && p.status.hallowed && p.devotion > 0);
   },
+  // 'remnant' (Long game II, item 4, src/remnants.js): the Tallow-Widows' hold
+  // on depth 3, the delver beside one of them at Wick with the parley open, so
+  // the hold, its people at peace and the open parley are saved and loaded
+  // mid-way (SAVE_VERSION 14), and the bot walks away from it and carries on.
+  remnant(g) {
+    const r = g.remnantHold(), p = g.player;
+    assert.ok(r && r.people === 'tallow', 'a hold on depth 3');
+    const m = g.s.monsters.find((o) => o.peaceful && o.hp > 0);
+    let at = null;
+    for (let dy = -1; dy <= 1 && !at; dy++) for (let dx = -1; dx <= 1 && !at; dx++) {
+      const x = m.x + dx, y = m.y + dy;
+      if ((dx || dy) && x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h && g.isFree(x, y)) at = [x, y];
+    }
+    p.x = at[0]; p.y = at[1]; g.afterMove();
+    g.setDial(1, true);
+    g.move(m.x - p.x, m.y - p.y);
+    assert.equal(g.s.pendingChoice?.kind, 'parley');
+  },
   // 'ice' digs a canal ring round the delver and freezes most of it (src/ice.js),
   // some to thaw within the replay and some to outlast it.
   ice(g) {
@@ -279,7 +297,7 @@ const SETUPS = {
     assert.ok(lv.ice, 'ice laid');
   },
 };
-const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease'], ['every-works-2', 'wanderer', 9, 'works'], ['every-roots', 'wanderer', 13, 'roots'], ['every-arts', 'wanderer', 9, 'arts'], ['every-ink', 'wanderer', 7, 'ink'], ['every-magic', 'wickwright', 6, 'magic'], ['every-faith', 'votary', 6, 'faith']]; // every-faith: a votary's ring, vigil, blessed blade and a lit candle (Magic and the Chapel, item 2) // every-magic: a wickwright's ward, mote and searing line (Magic and the Chapel) // every-ink: a night well leaking, ink pushed back, an inkling (group 6) // every-arts: a lance's lit line, marks, dazzle and the flash cooldown (group 6) // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn; every-works-2: a Wickworks vent line about to blast; every-roots: Rootward's roots catching fire (group 5)
+const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease'], ['every-works-2', 'wanderer', 9, 'works'], ['every-roots', 'wanderer', 13, 'roots'], ['every-arts', 'wanderer', 9, 'arts'], ['every-ink', 'wanderer', 7, 'ink'], ['every-magic', 'wickwright', 6, 'magic'], ['every-faith', 'votary', 6, 'faith'], ['every-remnant-2', 'wanderer', 3, 'remnant']]; // every-remnant-2: the Tallow-Widows' hold with a parley open (group 9, item 4) // every-faith: a votary's ring, vigil, blessed blade and a lit candle (Magic and the Chapel, item 2) // every-magic: a wickwright's ward, mote and searing line (Magic and the Chapel) // every-ink: a night well leaking, ink pushed back, an inkling (group 6) // every-arts: a lance's lit line, marks, dazzle and the flash cooldown (group 6) // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn; every-works-2: a Wickworks vent line about to blast; every-roots: Rootward's roots catching fire (group 5)
 const EVERY_STEPS = Number(process.env.SMOKE_EVERY_STEPS || 120);
 let everyChecks = 0;
 const firstDiff = (x, y, path = '') => {

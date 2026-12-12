@@ -48,6 +48,7 @@ function runTo(seed, depth, opts = {}) {
 function withVault(district, seed, opts = {}) {
   const d = D[district];
   const g = new Game(reg);
+  if (opts.noRemnants) g.noRemnants = true; // the vault keeps clear of the Remnants' hold (placed first), so compare without it
   g.newRun(seed, 'wanderer', { chronicle: opts.chronicle || knowing() });
   for (let k = d.depths[0]; k <= d.depths[1]; k++) { g.enterLevel(k); if (g.secretVault()) return g; }
   return null;
@@ -61,7 +62,7 @@ const vaultCells = (r) => {
 const inVault = (r, x, y) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
 
 // ---------- the map ----------
-test('the map: every homed entry is live, none twice, never the Hall, the rest are the unhomed five', () => {
+test('the map: every homed entry is live, none twice, never the Hall, the rest are the unhomed six', () => {
   const g = new Game(reg).newRun('sec-map');
   const live = new Set(g.loreLiveList().map((e) => e.id));
   assert.deepEqual(SECRET_DISTRICTS, DISTRICTS.filter((d) => d.id !== 'hall').map((d) => d.id));
@@ -181,10 +182,10 @@ test('never in today’s descent, a walked road or a descent with memories off, 
 test('placing is on its own stream: the level, its monsters, its items and the game rng are the same outside the vault (on its level)', () => {
   let compared = 0;
   for (const [district, seed] of [['cellarways', 'sec-same-1'], ['chandlers', 'sec-same-2'], ['bellwater', 'sec-same-3'], ['wickworks', 'sec-same-4'], ['nave', 'sec-same-5'], ['rootward', 'sec-same-6']]) {
-    const a = withVault(district, seed);
+    const a = withVault(district, seed, { noRemnants: true });
     if (!a) continue;
     const r = a.secretVault(), depth = a.s.depth;
-    const b = new Game(reg); b.noSecrets = true;
+    const b = new Game(reg); b.noSecrets = true; b.noRemnants = true;
     b.newRun(seed, 'wanderer', { chronicle: knowing() });
     for (let d = D[district].depths[0]; d <= depth; d++) b.enterLevel(d);
     assert.equal(a.rng.s, b.rng.s, `${district}: the run's rng`);
@@ -425,8 +426,8 @@ test('first sight says the district’s words, once; a revisit does not dig agai
   assert.equal(g.secretVault(), null);
 });
 
-test('a save keeps the vault and where each went (SAVE_VERSION 13)', () => {
-  assert.equal(SAVE_VERSION, 13);
+test('a save keeps the vault and where each went (SAVE_VERSION 13; 14: the Remnants)', () => {
+  assert.equal(SAVE_VERSION, 14);
   const g = withVault('nave', 'sec-save') || withVault('nave', 'sec-save-2');
   const r = g.secretVault();
   const g2 = new Game(reg, JSON.parse(JSON.stringify(g)));
