@@ -45,6 +45,8 @@ export const WARDEN_ADAPT = {
   sapper: { line: 'It remembers a sapper', who: 'a sapper', apply(g, m) { m.memory.fireproof = true; } },
   wickwright: { line: 'It remembers a wickwright', who: 'a wickwright', apply(g, m) { m.memory.spellWard = SPELL_WARD; } },
   votary: { line: 'It remembers a votary', who: 'a votary', apply(g, m) { m.memory.shrugPrayer = true; } },
+  // The Keeper ending's calling: named, but no stronger than DEFAULT_ADAPT (more health).
+  archivist: { line: 'It remembers an archivist, and has read its own history', who: 'an archivist', apply(g, m) { addHp(m, m.maxHp * DEFAULT_HP_MULT); } },
   // Not a calling: a dawn win. It holds on harder (DAWN.wardenHp more health).
   [DAWN_MEMORY]: { line: 'It remembers the stone carried home, and holds on harder', who: 'the stone carried home', apply(g, m) { addHp(m, DAWN.wardenHp); } },
 };

@@ -41,20 +41,20 @@ function arena(seed, pages = {}) {
 }
 const ids = (info) => (info.sections || []).map((s) => s.id);
 
-test('the Chronicle is version 4, with an empty `monsters`; codex stays reserved', () => {
-  assert.equal(CHRONICLE_VERSION, 4);
+test('the Chronicle is version 4 or later, with an empty `monsters`; codex stays reserved', () => {
+  assert.ok(CHRONICLE_VERSION >= 4);
   const c = emptyChronicle();
   assert.deepEqual(c.monsters, {});
   assert.deepEqual(c.codex, {});
   assert.equal(typeof CHRONICLE_MIGRATIONS[3], 'function');
 });
 
-test('a version 3 Chronicle walks to 4 and keeps everything; a stray monsters key keeps only counts', () => {
+test('a version 3 Chronicle walks up and keeps everything; a stray monsters key keeps only counts', () => {
   const old = { ...emptyChronicle(), v: 3, night: 9, totals: { runs: 9, kills: 40, votives: 2 }, monsters: { rat: { seen: 2, slain: 'lots', how: 'melee' }, bad: 7, list: [] } };
   delete old.codex;
   const { chron, from } = migrateChronicle(old);
   assert.equal(from, 3);
-  assert.equal(chron.v, 4);
+  assert.equal(chron.v, CHRONICLE_VERSION);
   assert.equal(chron.night, 9);
   assert.equal(chron.totals.kills, 40);
   assert.deepEqual(chron.monsters, { rat: { seen: 2, fought: 0, slain: 0, slainBy: 0, how: 'melee' } });
@@ -67,10 +67,10 @@ test('a version 3 Chronicle walks to 4 and keeps everything; a stray monsters ke
   assert.equal(newer.monsters.ogre.slain, 3);
 });
 
-test('the frozen version 1 veteran comes up to version 4 with no pages and nothing lost', () => {
+test('the frozen version 1 veteran comes up to date with no pages and nothing lost', () => {
   const { chron, from } = readChronicleText(v1VeteranText());
   assert.equal(from, 1);
-  assert.equal(chron.v, 4);
+  assert.equal(chron.v, CHRONICLE_VERSION);
   assert.deepEqual(chron.monsters, {});
   assert.ok(chron.totals.runs > 0 && chron.records.length > 0);
 });

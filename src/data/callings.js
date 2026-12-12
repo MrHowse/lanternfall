@@ -125,6 +125,25 @@ export const CALLINGS = [
       give('tinder', { qty: 3 });
     },
   },
+  {
+    // The Keeper ending (group 9): the first keeper win opens it (src/keeper.js).
+    id: 'archivist', name: 'Archivist', unlock: { stat: 'keeperWins', n: 1, text: 'Find every page of the Codex, then set the Dawnstone back' },
+    attr: { might: 9, agility: 10, wits: 12, grit: 9 }, lean: 'Wits, to read what others walk past.',
+    desc: 'Tamsin Reed’s apprentice. Knows every scroll on sight, and reads echoes by Wick light as well as Open. A dagger, leather, a scroll of mapping, one potion of healing and a flask of oil.',
+    // echoSight: the light an echo of the last night needs to show (src/echoes.js, lastNightShown; ECHO.sight otherwise).
+    trait: { echoSight: 3 },
+    setup(g, give) {
+      g.player.equip.weapon = give('dagger').id;
+      g.player.equip.armour = give('leather').id;
+      // One potion: the Wanderer's kit trades a potion of healing for the map and the scrolls.
+      // The bot wins less with it (roadmap, group 9: a second potion did not close the gap; the
+      // bot spends known scrolls worse than it reads unknown ones), so its tuning is parked.
+      give('p_heal');
+      give('oil');
+      give('s_map');
+      for (const d of g.reg.items) if (d.kind === 'scroll') g.identify(d.id);
+    },
+  },
 ];
 
 export const KITS = CALLINGS;

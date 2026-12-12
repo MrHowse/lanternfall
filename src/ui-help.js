@@ -178,13 +178,13 @@ export const HELP_TABS = [
     html: () => `
       <p>Every descent is a night, and the city keeps count. ${k(';')} opens the Chronicle.</p>
       <ul class="help-list">
-        <li><b>The Chronicle</b> keeps your descents, records, the fallen, a page on each monster you meet, and the <b>Codex</b>.</li>
+        <li><b>The Chronicle</b> keeps your descents, records, the fallen, a page on each monster you meet, and the <b>Codex</b>: know every page and the Dawnstone offers <b>Set it back</b>.</li>
         <li><b>The Long Night:</b> nights, lamps, landmarks and lore turn its pages on the Night card. Reread them in the Chronicle.</li>
         <li><b>The Relit City register:</b> the Shaft shows every city lamp ever relit, how often and by whom. Each descent’s lamps start dark.</li>
         <li><b>The flame remembers.</b> Your lantern is lit from the last delver who died, and carries up to three memories of how it went: warnings, not gifts.</li>
         <li><b>Gutterlights.</b> Where someone died, their lantern burns on for a few nights. Step on one for its oil or heirloom, or to tend it.</li>
         <li><b>Carried lanterns.</b> A unique that takes lanterns earns a title (see its tooltip). While one carries yours, the Wick Ledger pays to bring it home.</li>
-        <li><b>Sister Ama’s candle wall.</b> When a gutterlight burns down, Ama lights a candle for it. At ${EPITAPH_AT} candles she tells of the fallen (free); at ${RITE_AT}, for ${RITE_COST} gold once a descent, your flame can carry a death you pick from the line instead of its oldest memory.</li>
+        <li><b>Sister Ama’s candle wall.</b> A burnt-down gutterlight gets a candle. At ${EPITAPH_AT} candles she tells of the fallen (free); at ${RITE_AT}, for ${RITE_COST} gold once a descent, your flame can carry a death you pick.</li>
         <li><b>The Lore of Ruin.</b> What you learn of the city is kept for good: ${k('c')}, then the Lore of Ruin tab. Know all but one of a district’s entries and a guarded <b>vault</b> waits there each descent.</li>
         <li><b>Walk their road:</b> from the Line of the Flame, a recent death’s seed and streets, no memories. Get past their mark to avenge them.</li>
         <li><b>Unlocks</b> open over many descents. <b>Today’s descent</b> is the same for everyone, with no memories, fallen lanterns or vaults.</li>

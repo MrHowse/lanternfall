@@ -3,10 +3,12 @@
 //   empty     a first night: nothing found, nothing unlocked
 //   veteran   forty nights in: every Lore of Ruin entry a player can find (none
 //             still to come) and every landmark
-//             found, lamps lit night after night, three wins (so the Warden
-//             remembers three callings and every calling is open), and three
-//             deaths since the last win (a line of the flame, flame memories and
-//             gutterlights below)
+//             found, lamps lit night after night, every page of the Codex (one a
+//             night, nights 1-18, so every chapter's stairs are known), three
+//             wins (so the Warden remembers three callings), the last of them a
+//             keeper win (the Dawnstone set back, so every calling is open, the
+//             Archivist too), and three deaths since the last win (a line of the
+//             flame, flame memories and gutterlights below)
 //   veteran-magic  the veteran, but its last two wins were a wickwright and a
 //             votary, so the Warden remembers both (Magic and the Chapel: the
 //             spellWard and shrugPrayer memories; the plain veteran never meets
@@ -28,11 +30,14 @@ import { fileURLToPath } from 'node:url';
 import { Game } from '../src/game.js';
 import { advanceChronicle, emptyChronicle, normaliseChronicle } from '../src/chronicle.js';
 import { WARDEN_MEMORY_MAX } from '../src/data/warden-memory.js';
+import { CODEX } from '../src/data/echoes.js';
 
 export const VETERAN_NIGHTS = 40;
 // The wins, by night and calling. The last three wins are what the Warden remembers.
 export const VETERAN_WINS = { 25: 'alchemist', 31: 'veteran', 37: 'sapper' };
 export const MAGIC_VETERAN_WINS = { 25: 'sapper', 31: 'wickwright', 37: 'votary' };
+// The night whose win is a keeper win (the Dawnstone set back: it opens the Archivist).
+export const VETERAN_KEEPER_NIGHT = 37;
 // The deaths after the last win (nights 38-40): the line of the flame. Killers
 // are monster ids; any the registry lacks are left out of the record.
 const LAST_DEATHS = [
@@ -71,13 +76,18 @@ export function veteranChronicle(reg, wins = VETERAN_WINS) {
       kills: 25 + deepest * 3, gold: 200 + 40 * deepest, deathBy: won ? null : death ? deathRec(reg, death).deathBy : 'a cave rat', score: 0,
       uniques: [], relics: [], date: Date.UTC(2026, 10, night),
       tally: { votives: VOTIVES_A_NIGHT, devotion: VOTIVES_A_NIGHT * 2 },
+      ...(won ? { ending: night === VETERAN_KEEPER_NIGHT ? 'keeper' : 'end' } : {}),
+      ...(won && night === VETERAN_KEEPER_NIGHT ? { keeper: true } : {}),
     };
     const events = [];
     // Lore and landmarks come in a few a night, all found by night 20.
     for (let i = night - 1; i < lore.length; i += 20) events.push({ t: 'lore', id: lore[i] });
     for (let i = night - 1; i < landmarks.length; i += 20) events.push({ t: 'landmark', id: landmarks[i], depth: 3 });
     for (let i = 0; i < LAMPS_A_NIGHT; i++) events.push({ t: 'lampLit', depth: 2 + i });
+    // The Codex: one page a night, every page by night 18.
+    if (CODEX[night - 1]) events.push({ t: 'codex', id: CODEX[night - 1].id });
     if (won) events.push({ t: 'win', calling: won });
+    if (won && night === VETERAN_KEEPER_NIGHT) events.push({ t: 'keeperWin', calling: won, name: summary.name });
     else if (death) events.push({ t: 'death', rec: deathRec(reg, death) });
     chron = advanceChronicle(chron, summary, events).chron;
   }

@@ -23,6 +23,7 @@ import { LONG_NIGHT_TEXT as LN } from './data/longnight.js';
 import { addPages, bookKinds, pageSectionsFor, pageLocks, tellsOfDef } from './monsterpages.js';
 import { PAGE_TEXT as MP } from './data/monsterpages.js';
 import { CODEX_TEXT } from './data/echoes.js';
+import { KEEPER_TEXT } from './data/keeper.js';
 
 // Later chunks add marks to the Shaft: SHAFT_MARKERS.push((game, depth, chron) => html).
 // game is the descent in progress (or the one just ended), or null on the title screen.
@@ -33,6 +34,11 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const $ = (id) => document.getElementById(id);
 const first = (name) => String(name || 'Someone').split(' ')[0];
 const NIGHT_LINES = 4; // change lines on the Night card
+// The head's "N won" note: one parenthetical, e.g. " (1 at dawn, 1 kept)".
+export function wonHow(t = {}) {
+  const parts = [t.dawnWins ? `<b>${t.dawnWins}</b> at dawn` : '', t.keeperWins ? `<b>${t.keeperWins}</b> kept` : ''].filter(Boolean);
+  return parts.length ? ` (${parts.join(', ')})` : '';
+}
 
 // The city's strata, for when the districts module (game.districtFor) is not there.
 const BANDS = [
@@ -108,6 +114,8 @@ const CSS = `
 .names tr.won td:first-child::before{content:"\\2600 ";color:#ffd34d}
 .names tr.dawn td{color:#fff1a8}
 .names tr.dawn td:first-child::before{content:"\\2739 ";color:#ffe08a}
+.names tr.keeper td{color:#cfe4ff}
+.names tr.keeper td:first-child::before{content:"\\2261 ";color:#9fc4e8}
 .chron .sorts{display:flex;gap:6px;align-items:center;color:var(--dim);font-size:14px;margin-bottom:8px}
 .chron .sorts button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:2px 10px}
 .chron .sorts button[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
@@ -298,7 +306,7 @@ export function installChronicleUi(UI) {
       const y = sheet.querySelector('.scrollbox')?.scrollTop || 0;
       sheet.innerHTML = `
         <h2>The Chronicle</h2>
-        <p class="head">Night <b>${ui.nightNow()}</b> · <b>${t.runs || 0}</b> ${t.runs === 1 ? 'descent' : 'descents'} · <b>${t.wins || 0}</b> won${t.dawnWins ? ` (<b>${t.dawnWins}</b> at dawn)` : ''} · deepest <b>${t.deepest || 0}</b> · <b>${t.kills || 0}</b> slain${t.lampsLit ? ` · <b>${t.lampsLit}</b> ${t.lampsLit === 1 ? 'lamp' : 'lamps'} relit` : ''}${t.landmarks ? ` · <b>${t.landmarks}</b> ${t.landmarks === 1 ? 'landmark' : 'landmarks'} found` : ''}</p>
+        <p class="head">Night <b>${ui.nightNow()}</b> · <b>${t.runs || 0}</b> ${t.runs === 1 ? 'descent' : 'descents'} · <b>${t.wins || 0}</b> won${wonHow(t)} · deepest <b>${t.deepest || 0}</b> · <b>${t.kills || 0}</b> slain${t.lampsLit ? ` · <b>${t.lampsLit}</b> ${t.lampsLit === 1 ? 'lamp' : 'lamps'} relit` : ''}${t.landmarks ? ` · <b>${t.landmarks}</b> ${t.landmarks === 1 ? 'landmark' : 'landmarks'} found` : ''}</p>
         <div class="tabs" role="tablist">${tabs.map(([id, name], i) => `<button role="tab" data-tab="${id}" aria-selected="${tab === id}"><kbd>${i + 1}</kbd>${name}</button>`).join('')}</div>
         <div role="tabpanel">${body}</div>
         <div class="btns"><button class="btn main" id="ch-back"><kbd>Esc</kbd> Back</button></div>`;
@@ -377,8 +385,9 @@ export function installChronicleUi(UI) {
     else recs.sort((a, b) => (b.night || 0) - (a.night || 0));
     const kin = (r) => [reg.ancestry?.[r.ancestry]?.name, reg.calling?.[r.calling || r.kit]?.name].filter(Boolean).join(' ');
     // group 7: a dawn win (the stone carried to Emberwell), and a win that fell on the road home.
-    const cause = (r) => (r.dawn ? 'Carried the Dawnstone home at dawn' : r.ending === 'road' ? `Lifted the Dawnstone, fell on the road home${r.road?.fell?.depth ? ` at depth ${r.road.fell.depth}` : ''}` : r.won ? 'Lifted the Dawnstone' : r.deathBy ? `Taken by ${causeName(r.deathBy)}` : 'Lost in the dark');
-    const rows = recs.map((r) => `<tr class="${r.dawn ? 'won dawn' : r.won ? 'won' : ''}"><td>${esc(r.name || 'Someone')}<small>${esc(kin(r))}</small></td><td class="n">${r.night ?? ''}</td>
+    // group 9: a keeper win (the stone set back, src/keeper.js).
+    const cause = (r) => (r.dawn ? 'Carried the Dawnstone home at dawn' : r.keeper ? KEEPER_TEXT.cause : r.ending === 'road' ? `Lifted the Dawnstone, fell on the road home${r.road?.fell?.depth ? ` at depth ${r.road.fell.depth}` : ''}` : r.won ? 'Lifted the Dawnstone' : r.deathBy ? `Taken by ${causeName(r.deathBy)}` : 'Lost in the dark');
+    const rows = recs.map((r) => `<tr class="${r.dawn ? 'won dawn' : r.keeper ? 'won keeper' : r.won ? 'won' : ''}"><td>${esc(r.name || 'Someone')}<small>${esc(kin(r))}</small></td><td class="n">${r.night ?? ''}</td>
       <td>${esc(r.deepestName || `Depth ${r.deepest ?? r.depth ?? '?'}`)}<small>depth ${r.deepest ?? '?'} · level ${r.level ?? '?'}</small></td><td>${esc(cause(r))}</td><td class="n">${r.score ?? 0}</td></tr>`).join('');
     const b = (id, name) => `<button data-sort="${id}" aria-pressed="${sort === id}">${name}</button>`;
     return `<div class="sorts">Sort by ${b('night', 'night')}${b('depth', 'depth')}${b('score', 'score')}</div>

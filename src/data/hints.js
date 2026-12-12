@@ -18,6 +18,7 @@
 // Hints are tried in list order, so put the urgent ones first. At most one shows
 // every HINT_GAP turns. Mods add their own through the 'hints' filter (MODDING.md, "Hints").
 import { ARMS_FIELDS } from './arms.js';
+import { KEEPER_TEXT } from './keeper.js';
 import { CHARM_FLAGS } from './charms.js';
 import { T, TILE } from '../tiles.js';
 import { INV_MAX } from '../game.js';
@@ -240,6 +241,9 @@ export const HINTS = [
     text: 'That shimmer is an echo of the last night. Step into it while your light is up and watch what it remembers.' },
   { id: 'codex', when: (g, e) => tick(e) && (S(g).chronOut || []).some((x) => x?.t === 'codex'),
     text: 'The Drowned Archive in Emberwell keeps that page. Read it there, or in the Chronicle under Codex.', key: ';' },
+  // The Keeper ending (src/keeper.js): every Codex page known, below the town.
+  { id: 'keeper', when: (g, e) => tick(e) && below(g) && typeof g.keeperReady === 'function' && g.keeperReady(),
+    text: KEEPER_TEXT.hint, key: ';' },
   // District secrets (src/secrets.js): the first vault you see.
   { id: 'secret-vault', when: (g, e) => tick(e) && typeof g.secretVault === 'function' && !!g.secretVault()?.found,
     text: 'You knew this vault would be here: know all but one of a district’s Lore of Ruin entries and, each descent, one waits on its depths. Mind its guards.', key: 'c' },
@@ -370,4 +374,5 @@ export const CHOOSE_WHY = {
   sapper: 'Pick it if fire and a long pole sound like a plan.',
   wickwright: 'Pick it to fight from a distance with your oil, and keep an eye on the gauge.',
   votary: 'Pick it to give light away for grace: candles and lamps first, miracles after.',
+  archivist: 'Pick it to know your scrolls before you read them, and catch an echo in a dimmer light.',
 };

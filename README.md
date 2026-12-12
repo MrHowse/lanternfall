@@ -112,7 +112,8 @@ game-over screen, and a text size setting.
 and two more to unlock), each with attribute changes and one trait, and a
 calling (Wanderer, Lamplighter, Sellsword, Alchemist, Night walker, Veteran,
 the Sapper once you know enough of the Lore of Ruin, the Wickwright once you
-have relit 4 city lamps, and the Votary once you have lit 6 wayside candles)
+have relit 4 city lamps, the Votary once you have lit 6 wayside candles, and
+the Archivist once you have set the Dawnstone back)
 that sets your starting gear. Then spend points on **Might** (melee, throws), **Agility**
 (accuracy, dodge), **Wits** (oil, traps, wands, experience) and **Grit**
 (health, healing, poison). Ten in everything is the plain average delver.
@@ -220,7 +221,10 @@ stone lights you at radius 9 and cannot be shuttered, every depth wakes and
 hunts you, hollows climb the stairs after you (a relit city lamp's ring keeps
 them off), and nothing takes you up but the stairs: not the lamp line, not a
 scroll of recall, not a fall. The night is already won, so falling on the road
-still counts as a win.
+still counts as a win. And once you know every page of the Codex, the stone
+also offers SET IT BACK: a keeper's win worth half again, which opens the
+Archivist, Tamsin Reed's apprentice, who knows every scroll on sight and sees
+echoes by Wick light. Not in today's descent or a walked road.
 
 **Relight the city.** Every depth from 2 to 14 has a dead city lamp `Ψ`.
 Pour in oil and kindle it from your own lantern: the brighter the dial, the
@@ -311,6 +315,7 @@ in Node too (the tests and the bot use it there).
 | `src/arts.js`, `src/data/arts.js` | Weapon arts on the `hit` event: the mace's and great hammer's shove (walls, other monsters, chasms, fire, oil) and the lamphook's reach and pull (`v`). |
 | `src/chronicle.js`, `src/flame.js` | The Chronicle (the lifetime store, pure) and the Line of the Flame: memories and gutterlights. |
 | `src/echoes.js`, `src/ui-codex.js` | Echoes of the last night and the Codex: placing and playing echoes, filing pages; the Archive and the book. |
+| `src/keeper.js`, `src/data/keeper.js`, `src/packs/keeper.js` | The Keeper ending: SET IT BACK, offered with every Codex page known; the keeper's win and its score; the Chronicle's `keeperWins` (the Archivist's unlock). |
 | `src/secrets.js`, `src/data/secrets.js`, `src/packs/secrets.js` | District secrets: each Lore of Ruin entry's home district, and the guarded vault an open district gets once a descent (dug, taken over or raised on its own seed stream). |
 | `src/monsterpages.js` | Monster pages: what you have learnt about each kind, counted per run, kept in the Chronicle, shown in tooltips. |
 | `src/gen/` | District map generators: `cellarways.js`, `chandlers.js` (the Chandlers' Ward), `bellwater.js` (canals), `wickworks.js` (the Wickworks foundry), `nave.js` (the Glass Nave), `rootward.js` (Rootward's roots). |

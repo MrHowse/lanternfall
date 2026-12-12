@@ -125,12 +125,13 @@ export const echoesMethods = {
     const e = this.level?.lastNight;
     return e && !e.played ? e : null;
   },
-  // Is it in your light now? Only your own lantern shows it, at ECHO.sight or more.
+  // Is it in your light now? Only your own lantern shows it, at ECHO.sight or more
+  // (a calling's trait.echoSight lowers that: the Archivist reads them by Wick light).
   lastNightShown() {
     const e = this.lastNight(), p = this.player;
     if (!e || !this.vis || !this.vis[idx(this.level, e.x, e.y)]) return false;
     const st = this.stats();
-    return !!st.lit && st.light >= ECHO.sight && Math.hypot(e.x - p.x, e.y - p.y) <= st.light + 0.5;
+    return !!st.lit && st.light >= (this.trait?.('echoSight') ?? ECHO.sight) && Math.hypot(e.x - p.x, e.y - p.y) <= st.light + 0.5;
   },
   // The echo at (x, y), if it shows there now (the tooltip).
   lastNightAt(x, y) {

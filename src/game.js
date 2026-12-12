@@ -2372,3 +2372,7 @@ Object.assign(Game.prototype, faithMethods); installFaith(Game.prototype);
 // Installed last: it wraps enterLevel, die and the lantern after everything else.
 import { dawnRoadMethods, installDawnRoad } from './dawnroad.js';
 Object.assign(Game.prototype, dawnRoadMethods); installDawnRoad(Game.prototype);
+// The Keeper ending (roadmap group 9): every Codex page known, the stone set back.
+// After the Dawn Road, so its summary() wraps last.
+import { keeperMethods, installKeeper } from './keeper.js';
+Object.assign(Game.prototype, keeperMethods); installKeeper(Game.prototype);
