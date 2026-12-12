@@ -325,7 +325,7 @@ How it plays: the Wickwright fights in bursts at range, goes to Blaze for one bi
 | Lv | id | Name | Dev | Aim | Effect |
 |---|---|---|---|---|---|
 | 1 | `turn` | Turn the Dark | 2 | self | Every `darkThing` within 6 on a clear line: `cancelTell`, afraid 8. Uniques afraid 2; bosses and `noDazzle` dazzled 1 only. Refused, at no cost, with none in reach. |
-| 1 | `mercy` | Small Mercy | 2 | self | Heal `4 + p.level` (design: `5 + p.level`) and draw out poison; refused when whole and well. |
+| 1 | `mercy` | Small Mercy | 2 | self | Heal `4 + floor(0.75 x p.level)` (design: `5 + p.level`) and draw out poison; refused when whole and well. |
 | 2 | `blade` | Bless the Blade | 3 | self | Status `hallowed` 25 turns: each melee blow that lands adds 2 light damage, 4 against a `darkThing` (on the `hit` event, as `src/packs/arms.js` wires gifts). |
 | 3 | `rebuke` | Rebuke | 3 (design: 2) | one foe in sight within 7, clear line | `2d6` + half `p.level` (design: + `p.level`) light; a `darkThing` takes double and is afraid 4; a boss takes plain damage. |
 | 4 | `ring` | Hallowed Ring | 4 | your tile | `lv.hallow = { x, y, r: 3, until: turn + 40 }`, one a level (a new one replaces it). Not a light. Inside: a `darkThing` cannot step in (a `canStep` wrapper); ink does not spread in (`|| this.inHallow(x, y)` beside the `lampSheltered` checks in `src/inkdark.js`); no wanderer turns up (extend the `maybeWander` wrapper); you heal twice as fast (a regen multiplier like `lampRegen`); holy ground. |

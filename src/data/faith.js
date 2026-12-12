@@ -53,7 +53,7 @@ export const PRAYERS = {
     reach: 6, afraid: 8, uniqueAfraid: 2, bossDazzle: 1 },
   // Heal healBase + your level, and draw out poison.
   mercy: { id: 'mercy', name: 'Small Mercy', level: 1, school: 'candle', pays: 'devotion', cost: 2, aim: 'self', colour: '#ffe9c0',
-    healBase: 4, perLevel: 1 }, // heal healBase + level x perLevel (rounded down); item 5 (tuning): perLevel 0.5 -> 1
+    healBase: 4, perLevel: 0.75 }, // heal healBase + level x perLevel (rounded down); item 5 (tuning): perLevel 0.5 -> 1; review (fresh seeds): 1 -> 0.75
   // Your blows carry light for `turns` turns: +light damage, +dark against a thing of the dark.
   blade: { id: 'blade', name: 'Bless the Blade', level: 2, school: 'candle', pays: 'devotion', cost: 3, aim: 'self', colour: '#ffe08a',
     turns: 25, light: 2, dark: 4 },
@@ -79,7 +79,7 @@ export const PRAYERS = {
 // What each prayer does, in one short line (the Rites sheet and the help). F is unused: prayers ignore the dial.
 export const PRAYER_DESC = {
   turn: (S) => `Every thing of the dark within ${S.reach} that you can see is turned: it drops what it was winding up and flees for ${S.afraid} turns. Uniques flee ${S.uniqueAfraid}; the great ones are only dazzled.`,
-  mercy: (S) => `Heal ${S.healBase} + ${S.perLevel === 1 ? 'your level' : S.perLevel === 0.5 ? 'half your level' : `your level x ${S.perLevel}`}, and draw out poison.`,
+  mercy: (S) => `Heal ${S.healBase} + ${S.perLevel === 1 ? 'your level' : S.perLevel === 0.5 ? 'half your level' : S.perLevel === 0.75 ? 'three quarters of your level' : `your level x ${S.perLevel}`}, and draw out poison.`,
   blade: (S) => `For ${S.turns} turns your blows carry light: +${S.light} damage, +${S.dark} to things of the dark.`,
   rebuke: (S) => `A word of light at the first thing in its path (range ${S.range}): ${S.dice} + ${S.perLevel === 1 ? 'your level' : S.perLevel === 0.5 ? 'half your level' : `your level x ${S.perLevel}`}. Things of the dark take double and flee.`,
   ring: (S) => `A hallowed ring (radius ${S.r}) round where you stand, for ${S.turns} turns. Things of the dark cannot step in, ink cannot spread in, nothing new turns up, and you heal twice as fast inside.`,

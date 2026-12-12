@@ -87,7 +87,9 @@ What changed, newest first, written for players. Each entry ends with a short
   relic no longer reads "your the". The devotion line on the side panel and the
   Prayers sheet are shorter, so neither spills over. Two blessing texts are
   corrected (Warm Hands names the Second wind perk; Clear Sight says what it
-  does when you sense no traps yet). *For modders:* `game.wardSoak(n)` is now
+  does when you sense no traps yet). Small Mercy now heals 4 + three quarters
+  of your level (it was 4 + your level): measured on fresh seeds, the Votary
+  was winning clearly more often than the other callings. *For modders:* `game.wardSoak(n)` is now
   called by `game.damage()` after resistances, not through the
   `'playerDamage'` filter; `game.vigilOpen()` reads `s.faith.vigilDeep`;
   `s.faith.prayers` is gone (prayers are counted in `s.magic.n`); the sim has a

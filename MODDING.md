@@ -1483,7 +1483,7 @@ to the Chronicle's lifetime totals (version 3). The Votary unlocks on
 | Lv | Prayer | Devotion | Aim | What it does |
 |---|---|---|---|---|
 | 1 | Turn the Dark | 2 | self | every thing of the dark (`darkThing`) within 6 on a clear line drops its tell and is afraid 8 turns (a unique 2; a boss is dazzled 1; `noDazzle` shrugs); refused, at no cost, with none in reach |
-| 1 | Small Mercy | 2 | self | heal 4 + your level (`healBase` + level x `perLevel`), cure poison; refused when whole and well |
+| 1 | Small Mercy | 2 | self | heal 4 + three quarters of your level, rounded down (`healBase` + level x `perLevel`, 0.75), cure poison; refused when whole and well |
 | 2 | Bless the Blade | 3 | self | status `hallowed` 25 turns: each melee blow that lands adds 2 light damage, 4 to a thing of the dark (the `'hit'` event) |
 | 3 | Rebuke | 3 | bolt, 7 | 2d6 + half your level light at the first thing hit; double, and afraid 4, for a thing of the dark that is not a boss (uniques are not frightened) |
 | 4 | Hallowed Ring | 4 | self | `level.hallow`, radius 3, 40 turns, one a level: a thing of the dark outside cannot step in (`canStep`), ink cannot spread in, no wanderer turns up while you stand in it, you heal twice as fast (`hallowRegen`), holy ground |
