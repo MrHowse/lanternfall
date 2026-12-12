@@ -67,6 +67,12 @@ button.row:hover,button.row:focus-visible{background:var(--panel2);border-color:
 .row .iu{color:var(--dim);font:13px "Alegreya Sans",sans-serif}
 .list .grp{color:var(--dim);font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:6px 6px 2px}
 .list .grp:first-child{padding-top:0}
+/* Gear comparison under an item's facts (ui.compareHtml): what you would gain or lose wearing it */
+.cmp{margin:6px 0;font-size:15px}
+.cmp > .k{color:#c9c2b4}
+.cmp .was{color:var(--dim)}
+.cmp .up{color:#7ddf6a}
+.cmp .down{color:#ff8a7a}
 .mhp{height:4px;background:#0008;border-radius:2px;margin-top:2px}.mhp i{display:block;height:100%;border-radius:2px}
 .empty{color:var(--dim);font-size:14px;padding:2px 6px}
 #mini{width:100%;height:auto;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;margin-top:6px;background:#07090b}

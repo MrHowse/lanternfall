@@ -61,5 +61,60 @@ test('rows come under "In use" and "Pack", numbered by their place in the list',
   assert.ok(!ui.groupedRows(ui.inUseFirst(p.inv), (it) => it.type).includes('grp'));
 });
 
+// ---------- comparing gear (ui.gearCompare) ----------
+const add = (g, type, ex = {}) => { const it = g.makeItem(type, { qty: 1, ...ex }); delete it.x; delete it.y; g.player.inv.push(it); return it; };
+
+test('a weapon compares with the one you wield, from the side panel numbers', () => {
+  const { g, p, ui } = setup();
+  const before = g.stats();
+  const dagger = add(g, 'dagger', { ench: 2 });
+  const [c] = ui.gearCompare(dagger);
+  assert.equal(c.slot, 'weapon');
+  assert.ok(c.old && g.isEquipped(c.old));
+  const dmg = c.rows.find((r) => r.label === 'damage'), acc = c.rows.find((r) => r.label === 'accuracy');
+  assert.ok(dmg && dmg.better && acc && acc.better, '+2 is better at both');
+  assert.equal(acc.will - acc.was, 6, 'a plus is worth 3 accuracy');
+  // Nothing was really changed.
+  assert.deepEqual(g.stats(), before);
+  assert.ok(!g.isEquipped(dagger));
+  assert.ok(p.inv.includes(dagger) && !p.inv.some((x) => x.id === -1));
+});
+
+test('an untried piece compares as its kind alone: its hidden plus is not given away', () => {
+  const { g, ui } = setup();
+  const plain = add(g, 'dagger'), hidden = add(g, 'dagger', { veiled: true, ench: 3 });
+  assert.deepEqual(ui.gearCompare(hidden)[0].rows, ui.gearCompare(plain)[0].rows);
+  assert.ok(ui.gearCompare(hidden)[0].rows.every((r) => !Number.isNaN(parseFloat(r.will))), 'no NaN');
+});
+
+test('nothing to compare for what you wear already or cannot wear', () => {
+  const { g, p, ui } = setup();
+  assert.equal(ui.gearCompare(p.inv.find((it) => g.isEquipped(it))), null);
+  assert.equal(ui.gearCompare(p.inv.find((it) => it.type === 'p_heal')), null);
+});
+
+test('a ring goes on a free hand; with both hands full it is compared with each ring', () => {
+  const { g, ui } = setup();
+  const second = add(g, 'ring_light');
+  const one = ui.gearCompare(second);
+  assert.equal(one.length, 1);
+  assert.equal(one[0].old, null, 'a free hand');
+  g.toggleEquip(second.id);
+  const third = add(g, 'ring_light');
+  const two = ui.gearCompare(third);
+  assert.equal(two.length, 2);
+  assert.ok(two.every((c) => c.old && c.old.type === 'ring_light'));
+  assert.ok(ui.compareHtml(third).includes('In place of your'));
+});
+
+test('a cursed piece you wear is said to stay on', () => {
+  const { g, p, ui } = setup();
+  const w = g.equipped('weapon');
+  w.cursed = true;
+  const [c] = ui.gearCompare(add(g, 'mace'));
+  assert.ok(c.stuck);
+  assert.ok(ui.compareHtml(p.inv[p.inv.length - 1]).includes('cursed and will not come off'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

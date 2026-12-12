@@ -104,6 +104,16 @@ What changed, newest first, written for players. Each entry ends with a short
   takes worn gear as before. *For modders:* `ui.inUseFirst(list)`,
   `ui.slotWord(it)` and `ui.groupedRows(list, row)` in `src/ui.js`; the engine's
   `game.sell()` is unchanged (the sim's bot and mods can still sell worn gear).
+- **Gear compared with what you wear.** Choose a weapon, armour, ring, charm or
+  lens in your pack or on a shop's shelf and it says what wearing it would do to
+  the numbers on your side panel, in place of what you have on: *In place of
+  your dagger: damage 1-4 → 1-8 · accuracy 75 → 60*, green for better and red
+  for worse (damage, accuracy, dodge, armour, crit and sight). A ring is
+  compared with each ring you wear when both hands are full; a cursed piece
+  says it will not come off. Untried gear is compared as its kind alone, so a
+  hidden plus or curse stays hidden. *For modders:* `ui.gearCompare(it, known)`
+  and `ui.compareHtml(it, known)` in `src/ui.js`, and `gearRows(now, then)`,
+  which compares two `game.stats()` results.
 - **A sleeping monster no longer threatens a blow.** A monster put to sleep in
   the middle of a wind-up (a wand of drowse, a lullaby) used to leave its
   hatched tiles on the floor for the rest of the visit, though the blow could

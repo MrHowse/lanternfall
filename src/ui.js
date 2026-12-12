@@ -75,6 +75,22 @@ const DIRS = {
   Numpad8: [0, -1], Numpad2: [0, 1], Numpad4: [-1, 0], Numpad6: [1, 0], Numpad7: [-1, -1], Numpad9: [1, -1], Numpad1: [-1, 1], Numpad3: [1, 1],
 };
 
+// The side panel's numbers that differ between two stats() results, each with
+// whether the change is for the better (gearCompare).
+export function gearRows(now, then) {
+  const rows = [];
+  const dmg = (st) => diceRange(st.dice).map((v) => v + st.dmgBonus);
+  const [a0, a1] = dmg(now), [b0, b1] = dmg(then);
+  if (a0 !== b0 || a1 !== b1) rows.push({ label: 'damage', was: `${a0}-${a1}`, will: `${b0}-${b1}`, better: b0 + b1 > a0 + a1 || (b0 + b1 === a0 + a1 && b0 > a0) });
+  const num = (label, k, f = (v) => v) => { if (now[k] !== then[k]) rows.push({ label, was: f(now[k]), will: f(then[k]), better: then[k] > now[k] }); };
+  num('accuracy', 'acc');
+  num('dodge', 'dodge');
+  num('armour', 'ac');
+  num('crit', 'crit', (v) => `${Math.round(v * 100)}%`);
+  num('sight', 'light');
+  return rows;
+}
+
 export class UI {
   // Side-panel extras: { id, order, html(game) }, shown in order under the vitals (src/ui-lantern.js).
   static sideBlocks = [];
@@ -1210,6 +1226,7 @@ export class UI {
           <div class="detail">${it ? `
             <h3><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span>${esc(g.itemName(it))}</h3>
             ${facts ? `<p class="k">${facts}</p>` : ''}
+            ${mode === 'use' ? this.compareHtml(it, known) : ''}
             <p>${esc(known ? d.desc : 'You don’t know what this does yet. Use it to find out, or throw it at something.')}</p>
             <div class="btns">
               ${mode === 'throw' ? '<button class="btn main" id="i-throw"><kbd>Enter</kbd> Throw</button>' : `<button class="btn main" id="i-use"><kbd>Enter</kbd> ${verb(it)}</button><button class="btn" id="i-throw"><kbd>T</kbd> Throw</button>`}
@@ -1277,6 +1294,46 @@ export class UI {
     for (const b of document.querySelectorAll('.perk')) b.onclick = () => pick(Number(b.dataset.i));
     $('r-keep').onclick = () => this.closeModal();
     return true;
+  }
+
+  // ---------- comparing gear (the pack and shop panels) ----------
+  // What putting on `it` would do to the numbers on the side panel, in place of
+  // what you wear in its slot (or each ring, when both hands are full). Worked
+  // out by game.stats() with the piece swapped in for a moment, so every bonus
+  // counts as it does when worn. A piece you have not tried (or do not know)
+  // counts as its kind alone: no plus, affix or curse is given away.
+  // null for what cannot be worn or is worn already; else [{ slot, old, stuck, rows }].
+  gearCompare(it, known = true) {
+    const g = this.game, p = g.player;
+    const slots = slotsFor(g.idef(it).kind).filter((k) => k in p.equip);
+    if (!slots.length || g.isEquipped(it)) return null;
+    const free = slots.find((k) => !p.equip[k]);
+    const probe = { ...it, id: -1 };
+    if (it.veiled || !known) { probe.ench = 0; delete probe.affix; delete probe.cursed; delete probe.veiled; } // stats() reads ench as a number
+    const now = g.stats(), inv0 = p.inv, eq0 = p.equip;
+    return (free ? [free] : slots).map((slot) => {
+      const old = g.equipped(slot);
+      let then;
+      try {
+        p.inv = [...inv0.filter((x) => x !== it), probe];
+        p.equip = { ...eq0, [slot]: probe.id };
+        then = g.stats();
+      } finally { p.inv = inv0; p.equip = eq0; }
+      return { slot, old, stuck: !!old && !!g.isStuck?.(old), rows: gearRows(now, then) };
+    });
+  }
+  // The comparison as HTML: one line per slot it could go in.
+  compareHtml(it, known = true) {
+    const g = this.game, cmp = this.gearCompare(it, known);
+    if (!cmp) return '';
+    return cmp.map(({ slot, old, stuck, rows }) => {
+      const where = old ? `In place of your ${esc(g.itemName(old))}` : slot === 'weapon' ? 'In place of your bare hands' : `In your empty ${esc(SLOT_NAMES[slot] || slot)} slot`;
+      if (stuck) return `<p class="cmp"><span class="k">${where}:</span> it is cursed and will not come off.</p>`;
+      const body = rows.length
+        ? rows.map((r) => `${r.label} <span class="was">${r.was}</span> → <b class="${r.better ? 'up' : 'down'}">${r.will}</b>`).join(' · ')
+        : '<span class="k">no change to damage, accuracy, dodge, armour, crit or sight</span>';
+      return `<p class="cmp"><span class="k">${where}:</span> ${body}</p>`;
+    }).join('');
   }
 
   // One line of numbers about an item, for the pack and shop panels.
@@ -1398,6 +1455,7 @@ export class UI {
         <div class="detail">${it ? `
           <h3><span class="g" style="color:${colourOf(it, side)}">${esc(d.glyph)}</span>${nameOf(it, side)}</h3>
           ${facts ? `<p class="k">${facts}</p>` : ''}
+          ${this.compareHtml(it, known)}
           <p>${esc(known ? d.desc : 'You don’t know what this does yet.')}</p>` : '<p class="k">Nothing chosen.</p>'}
           <div class="btns">
             ${it ? `<button class="btn main" id="s-act"${can && !stashFull ? '' : ' disabled'}><kbd>Enter</kbd> ${esc(stashFull ? 'The chest is full' : verb)}</button>` : ''}
