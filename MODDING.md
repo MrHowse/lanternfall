@@ -2039,9 +2039,12 @@ kiln in the Wickworks, or a brazier where a level has no vent lines; glass
 pillars and a chandelier over a sleeping guard in the Nave; root-matted floor,
 root walls and hanging roots in Rootward), guarded by 2-4 of the district's own
 monsters (`SECRET_VAULTS[id].guards`, the first always asleep) and stocked like
-the treasure vault: two finds rolled 3 depths deeper, two piles of gold, maybe
-oil and, from Bellwater down, a 22% chance of a vault relic. No barrels, ever.
-Its loot is **on top of** the level's (the room def has `loot: 0`). The depth is
+the level itself: up to `SECRET.gather` (2) loose finds lying out of sight
+elsewhere on the level are moved in, then one new find is rolled 2 depths
+deeper, with a pile of gold, maybe oil and, from Bellwater down, a 10% chance of
+a vault relic. No barrels, ever. So a vault mostly puts the level's best finds
+behind guards rather than adding many more (the first tuning, all new loot, cost
+about +5 points against the long-game budget; this one measured +0.5). The depth is
 picked by seed, `secretDepth(seed, district)`; on the first arrival at that
 depth or a deeper one of the district, `game.placeSecretVault()` tries
 `SECRET.ways` in turn: dig it into rock behind a wall (`'dig'`), take over a

@@ -11,8 +11,8 @@ What changed, newest first, written for players. Each entry ends with a short
   cellar, a tallow strongroom with a brazier still lit, a counting-house the
   canal got into, a pattern store behind its own bellows vent, a vestry under a
   chandelier, a hoard the roots kept. Its guards are the district's own, and
-  its hoard (finds from deeper down, gold, perhaps a relic from Bellwater on)
-  comes on top of the level's. The Lore of Ruin tab shows each district's
+  its hoard is mostly the level's own best finds, gathered in behind them,
+  with one more from deeper down, gold, and perhaps a relic from Bellwater on. The Lore of Ruin tab shows each district's
   entries and whether its vault is open, and the Night card says when you open
   one. Not in today's descent, a walked road or a descent with memories off.
   Saves from before this update cannot be continued (save version 13); your

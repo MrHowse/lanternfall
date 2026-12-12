@@ -11,7 +11,7 @@
 // depth or a deeper one of the district, the vault is placed: dug into rock,
 // or, where there is none to spare, a one-door room of the level taken over,
 // or walls raised round it on open ground (caves). When nothing fits, the next
-// depth of the district tries. Its loot is added on top of the level's. Never in today's descent, a walked road or a descent
+// depth of the district tries. Its hoard mostly gathers the level's own loose finds, plus one new one. Never in today's descent, a walked road or a descent
 // with memories off (s.flame.off), nor with game.noSecrets (sim --no-secrets).
 //
 // Per-level state (plain JSON, saved with the level): lv.secretPlaced (the
@@ -343,7 +343,7 @@ export const secretsMethods = {
     return () => { for (const f of later) f(); };
   },
 
-  // Guards from the district's own monsters, and the hoard: as the treasure
+  // vault (src/data/rooms.js) in kind, but mostly gathered from the level itself (SECRET.gather).
   // vault (src/data/rooms.js), on top of the level's own loot.
   stockSecretVault(room, def) {
     const s = this.s, depth = s.depth, rng = this.rng, lv = this.level;
