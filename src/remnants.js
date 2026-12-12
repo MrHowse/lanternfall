@@ -127,7 +127,10 @@ export const remnantsMethods = {
     if (lv.lastNight) taken.add(idx(lv, lv.lastNight.x, lv.lastNight.y));
     // Gutterlights are left out on purpose: they come from the Chronicle, and the
     // hold must stand in the same place whatever Chronicle the run began with.
-    // One the hold lands on is set down again afterwards (placeRemnants).
+    // One the hold lands on is set down again afterwards (placeRemnants). For the
+    // same reason the pack comes before the secrets pack: a district vault is dug
+    // after the hold. (What fell here from above is play, and is kept clear of:
+    // it can move the hold. MODDING.md, "The Remnants".)
     const clear = (x, y, kinds) => {
       if (!inside(lv, x, y)) return false;
       const i = idx(lv, x, y);
@@ -287,7 +290,8 @@ export const remnantsMethods = {
   // true once you have attacked.
   bumpRemnant(m) {
     const s = this.s, name = this.mdef(m).name;
-    if (this.canParley()) { this.parley(m); return false; }
+    // Talking ends any warning: a later bump at Open warns afresh before it attacks.
+    if (this.canParley()) { s.parleyWarn = null; this.parley(m); return false; }
     if (s.parleyWarn === m.id) {
       this.angerRemnants(m.remnant);
       this.attack(this.player, m);
@@ -324,6 +328,7 @@ export const remnantsMethods = {
   parley(m) {
     const s = this.s, people = REMNANT_PEOPLES[m.remnant], hold = this.remnantHold();
     if (!people) return false;
+    s.parleyWarn = null;
     const talks = hold ? hold.talks || 0 : 0;
     if (hold) hold.talks = talks + 1;
     const greet = people.greet[talks % people.greet.length];
@@ -353,17 +358,22 @@ export const remnantsMethods = {
   },
 
   // Take option i of the parley. A trade is a free action (a safe rest takes
-  // one turn). Returns true if a trade was made.
+  // one turn). Returns true if a trade was made. What it said (a refusal, or
+  // what you got) is kept as c.note, so the table shows it, not only the log.
   chooseParley(i) {
     const s = this.s, c = s.pendingChoice, p = this.player, hold = this.remnantHold();
     const m = s.monsters.find((x) => x.id === c.member && x.hp > 0);
     if (!m || !m.peaceful || cheb(m.x, m.y, p.x, p.y) > 1 || !this.canParley()) { s.pendingChoice = null; this.msg(REMNANT_TEXT.gone, 'dim'); return false; }
     const o = this.parleyOffers(c.people).find((x) => x.id === c.options[i]?.id);
     if (!o) return false;
-    if (this.stockLeft(hold, o) <= 0) { this.msg(REMNANT_TEXT.soldOut, 'dim'); return false; }
-    if (p.oil < o.price) { this.msg(REMNANT_TEXT.poor(o.price, p.oil), 'dim'); return false; }
+    const refuse = (why) => { this.msg(why, 'dim'); c.note = why; return false; };
+    if (this.stockLeft(hold, o) <= 0) return refuse(REMNANT_TEXT.soldOut);
+    if (p.oil < o.price) return refuse(REMNANT_TEXT.poor(o.price, p.oil));
     const why = this.parleyRefusal(o);
-    if (why) { this.msg(why, 'dim'); return false; }
+    if (why) return refuse(why);
+    // The log's last line now, to find what the trade says after it (the log
+    // is capped, so not by length; a line said again only counts up its n).
+    const mark = s.log[s.log.length - 1], markN = mark?.n;
     p.oil = Math.max(0, p.oil - o.price);
     if (hold) hold.sold[o.id] = (hold.sold[o.id] || 0) + 1;
     this.msg(REMNANT_TEXT.bought(o.name[0].toLowerCase() + o.name.slice(1), o.price), 'info');
@@ -371,9 +381,12 @@ export const remnantsMethods = {
     const done = this.parleyGive(o, c);
     if (!done) { p.oil += o.price; if (hold) hold.sold[o.id]--; return false; } // (a rest the world would not allow)
     this.emit('remnantTrade', c.people, o.id);
-    // Still beside them (not ferried off): the table again, the stock as it is now.
+    // Still beside them (not ferried off): the table again, the stock as it is now,
+    // with what the trade said under the greeting.
     if (cheb(m.x, m.y, p.x, p.y) <= 1 && m.peaceful && !s.over) {
-      s.pendingChoice = { ...c, options: this.parleyOptions(c.people, hold) };
+      const said = s.log.slice(mark ? s.log.lastIndexOf(mark) + 1 : 0).map((e) => e.text);
+      if (mark && mark.n !== markN) said.unshift(mark.text);
+      s.pendingChoice = { ...c, options: this.parleyOptions(c.people, hold), note: said.join(' ') || null };
       this.setParleyPurse();
     } else if (s.pendingChoice === c) s.pendingChoice = null;
     return true;
@@ -390,11 +403,27 @@ export const remnantsMethods = {
       if (this.dangers().length) return REMNANT_TEXT.danger;
       if (p.hp >= p.maxHp && !st.poison && !st.burning) return REMNANT_TEXT.noNeed;
     }
+    // Stew and the punt are free actions: never with a foe in sight (no turn-free
+    // heal or escape mid-fight).
+    if ((o.do === 'heal' || o.do === 'ferry') && this.dangers().length) return REMNANT_TEXT.dangerTrade;
     if (o.do === 'heal' && p.hp >= p.maxHp && !st.poison) return REMNANT_TEXT.noNeed;
     if (o.do === 'ferry' && !this.ferrySpot()) return REMNANT_TEXT.noFerry;
+    if (o.do === 'rumour' && !this.rumourNews()) return REMNANT_TEXT.noNeed;
     if (o.do === 'chart' && !lv.tiles.some((t) => t === T.CANAL || t === T.BRIDGE || t === T.QUAY)) return REMNANT_TEXT.noNeed;
     if (o.do === 'devotion' && (this.noChapel || !this.addDevotion || (this.devotion?.() ?? 0) >= FAITH.max)) return REMNANT_TEXT.noNeed;
     return null;
+  },
+  // Would ward gossip tell you anything: the stairs down, the landmark or a
+  // secret vault, not all on your map yet?
+  rumourNews() {
+    const lv = this.level, seen = (x, y) => !inside(lv, x, y) || !!lv.seen[idx(lv, x, y)];
+    if (lv.stairs && !seen(lv.stairs.x, lv.stairs.y)) return true;
+    const lm = lv.landmark;
+    if (lm) for (let y = lm.y; y < lm.y + (lm.h || 1); y++) for (let x = lm.x; x < lm.x + (lm.w || 1); x++) if (!seen(x, y)) return true;
+    const v = this.secretVault?.();
+    if (v && !seen(v.door.x, v.door.y)) return true;
+    if (v) for (let y = v.y; y < v.y + v.h; y++) for (let x = v.x; x < v.x + v.w; x++) if (!seen(x, y)) return true;
+    return false;
   },
   // Where the punt sets you down: free ground within 2 of the stairs down (the
   // stairs up on the Dawn Road), reached from them. Null if none.

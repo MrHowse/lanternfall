@@ -16,8 +16,8 @@ export default {
       found: (r) => SECRET_VAULTS[r?.district]?.found || SECRET_TEXT.found,
     });
     // Dug on a first arrival only, on its own seed stream, after every earlier
-    // pack's levelStart has had its say (only the Remnants' hold comes after it,
-    // src/packs/remnants.js, and keeps clear of the vault).
+    // pack's levelStart has had its say (the Remnants' hold among them,
+    // src/packs/remnants.js: the vault keeps clear of it).
     api.on('levelStart', (g, info) => { if (!info?.revisit) g.placeSecretVault(); });
   },
 };

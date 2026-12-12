@@ -568,7 +568,7 @@ export class UI {
     const list = g.visibleMonsters().filter((m) => cheb(m.x, m.y, p.x, p.y) <= reach && !m.disguised && !g.harmless(m) && (mode !== 'hook' || !!g.hookPath(m.x, m.y).target))
       .sort((a, b) => (a.asleep - b.asleep) || cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
     const shape = mode === 'zap' ? g.zapShape(it) : null;
-    this.targeting = { mode, itemId, shape, list, i: 0, radius: mode === 'throw' && (kind === 'potion' || kind === 'oil') ? 1 : 0 };
+    this.targeting = { mode, itemId, shape, list, i: 0, radius: mode === 'throw' && (kind === 'potion' || kind === 'oil' || d.aoe) ? d.aoe || 1 : 0 };
     const verb = mode === 'zap' ? 'Zap' : mode === 'fire' ? 'Shoot' : mode === 'hook' ? 'Hook' : 'Throw';
     this.targeting.label = `${verb} ${mode === 'fire' || mode === 'hook' ? `${mode === 'hook' ? 'with ' : ''}your ${g.itemName(it)}` : g.itemName({ ...it, qty: 1 })}: aim with mouse or arrows, Tab cycles targets, Enter ${verb.toLowerCase()}s, Esc cancels`;
     if (mode === 'hook' && !list.length) this.targeting.label = `Hook with your ${g.itemName(it)}: nothing in reach. It reaches ${g.hookReach()} tiles, over open ground. Esc cancels`;
@@ -1172,7 +1172,8 @@ export class UI {
   showChoice() {
     const g = this.game, c = g.s.pendingChoice;
     if (!c) return;
-    // A parley (src/remnants.js) stays open after a trade: closing redraws it with the stock as it is now.
+    // A parley (src/remnants.js) stays open after a trade or a refusal: closing
+    // redraws it with the stock as it is now and what was said (c.note).
     const pick = (i) => { g.choose(i); if (!g.s.pendingChoice || g.s.pendingChoice.kind === 'parley') this.closeModal(); };
     const leave = () => { g.declineChoice(); this.closeModal(); };
     // The Dawnstone (group 7): the stone stays lifted, so there is no walking
@@ -1182,6 +1183,7 @@ export class UI {
     this.openModal(`
       <h2${stone ? ' class="stone-title"' : ''}>${stone ? '<span class="stone-glyph">✹</span> ' : ''}${esc(c.title || 'Choose')}</h2>
       <p>${esc(c.text || '')}</p>
+      ${c.note ? `<p class="c-amber">${esc(c.note)}</p>` : ''}
       ${stone ? '<p class="stone-note">Time stands still until you choose. Whatever you pick, lifting the stone has already won the night.</p>' : ''}
       <div class="perks${stone ? ' stone' : ''}">${c.options.map((o, i) => `<button class="perk" data-i="${i}"><kbd>${i + 1}</kbd><b>${esc(o.name)}</b><span>${esc(o.desc)}</span></button>`).join('')}</div>
       <div class="btns"><button class="btn" id="c-leave"><kbd>Esc</kbd> ${leaveLabel}</button></div>`,

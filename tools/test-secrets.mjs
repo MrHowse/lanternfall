@@ -48,7 +48,7 @@ function runTo(seed, depth, opts = {}) {
 function withVault(district, seed, opts = {}) {
   const d = D[district];
   const g = new Game(reg);
-  if (opts.noRemnants) g.noRemnants = true; // the Remnants' hold avoids the vault, so compare without it
+  if (opts.noRemnants) g.noRemnants = true; // the vault keeps clear of the Remnants' hold (placed first), so compare without it
   g.newRun(seed, 'wanderer', { chronicle: opts.chronicle || knowing() });
   for (let k = d.depths[0]; k <= d.depths[1]; k++) { g.enterLevel(k); if (g.secretVault()) return g; }
   return null;

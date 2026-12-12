@@ -12,7 +12,7 @@ What changed, newest first, written for players. Each entry ends with a short
   talk. They trade for lantern oil, never gold: tallow bombs, eel stew, a punt
   ride to the stairs down, a canal chart, a lullaby scroll, a potion of the
   unseen, a candle-tithe for devotion, word of the Warden, and a safe night's
-  rest. Bright, they will not talk, and walking into one again attacks: then
+  rest (the rest, stew and ride never with danger in sight). Bright, they will not talk, and walking into one again attacks: then
   the whole people turns on you for good. Every descent has them, today's
   descent too. Parley is now a Lore of Ruin entry you can find. Saves from
   before this update cannot be continued (save version 14); your Chronicle

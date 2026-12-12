@@ -249,7 +249,8 @@ export const HINTS = [
   { id: 'secret-vault', when: (g, e) => tick(e) && typeof g.secretVault === 'function' && !!g.secretVault()?.found,
     text: 'You knew this vault would be here: know all but one of a district’s Lore of Ruin entries and, each descent, one waits on its depths. Mind its guards.', key: 'c' },
   // The Remnants (src/remnants.js): the first of them you see, and the first time one will not talk to your light.
-  { id: 'parley-bright', when: (g, e) => tick(e) && g.interrupt === 'parley', text: REMNANT_TEXT.hintBright, key: '[' },
+  // (While the warning stands: s.parleyWarn, which the next turn spent clears; gap 0, the moment is short.)
+  { id: 'parley-bright', when: (g, e) => tick(e) && g.s?.parleyWarn != null, text: REMNANT_TEXT.hintBright, key: '[', gap: 0 },
   { id: 'remnant', when: (g, e) => tick(e) && below(g) && facts(g).mons.some((m) => m.peaceful), text: REMNANT_TEXT.hint, key: '[' },
   // Monster pages (src/monsterpages.js): the first page opens on the first fight.
   { id: 'monster-page', when: (g, e) => tick(e) && typeof g.pageCounts === 'function' && seesMon(g, (m) => (g.pageCounts(m.type).fought || 0) > 0),

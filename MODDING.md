@@ -2146,7 +2146,7 @@ same seeds are played with and without). Hint: `secret-vault`. No new Lore entry
 Three peoples never left the city (roadmap group 9, item 4): the
 **Tallow-Widows** in the Chandlers' Ward, the **Punt-folk** in Bellwater and the
 **Dimmed Choir** in the Glass Nave. The engine is `src/remnants.js`, the pack
-`src/packs/remnants.js` (after the secrets pack), the data
+`src/packs/remnants.js` (before the secrets pack), the data
 `src/data/remnants.js`.
 
 **The hold.** Each people keeps one hold a descent: a dead-end room with one
@@ -2159,13 +2159,19 @@ level with one door and nothing in it (`'room'`, first because it changes the
 fewest tiles), dig it into rock (`'dig'`), or raise walls on open ground
 (`'raise'`). Each try is checked as a vault is (everything reachable stays
 reachable, the stairs no further, the hold reached only through its door) and
-keeps `REMNANT.fromUmbral` tiles from umbral ground or a chasm and out of any
-other special room (a district vault). Open ground it uses is out of sight of
-the level's start by a fixed reach, `REMNANT.sight` (8, plus lit ground in line
-of sight), not by the arriving lantern, and gutterlights are not avoided (they
-come from the Chronicle): one the hold lands on is set down again afterwards, so
-the hold stands in the same place whoever arrives. When nothing fits, the next depth of the
-district tries; past its last, `s.remnants[people]` says `'none'`. Placing runs
+keeps `REMNANT.fromUmbral` tiles from umbral ground or a chasm. Open ground it
+uses is out of sight of the level's start by a fixed reach, `REMNANT.sight` (8,
+plus lit ground in line of sight), not by the arriving lantern. Nothing the
+Chronicle adds moves it: the pack comes before the secrets pack, so a district
+vault is dug after the hold and keeps clear of it, and gutterlights are not
+avoided (one the hold lands on is set down again afterwards). A new player and
+a veteran on the same seed meet the same hold in the same spot. The depth is
+fixed by the seed alone. The spot is fixed by the seed and the streets, with
+one exception from play: the hold keeps clear of whatever lies on the level
+when you first arrive, so things that fell there from above (and the lamps,
+which today share the arrival's stream with them, `src/umbral.js`) can move it.
+When nothing fits, the next depth of the district tries; past its last,
+`s.remnants[people]` says `'none'`. Placing runs
 on its own stream (`game.onLevelStream(depth, 'remnant', ...)`), so the run's
 random numbers and every level above are the same with or without it. It is
 not tied to the Chronicle: holds appear in today's descent, walked roads and
@@ -2192,7 +2198,8 @@ that picks targets (an area spell, a rally, a scare) should skip
 `s.pendingChoice` becomes `{ kind: 'parley', people, member, title, text, leave,
 options }`; the first time, `discover('parley')`. Brighter, they refuse (no
 turn) and `s.parleyWarn` is set to the member's id; a second bump into the same
-one, with no turn spent between, attacks: every one of that people on the level
+one, with no turn spent and no parley between (either clears the warning),
+attacks: every one of that people on the level
 turns hostile for good, the hold is marked `angry`, `s.stats.remnantsAngered`
 counts it and `'remnantsAngered'(people, n)` is emitted. A confused stumble into
 one only jostles them.
@@ -2200,8 +2207,12 @@ one only jostles them.
 **Trading.** `choose(i)` on a parley runs `chooseParley(i)`: the offer must be in
 stock (`hold.sold[offerId]` against `stock`) and you must carry its `price` in
 lantern oil (never gold; flasks are not taken). Each trade is a free action,
-except a safe rest, which takes one turn. The parley stays open with the stock
-as it now is, unless you were ferried off. `'remnantTrade'(people, offerId)` is
+except a safe rest, which takes one turn; so the rest, the stew and the ride
+are refused with danger in sight (no turn-free heal or escape mid-fight). An
+offer you have no need of (full health, a map with nothing new for the gossip)
+is refused with no oil taken. The parley stays open with the stock as it now
+is, unless you were ferried off, and `c.note` holds what the last choice said
+(a refusal, or what you got), which the modal shows under the greeting. `'remnantTrade'(people, offerId)` is
 emitted. An offer is `{ id, name, desc, price, stock, do, item?, n?, ok? }`, and
 `do` is one of `'item'` (gives `item`, identified), `'rest'` (one turn: full
 health, poison and burning cured; refused with danger in sight), `'heal'` (half
@@ -2213,7 +2224,8 @@ Warden's health tonight and what it remembers). `ok(game)` hides an offer (the
 candle-tithe needs the Chapel). Prices and stock live in `REMNANT_PEOPLES` and
 are on `--tune` (`--tune REMNANT_PEOPLES.punt.offers.1.price=300`). The
 Tallow-Widows' **tallow bomb** (`tallowbomb`, never found or shelved) lays a 3x3
-of grease, bursts for 2d4 fire and sets it all burning (`game.tallowBomb`).
+of grease, bursts for 2d4 fire and sets it all burning (`game.tallowBomb`). Its
+`aoe: 1` makes the throw's aim show the 3x3 (any thrown item can set it).
 
 State (save version 14): `lv.remnantPlaced`; the hold as
 `{ id: 'remnant_hold', people, way, x, y, w, h, door, neck, inner, found, angry,

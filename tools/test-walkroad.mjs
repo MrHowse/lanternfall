@@ -115,7 +115,9 @@ test('a delver played by the bot and their road walked by another: the same stre
   // Snap every level the first time a run arrives on it.
   // A depth something fell into from above (src/umbral.js pendingFalls) is play,
   // not the city: the fallen land on it, and today they draw on the arrival's
-  // stream, so the lamps move too. Such depths are left out of the comparison.
+  // stream, so the lamps move too; and the Remnants' hold keeps clear of what
+  // lies there, so it can move as well (src/remnants.js). Such depths are left
+  // out of the comparison.
   const watch = (store) => (g) => {
     const enter = g.enterLevel;
     g.enterLevel = function watched(d, o) {

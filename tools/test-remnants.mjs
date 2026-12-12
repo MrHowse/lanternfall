@@ -167,6 +167,21 @@ test('not tied to the Chronicle: a veteran, today’s descent and memories off a
   }
   // A veteran's hold goes on the same depth as a new player's (seed alone picks it).
   for (let k = 0; k < 5; k++) assert.equal(remnantDepth(`rem-v-${k}`, 'nave'), remnantDepth(`rem-v-${k}`, D.nave));
+  // And in the same spot, with the same people: the hold is placed before a
+  // district vault (the Chronicle's) is dug, so the vault keeps clear of it, not
+  // the other way round.
+  let vaults = 0;
+  for (const p of PEOPLES) for (let k = 0; k < 8; k++) {
+    const seed = `rem-same-vet-${p}-${k}`;
+    const a = withHold(p, seed), b = withHold(p, seed, { chronicle: vet });
+    assert.equal(!!a, !!b, seed);
+    if (!a) continue;
+    assert.equal(a.s.depth, b.s.depth, `${seed}: the depth`);
+    assert.equal(JSON.stringify(b.remnantHold()), JSON.stringify(a.remnantHold()), `${seed}: the hold`);
+    assert.equal(JSON.stringify(members(b).map((m) => [m.type, m.x, m.y])), JSON.stringify(members(a).map((m) => [m.type, m.x, m.y])), `${seed}: its people`);
+    if (b.secretVault()) vaults++;
+  }
+  console.log(`     the same hold for a new player and a veteran on ${PEOPLES.length * 8} seeds (${vaults} with a vault on the hold's level)`);
 });
 
 test('when no room fits, the next depth of the district tries; past its last depth, none', () => {
@@ -265,7 +280,19 @@ test('bumping at Open: no turn, no harm, a warning; a second bump attacks and th
   // Any turn spent between the two bumps resets the warning.
   g.wait();
   assert.equal(g.s.parleyWarn, null);
+  // Talking in between (Wick, a parley, walked away from) ends the warning too:
+  // back at Open, a bump warns afresh.
   assert.equal(g.move(dx, dy), false, 'warned again');
+  assert.equal(g.s.parleyWarn, m.id);
+  g.setDial(1, true);
+  assert.equal(g.move(dx, dy), false);
+  assert.equal(g.s.pendingChoice?.kind, 'parley');
+  assert.equal(g.s.parleyWarn, null, 'a parley ends the warning');
+  g.declineChoice();
+  g.setDial(2, true);
+  assert.equal(g.move(dx, dy), false, 'warned afresh, not attacked');
+  assert.ok(m.peaceful && m.hp === hp && g.s.turn === turn + 1, 'only the wait above took a turn');
+  assert.equal(g.s.parleyWarn, m.id);
   assert.ok(g.move(dx, dy), 'the second bump attacks');
   for (const o of members(g)) assert.ok(!o.peaceful && o.hunting, 'every one of them turns');
   assert.equal(r.angry, true);
@@ -334,19 +361,27 @@ test('trading: oil is taken and stock falls; too dear, or none left, is refused 
   assert.match(g.s.pendingChoice.options[i].desc, /One left\./);
   assert.match(g.s.pendingChoice.text, new RegExp(`You have ${p.oil} oil`));
   assert.ok(g.fx.some((f) => f.t === 'trade'));
+  // What the trade said is on the table too (the log sits behind the modal).
+  assert.match(g.s.pendingChoice.note, /You pour 150 oil into their lamp/);
+  assert.match(g.s.pendingChoice.note, /They give you/);
+  // A full log (it keeps 300 lines) still gives the note.
+  for (let k = 0; g.s.log.length < 300; k++) g.s.log.push({ text: `filler ${k}`, cls: '', turn: g.s.turn, n: 1 });
   assert.ok(g.choose(i));
+  assert.match(g.s.pendingChoice.note, /^You pour 150 oil into their lamp: tallow bomb\. They give you /);
   assert.equal(p.inv.find((it) => it.type === 'tallowbomb').qty, 2);
-  // None left.
+  // None left: refused, and the table says why.
   const oil = p.oil;
   assert.equal(g.choose(i), false);
   assert.equal(p.oil, oil);
   assert.ok(g.s.log.some((l) => l.text === REMNANT_TEXT.soldOut));
+  assert.equal(g.s.pendingChoice.note, REMNANT_TEXT.soldOut);
   // Too dear.
   p.oil = 10;
   const j = optIndex(g, 'rumour');
   assert.equal(g.choose(j), false);
   assert.equal(p.oil, 10);
   assert.equal(r.sold.rumour, undefined);
+  assert.equal(g.s.pendingChoice.note, REMNANT_TEXT.poor(40, 10));
   // Turned bright with the parley open: they stop talking.
   p.oil = 500;
   g.setDial(2, true);
@@ -367,6 +402,12 @@ test('every kind of help does what it says (item, rest, heal, rumour, ferry, cha
     lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)] = 0;
     assert.ok(g.choose(optIndex(g, 'rumour')));
     assert.equal(lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)], 1);
+    // Gossip with nothing new to tell (all of it on your map already) is refused, no oil taken.
+    const gossip = REMNANT_PEOPLES.tallow.offers.find((o) => o.id === 'rumour');
+    assert.equal(g.parleyRefusal(gossip), REMNANT_TEXT.noNeed);
+    lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)] = 0;
+    assert.equal(g.parleyRefusal(gossip), null);
+    lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)] = 1;
     // A rest: refused at full health (no oil taken), then one turn and you are whole.
     const oil = p.oil;
     assert.equal(g.choose(optIndex(g, 'rest')), false);
@@ -401,6 +442,20 @@ test('every kind of help does what it says (item, rest, heal, rumour, ferry, cha
     p.oil = 2000;
     assert.equal(g.choose(optIndex(g, 'stew')), false, 'not hungry at full health');
     p.hp = 4; p.status.poison = 5;
+    // Not mid-fight: with a foe in sight, no stew and no ride (both are free actions).
+    const foe = g.spawn('goblin', lv.start.x, lv.start.y);
+    foe.asleep = false; foe.hunting = true;
+    const sees = () => g.dangers().length > 0;
+    const spot = [[p.x + 2, p.y], [p.x - 2, p.y], [p.x, p.y + 2], [p.x, p.y - 2], [p.x + 2, p.y + 2], [p.x - 2, p.y - 2]].find(([x, y]) => g.isFree(x, y));
+    if (spot) { foe.x = spot[0]; foe.y = spot[1]; g.afterMove(); }
+    if (sees()) {
+      const [oil0, hp0, at] = [p.oil, p.hp, [p.x, p.y]];
+      assert.equal(g.choose(optIndex(g, 'stew')), false);
+      assert.equal(g.s.pendingChoice.note, REMNANT_TEXT.dangerTrade);
+      assert.equal(g.choose(optIndex(g, 'ride')), false);
+      assert.deepEqual([p.oil, p.hp, p.x, p.y], [oil0, hp0, ...at]);
+    } else console.log('     (no spot in sight for the foe: the mid-fight refusal not checked here)');
+    g.s.monsters = g.s.monsters.filter((o) => o !== foe); g.afterMove();
     assert.ok(g.choose(optIndex(g, 'stew')));
     assert.equal(p.hp, Math.min(p.maxHp, 4 + Math.ceil(p.maxHp / 2)));
     assert.ok(!p.status.poison);
@@ -487,18 +542,22 @@ test('the bot: declines a parley, waits after a warning, and never turns them; -
   // The bot's own paths go round them.
   const path = bot.pathIgnoringMonsters((x, y) => x === m.x && y === m.y);
   assert.equal(path, null, 'a member at peace is a wall to the bot');
-  // Whole runs: nobody turned, nobody stuck.
-  let angered = 0, holds = 0;
-  for (let k = 0; k < 10; k++) {
+  // Whole runs, played to the end: nobody turned, nobody bumped, nobody stuck
+  // (a turn limit counts as stuck).
+  let angered = 0, holds = 0, bumped = 0;
+  for (let k = 0; k < 24; k++) {
     let seen = null;
-    const r = playRun(reg, `rem-bot-${k}`, { maxTurns: 12000, onGame: (x) => { seen = x; } });
+    const r = playRun(reg, `rem-bot-${k}`, { onGame: (x) => { seen = x; } });
     angered += seen.s.stats.remnantsAngered || 0;
+    bumped += r.notes.remnantBlock || 0;
     holds += Object.values(seen.s.remnants || {}).filter((v) => typeof v === 'number').length;
-    assert.ok(!r.stuck || r.stuck.kind === 'turn limit', `${r.seed}: ${JSON.stringify(r.stuck)}`);
+    assert.ok(!r.stuck, `${r.seed}: ${JSON.stringify(r.stuck)}`);
     assert.ok(!r.error, r.error?.stack);
   }
   assert.equal(angered, 0);
-  assert.ok(holds > 0, 'some runs met a hold');
+  assert.equal(bumped, 0, 'the bot never bumps one (it routes round them)');
+  assert.ok(holds >= 24, `the runs met holds (${holds})`);
+  console.log(`     24 runs played out, ${holds} holds met`);
   let off = null;
   playRun(reg, 'rem-bot-off', { noRemnants: true, maxTurns: 300, onGame: (x) => { off = x; } });
   assert.equal(off.noRemnants, true);
@@ -518,13 +577,15 @@ test('teaching: the hints, Parley live, a Help line, the What’s new line, the 
   assert.equal(hb.when(g, { t: 'tick' }), false);
   g.setDial(2, true); g.move(dx, dy);
   assert.equal(hb.when(g, { t: 'tick' }), true);
+  // Only while the warning stands: a turn spent (here, walking off) ends it.
+  g.wait();
+  assert.equal(hb.when(g, { t: 'tick' }), false, 'not long after, far away');
   // Other monster hints are not about them.
   assert.equal(HINTS.find((x) => x.id === 'moth').when(g, { t: 'tick' }), false);
   const e = g.loreEntry('parley');
   assert.ok(e && !e.later && /wick/.test(e.text));
   const city = tabText(HELP_TABS.find((t) => t.id === 'city'), {});
   assert.match(city, /Remnants/);
-  assert.match(city, /Tallow-Widows/);
   assert.match(city, /Wick/);
   for (const t of HELP_TABS) assert.ok(tabText(t, {}).split(' ').length < (t.id === 'keys' ? 400 : 280), t.id);
   assert.equal(WHATS_NEW_ID, 'knowledge-5');

@@ -218,7 +218,8 @@ shut it, and walk into one to talk: they trade help for lantern oil, never
 gold. The widows sell tallow bombs that slick the floor with grease and set it
 burning, the punt-folk eel stew and a ride to the stairs down, the choir a
 lullaby scroll, a potion of the unseen and what the Warden is tonight; all
-three let you sleep safe among them. Bright, they will not talk, and walking
+three let you sleep safe among them (none of the healing or the ride while
+danger is in sight). Bright, they will not talk, and walking
 into one again attacks: then all of them turn on you and the trade is gone.
 
 **Uniques, relics and the Warden.** Six named monsters, each with a trick and a

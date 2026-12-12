@@ -1,9 +1,10 @@
 // The Remnants pack (Long game II, roadmap group 9, item 4): three peoples who
 // never left, one hold each a descent, who trade help for oil with anyone who
 // keeps their light low. The engine is src/remnants.js; the numbers, peoples,
-// offers and words are src/data/remnants.js. Registered after the secrets pack,
-// so a district's vault is dug exactly as before and the hold keeps clear of it
-// (MODDING.md, "The Remnants").
+// offers and words are src/data/remnants.js. Registered before the secrets pack,
+// so the hold is placed before a district's vault (which the Chronicle opens) is
+// dug, and the vault keeps clear of it: the hold is the same whatever the
+// Chronicle (MODDING.md, "The Remnants").
 import { REMNANT_PEOPLES, REMNANT_MONSTERS, REMNANT_TEXT, TALLOW_BOMB_ITEM } from '../data/remnants.js';
 
 export default {

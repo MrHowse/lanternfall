@@ -27,8 +27,8 @@ import walkroad from './walkroad.js';
 import magic from './magic.js';
 import faith from './faith.js';
 import echoes from './echoes.js';
-import secrets from './secrets.js';
 import remnants from './remnants.js';
+import secrets from './secrets.js';
 import keeper from './keeper.js';
 
-export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice, works, roots, lanternarts, lenses, inkdark, dawnroad, curses, arms, charms, brews, walkroad, magic, faith, echoes, secrets, remnants, keeper];
+export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice, works, roots, lanternarts, lenses, inkdark, dawnroad, curses, arms, charms, brews, walkroad, magic, faith, echoes, remnants, secrets, keeper];

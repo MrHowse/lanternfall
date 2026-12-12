@@ -105,7 +105,7 @@ export const REMNANT_MONSTERS = [
 // The Tallow-Widows' bomb (never found lying about: freq 0, never on a shelf).
 export const TALLOW_BOMB = { burst: '2d4', burning: 3, grease: 1 }; // fire damage, burning turns, the grease square's half-width
 export const TALLOW_BOMB_ITEM = {
-  id: 'tallowbomb', kind: 'tool', value: 20, name: 'tallow bomb', glyph: '•', colour: '#e0b870', freq: 0, depth: [3, 15], stack: true, known: true, noShelf: true,
+  id: 'tallowbomb', kind: 'tool', value: 20, name: 'tallow bomb', glyph: '•', colour: '#e0b870', freq: 0, depth: [3, 15], stack: true, known: true, noShelf: true, aoe: 1, // aoe: the aim shows its 3x3
   desc: 'A ball of hot tallow round a lit wick, from the Tallow-Widows. Throw it (t): it slicks the floor round where it lands with grease and sets the lot burning.',
   use(g) { g.msg('Throw it (t) where you want the fire.', 'dim'); return false; },
   thrown(g, x, y) { g.tallowBomb(x, y); },
@@ -129,6 +129,7 @@ export const REMNANT_TEXT = {
   bought: (name, price) => `You pour ${price} oil into their lamp: ${name}.`,
   noNeed: 'You have no need of that now.',
   danger: 'Not with danger in sight: they will not let you sleep with that out there.',
+  dangerTrade: 'Not with danger in sight: they will not open the door to you with that out there.',
   packFull: 'Your pack is full.',
   restDone: 'You sleep a little, safe among them, and wake mended.',
   stew: 'The stew is hot and tastes of the canal. You feel better.',
