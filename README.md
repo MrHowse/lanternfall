@@ -266,7 +266,10 @@ of monster gets a page that fills in as you fight it, kill it and die to it:
 its tooltip says more each time, and the Chronicle's Monsters tab keeps them all.
 At Open or brighter your light may catch an echo of the last night: step in to
 watch it, and it may leave a cache, a warning or a page of the Codex, the
-city's history, kept at the Drowned Archive in Emberwell.
+city's history, kept at the Drowned Archive in Emberwell. And what you learn
+opens the city up: know all but one of a district's entries in the Lore of
+Ruin and, once a descent, a guarded vault waits on one of its depths (not in
+today's descent, a walked road or with memories off).
 
 **Sound and atmosphere, made on the spot.** No audio files: every sound is made
 in code as it plays. Each district has its own bed (cellar drips, a guttering
@@ -308,6 +311,7 @@ in Node too (the tests and the bot use it there).
 | `src/arts.js`, `src/data/arts.js` | Weapon arts on the `hit` event: the mace's and great hammer's shove (walls, other monsters, chasms, fire, oil) and the lamphook's reach and pull (`v`). |
 | `src/chronicle.js`, `src/flame.js` | The Chronicle (the lifetime store, pure) and the Line of the Flame: memories and gutterlights. |
 | `src/echoes.js`, `src/ui-codex.js` | Echoes of the last night and the Codex: placing and playing echoes, filing pages; the Archive and the book. |
+| `src/secrets.js`, `src/data/secrets.js`, `src/packs/secrets.js` | District secrets: each Lore of Ruin entry's home district, and the guarded vault an open district gets once a descent (dug, taken over or raised on its own seed stream). |
 | `src/monsterpages.js` | Monster pages: what you have learnt about each kind, counted per run, kept in the Chronicle, shown in tooltips. |
 | `src/gen/` | District map generators: `cellarways.js`, `chandlers.js` (the Chandlers' Ward), `bellwater.js` (canals), `wickworks.js` (the Wickworks foundry), `nave.js` (the Glass Nave), `rootward.js` (Rootward's roots). |
 | `src/packs/` | The game's own content packs (`index.js` lists them), set up through the mod api before any mods: `lantern`, `districts`, `flame`, `umbral`, `photic`, `tells`, `waterglass`, `lamps`, `landmarks`, `surfaces`, `ice`, `arts`, `works`, `roots`. |

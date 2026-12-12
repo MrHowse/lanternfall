@@ -5,6 +5,21 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Long game II: knowledge you keep (December 2026)
 
+- **District secrets.** Every entry in the Lore of Ruin now belongs to a
+  district. Know all but one of a district's entries and, once a descent, a
+  guarded vault waits on one of its depths, behind a plain door: a flooded wine
+  cellar, a tallow strongroom with a brazier still lit, a counting-house the
+  canal got into, a pattern store behind its own bellows vent, a vestry under a
+  chandelier, a hoard the roots kept. Its guards are the district's own, and
+  its hoard (finds from deeper down, gold, perhaps a relic from Bellwater on)
+  comes on top of the level's. The Lore of Ruin tab shows each district's
+  entries and whether its vault is open, and the Night card says when you open
+  one. Not in today's descent, a walked road or a descent with memories off.
+  Saves from before this update cannot be continued (save version 13); your
+  Chronicle carries over. *For modders:* the map and the vaults are
+  `SECRET_HOMES` and `SECRET_VAULTS` in `src/data/secrets.js`; a room's `found`
+  may now be a function of the room; `game.noSecrets` and the sim's
+  `--no-secrets` switch the vaults off (MODDING.md, "District secrets").
 - **Echoes of the last night, and the Codex.** With your lantern at Open or
   brighter you may see a pale shimmer: an echo of the last night. Step into it
   and a figure (one of your own fallen, if your line has any) plays out a short

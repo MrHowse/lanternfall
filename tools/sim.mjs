@@ -5,7 +5,7 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
-//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-ab] [--chronicle empty|veteran|veteran-magic|veteran-v1|file.json] [--band]
+//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-secrets] [--no-ab] [--chronicle empty|veteran|veteran-magic|veteran-v1|file.json] [--band]
 //                     [--unlocks] [--campaign N] [--campaigns K] [--dawn] [--census]
 //
 // --census (variety sweep item 7) adds the content census to the report
@@ -44,7 +44,11 @@
 // night wells, src/inkdark.js; game.noInk), so the A/B measures the Inkdark
 // itself; --no-chapel (Magic and the Chapel) is the world too: no wayside
 // candles and no devotion (game.noChapel; a votary then cannot pray), and
-// --no-cast never casts a spell or says a prayer. With one, the same seeds are played with the
+// --no-cast never casts a spell or says a prayer. --no-secrets (group 9, item 3)
+// is the world too: no district vaults (game.noSecrets, src/secrets.js), so
+// `--chronicle veteran --no-secrets` A/Bs the vaults alone on paired seeds (the
+// bot has no rule for them: a vault's door is a plain door, and exploreStep
+// walks in when it explores that part of the level, not always). With one, the same seeds are played with the
 // default bot too and the report ends with the A/B line (abLine); --no-ab skips that.
 //
 // --dawn (group 7): when the bot lifts the Dawnstone it takes THE DAWN ROAD
@@ -2034,6 +2038,8 @@ export function playRun(reg, seed, opts = {}) {
   g.noInk = !!opts.noInk;
   // Magic and the Chapel, item 2: --no-chapel (the world, not the bot): no wayside candles and no devotion (src/faith.js).
   g.noChapel = !!opts.noChapel;
+  // Long game II, item 3: --no-secrets (the world): no district vaults (src/secrets.js).
+  g.noSecrets = !!opts.noSecrets;
   const unlockTotals = opts.unlocks ? withLoreTotal(opts.chronicle?.totals, opts.chronicle, reg) : null; // --unlocks
   // group 8: opts.walk (a death record) walks a fallen delver's road on its seed (src/walkroad.js); the CLI never does.
   g.newRun(seed, opts.build ?? botBuild(reg, seed, { ...opts, unlockTotals }), { chronicle: opts.chronicle, ...(opts.walk ? { walk: opts.walk } : {}) }); // w1-chronicle: --campaign carries one
@@ -2247,7 +2253,7 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
 // Given one, the sim plays the same seeds with the default bot as well and
 // prints the A/B line (--no-ab plays the flagged bot only). Later flags
 // (--ride) join this list.
-export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless'];
+export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets'];
 // The long-game budget (roadmap.md): a veteran may win at most this much more often.
 export const BUDGET_PTS = 2;
 export const BAND = [0.08, 0.12];
@@ -2394,7 +2400,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
+      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), noSecrets: f('--no-secrets'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).

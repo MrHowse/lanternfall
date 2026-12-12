@@ -240,6 +240,9 @@ export const HINTS = [
     text: 'That shimmer is an echo of the last night. Step into it while your light is up and watch what it remembers.' },
   { id: 'codex', when: (g, e) => tick(e) && (S(g).chronOut || []).some((x) => x?.t === 'codex'),
     text: 'The Drowned Archive in Emberwell keeps that page. Read it there, or in the Chronicle under Codex.', key: ';' },
+  // District secrets (src/secrets.js): the first vault you see.
+  { id: 'secret-vault', when: (g, e) => tick(e) && typeof g.secretVault === 'function' && !!g.secretVault()?.found,
+    text: 'You knew this vault would be here: know all but one of a district’s Lore of Ruin entries and, each descent, one waits on its depths. Mind its guards.', key: 'c' },
   // Monster pages (src/monsterpages.js): the first page opens on the first fight.
   { id: 'monster-page', when: (g, e) => tick(e) && typeof g.pageCounts === 'function' && seesMon(g, (m) => (g.pageCounts(m.type).fought || 0) > 0),
     text: 'You know this kind a little now: hover over it to read its page. Every page you fill is kept in the Chronicle, under Monsters.', key: ';' },

@@ -5,6 +5,8 @@
 import { LORE_SAPPER, LORE_TITLE, LORE_TITLE_TEXT, loreLive } from './data/lore.js';
 import { withLoreTotal } from './lore.js';
 import { idx, inside } from './mapgen.js';
+import { SECRET_HOMES, SECRET_TEXT } from './data/secrets.js';
+import { SECRET_DISTRICTS, secretProgress, secretDistrictName } from './secrets.js';
 
 export const TOAST_MS = 4600;
 
@@ -34,6 +36,17 @@ const CSS = `
 #sheet .lore .later p{margin:0 0 8px;color:var(--dim);font-size:14px;font-style:italic}
 #sheet .lore .later ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 #sheet .lore .later li{font-size:13px;color:#a59c8c;background:none;border:1px dotted #ffffff22;border-radius:6px;padding:2px 8px}
+#sheet .lore .secrets{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line)}
+#sheet .lore .secrets h4{margin:0 0 2px;font:700 12px var(--glyph);letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+#sheet .lore .secrets>p{margin:0 0 8px;color:var(--dim);font-size:14px}
+#sheet .lore .secrets ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px}
+#sheet .lore .secrets li{background:none;border:1px dotted #ffffff22;border-radius:8px;padding:5px 10px;font-size:14px}
+#sheet .lore .secrets li.open{border:1px solid var(--teal)}
+#sheet .lore .secrets li b{color:#e8dcc4}
+#sheet .lore .secrets li .n{float:right;color:var(--dim)}
+#sheet .lore .secrets li .st{display:block;color:var(--dim);font-style:italic}
+#sheet .lore .secrets li.open .st{color:var(--teal)}
+#sheet .lore .secrets li small{display:block;color:#a59c8c;font-size:13px;line-height:1.35}
 #lore-toast{position:absolute;left:50%;top:14px;transform:translate(-50%,-8px);z-index:6;pointer-events:none;max-width:min(440px,80%);
   background:#0d1012f2;border:1px solid var(--amber);border-radius:10px;padding:8px 14px 9px;box-shadow:0 6px 24px #000a,0 0 18px #ffb86026;
   opacity:0;transition:opacity .35s ease-out,transform .35s ease-out;text-align:center}
@@ -140,7 +153,26 @@ export function installLoreUi(UI) {
       : count < LORE_TITLE ? `The Sapper is yours to choose. At ${LORE_TITLE}, a title.` : `You are a ${LORE_TITLE_TEXT}.`;
     return `<div class="lore">
       <p class="lead">${count ? `${count} of ${list.length} found. What the city has taught you, one way or another.` : 'Nothing yet. The city teaches by example, mostly painful ones.'}</p>
-      ${hint}${items ? `<ol>${items}</ol>` : ''}${chips}<p class="miles">${esc(miles)}</p>${soon}</div>`;
+      ${hint}${items ? `<ol>${items}</ol>` : ''}${chips}<p class="miles">${esc(miles)}</p>${this.secretsHtml(list, found)}${soon}</div>`;
+  };
+
+  // District secrets (src/secrets.js): each district's entries, found or ???,
+  // and whether its vault is open. Open is by the Chronicle (earlier nights):
+  // an entry found tonight counts from the next descent.
+  P.secretsHtml = function (list = this.loreState().list, found = this.loreState().found) {
+    if (!list.length) return '';
+    const names = Object.fromEntries(list.map((e) => [e.id, e.name]));
+    const chron = this.game?.s?.chron?.lore || this.chronicle?.()?.lore || {};
+    // A descent with no vaults (today's, a walked road, memories off) says so.
+    const off = !!this.game?.s && this.game.secretsOn?.() === false;
+    const rows = SECRET_DISTRICTS.map((d) => {
+      const ids = SECRET_HOMES[d].filter((id) => names[id]);
+      const all = secretProgress(d, (id) => !!found[id]), old = secretProgress(d, chron);
+      const st = old.open ? (off ? SECRET_TEXT.off : SECRET_TEXT.open) : all.open ? SECRET_TEXT.opensNext : SECRET_TEXT.more(all.need - all.have);
+      const what = ids.map((id) => (found[id] ? esc(names[id]) : '???')).join(' · ');
+      return `<li class="${old.open && !off ? 'open' : ''}"><span class="n">${all.have} of ${all.n}</span><b>${esc(secretDistrictName(d))}</b><span class="st">${esc(st)}</span><small>${what}</small></li>`;
+    }).join('');
+    return `<div class="secrets"><h4>${esc(SECRET_TEXT.heading)}</h4><p>${esc(SECRET_TEXT.intro)}</p><ul aria-label="${esc(SECRET_TEXT.heading)}">${rows}</ul></div>`;
   };
 
   // Called by showCharacter once the sheet is open: adds the tabs and the title line.

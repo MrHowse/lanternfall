@@ -46,6 +46,7 @@ import * as staves from './staves.js';
 import * as armsData from './arms.js';
 import * as charmsData from './charms.js';
 import * as brews from './brews.js';
+import * as secrets from './secrets.js';
 import { WATER } from '../waterways.js';
 import { CELLARS } from '../gen/cellarways.js';
 import { BELLWATER } from '../gen/bellwater.js';
@@ -159,6 +160,10 @@ export const TUNING = {
   ARMS: armsData.ARMS,
   CHARMS: charmsData.CHARMS,
   BREWS: brews.BREWS,
+  // src/data/secrets.js: district secrets (group 9, item 3): a vault's hoard
+  // (finds, findsDeeper, gold, oil, relic, relicFrom), its size and guards' sleep.
+  // A/B them on paired seeds: --chronicle veteran --no-secrets --tune SECRET.finds=1
+  SECRET: secrets.SECRET,
   // Single items: --tune item.<id>.<field>=value (e.g. item.ring_regen.regen=1.5,
   // item.s_thirst.freq=1), and freqKind.<kind>=x multiplies every <kind>'s freq.
 };

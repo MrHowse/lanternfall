@@ -53,6 +53,7 @@ You can change the game in two ways:
 - [Umbral architecture](#umbral-architecture)
 - [The knock](#the-knock)
 - [Echoes and the Codex](#echoes-and-the-codex)
+- [District secrets](#district-secrets)
 - [The Chronicle](#the-chronicle)
 - [Flame memories](#flame-memories)
 - [Sounds](#sounds)
@@ -737,7 +738,7 @@ api.addRoom({
 | `annex` | `true`: dig a new dead-end room (`size: [[minW, maxW], [minH, maxH]]`) joined to the level by one door. `false`: re-dress an existing room at least `minSize: [w, h]`. |
 | `depth`, `weight` | Where it appears and how likely it is (themes can multiply the weight). |
 | `loot` | How many of the level's ordinary items its contents replace. |
-| `found` | Message shown the first time the player sees inside. |
+| `found` | Message shown the first time the player sees inside: a string, or a function `found(room, game)` returning one (the district vaults use this to speak in their district's words). |
 | `carve(lv, room, h)` | Change the map. `h` has `rng`, `depth`, `T`, `get(x, y)`, `set(x, y, tile)`, `lit(x, y)` and `cells()` (the room's walkable tiles). If your carving cuts the level in two, or throws, it is undone and the room is skipped, so you can't break a level. |
 | `populate(game, room)` | Place things. Use `game.spawnIn(room, type, opts)`, `game.placeIn(room, type, extra)` and `game.rollLoot(depth, filter)`. |
 
@@ -2008,6 +2009,85 @@ scenes and pages the same way: pages need a unique `id` and the district's `id`.
 The bot ignores echoes: it never goes looking for one, and plays one only if it
 happens to walk onto it with its light up. Hints: `echo`, `codex`. Lore: `echo`.
 
+## District secrets
+
+What you know of the city opens its hiding places (roadmap group 9, item 3).
+Every live Lore of Ruin entry has a **home district** (`SECRET_HOMES` in
+`src/data/secrets.js`): eight in each of the Cellarways, the Chandlers' Ward,
+Bellwater and the Wickworks, seven in the Glass Nave and Rootward. The Warden's
+Hall has none. Five live entries are homed nowhere on purpose (`SECRET_UNHOMED`):
+`warden-starved` (the Hall), `dawn-road` and `refuge` (the Dawn Road, after a
+win), `wickwrights` and `votaries` (one calling each). An entry is homed only
+where it can really be learnt (`tools/test-secrets.mjs` checks the depths), and
+the hard ones are spread evenly, two or three to a district. The map is frozen data:
+an id it does not list (an entry still to come, a mod's entry) belongs nowhere
+and never counts, so a district you have opened never closes again. Discovery
+still records no place: an entry homed in Rootward counts the same if you learn
+it on depth 1.
+
+A district is **open** when the Chronicle knows all but `SECRET.missing` (1) of
+its entries. Only `chron.lore` counts, the knowledge you began the descent with:
+an entry found tonight counts from the next descent, and the Night card says
+when a night's finds open a district (a night's-end hook, `registerNightEnd`, in
+`src/secrets.js`; the Chronicle's shape is unchanged).
+
+Once a descent, each open district gets a **vault**: a side room with one plain
+door (`T.DOOR`), dressed in its district's tiles (water and casks in the
+Cellarways; grease and a lit brazier in the Chandlers' Ward; shallow water and a
+canal pool in Bellwater; a line of bellows vents on its own beat and a drawn
+kiln in the Wickworks, or a brazier where a level has no vent lines; glass
+pillars and a chandelier over a sleeping guard in the Nave; root-matted floor,
+root walls and hanging roots in Rootward), guarded by 2-4 of the district's own
+monsters (`SECRET_VAULTS[id].guards`, the first always asleep) and stocked like
+the treasure vault: two finds rolled 3 depths deeper, two piles of gold, maybe
+oil and, from Bellwater down, a 22% chance of a vault relic. No barrels, ever.
+Its loot is **on top of** the level's (the room def has `loot: 0`). The depth is
+picked by seed, `secretDepth(seed, district)`; on the first arrival at that
+depth or a deeper one of the district, `game.placeSecretVault()` tries
+`SECRET.ways` in turn: dig it into rock behind a wall (`'dig'`), take over a
+room of the level with one door and nothing in it (`'room'`), or raise walls
+round it on open ground with open ground all round them (`'raise'`, for caves).
+Every try is checked: everything reachable before stays reachable, the stairs
+are no further, the vault is reached only through its door, and nothing in your
+sight changes; a try that fails is undone. When nothing fits, the district's
+next depth tries; past its last, `s.secrets[id]` says `'none'`.
+
+**Not in today's descent, a walked road or a descent with memories off.** The
+placer checks `s.flame.off`, which covers all three, so the same seed still
+makes the same levels whatever Chronicle a memories-off run began with
+(`tools/test-walkroad.mjs`). This is the one place where the levels of an
+ordinary descent depend on your Chronicle.
+
+State (save version 13): `lv.secretPlaced`; the vault as
+`{ id: 'secret_vault', district, way, x, y, w, h, door, neck, guards, found }` in
+`lv.specials` (so traps, echoes, stairs and recall keep out of it); per run,
+`s.secrets = { districtId: depth | 'none' }`. Placing runs on the vault's own
+seed stream (`seed:secret:depth`, `game.onLevelStream(depth, 'secret', ...)`),
+never the level's or the arrival's, so the rest of the level and the game's
+random numbers are the same with or without it. One thing below it changes: a
+relic in the vault is made (no relic twice a run), so a deeper treasure vault
+that would have rolled that relic rolls another on the same draw. The pack
+(`src/packs/secrets.js`) comes after every other pack's `levelStart`, registers
+the room with `weight: 0` (never rolled by `addSpecials`) and a `found(room)`
+that gives the district's line on first sight. The engine emits
+`'secretVault'(room)` when one is dug.
+
+The homes are fixed on purpose, so a mod cannot add to them (a mod's district
+has no vault, and its entries count nowhere). A mod can switch vaults off with
+`registry.noSecrets = true` or `game.noSecrets = true`, or listen for
+`'secretVault'`. The Lore of Ruin tab lists each district's entries (`???` until
+found), how many you know and whether its vault is open
+(`ui.secretsHtml()`, `src/ui-lore.js`).
+
+The bot has no rule for vaults: the door is a plain door, so its explore step
+walks in when it explores that part of the level, and its fight logic meets the
+guards. That is not a guarantee: it may take the stairs first (in a sample of
+42 veteran runs it stood in about 6 vaults of 7, fewest in the Nave and
+Rootward). Measure them alone with
+`node tools/sim.mjs N --chronicle veteran --no-secrets` (the veteran knows every
+entry, so every district is open; `--no-secrets` is a behaviour flag, so the
+same seeds are played with and without). Hint: `secret-vault`. No new Lore entry.
+
 ## The Chronicle
 
 The Chronicle is everything Lanternfall remembers between descents. It is one
@@ -2721,7 +2801,9 @@ not repeat. `game.loreLiveList()` and `game.loreLaterList()` split the list;
 `loreLive(entry)` in `src/data/lore.js` tests one entry.
 
 An entry is `{ id, name, text, hint }`: `text` is one sentence, `hint` points at
-another entry. The base list is `LORE` in `src/data/lore.js`. Any code finds one
+another entry. Which district an entry belongs to is not on the entry: it is the
+frozen map `SECRET_HOMES` in `src/data/secrets.js` (see
+[District secrets](#district-secrets)); a mod's own entries belong nowhere. The base list is `LORE` in `src/data/lore.js`. Any code finds one
 with `game.discover(id)`: the first time ever, it records a `{ t: 'lore', id,
 name }` Chronicle event, pops `NEW: <name>` over you, logs `You have learnt
 something: <name>.`, shows a toast, and emits `'discover'(id)`. It returns true

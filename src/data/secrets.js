@@ -10,7 +10,7 @@
 // opened never closes again. Ids here must never change once shipped. The
 // homes are curated: an entry lives in a district where it can really be
 // learnt (tools/test-secrets.mjs checks the depths), and the hard ones (*) are
-// spread out so no district hangs on several of them.
+// spread evenly, two or three to a district.
 //   * rare or hard: ambush, magpie-lantern, hooked (a lamphook), slammed (a mace
 //     or hammer), barrel (a landmark), bell, conduction, collided, kiln, dropped,
 //     relit, first_dawn, chandelier, shadow-stair, regrowth, ferried, lance.
@@ -33,7 +33,13 @@ export const SECRET = {
   size: { w: [5, 7], h: [4, 5] }, // the vault's floor, before falling back to smaller
   fallback: [[5, 4], [4, 4]], // sizes tried when the rolled one finds no rock
   neck: [1, 3], // the passage from the door to the vault
-  ground: ['FLOOR', 'RUBBLE', 'QUAY'], // tiles (names in T) a vault's door may open onto
+  // Where it goes, in order: dug into rock behind a wall ('dig'); a room of the
+  // level with one door and nothing in it ('room'); walls raised on open ground,
+  // with open ground all round them ('raise'). Each is tried `attempts` times.
+  ways: ['dig', 'room', 'raise'],
+  attempts: 3,
+  ground: ['FLOOR', 'RUBBLE', 'QUAY'], // tiles (names in T) a dug vault's door may open onto
+  plain: ['FLOOR', 'RUBBLE'], // tiles a vault may take over or be raised on
   asleep: 0.6, // each guard's chance to be asleep (the first always is)
   finds: 2, // items, rolled this much deeper than the level
   findsDeeper: 3,
@@ -86,8 +92,10 @@ export const SECRET_TEXT = {
   nightOpen: (name) => `You know ${name} well enough now: its vault will be waiting.`,
   // The Lore of Ruin tab.
   heading: 'District secrets',
-  intro: 'Know all but one of a district’s entries and, once a descent, a guarded vault waits on one of its depths. Not in today’s descent or a walked road.',
+  intro: 'Know all but one of a district’s entries and, once a descent, a guarded vault waits on one of its depths. Not in today’s descent, a walked road or with memories off.',
   open: 'its vault is open',
+  // Open, but this descent has no vaults (today’s descent, a walked road, memories off).
+  off: 'open, but no vaults this descent',
   opensNext: 'its vault opens next descent',
   more: (n) => `${n} more to open its vault`,
 };
