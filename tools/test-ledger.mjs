@@ -192,14 +192,68 @@ test('ledger: below every unlock the board posts exactly what it always did, and
   assert.equal(JSON.stringify(c.rng), rngBefore, 'the main rng never moved');
 });
 
-test('ledger: no tend contract in today’s descent or on a walked road, nor for a carried or dealt-with lantern', () => {
+test('ledger: today’s descent and a walked road post the same board at any standing', () => {
+  const line = lineOf([death('Bram Oake', 2), death('Cora Lint', 3, 'goblin'), death('Dell Fenn', 4, 'goblin')]);
+  // Many trips at a spread of depths, so every kind the board knows gets its chance.
+  const board = (g) => {
+    const all = [];
+    for (let k = 0; k < 60; k++) { g.s.town.trips = k; g.s.stats.deepest = 1 + (k % 12); g.postBounties(); all.push(g.s.bounty.offers.map((c) => `${c.kind}:${c.target}:${c.gold}`).join(',')); }
+    return all;
+  };
+  for (const seed of ['daily-2026-12-12', 'daily-2026-12-13']) {
+    const boards = [0, 3, 8, 15, 40].map((n) => {
+      const g = new Game(reg).newRun(seed, 'wanderer', { chronicle: standingChron(n, n ? line : emptyChronicle()) });
+      assert.ok(g.s.daily, 'a daily descent');
+      assert.deepEqual(g.ledgerKinds(), []);
+      assert.equal(g.ledgerHead().next, L.LEDGER_TEXT.shared);
+      return board(g);
+    });
+    for (const b of boards.slice(1)) assert.deepEqual(b, boards[0], seed);
+    assert.ok(!boards[0].join(',').match(/\b(tend|landmark|avenge):/));
+  }
+  const walks = [0, 40].map((n) => {
+    const g = new Game(reg).newRun('ledger-walk', 'wanderer', { chronicle: standingChron(n, n ? line : emptyChronicle()) });
+    g.s.walk = { seed: 'ledger-walk', name: 'Bram', depth: 2 };
+    assert.deepEqual(g.ledgerKinds(), []);
+    return board(g);
+  });
+  assert.deepEqual(walks[1], walks[0], 'a walked road');
+  // The same Chronicle on an ordinary descent does post the new kinds.
+  const own = new Game(reg).newRun('ledger-walk', 'wanderer', { chronicle: standingChron(40, line) });
+  assert.deepEqual(own.ledgerKinds(), NEW);
+  assert.notDeepEqual(board(own), walks[0]);
+  // Contracts finished there still count.
+  assert.equal(advanceChronicle(standingChron(40, line), SUM(), [done('slay')]).chron.ledger.finished, 41);
+});
+
+test('ledger: a mod kind that wraps every ledger hook is titled and checked as its own', () => {
+  const g = new Game(reg).newRun('ledger-mod', 'wanderer', { chronicle: emptyChronicle() });
+  const { ledgerKinds, ledgerOffer, ledgerTitle, ledgerProgress, ledgerAccept } = g;
+  g.ledgerKinds = function () { return [...ledgerKinds.call(this), ...(this.s.daily || this.s.walk ? [] : ['fetch'])]; };
+  g.ledgerOffer = function (kind, rng, lo, hi) { return kind !== 'fetch' ? ledgerOffer.call(this, kind, rng, lo, hi) : { kind, target: 'p_heal', n: 2, gold: 40 + 10 * lo }; };
+  g.ledgerTitle = function (c) { return c.kind === 'fetch' ? `Bring home ${c.n} healing draughts` : ledgerTitle.call(this, c); };
+  g.ledgerProgress = function (c) {
+    if (c.kind !== 'fetch') return ledgerProgress.call(this, c);
+    const have = this.player.inv.filter((i) => i.type === c.target).reduce((a, i) => a + (i.qty || 1), 0);
+    return { have: Math.min(have, c.n), need: c.n };
+  };
+  g.ledgerAccept = function (c) { if (c.kind !== 'fetch') ledgerAccept.call(this, c); };
+  const f = offersOver(g).find((c) => c.kind === 'fetch');
+  assert.ok(f, 'the mod kind is posted');
+  assert.equal(g.bountyTitle(f), 'Bring home 2 healing draughts');
+  g.player.inv = g.player.inv.filter((i) => i.type !== 'p_heal');
+  g.s.stats.deepest = 5;
+  assert.deepEqual(g.bountyProgress(f), { have: 0, need: 2, done: false }, 'not a depth contract');
+  // Without its own title and progress, a kind falls through to the depth contract's.
+  const bare = { kind: 'fetch', target: 'p_heal', n: 1 };
+  g.ledgerTitle = ledgerTitle; g.ledgerProgress = ledgerProgress;
+  assert.equal(g.bountyTitle(bare), 'Reach depth 1');
+  assert.match(root('MODDING.md'), /a mod kind needs its own\s+`ledgerTitle` and `ledgerProgress`/);
+});
+
+test('ledger: no tend contract for a carried or dealt-with lantern', () => {
   const line = lineOf([death('Bram Oake', 2)]);
   const chron = standingChron(40, line);
-  const daily = new Game(reg).newRun('daily-2026-12-12', 'wanderer', { chronicle: chron });
-  assert.ok(!offersOver(daily).some((c) => c.kind === 'tend'));
-  const walk = new Game(reg).newRun('ledger-walk', 'wanderer', { chronicle: chron });
-  walk.s.walk = { seed: 'ledger-walk', name: 'Bram', depth: 2 };
-  assert.ok(!offersOver(walk).some((c) => c.kind === 'tend'));
   const g = new Game(reg).newRun('ledger-tended', 'wanderer', { chronicle: chron });
   const gid = chron.gutters[0].id;
   assert.ok(offersOver(g).some((c) => c.kind === 'tend' && c.target === gid));
@@ -357,6 +411,9 @@ test('ledger: the board head, the Chronicle head and the hint', () => {
   assert.equal(hint.when(n, { t: 'tick' }), false, 'not before the first unlock');
   const away = new Game(reg).newRun('ledger-hint1', 'wanderer', { chronicle: standingChron(9) });
   assert.equal(hint.when(away, { t: 'tick' }), false, 'only at the board');
+  const daily = new Game(reg).newRun('daily-2026-12-12', 'wanderer', { chronicle: standingChron(9) });
+  atBoard(daily);
+  assert.equal(hint.when(daily, { t: 'tick' }), false, 'not where the board posts nothing new');
   assert.ok(HINTS.findIndex((x) => x.id === 'ledger-standing') < HINTS.findIndex((x) => x.id === 'board'), 'before the plain board hint');
 });
 

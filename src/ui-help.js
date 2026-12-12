@@ -196,7 +196,7 @@ export const HELP_TABS = [
       <p>${TOWN_NAME} is the last lit street, and it remembers you too. Its shops buy as well as sell; walk into a doorway.</p>
       <ul class="help-list">
         <li><b>The Wick Ledger</b> (¶) posts three contracts each time you come home: slay a kind of monster, bring down a unique, reach a depth, relight a lamp. Hold two at once; finish one below, then come back to the board to be paid.</li>
-        <li><b>Standing.</b> The Ledger counts every contract you finish, paid or not, over every night. Odalys Penn gives you a title as the count grows (${LEDGER_TITLES.map(([, t]) => t).join(', ')}), and trusts you with more as it grows: at ${LEDGER_UNLOCK.tend} she posts a fallen delver’s lantern to tend, at ${LEDGER_UNLOCK.landmark} a landmark to find in a district, at ${LEDGER_UNLOCK.avenge} a kill to avenge someone in your line.</li>
+        <li><b>Standing.</b> The Ledger counts every contract you finish, paid or not, over every night. Odalys Penn gives you a title as the count grows (${LEDGER_TITLES.map(([, t]) => t).join(', ')}), and trusts you with more as it grows: at ${LEDGER_UNLOCK.tend} she posts a fallen delver’s lantern to tend, at ${LEDGER_UNLOCK.landmark} a landmark to find in a district, at ${LEDGER_UNLOCK.avenge} a kill to avenge someone in your line. Not in today’s descent or on a walked road, where the board is the same for everyone.</li>
         <li><b>Carried lanterns.</b> A unique that takes lanterns earns a title (see its tooltip). While one carries yours, the Wick Ledger pays to bring it home.</li>
         <li><b>Blessings:</b> Sister Ama, at the Chapel, blesses anyone for 30-60 gold, one at a time, until you next come home.</li>
       </ul>`,

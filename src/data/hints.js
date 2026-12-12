@@ -322,7 +322,7 @@ export const HINTS = [
   { id: 'grudge-contract', when: (g, e) => tick(e) && !!S(g).shop && !!g.shopDef?.(S(g).shop)?.board && (g.standingBounties?.() || []).length > 0,
     text: 'A lantern from your line is still carried below. Its contract stands: no need to take it. Kill whoever carries it, then come back to be paid.' },
   // Long game III: the Wick Ledger remembers you (src/ledger.js), at the board once your standing opens a new kind.
-  { id: 'ledger-standing', when: (g, e) => tick(e) && !!S(g).shop && !!g.shopDef?.(S(g).shop)?.board && (g.ledgerStanding?.() || 0) >= LEDGER_UNLOCK.tend,
+  { id: 'ledger-standing', when: (g, e) => tick(e) && !!S(g).shop && !!g.shopDef?.(S(g).shop)?.board && (g.ledgerStanding?.() || 0) >= LEDGER_UNLOCK.tend && (g.ledgerKinds?.() || []).length > 0,
     text: 'The Ledger remembers what you finished, paid or not. Finish more and Odalys posts more: lanterns to tend, landmarks to find, your line to avenge.' },
   { id: 'board', when: (g, e) => tick(e) && !!S(g).shop && !!g.shopDef?.(S(g).shop)?.board,
     text: 'The Wick Ledger posts jobs. Hold two at once, and come back up to be paid.' },

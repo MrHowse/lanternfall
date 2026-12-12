@@ -68,6 +68,8 @@ export const LEDGER_TEXT = {
   // The line under it: what the next unlock posts.
   next: (kind, left) => `Finish ${left} more and she will post ${LEDGER_TEXT.kindName[kind] || kind}.`,
   allOpen: 'She posts every kind of work she has.',
+  // Today's descent or a walked road: the board is the same for everyone.
+  shared: 'Today she posts only the common work, the same for everyone. What you finish still counts.',
   kindName: { tend: 'tending a fallen delver’s lantern', landmark: 'finding a landmark', avenge: 'avenging your line' },
   // The Night card, when the count reaches a new title.
   titled: (title, n) => `Odalys Penn writes your name in the Wick Ledger’s margin: ${title}. ${n} contracts finished.`,

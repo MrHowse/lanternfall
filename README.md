@@ -125,7 +125,8 @@ that tends wounds, a salvage exchange that buys anything, your lodging with a
 trip home. The Ledger remembers every contract you finish, paid or not, over every
 night: Clerk Odalys Penn gives you a title as the count grows, and trusts a
 regular with more work (a fallen delver's lantern to tend at 3, a landmark to find
-at 8, someone from your line to avenge at 15). A **scroll of recall** brings you back up from any depth and takes
+at 8, someone from your line to avenge at 15; not in today's descent or on a walked
+road, where the board is the same for everyone). A **scroll of recall** brings you back up from any depth and takes
 you down again to the deepest.
 
 **The lantern.** It burns oil every turn below ground. It is a dial (`[` `]`):

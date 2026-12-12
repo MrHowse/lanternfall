@@ -11,7 +11,8 @@
 //
 // Standing is chron.ledger.finished as it was when the descent began (the copy
 // in s.chron), so it never changes inside a run. At LEDGER_UNLOCK it opens three
-// more kinds of contract on the board:
+// more kinds of contract on the board (never in today's descent or on a walked
+// road, where the board is the same for everyone; contracts finished there still count):
 //   tend      tend a named gutterlight from your line (a 'gutter' event, act 'tend')
 //   landmark  find a landmark in a district (a 'landmark' event at its depths, after taking it)
 //   avenge    kill one of the kind of monster that took someone in your line
@@ -31,8 +32,13 @@ export const ledgerMethods = {
   // Contracts finished before this descent began (0 with no Chronicle).
   ledgerStanding() { return cleanLedger(this.s?.chron?.ledger).finished; },
 
-  // The new kinds the board may draw this descent, in LEDGER_KINDS order.
+  // The new kinds the board may draw this descent, in LEDGER_KINDS order. None in
+  // today's descent or on a walked road: the board there is the same for
+  // everyone, so it reads nothing from your Chronicle (like gutterlights,
+  // secrets, echoes and the Keeper). A descent with memories off keeps them:
+  // that is your own choice for your own descent, not a shared one.
   ledgerKinds() {
+    if (this.s?.daily || this.s?.walk) return [];
     const n = this.ledgerStanding();
     return LEDGER_KINDS.filter((k) => LEDGER_UNLOCK[k] != null && n >= LEDGER_UNLOCK[k]);
   },
@@ -43,8 +49,8 @@ export const ledgerMethods = {
     const s = this.s;
     if (kind === 'tend') {
       // Gutterlights are set down only outside today's descent and walked roads
-      // (src/flame.js placeGutters), never while a unique carries them, and each
-      // can be dealt with once a descent.
+      // (src/flame.js placeGutters; ledgerKinds posts nothing new there anyway),
+      // never while a unique carries them, and each can be dealt with once a descent.
       if (s.daily || s.walk) return null;
       const done = s.flame?.done || {};
       const pool = (s.chron?.gutters || []).filter((g) => g && g.id != null && !g.holder && g.depth >= 1 && g.depth <= hi && !done[g.id]);
@@ -114,7 +120,9 @@ export const ledgerMethods = {
     const n = this.ledgerStanding();
     const title = LEDGER_TITLES[ledgerTitleIndex(n)][1];
     const left = LEDGER_KINDS.filter((k) => LEDGER_UNLOCK[k] > n).sort((a, b) => LEDGER_UNLOCK[a] - LEDGER_UNLOCK[b]);
-    return { title, n, head: LEDGER_TEXT.head(title, n), next: left.length ? LEDGER_TEXT.next(left[0], LEDGER_UNLOCK[left[0]] - n) : LEDGER_TEXT.allOpen };
+    const next = this.s?.daily || this.s?.walk ? LEDGER_TEXT.shared
+      : left.length ? LEDGER_TEXT.next(left[0], LEDGER_UNLOCK[left[0]] - n) : LEDGER_TEXT.allOpen;
+    return { title, n, head: LEDGER_TEXT.head(title, n), next };
   },
 };
 

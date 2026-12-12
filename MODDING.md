@@ -559,11 +559,14 @@ contract done on a descent that never comes home still counts. `game.ledgerStand
 `LEDGER_TITLES` names you as it grows (`[[0, 'a stranger'], [3, 'a known hand'], [8,
 'a regular'], [15, 'trusted'], [25, 'Ledger-sworn']]`; each new one is told once on the
 Night card, and the board's head shows it, from `game.ledgerHead()`). At `LEDGER_UNLOCK`
-(`{ tend: 3, landmark: 8, avenge: 15 }`) the board's draw gains, after its own kinds:
+(`{ tend: 3, landmark: 8, avenge: 15 }`) the board's draw gains, after its own kinds
+(`game.ledgerKinds()`; none at all in today's descent or on a walked road, so that board
+reads nothing from the Chronicle and is the same for everyone, though contracts finished
+there still count):
 
 - `'tend'`: `{ target: gutter id, name, n: depth }`, tend that gutterlight (a `'gutter'`
-  event with `act: 'tend'` and that id this descent). Not in today's descent or on a walked
-  road (no gutterlights there), nor for a lantern a unique carries or one already dealt with.
+  event with `act: 'tend'` and that id this descent). Not for a lantern a unique carries or
+  one already dealt with.
 - `'landmark'`: `{ target: district id, place, depths: [a, b], n: 1 }`, for a district wholly
   within the board's reach, with a depth not yet walked this descent and a landmark of its
   own not yet set down. Taking it keeps `base`, the `'landmark'` events at its depths so far;
@@ -577,8 +580,28 @@ the district's deepest, avenge on top of a one-kill slay's price). `game.ledgerO
 rng, lo, hi)` builds an offer on the board's own RNG, so below every unlock the draw is
 exactly the old one and no standing moves the dungeon's dice; `ledgerTitle`,
 `ledgerProgress` and `ledgerAccept` give the new kinds their title, progress and `base`. A
-mod changes the thresholds by editing `LEDGER_UNLOCK`, or wraps `ledgerKinds` and
-`ledgerOffer` to add a kind of its own.
+mod changes the thresholds by editing `LEDGER_UNLOCK`. To add a kind of its own it wraps
+all of them: a kind the board does not know is otherwise titled and checked as a depth
+contract (*Reach depth n*, done once you have been that deep), so a mod kind needs its own
+`ledgerTitle` and `ledgerProgress`, and `ledgerAccept` if it counts from when it was taken. On a game (or
+on `Game.prototype` from `src/game.js`, for every game):
+
+```js
+const { ledgerKinds, ledgerOffer, ledgerTitle, ledgerProgress, ledgerAccept } = game;
+game.ledgerKinds = function () { return [...ledgerKinds.call(this), ...(this.s.daily || this.s.walk ? [] : ['fetch'])]; };
+game.ledgerOffer = function (kind, rng, lo, hi) {
+  if (kind !== 'fetch') return ledgerOffer.call(this, kind, rng, lo, hi);
+  return { kind, target: 'p_heal', n: 2, gold: 40 + 10 * lo };
+};
+game.ledgerFlavour = ((f) => function (kind, rng) { return kind === 'fetch' ? 'The Chapel is short of draughts.' : f.call(this, kind, rng); })(game.ledgerFlavour);
+game.ledgerTitle = function (c) { return c.kind === 'fetch' ? `Bring home ${c.n} healing draughts` : ledgerTitle.call(this, c); };
+game.ledgerProgress = function (c) {
+  if (c.kind !== 'fetch') return ledgerProgress.call(this, c);
+  const have = this.player.inv.filter((i) => i.type === c.target).reduce((a, i) => a + (i.qty || 1), 0);
+  return { have: Math.min(have, c.n), need: c.n };
+};
+game.ledgerAccept = function (c) { if (c.kind !== 'fetch') ledgerAccept.call(this, c); };
+```
 
 ## Town and shops
 

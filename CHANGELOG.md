@@ -12,7 +12,9 @@ What changed, newest first, written for players. Each entry ends with a short
   says how many you have finished, and each new title is told on the Night card.
   A regular is trusted with more work: at 3 contracts finished she posts a
   fallen delver's lantern to tend, at 8 a landmark to find in a district, and at
-  15 a kill to avenge someone from your line, on the kind that took them. Purses
+  15 a kill to avenge someone from your line, on the kind that took them (not
+  in today's descent or on a walked road: that board stays the same for
+  everyone, though what you finish there still counts). Purses
   are at today's rates; still three offers, still two held. The Chronicle shows
   your count. Help has a new Emberwell tab (the Ledger, carried lanterns and
   Sister Ama's blessings), and a once-only hint at the board. Your Chronicle
