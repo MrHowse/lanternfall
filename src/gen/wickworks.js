@@ -194,6 +194,8 @@ function attempt(rng, depth, ctx) {
       while (bx < X1 - 2 && !clear(bx, fromTop)) bx++;
       if (bx >= X1 - 2) break;
       for (let k = 0; k < len; k++) put(bx, fromTop ? Y0 + k : Y1 - k, T.WALL);
+      // A side pillar on the far edge row would narrow the gap: take it out.
+      for (let k = len; k < HH; k++) { const y = fromTop ? Y0 + k : Y1 - k; if (at(bx, y) === T.PILLAR) put(bx, y, T.FLOOR); }
       baffles.push({ x: bx, top: fromTop, len });
       fromTop = !fromTop;
       x = bx + range(every);

@@ -3918,7 +3918,8 @@ and the Bellows Gallery have room to stand there. The hall itself is not on
 cross the hall from wall to wall, and catwalks span them. Lines of bellows vents
 cross it too, and lamp kilns are set in its walls. Baffles break up its sight
 lines: wall stubs every 8-12 tiles, from the top and bottom walls in turn, each
-leaving a gap of three rows at the far wall, so the hall zigzags. They keep a
+leaving a gap of three rows at the far wall (a side pillar standing in it is
+taken out), so the hall zigzags. They keep a
 tile clear of vent lines, chasms and the casting gate and never stand in front
 of a door; between two of them there may be a 2x2 block of pillars mid-hall.
 Before them the longest clear line along a row of the hall was the whole hall

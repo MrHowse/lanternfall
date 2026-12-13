@@ -173,8 +173,8 @@ test('baffles break up the hall: stubs from alternate walls, clear of vents, cha
         const y = hall.y + i, inStub = b.top ? i < b.len : i >= hall.h - b.len;
         if (inStub) assert.equal(at(b.x, y), T.WALL, `stub at ${b.x},${y}`);
       }
-      // The gap at the far wall is open (a pillar on the edge row may stand in it).
-      for (let i = 1; i < WORKS.baffle.gap; i++) assert.ok(walkable(at(b.x, b.top ? Y1 - i : hall.y + i)), `the gap is open at ${b.x}`);
+      // The gap at the far wall is open, edge row included.
+      for (let i = 0; i < WORKS.baffle.gap; i++) assert.ok(walkable(at(b.x, b.top ? Y1 - i : hall.y + i)), `the gap is open at ${b.x}`);
       assert.ok(!runs.some((r) => Math.abs(r.x - b.x) <= 1), 'not beside a vent line');
       assert.ok(!chasms.some((c) => b.x >= c.x0 - 1 && b.x <= c.x1 + 1), 'not beside a chasm');
       assert.ok(!casting.gate.some(([gx]) => Math.abs(gx - b.x) <= 3), 'not at the casting gate');
