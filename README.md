@@ -115,10 +115,10 @@ Every key above can be changed, except the arrows, the numpad, Esc, Tab and
 Enter: **Change keys** at the foot of Help (or under *Text and hints*). Choose a
 row and press the key you want; if another action had it, the sheet says so, and
 that action takes your old key when it has none left. A move takes a letter
-(Shift and the letter runs). Delete clears a row, *Reset all* goes back to the
-table above. The changes are kept with your settings in this browser; the action
-bar, Help's Keys tab and the key on each hint follow them, but Help's paragraphs
-still name the usual keys.
+(Shift and the letter runs). Delete (or Backspace) clears a row, *Reset all*
+goes back to the table above. The changes are kept with your settings in this
+browser; the action bar, Help's Keys tab and the key on each hint follow them,
+but Help's paragraphs still name the usual keys.
 
 
 ## A tour of the systems

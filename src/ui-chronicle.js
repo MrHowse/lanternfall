@@ -320,7 +320,7 @@ export function installChronicleUi(UI) {
       this.labelSheet();
     };
     this.openModal('<h2>The Chronicle</h2>', (e) => {
-      if (e.key === 'Escape' || e.key === ';') { e.preventDefault(); back(); return; }
+      if (e.key === 'Escape' || ui.keymap[e.key] === 'chronicle') { e.preventDefault(); back(); return; }
       const i = ['1', '2', '3', '4', '5', '6'].indexOf(e.key);
       const cur = tabs.findIndex(([id]) => id === tab);
       if (i >= 0) { tab = tabs[i][0]; draw(); return; }

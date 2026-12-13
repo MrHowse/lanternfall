@@ -678,7 +678,7 @@ export function installSoundUi(UI) {
       ${slider('amb', 'Ambience and music', a.vol.amb, 'Each part of the city sounds different. The title tune changes daily.')}
       ${toggle('motion', 'Reduce motion', !!this.meta.reduceMotion, 'No drifting dust, shimmering water, flickering flame or screen shake.')}
       <div class="btns"><button class="btn main" id="snd-done"><kbd>Esc</kbd> Done</button></div>`,
-    (e) => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === 'M') { e.preventDefault(); done(); } else if (e.key === 'm') { $('snd-on').click(); } }, true);
+    (e) => { const act = this.keymap[e.key]; if (e.key === 'Escape' || e.key === 'Enter' || act === 'soundsheet') { e.preventDefault(); done(); } else if (act === 'sound') { $('snd-on').click(); } }, true);
     const $ = (id) => document.getElementById(id);
     for (const k of ['master', 'sfx', 'amb']) {
       $(`snd-${k}`).oninput = (e) => {

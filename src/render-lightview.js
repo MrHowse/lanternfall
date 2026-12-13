@@ -45,7 +45,7 @@ export function installLightviewRender(R) {
       for (let x = b.x0; x <= b.x1; x++) {
         const i = idx(lv, x, y);
         if (!g.vis[i]) {
-          // Remembered: a faint wash from what you saw (lasting light or not), no number.
+          // Remembered: a faint wash from what you saw (lasting light or not), and its number, faintly.
           if (!lv.seen[i]) continue;
           ctx.globalAlpha = 0.45; ctx.fillStyle = LV_WASH[view.memory[i]]; ctx.fillRect(X(x), Y(y), cs, cs);
           // ...and its number, as faint (11g: blue 0 and green 1 look alike with blue-yellow colour blindness).

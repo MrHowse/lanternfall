@@ -1,7 +1,7 @@
 // The Keys sheet (group 11f): change which key does what. Reached from Help and
 // from Text and hints. Choose a row, press a key: the key is that action's (or
 // that direction's letter) from then on, and whatever had it is told in a line
-// ("x was Explore, which takes r instead"). Delete clears a row, Esc cancels,
+// ("x was Explore, which takes r instead"). Delete or Backspace clears a row, Esc cancels,
 // Reset all goes back to the usual keys. Kept in meta.keys (settings, not the
 // save); the rules are in src/keys.js.
 //
@@ -135,20 +135,28 @@ export function installKeysUi(UI, KEYMAP) {
       const km = this.keymap, dr = this.dirs;
       const dirRows = DIR_IDS.map((id) => { const ks = dirKeysOf(dr, id); return row('dir:' + id, ks.filter((k) => !isFixedKey(k)), DIR_KEYS[id].filter(isFixedKey)); }).join('');
       const actRows = actions.map((a) => { const ks = keysOf(km, a); return row(a, ks.filter((k) => !isFixedKey(k)), ks.filter(isFixedKey)); }).join('');
-      $('sheet').innerHTML = `
+      // The status line and the buttons are made once and kept, so a screen reader
+      // hears each new line: only the rows above them are rebuilt.
+      if (!$('keys-body')) {
+        $('sheet').innerHTML = `<div id="keys-body"></div>
+        <p id="keys-msg" role="status" aria-live="polite"></p>
+        <div class="btns"><button class="btn main" id="ks-done"><kbd>Esc</kbd> Done</button><button class="btn" id="ks-reset">Reset all</button></div>`;
+        $('ks-done').onclick = done;
+        $('ks-reset').onclick = () => { save({}); msg = 'Every key is back as it was.'; capture = null; draw(); $('ks-done').focus(); };
+      }
+      $('keys-body').innerHTML = `
         <h2>Keys</h2>
-        <p class="keys-note">Choose a row, then press the key you want; Delete clears a row, Esc cancels. The arrows, the numpad, Esc, Tab and Enter stay as they are. Help’s paragraphs and What’s new still name the usual keys.</p>
+        <p class="keys-note">Choose a row, then press the key you want; Delete or Backspace clears a row, Esc cancels. The arrows, the numpad, Esc, Tab and Enter stay as they are. Help’s paragraphs and What’s new still name the usual keys.</p>
         <div class="keys-pane">
           <h3>Moving <small style="color:var(--dim);font-weight:normal">(Shift and the letter runs)</small></h3>${dirRows}
           <h3>Actions</h3>${actRows}
-        </div>
-        <p id="keys-msg" role="status" aria-live="polite">${esc(msg)}</p>
-        <div class="btns"><button class="btn main" id="ks-done"><kbd>Esc</kbd> Done</button><button class="btn" id="ks-reset"${isEmpty(overrides(this)) ? ' disabled' : ''}>Reset all</button></div>`;
+        </div>`;
+      const line = $('keys-msg');
+      if (line.textContent !== msg) line.textContent = msg;
+      $('ks-reset').disabled = isEmpty(overrides(this));
       $('sheet').classList.add('keysheet');
       this.labelSheet?.();
       for (const b of document.querySelectorAll('#sheet .keyrow')) b.onclick = () => start(b.dataset.t);
-      $('ks-done').onclick = done;
-      $('ks-reset').onclick = () => { save({}); msg = 'Every key is back as it was.'; capture = null; draw(); $('ks-done').focus(); };
     };
     const save = (ov) => {
       if (isEmpty(ov)) delete this.meta.keys; else this.meta.keys = ov;
@@ -177,7 +185,8 @@ export function installKeysUi(UI, KEYMAP) {
       if (e.key === 'Escape') { msg = 'Nothing changed.'; finish(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) { msg = 'Ctrl, Alt and Cmd with a key can’t be used. Press a key on its own, or with Shift.'; $('keys-msg').textContent = msg; return; }
       const ov = overrides(this);
-      if (e.key === 'Delete') {
+      // Backspace too: a Mac laptop's delete key sends it.
+      if (e.key === 'Delete' || e.key === 'Backspace') {
         const r = unbindAll(ov, capture, KEYMAP, DIRS);
         save(r.ov);
         msg = r.freed.length ? `${targetLabel(capture, UI.keyHelp)} has no key now${capture.startsWith('dir:') ? ' but the arrows and numpad' : ''}; ${andList(r.freed.map(showKey))} ${r.freed.length > 1 ? 'do' : 'does'} nothing.` : `${targetLabel(capture, UI.keyHelp)} had no key to clear.`;

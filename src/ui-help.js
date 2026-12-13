@@ -258,7 +258,7 @@ export function installHelpUi(UI, keymap) {
       </div>
       <p class="k" style="color:var(--dim);font-size:14px;margin-top:8px">${k('←')} ${k('→')} or the numbers switch topics.</p>`,
     (e) => {
-      if (['Escape', 'Enter', '?'].includes(e.key)) { e.preventDefault(); done(); return; }
+      if (['Escape', 'Enter'].includes(e.key) || this.keymap[e.key] === 'help') { e.preventDefault(); done(); return; }
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show((cur + (e.key === 'ArrowRight' ? 1 : -1) + HELP_TABS.length) % HELP_TABS.length, true); return; }
       const n = Number(e.key);
       if (n >= 1 && n <= HELP_TABS.length) { e.preventDefault(); show(n - 1, true); }

@@ -1317,10 +1317,11 @@ export class UI {
     const doThrow = () => { const it = list[sel]; this.closeModal(); this.startThrow(it.id); };
     const doDrop = () => { const it = list[sel]; this.closeModal(); g.drop(it.id); this.after(); };
     this.openModal('', (e) => {
-      // i (or z, t) closes the menu it opened, unless it is also the letter of an item here.
-      const own = { use: 'i', zap: 'z', throw: 't' }[mode];
+      // The key that opened the menu (i, z or t, or the key you chose for it) closes it,
+      // unless it is also the letter of an item here.
+      const own = { use: 'inv', zap: 'zap', throw: 'throw' }[mode];
       const byLetter = e.key.length === 1 ? list.indexOf(inv[LETTERS.indexOf(e.key)]) : -1;
-      if (e.key === 'Escape' || (e.key === own && byLetter < 0)) { e.preventDefault(); this.closeModal(); return; }
+      if (e.key === 'Escape' || (this.keymap[e.key] === own && byLetter < 0)) { e.preventDefault(); this.closeModal(); return; }
       if (e.key === 'Enter') { e.preventDefault(); mode === 'throw' ? doThrow() : doUse(); return; }
       if (e.key === 'T') { doThrow(); return; }
       if (e.key === 'D') { doDrop(); return; }

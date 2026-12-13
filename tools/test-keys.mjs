@@ -286,6 +286,72 @@ test('aiming reads the changed tables too', () => {
   assert.deepEqual(did, [['aim', 5, 4], ['aim', 5, -1], ['fire'], ['act', 'lightview'], ['act', 'help']]);
 });
 
+// Just enough document for a sheet to draw into: every id is an element that takes anything.
+function withFakeDocument(fn) {
+  const was = globalThis.document;
+  const els = new Map();
+  const el = () => ({ innerHTML: '', textContent: '', onclick: null, contains: () => false, focus() {}, classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [] });
+  globalThis.document = {
+    getElementById: (id) => { if (!els.has(id)) els.set(id, el()); return els.get(id); },
+    querySelector: () => null, querySelectorAll: () => [], activeElement: null,
+  };
+  try { return fn(); } finally { globalThis.document = was; }
+}
+// A UI whose sheets open into a stand-in: what a key does to the open sheet.
+function sheetUI(keys, game) {
+  const ui = Object.create(UI.prototype);
+  const did = [];
+  Object.assign(ui, {
+    meta: { keys }, game, targeting: null, modalKey: null,
+    openModal(html, onKey) { this.modalKey = onKey; did.push('open'); },
+    closeModal() { this.modalKey = null; did.push('close'); },
+    labelSheet() {}, showRow() {}, focusSheet() {}, after() {}, slotWord: () => '',
+    groupedRows: (l, f) => l.map(f).join(''), itemFacts: () => '', compareHtml: () => '', inUseFirst: (l) => l,
+  });
+  const press = (key) => ui.modalKey?.({ key, code: '', preventDefault() {} });
+  return { ui, did, press };
+}
+
+test('a sheet closes with the key you gave it, not its old one', () => withFakeDocument(() => {
+  const potion = { id: 1 };
+  const game = {
+    s: { over: false }, player: { inv: [potion], equip: {} }, msg() {},
+    idef: () => ({ kind: 'potion', glyph: '!', desc: '' }), isEquipped: () => false, isKnown: () => true,
+    itemName: () => 'a potion', itemColour: () => '#fff', magicSchool: () => null, devotion: () => 0,
+  };
+  // The pack: Pack moved to I (i now does nothing).
+  let s = sheetUI(bind({}, 'I', 'inv').ov, game);
+  s.ui.showInventory('use');
+  s.press('i'); assert.deepEqual(s.did, ['open'], 'i does nothing now');
+  s.press('I'); assert.deepEqual(s.did, ['open', 'close'], 'I closes the pack it opened');
+  // By default, i still closes it, and Throw's t closes the throw list.
+  s = sheetUI(undefined, game);
+  s.ui.showInventory('use'); s.press('i'); assert.deepEqual(s.did, ['open', 'close']);
+  s = sheetUI(bind({}, 'F4', 'throw').ov, game);
+  s.ui.showInventory('throw'); s.press('t'); s.press('F4'); assert.deepEqual(s.did, ['open', 'close']);
+  // The Rites sheet: Spells or prayers moved to F3.
+  s = sheetUI(bind({}, 'F3', 'rites').ov, game);
+  s.ui.showRites(); s.press('s'); assert.deepEqual(s.did, ['open']);
+  s.press('F3'); assert.deepEqual(s.did, ['open', 'close']);
+  // The others read the keymap too: no sheet closes on a literal key of play.
+  assert.match(src('src/ui-chronicle.js'), /e\.key === 'Escape' \|\| ui\.keymap\[e\.key\] === 'chronicle'/);
+  assert.match(src('src/audio.js'), /const act = this\.keymap\[e\.key\]; if \(e\.key === 'Escape' \|\| e\.key === 'Enter' \|\| act === 'soundsheet'\)/);
+  assert.match(src('src/audio.js'), /else if \(act === 'sound'\)/);
+  assert.match(src('src/ui-help.js'), /\['Escape', 'Enter'\]\.includes\(e\.key\) \|\| this\.keymap\[e\.key\] === 'help'/);
+  assert.ok(!/'\?'\]\.includes\(e\.key\)|e\.key === ';'|e\.key === 'M'|\['Escape', 's', 'Enter'\]/.test(src('src/ui-help.js') + src('src/ui-chronicle.js') + src('src/audio.js') + src('src/ui-rites.js')));
+}));
+
+test('the Keys sheet: Backspace clears like Delete; its status line is kept, not rebuilt', () => {
+  const sheet = src('src/ui-keys.js');
+  assert.match(sheet, /if \(e\.key === 'Delete' \|\| e\.key === 'Backspace'\)/);
+  assert.match(sheet, /Delete or Backspace clears a row/);
+  // #keys-msg is written once, outside the part draw() rebuilds; after that only its text changes.
+  assert.equal((sheet.match(/id="keys-msg"/g) || []).length, 1);
+  assert.match(sheet, /if \(!\$\('keys-body'\)\) \{\s*\$\('sheet'\)\.innerHTML = `<div id="keys-body"><\/div>\s*<p id="keys-msg" role="status"/);
+  assert.match(sheet, /\$\('keys-body'\)\.innerHTML = `/);
+  assert.match(sheet, /line\.textContent = msg/);
+});
+
 test('wiring: play, Help, Text and hints, the action bar; kept in meta, not the save', () => {
   const ui = src('src/ui.js');
   assert.ok(!/KEYMAP\[e\./.test(ui) && !/DIRS\[e\./.test(ui), 'onKey and targetKey read this.keymap and this.dirs');

@@ -75,11 +75,11 @@ What changed, newest first, written for players. Each entry ends with a short
   *For modders:* everything in `mods/` is kept for offline play with nothing to
   register; fetch what must stay fresh with `cache: 'no-store'` (MODDING.md,
   "Testing your mod").
-- **Change any key.** *Change keys*, at the foot of Help and under *Text and
+- **Change your keys.** *Change keys*, at the foot of Help and under *Text and
   hints*, lists every action and each way of moving: choose one and press the
   key you want. If something else had that key it is told in a line ("w was
   Lightview, which takes k instead": it takes your old key when it has none
-  left), Delete clears a row and *Reset all* puts the usual keys back. A move
+  left), Delete or Backspace clears a row and *Reset all* puts the usual keys back. A move
   takes a letter, and Shift with it still runs; the arrows, the numpad, Esc, Tab
   and Enter stay as they are. The action bar, Help's Keys tab, the key on each
   hint and the guide's list follow your keys; Help's paragraphs still name the

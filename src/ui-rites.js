@@ -91,7 +91,7 @@ export function installRitesUi(UI) {
         <p>You hold <b>${g.devotion?.() || 0}</b> devotion. Anyone earns it by giving light away: lighting wayside candles, relighting city lamps, tending the lanterns of the fallen, kneeling at altars, keeping vigil in the Chapel.</p>
         <p class="k">Unlock the Wickwright by relighting 4 city lamps, and the Votary by lighting 6 wayside candles, across all your descents.</p>
         <div class="btns"><button class="btn main" id="r-close"><kbd>Esc</kbd> Close</button></div>`,
-      (e) => { if (['Escape', 's', 'Enter'].includes(e.key)) { e.preventDefault(); this.closeModal(); } });
+      (e) => { if (['Escape', 'Enter'].includes(e.key) || this.keymap[e.key] === 'rites') { e.preventDefault(); this.closeModal(); } });
       document.getElementById('r-close').onclick = () => this.closeModal();
       return;
     }
@@ -108,7 +108,7 @@ export function installRitesUi(UI) {
       <p class="k">${candle ? 'A number prays. Rebuke then aims like a wand: Enter or <kbd>s</kbd> says it, Esc cancels. <kbd>S</kbd> says your last prayer again.' : 'A number casts. Aimed spells then aim like a wand: Enter or <kbd>s</kbd> casts, Esc cancels. <kbd>S</kbd> casts your last spell again.'}</p>
       <div class="btns"><button class="btn main" id="r-close"><kbd>Esc</kbd> Close</button></div>`,
     (e) => {
-      if (['Escape', 's', 'Enter'].includes(e.key)) { e.preventDefault(); this.closeModal(); return; }
+      if (['Escape', 'Enter'].includes(e.key) || this.keymap[e.key] === 'rites') { e.preventDefault(); this.closeModal(); return; }
       const n = Number(e.key);
       const r = rows.find((x) => x.n === n && x.known);
       if (r) { e.preventDefault(); this.closeModal(); this.startCast(r.id); }
