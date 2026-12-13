@@ -151,6 +151,49 @@ await test('buildRegistry: a file mod whose setup throws is not loaded and is re
   assert.deepEqual(plain.fileMods, [], 'mods/index.js does not count as modded');
 });
 
+await test('buildRegistry: a file mod that adds content and then throws leaves nothing behind; other mods still load', async () => {
+  const half = 'export default { name: "Half", setup(api) { api.addMonster({ id: "halfmon", name: "h", glyph: "h", colour: "#ffffff", hp: 3, atk: "1d2", acc: 50, dodge: 10, armour: 0, speed: 100, xp: 1, depth: [1, 3], freq: 500, desc: "x" }); api.on("afterMove", () => {}); throw new Error("boom"); } };';
+  const r = await loadFileMods([{ name: 'half.js', code: half, on: true }, { name: 'good.js', code: 'export default { name: "Good", setup() {} };', on: true }], MODS_BASE, importData);
+  const reg = await quietly(() => buildRegistry(base, [...mods, ...r.mods]));
+  assert.ok(!reg.monster.halfmon, 'what the setup added before it threw is gone');
+  assert.ok(!reg.monsters.some((d) => d.id === 'halfmon'));
+  assert.deepEqual(reg.fileModsFailed, [{ name: 'half.js', error: 'boom' }]);
+  assert.deepEqual(reg.fileMods, ['Good']);
+  assert.deepEqual(reg.builtInModNames, mods.map((m) => m.name));
+  const g = new Game(reg).newRun('half');
+  g.enterLevel(1);
+  assert.equal(g.s.monsters.filter((m) => m.type === 'halfmon').length, 0);
+  assert.deepEqual(g.summary().mods, ['Good']);
+  // With no other file mod, the run is plain.
+  const r2 = await loadFileMods([{ name: 'half.js', code: half, on: true }], MODS_BASE, importData);
+  const reg2 = await quietly(() => buildRegistry(base, [...mods, ...r2.mods]));
+  assert.ok(!reg2.monster.halfmon);
+  assert.ok(!('mods' in new Game(reg2).newRun('half2').summary()));
+});
+
+await test('built-in mods are told apart from file mods by where they came from, not by name', async () => {
+  const { installModsUi } = await import('../src/ui-mods.js');
+  const copy = read('mods/example.js');
+  const r = await loadFileMods([{ name: 'example.js', code: copy, on: true }], MODS_BASE, importData);
+  const reg = buildRegistry(base, [...mods, ...r.mods]);
+  const name = mods[0].name;
+  assert.deepEqual(reg.builtInModNames, [name], 'the built-in example still counts as built in');
+  assert.deepEqual(reg.fileMods, [name]);
+  class Fake {}
+  installModsUi(Fake);
+  const line = Fake.prototype.modsLineHtml.call({ reg });
+  assert.ok(line.includes(`Mods loaded: ${name}, ${name} (from a file).`), line);
+  const sheet = read('src/ui-mods.js');
+  assert.match(sheet, /id="m-twins"/, 'the sheet warns when a file mod has a built-in mod\'s name');
+});
+
+await test('under ?nomods the sheet does not ask for a reload, and its reload button drops ?nomods', () => {
+  const sheet = read('src/ui-mods.js');
+  assert.match(sheet, /const changed = !st\.off && /);
+  assert.match(sheet, /searchParams\.delete\('nomods'\)/);
+  assert.match(sheet, /Reload without <code>\?nomods<\/code>/);
+});
+
 await test('the stored list: add, replace, switch, remove, and a round trip through storage', () => {
   const mem = new Map();
   const was = globalThis.localStorage;

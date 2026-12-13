@@ -165,7 +165,9 @@ then *Load a mod from a file…* takes a `.js` file written like `mods/example.j
 The sheet says, in so many words: *A mod is code. It runs with the same access
 as the game, including your saves. Only load files you trust.* Each file can be
 turned off or on, or removed; *Reload to apply* reloads the page, and the title
-screen's *Mods loaded* line names it.
+screen's *Mods loaded* line names it, marked *(from a file)*. The sheet's
+*Built in* list is the mods of `mods/index.js` (`reg.builtInModNames`), so a
+file copy of a built-in mod shows as both, with a note that both are running.
 
 - **Where it is kept.** In this browser only, as text, under
   `lanternfall.filemods.v1`: `[{ name, code, on }]` (`FILEMODS_KEY`). An export
@@ -182,9 +184,12 @@ screen's *Mods loaded* line names it.
   words in a comment are rewritten too, harmlessly.
 - **When it fails.** A file that will not import, has no default export with
   `setup(api)`, or whose `setup` throws is switched off, and the title screen
-  names it with the error (more in the browser console). If a mod breaks the game
+  names it with the error (more in the browser console). If `setup` added
+  things before it threw, `buildRegistry` builds the registry again without
+  that file, so none of it is live. If a mod breaks the game
   later, during play, add `?nomods` to the address: the page then loads none of
-  them, and you can switch the culprit off.
+  them, and you can switch the culprit off; the sheet's button then reads
+  *Reload without ?nomods*.
 - **The Chronicle.** A descent played with one (in any session) gets
   `mods: [names]` in its record, and the title screen and the Wall of Names mark
   it *modded*. It still counts towards totals and unlocks. A record without

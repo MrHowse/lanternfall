@@ -45,7 +45,9 @@ export function installModsUi(UI) {
 
   // The line at the foot of the title screen: what loaded, and the Mods button.
   P.modsLineHtml = function modsLineHtml() {
-    const names = this.reg.modNames || [];
+    // A file mod is marked, so a copy of a built-in mod is not just its name twice.
+    const fileOnes = this.reg.fileMods || [];
+    const names = this.reg.builtInModNames ? [...this.reg.builtInModNames, ...fileOnes.map((n) => `${n} (from a file)`)] : this.reg.modNames || [];
     return `<p class="modsline" style="color:var(--dim);font-size:14px;margin-top:12px">${names.length ? `Mods loaded: ${esc(names.join(', '))}. ` : ''}<button class="btn mini" id="t-mods" title="Load a mod from a .js file, or switch one off">Mods</button></p>`;
   };
 
@@ -54,14 +56,19 @@ export function installModsUi(UI) {
     const st = this.fileModsState || {};
     // Which stored files are running now: the mods tagged fileMod in this page's registry.
     const rows = fileModRows(list, st, this.reg.fileModFiles || []);
-    const builtIn = (this.reg.modNames || []).filter((n) => !(this.reg.fileMods || []).includes(n));
+    // The mods of mods/index.js, told apart by where they came from, not by name.
+    const builtIn = this.reg.builtInModNames || [];
+    const twins = (this.reg.fileMods || []).filter((n) => builtIn.includes(n));
     const state = (r) => (r.failed ? `failed: ${esc(r.failed)}` : r.on && r.loaded ? 'on'
       : r.on ? (st.off ? 'on (this page has ?nomods)' : 'on from the next load') : r.loaded ? 'off from the next load' : 'off');
-    const changed = rows.some((r) => r.on !== r.loaded && !r.failed);
+    // Under ?nomods nothing from a file loaded, so a file that is on is not a change
+    // to apply; the reload button then loads the page without ?nomods.
+    const changed = !st.off && rows.some((r) => r.on !== r.loaded && !r.failed);
     this.openModal(`
       <h2>Mods</h2>
       <p>A mod changes the game: new monsters, items, rules (see <code>MODDING.md</code>). Built in: ${builtIn.length ? esc(builtIn.join(', ')) : 'none'}.</p>
       <h3>From a file</h3>
+      ${twins.length ? `<p class="unlock" id="m-twins">Both running, built in and from a file: ${esc(twins.join(', '))}. Its rules may apply twice; switch one off.</p>` : ''}
       <p class="unlock bad" id="m-warn"><b>${FILEMOD_WARNING}</b></p>
       <p class="k">Choose a <code>.js</code> file written like <code>mods/example.js</code>. It is kept in this browser, not in an export, and loads when the page reloads. Its <code>'./…'</code> and <code>'../…'</code> imports are read as if the file were in the site’s <code>mods/</code> folder. A descent played with one is marked <i>modded</i> in the Chronicle. If one breaks the game, add <code>?nomods</code> to the address to start without them.</p>
       <div class="btns"><button class="btn" id="m-add">Load a mod from a file…</button><input type="file" id="m-file" accept=".js,.mjs,text/javascript" hidden></div>
@@ -70,7 +77,7 @@ export function installModsUi(UI) {
         ${rows.map((r, i) => `<tr><td>${esc(r.name)}</td><td>${state(r)}</td><td class="n"><button class="btn mini" data-on="${i}">${r.on ? 'Turn off' : 'Turn on'}</button> <button class="btn mini" data-rm="${i}">Remove</button></td></tr>`).join('')}
       </tbody></table></div>` : '<p class="k" style="color:var(--dim)">No mods from files yet.</p>'}
       <div class="btns">
-        <button class="btn ${changed ? 'main' : ''}" id="m-reload">Reload to apply</button>
+        <button class="btn ${changed ? 'main' : ''}" id="m-reload">${st.off ? 'Reload without <code>?nomods</code>' : 'Reload to apply'}</button>
         <button class="btn ${changed ? '' : 'main'}" id="m-back"><kbd>Esc</kbd> Back</button>
       </div>`,
     (e) => { if (e.key === 'Escape') { e.preventDefault(); back(); } });
@@ -97,7 +104,11 @@ export function installModsUi(UI) {
     for (const b of document.querySelectorAll('#sheet [data-rm]')) {
       b.onclick = () => { const r = rows[+b.dataset.rm]; keep(removeFileMod(list, r.name), `${r.name} removed. Reload to leave it out.`, r.name); };
     }
-    $('m-reload').onclick = () => { $('m-reload').disabled = true; location.reload(); };
+    $('m-reload').onclick = () => {
+      $('m-reload').disabled = true;
+      if (!st.off) { location.reload(); return; }
+      const u = new URL(location.href); u.searchParams.delete('nomods'); location.href = u.href;
+    };
     $('m-back').onclick = back;
   };
 }

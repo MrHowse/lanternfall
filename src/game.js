@@ -2271,6 +2271,7 @@ export function buildRegistry(base, mods = []) {
     fileMods: [],
     fileModFiles: [], // the stored file name of each, in the same order
     fileModsFailed: [],
+    builtInModNames: [], // the names of the mods from mods/index.js whose setup ran (the Mods sheet's "Built in")
   };
   const upsert = (list, def) => {
     const i = list.findIndex((x) => x.id === def.id);
@@ -2311,14 +2312,23 @@ export function buildRegistry(base, mods = []) {
   for (const pack of PACKS) {
     try { pack.setup(api); } catch (e) { console.error('Pack failed:', pack.name, e); }
   }
+  const brokeFiles = [];
   for (const mod of mods) {
     try {
       mod.setup(api); reg.modNames.push(mod.name);
-      if (mod.fileMod) { reg.fileMods.push(mod.name); reg.fileModFiles.push(mod.file || mod.name); }
+      if (mod.fileMod) { reg.fileMods.push(mod.name); reg.fileModFiles.push(mod.file || mod.name); } else reg.builtInModNames.push(mod.name);
     } catch (e) {
       console.error('Mod failed:', mod.name, e);
-      if (mod.fileMod) reg.fileModsFailed.push({ name: mod.file || mod.name, error: String(e?.message || e).split('\n')[0] });
+      if (mod.fileMod) { brokeFiles.push(mod); reg.fileModsFailed.push({ name: mod.file || mod.name, error: String(e?.message || e).split('\n')[0] }); }
     }
+  }
+  // A file mod's setup may add content before it throws. Build again without
+  // those files, so what the title screen calls switched off is really gone
+  // and nothing from them is live in a run that is not marked modded.
+  if (brokeFiles.length) {
+    const again = buildRegistry(base, mods.filter((m) => !brokeFiles.includes(m)));
+    again.fileModsFailed = [...reg.fileModsFailed, ...again.fileModsFailed];
+    return again;
   }
   for (const d of reg.monsters) if (d.unique) d.freq = 0; // uniques only arrive through spawnUniques
   reg.monster = Object.fromEntries(reg.monsters.map((d) => [d.id, d]));
