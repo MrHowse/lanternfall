@@ -6,8 +6,10 @@
 // An adaptation: { line, who, apply(game, warden) }
 //   line   what it has learnt, shown on entering the hall ('It remembers a lamplighter')
 //   who    a short name for the Warden's tooltip ('a lamplighter')
-//   apply  runs once when the Warden is placed. It may change m.maxHp/m.hp, or set
-//          flags on m.memory that src/lamps.js acts on (see below).
+//   apply  runs when the Warden is placed, and on a stand-in { hp, maxHp, memory }
+//          whenever the cantor tells its health (src/lamps.js wardenHpTonight), so
+//          change only the warden it is given: m.maxHp/m.hp, or flags on m.memory
+//          that src/lamps.js acts on (see below).
 // Callings with no entry here (mods' callings, say) get DEFAULT_ADAPT.
 // One entry is not a calling: DAWN_MEMORY ('@dawn'), learnt when someone carries
 // the Dawnstone all the way home on the Dawn Road (src/dawnroad.js). It takes a

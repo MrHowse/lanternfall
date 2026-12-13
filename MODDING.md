@@ -3350,8 +3350,9 @@ A lit lamp (`T.LAMP_LIT`) is permanent:
 - it is a light source of radius 6 (the `'lightSources'` filter, kind
   `'cityLamp'`), and it marks every tile within 6 that no wall hides from it
   in `lv.lit` (a door shut when it catches, or smoke, leaves no hole:
-  `game.ringLine`), so moss rules, gloom shades and umbral ground all treat it
-  as light;
+  `game.ringLine`; roots hide what is behind them until they burn, when
+  `burnRoot` marks the ring again with `game.markRing(lamp)`), so moss rules,
+  gloom shades and umbral ground all treat it as light;
 - no wanderer turns up inside its ring (`game.lampSheltered(x, y)` answers for any tile);
 - `g` beside it rides the **lamp line** home to Emberwell, free: you hold the
   post for 3 turns (`RIDE_TURNS`; stepping away lets go), and it will not start
@@ -4255,7 +4256,8 @@ skip `T.ROOT_BED` for this reason.
 - `game.burnRoot(x, y, turns)` turns a root cell into `T.ROOT_ASH` and lays fire
   on it (`ROOTS.burn` turns), so the fire walks on into the rest of the mass. It
   respects the fire cap (`FIRE.cap`). It records the cell in `lv.rootBurnt` as
-  `[cell index, the tile it was]`. The cells caught in one turn make one `rootBurn`
+  `[cell index, the tile it was]`. A root inside a lit lamp's ring marks the
+  ring again (`game.markRing`), so what it hid joins the lasting light. The cells caught in one turn make one `rootBurn`
   fx and one log line when you can see them.
 - On `'turn'`, `game.rootsTurn()` lets every burning cell set the root cells
   beside it alight: a root wall with chance `ROOTS.catchWall` (0.35), hanging

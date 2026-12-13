@@ -61,8 +61,12 @@ export function noticeRule(g) {
   // A worn lens (src/data/lenses.js) and a glowworm brew move the lit range: the same rule as lanternStats().
   const adj = (st.noticeAdj || 0) + (st.noticeBrew || 0), litAt = (n) => (adj ? Math.max(UNLIT_NOTICE, DIAL[n].notice + adj) : DIAL[n].notice);
   const lens = g.equipped?.('lens');
-  const by = st.noticeBrew && !st.noticeAdj ? 'the glowworm brew' : `your ${lens && g.idef(lens)?.notice ? g.itemName(lens) : 'gear'}`;
-  if (st.lit) lines.push(`Seen from ${litAt(st.dial)}: your lantern is at ${name}${st.noticeLens ? `, and ${by} ${st.noticeLens < 0 ? `softens it by ${-st.noticeLens}` : `spreads it by ${st.noticeLens}`}` : ''}.`);
+  const gear = `your ${lens && g.idef(lens)?.notice ? g.itemName(lens) : 'gear'}`, brew = 'the glowworm brew';
+  const moves = (who, n, s = 's') => `${who} ${n < 0 ? `soften${s} it by ${-n}` : `spread${s} it by ${n}`}`;
+  // Gear and brew together: each part, or (where the floor cut it short) the two as one.
+  const how = !st.noticeLens ? '' : !(st.noticeBrew && st.noticeAdj) ? moves(st.noticeBrew ? brew : gear, st.noticeLens)
+    : st.noticeAdj + st.noticeBrew === st.noticeLens ? `${moves(gear, st.noticeAdj)} and ${moves(brew, st.noticeBrew)}` : moves(`${gear} and ${brew}`, st.noticeLens, '');
+  if (st.lit) lines.push(`Seen from ${litAt(st.dial)}: your lantern is at ${name}${how ? `, and ${how}` : ''}.`);
   else {
     const why = p.noLantern ? 'you have no lantern' : p.lantern ? 'your lantern is set down, not in your hand'
       : p.oil <= 0 ? 'your lantern has no oil' : st.dial === 0 ? 'your lantern is shuttered' : 'your lantern is not lighting you';

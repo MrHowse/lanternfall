@@ -420,19 +420,26 @@ export const lampMethods = {
     return true;
   },
 
-  // The lamp catches: a permanent ring of light, a way home, one less shadow for the Warden.
-  lightLamp(l = this.level.lamp) {
-    const s = this.s, lv = this.level, depth = s.depth;
-    s.kindle = null;
-    l.lit = true;
-    lv.tiles[idx(lv, l.x, l.y)] = T.LAMP_LIT;
-    // Moss rules, shade reveal and umbral ground all read lv.lit.
+  // Lay a lit lamp's lasting ring into lv.lit (moss rules, shade reveal and
+  // umbral ground all read it). Also called when a root in the ring burns
+  // (src/roots.js burnRoot), so what it hid is lit from then on.
+  markRing(l = this.level.lamp) {
+    const lv = this.level;
     const R = Math.ceil(L.LAMP_RADIUS);
     for (let y = l.y - R; y <= l.y + R; y++) for (let x = l.x - R; x <= l.x + R; x++) {
       if (!inside(lv, x, y) || edist(x, y, l.x, l.y) > L.LAMP_RADIUS + 0.5) continue;
       // (Never umbral ground: placeLamp keeps it out of reach, but a lamp placed in an older save may not have.)
       if (this.ringLine(l.x, l.y, x, y) && !TILE[tileAt(lv, x, y)]?.umbral) lv.lit[idx(lv, x, y)] = 1;
     }
+  },
+
+  // The lamp catches: a permanent ring of light, a way home, one less shadow for the Warden.
+  lightLamp(l = this.level.lamp) {
+    const s = this.s, lv = this.level, depth = s.depth;
+    s.kindle = null;
+    l.lit = true;
+    lv.tiles[idx(lv, l.x, l.y)] = T.LAMP_LIT;
+    this.markRing(l);
     lv.version = (lv.version || 0) + 1;
     this.lightDirty();
     (s.lamps ||= {})[depth] = true;

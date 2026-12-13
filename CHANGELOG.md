@@ -73,13 +73,15 @@ What changed, newest first, written for players. Each entry ends with a short
 - **A relit lamp's ring has no holes.** A door that was shut when the lamp
   caught (or smoke drifting past) left a few tiles of its ring out of the
   lasting light for good, though they looked lit once the door opened: a shade
-  standing there could not be seen. Only walls stop the ring now. *For
-  modders:* `game.ringLine(ax, ay, bx, by)`.
+  standing there could not be seen. Only walls stop the ring now, and on
+  Rootward a root wall or hanging roots in the ring stop it only until they
+  burn. *For modders:* `game.ringLine(ax, ay, bx, by)`, `game.markRing(lamp)`.
 - **The cantor tells the Warden's real strength.** "The Warden stands at N
   tonight" left out the health it gains from what it remembers (and an awake
   Warden's own). *For modders:* `game.wardenHpTonight()`.
 - **Lightview counts the glowworm brew.** Aglow, the "Seen from" line and its
-  "Turn it up" guess were 2 short, and blamed your gear. It now names the brew.
+  "Turn it up" guess were 2 short, and blamed your gear. It now names the brew
+  (and your gear's own part beside it).
   *For modders:* `stats().noticeBrew`.
 - **Eaters drink from relit lamps.** Light-eaters ignored lit city lamps; they
   now hunch over them as they do gutterlights, and the ring stays lit under them.

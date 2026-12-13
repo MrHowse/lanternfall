@@ -609,6 +609,33 @@ test('light-1: a lamp lit behind a shut door or smoke leaves no hole in its last
   assert.ok(doors >= 4 && smoke >= 2, `doors ${doors}, smoke ${smoke}`);
 });
 
+test('light-1: a root in a relit lamp\'s ring leaves no hole in it once it burns', () => {
+  let roots = 0, opened = 0;
+  for (const [seed, depths] of [['fix-root-0', [13, 14]], ['fix-root-1', [14]]]) {
+    const g = newGame(seed);
+    quiet(() => { for (let d = 1; d <= depths.at(-1); d++) g.enterLevel(d); if (depths[0] !== depths.at(-1)) g.enterLevel(depths[0]); });
+    for (const depth of depths) {
+      if (g.s.depth !== depth) quiet(() => g.enterLevel(depth));
+      const lv = g.level, l = lv.lamp, cells = ringCells(g, l);
+      g.s.monsters = [];
+      quiet(() => g.lightLamp(l));
+      const hid = cells.filter(([x, y]) => [T.ROOTS, T.HANGING_ROOTS].includes(tileAt(g, x, y)));
+      assert.ok(hid.length, `${seed} d${depth}: roots in the ring`);
+      roots += hid.length;
+      const dark = new Set(cells.filter(([x, y]) => !lv.lit[idx(lv, x, y)]).map(([x, y]) => idx(lv, x, y)));
+      for (const [x, y] of hid) quiet(() => g.burnRoot(x, y, 1));
+      if (lv.surf) lv.surf.fill(0);
+      lv.fireN = 0;
+      for (const [x, y] of cells) {
+        if (!g.clearLine(l.x, l.y, x, y)) continue;
+        assert.equal(lv.lit[idx(lv, x, y)], 1, `${seed} d${depth}: ring hole at (${x},${y}) after the roots burnt`);
+        if (dark.has(idx(lv, x, y))) opened++;
+      }
+    }
+  }
+  assert.ok(roots >= 10 && opened > 0, `roots ${roots}, newly lit ${opened}`);
+});
+
 test('light-2: the cantor tells the Warden\'s health with what it remembers, and an awake one\'s own', () => {
   for (const mem of [[], ['wanderer'], ['@dawn'], ['archivist', 'x_mod_calling']]) {
     const g = newGame('fix-cantor');
@@ -639,6 +666,16 @@ test('light-3: Lightview counts the glowworm brew in where you are seen from', (
       g.setDial(dial + 1, true);
       assert.equal(said, g.stats().notice);
     }
+  }
+  // With notice gear worn too, each is credited with its own part.
+  g.setDial(2, true);
+  for (const [id, part] of [['lens_lighthouse', 'your lighthouse lens spreads it by 2'], ['ring_felt', 'your gear softens it by 1']]) {
+    const it = g.makeItem(id);
+    g.player.inv.push(it);
+    quiet(() => g.toggleEquip(it.id));
+    const line = noticeRule(g).lines[0];
+    assert.equal(line, `Seen from ${g.stats().notice}: your lantern is at Open, and ${part} and the glowworm brew spreads it by 2.`);
+    quiet(() => g.toggleEquip(it.id));
   }
 });
 

@@ -59,6 +59,8 @@ export const rootMethods = {
     const got = this.addSurface(x, y, 'fire', turns ?? this.rng.int(ROOTS.burn[0], ROOTS.burn[1]));
     if (got !== 'fire') { lv.tiles[i] = was; return false; }
     (lv.rootBurnt ||= []).push([i, was]);
+    // A root inside a lit lamp's ring hid part of it: the ring reaches there now.
+    if (this.lampSheltered?.(x, y)) this.markRing?.(lv.lamp);
     lv.version = (lv.version || 0) + 1;
     this.lightDirty?.();
     (this._rootCaught ||= []).push([x, y]);
