@@ -67,6 +67,7 @@ You can change the game in two ways:
 - [Writing a level generator](#writing-a-level-generator)
 - [City lamps and the lamp line](#city-lamps-and-the-lamp-line)
 - [The Warden remembers](#the-warden-remembers)
+  - [The Warden's long memory: tiers](#the-wardens-long-memory-tiers)
 - [Landmarks: draw a room in ASCII](#landmarks-draw-a-room-in-ascii)
 - [Surfaces: oil, fire and smoke](#surfaces-oil-fire-and-smoke)
 - [Weapon arts: shove and hook](#weapon-arts-shove-and-hook)
@@ -471,6 +472,7 @@ api.addItem({
 | `dawnRoad` | `depth`: THE DAWN ROAD was taken on this depth (see The Dawn Road home) |
 | `dawnWin` | (the stone reached Emberwell: after `win`, with `game.s.ending === 'dawn'`) |
 | `keeperWin` | (the stone was set back: after `win`, with `game.s.ending === 'keeper'`; see The Keeper ending) |
+| `wardenWakes` | `warden`: it has just woken in its hall, with what it remembers applied and said (the tiers speak their line here) |
 
 ## Monster abilities
 
@@ -1256,7 +1258,9 @@ next one, and so on, in the order they were registered (the game's own packs in
 | `notice` | `range`, `monster` (always a real monster; the side panel shows the range before this filter) | a monster checks whether your light gives you away |
 | `oilBurn` | oil burned per turn | the lantern burns |
 | `wanderEvery` | turns between wandering monsters (on average) | each turn |
-| `wardenHp` | the Warden's starting health, `lampsLit` | the Warden wakes in its hall, before what it remembers adds to it. The sim's `--tune wardenBaseHp=...` (and `wardenPerLamp`, `wardenMinHp`) works through this filter: it adds the difference between the tuned and the shipped numbers to whatever earlier filters gave, so a mod's own change still counts. |
+| `wardenHp` | the Warden's starting health, `lampsLit` | the Warden wakes in its hall, before what it remembers adds to it. The sim's `--tune wardenBaseHp=...` (and `wardenPerLamp`, `wardenMinHp`) works through this filter: it adds the difference between the tuned and the shipped numbers to whatever earlier filters gave, so a mod's own change still counts. At tier 3 `lampsLit` is the lamps that thin it (`game.wardenLamps()`). |
+| `wardenMemoryMax` | how many of its stored winners the Warden meets (`WARDEN_MEMORY_MAX`, 3) | the Warden wakes (`game.wardenMemoryList()`). The tiers add `TIER.extra` at tier 1 and up; the sim's `--tune wardenMemoryMax=4` adds the difference to whatever earlier filters gave. |
+| `wardenMemory` | the ids it remembers, oldest first; `{ max, stored }` (the filtered max, and the Chronicle's whole kept list) | right after `wardenMemoryMax`. The tiers put patience (`'@patience'`) first in any slot nobody fills. Return a new array. |
 | `monsterAct` | `false`, `monster, { dd, seesPlayer, inLos }` | a monster's turn, after its own `act`. Return `true` if you used its turn. |
 | `playerDamage` | `n`, `target, kind, source` | the player is about to take damage |
 | `meleeDamage` | `n`, `attacker, defender, crit` | a melee hit has rolled its damage, before armour |
@@ -2383,6 +2387,7 @@ JSON in the backup and put it back under the main key.
   legends: { met: {}, slain: {}, relics: {} },  // uniques met and slain, relics found: { id: runs }
   monsters: {},  // monster pages (version 4): { kind: { seen, fought, slain, slainBy, how } }
   ledger: { finished, paid, kinds: {}, title },  // the Wick Ledger (version 6): contracts finished, paid, by kind (see Bounties)
+  wardenTier: { open, best },  // the Warden's long memory (version 6): the highest tier offered, the highest won at
 }
 ```
 
@@ -2488,7 +2493,10 @@ the steps in `CHRONICLE_MIGRATIONS` one version at a time: `CHRONICLE_MIGRATIONS
 turns a version 1 Chronicle into version 2, and so on. Version 6 (long game III,
 step 5 → 6) added `ledger`, the Wick Ledger's book (see Bounties): step 5 starts it at
 zero, since no record ever held a contract, keeping only finite counts a hand-edited
-file may have put there (`cleanLedger` in `src/data/ledger.js`). Version 5 (the Keeper
+file may have put there (`cleanLedger` in `src/data/ledger.js`), and `wardenTier`,
+the Warden's long memory: the same step opens tier 1 for anyone with a win
+(`totals.wins`), with nothing yet won at a tier (`cleanTier` in
+`src/data/warden-tiers.js`; any win keeps tier 1 open whatever a file says). Version 5 (the Keeper
 ending) added the totals `keeperWins` and `dawnWins` (`ENDING_TOTAL_KEYS`):
 step 4 sets each to 0 unless a finite count of 0 or more is already there.
 `dawnWins` had been counted since the Dawn Road without a step; old records
@@ -3404,30 +3412,41 @@ district's name whether its stall is open or how many of its lamps have burned
 ## The Warden remembers
 
 When you win, the engine records `{ t: 'win', calling }` for the Chronicle, and
-a reducer pushes the calling onto `chron.wardenMemory`: three at most, newest
-last, the oldest forgotten (winning again with the same calling moves it to the
-end). When the Warden wakes in its hall, it applies one **adaptation** for each
-calling it remembers, and says so: "The Warden turns its empty face towards your
+a reducer pushes the calling onto `chron.wardenMemory`: eight at most
+(`WARDEN_MEMORY_KEEP`), newest last, the oldest forgotten (winning again with the
+same calling moves it to the end). The Warden meets the last three
+(`WARDEN_MEMORY_MAX`, through the `wardenMemoryMax` and `wardenMemory` filters:
+`game.wardenMemoryList()`); the older ones are for its long memory (below). When
+the Warden wakes in its hall, it applies one **adaptation** for each calling it
+remembers, and says so: "The Warden turns its empty face towards your
 lantern. It remembers a lamplighter." Its tooltip lists them under "It remembers".
 
 The adaptations live in `src/data/warden-memory.js`, in `WARDEN_ADAPT`:
 
-| calling | it says | what it does |
-|---|---|---|
-| wanderer | It has learnt patience | +15 health |
-| lamplighter | It remembers a lamplighter | its moss drain also drinks 150 lantern oil |
-| sellsword | It remembers a sellsword | +2 armour, and it strikes first when you step next to it |
-| alchemist | It remembers an alchemist | ignores the first thrown potion of each phase |
-| shade (Night walker) | It has learnt to see without light | your shutter does not hide you from it |
-| veteran | It remembers a veteran | two extra shades, at half health, when its second phase begins |
-| sapper | It remembers a sapper | no fire hurts it in its first phase |
-| `@dawn` (not a calling: a dawn win, see The Dawn Road home) | It remembers the stone carried home, and holds on harder | +`DAWN.wardenHp` (20) health |
-| anything else | It remembers a tinker | +10% health |
+| calling | it says | what it does | deep, at tier 2 (`TIER`) |
+|---|---|---|---|
+| wanderer | It has learnt patience | +15 health | +15 more (`deepHp`) |
+| lamplighter | It remembers a lamplighter | its moss drain also drinks 150 lantern oil | twice the oil (`deepDrain`) |
+| sellsword | It remembers a sellsword | +2 armour, and it strikes first when you step next to it | +2 armour more (`deepArmour`), and it strikes first once in every phase |
+| alchemist | It remembers an alchemist | ignores the first thrown potion of each phase | two potions a phase (`deepShrugs`) |
+| shade (Night walker) | It has learnt to see without light | your shutter does not hide you from it | notices you 4 tiles further (`deepNotice`) |
+| veteran | It remembers a veteran | two extra shades, at half health, when its second phase begins | two more (`deepShades`): four |
+| sapper | It remembers a sapper | no fire hurts it in its first phase | in every phase |
+| wickwright | It remembers a wickwright | spells deal half in its first phase | in every phase |
+| votary | It remembers a votary | swallows the first prayer said in its sight each phase | two prayers a phase (`deepShrugs`) |
+| archivist | It remembers an archivist, and has read its own history | +10% health | +10% more (`deepHpMult`) |
+| `@dawn` (not a calling: a dawn win, see The Dawn Road home) | It remembers the stone carried home, and holds on harder | +`DAWN.wardenHp` (20) health | +20 more |
+| `@patience` (not a calling: a tier 1 slot nobody filled) | It has had long nights to learn patience | +15 health (`padHp`) | +8 more (`padDeepHp`) |
+| anything else | It remembers a tinker | +10% health | +10% more (`deepHpMult`) |
 
-An adaptation is `{ line, who, apply(game, warden) }`. `apply` may change the
+An adaptation is `{ line, who, apply(game, warden), deep(game, warden) }`. `apply` may change the
 Warden's health directly, or set flags on `warden.memory` that src/lamps.js
 acts on (`drainOil`, `armour`, `firstStrike`, `shrugPotion`, `seesDark`,
-`callShades`, `fireproof`). To give your own calling an adaptation, add an
+`callShades`, `fireproof`, `spellWard`, `shrugPrayer`). `deep(` is optional: it
+runs right after `apply` at tier 2 and up, and may set the deep flags
+(`firstStrikeEvery`, `noticePlus`, `fireproofAll`, `spellWardAll`, or a number
+for `shrugPotion` and `shrugPrayer`: that many a phase). Without one, the
+adaptation is no deeper at tier 2. To give your own calling an adaptation, add an
 entry from your mod's setup:
 
 ```js
@@ -3444,6 +3463,8 @@ export default {
       who: 'a tinker',
       // It has learnt to keep its distance: more armour, and a little less health.
       apply(game, m) { m.memory.armour = 3; m.maxHp -= 10; m.hp -= 10; },
+      // At tier 2: more armour still.
+      deep(game, m) { m.memory.armour += 2; },
     };
   },
 };
@@ -3451,7 +3472,35 @@ export default {
 
 Test it without winning by hand: make a chronicle with
 `wardenMemory: ['tinker']` and start a run with it (`newRun(seed, build, { chronicle })`),
-then `enterLevel(15)`.
+then `enterLevel(15)`. For tier 2, give the build `tier: 2` and the chronicle
+`wardenTier: { open: 2, best: 0 }`.
+
+### The Warden's long memory: tiers
+
+After a win the character sheet offers tiers (`src/tiers.js`, numbers and words
+in `src/data/warden-tiers.js`, wiring in `src/packs/warden-tiers.js`). They are
+cumulative, and each scores `TIER.scoreStep` (10%) more a tier (`summary().score`,
+before an ending's own multiplier; the record keeps `tier`):
+
+1. **It remembers more of you:** `TIER.extra` (2) more adaptations than tier 0
+   would meet: older winners from the kept list, and `'@patience'` in any slot
+   nobody fills (the pads go first, as the oldest).
+2. **Its lessons run deep:** every adaptation it applies also runs its `deep`.
+3. **It remembers the lamps you lit last time:** a lamp this descent relights on a
+   depth the register (`chron.flags.lamps[d].lastNight === chron.night`) shows
+   relit last night does not thin it: not its health, not the hall's pools, not
+   starving. Emberwell's glow and the lamp line still count every lamp.
+
+The tier is part of the build: `newRun(seed, { calling, tier }, { chronicle })`.
+`validateBuild` clamps it to 0..`TIER_MAX`; the descent then clamps it to
+`chron.wardenTier.open`, and today's descent and a walked road are always 0.
+Run state: `s.tier` and, at tier 3, `s.tierLamps` (the depths relit last night);
+both absent at tier 0, so a tier 0 descent is what it always was. The `win` event
+carries `tier`, and a reducer opens the next one (`chron.wardenTier = { open,
+best }`). Methods: `game.wardenTier()`, `game.wardenMemoryList()`,
+`game.wardenLamps()` (the lamps that thin it) and `game.wardenIgnoredLamps()`.
+A mod can change what a tier means through the two filters (`wardenMemoryMax`,
+`wardenMemory`) and the `wardenWakes` event, without touching the engine.
 
 ## Landmarks: draw a room in ASCII
 

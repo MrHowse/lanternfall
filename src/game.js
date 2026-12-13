@@ -177,7 +177,10 @@ export function validateBuild(reg, build, seed = '') {
     if (ok) base = a;
   }
   const name = cleanName(build.name) || defaultName(seed);
-  return { ancestry: anc?.id ?? null, calling: cal?.id ?? null, base, attr: applyAncestry(base, anc), name, pool, spent: buildCost(base), errors };
+  // The Warden's long memory (src/tiers.js): a whole number 0..TIER_MAX. What the
+  // Chronicle has opened is checked when the descent starts (tierStart).
+  const tier = clampTier(build.tier);
+  return { ancestry: anc?.id ?? null, calling: cal?.id ?? null, base, attr: applyAncestry(base, anc), name, pool, spent: buildCost(base), tier, errors };
 }
 
 // Bring an older save up to date (version 1 had no attributes, name or ancestry).
@@ -286,7 +289,7 @@ export class Game {
       inv.push(it);
       return it;
     };
-    this.chronStart(opts); // the Chronicle, flame memories (src/flame.js)
+    this.chronStart({ ...opts, tier: b.tier }); // the Chronicle, flame memories (src/flame.js), the Warden's tier (src/tiers.js)
     this.player.gold = START_GOLD;
     this.s.levels = {}; this.s.town = null; this.s.shop = null; this.s.recall = null;
     this.s.known.p_heal = true;
@@ -303,6 +306,7 @@ export class Game {
     const p = this.player, s = this.s;
     s.ancestry = b.ancestry;
     s.build = { ancestry: b.ancestry, calling: b.calling, attr: { ...b.base } };
+    if (s.tier) s.build.tier = s.tier; // the tier played at, for "Same seed and character again"
     const extra = attrEffects(p.attr).hp;
     p.maxHp += extra; p.hp = p.maxHp;
     const kit = this.reg.calling?.[b.calling] || (this.reg.callings || this.reg.kits || [])[0];
@@ -2222,10 +2226,11 @@ export class Game {
   summary() {
     const s = this.s, p = this.player;
     const kills = Object.values(s.stats.kills).reduce((a, b) => a + b, 0);
-    const score = s.stats.gold + s.stats.deepest * 100 + p.xp * 2 + (s.won ? 3000 : 0);
+    // A descent at the Warden's tier k scores TIER.scoreStep * k more (src/tiers.js).
+    const score = tierScore(s.stats.gold + s.stats.deepest * 100 + p.xp * 2 + (s.won ? 3000 : 0), s.tier);
     const L = this.legend();
     // monsters: this run's monster pages (src/monsterpages.js), folded into the Chronicle and not kept in its records.
-    return { monsters: this.runPages(), uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', calling: s.kit || 'wanderer', ancestry: s.ancestry || null, name: p.name || '', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, deepestName: this.depthName(s.stats.deepest), place: this.placeName(s.depth), level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now(), ...(this.faithTally ? { tally: this.faithTally() } : {}) };
+    return { monsters: this.runPages(), uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', calling: s.kit || 'wanderer', ancestry: s.ancestry || null, name: p.name || '', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, deepestName: this.depthName(s.stats.deepest), place: this.placeName(s.depth), level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now(), ...(s.tier ? { tier: s.tier } : {}), ...(this.faithTally ? { tally: this.faithTally() } : {}) };
   }
 }
 
@@ -2340,6 +2345,10 @@ Object.assign(Game.prototype, carriedMethods);
 // The Wick Ledger remembers you (long game III): standing and the contracts it opens (src/ledger.js).
 import { ledgerMethods } from './ledger.js';
 Object.assign(Game.prototype, ledgerMethods);
+// The Warden's long memory (long game III): opt-in tiers after a win.
+import { tierMethods, tierScore } from './tiers.js';
+import { clampTier } from './data/warden-tiers.js';
+Object.assign(Game.prototype, tierMethods);
 // Long game III: Emberwell brightens with the Relit City register, district stalls (src/stalls.js).
 import { stallMethods } from './stalls.js';
 Object.assign(Game.prototype, stallMethods);

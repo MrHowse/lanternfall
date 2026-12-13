@@ -135,10 +135,11 @@ export const magicMethods = {
     });
   },
   // The Warden that remembers a wickwright (src/data/warden-memory.js): spells
-  // deal it m.memory.spellWard of their damage in its first phase.
+  // deal it m.memory.spellWard of their damage in its first phase (in every
+  // phase at the Warden's tier 2: m.memory.spellWardAll, src/data/warden-tiers.js).
   spellHurt(m, n) {
     const w = m?.memory?.spellWard;
-    if (w == null || m.phase > 0) return n;
+    if (w == null || (m.phase > 0 && !m.memory.spellWardAll)) return n;
     if (!this._spellWardSaid) { this._spellWardSaid = true; this.msg(MAGIC_TEXT.spellWard, 'warn'); }
     return Math.max(1, Math.round(n * w));
   },

@@ -50,6 +50,7 @@ import { store, SAVE_KEY, OLD_SAVE_KEY, META_KEY } from './store.js';
 import { BREW_TEXT } from './data/brews.js';
 import { causeName } from './data/memories.js';
 import { KEEPER_TEXT } from './data/keeper.js';
+import { TIER, TIER_MAX, TIER_TEXT, clampTier, cleanTier } from './data/warden-tiers.js';
 export { OLD_SAVE_KEY };
 // The title's note on a save that can't be continued: which = 'older' or
 // 'newer' (than this game), kept = whether the copy under OLD_SAVE_KEY was written.
@@ -190,8 +191,10 @@ export class UI {
     const cal = reg.callings.find((c) => c.id === (b.calling || this.meta.kit) && this.unlocked(c)) || reg.callings.find((c) => this.unlocked(c));
     const v = b.attr && validateBuild(reg, { ancestry: anc?.id, calling: cal?.id, attr: b.attr });
     const attr = v && !v.errors.length ? v.base : recommendedAttr(reg, cal?.id, anc?.id);
-    return { ancestry: anc?.id, calling: cal?.id, attr: { ...attr }, name: b.name || randomName() };
+    return { ancestry: anc?.id, calling: cal?.id, attr: { ...attr }, name: b.name || randomName(), tier: Math.min(clampTier(b.tier), this.tierOpen()) };
   }
+  // The Warden's long memory (src/tiers.js): the highest tier the Chronicle has opened.
+  tierOpen() { const c = this.chronicle(); return cleanTier(c.wardenTier, c.totals?.wins).open; }
   buildLabel(b) {
     const a = this.reg.ancestry[b.ancestry], c = this.reg.calling[b.calling];
     return [a?.name, c?.name].filter(Boolean).join(' ');
@@ -202,7 +205,9 @@ export class UI {
     this.closeModal();
     // A new descent: the title's notes about the last save are old news.
     this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false;
-    this.meta.build = { ancestry: build.ancestry, calling: build.calling, attr: { ...build.attr }, name: build.name };
+    // The tier is remembered only from the character sheet (not today's descent, nor a walked road).
+    const tier = opts.walk || /^daily-/.test(String(seed ?? '')) ? clampTier(this.meta.build?.tier) : clampTier(build.tier);
+    this.meta.build = { ancestry: build.ancestry, calling: build.calling, attr: { ...build.attr }, name: build.name, ...(tier ? { tier } : {}) };
     this.meta.kit = build.calling;
     this.persist(META_KEY, this.meta);
     this.setGame(new Game(this.reg).newRun(seed, build, { chronicle: this.chronicle(), ...(opts.walk ? { walk: opts.walk } : {}) }));
@@ -870,7 +875,7 @@ export class UI {
     const at = live ? this.game.s : save;
     const start = (seed, build) => (hasSave && at ? this.confirmAbandon(() => this.newRun(seed, build), at.depth, at.player?.level) : this.newRun(seed, build));
     const who = (r) => { const kin = this.buildLabel({ ancestry: r.ancestry, calling: r.calling || r.kit }); return `${esc(r.name || '-')}${kin ? `<small>${esc(kin)}</small>` : ''}`; };
-    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.dawn ? 'Won at dawn' : r.keeper ? KEEPER_TEXT.record : r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}${r.walk?.name ? `<small>${r.walk.passed ? 'avenged' : 'walked'} ${esc(r.walk.name)}’s road</small>` : ''}</td><td class="depth">${r.deepestName ? `${esc(r.deepestName)}<small>depth ${r.deepest}</small>` : r.deepest != null ? `Depth ${esc(r.deepest)}` : ''}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td class="seed">${esc(r.seed ?? '')}</td></tr>`).join('');
+    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.dawn ? 'Won at dawn' : r.keeper ? KEEPER_TEXT.record : r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}${r.walk?.name ? `<small>${r.walk.passed ? 'avenged' : 'walked'} ${esc(r.walk.name)}’s road</small>` : ''}${clampTier(r.tier) ? `<small class="tier">${TIER_TEXT.record(clampTier(r.tier))}</small>` : ''}</td><td class="depth">${r.deepestName ? `${esc(r.deepestName)}<small>depth ${r.deepest}</small>` : r.deepest != null ? `Depth ${esc(r.deepest)}` : ''}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td class="seed">${esc(r.seed ?? '')}</td></tr>`).join('');
     const rates = descentRates(runs, this.chronicle().totals);
     const frac = (o) => (o.runs ? `${o.wins} of ${o.runs} <small>${Math.round((100 * o.wins) / o.runs)}%</small>` : '<small>-</small>');
     const callName = (id) => this.reg.calling?.[id]?.name || id;
@@ -934,7 +939,7 @@ export class UI {
     const live = this.game && !this.game.s.over;
     const at = live ? this.game.s : save && !save.over && save.v === SAVE_VERSION ? save : null;
     const go = (b) => this.newRun(rec.seed, b, { walk: rec });
-    this.showCreate({ seed: rec.seed, label: `${rec.name}’s road`, back, guided: false,
+    this.showCreate({ seed: rec.seed, label: `${rec.name}’s road`, back, guided: false, tierless: true,
       begin: (b) => (at ? this.confirmAbandon(() => go(b), at.depth, at.player?.level) : go(b)) });
   }
 
@@ -964,9 +969,18 @@ export class UI {
     // A first (or guided) descent offers the recommended character in one click (src/ui-guide.js).
     const first = (opts.guided ?? this.guidedNext?.()) ? this.firstBuild?.() : null;
     let simple = !!first;
+    // The Warden's long memory: offered after a win, never for today's descent or a walked road.
+    const tierOpen = opts.tierless || /^daily-/.test(String(opts.seed ?? '')) ? 0 : this.tierOpen();
+    if (!tierOpen) d.tier = 0;
+    const tierRow = () => (tierOpen ? `<h3 class="sect">${esc(TIER_TEXT.sheet)}</h3>
+        <div class="cards tiers" role="group" aria-label="${esc(TIER_TEXT.sheet)}">${Array.from({ length: TIER_MAX + 1 }, (_, k) => {
+          const open = k <= tierOpen, sel = (d.tier || 0) === k;
+          return `<button class="kit card${sel ? ' sel' : ''}" id="tier-${k}" data-tier="${k}" aria-pressed="${sel}" ${open ? '' : 'disabled'}><b>${k ? `Tier ${k}` : 'Tier 0'}</b><span>${esc(open ? TIER_TEXT.name[k] : TIER_TEXT.locked(k))}</span>${open ? `<small>${esc(TIER_TEXT.desc[k])}</small>` : ''}</button>`;
+        }).join('')}</div>
+        <p class="hint tiernote">${esc(TIER_TEXT.sheetNote)}</p>` : '');
     const begin = () => {
       if (simple) { d.ancestry = first.ancestry; d.calling = first.calling; d.attr = recommendedAttr(reg, first.calling, first.ancestry); }
-      const b = { ...d, attr: { ...d.attr }, name: d.name.trim() || randomName() };
+      const b = { ...d, attr: { ...d.attr }, name: d.name.trim() || randomName(), tier: tierOpen ? Math.min(clampTier(d.tier), tierOpen) : 0 };
       if (validateBuild(reg, b).errors.length) return;
       (opts.begin || ((x) => this.newRun(opts.seed, x)))(b);
     };
@@ -1065,6 +1079,7 @@ export class UI {
           </div>
           <div class="preview"><h4>${esc(d.name.trim() || 'Your character')}, ${esc(withArticle(this.buildLabel(d)))}</h4>${anc?.desc ? `<p class="flav">${esc(anc.desc)}</p>` : ''}${preview()}</div>
         </div>
+        ${tierRow()}
         <div class="btns sticky">
           <button class="btn main" id="c-go"><kbd>Enter</kbd> Begin the descent</button>
           <button class="btn" id="c-rec" title="The spread this calling suggests">Recommended</button>
@@ -1079,6 +1094,7 @@ export class UI {
         draw();
       };
       for (const b of document.querySelectorAll('#sheet [data-calling]')) b.onclick = () => { d.calling = b.dataset.calling; if (!touched) recommend(); draw(); };
+      for (const b of document.querySelectorAll('#sheet [data-tier]')) b.onclick = () => { d.tier = Number(b.dataset.tier); draw(); };
       for (const b of document.querySelectorAll('#sheet [data-up]')) b.onclick = () => { const k = b.dataset.up; if (canUp(k)) { d.attr[k]++; touched = true; draw(); } };
       for (const b of document.querySelectorAll('#sheet [data-dn]')) b.onclick = () => { const k = b.dataset.dn; if (canDown(k)) { d.attr[k]--; touched = true; draw(); } };
       const nm = $('c-name');
@@ -1626,6 +1642,7 @@ export class UI {
           <tr><td>Damage dealt / taken</td><td class="n">${g.s.stats.dmgDealt} / ${g.s.stats.dmgTaken}</td></tr>
           ${g.lampsLit ? `<tr><td>City lamps relit</td><td class="n">${g.lampsLit()}</td></tr>` : ''}
           ${g.s.landmarks ? `<tr><td>Landmarks found</td><td class="n">${g.s.landmarks.length}</td></tr>` : ''}
+          ${g.s.tier ? `<tr><td>${esc(TIER_TEXT.sheet)}</td><td class="n">${TIER_TEXT.record(g.s.tier)} · score +${Math.round(100 * TIER.scoreStep * g.s.tier)}%</td></tr>` : ''}
           <tr><td><b>Score</b></td><td class="n"><b>${s.score}</b></td></tr>
         </tbody></table>
         <table><thead><tr><th>Slain</th><th></th></tr></thead><tbody>${kills || '<tr><td>Nothing.</td><td></td></tr>'}</tbody></table>

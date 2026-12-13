@@ -13,7 +13,11 @@
 //   level.lamp     { x, y, lit, paid, roused }   the level's city lamp (or null)
 //   level.hallPool radius of the light pools kept round the hall's pillars
 // Monster fields (the Warden): m.memory { flags, see warden-memory.js },
-//   m.remembers [who], m.shrugged { phase: true }, m.struckFirst, m.calledShades
+//   m.remembers [who], m.shrugged { phase: true, or a count at tier 2 }, m.struckFirst
+//   (and m.struckPhase at tier 2), m.calledShades
+// The Warden's long memory (src/tiers.js): what it remembers comes from
+// wardenMemoryList(), the lamps that thin it from wardenLamps(), and at tier 2
+// each adaptation's `deep` step follows its apply.
 import { T, TILE } from './tiles.js';
 import { idx, inside, tileAt, distanceMap, inSpecial, randomFloor } from './mapgen.js';
 import { dist, edist } from './fov.js';
@@ -23,7 +27,7 @@ import { STALLS, STALL_TEXT } from './data/stalls.js';
 import { DIAL, DIAL_DEFAULT } from './lantern.js';
 import { addSection } from './tooltip.js';
 import * as L from './data/lamps.js';
-import { WARDEN_ADAPT, DEFAULT_ADAPT, HALL_GREETING, WARDEN_MEMORY_MAX, learnLine } from './data/warden-memory.js';
+import { WARDEN_ADAPT, DEFAULT_ADAPT, HALL_GREETING, WARDEN_MEMORY_KEEP, learnLine } from './data/warden-memory.js';
 
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -625,7 +629,7 @@ export const lampMethods = {
   // On first arrival in the hall: health for the lamps lit, then what it remembers.
   wardenWakes() {
     const m = this.warden(), lv = this.level;
-    const n = this.lampsLit();
+    const n = this.wardenLamps();
     lv.hallPool = Math.floor(n / L.HALL_POOL_EVERY);
     if (!m || m.memory) return;
     m.maxHp = m.hp = Math.round(this.ask('wardenHp', this.wardenHpFor(n), n)); // 'wardenHp' filter: --tune wardenBaseHp etc.
@@ -633,23 +637,32 @@ export const lampMethods = {
     if (n === 1) this.lampSay('Somewhere above you, one of the city\'s lamps is burning. The Warden is a little thinner for it.', 'story');
     else if (n > 1) this.lampSay(`Somewhere above you, ${n} of the city's lamps are burning. The Warden is thinner for every one.`, 'story');
     // On a walked road (src/walkroad.js) the Warden remembers nobody: the night is theirs.
-    const mem = this.s.walk ? [] : (this.s.chron?.wardenMemory || []).slice(-WARDEN_MEMORY_MAX);
+    // At tier 1 and up the list is longer (src/tiers.js); at tier 2 every step goes deep.
+    const mem = this.wardenMemoryList();
+    const deep = this.wardenTier() >= 2, said = new Set();
     mem.forEach((id, k) => {
       const a = WARDEN_ADAPT[id];
       const name = this.reg.calling?.[id]?.name?.toLowerCase() || String(id);
       const who = a ? a.who : DEFAULT_ADAPT.who(/^[aeiou]/.test(name) ? `an ${name}` : `a ${name}`);
       const line = a ? a.line : DEFAULT_ADAPT.line(who);
-      try { (a || DEFAULT_ADAPT).apply(this, m); } catch (e) { console.error('Warden memory failed:', id, e); }
+      try {
+        (a || DEFAULT_ADAPT).apply(this, m);
+        if (deep) (a || DEFAULT_ADAPT).deep?.(this, m);
+      } catch (e) { console.error('Warden memory failed:', id, e); }
+      // The same thing remembered twice (patience, at tier 1) is said and listed once.
+      if (said.has(id)) return;
+      said.add(id);
       m.remembers.push(who);
       this.lampSay(k === 0 ? `${HALL_GREETING} ${line}.` : `${line}.`, 'warn');
     });
+    this.emit('wardenWakes', m);
   },
 
   // Hook at the top of legends.darkenLevel(). Returns true if it handled the darkening.
   wardenDarken() {
     const lv = this.level, m = this.warden(), p = this.player;
     if (!lv?.boss || !m) return false;
-    const starved = this.lampsLit() >= L.STARVE_AT;
+    const starved = this.wardenLamps() >= L.STARVE_AT;
     if (starved) {
       // The phase has just been told as a black-out: tell it as it happens
       // instead, and let the screen keep its light.
@@ -688,20 +701,23 @@ export const lampMethods = {
     return true;
   },
 
-  // 'moved': a Warden that remembers a sellsword strikes first.
+  // 'moved': a Warden that remembers a sellsword strikes first (at tier 2, once in each phase).
   wardenFirstStrike(who) {
     const p = this.player;
     if (who !== p || this.s.depth < 15) return;
     const m = this.warden();
-    if (!m || !m.memory?.firstStrike || m.struckFirst || m.asleep || cheb(m.x, m.y, p.x, p.y) !== 1) return;
+    if (!m || !m.memory?.firstStrike || m.asleep || cheb(m.x, m.y, p.x, p.y) !== 1) return;
+    const ph = m.phase || 0;
+    if (m.struckFirst && !(m.memory.firstStrikeEvery && m.struckPhase !== ph)) return;
     m.struckFirst = true;
+    if (m.memory.firstStrikeEvery) m.struckPhase = ph;
     this.msg('It remembers a sellsword. It strikes before you can.', 'bad');
     this.attack(m, p);
   },
-  // 'notice' filter: a Warden that has learnt to see without light.
+  // 'notice' filter: a Warden that has learnt to see without light (at tier 2, from further).
   wardenNotice(range, m) {
     if (!m?.memory?.seesDark) return range;
-    return Math.max(range, DIAL[DIAL_DEFAULT].notice);
+    return Math.max(range, DIAL[DIAL_DEFAULT].notice) + (m.memory.noticePlus || 0);
   },
   // Its second phase has begun: a Warden that remembers a veteran calls more shades.
   wardenPhaseCheck(m) {
@@ -727,7 +743,7 @@ export function rememberWin(chron, e) {
   if (!id) return null;
   const list = (Array.isArray(chron.wardenMemory) ? chron.wardenMemory : []).filter((x) => x !== id);
   list.push(id);
-  while (list.length > WARDEN_MEMORY_MAX) list.shift();
+  while (list.length > WARDEN_MEMORY_KEEP) list.shift();
   chron.wardenMemory = list;
   return learnLine(id);
 }
@@ -801,8 +817,9 @@ export function guardLamps(proto) {
     if (sh && sh.x === x && sh.y === y && sh.turn === this.s.turn) {
       const m = this.warden();
       const ph = m?.phase || 0;
-      if (m && m.memory?.shrugPotion && !m.shrugged?.[ph] && dist(m.x, m.y, x, y) <= r && this.blastReaches(x, y, m.x, m.y)) {
-        (m.shrugged ||= {})[ph] = true;
+      const cap = m?.memory?.shrugPotion === true ? 1 : Number(m?.memory?.shrugPotion) || 0; // a count at tier 2
+      if (m && cap > 0 && Number(m.shrugged?.[ph] || 0) < cap && dist(m.x, m.y, x, y) <= r && this.blastReaches(x, y, m.x, m.y)) {
+        (m.shrugged ||= {})[ph] = cap > 1 ? Number(m.shrugged[ph] || 0) + 1 : true;
         const f = fn;
         fn = (a) => (a === m ? undefined : f(a));
         this.msg('It remembers an alchemist. The potion runs off it like rain off slate.', 'warn');
@@ -813,7 +830,7 @@ export function guardLamps(proto) {
   };
   const damage = proto.damage;
   proto.damage = function damageWarden(target, n, kind, source, crit) {
-    if (target !== this.player && target.memory?.fireproof && !(target.phase > 0) && FIRE_KINDS.has(kind)) {
+    if (target !== this.player && target.memory?.fireproof && (!(target.phase > 0) || target.memory.fireproofAll) && FIRE_KINDS.has(kind)) {
       if (target._fireTurn !== this.s.turn) { target._fireTurn = this.s.turn; this.msg('It remembers a sapper. The fire finds nothing in it to burn.', 'warn'); }
       return;
     }
@@ -823,7 +840,7 @@ export function guardLamps(proto) {
   };
   const addStatus = proto.addStatus;
   proto.addStatus = function addStatusWarden(a, k, turns) {
-    if (a !== this.player && k === 'burning' && a.memory?.fireproof && !(a.phase > 0)) return false;
+    if (a !== this.player && k === 'burning' && a.memory?.fireproof && (!(a.phase > 0) || a.memory.fireproofAll)) return false;
     return addStatus.call(this, a, k, turns);
   };
   const combatOf = proto.combatOf;

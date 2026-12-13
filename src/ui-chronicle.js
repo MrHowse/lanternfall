@@ -3,6 +3,7 @@
 // flame side block, and drawing gutterlights, the ember trail and mire marks
 // on the map. Installed onto the UI (and the Renderer) by installChronicleUi(UI)
 // at the bottom of ui.js. The engine side is src/chronicle.js and src/flame.js.
+import { TIER_TEXT, clampTier } from './data/warden-tiers.js';
 import { Renderer } from './render.js';
 import { store, META_KEY } from './store.js';
 import { CHRONICLE_KEY, backupChronicleText, readChronicleText, advanceChronicle, chronicleFromMeta, CHRONICLE_VERSION } from './chronicle.js';
@@ -412,7 +413,7 @@ export function installChronicleUi(UI) {
     // group 9: a keeper win (the stone set back, src/keeper.js).
     const cause = (r) => (r.dawn ? 'Carried the Dawnstone home at dawn' : r.keeper ? KEEPER_TEXT.cause : r.ending === 'road' ? `Lifted the Dawnstone, fell on the road home${r.road?.fell?.depth ? ` at depth ${r.road.fell.depth}` : ''}` : r.won ? 'Lifted the Dawnstone' : r.deathBy ? `Taken by ${causeName(r.deathBy)}` : 'Lost in the dark');
     const rows = recs.map((r) => `<tr class="${r.dawn ? 'won dawn' : r.keeper ? 'won keeper' : r.won ? 'won' : ''}"><td>${esc(r.name || 'Someone')}<small>${esc(kin(r))}</small></td><td class="n">${r.night ?? ''}</td>
-      <td>${esc(r.deepestName || `Depth ${r.deepest ?? r.depth ?? '?'}`)}<small>depth ${r.deepest ?? '?'} · level ${r.level ?? '?'}</small></td><td>${esc(cause(r))}</td><td class="n">${r.score ?? 0}</td></tr>`).join('');
+      <td>${esc(r.deepestName || `Depth ${r.deepest ?? r.depth ?? '?'}`)}<small>depth ${r.deepest ?? '?'} · level ${r.level ?? '?'}</small></td><td>${esc(cause(r))}${clampTier(r.tier) ? `<small>${TIER_TEXT.record(clampTier(r.tier))}</small>` : ''}</td><td class="n">${r.score ?? 0}</td></tr>`).join('');
     const b = (id, name) => `<button data-sort="${id}" aria-pressed="${sort === id}">${name}</button>`;
     return `<div class="sorts">Sort by ${b('night', 'night')}${b('depth', 'depth')}${b('score', 'score')}</div>
       ${recs.length ? `<div class="scrollbox"><table class="names"><thead><tr><th>Name</th><th>Night</th><th>Reached</th><th>How it ended</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table></div>`

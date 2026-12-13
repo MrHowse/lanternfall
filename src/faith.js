@@ -210,14 +210,16 @@ export const faithMethods = {
   prayerLearnText(def) { return FAITH_TEXT.learn(def.name); },
   prayerNoise() { return FAITH.noise; },
   // The Warden that remembers a votary (src/data/warden-memory.js): the first
-  // prayer said in its sight in each of its phases falls into its silence.
+  // prayer said in its sight in each of its phases falls into its silence (at
+  // the Warden's tier 2, shrugPrayer is a count: that many a phase).
   prayerSwallowed() {
     const w = this.warden?.();
     if (!w || !w.memory?.shrugPrayer || !this.canSee?.(w)) return false;
     const ph = w.phase || 0;
+    const cap = w.memory.shrugPrayer === true ? 1 : Number(w.memory.shrugPrayer) || 0;
     w.shrugPrayed ||= {};
-    if (w.shrugPrayed[ph]) return false;
-    w.shrugPrayed[ph] = true;
+    if (Number(w.shrugPrayed[ph] || 0) >= cap) return false;
+    w.shrugPrayed[ph] = cap > 1 ? Number(w.shrugPrayed[ph] || 0) + 1 : true;
     this.msg(FAITH_TEXT.shrug, 'warn');
     this.fx.push({ t: 'prayShrug', x: w.x, y: w.y });
     return true;

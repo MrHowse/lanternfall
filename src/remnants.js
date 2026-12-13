@@ -490,8 +490,9 @@ export const remnantsMethods = {
       case 'devotion':
         return this.addDevotion(o.n || 1, REMNANT_TEXT.tithe) > 0;
       case 'warden': {
-        const hp = Math.round(this.wardenHpFor ? this.ask('wardenHp', this.wardenHpFor(), this.lampsLit?.() ?? 0) : 0);
-        const mem = s.walk ? [] : (s.chron?.wardenMemory || []).slice(-WARDEN_MEMORY_MAX);
+        const lit = this.wardenLamps?.() ?? this.lampsLit?.() ?? 0;
+        const hp = Math.round(this.wardenHpFor ? this.ask('wardenHp', this.wardenHpFor(lit), lit) : 0);
+        const mem = [...new Set(this.wardenMemoryList?.() ?? (s.walk ? [] : (s.chron?.wardenMemory || []).slice(-WARDEN_MEMORY_MAX)))];
         const who = mem.map((id) => {
           const a = WARDEN_ADAPT[id];
           if (a) return a.who;

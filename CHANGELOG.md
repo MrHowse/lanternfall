@@ -41,6 +41,21 @@ What changed, newest first, written for players. Each entry ends with a short
   player's town is exactly as it was. *For modders:* a shop with `stall: '<district>'`
   and a short `sign` stands in the street on one of `STALL_PLOTS` (two spare);
   `trade: { kinds, same }` makes it a trade stall (MODDING.md, "District stalls").
+- **The Warden's long memory.** Once you have won, the character sheet offers
+  tiers: opt in, and the Warden meets you harder, for 10% more score a tier.
+  Tier 1, it remembers more of you: two more of the delvers who beat it (the
+  Chronicle now keeps eight winners), or patience where it has nobody. Tier 2,
+  its lessons run deep: twice the oil drunk, two potions shrugged off a phase,
+  four shades, fireproof and spell-warded in every phase, and so on. Tier 3, it
+  remembers the lamps you lit last time: a lamp you relit last night does not
+  thin it tonight, so light other ones. A win at a tier opens the next, and the
+  Night card says so. Tier 0 is the Warden everyone meets, and today's descent
+  and a walked road are always tier 0. Records show the tier; a once-only hint
+  in the hall says what yours adds. Your Chronicle carries over (Chronicle
+  version 6: anyone who has won starts with tier 1 open). *For modders:* the
+  `wardenMemoryMax` and `wardenMemory` filters, the `wardenWakes` event, an
+  adaptation's optional `deep(game, warden)`, `TIER` on `--tune`, and the sim's
+  `--tier K` (MODDING.md, "The Warden's long memory: tiers").
 
 ## Long game II: knowledge you keep (December 2026)
 

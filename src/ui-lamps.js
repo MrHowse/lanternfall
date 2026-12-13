@@ -96,7 +96,7 @@ export function lampsHtml(g) {
     }
   }
   if (!lines.length && !n) return '';
-  const count = n ? `<p class="count"><span class="g">Ψ</span>${n} city lamp${n === 1 ? '' : 's'} burning${n >= STARVE_AT ? '. The Warden is starved.' : ''}</p>` : '';
+  const count = n ? `<p class="count"><span class="g">Ψ</span>${n} city lamp${n === 1 ? '' : 's'} burning${(g.wardenLamps?.() ?? n) >= STARVE_AT ? '. The Warden is starved.' : ''}${g.wardenIgnoredLamps?.() > 0 ? ` (${g.wardenIgnoredLamps()} relit last night: the Warden takes no notice)` : ''}</p>` : '';
   return `<div class="lamps-block${kindling ? ' kindling' : ''}">${lines.map((l) => (l.startsWith('<div') ? l : `<p>${l}</p>`)).join('')}${button ? `<div class="lk">${button}</div>` : ''}${count}</div>`;
 }
 

@@ -327,6 +327,9 @@ export const HINTS = [
   // Long game III: Emberwell's district stalls (src/stalls.js), in town once one stands, shut or open.
   { id: 'district-stall', when: (g, e) => tick(e) && S(g).depth === 0 && (g.level?.stalls?.length || 0) > 0,
     text: 'Stalls in the street: once every lamp in a district has burned again, its people trade here. Hover a shuttered one to see how many are left.' },
+  // Long game III: the Warden's long memory (src/tiers.js), in the hall at tier 1 or more.
+  { id: 'warden-tier', when: (g, e) => tick(e) && S(g).depth === 15 && (g.wardenTier?.() || 0) >= 1 && !!g.warden?.()?.memory,
+    text: 'At your tier the Warden brings more of its winners (1), knows each one better (2) and ignores lamps relit last night (3). Each tier scores 10% more.' },
   { id: 'board', when: (g, e) => tick(e) && !!S(g).shop && !!g.shopDef?.(S(g).shop)?.board,
     text: 'The Wick Ledger posts jobs. Hold two at once, and come back up to be paid.' },
   { id: 'shop', when: (g, e) => tick(e) && !!S(g).shop && !g.shopDef?.(S(g).shop)?.board && !g.shopDef?.(S(g).shop)?.stash,

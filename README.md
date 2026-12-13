@@ -258,6 +258,15 @@ down from any lamp post in Emberwell, for a fare), and a thinner Warden. Light
 eight and it cannot drink its hall dark. And the Warden remembers the callings
 that beat it: the next delver meets something that has learnt.
 
+**The Warden's long memory.** After your first win the character sheet offers
+tiers, each a little harder and worth 10% more score. At tier 1 the Warden
+brings two more of the delvers who beat it (patience, more health, where it
+has nobody); at tier 2 everything it remembers goes deeper (twice the oil
+drunk, two potions shrugged a phase, four shades, fireproof in every phase and
+so on); at tier 3 a lamp you relit last night does not thin it again tonight.
+A win at a tier opens the next. Today's descent and a walked road are always
+tier 0, the Warden as everyone meets it.
+
 **Landmarks.** Each district has two hand-drawn set pieces that may turn up once
 a run: a well-shaft whose bucket hauls your things home, a vault of oil barrels
 round the Vintner's last cask, a drowned belfry whose bell brings the whole level
@@ -323,6 +332,7 @@ in Node too (the tests and the bot use it there).
 | `src/archery.js` | Slings, bows and crossbows. |
 | `src/bounties.js` | The Wick Ledger. |
 | `src/ledger.js` | The Wick Ledger remembers you: standing, titles and the contracts it opens. |
+| `src/tiers.js`, `src/data/warden-tiers.js`, `src/packs/warden-tiers.js` | The Warden's long memory: opt-in tiers after a win (more winners remembered, deep steps, last night's lamps ignored). |
 | `src/stalls.js`, `src/data/stalls.js`, `src/packs/stalls.js`, `src/render-stalls.js` | Emberwell's district stalls: shut or open by the Relit City register, the chalked way and trades of like for like. |
 | `src/districts.js` | Districts, seeded street names and the arrival card (engine side). |
 | `src/umbral.js`, `src/echo.js` | Umbral ground, chasms, falls and gloamglass; the knock. |
@@ -399,9 +409,11 @@ node tools/sim.mjs --compare before.json after.json                   # what cha
 `--tune` takes any name listed in `src/data/tuning.js` (dots reach inside
 tables: `TELLS.smash.dmg=4d8`, `WATER.spoil=0.2`). Plain constants are listed
 there too, marked as not tunable from the sim. A few go through a filter
-instead: `wanderEvery`, `oilBurnMult`, and the Warden's health,
+instead: `wanderEvery`, `oilBurnMult`, the Warden's health,
 `wardenBaseHp`, `wardenPerLamp` and `wardenMinHp` (the balance lever in
-`roadmap.md`). `--compare` says whether a change in win rate is more than chance.
+`roadmap.md`), and `wardenMemoryMax`, how many of its winners the Warden
+meets at tier 0 (3). The tiers' numbers are `TIER` (`TIER.extra=1`,
+`TIER.deepShades=1` and so on). `--compare` says whether a change in win rate is more than chance.
 
 A run counts as a win, a death, stuck or an error. A step where nothing
 happened (a level-up waiting in the middle of a step) no longer ends a run
@@ -485,6 +497,14 @@ report adds a Dawn Road line: how many took the road, reached Emberwell
 on `--tune` (`node tools/sim.mjs 1000 --calling all --dawn --no-ab --jobs 4 --tune HOLLOW.hp=32`).
 The headline win rate is the same with or without it: lifting the stone is
 the win.
+
+`--tier K` (long game III): every run is played at the Warden's tier K, with
+tier K opened on its Chronicle (as for a player who had won there), and the
+same seeds are played one tier down too, so the A/B line is what that one step
+costs (`--no-ab` plays tier K only). The bot has no rule for tiers: it plays
+the tier it is given. Everything is the same until the hall, so only runs that
+reach the Warden can change. Aim for 1 to 2 points a step on the veteran:
+`node tools/sim.mjs 400 --calling all --chronicle veteran --tier 2 --jobs 2`.
 
 **The long-game budget.** `--chronicle empty|veteran|veteran-magic|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty

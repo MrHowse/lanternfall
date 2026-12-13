@@ -5,7 +5,7 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
-//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-secrets] [--no-remnants] [--no-stalls] [--no-ab] [--chronicle empty|veteran|veteran-magic|veteran-v1|file.json] [--band]
+//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-secrets] [--no-remnants] [--no-stalls] [--tier K] [--no-ab] [--chronicle empty|veteran|veteran-magic|veteran-v1|file.json] [--band]
 //                     [--unlocks] [--campaign N] [--campaigns K] [--dawn] [--census]
 //
 // --census (variety sweep item 7) adds the content census to the report
@@ -100,6 +100,12 @@
 // the bot: no stalls stand in town at all (game.noStalls), so
 // `--chronicle <every lamp relit> --no-stalls` A/Bs the stalls, layout and all,
 // on paired seeds.
+//
+// Long game III, item 3: the Warden's long memory (src/tiers.js). The bot has no
+// rule for it: it plays the tier it is given. --tier K plays every run at tier K
+// (the run's Chronicle is given tier K open, as a player who had opened it) and,
+// unless --no-ab, A/Bs it against tier K - 1 on the same seeds: one step at a
+// time. `--chronicle veteran --tier 1` measures tier 1 against the game as it is.
 import { runCountArg } from './args.mjs';
 import { Game, buildRegistry, MAX_DEPTH, INV_MAX, recommendedAttr } from '../src/game.js';
 import { hashSeed, diceRange } from '../src/rng.js';
@@ -139,6 +145,7 @@ export function makeRegistry(useMods = true) {
 // ancestries open at the start).
 export function botBuild(reg, seed, opts = {}) {
   if (opts.baseline) return opts.calling && opts.calling !== 'all' ? opts.calling : 'wanderer';
+  const tier = opts.tier > 0 ? { tier: opts.tier } : {}; // --tier: the Warden's long memory
   const T = opts.unlockTotals;
   const isOpen = (d) => !d.unlock || (!!T && (T[d.unlock.stat] || 0) >= d.unlock.n);
   // --calling all: spread the runs over every calling (picked from the seed).
@@ -153,7 +160,17 @@ export function botBuild(reg, seed, opts = {}) {
     const open = reg.ancestries.filter(isOpen);
     ancestry = open.length ? open[hashSeed('ancestry-' + seed) % open.length].id : undefined;
   }
-  return { calling, ancestry, attr: recommendedAttr(reg, calling, ancestry), name: 'Bot' };
+  return { calling, ancestry, attr: recommendedAttr(reg, calling, ancestry), name: 'Bot', ...tier };
+}
+
+// --tier K: the run's Chronicle with tier K open (a player who has opened it);
+// the Chronicle itself, untouched, at tier 0.
+export function chronicleAtTier(chron, tier) {
+  if (!(tier > 0)) return chron;
+  const c = structuredClone(chron || emptyChronicle());
+  const was = c.wardenTier && typeof c.wardenTier === 'object' ? c.wardenTier : {};
+  c.wardenTier = { open: Math.max(Number(was.open) || 0, tier), best: Math.max(0, Math.min(Number(was.best) || 0, tier)) };
+  return c;
 }
 
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -2100,7 +2117,7 @@ export function playRun(reg, seed, opts = {}) {
   g.noStalls = !!opts.noStalls;
   const unlockTotals = opts.unlocks ? withLoreTotal(opts.chronicle?.totals, opts.chronicle, reg) : null; // --unlocks
   // group 8: opts.walk (a death record) walks a fallen delver's road on its seed (src/walkroad.js); the CLI never does.
-  g.newRun(seed, opts.build ?? botBuild(reg, seed, { ...opts, unlockTotals }), { chronicle: opts.chronicle, ...(opts.walk ? { walk: opts.walk } : {}) }); // w1-chronicle: --campaign carries one
+  g.newRun(seed, opts.build ?? botBuild(reg, seed, { ...opts, unlockTotals }), { chronicle: chronicleAtTier(opts.chronicle, opts.tier), ...(opts.walk ? { walk: opts.walk } : {}) }); // w1-chronicle: --campaign carries one
   const bot = new Bot(g, opts);
   // r0-lamp: count lamps whose first light caught something, and what it caught.
   const emit = g.emit;
@@ -2458,7 +2475,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), noSecrets: f('--no-secrets'), noRemnants: f('--no-remnants'), noStalls: f('--no-stalls'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
+      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), noSecrets: f('--no-secrets'), noRemnants: f('--no-remnants'), noStalls: f('--no-stalls'), tier: Math.max(0, Math.floor(Number(o('--tier', 0)) || 0)), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).
@@ -2514,10 +2531,16 @@ if (isMain) {
     let halves = null;
     if (flag('--band')) halves = [{ name: 'empty Chronicle', args: [...without(args, ['--band', '--chronicle']), '--chronicle', 'empty'] }, { name: 'veteran Chronicle', args: [...without(args, ['--band', '--chronicle']), '--chronicle', 'veteran'] }];
     else if (behaviour.length && !flag('--no-ab')) halves = [{ name: 'default bot', args: without(args, behaviour) }, { name: behaviour.join(' '), args }];
+    else if (Number(opt('--tier', 0)) > 0 && !flag('--no-ab')) {
+      // --tier K: the same seeds one tier down (tier 0 is the game as it is).
+      const k = Math.floor(Number(opt('--tier', 0))), at = args.indexOf('--tier');
+      const down = k - 1 > 0 ? args.map((a, i) => (i === at + 1 ? String(k - 1) : a)) : args.filter((a, i) => i !== at && i !== at + 1);
+      halves = [{ name: `tier ${k - 1}`, args: down }, { name: `tier ${k}`, args }];
+    }
     const A = halves ? await playAll(halves[0].args) : null;
     const results = await playAll(halves ? halves[1].args : args);
     const ab = halves ? abCompare(A, results) : null;
-    const abText = halves ? abLine(ab, halves[0].name, halves[1].name, flag('--band') ? 'band' : behaviour.join(' ').replace(/^--/, '')) : null;
+    const abText = halves ? abLine(ab, halves[0].name, halves[1].name, flag('--band') ? 'band' : behaviour.length ? behaviour.join(' ').replace(/^--/, '') : `tier ${opt('--tier')}`) : null;
     const budget = flag('--band') ? budgetLine(ab, { unlocks: flag('--unlocks') }) : null;
     if (flag('--json')) { // --- w5-polish ---
       const runsOut = (list) => list.map((r) => ({ seed: r.seed, calling: r.calling, ancestry: r.ancestry, won: !!r.won, ending: r.summary?.ending || null, depth: r.depth, deepest: r.summary?.deepest, district: r.district, turn: r.turn, level: r.level, deathBy: r.deathBy || null, oilAtEnd: Math.round(r.oilAtEnd * 10) / 10, oilOut: !!r.oilOut, lampsLit: r.lampsLit, stuck: r.stuck ? `${r.stuck.kind}: ${r.stuck.reason}` : null, error: r.error ? String(r.error.message) : null, ...(r.campaign != null ? { campaign: r.campaign, night: r.night } : {}) }));

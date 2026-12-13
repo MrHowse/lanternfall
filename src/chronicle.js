@@ -13,7 +13,7 @@
 //   line         the Line of the Flame: death records, newest first (max LINE_MAX)
 //   gutters      gutterlights: lanterns of the dead still burning below (max GUTTERS_MAX)
 //   lore         { loreId: night }       codex    { pageId: night }
-//   wardenMemory [callingId, max 3]      hints    { id: true }
+//   wardenMemory [callingId, max 8: tier 0 meets the last 3]      hints    { id: true }
 //   flags        { ... }                 mods     { modName: anything }
 //   legends      { met: { uniqueId: n }, slain: { uniqueId: n }, relics: { relicId: n } }
 //                (from v2: before that they lived in the settings, meta.legends)
@@ -23,6 +23,9 @@
 //   ledger       the Wick Ledger's book (from v6): { finished, paid, kinds: { kind: n }, title },
 //                contracts finished (paid or not) and paid, by kind, and the highest
 //                title told (src/ledger.js, src/data/ledger.js)
+//   wardenTier   the Warden's long memory (from v6): { open, best }, the highest tier
+//                the character sheet offers and the highest won at (src/tiers.js,
+//                src/data/warden-tiers.js)
 //
 // Versions: 1 the first Chronicle (wave 1); 2 adds `legends`, carried over
 // from lanternfall.meta.v1 so nobody loses the uniques and relics they found;
@@ -35,13 +38,16 @@
 // 0 when missing. Old records cannot say whether a win was a keeper's, so
 // nothing is guessed. `flags.keeperFirst` needs no step (flags is free-form);
 // 6 (long game III) adds `ledger`, the Wick Ledger's count of the contracts you
-// finished, which starts at zero (no record ever held a contract).
+// finished, which starts at zero (no record ever held a contract), and
+// `wardenTier`, the Warden's long memory: tier 1 is open to anyone who has
+// won (totals.wins), nothing has been won at a tier yet.
 
 // The storage key keeps its '.v1' for good: the schema version lives inside the
 // Chronicle, in `v`, so an upgrade never has to move it to a new key.
 import { WALL_MAX, WALL_MILESTONES, CANDLE_TEXT } from './data/candles.js';
 import { addPages } from './monsterpages.js';
 import { cleanLedger, emptyLedger } from './data/ledger.js';
+import { cleanTier } from './data/warden-tiers.js';
 
 export const CHRONICLE_KEY = 'lanternfall.chronicle.v1';
 // The schema version this game writes. Raise it by one whenever a new Chronicle
@@ -61,6 +67,7 @@ export function emptyChronicle() {
     legends: emptyLegends(),
     monsters: {},
     ledger: emptyLedger(),
+    wardenTier: cleanTier(),
   };
 }
 
@@ -182,9 +189,12 @@ export const CHRONICLE_MIGRATIONS = {
   },
   // 5 -> 6 (long game III): the Wick Ledger's book starts at zero, since no
   // record ever held a contract. Finite counts already under a stray `ledger`
-  // key (a hand-edited file's) are kept; anything else becomes 0.
+  // key (a hand-edited file's) are kept; anything else becomes 0. The Warden's
+  // long memory opens tier 1 to anyone who has won; nothing was won at a tier.
   5(c) {
     c.ledger = cleanLedger(c.ledger);
+    const wins = count(c.totals && typeof c.totals === 'object' ? c.totals.wins : 0);
+    c.wardenTier = { open: wins >= 1 ? 1 : 0, best: 0 };
   },
 };
 
@@ -233,6 +243,7 @@ function fillChronicle(c) {
   for (const k of ['met', 'slain', 'relics']) if (!L[k] || typeof L[k] !== 'object' || Array.isArray(L[k])) out.legends[k] = {};
   out.monsters = addPages({}, out.monsters);
   out.ledger = cleanLedger(out.ledger);
+  out.wardenTier = cleanTier(out.wardenTier, out.totals.wins);
   out.v = Math.max(CHRONICLE_VERSION, chronicleVersion(c));
   out.night = Number(out.night) || 0;
   return out;

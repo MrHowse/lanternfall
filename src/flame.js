@@ -50,6 +50,7 @@ export const flameMethods = {
     if (s.walk && s.walk.seed !== String(s.seed)) s.walk = null; // only on their own seed
     if (opts.memories === false || s.daily || s.walk) s.flame.off = true; // no memories this descent (and no rite of the chosen flame, src/candles.js)
     s.memories = s.flame.off ? [] : memoriesFor(s.chron.line, MEMORIES);
+    this.tierStart?.(opts); // the Warden's long memory: opts.tier, clamped (src/tiers.js)
   },
 
   // Record something for the Chronicle: { t, ... }. Read when the run ends.

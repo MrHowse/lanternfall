@@ -15,8 +15,9 @@ export default {
     api.on('leaveLevel', (g) => { g.cancelKindle(true); g.cancelRide(true); });
     // Word reaches Emberwell.
     api.on('enterTown', (g) => g.townHearsLamps());
-    // The Warden remembers whoever beat it (the reducer is in src/lamps.js).
-    api.on('win', (g) => g.chronEvent?.({ t: 'win', calling: g.s.kit || 'wanderer' }));
+    // The Warden remembers whoever beat it (the reducer is in src/lamps.js), and
+    // the tier it was beaten at opens the next one (src/tiers.js registerTierWin).
+    api.on('win', (g) => g.chronEvent?.({ t: 'win', calling: g.s.kit || 'wanderer', ...(g.s.tier ? { tier: g.s.tier } : {}) }));
     // A thrown potion shatters just before it splashes: an alchemist's Warden needs
     // to know. A flask of oil also shatters, but it is no potion.
     api.on('noise', (g, x, y, r, kind) => { if (kind === 'shatter' && g._throwKind === 'potion') g._shatter = { x, y, turn: g.s.turn }; });

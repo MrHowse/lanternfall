@@ -31,5 +31,6 @@ import remnants from './remnants.js';
 import secrets from './secrets.js';
 import keeper from './keeper.js';
 import stalls from './stalls.js';
+import wardenTiers from './warden-tiers.js';
 
-export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice, works, roots, lanternarts, lenses, inkdark, dawnroad, curses, arms, charms, brews, walkroad, magic, faith, echoes, remnants, secrets, keeper, stalls];
+export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice, works, roots, lanternarts, lenses, inkdark, dawnroad, curses, arms, charms, brews, walkroad, magic, faith, echoes, remnants, secrets, keeper, stalls, wardenTiers];
