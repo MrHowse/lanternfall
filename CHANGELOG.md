@@ -14,7 +14,8 @@ What changed, newest first, written for players. Each entry ends with a short
   first kneel (Bless your weapon, say) could still be chosen after you put the
   weapon away or burnt the oil low: the altar was spent for nothing, or your
   lantern went below empty. A gift that can no longer apply is now left off the
-  list, and the altar waits. *For modders:* a boon's `ok(game)` is checked on
+  list, and the altar waits; if none can, kneeling (or `g`) says so, without a
+  stray "There is nothing here." *For modders:* a boon's `ok(game)` is checked on
   every kneel and in `choose()`.
 - **The Glass Nave's altar keeps its roll.** Its chapel altar offered three new
   gifts on every kneel; it now keeps the first roll, as shrine rooms do.
@@ -39,7 +40,9 @@ What changed, newest first, written for players. Each entry ends with a short
   longer stops travel with "in your way": you squeeze past, as by hand.
 - **What you drop stays dropped.** Walking back over an item you dropped no
   longer picks it up again, and a full pack no longer makes auto-explore come
-  back for it later. `g` still picks it up.
+  back for it later. With a full pack, dropping junk where something lies and
+  pressing `g` takes that thing and leaves the junk be. `g` on the junk alone
+  still picks it up.
 - **Alchemist and Clarity say "wand".** Both name wands as well as potions and
   scrolls, since they always identified them.
 

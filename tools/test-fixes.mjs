@@ -104,6 +104,20 @@ test('core-2: a cached altar gift that can no longer apply is not listed, and ch
   assert.equal(tileAt(g, p.x, p.y), T.ALTAR_USED);
 });
 
+test('core-2: g at an altar none of whose gifts can apply says so once, not "nothing here"', () => {
+  const { g, room } = shrineWithBless('fix-altar-g');
+  g.declineChoice();
+  const p = g.player;
+  room.offer = ['bless'];
+  g.toggleEquip(g.equipped('weapon').id);
+  for (const it of g.itemsAt(p.x, p.y)) g.s.items.splice(g.s.items.indexOf(it), 1);
+  assert.equal(g.pickup(), false);
+  const log = g.s.log.map((l) => l.text);
+  assert.match(log.at(-1), /none of its gifts can take hold/);
+  assert.ok(!log.some((t) => /nothing here/.test(t)), 'said "There is nothing here."');
+  assert.equal(tileAt(g, p.x, p.y), T.ALTAR);
+});
+
 // The Hollow Warden alone on a depth-15 level, the player a few steps away.
 function warden(seed) {
   const g = newGame(seed);
@@ -290,6 +304,35 @@ test('core-10: a dropped item is not picked up again by walking over it', () => 
   p.x = it.x; p.y = it.y; quiet(() => g.afterMove());
   g.pickup();
   assert.ok(p.inv.includes(it));
+});
+
+test('core-10: the swap (full pack: drop junk on a tile with something on it, g) leaves the junk dropped', () => {
+  const g = newGame('fix-swap');
+  quiet(() => g.enterLevel(1));
+  g.s.monsters = []; g.s.items = []; // nothing else for explore to fill the pack with
+  const p = g.player;
+  const junk = g.makeItem('dagger'); p.inv.push(junk);
+  while (p.inv.length < INV_MAX) p.inv.push(g.makeItem('dagger'));
+  const axe = g.makeItem('axe'); axe.x = p.x; axe.y = p.y; g.s.items.push(axe);
+  assert.equal(g.drop(junk.id), true);
+  const n = g.s.log.length;
+  assert.equal(g.pickup(), true);
+  assert.ok(p.inv.includes(axe), 'g took the axe');
+  assert.ok(!p.inv.includes(junk));
+  assert.equal(g.s.ignore[junk.id], true, 'the junk is still "dropped", not "full"');
+  assert.ok(!g.s.log.slice(n).some((l) => /pack is full/.test(l.text)), 'warned of a full pack after the swap');
+  // A slot frees up: explore does not fetch it, and walking over it does not take it.
+  p.inv.splice(p.inv.findIndex((x) => x !== axe && x.type === 'dagger'), 1);
+  const [dx, dy] = N4.find(([ax, ay]) => g.walkableAt(p.x + ax, p.y + ay) && !g.itemsAt(p.x + ax, p.y + ay).length);
+  quiet(() => g.move(dx, dy)); quiet(() => g.move(-dx, -dy));
+  assert.ok(!p.inv.includes(junk), 'walked back over it and picked it up');
+  quiet(() => g.move(dx, dy));
+  for (let k = 0; k < 400; k++) { g.s.monsters = []; if (quiet(() => g.exploreStep()) || p.inv.includes(junk)) break; }
+  assert.ok(!p.inv.includes(junk), 'explore fetched it');
+  // Alone on its tile, g takes it back.
+  p.x = junk.x; p.y = junk.y; quiet(() => g.afterMove());
+  assert.equal(g.pickup(), true);
+  assert.ok(p.inv.includes(junk));
 });
 
 test('core-11: Alchemist and the Clarity gift say what they identify (wands too)', () => {

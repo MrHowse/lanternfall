@@ -1505,11 +1505,16 @@ export class Game {
     const here = this.itemsAt(this.player.x, this.player.y);
     if (!here.length && this.interact()) return true;
     if (!here.length) {
-      // (interact() has already said the altar is cold.)
-      if (tileAt(this.level, this.player.x, this.player.y) !== T.ALTAR_USED) this.msg('There is nothing here.', 'dim');
+      // (interact() has already spoken at an altar, warm or cold.)
+      const t = tileAt(this.level, this.player.x, this.player.y);
+      if (t !== T.ALTAR_USED && t !== T.ALTAR) this.msg('There is nothing here.', 'dim');
       return false;
     }
-    for (const it of here) delete this.s.ignore[it.id];
+    // g takes what you did not drop here first: what you dropped (ignore true)
+    // stays dropped while anything else lies with it, so dropping junk to make
+    // room for the thing on this tile does not turn the junk into 'full'.
+    const fresh = here.filter((it) => this.s.ignore[it.id] !== true);
+    for (const it of fresh.length ? fresh : here) delete this.s.ignore[it.id];
     return this.act(() => { this.autoPickup(); return true; });
   }
 
