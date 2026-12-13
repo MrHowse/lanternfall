@@ -130,7 +130,7 @@ export const HELP_TABS = [
       <dl class="help-districts">${DISTRICTS.map((d) => `<dt>${esc(d.name)} <small>${d.depths[0] === d.depths[1] ? `depth ${d.depths[0]}` : `depths ${d.depths[0]}-${d.depths[1]}`}</small></dt><dd>${esc(d.lore || '')}</dd>`).join('')}</dl>
       <p><b>Umbral ground</b> (bridges, arches, stairs) exists only in the dark: shuttered, it holds you; lit, it lets go.</p>
       <p>In the Chandlers’ Ward, fight just inside a shop’s <b>door</b>, not in it; <b>grease</b> burns like oil; dying goblins drop torches.</p>
-      <p>Wickworks: glowing <b>vents</b> count down, then blast flame; <b>kilns</b> refill your lantern once each.</p>
+      <p>Wickworks: <b>vents</b> blast once they glow; <b>kilns</b> refill your lantern; <b>baffles</b> block sight.</p>
       <p>Rootward: <b>root walls</b> burn (g beside one); <b>hanging roots</b> hide whoever stands in them; burnt roots regrow while you’re away.</p>
       <p><b>Canals</b> can be swum, slowly; frost breath freezes them to <b>ice</b> for ${FREEZE_TURNS} turns. <b>Glass</b> passes light, not you.${T.LAMP_DEAD != null ? ' <b>Dead city lamps</b> take oil, then your flame; first light staggers anything near.' : ''}</p>
       <p><b>Remnants</b> trade for oil at Wick or darker.</p>

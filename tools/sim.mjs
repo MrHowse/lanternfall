@@ -2069,6 +2069,9 @@ export function playRun(reg, seed, opts = {}) {
   const depthTurns = {};
   let stuck = null, error = null;
   let oilOutEver = false;
+  // group 5 (kiln measurement): the depth where the lantern first ran dry, and
+  // the deepest depth where it was dry (the deep dry rate reads that one).
+  let oilOutDepth = null, oilOutMax = null;
   try {
     for (let iter = 0; iter < maxTurns * 4; iter++) {
       // A step that did nothing (a level-up or a choice pending mid-step makes
@@ -2078,6 +2081,7 @@ export function playRun(reg, seed, opts = {}) {
       if (g.s.over) break;
       const s = g.s, p = g.player;
       if (p.oil <= 0 && !oilOutEver) { oilOutEver = true; }
+      if (p.oil <= 0 && s.depth > 0) { oilOutDepth ??= s.depth; oilOutMax = Math.max(oilOutMax || 0, s.depth); }
       depthTurns[s.depth] = (depthTurns[s.depth] || 0) + (s.turn !== lastTurn ? 1 : 0);
       if (s.turn === lastTurn) { if (++noTurn > 200) { stuck = { kind: 'no-op loop', reason: bot.lastReason }; break; } }
       else noTurn = 0;
@@ -2099,7 +2103,7 @@ export function playRun(reg, seed, opts = {}) {
     seed, won: g.s.won, over: g.s.over, walk: g.s.walk ? { ...g.s.walk } : null, depth: g.s.depth, level: g.player.level, turn: g.s.turn,
     ancestry: g.s.ancestry, calling: g.s.kit,
     deathBy: g.s.deathBy, stuck: stuck && { ...stuck, depth: g.s.depth, x: g.player.x, y: g.player.y }, error,
-    oilOut: oilOutEver, oilOutTurns: bot.notes.oilOutTurns, notes: bot.notes, depthTurns, score: sum.score, kills: sum.kills,
+    oilOut: oilOutEver, oilOutTurns: bot.notes.oilOutTurns, oilOutDepth, oilOutMax, deepest: g.s.stats.deepest, notes: bot.notes, depthTurns, score: sum.score, kills: sum.kills,
     legend: g.s.legend ? JSON.parse(JSON.stringify(g.s.legend)) : null,
     hp: g.player.hp, maxHp: g.player.maxHp,
     summary: sum, chronOut: g.s.chronOut || [], memories: (g.s.memories || []).map((m) => m.id),
@@ -2146,12 +2150,20 @@ export function headline(results) {
     oilStarved: deaths.filter((r) => r.oilAtEnd <= 0).length,
     oilOut: results.filter((r) => r.oilOut).length, // runs whose lantern ran dry at least once
     lampsPerRun: lamps.length ? lamps.reduce((a, r) => a + r.lampsLit, 0) / lamps.length : null,
+    ...deepDry(results),
     deathsByCause: tally(deaths, (r) => r.deathBy || 'unknown'),
     deathsByDistrict: tally(deaths, (r) => r.district || 'unknown'),
     // group 7: the Dawn Road (only --dawn takes it): runs that set out, reached Emberwell, fell on the way.
     road: roadTally(results),
     byCalling: Object.fromEntries(Object.entries(tally(results, (r) => r.calling || '-')).map(([k, c]) => [k, { runs: c, wins: results.filter((r) => (r.calling || '-') === k && r.won).length }])),
   };
+}
+// group 5 (kiln measurement): among runs that reached depth 11, how many ran
+// dry at depth 9 or deeper (the Wickworks kilns sit at 9-10).
+export function deepDry(results) {
+  const reached = results.filter((r) => (r.deepest ?? r.summary?.deepest ?? r.depth) >= 11);
+  const dry = reached.filter((r) => (r.oilOutMax ?? 0) >= 9).length;
+  return { deepReached: reached.length, deepDry: dry, deepDryRate: reached.length ? dry / reached.length : 0 };
 }
 // The Dawn Road from the run summaries: { taken, home, fell, homeRate, homeLow, homeHigh, ofRuns }.
 export function roadTally(results) {
@@ -2176,6 +2188,7 @@ export function report(results) {
   out.push(`Runs: ${n}   wins: ${wins.length} (${pct(wins.length, n)}, 95% interval ${(100 * H.winLow).toFixed(1)}-${(100 * H.winHigh).toFixed(1)}%)   deaths: ${deaths.length}   stuck: ${stuck.length}   errors: ${errs.length}`);
   out.push(`Deepest reached: quartiles ${placeOf(H.deepestQ1)}, median ${placeOf(H.deepestMedian)}, ${placeOf(H.deepestQ3)}`);
   out.push(`Average turns: ${H.avgTurns}   oil-starved deaths (lantern dry): ${H.oilStarved} (${pct(H.oilStarved, deaths.length)} of deaths)   lamps lit a run: ${H.lampsPerRun == null ? '-' : H.lampsPerRun.toFixed(2)}`);
+  out.push(`Ran dry at depth 9 or deeper, among runs reaching 11: ${H.deepDry}/${H.deepReached} (${pct(H.deepDry, H.deepReached)})`);
   if (H.road.taken) out.push(`Dawn Road: ${H.road.taken} took it, ${H.road.home} reached Emberwell (${pct(H.road.home, H.road.taken)} of those, 95% interval ${(100 * H.road.homeLow).toFixed(1)}-${(100 * H.road.homeHigh).toFixed(1)}%; ${pct(H.road.home, n)} of all runs), ${H.road.fell} fell on the way (by depth: ${Object.entries(H.road.fellAt).sort((a, b) => b[0] - a[0]).map(([d, c]) => `${d}:${c}`).join(' ')})`);
   out.push('Deaths by district: ' + DISTRICTS.filter((d) => H.deathsByDistrict[d.id]).map((d) => `${d.name.replace(/^The /, '')} ${H.deathsByDistrict[d.id]}`).join(', '));
   out.push('Deaths by cause: ' + sortDesc(H.deathsByCause).slice(0, 12).map(([k, v]) => `${k} ${v}`).join(', '));
@@ -2242,7 +2255,7 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
   const f = (v, k) => (v == null ? '-' : /Rate|Low|High/.test(k) ? `${(100 * v).toFixed(1)}%` : typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(2) : String(v));
   const delta = (x, y, k) => (typeof x === 'number' && typeof y === 'number' ? ((d) => (d > 0 ? '+' : '') + (/Rate|Low|High/.test(k) ? `${(100 * d).toFixed(1)} pts` : Number.isInteger(d) ? d : d.toFixed(2)))(y - x) : '');
   out.push(`${''.padEnd(16)}${nameA.slice(-24).padStart(26)}${nameB.slice(-24).padStart(26)}   change`);
-  for (const k of ['runs', 'wins', 'winRate', 'winLow', 'winHigh', 'deaths', 'stuck', 'errors', 'deepestQ1', 'deepestMedian', 'deepestQ3', 'avgTurns', 'oilStarved', 'oilOut', 'lampsPerRun']) {
+  for (const k of ['runs', 'wins', 'winRate', 'winLow', 'winHigh', 'deaths', 'stuck', 'errors', 'deepestQ1', 'deepestMedian', 'deepestQ3', 'avgTurns', 'oilStarved', 'oilOut', 'deepReached', 'deepDry', 'deepDryRate', 'lampsPerRun']) {
     out.push(`${k.padEnd(16)}${f(a[k], k).padStart(26)}${f(b[k], k).padStart(26)}   ${delta(a[k], b[k], k)}`);
   }
   // Win rates whose 95% intervals don't overlap are worth believing.
@@ -2476,7 +2489,7 @@ if (isMain) {
     const abText = halves ? abLine(ab, halves[0].name, halves[1].name, flag('--band') ? 'band' : behaviour.join(' ').replace(/^--/, '')) : null;
     const budget = flag('--band') ? budgetLine(ab, { unlocks: flag('--unlocks') }) : null;
     if (flag('--json')) { // --- w5-polish ---
-      const runsOut = (list) => list.map((r) => ({ seed: r.seed, calling: r.calling, ancestry: r.ancestry, won: !!r.won, ending: r.summary?.ending || null, depth: r.depth, deepest: r.summary?.deepest, district: r.district, turn: r.turn, level: r.level, deathBy: r.deathBy || null, oilAtEnd: Math.round(r.oilAtEnd * 10) / 10, oilOut: !!r.oilOut, lampsLit: r.lampsLit, stuck: r.stuck ? `${r.stuck.kind}: ${r.stuck.reason}` : null, error: r.error ? String(r.error.message) : null, ...(r.campaign != null ? { campaign: r.campaign, night: r.night } : {}) }));
+      const runsOut = (list) => list.map((r) => ({ seed: r.seed, calling: r.calling, ancestry: r.ancestry, won: !!r.won, ending: r.summary?.ending || null, depth: r.depth, deepest: r.summary?.deepest, district: r.district, turn: r.turn, level: r.level, deathBy: r.deathBy || null, oilAtEnd: Math.round(r.oilAtEnd * 10) / 10, oilOut: !!r.oilOut, oilOutDepth: r.oilOutDepth ?? null, oilOutMax: r.oilOutMax ?? null, lampsLit: r.lampsLit, stuck: r.stuck ? `${r.stuck.kind}: ${r.stuck.reason}` : null, error: r.error ? String(r.error.message) : null, ...(r.campaign != null ? { campaign: r.campaign, night: r.night } : {}) }));
       const out = { args: args.filter((a) => a !== '--json'), tuned, seconds: (Date.now() - t0) / 1000, headline: headline(results), runs: runsOut(results) };
       if (halves) Object.assign(out, { ab: { ...ab, names: [halves[0].name, halves[1].name], line: abText, budget }, base: { headline: headline(A), runs: runsOut(A) } });
       if (campaign > 0) out.campaign = campaignWindows(results, campaigns);

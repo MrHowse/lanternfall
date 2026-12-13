@@ -3916,7 +3916,13 @@ It goes on `lv.rooms` with `keep: true` and `casting: true`, so the Great Kiln
 and the Bellows Gallery have room to stand there. The hall itself is not on
 `lv.rooms`, so special rooms never carve into it. One or two stretches of chasm
 cross the hall from wall to wall, and catwalks span them. Lines of bellows vents
-cross it too, and lamp kilns are set in its walls. The generator honours the
+cross it too, and lamp kilns are set in its walls. Baffles break up its sight
+lines: wall stubs every 8-12 tiles, from the top and bottom walls in turn, each
+leaving a gap of three rows at the far wall, so the hall zigzags. They keep a
+tile clear of vent lines, chasms and the casting gate and never stand in front
+of a door; between two of them there may be a 2x2 block of pillars mid-hall.
+Before them the longest clear line along a row of the hall was the whole hall
+(62-66 tiles); now it is under half of it on a typical level. The generator honours the
 district's `cavesChance` (now and then the Wickworks is still caves). It checks
 that the level is still one piece when the chasm is treated as rock, so you
 never need to jump to get anywhere.
@@ -3935,7 +3941,8 @@ never need to jump to get anywhere.
   casting: { x, y, w, h, gate: [[x, y], ...] },
   chasms: [{ x0, x1, y0, y1, catwalks: [y, ...] }],
   runs:   [{ x, cells: [[x, y], ...], period, phase }],   // vent lines
-  kilns:  [[x, y], ...] }
+  kilns:  [[x, y], ...],
+  baffles: [{ x, top, len }, ...] }   // wall stubs: column, from the top wall?, length
 ```
 
 | Name | Default | What it is |
@@ -3945,8 +3952,9 @@ never need to jump to get anywhere.
 | `WORKS.blast` | `{ dice: '3d6', burning: 3 }` | Fire damage to whatever stands on the line, and turns of burning after. |
 | `WORKS.kilnOil` | `150` | Oil a kiln gives (times the `oilGain` trait, and never more than your lantern holds). |
 | `WORKS.runs`, `chasms`, `catwalks`, `kilns` | ranges | How many of each a level gets. |
+| `WORKS.baffle` | `{ every: [8, 12], gap: 3, block: 0.5 }` | Baffles: tiles from one to the next, rows left open at the far wall, and the chance of a pillar block between two. A first `every` of 0 means none. |
 
-`WORKS` is on `--tune` (`--tune WORKS.kilnOil=100`).
+`WORKS` is on `--tune` (`--tune WORKS.kilnOil=100`; `--tune WORKS.baffle.every.0=0` leaves the baffles out).
 
 **The beat.** Each line blasts at the start of the turn when
 `(turn - phase)` is a whole number of periods. `game.blastIn(run, turn)` gives

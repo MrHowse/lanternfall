@@ -182,7 +182,8 @@ from your seed ("Lower Brineway"). A card names the place when you arrive.
 The Chandlers' Ward is crooked streets three wide, packed with shut shops round
 a dry fountain and a walled market yard. Its floors are greased with old tallow that
 burns like oil, and its goblins carry tallow torches. The Wickworks is one long
-foundry hall over a chasm, crossed by catwalks, where lines of bellows vents
+foundry hall over a chasm, crossed by catwalks and zigzagged by baffle walls so
+nothing sees down its whole length, where lines of bellows vents
 glow, then blast flame on a beat you can read, and lamp kilns in the walls
 refill your lantern once each. Rootward is overgrown: root walls that burn,
 hanging roots you cannot see through, hollows the roots have sealed, and what
@@ -372,8 +373,11 @@ run it by hand before a merge.
 
 The sim plays whole descents with a bot and reports what happened: the win rate
 with a 95% interval, how deep runs get (quartiles, by district), deaths by cause
-and by district, oil-starved deaths, average turns, and any stuck runs (with
-their seeds, which are usually bugs).
+and by district, oil-starved deaths, average turns, how many runs that reached
+depth 11 ran dry at depth 9 or deeper (`deepDry` of `deepReached`; each `--json`
+run record has `oilOutDepth`, where the lantern first ran dry, and `oilOutMax`,
+the deepest depth it was dry at), and any stuck runs (with their seeds, which
+are usually bugs).
 
 ```bash
 node tools/sim.mjs 200                        # 200 runs as a Wanderer

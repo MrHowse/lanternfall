@@ -9,7 +9,7 @@ import { TUNING, FIXED, applyTune } from '../src/data/tuning.js';
 import { DIAL, NOISE } from '../src/lantern.js';
 import { TELLS } from '../src/data/tells.js';
 import { WATER } from '../src/waterways.js';
-import { makeRegistry, botBuild, playRun, wilson, quantile, headline, compareResults, districtOf } from './sim.mjs';
+import { makeRegistry, botBuild, playRun, wilson, quantile, headline, compareResults, districtOf, report } from './sim.mjs';
 import { paceDelay, PACE } from '../src/ui-pace.js';
 import { whatsNewLines, shouldShowWhatsNew, WHATS_NEW, WHATS_NEW_ID, WHATS_NEW_SHOWN, hasDawnRoad, DAWN_METHOD } from '../src/ui-whatsnew.js';
 
@@ -76,6 +76,19 @@ test('headline counts causes, districts, oil-starved deaths and stuck runs', () 
   assert.deepEqual(H.deathsByDistrict, { chandlers: 1, bellwater: 1 });
   assert.equal(H.deepestMedian, 4);
   assert.equal(H.lampsPerRun, null);
+});
+test('headline: the deep dry rate (ran dry at depth 9 or deeper, among runs reaching 11), also in --compare', () => {
+  const rs = [fake({ deepest: 12, oilOut: true, oilOutDepth: 4, oilOutMax: 10 }), fake({ seed: 't', deepest: 11, oilOut: true, oilOutDepth: 3, oilOutMax: 5 }),
+    fake({ seed: 'u', deepest: 15, won: true }), fake({ seed: 'v', oilOut: true, oilOutDepth: 9, oilOutMax: 9, summary: { deepest: 9 } })];
+  const H = headline(rs);
+  assert.equal(H.deepReached, 3, 'reaching 11: deepest from the run record');
+  assert.equal(H.deepDry, 1, 'dry at 3-5 only does not count; one that never reached 11 does not either');
+  assert.ok(Math.abs(H.deepDryRate - 1 / 3) < 1e-9);
+  assert.equal(headline([fake({ summary: { deepest: 11 }, oilOutMax: 11 })]).deepDry, 1, 'an old record without deepest falls back to the summary');
+  assert.match(report(rs.map((r) => ({ ...r, notes: {}, depthTurns: {} }))), /Ran dry at depth 9 or deeper, among runs reaching 11: 1\/3 \(33\.3%\)/);
+  const out = compareResults({ headline: H, runs: [] }, { headline: headline(rs.slice(1)), runs: [] });
+  assert.match(out, /deepDry\s+1\s+0\s+-1/);
+  assert.match(out, /deepDryRate\s+33\.3%\s+0\.0%\s+-33\.3 pts/);
 });
 test('compare prints the change and the seeds that ended differently', () => {
   const A = { headline: headline([fake({}), fake({ seed: 't' })]), runs: [{ seed: 's', won: false, deepest: 4, deathBy: 'cave rat' }, { seed: 't', won: false, deepest: 4, deathBy: 'cave rat' }] };

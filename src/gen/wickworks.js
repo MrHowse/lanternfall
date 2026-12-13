@@ -5,7 +5,9 @@
 // bellows still blast flame up through them on a beat (src/works.js). Lamp
 // kilns (T.KILN) are set into the hall's walls, each with one filling of oil.
 // Here and there the hall floor has fallen into a chasm, and iron catwalks
-// (T.CATWALK), one tile wide, carry the way across. Off one side is the casting
+// (T.CATWALK), one tile wide, carry the way across. Baffles, wall stubs from
+// the top and bottom walls in turn, make the hall zigzag, so no row of it sees
+// from one end to the other. Off one side is the casting
 // floor, a big open room: room enough for the Great Kiln or the Bellows Gallery
 // (landmarks, src/data/landmarks.js) if one turns up on this level.
 //
@@ -174,6 +176,42 @@ function attempt(rng, depth, ctx) {
     }
   }
 
+  // ---- baffles: wall stubs from alternate sides, so the hall zigzags ----
+  // Never within a tile of a vent line, a chasm or catwalk stretch or the
+  // casting gate, nor in front of a door in the wall the stub runs from (the far
+  // wall keeps its gap); where a column is not clear, the baffle moves on to the
+  // next one that is.
+  const baffles = [], B = W.baffle || {};
+  const every = Array.isArray(B.every) ? B.every : [B.every || 0, B.every || 0];
+  if (every[0] > 0) {
+    const nearVent = (x) => runs.some((r) => Math.abs(r.x - x) <= 1);
+    const nearBusy = (x) => busy.some(([a, b]) => x >= a - 1 && x <= b + 1);
+    const clear = (x, top) => x > X0 + 1 && x < X1 - 1 && !nearVent(x) && !nearBusy(x) && !doorAt(x, top ? Y0 - 1 : Y1 + 1);
+    const len = Math.max(1, HH - (B.gap ?? 3));
+    let fromTop = rng.chance(0.5);
+    for (let x = X0 + 6; x < X1 - 2;) {
+      let bx = x;
+      while (bx < X1 - 2 && !clear(bx, fromTop)) bx++;
+      if (bx >= X1 - 2) break;
+      for (let k = 0; k < len; k++) put(bx, fromTop ? Y0 + k : Y1 - k, T.WALL);
+      baffles.push({ x: bx, top: fromTop, len });
+      fromTop = !fromTop;
+      x = bx + range(every);
+    }
+    // A 2x2 block of pillars mid-hall, halfway between two baffles, on plain floor
+    // and kept clear of vents, chasms and the gate as the baffles are.
+    const my = Y0 + ((HH - 2) >> 1);
+    for (let k = 1; k < baffles.length; k++) {
+      if (!rng.chance(B.block ?? 0)) continue;
+      // Halfway, or as near it as fits, two tiles at least from either baffle.
+      const lo = baffles[k - 1].x + 2, hi = baffles[k].x - 3, mid = (baffles[k - 1].x + baffles[k].x) >> 1;
+      const cellsAt = (bx) => [[bx, my], [bx + 1, my], [bx, my + 1], [bx + 1, my + 1]];
+      const fits = (bx) => bx >= lo && bx <= hi && cellsAt(bx).every(([x, y]) => at(x, y) === T.FLOOR) && ![bx, bx + 1].some((x) => nearVent(x) || nearBusy(x));
+      const bx = [0, -1, 1, -2, 2, -3, 3].map((d) => mid + d).find(fits);
+      if (bx != null) for (const [x, y] of cellsAt(bx)) put(x, y, T.PILLAR);
+    }
+  }
+
   // ---- lamp kilns in the hall's walls ----
   const kilns = [];
   const kilnSpots = [];
@@ -228,6 +266,7 @@ function attempt(rng, depth, ctx) {
     chasms,
     runs,
     kilns,
+    baffles,
   };
   if (!ctx.connected(lv)) return null;
   // The catwalks really join the hall up: with the chasm as rock, it is still one piece.

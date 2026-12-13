@@ -12,6 +12,7 @@ import { Rng, hashSeed } from '../src/rng.js';
 import { districtAt, districtById } from '../src/data/districts.js';
 import { LANDMARKS } from '../src/data/landmarks.js';
 import { WORKS, WORKS_WORDS } from '../src/data/works.js';
+import { applyTune } from '../src/data/tuning.js';
 import { makeRegistry, Bot, botBuild } from './sim.mjs';
 import { HINTS } from '../src/data/hints.js';
 import { HELP_TABS } from '../src/ui-help.js';
@@ -143,6 +144,73 @@ test('the hall: vent lines wall to wall, chasms crossed by catwalks end to end, 
     assert.ok(lv.rooms.length >= 9, `${lv.rooms.length} workshops and the casting floor`);
   }
   assert.ok(n >= 100);
+});
+
+// The longest run of see-through cells along any row of the hall.
+function longestHallLine(lv) {
+  const { hall } = lv.works;
+  let best = 0;
+  for (let y = hall.y; y < hall.y + hall.h; y++) {
+    let run = 0;
+    for (let x = hall.x; x < hall.x + hall.w; x++) { if (TILE[lv.tiles[idx(lv, x, y)]].see) best = Math.max(best, ++run); else run = 0; }
+  }
+  return best;
+}
+
+test('baffles break up the hall: stubs from alternate walls, clear of vents, chasms, the gate and doors; no row sees the whole hall (100 levels)', () => {
+  const lines = [];
+  let n = 0, blocks = 0;
+  for (const lv of rawLevels(100, 'baffle')) {
+    if (lv.kind !== 'works') continue;
+    n++;
+    const { hall, runs, chasms, kilns, casting, baffles } = lv.works;
+    const at = (x, y) => lv.tiles[idx(lv, x, y)];
+    const Y1 = hall.y + hall.h - 1;
+    assert.ok(baffles.length >= 2, `${baffles.length} baffles`);
+    for (const [k, b] of baffles.entries()) {
+      assert.equal(b.len, hall.h - WORKS.baffle.gap);
+      for (let i = 0; i < hall.h; i++) {
+        const y = hall.y + i, inStub = b.top ? i < b.len : i >= hall.h - b.len;
+        if (inStub) assert.equal(at(b.x, y), T.WALL, `stub at ${b.x},${y}`);
+      }
+      // The gap at the far wall is open (a pillar on the edge row may stand in it).
+      for (let i = 1; i < WORKS.baffle.gap; i++) assert.ok(walkable(at(b.x, b.top ? Y1 - i : hall.y + i)), `the gap is open at ${b.x}`);
+      assert.ok(!runs.some((r) => Math.abs(r.x - b.x) <= 1), 'not beside a vent line');
+      assert.ok(!chasms.some((c) => b.x >= c.x0 - 1 && b.x <= c.x1 + 1), 'not beside a chasm');
+      assert.ok(!casting.gate.some(([gx]) => Math.abs(gx - b.x) <= 3), 'not at the casting gate');
+      assert.ok(![T.DOOR, T.OPEN].includes(at(b.x, b.top ? hall.y - 1 : Y1 + 1)), 'not in front of a door');
+      if (k) {
+        assert.notEqual(b.top, baffles[k - 1].top, 'from alternate walls: the hall zigzags');
+        assert.ok(b.x - baffles[k - 1].x >= WORKS.baffle.every[0]);
+      }
+    }
+    for (let x = hall.x; x < hall.x + hall.w - 1; x++) if ([0, 1].every((i) => at(x + i, hall.y + ((hall.h - 2) >> 1)) === T.PILLAR && at(x + i, hall.y + ((hall.h - 2) >> 1) + 1) === T.PILLAR)) blocks++;
+    // Vents still cross wall to wall, and the kilns are all there.
+    for (const r of runs) for (let y = hall.y; y <= Y1; y++) assert.equal(at(r.x, y), T.GRATE);
+    assert.ok(kilns.length >= WORKS.kilns[0]);
+    assert.equal(sound(lv), null);
+    lines.push(longestHallLine(lv) / hall.w);
+  }
+  assert.ok(n >= 80, `${n} foundry levels`);
+  assert.ok(blocks >= n / 2, `${blocks} pillar blocks between baffles`);
+  lines.sort((a, b) => a - b);
+  if (process.env.VERBOSE) console.log(`     ${n} levels, ${blocks} pillar blocks, longest line along a row: median ${lines[lines.length >> 1].toFixed(2)}, max ${lines.at(-1).toFixed(2)} of the hall`);
+  // It was the whole hall (62-66 tiles) on every level; now about half of it at most.
+  assert.ok(lines.at(-1) < 0.8, `longest line ${lines.at(-1).toFixed(2)} of the hall`);
+  assert.ok(lines[lines.length >> 1] < 0.5, `median longest line ${lines[lines.length >> 1].toFixed(2)} of the hall`);
+});
+
+test('--tune WORKS.baffle.every.0=0 turns baffles off (the hall is open end to end again)', () => {
+  const was = WORKS.baffle.every;
+  WORKS.baffle.every = was.slice();
+  applyTune('WORKS.baffle.every.0=0');
+  try {
+    for (const lv of rawLevels(10, 'nobaffle')) {
+      if (lv.kind !== 'works') continue;
+      assert.deepEqual(lv.works.baffles, []);
+      assert.ok(longestHallLine(lv) >= lv.works.hall.w - 4);
+    }
+  } finally { WORKS.baffle.every = was; }
 });
 
 test('special rooms never carve over the hall or the casting floor', () => {
@@ -458,6 +526,7 @@ test('teaching: hints, help, What’s new, tooltip and a sound for every effect'
   const city = HELP_TABS.find((t) => t.id === 'city').html({});
   assert.ok(/Wickworks/.test(city) && /<b>vents<\/b>/.test(city) && /<b>kilns<\/b>/.test(city));
   assert.ok(/Wickworks is one long foundry hall/.test(WHATS_NEW.find((b) => b.id === 'districts').text));
+  assert.ok(/<b>baffles<\/b> block sight/.test(city) && /baffles/.test(WHATS_NEW.find((b) => b.id === 'districts').text), 'the baffles are taught');
   for (const t of ['bellows', 'bellowsDraw', 'kilnOil']) assert.ok(SOUNDS[FX_SOUNDS[t]], `${t} has a sound`);
   assert.ok(/Hover/.test(TILE[T.GRATE].desc) && /one filling/.test(TILE[T.KILN].desc));
   // The vent tooltip (src/ui.js, DOM side) names its unit: 'the last 2 turns'.

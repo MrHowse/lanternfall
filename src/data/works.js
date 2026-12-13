@@ -7,12 +7,19 @@
 // both sides, a casting floor off it (a kept room: landmarks such as the Great
 // Kiln and the Bellows Gallery have room there, and no special room is carved
 // over it), stretches where the floor has fallen into a chasm with iron
-// catwalks across, lines of bellows vents across the hall, and lamp kilns in
-// its walls.
+// catwalks across, lines of bellows vents across the hall, baffles (wall stubs
+// from alternate sides) that break up its sight lines, and lamp kilns in its
+// walls.
 
 export const WORKS = {
   hall: { h: [7, 9], margin: [2, 4] }, // the hall's inside height, and how far its ends stay from the map's edge
   pillars: 6, // a pillar every this many tiles along both sides of the hall (0: none)
+  // Baffles: wall stubs across the hall, every [lo, hi] tiles, alternately from
+  // the top and the bottom wall, each leaving a gap of `gap` rows open, so the
+  // hall zigzags and no row sees the whole length of it. Between two baffles, a
+  // 2x2 block of pillars mid-hall with chance `block`. every[0] 0: none
+  // (--tune WORKS.baffle.every.0=0).
+  baffle: { every: [8, 12], gap: 3, block: 0.5 },
   chasms: [1, 2], // stretches of hall fallen into a chasm
   chasmLen: [6, 9], // how long each stretch is
   catwalks: [1, 2], // catwalks across each stretch (one tile wide, a row apart at least)

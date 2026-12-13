@@ -25,6 +25,15 @@ What changed, newest first, written for players. Each entry ends with a short
   seconds (no fade with reduced motion); lines called down the stairs after you
   stay in the log. The bot ignores it (UI only). *For modders:* `renderer.bubble`
   and `wrapBubble` in `src/render-bubble.js` (MODDING.md, "Hints").
+- **The Wickworks hall zigzags.** Baffles, stubs of wall from the top and
+  bottom walls in turn every 8-12 tiles, now break up the foundry's long hall,
+  with now and then a block of pillars between two of them. Cinder adders and
+  other things that shoot can no longer see (or spit) down the whole hall:
+  the longest clear line along it is about half the hall where it was all of
+  it. Vents, catwalks, kilns, doors and the casting floor are untouched.
+  Levels you have already visited keep their old shape. *For modders:*
+  `WORKS.baffle` in `src/data/works.js` (`every`, `gap`, `block`; on `--tune`)
+  and `lv.works.baffles`.
 - **Tidier code.** The tells pack no longer carries an `api.addLore` fallback
   that could never run: `buildRegistry` always provides it. *For modders:*
   nothing changes; `api.addLore` works in every pack and mod.
