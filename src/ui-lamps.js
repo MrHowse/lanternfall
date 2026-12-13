@@ -80,7 +80,9 @@ export function lampsHtml(g) {
     button = `${hold}${feed ? '<button data-lact="wait" title="Wait a turn beside the lamp (. or space)">Wait</button>' : ''}<span>Step away and it goes out.</span>`;
   } else if (s.depth === 0) {
     if (besideTile(lv, p.x, p.y, T.LAMP) && (g.lineDepths?.().length || n)) {
-      lines.push('<b>A lamp post.</b> The line runs from here to every lamp you have lit below.');
+      // Kept lamps (src/kept.js) are on the line too, no deeper than you have been.
+      const keptOn = (g.lineDepths?.() || []).some((d) => !s.lamps?.[d]);
+      lines.push(`<b>A lamp post.</b> The line runs from here to every lamp you have lit below${keptOn ? ', and every kept lamp no deeper than you have been' : ''}.`);
       button = '<button data-lact="pickup" title="Ride the lamp line (g)">Ride the line</button><span><kbd>g</kbd></span>';
     }
   } else {
@@ -89,6 +91,11 @@ export function lampsHtml(g) {
     if (near && l.lit && g.onDawnRoad?.()) {
       // The Dawn Road (src/dawnroad.js): no ride home, but a refuge.
       lines.push('<b>A burning city lamp: a refuge.</b> The lamp line will not carry the stone, but no hollow will step into this ring. Rest here (<kbd>r</kbd>) while they wait at its edge.');
+      if (g.keptUnclaimed?.()) {
+        // A kept lamp on the road (src/kept.js): it can still be topped up, but not ridden.
+        lines.push(`<b>A kept lamp.</b> ${KEPT_TEXT.tip(Number(g.keptEntry?.(s.depth)?.nights) || 1)}`);
+        button = '<button data-lact="pickup" title="Top it up (g)">Top it up</button><span><kbd>g</kbd></span>';
+      }
     } else if (near && l.lit && g.keptUnclaimed?.()) {
       // Kept lamps (src/kept.js): the lamplighters kept it lit; top it up to make it yours.
       lines.push(`<b>A kept lamp.</b> ${KEPT_TEXT.tip(Number(g.keptEntry?.(s.depth)?.nights) || 1)} Or hold its post ${RIDE_TURNS} turns to ride home.`);
@@ -125,7 +132,7 @@ export function lampMarker(g, d, chron = null) {
   if (!g) {
     if (!chron) return '';
     const k = chron.keptLamps?.[d];
-    if (k && Number(k.nights) >= 1) return `<span class="lampmk ever kept" title="${escq(`${KEPT_TEXT.shaft(Number(k.nights))} ${registerTip(e)}`)}">Ψ</span>${reg}`;
+    if (k && Number(k.nights) >= 1) return `<span class="lampmk ever kept" title="${escq(`${KEPT_TEXT.shaftNext(Number(k.nights))} ${registerTip(e)}`)}">Ψ</span>${reg}`;
     return `<span class="lampmk ${e ? 'ever' : 'dark'}" title="${escq(registerTip(e))}">Ψ</span>${reg}`;
   }
   const lit = !!g.s?.lamps?.[d];

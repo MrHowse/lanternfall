@@ -4,7 +4,8 @@
 //
 // The Chronicle: chron.keptLamps = { [depth]: { nights, night, by } } (from
 // Chronicle v6). The 'lampLit' reducer below writes it (a relight sets at least
-// KEEP_NIGHTS, a top-up adds one up to KEEP_MAX), and a night's-end hook burns
+// KEEP_NIGHTS, a top-up adds one up to KEEP_MAX, and a lamp touched that night
+// is spared its loss, so a top-up is usually two nights), and a night's-end hook burns
 // it down: every kept lamp not relit or topped up that night loses a night, and
 // on a night not won the Warden dims the deepest untouched one by one more. At
 // none a lamp goes out, with a Night card line. No clock, no rng: the same
@@ -14,8 +15,8 @@
 // a kept lamp is lit on first arrival, after the whole arrival stream (the
 // enterLevel wrapper in src/lamps.js calls keepArrive), so nothing that is
 // placed on arrival (ink wells, landmarks, caches) places differently. It keeps
-// its ring (no wanderers, no ink, a refuge on the Dawn Road) and always offers
-// the ride home, but it is not in s.lamps: it does not thin the Warden, light
+// its ring (no wanderers, no ink, a refuge on the Dawn Road) and offers the
+// ride home (not on the Dawn Road, which refuses the line), but it is not in s.lamps: it does not thin the Warden, light
 // the hall's pillars, starve it, widen Emberwell's glow, or finish a relight
 // contract. Topping it up (g beside it: LAMP_OIL from the lantern, or a flask)
 // claims it for this descent: it goes into s.lamps with no kindling, no rousing
@@ -27,7 +28,7 @@
 // Level state: level.lamp.kept (true on a kept lamp; SAVE_VERSION 15).
 import { registerChronicleReducer, registerNightEnd } from './chronicle.js';
 import { LAMP_DEPTHS, LAMP_OIL, LAMP_FLASK } from './data/lamps.js';
-import { KEEP_NIGHTS, KEEP_MAX, KEPT_TEXT, cleanKept } from './data/kept.js';
+import { KEEP_NIGHTS, KEPT_TEXT, cleanKept, keptTopUp } from './data/kept.js';
 
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
@@ -84,9 +85,13 @@ export const keptMethods = {
     const options = [];
     if (p.inv.some((it) => it.type === LAMP_FLASK)) options.push({ id: 'flask', name: KEPT_TEXT.flask, desc: KEPT_TEXT.flaskDesc });
     if (!p.noLantern && p.oil >= LAMP_OIL) options.push({ id: 'lantern', name: KEPT_TEXT.lantern, desc: KEPT_TEXT.lanternDesc(p.oil) });
+    // The Dawn Road (src/dawnroad.js): the line will not carry the stone, so no
+    // ride home; with nothing to top it up with, the refusal an own lamp gives.
+    const road = !!this.onDawnRoad?.();
+    if (road && !options.length) return this.offerLineHome();
     if (!options.length) this.msg(KEPT_TEXT.needOil, 'dim');
-    options.push({ id: 'home', name: KEPT_TEXT.home, desc: KEPT_TEXT.homeDesc });
-    this.s.pendingChoice = { kind: 'lampkept', x: l.x, y: l.y, title: KEPT_TEXT.title, text: KEPT_TEXT.text(n), leave: KEPT_TEXT.leave, options };
+    if (!road) options.push({ id: 'home', name: KEPT_TEXT.home, desc: KEPT_TEXT.homeDesc });
+    this.s.pendingChoice = { kind: 'lampkept', x: l.x, y: l.y, title: KEPT_TEXT.title, text: KEPT_TEXT.text(n, !road), leave: KEPT_TEXT.leave, options };
     this.interrupt = 'choice';
     return true;
   },
@@ -114,7 +119,7 @@ export const keptMethods = {
     const s = this.s, depth = s.depth, e = this.keptEntry(depth);
     l.paid = true; l.roused = true; l.tended = true;
     (s.lamps ||= {})[depth] = true;
-    const n = Math.min(KEEP_MAX, (e ? Number(e.nights) : 0) + 1);
+    const n = keptTopUp(e ? Number(e.nights) : 0);
     this.msg(KEPT_TEXT.tended(n), 'story');
     this.fx.push({ t: 'lampTend', x: l.x, y: l.y });
     this.callout?.(l.x, l.y, 'Topped up', '#ffd27a', 1);
@@ -132,7 +137,7 @@ export const keptMethods = {
     if (!l || !l.kept || l.x !== x || l.y !== y || this.s.depth <= 0) return null;
     const e = this.keptEntry(this.s.depth);
     const n = e ? Number(e.nights) : 0;
-    return this.s.lamps?.[this.s.depth] ? KEPT_TEXT.tipClaimed(Math.min(KEEP_MAX, n + 1)) : KEPT_TEXT.tip(n);
+    return this.s.lamps?.[this.s.depth] ? KEPT_TEXT.tipClaimed(keptTopUp(n)) : KEPT_TEXT.tip(n);
   },
 };
 
@@ -144,7 +149,7 @@ export function keepLamp(c, e, summary) {
   if (!Number.isInteger(depth) || depth < LAMP_DEPTHS[0] || depth > LAMP_DEPTHS[1]) return null;
   const k = (c.keptLamps = cleanKept(c.keptLamps));
   const cur = k[depth]?.nights || 0;
-  const nights = e.tended ? Math.min(KEEP_MAX, cur + 1) : Math.max(cur, KEEP_NIGHTS);
+  const nights = e.tended ? keptTopUp(cur) : Math.max(cur, KEEP_NIGHTS);
   k[depth] = { nights, night: c.night, by: (typeof summary?.name === 'string' && summary.name) || k[depth]?.by || null };
   return null;
 }

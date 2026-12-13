@@ -3487,7 +3487,11 @@ chron.keptLamps = {
 
 - **Writing.** A second `'lampLit'` reducer, `keepLamp(chron, event, summary)`:
   a relight sets `nights` to at least `KEEP_NIGHTS` (2); a top-up (`{ t:
-  'lampLit', depth, tended: true }`) adds one, up to `KEEP_MAX` (3).
+  'lampLit', depth, tended: true }`) adds one, up to `KEEP_MAX` (3)
+  (`keptTopUp(n)`). `nights` counts the nights after the one it was last
+  touched, so a lamp found on a later night with `nights` n burns that night
+  and n - 1 more if left alone, and `keptTopUp(n)` more if topped up (spared
+  that night's loss as well): usually two nights more.
 - **Burning down.** A night's-end hook, `burnKept(chron, summary)`: every kept
   lamp not relit or topped up that night loses a night; on a night not won, the
   Warden dims the deepest of those still burning by one more. At none a lamp goes
@@ -3498,14 +3502,16 @@ chron.keptLamps = {
   ink wells, landmarks and caches place exactly as they would with it dark). Its
   ring is lit (`game.lightRing(lamp)`, the part of `lightLamp` that lights the
   tile and `lv.lit`), so `lampSheltered` keeps wanderers and ink out and the
-  Dawn Road counts it as a refuge, and it always offers the ride home. It is
+  Dawn Road counts it as a refuge, and it offers the ride home (except on the
+  Dawn Road, where the line refuses the stone: there it offers only a top-up,
+  or the road's refusal with nothing to top it up with). It is
   **not** in `s.lamps`: it does not thin the Warden, pool light round the hall's
   pillars, starve it, widen Emberwell's glow or finish a relight contract
   (`relightOffer` never offers a kept depth). Its level state is
   `level.lamp.kept = true` (`SAVE_VERSION` 15).
 - **Topping it up.** `g` beside an unclaimed kept lamp offers a `pendingChoice`
   of kind `'lampkept'`: a flask, `LAMP_OIL` (40) from the lantern, or the ride
-  home. Paid, the lamp is this descent's (`s.lamps[depth]`, `level.lamp.tended`)
+  home (not on the Dawn Road). Paid, the lamp is this descent's (`s.lamps[depth]`, `level.lamp.tended`)
   with no kindling, no rousing and no first light. It emits **`lampTended`**
   `(depth, lamp)`, not `lampLit` (the Votary's devotion hears it; the
   lamplighter's amulet does not, so a top-up never pays oil back), and the
@@ -3513,7 +3519,8 @@ chron.keptLamps = {
   the Long Night and `totals.lampsLit` count as a relight.
 - **The line.** `game.lineDepths()` is this descent's lamps (`game.litDepths()`)
   plus the kept depths no deeper than `s.stats.deepest`, so a first-level
-  character cannot ride from the square to depth 9.
+  character cannot ride from the square to depth 9. A depth skipped on the way
+  down (a fall through a hole) can still be a stop, and the ride generates it.
 - **Not** in today's descent, on a walked road, with memories off, or with
   `game.noVigils` (`sim --no-vigils`): `game.keptOn()`.
 
@@ -3521,7 +3528,8 @@ Helpers: `game.keptEntry(depth)`, `game.keptDepths()`, `game.keptUnclaimed()`,
 `game.keptLook(x, y)` (the map tooltip's line). Teaching: the hint `kept-lamp`,
 the Lore entry `kept-lamp`, a line in Help's Emberwell tab, the What's new lamps
 line. Sounds: `lampKept` (a kept lamp found burning) and `lampTend` (topped up).
-The Shaft marks a kept lamp with its nights.
+The Shaft marks a kept lamp with its nights (and its legend names the mark when
+any lamp is kept); the lamp post's panel names kept lamps on the line.
 
 ## The Warden remembers
 

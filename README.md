@@ -261,9 +261,11 @@ that beat it: the next delver meets something that has learnt.
 **Kept lamps.** A lamp you relight stays lit for two more nights: Emberwell's
 lamplighters keep it burning. Each night nobody tends it, it loses one, and
 after a night the Warden is not beaten it dims the deepest of them. Next
-descent it is already lit when you arrive, a safe ring and a ride home, and the
-line stops there once you have been that deep; but it thins the Warden only if
-you top it up (`g`, a flask or 40 oil), which makes it yours and adds a night.
+descent it is already lit when you arrive, a safe ring and a ride home (not on
+the Dawn Road), and the line stops there once you have been that deep; but it
+thins the Warden only if you top it up (`g`, a flask or 40 oil), which makes it
+yours, spares it that night's loss and adds a night (three at most): usually
+two nights more than leaving it.
 
 **The Warden's long memory.** After your first win the character sheet offers
 tiers, each a little harder and worth 10% more score. At tier 1 the Warden
@@ -563,7 +565,10 @@ back down from a lamp post to the deepest line depth above its own deepest. With
 kept lamps, and every run plays as before. Measured (600 veteran runs,
 `--calling all --chronicle veteran --no-vigils`, paired seeds): with kept lamps
 12.5% (75/600), without 11.5% (69/600), +1.0 pts for kept lamps, within chance
-(46 seeds won only with them, 40 only without, p=0.590). `--ride` on the
+(46 seeds won only with them, 40 only without, p=0.590). With everything in
+(1000 veteran runs against the empty Chronicle, paired seeds), the veteran is
+12.8% against 10.3%, +2.5 points: over the +2 long-game budget, which the
+Warden's counterweight (roadmap group 10) has to bring back. `--ride` on the
 veteran (300 runs): 12.3% to 14.3%, +2.0 pts, within chance (p=0.109).
 
 **The long-game budget.** `--chronicle empty|veteran|veteran-magic|veteran-v1|file.json` starts every

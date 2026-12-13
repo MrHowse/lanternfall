@@ -330,8 +330,8 @@ export const HINTS = [
   // Long game III: calling mastery (src/mastery.js), in town before the first step down, once a kit is open that no descent has started with.
   { id: 'new-kit', when: (g, e) => tick(e) && S(g).depth === 0 && (S(g).stats?.deepest || 1) <= 1 && !!g.unusedOpenKit?.(),
     text: 'A second kit is open: the same calling, packed another way. Choose it under Kit on the character sheet next time.' },
-  // Long game III: kept lamps (src/kept.js), the first time one is in sight unclaimed.
-  { id: 'kept-lamp', when: (g, e) => tick(e) && S(g).depth > 0 && !!g.keptUnclaimed?.() && !!g.vis?.[g.level.lamp.y * g.level.w + g.level.lamp.x],
+  // Long game III: kept lamps (src/kept.js), the first time one is in sight unclaimed (not on the Dawn Road, where the line refuses the stone).
+  { id: 'kept-lamp', when: (g, e) => tick(e) && S(g).depth > 0 && !!g.keptUnclaimed?.() && !g.onDawnRoad?.() && !!g.vis?.[g.level.lamp.y * g.level.w + g.level.lamp.x],
     text: 'A kept lamp, burning from an earlier night: a safe ring and a ride home. It thins the Warden only once you top it up (g).' },
   // Long game III: the Warden's long memory (src/tiers.js), in the hall at tier 1 or more.
   { id: 'warden-tier', when: (g, e) => tick(e) && S(g).depth === 15 && (g.wardenTier?.() || 0) >= 1 && !!g.warden?.()?.memory,

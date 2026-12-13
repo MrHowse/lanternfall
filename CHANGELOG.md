@@ -80,12 +80,14 @@ What changed, newest first, written for players. Each entry ends with a short
   nobody tends it, it loses one, and on a night the Warden is not beaten it
   reaches up and dims the deepest of them. Next descent a kept lamp is already
   lit when you arrive: no wanderers turn up in its ring, ink stays out, it rides
-  you home, and the lamp line can set you down beside it (only on depths you
-  have already reached this descent). It does not thin the Warden or widen the
-  town's glow until you top it up: press g beside it and pour in a flask or 40
-  oil. Then it is yours for the descent, with no kindling and no rousing, and it
-  burns a night longer (three at most). The Night card says when one gutters or
-  goes out, the Shaft shows each kept lamp's nights, and there is a once-only
+  you home (not on the Dawn Road), and the lamp line can set you down beside it
+  (no deeper than you have been this descent). It does not thin the Warden or
+  widen the town's glow until you top it up: press g beside it and pour in a
+  flask or 40 oil. Then it is yours for the descent, with no kindling and no
+  rousing; it is spared that night's loss and gains a night besides (three at
+  most), so it usually burns two nights longer than if you had left it. The
+  Night card says when one gutters or goes out, the Shaft marks each kept lamp
+  and its nights, the lamp post names them on the line, and there is a once-only
   hint, a Lore of Ruin entry and a line in Help's Emberwell tab. Not in today's
   descent or on a walked road. Saved descents from before this cannot be
   continued (save version 15); your Chronicle carries over. *For modders:*

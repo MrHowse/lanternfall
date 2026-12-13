@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Game, SAVE_VERSION } from '../src/game.js';
 import { emptyChronicle, advanceChronicle, migrateChronicle, readChronicleText, CHRONICLE_VERSION } from '../src/chronicle.js';
-import { KEEP_NIGHTS, KEEP_MAX, KEPT_TEXT, KEPT_LORE, cleanKept } from '../src/data/kept.js';
+import { KEEP_NIGHTS, KEEP_MAX, KEPT_TEXT, KEPT_LORE, cleanKept, keptTopUp } from '../src/data/kept.js';
+import { lampsHtml } from '../src/ui-lamps.js';
 import { keepLamp, burnKept } from '../src/kept.js';
 import { LAMP_OIL, LAMP_RADIUS } from '../src/data/lamps.js';
 import { lampEntry } from '../src/lamps.js';
@@ -130,7 +131,7 @@ test('a kept lamp is lit on arrival with its ring, but is not this descent’s l
   assert.equal(g.lampsLit(), 0); assert.equal(g.wardenLamps(), 0);
   assert.equal(g.townGlow(), 0); assert.equal(g.wardenHpFor(), e.wardenHpFor());
   assert.ok(g.keptUnclaimed());
-  assert.match(g.keptLook(l.x, l.y), /2 more nights/);
+  assert.match(g.keptLook(l.x, l.y), /burns tonight and one more night.*3 more nights after this one/, 'a 2-night lamp: tonight and one more alone, three topped up');
   // Everything else on the level is as it is without the lamplighters.
   const strip = (h) => h.monsters.map((m) => `${m.type}@${m.x},${m.y}`).sort().join(' ');
   assert.equal(strip(g.s), strip(e.s), 'the same monsters');
@@ -238,6 +239,63 @@ test('the Dawn Road: a kept lamp is a refuge, but the line will not carry the st
   if (c) g.choose(c.options.findIndex((o) => o.id === 'home'));
   assert.equal(g.s.lampRide, null);
   assert.equal(g.s.depth, 5);
+  // With nothing to top it up with, the road's refusal and no choice, as at an own lamp.
+  assert.equal(c, null, 'no choice offered');
+  assert.ok(g.fx.some((f) => f.t === 'refuse'));
+  assert.ok(g.keptUnclaimed(), 'still kept, still unclaimed');
+  // With a flask, only the top-up: no ride home in the options or the text.
+  g.s.pendingChoice = null;
+  g.player.oil = 500;
+  g.interact();
+  const d = g.s.pendingChoice;
+  assert.equal(d?.kind, 'lampkept');
+  assert.deepEqual(d.options.map((o) => o.id), ['lantern']);
+  assert.doesNotMatch(d.text, /ride/i);
+  assert.doesNotMatch(lampsHtml(g), /ride/i, 'the panel offers no ride on the road');
+  assert.match(lampsHtml(g), /Top it up/);
+  // The hint waits for a lamp off the road.
+  const hint = HINTS.find((h) => h.id === 'kept-lamp');
+  assert.ok(!hint.when(g, { t: 'tick' }));
+});
+
+test('every text counts a kept lamp’s nights from the same point: a top-up usually means two more', () => {
+  assert.equal(keptTopUp(1), 2); assert.equal(keptTopUp(2), 3); assert.equal(keptTopUp(3), KEEP_MAX);
+  // Relit on night 1 (won), found on night 2: count the later nights it is lit, by the Chronicle itself.
+  const laterNights = (topUp) => {
+    let c = night(emptyChronicle(), [lit(4)], true).chron;
+    const n = c.keptLamps[4].nights;
+    c = night(c, topUp ? [lit(4, true)] : [], true).chron;
+    let k = 0;
+    while (c.keptLamps[4]) { k++; c = night(c, [], true).chron; }
+    return { n, k };
+  };
+  const alone = laterNights(false), topped = laterNights(true);
+  assert.equal(alone.k, alone.n - 1);
+  assert.equal(topped.k, keptTopUp(alone.n));
+  assert.equal(topped.k - alone.k, 2, 'two more nights in the usual case');
+  // The words say the same.
+  const words = (n) => (n === 1 ? 'one more night' : `${n} more nights`);
+  assert.ok(KEPT_TEXT.tip(alone.n).includes(`tonight and ${words(alone.k)}`), KEPT_TEXT.tip(alone.n));
+  assert.ok(KEPT_TEXT.tip(alone.n).includes(`${words(topped.k)} after this one`));
+  assert.ok(KEPT_TEXT.text(alone.n).includes(`tonight and ${words(alone.k)}`));
+  assert.ok(KEPT_TEXT.text(alone.n).includes(`${words(topped.k)} after this one`));
+  assert.match(KEPT_TEXT.tip(1), /tonight, its last night/);
+  assert.match(KEPT_TEXT.shaftNext(2), /next 2 nights/);
+  for (const t of [KEPT_TEXT.text(2), KEPT_LORE[0].text, root('CHANGELOG.md'), root('README.md')]) assert.doesNotMatch(t, /a night longer/);
+});
+
+test('the lamp post names kept lamps on the line; the Shaft legend names the mark', () => {
+  const g = start({}, 'kept-post');
+  g.s.stats.deepest = 3;
+  assert.equal(g.lampsLit(), 0);
+  assert.deepEqual(g.lineDepths(), [2, 3]);
+  const lv = g.level, p = g.player;
+  let post = null;
+  for (let y = 1; y < lv.h - 1 && !post; y++) for (let x = 1; x < lv.w - 1 && !post; x++) if (lv.tiles[idx(lv, x, y)] === T.LAMP) post = { x, y };
+  assert.ok(post, 'a lamp post in Emberwell');
+  for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (g.walkableAt(post.x + dx, post.y + dy)) { p.x = post.x + dx; p.y = post.y + dy; break; }
+  assert.match(lampsHtml(g), /every kept lamp no deeper than you have been/);
+  assert.match(root('src/ui-chronicle.js'), /a kept lamp \(the lamplighters keep it burning/);
 });
 
 test('save and load: the kept lamp, and its claim, come back (SAVE_VERSION 15)', () => {

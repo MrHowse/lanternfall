@@ -31,16 +31,21 @@ export function cleanKept(k) {
 }
 
 const nightsWord = (n) => (n === 1 ? 'one more night' : `${n} more nights`);
+// A kept lamp's nights once topped up (src/kept.js tendLamp, the reducer keepLamp).
+export const keptTopUp = (n) => Math.min(KEEP_MAX, (Number(n) || 0) + 1);
+// Left alone, a kept lamp with n nights found on a later night burns tonight and n - 1 more.
+const leftAlone = (n) => (n <= 1 ? 'tonight, its last night' : `tonight and ${nightsWord(n - 1)}`);
 
 export const KEPT_TEXT = {
   // In the log on arriving at a depth whose lamp is kept.
   arrive: (by) => `The city lamp on this street is burning: Emberwell's lamplighters have kept it lit since ${by || 'someone'} relit it.`,
   // The tile tooltip and the side panel.
-  tip: (n) => `Kept burning by Emberwell's lamplighters: ${nightsWord(n)}. Top it up (g) to claim it for this descent.`,
+  tip: (n) => `Kept burning by Emberwell's lamplighters: left alone, it burns ${leftAlone(n)}. Top it up (g) to claim it for this descent and keep it ${nightsWord(keptTopUp(n))} after this one.`,
   tipClaimed: (n) => `Kept burning by Emberwell's lamplighters, and topped up by you: ${nightsWord(n)} after this one.`,
   // The choice beside a kept lamp.
   title: 'A kept lamp',
-  text: (n) => `Emberwell's lamplighters have kept this lamp burning: ${nightsWord(n)} before it gutters. Top it up with ${LAMP_OIL} oil or a flask and it burns a night longer, and counts as one of your lamps this descent. Or hold its post and ride the line home.`,
+  // home: false on the Dawn Road, where the line will not carry the stone.
+  text: (n, home = true) => `Emberwell's lamplighters have kept this lamp burning. Left alone, it burns ${leftAlone(n)}. Top it up with ${LAMP_OIL} oil or a flask and it burns ${nightsWord(keptTopUp(n))} after this one, and counts as one of your lamps this descent.${home ? ' Or hold its post and ride the line home.' : ''}`,
   flask: 'Top it up from a flask',
   flaskDesc: 'The whole flask goes in. Your lantern keeps what it has.',
   lantern: `Top it up with ${LAMP_OIL} from your lantern`,
@@ -55,11 +60,12 @@ export const KEPT_TEXT = {
   out: (depth) => `The lamp at depth ${depth} has gone out.`,
   dimmed: (depth) => `The Warden reached up through the dark: the lamp at depth ${depth} gutters.`,
   dimmedOut: (depth) => `The Warden reached up through the dark, and the lamp at depth ${depth} has gone out.`,
-  // The Shaft.
-  shaft: (n) => `Kept burning by the lamplighters: ${nightsWord(n)}.`,
+  // The Shaft: during a descent (the night in play counts), and between descents.
+  shaft: (n) => `Kept burning by the lamplighters: left alone, it burns ${leftAlone(n)}.`,
+  shaftNext: (n) => `Kept burning by the lamplighters: lit on the next ${n === 1 ? 'night' : `${n} nights`} if nobody tends it.`,
 };
 
 // The Lore of Ruin entry (src/lore.js).
 export const KEPT_LORE = [
-  { id: 'kept-lamp', name: 'Kept lamps', text: `Emberwell's lamplighters go down after you. A lamp relit on a night they keep burning for a night or two more: a lit ring waiting when you come back, and a stop on the line. Their oil is thin. A lamp left alone loses a night, and on a night the Warden is not beaten it reaches up and dims the deepest of them. Top one up and it is yours for the descent, and burns a night longer.`, hint: 'Find a lamp still burning from an earlier night.' },
+  { id: 'kept-lamp', name: 'Kept lamps', text: `Emberwell's lamplighters go down after you. A lamp relit on a night they keep burning for a night or two more: a lit ring waiting when you come back, and a stop on the line. Their oil is thin. A lamp left alone loses a night, and on a night the Warden is not beaten it reaches up and dims the deepest of them. Top one up and it is yours for the descent, it is spared that night's loss, and it gains a night besides (three at most): usually two more nights than if left alone.`, hint: 'Find a lamp still burning from an earlier night.' },
 ];

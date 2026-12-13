@@ -378,7 +378,7 @@ export function installChronicleUi(UI) {
         <div class="side">${firstOf && d > 0 && d < MAX_DEPTH ? `<span class="dist">${esc(band.name)}</span>${stallMark(band, c)}` : ''}</div>`);
     }
     return `<div class="shaft"><div class="sky">· · · the sky · · ·</div>${rows.join('')}</div>
-      <div class="legend"><span><b style="color:#fff1d6">@</b> you</span><span><b style="color:#ffb347">¤</b> a gutterlight (nights of oil left)</span><span><b>†</b> where your line went out</span><span><b style="color:#ffd27a">Ψ</b> a city lamp (lit or dark${g ? ' this descent' : ''}; ×n: relit on n nights in all)</span><span><b style="color:#ffe2a0">◆</b> a landmark you found</span>${c.flags.freedLines ? `<span>Lines freed: ${c.flags.freedLines}</span>` : ''}</div>
+      <div class="legend"><span><b style="color:#fff1d6">@</b> you</span><span><b style="color:#ffb347">¤</b> a gutterlight (nights of oil left)</span><span><b>†</b> where your line went out</span><span><b style="color:#ffd27a">Ψ</b> a city lamp (lit or dark${g ? ' this descent' : ''}; ×n: relit on n nights in all)</span>${Object.keys(c.keptLamps || {}).length ? '<span><b style="color:#e8c070;text-shadow:0 0 5px #ffb86088">Ψ</b> a kept lamp (the lamplighters keep it burning; hover for its nights)</span>' : ''}<span><b style="color:#ffe2a0">◆</b> a landmark you found</span>${c.flags.freedLines ? `<span>Lines freed: ${c.flags.freedLines}</span>` : ''}</div>
       ${registerLine(c)}`;
   };
 
