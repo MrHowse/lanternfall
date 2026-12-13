@@ -28,7 +28,7 @@ const has = (list, v) => (Array.isArray(list) ? list.includes(v) : list === v);
 const plural = (w) => (/(s|sh|ch|x|z)$/.test(w) ? w + 'es' : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's');
 const andList = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 // Light an eater will go for, before you.
-const EATS_KINDS = ['setLantern', 'gutter', 'lamp'];
+const EATS_KINDS = ['setLantern', 'gutter', 'cityLamp', 'lamp'];
 
 export const photicMethods = {
   // ---------- the 'monsterAct' filter ----------
@@ -525,7 +525,7 @@ export const photicMethods = {
     }
     if (best.kind === 'setLantern') return false; // dry or stolen: nothing to drink
     // Anything else (a gutterlight, a lamp): it hunches over it a while.
-    if (m.eatT === 1 && this.canSee(m)) this.msg((best.kind === 'lamp' ? P.PHOTIC_MSG.eaterLamp : P.PHOTIC_MSG.eaterGutter)(this.name(m, true)), 'info');
+    if (m.eatT === 1 && this.canSee(m)) this.msg((best.kind === 'cityLamp' || best.kind === 'lamp' ? P.PHOTIC_MSG.eaterLamp : P.PHOTIC_MSG.eaterGutter)(this.name(m, true)), 'info');
     if (m.eatT > P.EATER_LINGER) { m.eatCool = this.s.turn + P.EATER_COOL; m.eatKey = null; }
     return true;
   },
@@ -534,8 +534,10 @@ export const photicMethods = {
     if (!who || who === this.player) return;
     const d = this.mdef(who), lv = this.level;
     if (d?.photic === 'eater' && lv && inside(lv, who.x, who.y)) {
-      const i = idx(lv, who.x, who.y);
-      if (lv.lit[i]) {
+      const i = idx(lv, who.x, who.y), l = lv.lamp;
+      // A lit lamp's ring is lasting light: an eater drinking there cannot put it out.
+      const ring = this.lampSheltered?.(who.x, who.y) && this.ringLine?.(l.x, l.y, who.x, who.y);
+      if (lv.lit[i] && !ring) {
         lv.lit[i] = 0;
         this.lightDirty();
         if (!lv.mossDimmed && this.vis?.[i]) { lv.mossDimmed = true; this.msg(P.PHOTIC_MSG.eaterMoss, 'info'); }

@@ -13,6 +13,14 @@ import { ITEMS } from '../src/data/items.js';
 import { PERKS } from '../src/data/perks.js';
 import { CALLINGS } from '../src/data/callings.js';
 import mods from '../mods/index.js';
+import { edist } from '../src/fov.js';
+import { lampsHtml } from '../src/ui-lamps.js';
+import { noticeRule } from '../src/lightview.js';
+import { installRitesUi } from '../src/ui-rites.js';
+import { advanceChronicle, emptyChronicle, readChronicleText } from '../src/chronicle.js';
+import { readExport } from '../src/transfer.js';
+import { readFileSync } from 'node:fs';
+import * as LAMP from '../src/data/lamps.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -544,6 +552,278 @@ test('town-9: a door whose mod shop is gone goes back to the Archive, or to a ho
   h.reg = reg;
   assert.equal(lv.shops.length, before - 1);
   assert.equal(tileAt(h, d.x, d.y), T.HOUSE);
+});
+
+// ---------- light, faith and the long game ----------
+
+// A level with a dead city lamp, you beside it and nothing else about.
+function atLamp(seed, depth) {
+  const g = newGame(seed);
+  quiet(() => { for (let d = 1; d <= depth; d++) g.enterLevel(d); });
+  const l = g.level.lamp;
+  if (!l) return null;
+  g.s.monsters = [];
+  const spot = N4.map(([dx, dy]) => [l.x + dx, l.y + dy]).find(([x, y]) => g.walkableAt(x, y));
+  if (!spot) return null;
+  [g.player.x, g.player.y] = spot;
+  quiet(() => g.afterMove({ quiet: true }));
+  return g;
+}
+const ringCells = (g, l) => {
+  const out = [], R = Math.ceil(LAMP.LAMP_RADIUS);
+  for (let y = l.y - R; y <= l.y + R; y++) for (let x = l.x - R; x <= l.x + R; x++) {
+    if (x >= 0 && y >= 0 && x < g.level.w && y < g.level.h && edist(x, y, l.x, l.y) <= LAMP.LAMP_RADIUS + 0.5) out.push([x, y]);
+  }
+  return out;
+};
+
+test('light-1: a lamp lit behind a shut door or smoke leaves no hole in its lasting ring', () => {
+  let doors = 0, smoke = 0;
+  for (let k = 0; k < 14 && (doors < 4 || smoke < 2); k++) {
+    for (const depth of [3, 5, 7]) {
+      const g = atLamp(`fix-ring-${k}`, depth);
+      if (!g) continue;
+      const lv = g.level, l = lv.lamp, cells = ringCells(g, l);
+      const shut = cells.some(([x, y]) => tileAt(g, x, y) === T.DOOR);
+      // Smoke two tiles out, on a straight line to a ring cell four out.
+      let sm = null;
+      if (!shut) {
+        for (const [dx, dy] of N4) {
+          const mx = l.x + dx * 2, my = l.y + dy * 2, tx = l.x + dx * 4, ty = l.y + dy * 4;
+          if (g.walkableAt(mx, my) && g.walkableAt(tx, ty) && g.clearLine(l.x, l.y, tx, ty) && !(mx === g.player.x && my === g.player.y)) { sm = { tx, ty }; g.addSurface(mx, my, 'smoke', 3); break; }
+        }
+      }
+      if (!shut && !sm) continue;
+      quiet(() => g.lightLamp(l));
+      if (sm) { smoke++; assert.equal(lv.lit[idx(lv, sm.tx, sm.ty)], 1, `smoke at lighting left (${sm.tx},${sm.ty}) dark`); }
+      if (shut) {
+        doors++;
+        for (let i = 0; i < lv.tiles.length; i++) if (lv.tiles[i] === T.DOOR) lv.tiles[i] = T.OPEN;
+      }
+      if (lv.surf) lv.surf.fill(0);
+      for (const [x, y] of cells) {
+        if (g.clearLine(l.x, l.y, x, y)) assert.equal(lv.lit[idx(lv, x, y)], 1, `${g.s.seed} d${depth}: ring hole at (${x},${y})`);
+      }
+    }
+  }
+  assert.ok(doors >= 4 && smoke >= 2, `doors ${doors}, smoke ${smoke}`);
+});
+
+test('light-2: the cantor tells the Warden\'s health with what it remembers, and an awake one\'s own', () => {
+  for (const mem of [[], ['wanderer'], ['@dawn'], ['archivist', 'x_mod_calling']]) {
+    const g = newGame('fix-cantor');
+    g.s.chron.wardenMemory = mem;
+    g.s.lamps = { 2: true, 5: true };
+    quiet(() => g.parleyGive({ do: 'warden' }, null));
+    const said = +g.s.log[g.s.log.length - 1].text.match(/stands at (\d+)/)[1];
+    quiet(() => g.enterLevel(15));
+    const w = g.warden();
+    assert.equal(said, w.maxHp, JSON.stringify(mem));
+    // Once it has woken, its own health (lamps lit since do not change it).
+    g.s.lamps[7] = true;
+    quiet(() => g.enterLevel(14));
+    assert.equal(g.wardenHpTonight(), w.maxHp, JSON.stringify(mem));
+  }
+});
+
+test('light-3: Lightview counts the glowworm brew in where you are seen from', () => {
+  const g = newGame('fix-glow');
+  quiet(() => g.enterLevel(2));
+  g.player.status.aglow = 30;
+  for (const dial of [1, 2, 3]) {
+    g.setDial(dial, true);
+    const st = g.stats(), lines = noticeRule(g).lines;
+    assert.match(lines[0], new RegExp(`^Seen from ${st.notice}: .*the glowworm brew spreads it by 2`), lines[0]);
+    if (dial < 3) {
+      const said = +lines.find((t) => /^Turn it up/.test(t)).match(/seen from (\d+)/)[1];
+      g.setDial(dial + 1, true);
+      assert.equal(said, g.stats().notice);
+    }
+  }
+});
+
+test('light-4: an eater goes to a relit city lamp and drinks there, and leaves its ring lit', () => {
+  const g = atLamp('eater1', 5);
+  const lv = g.level, l = lv.lamp, p = g.player;
+  quiet(() => g.lightLamp(l));
+  const lit0 = lv.lit.reduce((n, v) => n + v, 0);
+  let at = null;
+  for (let r = 3; r <= 5 && !at; r++) for (let dy = -r; dy <= r && !at; dy++) for (let dx = -r; dx <= r && !at; dx++) {
+    const x = l.x + dx, y = l.y + dy;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) === r && g.isFree(x, y, { type: 'wisp' }) && g.clearLine(x, y, l.x, l.y)) at = { x, y };
+  }
+  let far = null;
+  for (let y = 1; y < lv.h - 1 && !far; y++) for (let x = 1; x < lv.w - 1 && !far; x++) if (g.walkableAt(x, y) && edist(x, y, l.x, l.y) > 30) far = { x, y };
+  p.x = far.x; p.y = far.y; g.setDial(0, true); quiet(() => g.afterMove({ quiet: true }));
+  const m = g.spawn('wisp', at.x, at.y, {}); m.asleep = false; m.hunting = false;
+  g.s.wanderers = 1e9;
+  for (let k = 0; k < 12; k++) quiet(() => g.act(() => true));
+  assert.equal(m.eatKey, `cityLamp:${l.x},${l.y}`);
+  assert.equal(m.ph, 'drinking');
+  assert.ok(Math.max(Math.abs(m.x - l.x), Math.abs(m.y - l.y)) <= 1, 'it went to the lamp');
+  assert.equal(lv.lit.reduce((n, v) => n + v, 0), lit0, 'the ring stays lit');
+});
+
+test('light-5: the lamp panel\'s ride buttons ride, never pick up what is at your feet', () => {
+  assert.match(readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), /case 'lamp': this\.do\(\(\) => \(g\.lampInteract \? g\.lampInteract\(false, g\.player\.x, g\.player\.y\)/);
+  // Below: beside a lit lamp, a potion underfoot.
+  const g = atLamp('ridebtn', 3), p = g.player;
+  quiet(() => g.lightLamp(g.level.lamp));
+  g.s.items.push({ ...g.makeItem('p_heal'), x: p.x, y: p.y });
+  assert.match(lampsHtml(g), /data-lact="lamp"[^>]*>Ride home</);
+  let t0 = g.s.turn;
+  g.lampInteract(false, p.x, p.y);
+  assert.equal(g.s.pendingChoice?.kind, 'lamphome');
+  assert.equal(g.s.turn, t0);
+  assert.equal(g.itemsAt(p.x, p.y).length, 1);
+  // In town, beside a lamp post with a lamp lit below.
+  const h = newGame('ridetown'), lv = h.level, q = h.player;
+  h.s.lamps = { 3: true };
+  let spot = null;
+  for (let y = 1; y < lv.h - 1 && !spot; y++) for (let x = 1; x < lv.w - 1 && !spot; x++) {
+    if (!h.walkableAt(x, y) || h.monsterAt(x, y) || h.itemsAt(x, y).length) continue;
+    for (const [dx, dy] of [...N4, [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (tileAt(h, x + dx, y + dy) === T.LAMP) { spot = [x, y]; break; }
+  }
+  [q.x, q.y] = spot;
+  h.s.items.push({ ...h.makeItem('p_heal'), x: q.x, y: q.y });
+  quiet(() => h.afterMove({ quiet: true }));
+  assert.match(lampsHtml(h), /data-lact="lamp"[^>]*>Ride the line</);
+  t0 = h.s.turn;
+  h.lampInteract(false, q.x, q.y);
+  assert.equal(h.s.pendingChoice?.kind, 'lampline');
+  assert.equal(h.s.turn, t0);
+  assert.equal(h.itemsAt(q.x, q.y).length, 1);
+});
+
+// A cleared, lit stretch of floor to cast in (as the faith probes build it).
+function arena(seed, calling, dev = 10) {
+  const g = quiet(() => new Game(reg).newRun(seed, calling));
+  quiet(() => g.enterLevel(4));
+  g.s.monsters = []; g.s.items = []; g.s.wanderers = 1e9;
+  const lv = g.level;
+  for (let y = 14; y <= 24; y++) for (let x = 8; x <= 50; x++) lv.tiles[idx(lv, x, y)] = T.FLOOR;
+  lv.traps = []; lv.lamp = null; lv.darkZones = []; lv.canals = null; delete lv.surf; delete lv.votives; delete lv.hallow; delete lv.reliquary;
+  lv.lit.fill(1); lv.seen.fill(1);
+  const p = g.player;
+  p.x = 22; p.y = 19; p.oil = 1000; p.dial = 2; p.dialLit = 2; p.devotion = dev; p.level = 3;
+  lv.version = (lv.version || 0) + 1;
+  g.lightDirty(); quiet(() => g.afterMove());
+  return g;
+}
+const put = (g, type, x, y) => { const m = g.spawn(type, x, y, { asleep: false }); quiet(() => g.afterMove()); return m; };
+
+test('faith-1: an heirloom charm comes without the dead delver\'s rest', () => {
+  const g = arena('fix-heir', 'wanderer', 0), p = g.player;
+  p.equip.weapon = null; p.equip.armour = null;
+  g.s.turn = 3000;
+  const t = g.makeItem('talisman_soot'); p.inv.push(t); g.toggleEquip(t.id);
+  const m = put(g, 'rat', p.x + 1, p.y);
+  quiet(() => g.damage(p, p.hp - 1, 'melee', m));
+  assert.ok(t.ready > 3000 && t.waiting, 'the talisman went off');
+  const h = g.heirloomOf();
+  assert.equal(h.item.ready, undefined);
+  assert.equal(h.item.waiting, undefined);
+  assert.ok(!/sooting/.test(h.label), h.label);
+  // A Chronicle saved before the fix still holds the rest: it stays behind all the same.
+  g.s.turn = 3005;
+  quiet(() => g.damage(p, 500, 'melee', m));
+  const chron = advanceChronicle(emptyChronicle(), { depth: 4 }, g.s.chronOut).chron;
+  Object.assign(chron.gutters[0].heirloom.item, { ready: 3151, waiting: true });
+  const b = quiet(() => new Game(reg).newRun('fix-heir-b', 'wanderer', { chronicle: chron }));
+  quiet(() => { for (let d = 1; d <= 4; d++) b.enterLevel(d); });
+  const gl = b.level.gutters?.[0];
+  assert.ok(gl, 'the gutterlight is there');
+  b.player.x = gl.x; b.player.y = gl.y; quiet(() => b.offerGutter(gl));
+  b.choose(b.s.pendingChoice.options.findIndex((o) => o.id === 'heir'));
+  const it = b.player.inv.find((x) => x.type === 'talisman_soot');
+  assert.equal(it.ready, undefined);
+  assert.ok(b.charmReady(it));
+});
+
+test('faith-2: the Chapel\'s "Lift the tarnish" ignores untried gear (see town-2)', () => {
+  const g = newGame('fix-tarnish');
+  const sv = reg.shops.find((sh) => sh.id === 'chapel').services.find((v) => v.id === 'cleanse');
+  g.player.inv.push(g.makeItem('chain', { ench: -1, veiled: true }));
+  assert.equal(sv.cost(g), null);
+});
+
+test('faith-3: S casts at the last target only while it is in reach, else at the nearest in reach', () => {
+  class Fake {} installRitesUi(Fake);
+  for (const [calling, spell, dev] of [['wickwright', 'ember', 10], ['votary', 'rebuke', 12]]) {
+    const g = arena(`fix-again-${calling}`, calling, dev), p = g.player;
+    const def = g.spellDef(spell), R = g.spellRange(def);
+    const a = put(g, 'rat', p.x + 4, p.y); a.hp = a.maxHp = 200;
+    assert.ok(quiet(() => g.cast(spell, a.x, a.y)));
+    a.x = p.x + R + 2;
+    const b = put(g, 'rat', p.x, p.y + 2);
+    g.lightDirty(); quiet(() => g.afterMove());
+    assert.ok(g.visibleMonsters().includes(a), 'the old target is still in sight');
+    const ui = new Fake(); ui.game = g; ui.after = () => {}; ui.startCast = () => assert.fail('nothing to aim at');
+    const ha = a.hp, hb = b.hp;
+    quiet(() => ui.castAgain());
+    assert.equal(a.hp, ha, 'out of reach: not the old target');
+    assert.ok(b.hp < hb, `${spell} hits the near one`);
+  }
+});
+
+test('faith-4: a fall does not move the wayside candles or the reliquary', () => {
+  let diff = 0, n = 0;
+  for (let i = 0; i < 8; i++) for (const depth of [3, 6, 9]) {
+    const seed = `va-${i}`;
+    const a = quiet(() => new Game(reg).newRun(seed, 'wanderer'));
+    quiet(() => a.enterLevel(depth));
+    const b = quiet(() => new Game(reg).newRun(seed, 'wanderer'));
+    quiet(() => { b.enterLevel(depth - 1); b.enterLevel(depth, { fell: true }); });
+    // On a level otherwise drawn the same (other levelStart handlers may differ
+    // with play), the candles' niches must not depend on where you land.
+    const bare = (g) => JSON.stringify(Array.from(g.level.tiles, (t) => (t === T.VOTIVE || t === T.RELIQUARY ? T.WALL : t)));
+    if (bare(a) !== bare(b)) continue;
+    n++;
+    if (JSON.stringify([a.level.votives, a.level.reliquary]) !== JSON.stringify([b.level.votives, b.level.reliquary])) diff++;
+  }
+  assert.ok(n >= 12, `levels compared: ${n}`);
+  assert.equal(diff, 0);
+});
+
+test('faith-5: Ember Dart on one at peace strikes nothing and does not stir it', () => {
+  const g = arena('fix-ember', 'wickwright'), p = g.player;
+  const id = Object.keys(g.reg.monster).find((k) => g.reg.monster[k].remnant);
+  const m = put(g, id, p.x + 3, p.y);
+  m.peaceful = true; m.remnant = 'x'; m.hunting = false;
+  const hp = m.hp;
+  assert.ok(quiet(() => g.cast('ember', m.x, m.y)));
+  assert.equal(m.hp, hp);
+  assert.equal(m.hunting, false);
+  assert.ok(!g.s.log.some((l) => /The ember strikes/.test(l.text)));
+  assert.ok(g.s.log.some((l) => /spends itself/.test(l.text)));
+});
+
+test('long-1: on Today\'s descent the Warden and the cantor remember nobody', () => {
+  const chronicle = { ...emptyChronicle(), wardenMemory: ['sellsword', 'wanderer'] };
+  const g = quiet(() => new Game(reg).newRun('daily-2026-12-13', 'shade', { chronicle }));
+  assert.ok(g.s.daily);
+  quiet(() => g.parleyGive({ do: 'warden' }, null));
+  assert.match(g.s.log[g.s.log.length - 1].text, /remembers nobody/);
+  quiet(() => g.enterLevel(15));
+  const w = g.warden();
+  assert.deepEqual(w.remembers, []);
+  assert.deepEqual(w.memory, {});
+  // A night of your own still remembers.
+  const h = quiet(() => new Game(reg).newRun('fix-not-daily', 'shade', { chronicle }));
+  quiet(() => h.enterLevel(15));
+  assert.equal(h.warden().remembers.length, 2);
+});
+
+test('long-2: a Chronicle with a "__proto__" monster page cannot write onto every object', () => {
+  const text = '{"v":5,"monsters":{"__proto__":{"seen":3,"slain":2},"rat":{"seen":1}}}';
+  const r = readChronicleText(text);
+  assert.equal(({}).seen, undefined);
+  assert.equal(({}).slain, undefined);
+  assert.deepEqual(Object.keys(r.chron.monsters), ['rat']);
+  const x = readExport(JSON.stringify({ format: 'lanternfall-export', version: 1, chronicle: JSON.parse(text), settings: {} }));
+  assert.ok(x.ok !== false);
+  assert.equal(({}).seen, undefined);
+  assert.equal(Object.prototype.hasOwnProperty.call(Object.prototype, 'seen'), false);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

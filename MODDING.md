@@ -1606,7 +1606,7 @@ learn line is "Ama's book opens at a new prayer: X."
 (a wall with exactly one floor tile beside it orthogonally), not by a special
 room or a landmark, at least `VOTIVE.fromStairs` (5) from both stairs,
 `VOTIVE.fromUmbral` (3) from umbral ground or a chasm and `VOTIVE.apart` (8)
-from each other, `VOTIVE.perLevel` [1, 2] a level on depths 1-14. They are
+from each other (never by where you stand, so a fall does not move them), `VOTIVE.perLevel` [1, 2] a level on depths 1-14. They are
 placed on `levelStart` for a first arrival on their own seed stream
 (`${seed}:votive:${depth}`), never `game.rng`, so every other die on the level
 is unchanged; `level.faithPlaced` stops a second placement and `level.votives`
@@ -2885,7 +2885,7 @@ named constants, so you can tune them), and the wiring in `src/packs/photic.js`.
 |---|---|
 | `'moth'` | Goes for the **brightest** light it can see within 15 tiles (your lantern at Open or Blaze, a set-down lantern, a gutterlight, a glowing monster) and circles it at 1-2 tiles instead of attacking. While circling it is `m.status.distracted`: your melee blows hit it for a quarter again as much (`MOTH_DMG_MULT`) (shots, throws and zaps do not), and it only fights back if struck. At most 4 turns per light, then it attacks normally for 30 turns. A wick or a shutter does not draw it. |
 | `'shy'` | Will not step onto a lit tile (`lightMap()` 2, or moss light) while you hold your lantern at Open or brighter. It waits at the edge, out of reach. It comes for you if you dim, run dry, set the lantern down or corner it. A Blaze within 6 tiles sends it running for 5 turns. After 10 turns of waiting it loses patience and charges anyway. |
-| `'eater'` | Drinks light. It goes for set-down lanterns, gutterlights and lamps before you. Beside your set-down lantern it drinks 30 oil a turn. Moss it walks over goes dark. Add `drainOil` too and its touch drinks from the lantern in your hand. |
+| `'eater'` | Drinks light. It goes for set-down lanterns, gutterlights and lamps before you. Beside your set-down lantern it drinks 30 oil a turn. Moss it walks over goes dark (a relit lamp's ring does not). Add `drainOil` too and its touch drinks from the lantern in your hand. |
 | `'blind'` | Ignores light: it notices you from 5 tiles, whatever the dial. But any `noise()` it hears sends it hunting straight to the sound, not to you. |
 | `'kindled'` | Carries its own glow (radius 2, through the `lightSources` filter), so you see it in the dark. When it dies it leaves a little light behind (or its own `deathLight`). |
 
@@ -3348,8 +3348,10 @@ seen or not; perhaps none) and pushes a `firstLight` fx (sound `firstLight`).
 A lit lamp (`T.LAMP_LIT`) is permanent:
 
 - it is a light source of radius 6 (the `'lightSources'` filter, kind
-  `'cityLamp'`), and it marks every tile it can see within 6 in `lv.lit`, so
-  moss rules, gloom shades and umbral ground all treat it as light;
+  `'cityLamp'`), and it marks every tile within 6 that no wall hides from it
+  in `lv.lit` (a door shut when it catches, or smoke, leaves no hole:
+  `game.ringLine`), so moss rules, gloom shades and umbral ground all treat it
+  as light;
 - no wanderer turns up inside its ring (`game.lampSheltered(x, y)` answers for any tile);
 - `g` beside it rides the **lamp line** home to Emberwell, free: you hold the
   post for 3 turns (`RIDE_TURNS`; stepping away lets go), and it will not start
@@ -3437,6 +3439,8 @@ last, the oldest forgotten (winning again with the same calling moves it to the
 end). When the Warden wakes in its hall, it applies one **adaptation** for each
 calling it remembers, and says so: "The Warden turns its empty face towards your
 lantern. It remembers a lamplighter." Its tooltip lists them under "It remembers".
+On a walked road or Today's descent it remembers nobody
+(`game.wardenMemoryNow()` is the list it uses).
 
 The adaptations live in `src/data/warden-memory.js`, in `WARDEN_ADAPT`:
 
@@ -3455,7 +3459,9 @@ The adaptations live in `src/data/warden-memory.js`, in `WARDEN_ADAPT`:
 An adaptation is `{ line, who, apply(game, warden) }`. `apply` may change the
 Warden's health directly, or set flags on `warden.memory` that src/lamps.js
 acts on (`drainOil`, `armour`, `firstStrike`, `shrugPotion`, `seesDark`,
-`callShades`, `fireproof`). To give your own calling an adaptation, add an
+`callShades`, `fireproof`). `apply` also runs on a stand-in `{ hp, maxHp,
+memory }` when the Remnants' cantor tells the Warden's health tonight
+(`game.wardenHpTonight()`), so change only the warden it is given. To give your own calling an adaptation, add an
 entry from your mod's setup:
 
 ```js
@@ -3941,7 +3947,8 @@ first worn item whose definition has it, or null):
 | `clings` | drowned oath ring | Always cursed when found (`rollGear`: cursed, no affix). Never sold (the Forge's `gear` shelf skips it, since a shop's goods come uncursed). |
 
 A charm with a rest keeps it on the item (`it.ready`, the turn it is ready again,
-and `it.waiting` while it is not), so it saves with the item; its `label` shows
+and `it.waiting` while it is not), so it saves with the item (an heirloom leaves
+both behind: the next delver's charm starts ready); its `label` shows
 "(sooting)" or "(filling)" in the pack, and the log says when it is ready again.
 
 **A charm of your own** that uses a flag:

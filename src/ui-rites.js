@@ -142,7 +142,7 @@ export function installRitesUi(UI) {
     this.banner(no ? `${no} Esc cancels` : t.label);
   };
 
-  // S: the last working again, at the same thing if it is still in sight (else the nearest).
+  // S: the last working again, at the same thing if it is still in reach (else the nearest in reach).
   P.castAgain = function castAgain() {
     const g = this.game, last = g.s.magic?.last;
     const def = last && g.spellDef(last.id);
@@ -150,8 +150,8 @@ export function installRitesUi(UI) {
     if (def.aim === 'self') { g.cast(def.id); this.after(); return; }
     let at = null;
     if (def.aim === 'bolt' || def.aim === 'beam') {
-      const was = last.target != null && g.visibleMonsters().find((m) => m.id === last.target);
-      const m = was || g.spellTargets(def)[0];
+      const list = g.spellTargets(def); // in reach and fair game, nearest first
+      const m = (last.target != null && list.find((x) => x.id === last.target)) || list[0];
       if (m) at = [m.x, m.y];
     }
     if (!at && last.x != null && cheb(last.x, last.y, g.player.x, g.player.y) <= g.spellRange(def)) at = [last.x, last.y];

@@ -236,7 +236,7 @@ export const SPELL_ACTS = {
       return null;
     },
     cast(g, def, x, y, F) {
-      const p = g.player, z = g.spellPath(def, x, y, F), m = z.target;
+      const p = g.player, z = g.spellPath(def, x, y, F), m = z.target && !g.harmless(z.target) ? z.target : null; // one at peace takes no harm: as Rebuke
       g.msg(MAGIC_TEXT.ember, 'info');
       g.fx.push({ t: 'proj', from: [p.x, p.y], to: z.end, glyph: def.glyph || '*', colour: def.colour, trail: true });
       g.fx.push({ t: 'emberDart', x: z.end[0], y: z.end[1] });

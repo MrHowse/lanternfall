@@ -58,10 +58,11 @@ export function noticeRule(g) {
   const p = g.player, lv = g.level, st = g.stats();
   const lines = [];
   const name = DIAL[st.dial]?.name || 'Shuttered';
-  // A worn lens (src/data/lenses.js) moves the lit range: the same rule as lanternStats().
-  const adj = st.noticeAdj || 0, litAt = (n) => (adj ? Math.max(UNLIT_NOTICE, DIAL[n].notice + adj) : DIAL[n].notice);
+  // A worn lens (src/data/lenses.js) and a glowworm brew move the lit range: the same rule as lanternStats().
+  const adj = (st.noticeAdj || 0) + (st.noticeBrew || 0), litAt = (n) => (adj ? Math.max(UNLIT_NOTICE, DIAL[n].notice + adj) : DIAL[n].notice);
   const lens = g.equipped?.('lens');
-  if (st.lit) lines.push(`Seen from ${litAt(st.dial)}: your lantern is at ${name}${st.noticeLens ? `, and your ${lens && g.idef(lens)?.notice ? g.itemName(lens) : 'gear'} ${st.noticeLens < 0 ? `softens it by ${-st.noticeLens}` : `spreads it by ${st.noticeLens}`}` : ''}.`);
+  const by = st.noticeBrew && !st.noticeAdj ? 'the glowworm brew' : `your ${lens && g.idef(lens)?.notice ? g.itemName(lens) : 'gear'}`;
+  if (st.lit) lines.push(`Seen from ${litAt(st.dial)}: your lantern is at ${name}${st.noticeLens ? `, and ${by} ${st.noticeLens < 0 ? `softens it by ${-st.noticeLens}` : `spreads it by ${st.noticeLens}`}` : ''}.`);
   else {
     const why = p.noLantern ? 'you have no lantern' : p.lantern ? 'your lantern is set down, not in your hand'
       : p.oil <= 0 ? 'your lantern has no oil' : st.dial === 0 ? 'your lantern is shuttered' : 'your lantern is not lighting you';

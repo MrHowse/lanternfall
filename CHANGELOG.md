@@ -70,6 +70,40 @@ What changed, newest first, written for players. Each entry ends with a short
   already had was left out of a new town (and the Drowned Archive with it) until
   the first trip home. It now takes the first free plot. A door left behind by a
   removed mod's shop goes back to the Archive, or becomes a house again.
+- **A relit lamp's ring has no holes.** A door that was shut when the lamp
+  caught (or smoke drifting past) left a few tiles of its ring out of the
+  lasting light for good, though they looked lit once the door opened: a shade
+  standing there could not be seen. Only walls stop the ring now. *For
+  modders:* `game.ringLine(ax, ay, bx, by)`.
+- **The cantor tells the Warden's real strength.** "The Warden stands at N
+  tonight" left out the health it gains from what it remembers (and an awake
+  Warden's own). *For modders:* `game.wardenHpTonight()`.
+- **Lightview counts the glowworm brew.** Aglow, the "Seen from" line and its
+  "Turn it up" guess were 2 short, and blamed your gear. It now names the brew.
+  *For modders:* `stats().noticeBrew`.
+- **Eaters drink from relit lamps.** Light-eaters ignored lit city lamps; they
+  now hunch over them as they do gutterlights, and the ring stays lit under them.
+- **The lamp panel's ride buttons ride.** "Ride home" beside a lit lamp and
+  "Ride the line" at a town lamp post picked up whatever lay at your feet (a
+  turn gone) instead. They now always offer the ride.
+- **An heirloom charm is ready for its new owner.** A soot-cat talisman or
+  last-light amulet handed down kept the dead delver's wait, so it did nothing
+  for most of the next run and read "(sooting)". It now starts ready.
+- **Cast again (S) stays in reach.** If your last target had backed out of
+  reach but was still in sight, S spent the spell on the stone. It now aims at
+  that target only while it is in reach, else at the nearest one in reach.
+- **A fall does not move the wayside candles.** Where you landed after a fall
+  could shift every candle and the reliquary on the level, so Today's descent
+  and a walked road were not the same for everyone.
+- **Ember Dart leaves the Remnants be.** An ember aimed past (or at) someone at
+  peace said it struck them and set them hunting, for no harm. It now spends
+  itself on the stone, as Rebuke does.
+- **Today's descent's Warden remembers nobody.** On the daily it still used your
+  own Chronicle's memory (and so did the cantor's rumour), so two players met
+  different Wardens. *For modders:* `game.wardenMemoryNow()`.
+- **A crafted Chronicle file cannot upset the page.** A monster page named
+  `__proto__` in an imported Chronicle (even one you then cancelled) made hidden
+  items, gutterlights and new brews count as already seen until you reloaded.
 
 ## Sound, sight and controls (December 2026)
 

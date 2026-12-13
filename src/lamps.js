@@ -14,9 +14,9 @@
 //   level.hallPool radius of the light pools kept round the hall's pillars
 // Monster fields (the Warden): m.memory { flags, see warden-memory.js },
 //   m.remembers [who], m.shrugged { phase: true }, m.struckFirst, m.calledShades
-import { T, TILE } from './tiles.js';
+import { T, TILE, transparent } from './tiles.js';
 import { idx, inside, tileAt, distanceMap, inSpecial, randomFloor } from './mapgen.js';
-import { dist, edist } from './fov.js';
+import { dist, edist, line } from './fov.js';
 import { registerChronicleReducer } from './chronicle.js';
 import { DIAL, DIAL_DEFAULT } from './lantern.js';
 import { addSection } from './tooltip.js';
@@ -76,7 +76,7 @@ export const lampMethods = {
     const umbral = [];
     for (let i = 0; i < lv.tiles.length; i++) if (TILE[lv.tiles[i]]?.umbral) umbral.push([i % lv.w, (i / lv.w) | 0]);
     const lightsUmbral = (x, y) => umbral.some(([ux, uy]) => Math.abs(ux - x) <= Rc && Math.abs(uy - y) <= Rc
-      && edist(ux, uy, x, y) <= R && (!this.clearLine || this.clearLine(x, y, ux, uy)));
+      && edist(ux, uy, x, y) <= R && this.ringLine(x, y, ux, uy));
     const ok = (x, y) => {
       const i = idx(lv, x, y);
       return lv.tiles[i] === T.FLOOR && from[i] > 0 && !inSpecial(lv, x, y) && !nearStairs(x, y) && !(p.x === x && p.y === y)
@@ -407,6 +407,19 @@ export const lampMethods = {
     if (!quiet) { this.msg(L.LAMP_TEXT.cancel, 'warn'); this.interrupt = 'kindle'; }
   },
 
+  // The ring's lasting light reaches what only walls hide: a shut door only
+  // ever opens and smoke clears, so neither may leave a hole in it for the run.
+  ringLine(ax, ay, bx, by) {
+    const lv = this.level;
+    for (const [x, y] of line(ax, ay, bx, by)) {
+      if (x === bx && y === by) return true;
+      if (x === ax && y === ay) continue;
+      const t = tileAt(lv, x, y);
+      if (t !== T.DOOR && !transparent(t)) return false;
+    }
+    return true;
+  },
+
   // The lamp catches: a permanent ring of light, a way home, one less shadow for the Warden.
   lightLamp(l = this.level.lamp) {
     const s = this.s, lv = this.level, depth = s.depth;
@@ -417,7 +430,8 @@ export const lampMethods = {
     const R = Math.ceil(L.LAMP_RADIUS);
     for (let y = l.y - R; y <= l.y + R; y++) for (let x = l.x - R; x <= l.x + R; x++) {
       if (!inside(lv, x, y) || edist(x, y, l.x, l.y) > L.LAMP_RADIUS + 0.5) continue;
-      if (this.clearLine(l.x, l.y, x, y)) lv.lit[idx(lv, x, y)] = 1;
+      // (Never umbral ground: placeLamp keeps it out of reach, but a lamp placed in an older save may not have.)
+      if (this.ringLine(l.x, l.y, x, y) && !TILE[tileAt(lv, x, y)]?.umbral) lv.lit[idx(lv, x, y)] = 1;
     }
     lv.version = (lv.version || 0) + 1;
     this.lightDirty();
@@ -620,6 +634,25 @@ export const lampMethods = {
   },
 
   // ---------- the Warden ----------
+  // The callings the Warden remembers tonight. On a walked road (src/walkroad.js)
+  // or Today's descent it remembers nobody: everyone plays that night alike.
+  wardenMemoryNow() {
+    const s = this.s;
+    return s.walk || s.daily ? [] : (s.chron?.wardenMemory || []).slice(-WARDEN_MEMORY_MAX);
+  },
+  // Its health tonight, as wardenWakes sets it (an awake Warden's own, once it has woken).
+  wardenHpTonight(n = this.lampsLit()) {
+    for (const lv of [{ monsters: this.s.monsters }, ...Object.values(this.s.levels || {})]) {
+      const w = (lv.monsters || []).find((m) => m.memory && m.hp > 0 && this.mdef(m)?.boss);
+      if (w) return w.maxHp;
+    }
+    const m = { hp: 0, maxHp: 0, memory: {} };
+    m.maxHp = m.hp = Math.round(this.ask('wardenHp', this.wardenHpFor(n), n));
+    for (const id of this.wardenMemoryNow()) {
+      try { (WARDEN_ADAPT[id] || DEFAULT_ADAPT).apply(this, m); } catch (e) { /* told when it wakes */ }
+    }
+    return m.maxHp;
+  },
   // On first arrival in the hall: health for the lamps lit, then what it remembers.
   wardenWakes() {
     const m = this.warden(), lv = this.level;
@@ -630,9 +663,7 @@ export const lampMethods = {
     m.memory = {}; m.remembers = []; m.shrugged = {};
     if (n === 1) this.lampSay('Somewhere above you, one of the city\'s lamps is burning. The Warden is a little thinner for it.', 'story');
     else if (n > 1) this.lampSay(`Somewhere above you, ${n} of the city's lamps are burning. The Warden is thinner for every one.`, 'story');
-    // On a walked road (src/walkroad.js) the Warden remembers nobody: the night is theirs.
-    const mem = this.s.walk ? [] : (this.s.chron?.wardenMemory || []).slice(-WARDEN_MEMORY_MAX);
-    mem.forEach((id, k) => {
+    this.wardenMemoryNow().forEach((id, k) => {
       const a = WARDEN_ADAPT[id];
       const name = this.reg.calling?.[id]?.name?.toLowerCase() || String(id);
       const who = a ? a.who : DEFAULT_ADAPT.who(/^[aeiou]/.test(name) ? `an ${name}` : `a ${name}`);

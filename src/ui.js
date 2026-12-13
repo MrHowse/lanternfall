@@ -308,7 +308,7 @@ export class UI {
       case 'stairs': this.goStairs(); break;
       case 'upstairs': this.goUpstairs(); break;
       case 'pickup': this.do(() => g.pickup()); break;
-      case 'lamp': this.do(() => (g.touchLamp ? g.touchLamp() : g.pickup())); break; // the lamp panel's Kindle button
+      case 'lamp': this.do(() => (g.lampInteract ? g.lampInteract(false, g.player.x, g.player.y) : g.pickup())); break; // the lamp panel's buttons: never the things at your feet
       case 'inv': this.showInventory('use'); break;
       case 'throw': this.showInventory('throw'); break;
       case 'zap': this.showInventory('zap'); break;

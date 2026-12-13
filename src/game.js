@@ -668,7 +668,7 @@ export class Game {
       light: L.light,
       lit, dial: L.dial, notice: L.notice, noticeBase: L.noticeBase, noticeCap: L.noticeCap, lantern: L.lantern, unseenWithin: L.unseenWithin,
       stone: !!L.stone, // carrying the Dawnstone on the road home (src/dawnroad.js)
-      noticeLens: L.noticeLens, noticeAdj: sum('notice'), // worn 'notice' (a verdant lens), and what it did to the lit range
+      noticeLens: L.noticeLens, noticeAdj: sum('notice'), noticeBrew: B?.notice || 0, // worn 'notice' (a verdant lens) and a glowworm brew's, and what they did to the lit range
       flashOil: sum('flashOil'), flashCooldown: sum('flashCooldown'), lanceRange: sum('lanceRange'), lanceTurns: sum('lanceTurns'),
       // the variety sweep, item 5 (src/charms.js): the new lenses' fields
       flashRadius: sum('flashRadius'), flashDaze: sum('flashDaze'), lanceOil: sum('lanceOil'), lanceMark: sum('lanceMark'),

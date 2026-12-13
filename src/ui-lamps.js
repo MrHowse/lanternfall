@@ -79,7 +79,7 @@ export function lampsHtml(g) {
   } else if (s.depth === 0) {
     if (besideTile(lv, p.x, p.y, T.LAMP) && n) {
       lines.push('<b>A lamp post.</b> The line runs from here to every lamp you have lit below.');
-      button = '<button data-lact="pickup" title="Ride the lamp line (g)">Ride the line</button><span><kbd>g</kbd></span>';
+      button = '<button data-lact="lamp" title="Ride the lamp line (g)">Ride the line</button><span><kbd>g</kbd></span>';
     }
   } else {
     const l = lv.lamp;
@@ -89,7 +89,7 @@ export function lampsHtml(g) {
       lines.push('<b>A burning city lamp: a refuge.</b> The lamp line will not carry the stone, but no hollow will step into this ring. Rest here (<kbd>r</kbd>) while they wait at its edge.');
     } else if (near && l.lit) {
       lines.push(`<b>A burning city lamp.</b> Hold its post for ${RIDE_TURNS} turns and it carries you home to Emberwell, free. Not with anything hunting you.`);
-      button = '<button data-lact="pickup" title="Ride the line home (g)">Ride home</button><span><kbd>g</kbd></span>';
+      button = '<button data-lact="lamp" title="Ride the line home (g)">Ride home</button><span><kbd>g</kbd></span>';
     } else if (near) {
       lines.push(l.paid ? '<b>A dead city lamp, full of your oil.</b> It only wants your flame.' : `<b>A dead city lamp.</b> ${LAMP_OIL} oil or a flask, then your lantern's flame: brighter is quicker, shuttered holds. The work is loud.`);
       button = `<button data-lact="lamp" title="Kindle the lamp (g)">${l.paid ? 'Coax it' : 'Kindle it'}</button><span><kbd>g</kbd></span>`;

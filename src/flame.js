@@ -34,6 +34,8 @@ export const HEIR_SLOTS = ['weapon', 'armour', 'ring1', 'ring2', 'charm'];
 
 const first = (name) => String(name || 'Someone').split(' ')[0];
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+// An heirloom as an item of this run: a charm's rest (a turn of the old run) stays behind.
+const heirItem = (item) => { const { ready, waiting, ...rest } = structuredClone(item); return rest; };
 
 export const flameMethods = {
   // Called by newRun once the run state exists. opts.chronicle: the Chronicle (or
@@ -81,6 +83,7 @@ export const flameMethods = {
     const item = structuredClone(best);
     delete item.id; delete item.x; delete item.y; delete item.seen; delete item.heirOf; // the label names only the item; heirOf names the new owner
     delete item.cursed; delete item.veiled; // the handing down breaks a curse (src/curses.js)
+    delete item.ready; delete item.waiting; // a charm's rest is a turn of this run, not the next (src/charms.js)
     item.ench = Math.max(-1, (item.ench || 0) - 1);
     item.heir = (item.heir || 0) + 1;
     item.qty = 1;
@@ -186,7 +189,7 @@ export const flameMethods = {
       this.fx.push({ t: 'gutter', x: g.x, y: g.y, act: 'oil' });
       this.chronEvent({ t: 'gutter', id: g.id, act: 'oil', oil: gain });
     } else if (opt.id === 'heir') {
-      const it = this.makeItem(d.heirloom.item.type, { ...structuredClone(d.heirloom.item), x: p.x, y: p.y });
+      const it = this.makeItem(d.heirloom.item.type, { ...heirItem(d.heirloom.item), x: p.x, y: p.y });
       if (this.addToInventory(it)) this.msg(`You take ${who}'s ${d.heirloom.label}. It still remembers the shape of their hand.`, 'loot');
       else { this.s.items.push(it); this.msg(`You lift ${who}'s ${d.heirloom.label}, but your pack is full. You set it down beside the lantern.`, 'warn'); }
       this.fx.push({ t: 'gutter', x: g.x, y: g.y, act: 'heir' });
@@ -297,7 +300,7 @@ export const flameMethods = {
     if (!m?.grudge) return;
     const s = this.s, gr = m.grudge;
     const drop = (type, extra = {}) => { if (this.reg.item[type]) s.items.push(this.makeItem(type, { x: m.x, y: m.y, ...extra })); };
-    if (gr.heirloom?.item) drop(gr.heirloom.item.type, structuredClone(gr.heirloom.item));
+    if (gr.heirloom?.item) drop(gr.heirloom.item.type, heirItem(gr.heirloom.item));
     drop('oil');
     this.msg(`${gr.name}'s lantern clatters to the floor, still lit. The flame is back in the line.`, 'story');
     this.fx.push({ t: 'gutter', x: m.x, y: m.y, act: 'avenged' });

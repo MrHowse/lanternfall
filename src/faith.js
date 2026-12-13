@@ -260,7 +260,7 @@ export const faithMethods = {
   // levelStart, first arrival: 1-2 wayside candles in wall niches, on the
   // candles' own seed stream (never this.rng), so the level is unchanged.
   placeVotives() {
-    const s = this.s, lv = this.level, p = this.player;
+    const s = this.s, lv = this.level;
     if (!lv || !s.depth || lv.faithPlaced) return;
     lv.faithPlaced = true;
     if (this.noChapel || s.depth < VOTIVE.depth[0] || s.depth > VOTIVE.depth[1]) return;
@@ -275,9 +275,9 @@ export const faithMethods = {
       if (open.length !== 1) continue;
       const fx = x + open[0][0], fy = y + open[0][1];
       if (inSpecial(lv, fx, fy) || (lv.landmark && x >= lv.landmark.x - 2 && y >= lv.landmark.y - 2 && x <= lv.landmark.x + (lv.landmark.w || 1) + 1 && y <= lv.landmark.y + (lv.landmark.h || 1) + 1)) continue;
+      // Fixed points only, never where you stand: a fall must not move the candles.
       if (lv.start && cheb(x, y, lv.start.x, lv.start.y) < VOTIVE.fromStairs) continue;
       if (lv.stairs && cheb(x, y, lv.stairs.x, lv.stairs.y) < VOTIVE.fromStairs) continue;
-      if (p && cheb(x, y, p.x, p.y) < 2) continue;
       if (umbral.some(([ux, uy]) => cheb(ux, uy, x, y) < VOTIVE.fromUmbral)) continue;
       cands.push([x, y]);
     }

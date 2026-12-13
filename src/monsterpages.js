@@ -22,8 +22,9 @@ const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Mat
 export function addPages(into, from) {
   if (!from || typeof from !== 'object' || Array.isArray(from)) return into;
   for (const [kind, p] of Object.entries(from)) {
-    if (!p || typeof p !== 'object' || Array.isArray(p)) continue;
-    const o = (into[kind] ||= emptyPage());
+    // A '__proto__' key (JSON.parse makes it an own key) would write onto Object.prototype.
+    if (!p || typeof p !== 'object' || Array.isArray(p) || kind === '__proto__') continue;
+    const o = Object.hasOwn(into, kind) ? into[kind] : (into[kind] = emptyPage());
     for (const k of PAGE_KEYS) o[k] = count(o[k]) + count(p[k]);
     if (typeof p.how === 'string' && p.how) o.how = p.how;
   }

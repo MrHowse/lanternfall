@@ -32,7 +32,7 @@
 // The bot never trades: it declines a parley, treats the people as walls, and
 // never bumps one twice (tools/sim.mjs).
 import { REMNANT, REMNANT_PEOPLES, REMNANT_TEXT, TALLOW_BOMB } from './data/remnants.js';
-import { WARDEN_ADAPT, DEFAULT_ADAPT, WARDEN_MEMORY_MAX } from './data/warden-memory.js';
+import { WARDEN_ADAPT, DEFAULT_ADAPT } from './data/warden-memory.js';
 import { T, TILE, transparent } from './tiles.js';
 import { computeFov } from './fov.js';
 import { idx, inside, inSpecial, distanceMap } from './mapgen.js';
@@ -490,8 +490,8 @@ export const remnantsMethods = {
       case 'devotion':
         return this.addDevotion(o.n || 1, REMNANT_TEXT.tithe) > 0;
       case 'warden': {
-        const hp = Math.round(this.wardenHpFor ? this.ask('wardenHp', this.wardenHpFor(), this.lampsLit?.() ?? 0) : 0);
-        const mem = s.walk ? [] : (s.chron?.wardenMemory || []).slice(-WARDEN_MEMORY_MAX);
+        const hp = this.wardenHpTonight ? this.wardenHpTonight() : 0;
+        const mem = this.wardenMemoryNow ? this.wardenMemoryNow() : [];
         const who = mem.map((id) => {
           const a = WARDEN_ADAPT[id];
           if (a) return a.who;
