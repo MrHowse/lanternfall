@@ -442,6 +442,9 @@ there too, marked as not tunable from the sim. A few go through a filter
 instead: `wanderEvery`, `oilBurnMult`, and the Warden's health,
 `wardenBaseHp`, `wardenPerLamp` and `wardenMinHp` (the balance lever in
 `roadmap.md`). `--compare` says whether a change in win rate is more than chance.
+With `--json` the per-seed lines (`--seed`) and `--trace` go to stderr, so the
+saved file stays JSON. An unknown `--calling`, `--ancestry` or `--bot-lens` id
+stops the sim (exit 2) with the known ids, instead of quietly playing the default.
 
 A run counts as a win, a death, stuck or an error. A step where nothing
 happened (a level-up waiting in the middle of a step) no longer ends a run
@@ -487,7 +490,8 @@ blast. It never rings the Drowned Belfry, uses the well bucket, jumps at Saint
 Ivo's Steps or shoves barrels, and it never leaves a lamp it is kindling for a
 landmark. Without the flag the bot ignores landmarks, as before. A big gap between the two is a tuning signal: humans use them.
 
-`--swim`: the bot swims a canal whenever that is the shorter way. The default
+`--swim`: the bot swims a canal whenever that is the shorter way (fewer steps),
+in its own search and in the engine's explore and travel alike. The default
 bot keeps out of the water while it carries a spare oil flask (a canal step is
 a double step, the lantern is shuttered in the water and each canal step may
 cost a flask from the pack), and swims only when there is no dry way on. The A/B line says what that

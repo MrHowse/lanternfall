@@ -68,6 +68,25 @@ test('the census only counts: the same seeds play the same with it', () => {
   }
 });
 
+test('gen counts what the levelStart hooks put on the floor: Bellwater caches, Rootward hollows (bot-2)', () => {
+  const r2 = makeRegistry(); // its own hooks, wrapped to see which items they place
+  const placed = new Set();
+  r2.hooks.levelStart = r2.hooks.levelStart.map((fn) => function (g, ...a) {
+    const before = new Set(g.s.items.map((it) => it.id));
+    const r = fn(g, ...a);
+    for (const it of g.s.items) if (!before.has(it.id)) placed.add(it.id);
+    return r;
+  });
+  let hooked = 0;
+  for (const seed of ['cg-0', 'cg-1', 'cg-2']) {
+    const g = new Game(r2), c = attachCensus(g);
+    g.newRun(seed, 'wanderer');
+    const ids = new Set();
+    for (const d of [6, 7, 8, 13, 14]) { placed.clear(); g.enterLevel(d); for (const it of g.s.items) ids.add(it.id); hooked += placed.size; }
+    assert.equal(Object.values(c.gen).reduce((x, y) => x + y, 0), ids.size, `${seed}: every item on the floor of a level entered is in gen`);
+  }
+  assert.ok(hooked > 0, `the hooks placed items on these seeds (${hooked})`);
+});
 test('it counts what is worn and used, a curse put on, and the turns it holds', () => {
   const g = new Game(reg);
   const c = attachCensus(g);

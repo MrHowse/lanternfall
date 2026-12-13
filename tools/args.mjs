@@ -1,11 +1,11 @@
-// Shared command-line reading for the tools (sim.mjs, balance-guard.mjs).
+// Shared command-line reading for the tools (sim.mjs, balance-guard.mjs, bench.mjs).
 //
 // The flags that take a value. A bare number right after one of these is that
 // flag's value; a bare number anywhere else is the run count. (A number after a
 // flag that takes no value, such as `--no-bench 20`, is still the run count.)
 export const VALUE_FLAGS = new Set([
   '--jobs', '--seed-prefix', '--seed', '--tune', '--bench-turns', '--calling', '--ancestry',
-  '--campaign', '--campaigns', '--chronicle', '--max-turns', '--slice',
+  '--campaign', '--campaigns', '--chronicle', '--max-turns', '--slice', '--depths', '--seeds',
 ]);
 
 // The run count in an argument list, or `def` when there is none.

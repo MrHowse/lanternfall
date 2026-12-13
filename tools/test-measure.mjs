@@ -201,6 +201,36 @@ test('a run count after a flag that takes no value is still the run count', () =
   assert.equal(runCountArg(['--jobs', '4', '200', '--campaign', '3'], 100), 200);
   assert.equal(runCountArg(['--bench-turns', '300', '--seed-prefix', '7'], 1000), 1000);
   assert.equal(runCountArg([], 100), 100);
+  // bench.mjs reads its turns the same way (bot-6): --depths and --seeds take a value.
+  assert.equal(runCountArg(['--depths', '13', '--json'], 2000), 2000, '--depths 13 is a depth');
+  assert.equal(runCountArg(['--seeds', '2', '--json'], 2000), 2000, '--seeds 2 is a seed count');
+  assert.equal(runCountArg(['--depths', '2', '--seeds', '1', '--json', '30'], 2000), 30, 'a count after --json');
+});
+test('bench.mjs: a turn count after a flag that takes no value is the turn count (bot-6)', () => {
+  const rows = JSON.parse(execFileSync(process.execPath, [new URL('./bench.mjs', import.meta.url).pathname, '--depths', '1', '--seeds', '1', '--json', '12'], { encoding: 'utf8' }));
+  assert.deepEqual(rows.map((r) => [r.depth, r.turns]), [[1, 12]]);
+});
+const SIM = new URL('./sim.mjs', import.meta.url).pathname;
+test('sim: stdout stays JSON with --trace under --jobs and with --seed under --json (bot-4)', () => {
+  // A --jobs child's trace lines went to the stdout the parent parses: 'job 1 failed'.
+  const traced = execFileSync(process.execPath, [SIM, '2', '--jobs', '2', '--trace', '--max-turns', '300'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  assert.match(traced, /^Runs: 2 /m);
+  // --seed prints its one-line verdict; with --json it must not land in the JSON.
+  const json = JSON.parse(execFileSync(process.execPath, [SIM, '--seed', 'bp-3', '--json', '--max-turns', '60'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
+  assert.deepEqual(json.runs.map((r) => r.seed), ['bp-3']);
+  // Without --json the trace and the verdict still go to stdout.
+  const plain = execFileSync(process.execPath, [SIM, '--seed', 'bp-3', '--trace', '--max-turns', '300'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  assert.match(plain, /^bp-3: /m);
+  assert.match(plain, /^\[t\d+ d\d+ /m);
+});
+test('sim: an unknown calling, ancestry or lens id stops the sim instead of playing the default (bot-5)', () => {
+  const run = (...a) => { try { execFileSync(process.execPath, [SIM, '1', '--max-turns', '20', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); return { code: 0, err: '' }; } catch (e) { return { code: e.status, err: e.stderr }; } };
+  for (const [a, re] of [[['--calling', 'Wickwright'], /no calling 'Wickwright' \(known: all, wanderer/], [['--calling', 'votary,wickwrite'], /no calling 'wickwrite'/], [['--ancestry', 'elf'], /no ancestry 'elf' \(known: random, /], [['--bot-lens', 'lens_fishey'], /no lens 'lens_fishey' \(known: .*lens_fisheye/]]) {
+    const r = run(...a);
+    assert.equal(r.code, 2, a.join(' '));
+    assert.match(r.err, re);
+  }
+  assert.equal(run('--calling', 'votary,wickwright', '--ancestry', 'random', '--bot-lens', 'lens_fisheye').code, 0, 'known ids play');
 });
 test('campaign windows pool every campaign by night', () => {
   const rs = [];
@@ -330,6 +360,38 @@ test('--swim: the default bot keeps dry with spare flasks; the --swim bot treats
   const path = toWater(swim);
   assert.ok(path && path.length, 'its search reaches the water');
   assert.equal(h.level.tiles[idx(h.level, ...path[path.length - 1])], T.CANAL);
+});
+test('--swim: the engine\'s own paths (explore, travel, pathTo) take the shorter wet way too (bot-1)', () => {
+  // src/waterways.js pathToDryFirst keeps every engine search dry on a canal
+  // level while a dry way exists; the --swim bot's game must get past it.
+  const reg = makeRegistry(true);
+  const g = canalLevel(reg);
+  g.s.monsters = [];
+  new Bot(g, {});
+  assert.equal(Object.hasOwn(g, 'pathTo'), false, 'the default bot leaves pathTo alone');
+  const h = canalLevel(reg);
+  h.s.monsters = [];
+  const swim = new Bot(h, { swim: true });
+  swim.step();
+  const lv = h.level, wet = (path) => path.some(([x, y]) => h.inCanal(x, y));
+  let shorterWet = 0, taken = 0;
+  for (let i = 0; i < lv.tiles.length; i += 7) {
+    if (lv.tiles[i] !== T.FLOOR) continue;
+    const goal = (x, y) => x === i % lv.w && y === ((i / lv.w) | 0);
+    h.avoidWater = true; const dry = h.pathTo(goal); h.avoidWater = false;
+    const eng = h.pathTo(goal), own = swim.bfs(goal, false);
+    if (!dry || !eng || !own) continue;
+    if (own.length < dry.length && wet(own)) { shorterWet++; if (wet(eng) && eng.length === own.length) taken++; }
+    else assert.equal(eng.length, Math.min(dry.length, own.length), 'never longer than the dry way');
+    // The default bot's game is untouched: with avoidWater off it still keeps dry (the player's rule).
+    const pd = g.pathTo(goal);
+    if (pd) { g.avoidWater = true; const gd = g.pathTo(goal); g.avoidWater = false; if (gd) assert.equal(pd.length, gd.length); }
+  }
+  assert.ok(shorterWet >= 10, `the fixture has shorter wet ways (${shorterWet})`);
+  assert.equal(taken, shorterWet, 'the swim bot\'s pathTo takes every one');
+  assert.ok(lv.canals, 'the level keeps its canals');
+  // exploreStep goes through the same pathTo.
+  assert.equal(h.pathTo.swimBot, true);
 });
 test('--swim: the sim plays the same seeds with both bots and prints the swim A/B line', () => {
   const out = execFileSync(process.execPath, [new URL('./sim.mjs', import.meta.url).pathname, '2', '--swim', '--max-turns', '300'], { encoding: 'utf8' });

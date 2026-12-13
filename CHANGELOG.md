@@ -162,6 +162,31 @@ What changed, newest first, written for players. Each entry ends with a short
 - **No brown square under monsters.** The ground cleared under a monster was the
   plain floor colour, not the district's, so in Bellwater and elsewhere every
   monster stood on a slightly different square.
+- **The test bot's `--swim` really swims.** Nothing changes in the game.
+  Auto-explore and travel keep to a dry way on a canal level whenever there is
+  one, and the `--swim` bot walked by them, so it kept dry almost exactly as
+  the default bot did and the A/B line mostly compared two bots that played the
+  same. The `--swim` bot now takes the shorter wet way in the engine's searches
+  too. On 200 runs `--calling all` it won 20 against the default bot's 21,
+  within chance (11 and 12 seeds won by only one side). *For modders:* the `Bot` constructor in `tools/sim.mjs` gives a `--swim`
+  game its own `pathTo`.
+- **The content census counts cache and hollow loot.** `--census` counted a new
+  level's floor before the level's start hooks ran, so Bellwater's island
+  caches, Rootward's sealed hollows and other loot placed by a hook were missing
+  from the generated counts unless the bot picked them up.
+- **The test bot reads a scroll of magic mapping once a level.** It read one in
+  Emberwell (every Archivist spent its kit scroll there) and again on a level it
+  had mapped before a trip home. It now reads one only on a level below that it
+  has not mapped yet. On 200 runs `--calling all` the Archivist won 3 of 22
+  against 0 before; the other callings won the same 18 of 178.
+- **Sim output stays readable.** `--trace` with `--jobs` no longer stops the sim
+  with "job failed", and `--seed x --json > a.json` gives a file `--compare` can
+  read: trace and per-seed lines go to stderr when the output is JSON.
+- **The sim stops on an unknown calling, ancestry or lens.** A misspelt
+  `--calling`, `--ancestry` or `--bot-lens` id was quietly swapped for the
+  default (or dropped from a list); the sim now names the known ids and exits.
+- **`bench.mjs --json 500` plays 500 turns.** A turn count after a flag that
+  takes no value was ignored; bench now reads it as the other tools do.
 
 ## Sound, sight and controls (December 2026)
 

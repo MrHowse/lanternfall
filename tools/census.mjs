@@ -71,7 +71,10 @@ export function attachCensus(g) {
   };
   const emit = g.emit;
   g.emit = function censusEmit(e, ...a) {
-    if (e === 'levelStart' && !a[0]?.revisit) { for (const it of g.s.items) genOne(it); }
+    // levelStart: count the floor before and after the hooks, which put more on
+    // it (Bellwater's island caches, Rootward's sealed hollows, landmark, vault
+    // and echo loot); genOne counts each item once (bot-2).
+    if (e === 'levelStart' && !a[0]?.revisit) { for (const it of g.s.items) genOne(it); const r = emit.call(this, e, ...a); for (const it of g.s.items) genOne(it); return r; }
     else if (e === 'pickup' && a[0]) { genOne(a[0]); if (!foundIds.has(a[0].id) && !a[0].fromYou) { foundIds.add(a[0].id); bump(c.found, a[0].type); } }
     else if (e === 'buy' && a[0]) bump(c.bought, a[0].type);
     else if (e === 'enterTown') {

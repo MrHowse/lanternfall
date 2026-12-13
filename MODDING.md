@@ -3315,7 +3315,10 @@ Auto-explore and travel take a dry way when there is one.
 Anything that would rather not swim can set `game.avoidWater = true`: the player
 then treats canals as walls unless already in the water (the sim bot does this
 while it carries spare oil; `node tools/sim.mjs --swim` plays the same seeds with a
-bot that never does, and prints the A/B line).
+bot that never does, and prints the A/B line). Auto-explore and travel keep dry
+whatever `avoidWater` says, so the `--swim` bot also gives its game a `pathTo`
+that hides `level.canals` from that rule for the length of a search (`Bot`
+constructor in `tools/sim.mjs`); the game itself is unchanged.
 
 ## City lamps and the lamp line
 

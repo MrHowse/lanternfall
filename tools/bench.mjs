@@ -23,10 +23,11 @@
 import { performance } from 'node:perf_hooks';
 import { Game } from '../src/game.js';
 import { makeRegistry, botBuild, Bot } from './sim.mjs';
+import { runCountArg } from './args.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
-const TURNS = Number(args.find((a, i) => /^\d+$/.test(a) && !/^--/.test(args[i - 1] || '')) || 2000);
+const TURNS = runCountArg(args, 2000); // the same rule as the other tools: `--json 500` is 500 turns (bot-6)
 const DEPTHS = String(opt('--depths', '3,8,13')).split(',').map(Number);
 const SEEDS = Number(opt('--seeds', 3));
 const JSON_OUT = args.includes('--json');

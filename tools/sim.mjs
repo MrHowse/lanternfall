@@ -257,12 +257,30 @@ export class Bot {
     this.g = game;
     this.verbose = !!opts.verbose;
     this.trace = !!opts.trace;
+    // logErr: trace lines go to stderr, so stdout stays JSON (--json, a --jobs child; bot-4).
+    this.logErr = !!opts.logErr;
     // strict: only use the engine's own pathing (exploreStep/travelStep/pathTo), as a player would.
     this.strict = !!opts.strict;
     // landmarks (--landmarks): use landmarks where it pays (see useLandmarks, landmarkFight).
     this.useLm = !!opts.landmarks;
     // swim (--swim): never keep out of the canals; the default bot keeps dry while it carries spare oil.
     this.swim = !!opts.swim;
+    // The engine's pathTo (exploreStep, travelStep and the bot's own pathTo calls)
+    // goes through src/waterways.js pathToDryFirst, which keeps to a dry way on a
+    // canal level whenever there is one, whatever avoidWater says. So the --swim
+    // bot gives its game a pathTo that hides the level's canals from that wrapper
+    // for the length of the search: canal tiles stay walkable (the walkable filter
+    // reads the tile, and this bot never sets avoidWater), and the search takes
+    // the shortest way, wet or dry. The game itself is unchanged (bot-1).
+    if (this.swim && !game.pathTo.swimBot) {
+      const dryFirst = game.pathTo;
+      game.pathTo = Object.assign(function pathToSwim(...args) {
+        const lv = this.level, canals = lv?.canals;
+        if (!canals || this.avoidWater) return dryFirst.apply(this, args);
+        lv.canals = undefined;
+        try { return dryFirst.apply(this, args); } finally { lv.canals = canals; }
+      }, { swimBot: true });
+    }
     // noFlash (--no-flash): never flash; the default bot flashes shy or shadow packs (flashPack).
     this.noFlash = !!opts.noFlash;
     // noLens (--no-lens): never buy a lens; the default bot buys and fits the verdant lens (trade).
@@ -285,7 +303,7 @@ export class Bot {
     this.notes = { trips: 0, recalls: 0, bought: 0, sold: 0, spent: 0, earned: 0, oilOut: 0, oilOutTurns: 0, mapsRead: 0, thrown: 0, quaffedUnknown: 0, readUnknown: 0, rests: 0, fled: 0, forcedExplore: 0, zapped: 0, banished: 0 };
     this.lastReason = '';
     this.chase = 0; this.calm = 0;
-    this.mapped = -1;
+    this.mapped = new Set(); // depths read a scroll of magic mapping on (housekeeping)
     // The chase map (playerMap) reads that flag: work it out again now, or a game
     // just loaded (made before its bot) keeps a map from before the flag, and the
     // first turn plays differently from the same game never saved (test-smoke,
@@ -293,7 +311,7 @@ export class Bot {
     if (!game.avoidUmbral) { game.avoidUmbral = true; if (game.level && game.player && game.playerDistances) game.playerMap = game.playerDistances(game.level, game.player.x, game.player.y, game.passable()); }
   }
 
-  log(...a) { if (this.trace) console.log(`[t${this.g.s.turn} d${this.g.s.depth} hp${this.g.player.hp}/${this.g.player.maxHp} oil${Math.round(this.g.player.oil)}]`, ...a); }
+  log(...a) { if (this.trace) (this.logErr ? console.error : console.log)(`[t${this.g.s.turn} d${this.g.s.depth} hp${this.g.player.hp}/${this.g.player.maxHp} oil${Math.round(this.g.player.oil)}]`, ...a); }
 
   inv(type) { return this.g.player.inv.find((it) => it.type === type); }
   knownInv(type) { const it = this.inv(type); return it && this.g.isKnown(it) ? it : null; }
@@ -1359,7 +1377,8 @@ export class Bot {
     if (rc && inv.some((it) => g.idef(it).kind === 'wand' && g.isKnown(it) && it.charges <= 1)) return g.useItem(rc.id);
     // Read mapping on arrival on a level.
     const map = this.knownInv('s_map');
-    if (map && this.mapped !== g.s.depth && g.s.depth < MAX_DEPTH) { this.mapped = g.s.depth; this.notes.mapsRead++; return g.useItem(map.id); }
+    // Once a depth (levels are kept, so a revisit is already mapped), never in Emberwell (bot-3).
+    if (map && g.s.depth > 0 && g.s.depth < MAX_DEPTH && !this.mapped.has(g.s.depth)) { this.mapped.add(g.s.depth); this.notes.mapsRead++; return g.useItem(map.id); }
     // Variety sweep item 6: the wary step shows the traps, the magpie the loot, once a level.
     for (const id of ['s_wary', 's_magpie']) {
       const it = this.knownInv(id);
@@ -2411,6 +2430,16 @@ if (isMain) {
   for (const t of tunes) { try { if (FILTER_TUNES[t.split('=')[0].trim()] || /^(item|freqKind)\./.test(t.trim())) later.push(t); else tuned.push(applyTune(t)); } catch (e) { console.error(e.message); process.exit(2); } }
   const reg = makeRegistry(!flag('--no-mods'));
   for (const t of later) tuned.push(applyTune(t, reg));
+  // An unknown calling, ancestry or lens id would quietly play the default
+  // (validateBuild falls back to the first; a list drops it; a lens with no
+  // price is never bought): name the known ids and stop, as a bad --tune does (bot-5).
+  {
+    const bad = [], cal = opt('--calling', null), anc = opt('--ancestry', null), lens = opt('--bot-lens', null);
+    if (cal != null && cal !== 'all') for (const id of cal.split(',').map((x) => x.trim()).filter(Boolean)) if (!reg.calling?.[id]) bad.push(`--calling: no calling '${id}' (known: all, ${reg.callings.map((d) => d.id).join(', ')})`);
+    if (anc != null && anc !== 'random' && !reg.ancestry?.[anc]) bad.push(`--ancestry: no ancestry '${anc}' (known: random, ${reg.ancestries.map((d) => d.id).join(', ')})`);
+    if (lens != null && reg.item[lens]?.kind !== 'lens') bad.push(`--bot-lens: no lens '${lens}' (known: ${Object.values(reg.item).filter((d) => d.kind === 'lens').map((d) => d.id).join(', ')})`);
+    if (bad.length) { for (const b of bad) console.error(b); process.exit(2); }
+  }
   if (tuned.length && !flag('--json') && !flag('--slice')) console.log('Tuned: ' + tuned.join('; '));
   // --- end w5-polish ---
   // --- r0-tools: one way to play a set of runs, in this process or in --jobs N children ---
@@ -2425,7 +2454,7 @@ if (isMain) {
     const o = (name, def) => { const i = list.indexOf(name); return i >= 0 ? list[i + 1] : def; };
     const f = (name) => list.includes(name);
     return {
-      verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
+      verbose: f('--verbose') && !slice, trace: f('--trace'), logErr: !!slice || f('--json'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
       dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), noSecrets: f('--no-secrets'), noRemnants: f('--no-remnants'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
     };
@@ -2436,7 +2465,7 @@ if (isMain) {
   const chronCache = {};
   const startChron = (name) => (name || campaign > 0 ? structuredClone(chronCache[name || 'empty'] ||= chronicleFor(name || 'empty', reg)) : undefined);
   function playUnit(u, ro) {
-    const say = (r) => { if (ro.verbose || exact) console.log(`${r.seed}: ${r.won ? 'WON' : r.stuck ? 'STUCK ' + r.stuck.kind : r.error ? 'ERROR ' + r.error.message : 'died to ' + r.deathBy} depth ${r.depth} L${r.level} turn ${r.turn}${r.oilOut ? ' (oil ran out)' : ''}`); };
+    const say = (r) => { if (ro.verbose || exact) (ro.logErr ? console.error : console.log)(`${r.seed}: ${r.won ? 'WON' : r.stuck ? 'STUCK ' + r.stuck.kind : r.error ? 'ERROR ' + r.error.message : 'died to ' + r.deathBy} depth ${r.depth} L${r.level} turn ${r.turn}${r.oilOut ? ' (oil ran out)' : ''}`); };
     if (!(campaign > 0)) { const r = playRun(reg, u, { ...ro, chronicle: startChron(ro.chronicle) }); say(r); return [r]; }
     let chron = startChron(ro.chronicle);
     const out = [];
@@ -2459,7 +2488,8 @@ if (isMain) {
       const ch = spawn(process.execPath, [process.argv[1], ...pass, '--slice', `${i}/${n}`], { stdio: ['ignore', 'pipe', 'inherit'] });
       let out = '';
       ch.stdout.on('data', (d) => { out += d; });
-      ch.on('close', (code) => { try { res(JSON.parse(out.slice(out.indexOf('[')))); } catch (e) { rej(new Error(`job ${i} failed (exit ${code})`)); } });
+      // The child's results are its last line (any trace or progress line goes to stderr; bot-4).
+      ch.on('close', (code) => { try { res(JSON.parse(out.trimEnd().split('\n').pop())); } catch (e) { rej(new Error(`job ${i} failed (exit ${code})`)); } });
     })));
     const all = parts.flat();
     for (const r of all) if (r.error) r.error = Object.assign(new Error(r.error.message), { stack: r.error.stack });

@@ -167,6 +167,26 @@ test('housekeeping keeps the launcher and what it shoots, drops other ammunition
   }
 });
 
+test('a known scroll of magic mapping is read once on each level, never in Emberwell (bot-3)', () => {
+  const g = new Game(reg).newRun('map-once', 'archivist');
+  const map = () => g.player.inv.find((it) => it.type === 's_map');
+  map().qty = 4;
+  assert.ok(g.isKnown(map()), 'the Archivist knows its scroll');
+  const bot = new Bot(g);
+  const at = (depth) => {
+    if (g.s.depth !== depth) g.enterLevel(depth, { arrive: 'recall' });
+    g.s.monsters = g.s.monsters.filter(() => depth === 0); // nothing to fight
+    for (let i = 0; i < 4; i++) bot.housekeeping();
+    return [map()?.qty || 0, bot.notes.mapsRead];
+  };
+  assert.deepEqual(at(0), [4, 0], 'not in Emberwell, where it shows nothing');
+  assert.deepEqual(at(2), [3, 1], 'read on a new level');
+  assert.deepEqual(at(3), [2, 2], 'and on the next');
+  assert.deepEqual(at(0), [2, 2], 'not on the trip home');
+  assert.deepEqual(at(3), [2, 2], 'nor back on a level it has mapped (levels are kept)');
+  assert.deepEqual(at(4), [1, 3], 'a new level again');
+});
+
 test('an untried launcher is tried in Emberwell (Ama can lift a curse there), not below without a scroll of absolution', () => {
   const g = arena('try-bow', 4, 'sellsword');
   const sword = g.equipped('weapon');
