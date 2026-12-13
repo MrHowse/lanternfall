@@ -123,7 +123,7 @@ export function installSavesUi(UI) {
     }
     if (this.r) this.r.zoom = this.meta.zoom || 26;
     this.applyMotion?.(); this.applyFontSize?.();
-    if (typeof document !== 'undefined') { this.soundLabel?.(); this.clearPanels(); }
+    if (typeof document !== 'undefined') { this.soundLabel?.(); this.relabelKeys?.(); this.clearPanels(); }
   };
   // Empty the header, log and side panel, which showed the descent just dropped.
   P.clearPanels = function () {

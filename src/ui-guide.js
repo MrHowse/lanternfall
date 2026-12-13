@@ -235,8 +235,8 @@ export function installGuideUi(UI) {
   // Start a guided descent from anywhere (the What's new card calls this): back to the
   // title screen, then New descent with the guide switched on.
   P.startGuided = function () {
-    this.wantGuide = true;
     if (!$('t-new')) this.showTitle();
+    this.wantGuide = true; // after showTitle, which clears it
     $('t-new')?.click();
   };
   // The recommended first character, if it is there to be had.

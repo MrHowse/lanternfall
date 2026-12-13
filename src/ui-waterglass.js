@@ -41,7 +41,12 @@ export function installWaterglassUi(UI) {
       label.textContent = 'Held up (swimming)';
       label.parentElement?.setAttribute('title', 'You cannot open the shutter in the water.');
       label.dataset.swim = '1';
-    } else if (label?.dataset.swim) { delete label.dataset.swim; label.parentElement?.removeAttribute('title'); }
+    } else if (label?.dataset.swim) {
+      // The HUD tips (src/ui-tips.js) may have moved the title into data-tip and aria-description.
+      delete label.dataset.swim;
+      const b = label.parentElement;
+      if (b) { b.removeAttribute('title'); delete b.dataset.tip; b.removeAttribute('aria-description'); }
+    }
     return out;
   };
   if (typeof document !== 'undefined') {

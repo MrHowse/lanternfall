@@ -21,6 +21,10 @@ import { advanceChronicle, emptyChronicle, readChronicleText } from '../src/chro
 import { readExport } from '../src/transfer.js';
 import { readFileSync } from 'node:fs';
 import * as LAMP from '../src/data/lamps.js';
+import { UI, KEYMAP } from '../src/ui.js';
+import { cardPassKey } from '../src/ui-districts.js';
+import { installWaterglassUi } from '../src/ui-waterglass.js';
+import { bindKey } from '../src/keys.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -861,6 +865,218 @@ test('long-2: a Chronicle with a "__proto__" monster page cannot write onto ever
   assert.ok(x.ok !== false);
   assert.equal(({}).seen, undefined);
   assert.equal(Object.prototype.hasOwnProperty.call(Object.prototype, 'seen'), false);
+});
+
+// ---------- UI batch ----------
+
+// Just enough of a page for UI code to run in Node: every id is an element that
+// remembers its listeners, attributes and classes.
+function fakeEl() {
+  const attrs = new Map(), cls = new Set();
+  return {
+    listeners: {}, dataset: {}, style: { setProperty() {} }, hidden: false, innerHTML: '', textContent: '', parentElement: null,
+    addEventListener(t, f) { this.listeners[t] = f; }, removeEventListener() {},
+    setAttribute: (k, v) => attrs.set(k, String(v)), getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+    removeAttribute: (k) => attrs.delete(k), hasAttribute: (k) => attrs.has(k),
+    classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c), toggle: (c, on = !cls.has(c)) => (on ? cls.add(c) : cls.delete(c), on) },
+    appendChild() {}, querySelector: () => null, querySelectorAll: () => [], focus() {}, contains: () => false,
+  };
+}
+function withPage(fn, extra = {}) {
+  const was = { document: globalThis.document, add: globalThis.addEventListener, ro: globalThis.ResizeObserver };
+  const els = new Map();
+  globalThis.document = {
+    getElementById: (id) => { if (!els.has(id)) els.set(id, fakeEl()); return els.get(id); },
+    querySelector: () => null, querySelectorAll: () => [], activeElement: null, addEventListener() {},
+    createElement: () => fakeEl(), head: { appendChild() {} }, ...extra,
+  };
+  globalThis.addEventListener = () => {};
+  globalThis.ResizeObserver = class { observe() {} };
+  try { return fn(els); } finally { globalThis.document = was.document; globalThis.addEventListener = was.add; globalThis.ResizeObserver = was.ro; }
+}
+// A UI with no page behind it, whose timers wait in a queue the test runs by hand.
+function bareUi(g) {
+  const ui = Object.create(UI.prototype);
+  ui.reg = reg; ui.game = g; ui.meta = { sound: true, zoom: 26 };
+  ui.r = { setGame() {}, reduced: false }; ui.after = () => {}; ui.banner = () => {};
+  return ui;
+}
+function withTimers(fn) {
+  const was = { set: globalThis.setTimeout, clear: globalThis.clearTimeout };
+  const q = new Map(); let n = 0;
+  globalThis.setTimeout = (f) => { q.set(++n, f); return n; };
+  globalThis.clearTimeout = (id) => q.delete(id);
+  const runAll = (times) => { for (let k = 0; k < times; k++) { const due = [...q]; q.clear(); for (const [, f] of due) f(); } };
+  try { return fn(runAll); } finally { globalThis.setTimeout = was.set; globalThis.clearTimeout = was.clear; }
+}
+
+test('ui-1: a new automatic action ends the one running; one step loop at a time', () => {
+  const g = newGame('ui1'), ui = bareUi(g), calls = [];
+  let ended = 0;
+  withTimers((runAll) => {
+    ui.runAuto(() => { calls.push('travel'); return null; }, 'Travelling', () => ended++);
+    runAll(2);
+    ui.runAuto(() => { calls.push('chase'); return null; }, null);
+    assert.equal(ended, 1, 'the old action ended (its onEnd ran)');
+    calls.length = 0;
+    runAll(4);
+    assert.deepEqual(calls, ['chase', 'chase', 'chase', 'chase'], 'only the new loop steps');
+    // A new game stops a loop running on the old one.
+    ui.setGame(newGame('ui1b'));
+    assert.equal(ui.auto, null);
+    calls.length = 0; runAll(3);
+    assert.deepEqual(calls, []);
+  });
+});
+
+test('ui-1: Help, Menu and the side panel\'s rows stop an automatic action before they act', () => {
+  withPage((els) => {
+    const g = newGame('ui1c'), ui = bareUi(g), did = [];
+    ui.showHelp = () => did.push(['help', !!ui.auto]);
+    ui.showTitle = () => did.push(['title', !!ui.auto]);
+    ui.showInventory = () => did.push(['inv', !!ui.auto]);
+    ui.clickMonster = () => did.push(['mon', !!ui.auto]);
+    ui.showCharacter = () => did.push(['char', !!ui.auto]);
+    ui.bind();
+    const target = (sel) => ({ closest: (q) => (q.split(',').map((x) => x.trim()).includes(sel) ? { dataset: { item: '1', mon: '1' } } : null) });
+    const acts = [() => els.get('b-help').onclick(), () => els.get('b-menu').onclick(),
+      () => els.get('side').listeners.click({ target: target('[data-item]') }),
+      () => els.get('side').listeners.click({ target: target('[data-mon]') }),
+      () => els.get('side').listeners.click({ target: target('#v-attrs') })];
+    withTimers(() => {
+      for (const act of acts) { ui.runAuto(() => null, 'Exploring'); act(); }
+    });
+    assert.deepEqual(did, [['help', false], ['title', false], ['inv', false], ['mon', false], ['char', false]]);
+  });
+});
+
+test('ui-2: with no live game, a click outside a title sheet shows the title, not an empty page', () => {
+  withPage((els) => {
+    const ui = bareUi(null), did = [];
+    ui.closeModal = () => did.push('close'); ui.showTitle = () => did.push('title');
+    ui.bind();
+    const click = () => els.get('modal').listeners.click({ target: { id: 'modal' } });
+    ui.modalClosable = true;
+    click();
+    ui.game = quiet(() => newGame('ui2')); ui.game.s.over = true;
+    click();
+    ui.game.s.over = false;
+    click();
+    ui.modalClosable = false;
+    click();
+    assert.deepEqual(did, ['title', 'title', 'close']);
+  });
+});
+
+test('ui-3: the What\'s new card\'s guided descent is guided for a returning player', () => {
+  withPage((els) => {
+    const ui = bareUi(null);
+    ui.chronicle = () => ({ totals: { runs: 3 }, records: [] });
+    ui.guideOff = () => false;
+    let guided = null, drawn = false;
+    // The title screen as the guide's wrapper leaves it: wantGuide cleared, then New descent there.
+    ui.showTitle = function () { this.wantGuide = false; drawn = true; };
+    const get = document.getElementById;
+    globalThis.document.getElementById = (id) => (id === 't-new' ? (drawn ? { click: () => { guided = ui.guidedNext(); } } : null) : get(id));
+    ui.startGuided();
+    assert.equal(guided, true);
+  });
+});
+
+test('ui-4: on dry land the lantern button no longer says the shutter cannot open in the water', () => {
+  class F { renderSide() {} }
+  withPage((els) => {
+    installWaterglassUi(F);
+    const label = els.get('lantern-label') || document.getElementById('lantern-label'), btn = fakeEl();
+    label.parentElement = btn;
+    let wet = true;
+    const ui = Object.create(F.prototype);
+    ui.game = { player: { lantern: false }, s: { depth: 6 }, inCanal: () => wet };
+    ui.renderSide();
+    assert.match(btn.getAttribute('title'), /in the water/);
+    // The HUD tips move a title into data-tip and aria-description on hover (src/ui-tips.js).
+    btn.dataset.tip = btn.getAttribute('title'); btn.setAttribute('aria-description', btn.dataset.tip); btn.removeAttribute('title');
+    wet = false;
+    ui.renderSide();
+    assert.equal(btn.getAttribute('title'), null);
+    assert.equal(btn.dataset.tip, undefined);
+    assert.equal(btn.getAttribute('aria-description'), null);
+  });
+});
+
+test('ui-5: the arrival card lets through the keys that move or wait now, after key changes', () => {
+  const ui = Object.create(UI.prototype);
+  ui.meta = { keys: bindKey({}, 'd', 'dir:e', KEYMAP).ov };
+  assert.deepEqual(ui.dirs.d, [1, 0]);
+  assert.equal(ui.keymap.l, 'setdown');
+  const pass = (key, code = '') => cardPassKey({ key, code }, ui.keymap, ui.dirs);
+  assert.ok(pass('d'), 'd now moves right');
+  assert.ok(!pass('l'), 'l now sets the lantern down');
+  assert.ok(pass('ArrowRight') && pass('h') && pass('.') && pass('End', 'Numpad1'));
+  // With the default keys, the same keys pass as before (and Space, which waits).
+  const d = Object.create(UI.prototype); d.meta = {};
+  for (const key of ['h', 'j', 'k', 'l', 'y', 'u', 'b', 'n', '.', '5', 'D', 'ArrowUp', 'Home', 'PageDown', ' ']) assert.ok(cardPassKey({ key, code: '' }, d.keymap, d.dirs), key);
+  for (const key of ['i', 'q', 'Escape', 'Enter', 'H', '>', 'd', 'x']) assert.ok(!cardPassKey({ key, code: '' }, d.keymap, d.dirs), key);
+  assert.ok(!cardPassKey({ key: 'h', code: '', ctrlKey: true }, d.keymap, d.dirs));
+});
+
+test('ui-6: reloading from storage (Import, Undo import) relabels the action bar\'s keys', () => {
+  withPage(() => {
+    const ui = bareUi(null);
+    ui.sfx = null; ui.applyMotion = () => {}; ui.applyFontSize = () => {};
+    let relabelled = 0;
+    ui.relabelKeys = () => relabelled++;
+    ui.soundLabel = () => {}; ui.clearPanels = () => {};
+    ui.reloadFromStore();
+    assert.equal(relabelled, 1);
+  });
+});
+
+test('ui-7: the character sheet keeps an aim, as Help does', () => {
+  withPage(() => {
+    const g = newGame('ui7'), ui = bareUi(g);
+    let ended = 0;
+    ui.targeting = { kind: 'throw' }; ui.endTarget = () => { ended++; ui.targeting = null; };
+    ui.openModal = () => {};
+    ui.showCharacter();
+    assert.equal(ended, 0);
+    assert.equal(ui.targeting?.kind, 'throw');
+  });
+});
+
+test('ui-8: the pack sheet marks the relic\'s own row, not the row at its place in the pack', () => {
+  const g = newGame('ui8'), p = g.player;
+  const blade = g.makeItem('r_blade'), potion = g.makeItem('p_heal');
+  p.inv.push(blade, potion);
+  assert.ok(g.isRelic(blade));
+  // The rows as the sheet lists them: worn first, then by kind. A row's data-i is its place in that list.
+  const list = Object.create(UI.prototype).inUseFirst.call({ game: g }, p.inv.slice());
+  assert.notEqual(list.indexOf(blade), p.inv.indexOf(blade), 'the test needs the two orders to differ');
+  const html = (() => {
+    let out = '';
+    withPage(() => {
+      const ui = bareUi(g); ui.openModal = () => {}; ui.groupedRows = (l, row) => l.map(row).join('');
+      const sheet = document.getElementById('sheet');
+      Object.defineProperty(sheet, 'innerHTML', { set: (v) => { out = v; }, get: () => out });
+      ui.showInventory('use', blade.id);
+    });
+    return out;
+  })();
+  const rows = [...html.matchAll(/class="row([^"]*)" data-i="(\d+)" data-id="(\d+)"/g)].map((m) => {
+    const el = fakeEl(); el.dataset.i = m[2]; el.dataset.id = m[3]; if (m[1].includes('sel')) el.classList.add('sel'); return el;
+  });
+  assert.equal(rows.length, p.inv.length);
+  const h3 = fakeEl();
+  withPage(() => {
+    const ui = bareUi(g); ui.r.hover = null;
+    ui.markLegends();
+  }, {
+    querySelectorAll: (q) => (q === '#sheet .inv .row[data-i]' ? rows : []),
+    querySelector: (q) => (q === '#sheet .inv .row.sel' ? rows.find((r) => r.classList.contains('sel')) : q === '#sheet .inv .detail h3' ? h3 : null),
+  });
+  const marked = rows.filter((r) => r.classList.contains('relic')).map((r) => Number(r.dataset.id));
+  assert.deepEqual(marked, [blade.id]);
+  assert.ok(h3.classList.contains('relic'), 'the chosen relic\'s heading is marked');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

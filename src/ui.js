@@ -179,6 +179,7 @@ export class UI {
   }
 
   setGame(g) {
+    if (this.auto) this.stopAuto(false); // a loop on the old game must not outlive it
     this.game = g;
     this.r.setGame(g);
     this.r.target = null; this.r.hoverPath = null;
@@ -234,11 +235,13 @@ export class UI {
     map.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); this.zoomBy(e.deltaY < 0 ? 2 : -2); } }, { passive: false });
     new ResizeObserver(() => this.r.resize()).observe($('stage'));
     $('actions').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { this.sfx.ensure(); this.command(b.dataset.act); } });
-    $('b-help').onclick = () => this.showHelp();
-    $('b-menu').onclick = () => this.showTitle();
+    $('b-help').onclick = () => { this.stopAuto(); this.showHelp(); };
+    $('b-menu').onclick = () => { this.stopAuto(); this.showTitle(); };
     $('b-sound').onclick = () => this.toggleSound();
-    $('modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && this.modalClosable) this.closeModal(); });
+    // With no live game behind it, a sheet closed by a click outside would leave an empty page: show the title instead.
+    $('modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && this.modalClosable) { if (this.game && !this.game.s.over) this.closeModal(); else this.showTitle(); } });
     $('side').addEventListener('click', (e) => {
+      if (e.target.closest('[data-item], [data-mon], #v-attrs')) this.stopAuto();
       const b = e.target.closest('[data-item]');
       if (b) this.showInventory('use', Number(b.dataset.item));
       const m = e.target.closest('[data-mon]');
@@ -402,10 +405,11 @@ export class UI {
   // stop you exploring, and neither poison nor flames stop a rest.
   runAuto(step, label, onEnd, ignore = ['poison']) {
     const g = this.game;
-    this.auto = { label, onEnd };
+    if (this.auto) this.stopAuto(false); // one loop at a time
+    const me = this.auto = { label, onEnd };
     if (label) this.banner(`${label}... press any key to stop`);
     const tick = () => {
-      if (!this.auto) return;
+      if (this.auto !== me) return;
       g.interrupt = null;
       const r = step();
       this.after();
@@ -415,19 +419,20 @@ export class UI {
         this.stopAuto();
         return;
       }
-      this.auto.timer = setTimeout(tick, this.autoDelay ? this.autoDelay() : this.r.reduced ? 10 : 45); // pace: src/ui-pace.js
+      me.timer = setTimeout(tick, this.autoDelay ? this.autoDelay() : this.r.reduced ? 10 : 45); // pace: src/ui-pace.js
     };
     tick();
   }
 
-  stopAuto() {
+  // redraw = false: the caller draws next (a new loop, a new game), so nothing in after() starts one here.
+  stopAuto(redraw = true) {
     if (!this.auto) return;
     clearTimeout(this.auto.timer);
     const end = this.auto.onEnd;
     this.auto = null;
     if (end) end();
     this.banner(null);
-    this.after();
+    if (redraw) this.after();
   }
 
   banner(text) { const b = $('banner'); b.hidden = !text; if (text) b.textContent = text; }
@@ -1138,7 +1143,6 @@ export class UI {
   // The character sheet (c): who you are, what your attributes do, what you have learned.
   showCharacter() {
     const g = this.game; if (!g) return;
-    if (this.targeting) this.endTarget();
     const p = g.player, st = g.stats(), A = g.attrEffects(), at = p.attr || {};
     const anc = this.reg.ancestry[g.s.ancestry], cal = this.reg.calling[g.s.kit];
     const kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit });
@@ -1286,7 +1290,7 @@ export class UI {
       $('sheet').innerHTML = `
         <h2>${{ throw: 'Throw what?', zap: 'Zap which wand or staff?' }[mode] || 'Your pack'}</h2>
         <div class="inv">
-          <div class="list">${this.groupedRows(list, (x, i) => `<button class="row${i === sel ? ' sel' : ''}${g.isEquipped(x) ? ' eq' : ''}" data-i="${i}"${i === sel ? ' aria-current="true"' : ''}><span class="g" style="color:${g.itemColour(x)}">${esc(g.idef(x).glyph)}</span><span class="nm">${esc(g.itemName(x))}</span><span class="r">${g.isEquipped(x) ? `<span class="tag">${esc(this.slotWord(x))}</span>` : ''}${letter(x)}</span></button>`)}</div>
+          <div class="list">${this.groupedRows(list, (x, i) => `<button class="row${i === sel ? ' sel' : ''}${g.isEquipped(x) ? ' eq' : ''}" data-i="${i}" data-id="${x.id}"${i === sel ? ' aria-current="true"' : ''}><span class="g" style="color:${g.itemColour(x)}">${esc(g.idef(x).glyph)}</span><span class="nm">${esc(g.itemName(x))}</span><span class="r">${g.isEquipped(x) ? `<span class="tag">${esc(this.slotWord(x))}</span>` : ''}${letter(x)}</span></button>`)}</div>
           <div class="detail">${it ? `
             <h3><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span>${esc(g.itemName(it))}</h3>
             ${facts ? `<p class="k">${facts}</p>` : ''}
@@ -1696,9 +1700,11 @@ export class UI {
     const inv = g.player.inv;
     const relic = (it) => !!it && g.isRelic(it);
     for (const el of document.querySelectorAll('#side [data-item]')) el.classList.toggle('relic', relic(inv.find((it) => it.id === Number(el.dataset.item))));
-    for (const el of document.querySelectorAll('#sheet .inv .row[data-i]')) el.classList.toggle('relic', relic(inv[Number(el.dataset.i)]));
+    // A pack-sheet row's data-i is its place in the sorted list, not in player.inv: go by data-id.
+    const byId = (el) => inv.find((it) => it.id === Number(el.dataset.id));
+    for (const el of document.querySelectorAll('#sheet .inv .row[data-i]')) el.classList.toggle('relic', relic(byId(el)));
     const sel = document.querySelector('#sheet .inv .row.sel'), h3 = document.querySelector('#sheet .inv .detail h3');
-    if (h3) h3.classList.toggle('relic', !!sel && relic(inv[Number(sel.dataset.i)]));
+    if (h3) h3.classList.toggle('relic', !!sel && relic(byId(sel)));
     for (const el of document.querySelectorAll('#side [data-mon]')) {
       const m = g.s.monsters.find((x) => x.id === Number(el.dataset.mon));
       el.classList.toggle('unique', !!m && g.isUnique(m));

@@ -106,6 +106,29 @@ What changed, newest first, written for players. Each entry ends with a short
 - **A crafted Chronicle file cannot upset the page.** A monster page named
   `__proto__` in an imported Chronicle (even one you then cancelled) made hidden
   items, gutterlights and new brews count as already seen until you reloaded.
+- **A click stops exploring, resting and travel.** Clicking Help, Menu, the
+  attributes, a pack row or a monster in sight while you explored, rested or
+  walked to the stairs left the walk going under the sheet (even down the stairs
+  under the title screen), and a monster click ran two walks at once. Each now
+  stops what was running first, and so does starting a new descent.
+- **Clicking beside a title sheet goes back to the title.** With no descent
+  going, How to play, Mods, Sound and motion or Text and hints closed on a click
+  outside and left an empty page; it now shows the title again.
+- **"Show me (guided descent)" is guided.** From the What's new card it started
+  an ordinary descent, with no lamplighter and no objectives.
+- **The lantern button forgets the canal.** After a swim its tooltip (and
+  screen-reader description) still said the shutter could not open in the water.
+- **The arrival card follows your keys.** It let the default move keys through,
+  so a remapped move key was swallowed and a letter you had given to something
+  else (such as setting the lantern down) acted.
+- **Import updates the key letters.** After Import or Undo import brought in
+  other key changes, the action bar and tooltips showed the old keys until you
+  reloaded.
+- **The character sheet keeps your aim.** Opening it (c) while aiming a throw or
+  a wand cancelled the aim; it now keeps it, as Help does.
+- **The relic mark is on the relic's row.** In the pack sheet the star and gold
+  name landed on whatever row sat at the relic's place in the pack (a flask of
+  oil, say), and the relic's own heading was not marked.
 
 ## Sound, sight and controls (December 2026)
 

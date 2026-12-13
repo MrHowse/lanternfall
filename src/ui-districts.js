@@ -32,10 +32,15 @@ const ACCENT = {
 
 // Keys that dismiss the arrival card and still act: moving (and so attacking) and
 // waiting; and D, which describes the new place (group 11h, src/describe.js).
+// Given the UI's live tables (keymap and dirs, with the player's key changes), it
+// goes by what the key does now; PASS_KEYS are the default keys, for callers without them.
 const PASS_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'h', 'j', 'k', 'l', 'y', 'u', 'b', 'n', '.', '5', 'D']);
-export function cardPassKey(e) {
+export function cardPassKey(e, keymap, dirs) {
   if (e.ctrlKey || e.metaKey || e.altKey) return false;
-  return PASS_KEYS.has(e.key) || /^Numpad[1-9]$/.test(e.code || '');
+  if (/^Numpad[1-9]$/.test(e.code || '')) return true;
+  if (!keymap || !dirs) return PASS_KEYS.has(e.key);
+  const act = keymap[e.key];
+  return !!dirs[e.key] || act === 'wait' || act === 'describe';
 }
 
 export function installDistrictsUi(UI) {
@@ -78,7 +83,7 @@ export function installDistrictsUi(UI) {
     // there feels like lag.
     this.cardKey = (e) => {
       if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key) || this.modalKey) return;
-      const through = cardPassKey(e);
+      const through = cardPassKey(e, this.keymap, this.dirs);
       if (!through) { e.preventDefault(); e.stopImmediatePropagation(); }
       this.hideDistrictCard();
     };
