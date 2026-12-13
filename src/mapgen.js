@@ -416,10 +416,13 @@ export function generateTown(rng, shops = []) {
     const clash = y.plot != null && shops.some((s) => s !== y && !s.yields && s.plot === y.plot);
     if (clash || free.length > TOWN_PLOTS.length) free.splice(free.indexOf(y), 1);
   }
+  // A shop whose plot is already taken counts as plotless and takes the next free one.
+  const taken = new Set();
   TOWN_PLOTS.forEach((pl, i) => {
     for (let y = pl.y; y < pl.y + 6; y++) for (let x = pl.x; x < pl.x + 9; x++) set(lv, x, y, T.HOUSE);
-    const shop = free.find((s) => s.plot === i) || free.find((s) => s.plot == null);
+    const shop = free.find((s) => s.plot === i) || free.find((s) => s.plot == null || taken.has(s.plot));
     if (!shop) return;
+    taken.add(i);
     free.splice(free.indexOf(shop), 1);
     const door = { x: pl.x + 4, y: pl.top ? pl.y + 5 : pl.y };
     set(lv, door.x, door.y, T.SHOP);

@@ -108,10 +108,19 @@ export const townMethods = {
     if (!fresh) for (let i = stock.length - 1; i >= 0; i--) if (!standing.has(stock[i].type) && this.rng.chance(0.35)) stock.splice(i, 1);
     for (const a of always) {
       if (!this.reg.item[a.id]) continue;
-      const have = stock.find((it) => it.type === a.id);
-      if (have) have.qty = Math.max(have.qty, a.qty);
-      // (A stacking item's extras are only its count, which a.qty sets, so it rolls nothing.)
-      else stock.push(this.makeItem(a.id, { ...(this.reg.item[a.id].stack ? {} : this.shopExtras(this.reg.item[a.id])), qty: a.qty }));
+      const d = this.reg.item[a.id];
+      if (stacks(d)) {
+        // Only the shop's own stack is topped up, never one you sold it unidentified.
+        const have = stock.find((it) => it.type === a.id && !it.fromYou);
+        if (have) have.qty = Math.max(have.qty, a.qty);
+        // (A stacking item's extras are only its count, which a.qty sets, so it rolls nothing.)
+        else stock.push(this.makeItem(a.id, { ...(d.stack ? {} : this.shopExtras(d)), qty: a.qty }));
+      } else {
+        // Gear is shelved one piece at a time, each rolled fresh: topping up the
+        // first one found would copy a piece you sold (its plus and all).
+        let n = stock.reduce((k, it) => k + (it.type === a.id ? it.qty || 1 : 0), 0);
+        for (; n < a.qty; n++) stock.push(this.makeItem(a.id, this.shopExtras(d)));
+      }
     }
     const depth = this.stockDepth();
     const pool = this.reg.items.filter((d) => d.freq > 0 && !d.relic && d.kind !== 'gold' && d.kind !== 'quest' && shop.sells(d) && (!shop.pool || shop.pool(d)) && d.depth[0] <= depth);
@@ -146,6 +155,10 @@ export const townMethods = {
   fitShops(lv) {
     if (!lv || !lv.shops) return 0;
     let added = 0;
+    // A door whose shop is gone (a mod removed since) frees its plot: its doorway
+    // stays for a missing shop to take, or turns back into a house below.
+    const orphans = lv.shops.filter((sh) => !this.shopDef(sh.id));
+    if (orphans.length) lv.shops = lv.shops.filter((sh) => this.shopDef(sh.id));
     const used = (pl) => lv.shops.some((sh) => sh.rect && sh.rect.x === pl.x && sh.rect.y === pl.y);
     for (const shop of this.reg.shops || []) {
       if (lv.shops.some((sh) => sh.id === shop.id)) continue;
@@ -169,6 +182,7 @@ export const townMethods = {
         if (y) { y.id = shop.id; added++; }
       }
     }
+    for (const o of orphans) if (!lv.shops.some((sh) => sh.x === o.x && sh.y === o.y)) lv.tiles[o.y * lv.w + o.x] = T.HOUSE;
     return added;
   },
   shopStock(shopId) { return this.s.town?.stock?.[shopId] || []; },
@@ -221,12 +235,16 @@ export const townMethods = {
     const n = this.buyLot(it);
     const p = this.player, price = this.buyPrice(it, shopId) * n;
     if ((p.gold || 0) < price) { this.msg(`You can't afford that (${price} gold).`, 'warn'); return false; }
-    const one = it.qty > n ? this.makeItem(it.type, { qty: n, ench: it.ench, ...(it.charges != null ? { charges: it.charges } : {}) }) : it;
+    // Split the lot off as sell() does, so it keeps everything you paid for (an affix too).
+    const labelled = this.shelfKnown(it);
+    const one = it.qty > n ? { ...it, id: this.s.nextId++, qty: n } : it;
     if (!this.addToInventory(one)) { this.msg('Your pack is full.', 'warn'); if (one !== it) this.s.nextId--; return false; }
     if (one === it) stock.splice(stock.indexOf(it), 1); else it.qty -= n;
     p.gold -= price;
     delete one.fromYou;
-    this.identify(one.type);
+    // The shop's own goods are labelled; buying back something you sold it
+    // unidentified does not name it (shelfKnown).
+    if (labelled) this.identify(one.type);
     this.msg(`You buy ${this.aName({ ...one, qty: n })} for ${price} gold.`, 'loot');
     this.emit('buy', one, price, shopId);
     return true;
@@ -291,6 +309,12 @@ export const townMethods = {
   },
 
   // ---------- your stash at home ----------
+  // Is there room in the chest for `it`? A full chest still takes more of
+  // something that stacks onto what it holds.
+  stashFits(it) {
+    const st = this.stash();
+    return st.length < STASH_MAX || (stacks(this.idef(it)) && st.some((x) => x.type === it.type));
+  },
   stashPut(invId) {
     const home = (this.reg.shops || []).find((s) => s.stash);
     if (!home || !this.inShop(home.id)) return false;
@@ -298,7 +322,7 @@ export const townMethods = {
     if (!it) return false;
     if (this.isStuck?.(it)) return this.refuseStuck(it);
     const same = stacks(this.idef(it)) && st.find((x) => x.type === it.type);
-    if (!same && st.length >= STASH_MAX) { this.msg('Your chest is full.', 'warn'); return false; }
+    if (!this.stashFits(it)) { this.msg('Your chest is full.', 'warn'); return false; }
     for (const k of Object.keys(p.equip)) if (p.equip[k] === it.id) p.equip[k] = null;
     p.inv.splice(p.inv.indexOf(it), 1);
     if (same) same.qty += it.qty; else st.push(it);

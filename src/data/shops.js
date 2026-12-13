@@ -109,10 +109,11 @@ export const SHOPS = [
         apply(g) { const p = g.player; g.heal(p, p.maxHp); for (const k of ['poison', 'burning', 'confused', 'slow']) delete p.status[k]; return 'Warm hands, bitter tea, clean bandages. You feel whole again.'; },
       },
       {
+        // Only the minus you can see: untried gear hides its plus (and its curse).
         id: 'cleanse', name: 'Lift the tarnish',
         desc: 'Ama prays over every tarnished (minus) weapon and armour in your pack until it is plain again. 40 gold each.',
-        cost(g) { const n = g.player.inv.filter((it) => (it.ench || 0) < 0).length; return n ? 40 * n : null; },
-        apply(g) { const its = g.player.inv.filter((it) => (it.ench || 0) < 0); for (const it of its) it.ench = 0; return `The tarnish lifts from ${its.length === 1 ? 'it' : 'them'} like smoke.`; },
+        cost(g) { const n = g.player.inv.filter((it) => (it.ench || 0) < 0 && !it.veiled).length; return n ? 40 * n : null; },
+        apply(g) { const its = g.player.inv.filter((it) => (it.ench || 0) < 0 && !it.veiled); for (const it of its) it.ench = 0; return `The tarnish lifts from ${its.length === 1 ? 'it' : 'them'} like smoke.`; },
       },
       {
         // Light curses (src/curses.js): only the curses you know of (not on untried gear).

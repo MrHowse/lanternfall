@@ -396,6 +396,9 @@ export class Game {
     s.levels ||= {};
     const from = s.level ? s.depth : null;
     if (s.level && from !== depth) { this.emit('leaveLevel', from); this.keepLevel(); }
+    // A pending recall was read to take you home, or down: crossing between the
+    // town and the dark by any other way leaves it nothing to do.
+    if (s.recall && from != null && (from === 0) !== (depth === 0)) { s.recall = null; this.msg('The humming fades. The scroll has nothing left to do.', 'magic'); }
     s.depth = depth;
     if (depth > 0) s.stats.deepest = Math.max(s.stats.deepest, depth);
     if (s.pendingChoice?.kind !== 'dawnstone') s.pendingChoice = null; // never drop the stone's choice

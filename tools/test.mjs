@@ -1875,7 +1875,9 @@ test('mods: addShop and item `shop` stock a new shop in town; buy/sell/enterTown
   const g = new Game(r2).newRun('tinker');
   assert.ok(g.level.shops.some((s) => s.id === 'tinker'), 'the new shop gets a plot');
   const stock = g.shopStock('tinker');
-  assert.ok(stock.some((it) => it.type === 'lucky_pebble' && it.qty === 2) && stock.some((it) => it.type === 'oil'));
+  // Standing gear (shopQty 2) is shelved as two pieces, each rolled on its own.
+  const pebbles = stock.filter((it) => it.type === 'lucky_pebble');
+  assert.ok(pebbles.length === 2 && pebbles.every((it) => it.qty === 1) && stock.some((it) => it.type === 'oil'));
   assert.equal(stock.filter((it) => r2.item[it.type].kind === 'wand').length, 2);
   enterShop(g, 'tinker');
   g.player.gold = 500;

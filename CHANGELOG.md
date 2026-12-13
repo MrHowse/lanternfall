@@ -45,6 +45,31 @@ What changed, newest first, written for players. Each entry ends with a short
   still picks it up.
 - **Alchemist and Clarity say "wand".** Both name wands as well as potions and
   scrolls, since they always identified them.
+- **A dagger bought from a pair is the one you paid for.** Buying one of two
+  "biting daggers" gave a plain dagger at the biting price; it now keeps the
+  affix.
+- **Shops no longer copy what you sell them.** The general store's standing
+  daggers were topped up by raising the count of the first dagger on the shelf,
+  so a +4 dagger you sold came back as two. Standing gear is now shelved one
+  piece at a time, each freshly made. *For modders:* `always` and `shopQty` on
+  gear give that many separate pieces; stacking goods are still one stack.
+- **The Chapel only lifts tarnish you know of.** "Lift the tarnish" priced and
+  mended the hidden minus on untried gear, which told you which untried piece
+  was cursed. It now skips untried gear, as "Lift a curse" does.
+- **Buying back an unknown does not name it.** Selling an unidentified potion or
+  scroll and buying it back no longer identifies it for less than Pellam asks.
+- **A recall ends when you get there by other means.** A scroll of recall read
+  below, then the stairs taken home before it fired, dropped you back at your
+  deepest depth a few turns later (and one read in town pulled you home from
+  depth 1). Crossing between town and the dark any other way now lets the
+  humming fade. Stairs between depths below keep it.
+- **A full chest takes more of what it holds.** With all 24 places used, "Put in
+  the chest" was greyed out even for potions that stack onto a pile already
+  inside, so touch players could not do it. *For modders:* `game.stashFits(it)`.
+- **Mod shops always find a door.** A mod shop asking for a plot a base shop
+  already had was left out of a new town (and the Drowned Archive with it) until
+  the first trip home. It now takes the first free plot. A door left behind by a
+  removed mod's shop goes back to the Archive, or becomes a house again.
 
 ## Sound, sight and controls (December 2026)
 

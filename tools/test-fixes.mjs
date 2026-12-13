@@ -3,10 +3,16 @@
 // (December 2026)"). Each test names the bug it guards.
 // Run with: node tools/test-fixes.mjs
 import assert from 'node:assert/strict';
-import { Game, INV_MAX, xpNeed } from '../src/game.js';
+import { Game, INV_MAX, xpNeed, buildRegistry } from '../src/game.js';
 import { T, walkable } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import { makeRegistry } from './sim.mjs';
+import { STASH_MAX } from '../src/data/shops.js';
+import { MONSTERS } from '../src/data/monsters.js';
+import { ITEMS } from '../src/data/items.js';
+import { PERKS } from '../src/data/perks.js';
+import { CALLINGS } from '../src/data/callings.js';
+import mods from '../mods/index.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -345,6 +351,199 @@ test('core-11: Alchemist and the Clarity gift say what they identify (wands too)
   assert.ok(g.isKnown(w));
   assert.match(reg.perks.find((k) => k.id === 'alch').desc, /wand/);
   assert.match(reg.boon.know.desc, /wand/);
+});
+
+// ---------- town batch ----------
+
+const enterShop = (g, id) => { const at = g.level.shops.find((sh) => sh.id === id); g.player.x = at.x; g.player.y = at.y; assert.ok(g.openShop(at.x, at.y)); return at; };
+const trip = (g) => quiet(() => { g.enterLevel(1); g.enterLevel(0, { arrive: 'up' }); });
+const doors = (g) => g.level.shops.map((sh) => sh.id);
+// A registry with extra mod shops (src/data/shops.js plots: base 0-6, the Archive 7).
+const regWith = (...shops) => buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS },
+  [...mods, ...shops.map((def) => ({ name: def.id, setup(api) { api.addShop({ name: def.id, keeper: 'Ida', glyph: '&', colour: '#9cf', greet: 'Hi.', sells: (d) => d.kind === 'potion', stock: 2, ...def }); } }))]);
+
+test('town-1: buying one from a lot keeps what the lot carries (its affix)', () => {
+  const g = newGame('fix-lot');
+  g.player.gold = 5000;
+  enterShop(g, 'general');
+  // A lot of two, as an older save keeps the standing daggers.
+  const st = g.shopStock('general');
+  for (let i = st.length - 1; i >= 0; i--) if (st[i].type === 'dagger') st.splice(i, 1);
+  const lot = g.makeItem('dagger', { qty: 2, affix: 'biting' }); st.push(lot);
+  const price = g.buyPrice(lot, 'general');
+  const had = new Set(g.player.inv.map((x) => x.id)), gold = g.player.gold;
+  assert.ok(g.buy('general', lot.id));
+  const got = g.player.inv.find((x) => !had.has(x.id));
+  assert.equal(got.affix, 'biting');
+  assert.equal(got.qty, 1);
+  assert.notEqual(got.id, lot.id);
+  assert.equal(gold - g.player.gold, price);
+  assert.equal(lot.qty, 1);
+  assert.equal(lot.affix, 'biting');
+  // A full pack refuses without using up an id.
+  lot.qty = 2;
+  g.player.inv = Array.from({ length: INV_MAX }, () => g.makeItem('dagger'));
+  const next = g.s.nextId;
+  assert.equal(quiet(() => g.buy('general', lot.id)), false);
+  assert.equal(g.s.nextId, next);
+  assert.equal(lot.qty, 2);
+});
+
+test('town-2: "Lift the tarnish" neither prices nor touches untried gear', () => {
+  const g = newGame('fix-tarnish');
+  g.player.gold = 1000;
+  enterShop(g, 'chapel');
+  const svc = g.shopDef('chapel').services.find((x) => x.id === 'cleanse');
+  g.player.inv = g.player.inv.filter((it) => (it.ench || 0) >= 0);
+  const plain = g.makeItem('mace', { veiled: true }), bad = g.makeItem('mace', { veiled: true, cursed: true, ench: -2 });
+  g.player.inv.push(plain);
+  assert.equal(svc.cost(g), null);
+  g.player.inv.push(bad);
+  assert.equal(svc.cost(g), null);
+  assert.equal(g.service('chapel', 'cleanse'), false);
+  assert.equal(bad.ench, -2);
+  // A minus you can see is still lifted.
+  const known = g.makeItem('mace', { ench: -1 }); g.player.inv.push(known);
+  assert.equal(svc.cost(g), 40);
+  assert.ok(g.service('chapel', 'cleanse'));
+  assert.equal(known.ench, 0);
+  assert.equal(bad.ench, -2);
+});
+
+test('town-3: a piece of gear you sell is not copied when the shop restocks', () => {
+  const g = newGame('fix-restock');
+  g.player.gold = 20000;
+  enterShop(g, 'general');
+  const daggers = () => g.shopStock('general').filter((x) => x.type === 'dagger');
+  const want = (g.shopDef('general').always || []).find((a) => a.id === 'dagger').qty;
+  assert.ok(want > 1);
+  // Standing gear is shelved one piece at a time.
+  assert.equal(daggers().length, want);
+  for (const d of daggers()) assert.equal(d.qty, 1);
+  for (const d of daggers()) assert.ok(g.buy('general', d.id));
+  const mine = g.makeItem('dagger', { ench: 4 }); g.identify('dagger'); g.player.inv.push(mine);
+  assert.ok(g.sell('general', mine.id));
+  for (let k = 0; k < 3; k++) {
+    trip(g);
+    enterShop(g, 'general');
+    const sh = daggers();
+    assert.equal(sh.reduce((n, d) => n + d.qty, 0), want);
+    assert.equal(sh.filter((d) => d.ench === 4).length, 1, JSON.stringify(sh));
+    for (const d of sh) assert.equal(d.qty, 1);
+    // Buy them all, sell the +4 back.
+    for (const d of sh) assert.ok(g.buy('general', d.id));
+    const four = g.player.inv.find((x) => x.type === 'dagger' && x.ench === 4);
+    assert.ok(g.sell('general', four.id));
+  }
+  assert.equal(g.player.inv.filter((x) => x.type === 'dagger' && x.ench === 4).length, 0);
+  // A stacking standing item is still one stack, topped up.
+  const oil = g.shopStock('general').filter((x) => x.type === 'oil');
+  assert.equal(oil.length, 1);
+});
+
+test('town-4: a recall read below fades if you take the stairs home first, and the other way round', () => {
+  const g = newGame('fix-recall');
+  g.s.stats.deepest = 4;
+  quiet(() => g.enterLevel(1));
+  g.startRecall();
+  assert.ok(g.s.recall > 0);
+  quiet(() => g.enterLevel(0, { arrive: 'up' }));
+  assert.equal(g.s.recall, null);
+  assert.match(g.s.log.map((l) => l.text).join('\n'), /humming fades/);
+  for (let k = 0; k < 30; k++) g.tickRecall();
+  assert.equal(g.s.depth, 0);
+  // Read in town, then down the stairs: it does not pull you home.
+  g.startRecall();
+  assert.ok(g.s.recall > 0);
+  quiet(() => g.enterLevel(1));
+  assert.equal(g.s.recall, null);
+  for (let k = 0; k < 30; k++) g.tickRecall();
+  assert.equal(g.s.depth, 1);
+  // Stairs between depths below keep a recall humming, and it still fires.
+  g.startRecall();
+  quiet(() => g.enterLevel(2));
+  assert.ok(g.s.recall > 0);
+  quiet(() => { for (let k = 0; k < 30 && g.s.depth; k++) g.tickRecall(); });
+  assert.equal(g.s.depth, 0);
+});
+
+test('town-5: a mod shop asking for a taken plot gets a door in a fresh town', () => {
+  for (const plot of [1, 4, 7, undefined]) {
+    const r = regWith({ id: 'smithy2', plot });
+    const g = quiet(() => new Game(r).newRun('fix-plot'));
+    assert.ok(doors(g).includes('smithy2'), `plot ${plot}: ${doors(g)}`);
+    for (const sh of ['general', 'smith', 'alchemist', 'chapel', 'salvage', 'home', 'board']) assert.ok(doors(g).includes(sh), `${plot} ${sh}`);
+    const before = doors(g).join();
+    trip(g);
+    assert.equal(doors(g).join(), before);
+  }
+});
+
+test('town-6: a full chest still takes more of something stacked in it (stashFits)', () => {
+  const g = newGame('fix-chest');
+  enterShop(g, 'home');
+  const p = g.player;
+  const h = g.makeItem('p_heal'); p.inv.push(h); assert.ok(g.stashPut(h.id));
+  while (g.stash().length < STASH_MAX) { const d = g.makeItem('dagger'); p.inv.push(d); assert.ok(g.stashPut(d.id)); }
+  const more = g.makeItem('p_heal', { qty: 3 }), blade = g.makeItem('dagger'), other = g.makeItem('p_vigor');
+  p.inv.push(more, blade, other);
+  assert.equal(g.stashFits(more), true);
+  assert.equal(g.stashFits(blade), false);
+  assert.equal(g.stashFits(other), false);
+  assert.ok(g.stashPut(more.id));
+  assert.equal(g.stash().length, STASH_MAX);
+  assert.equal(quiet(() => g.stashPut(blade.id)), false);
+});
+
+test('town-7: buying back something you sold unidentified does not name it', () => {
+  const g = newGame('fix-buyback');
+  g.player.gold = 1000;
+  enterShop(g, 'alchemist');
+  const type = reg.items.find((d) => d.kind === 'potion' && !g.isKnown({ type: d.id }) && g.shopBuys('alchemist', { type: d.id })).id;
+  const it = g.makeItem(type); g.player.inv.push(it);
+  assert.equal(g.isKnown(it), false);
+  assert.ok(g.sell('alchemist', it.id));
+  const back = g.shopStock('alchemist').find((x) => x.type === type && x.fromYou);
+  assert.ok(back);
+  assert.ok(g.buy('alchemist', back.id));
+  assert.equal(g.isKnown({ type }), false);
+  assert.doesNotMatch(g.s.log[g.s.log.length - 1].text, new RegExp(reg.item[type].name));
+  // The shop's own labelled goods are still named when bought.
+  const own = g.shopStock('alchemist').find((x) => !x.fromYou && !g.isKnown(x));
+  if (own) { assert.ok(g.buy('alchemist', own.id)); assert.ok(g.isKnown({ type: own.type })); }
+});
+
+test('town-9: a door whose mod shop is gone goes back to the Archive, or to a house', () => {
+  const withMod = regWith({ id: 'bazaar' });
+  const g = quiet(() => new Game(withMod).newRun('fix-orphan'));
+  assert.ok(doors(g).includes('bazaar'));
+  assert.ok(!doors(g).includes('archive'));
+  const at = g.level.shops.find((sh) => sh.id === 'bazaar');
+  const save = JSON.parse(JSON.stringify(g.toJSON()));
+  const h = quiet(() => new Game(reg, save));
+  assert.ok(!doors(h).includes('bazaar'), doors(h).join());
+  const arch = h.level.shops.find((sh) => sh.id === 'archive');
+  assert.ok(arch);
+  assert.deepEqual([arch.x, arch.y], [at.x, at.y]);
+  assert.equal(tileAt(h, at.x, at.y), T.SHOP);
+  h.player.x = at.x; h.player.y = at.y;
+  assert.ok(h.openShop(at.x, at.y));
+  assert.equal(h.s.shop, 'archive');
+  // Saved below, the kept town is mended on the way home.
+  quiet(() => g.enterLevel(1));
+  const k = quiet(() => new Game(reg, JSON.parse(JSON.stringify(g.toJSON()))));
+  quiet(() => k.enterLevel(0, { arrive: 'up' }));
+  assert.ok(doors(k).includes('archive') && !doors(k).includes('bazaar'), doors(k).join());
+  // With no shop left to take it, the doorway turns back into a house.
+  const lv = h.level, d = { ...arch };
+  lv.shops.find((sh) => sh.id === 'archive').id = 'gone_mod_shop';
+  const before = lv.shops.length;
+  const r2 = { ...reg, shops: reg.shops.filter((sh) => sh.id !== 'archive') };
+  h.reg = r2;
+  h.fitShops(lv);
+  h.reg = reg;
+  assert.equal(lv.shops.length, before - 1);
+  assert.equal(tileAt(h, d.x, d.y), T.HOUSE);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

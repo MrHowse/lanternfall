@@ -632,7 +632,8 @@ lives there, and its shops are in `SHOPS` in `src/data/shops.js`. Every depth be
 up (`<`, at `game.level.start`) as well as down; levels you leave are kept as they were
 (`game.s.levels[depth]`, packed small) and a few new wanderers move in while you are away.
 A scroll of recall (`game.startRecall()`) takes you home after 15-25 turns, or from town back
-down to your deepest depth.
+down to your deepest depth. If you cross between town and the dark another way first (the
+stairs, the lamp line), the humming fades and `game.s.recall` is cleared.
 
 ```js
 api.addShop({
@@ -640,7 +641,7 @@ api.addShop({
   greet: 'Bram looks up from a tray of springs.',
   sells: (d) => d.kind === 'wand',     // what it stocks, and buys back
   stock: 3,                            // random items on its shelves (restocked after each trip down)
-  always: [{ id: 'oil', qty: 4 }],     // always in stock
+  always: [{ id: 'oil', qty: 4 }],     // always in stock: a stack topped up, or that many pieces of gear, each rolled
   buyRate: 0.5,                        // pays you half an item's value (default 0.4)
   markup: 1.2,                         // charges 20% over value (default 1)
   services: [{
@@ -654,7 +655,7 @@ api.editItem('w_sparks', { shop: 'tinker', shopQty: 1 }); // an item can ask to 
 
 | Field | Meaning |
 |---|---|
-| `plot` | Which of the town's eight building plots it takes (0-7). The base shops use 0-6 and the Drowned Archive 7; a new shop takes the first free plot. Shops beyond eight don't appear. A town kept in a save from before the shop existed gets a door for it on load. |
+| `plot` | Which of the town's eight building plots it takes (0-7). The base shops use 0-6 and the Drowned Archive 7; a new shop (or one whose plot is already taken) takes the first free plot. Shops beyond eight don't appear. A town kept in a save from before the shop existed gets a door for it on load; a door whose shop is gone (its mod removed) goes to a shop without one, or turns back into a house. |
 | `yields` | `true`: the shop gives up its plot to a shop without one when the town is full, or to a shop that asks for the same plot. The Drowned Archive yields (its Codex is also in the Chronicle), so a mod's shop always finds a plot. |
 | `enter` | The log line when you walk in (default `You step into <name>.`). |
 | `pool(def)` | Narrows the random stock further than `sells`. |

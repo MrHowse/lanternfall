@@ -1509,7 +1509,7 @@ export class UI {
       else if (it && inUse(it, side)) { verb = g.isStuck?.(it) ? 'Cursed: it will not come off' : 'In use: take it off first'; can = false; }
       else if (it) { cost = g.sellPrice(it, id); verb = cost ? `Sell for ${cost} gold` : 'Not wanted here'; can = cost > 0; }
       const canTakeOff = it && inUse(it, side) && !g.isStuck?.(it);
-      const stashFull = home && side === 'right' && g.stash().length >= STASH_MAX;
+      const stashFull = home && side === 'right' && it && !g.stashFits(it);
       $('sheet').innerHTML = `
         <div class="shop-head"><h2 style="color:${shop.colour}">${esc(shop.name)}</h2><span class="purse">${p.gold || 0} gold</span></div>
         <p class="greet">${esc(shop.greet || '')}</p>
