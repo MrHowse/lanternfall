@@ -1167,7 +1167,7 @@ export class Bot {
     const fire = this.knownInv('p_fire'); if (fire && m.hp >= 8) pick.push(fire);
     if (big) {
       const sl = this.knownInv('p_sleep'); if (sl && !g.mdef(m).boss) pick.push(sl);
-      const cf = this.knownInv('p_confuse'); if (cf) pick.push(cf);
+      const cf = this.knownInv('p_confuse'); if (cf && !g.mdef(m).boss) pick.push(cf);
       // Variety sweep item 6: the foul potions are for throwing.
       const gall = this.knownInv('p_gall'); if (gall && m.hp >= 10 && !m.status.poison) pick.push(gall);
       const pitch = this.knownInv('p_pitch'); if (pitch && !m.status.slow && !g.mdef(m).boss) pick.push(pitch);

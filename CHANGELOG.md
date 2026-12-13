@@ -3,6 +3,46 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Fixes (December 2026)
+
+- **A save with a removed mod's perk on offer loads.** A level-up offer that
+  named a perk from a mod you have since removed made the save fail to load, and
+  the run was deleted. The missing perk is now dropped from the offer (a fresh
+  offer is rolled if none is left). *For modders:* `Game.dropUnknown` also
+  cleans `s.pendingPerks`.
+- **Shrine gifts are checked again when you take them.** A gift listed on your
+  first kneel (Bless your weapon, say) could still be chosen after you put the
+  weapon away or burnt the oil low: the altar was spent for nothing, or your
+  lantern went below empty. A gift that can no longer apply is now left off the
+  list, and the altar waits. *For modders:* a boon's `ok(game)` is checked on
+  every kneel and in `choose()`.
+- **The Glass Nave's altar keeps its roll.** Its chapel altar offered three new
+  gifts on every kneel; it now keeps the first roll, as shrine rooms do.
+  *For modders:* `level.altarOffers`, by tile.
+- **Bosses shrug off thrown slumber and confusion.** A thrown potion of slumber
+  or confusion no longer takes hold of the Hollow Warden or any other boss, as
+  the wands of drowsing and bewilderment already did; a slumbering monster also
+  stops hunting you. The bot no longer throws confusion at bosses.
+- **Clarity senses, it does not see.** With a potion of clarity active, a scroll
+  of storms, dread, binding or lampblack, the lamplit eye and false dawn reached
+  every monster on the level through the walls. They now reach only what is
+  really in sight. *For modders:* `game.monstersInSight()` and
+  `game.inSight(m)`; smoke and hanging roots now wrap `inSight`.
+- **Storms and dread spare Emberwell.** A scroll of storms read in town no longer
+  strikes the townsfolk, and a scroll of dread no longer frightens them.
+- **No reward after a fatal burst.** Killing a marsh bloat whose burst then
+  killed you still gave its xp, so the dead could reach a new level (and a heal
+  on kill). The kill still counts; the rewards do not.
+- **A confused stumble never strikes a townsperson.** It jostles them instead,
+  as it does the Remnants.
+- **Travel passes townsfolk.** A lamplighter on the stairs or in a doorway no
+  longer stops travel with "in your way": you squeeze past, as by hand.
+- **What you drop stays dropped.** Walking back over an item you dropped no
+  longer picks it up again, and a full pack no longer makes auto-explore come
+  back for it later. `g` still picks it up.
+- **Alchemist and Clarity say "wand".** Both name wands as well as potions and
+  scrolls, since they always identified them.
+
 ## Sound, sight and controls (December 2026)
 
 - **A key for Sound and motion.** `M` (shift and m) opens the Sound and motion

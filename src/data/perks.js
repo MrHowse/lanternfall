@@ -14,7 +14,7 @@ export const PERKS = [
   { id: 'fury', name: 'Last stand', desc: '+4 damage while below 40% health.', max: 1, apply(p) { p.bonus.fury = 4; } },
   { id: 'quiet', name: 'Soft step', desc: 'Sleeping monsters wake much less often.', max: 1, apply(p) { p.bonus.stealth += 1; } },
   { id: 'crit', name: 'Killer instinct', desc: '+8% chance to land a critical hit (double damage).', max: 3, apply(p) { p.bonus.crit += 0.08; } },
-  { id: 'alch', name: 'Alchemist', desc: 'Identify every potion and scroll you are carrying, and potions heal you 30% more.', max: 1, apply(p, g) { p.bonus.potion = 0.3; g.identifyAll(); } },
+  { id: 'alch', name: 'Alchemist', desc: 'Identify every potion, scroll and wand you are carrying, and potions heal you 30% more.', max: 1, apply(p, g) { p.bonus.potion = 0.3; g.identifyAll(); } },
   { id: 'a_might', attr: 'might', name: 'Heavy hand', desc: '+2 Might: harder blows, longer and harder throws.', max: 2, apply(p, g) { g.raiseAttr('might', 2); } },
   { id: 'a_agility', attr: 'agility', name: 'Light feet', desc: '+2 Agility: +4 accuracy and +4 dodge.', max: 2, apply(p, g) { g.raiseAttr('agility', 2); } },
   { id: 'a_wits', attr: 'wits', name: 'Sharp mind', desc: '+2 Wits: thriftier lantern, sharper eye for traps, more from wands and experience.', max: 2, apply(p, g) { g.raiseAttr('wits', 2); } },

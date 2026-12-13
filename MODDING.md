@@ -1020,7 +1020,10 @@ effects to existing kinds.
 
 Kneeling at a shrine altar (step onto it, or press `g` on it) offers three gifts
 from `BOONS` in `src/data/rooms.js`, and the player takes one. Each altar answers
-once.
+once. The three are rolled on the first kneel and kept (a shrine room's `offer`,
+or `level.altarOffers` by tile for any other altar), so kneeling again shows the
+same roll; `ok(game)` is checked again each time and on `choose()`, so a gift
+that can no longer apply is left out, and the altar is not spent on it.
 
 ```js
 api.addBoon({
@@ -2282,7 +2285,9 @@ page and no Codex weight.
 
 **`game.harmless(m)`** is true for townsfolk and for the Remnants at peace. A mod
 that picks targets (an area spell, a rally, a scare) should skip
-`g.harmless(m)` rather than only `g.mdef(m).townsfolk`.
+`g.harmless(m)` rather than only `g.mdef(m).townsfolk`. For "every creature in
+sight", use `g.monstersInSight()` (`g.inSight(m)`), not `g.visibleMonsters()`:
+the latter also lists what a potion of clarity only senses through walls.
 
 **Talking.** Walk into one with your lantern at Wick or darker
 (`REMNANT.talkDial`; shut, set down or dry all count): no turn passes and
@@ -4279,7 +4284,7 @@ again. You hear fx `regrow`, and the log says so after the arrival line (through
 `pendingOmen`).
 
 **Sight.** Hanging roots are `see: false`, so they block your view and light
-as a wall does. The roots pack also wraps `canSee` and `noticePlayer`: a
+as a wall does. The roots pack also wraps `inSight` and `noticePlayer`: a
 creature standing in hanging roots is hidden from anything more than a step
 away, both ways (`game.hiddenByRoots(a, b)`), just as smoke hides things.
 

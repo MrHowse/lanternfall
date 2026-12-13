@@ -157,7 +157,7 @@ export const BOONS = [
     apply(g) { const a = g.equipped('armour'); a.ench = (a.ench || 0) + 1; g.player.oil -= 400; g.msg(`Your lantern dims as your ${g.itemName(a)} warms and hardens.`, 'magic'); } },
   { id: 'oil', name: 'Rekindle', desc: 'Your lantern fills to the brim, and holds 150 more oil from now on.',
     apply(g) { const p = g.player; p.maxOil += 150; p.oil = p.maxOil; p.lanternOn = true; g.msg('Clear flame wells up in your lantern.', 'good'); } },
-  { id: 'know', name: 'Clarity', desc: 'Learn what every potion and scroll you carry does.',
+  { id: 'know', name: 'Clarity', desc: 'Learn what every potion, scroll and wand you carry does.',
     ok: (g) => g.player.inv.some((it) => !g.isKnown(it)),
     apply(g) { g.identifyAll(); g.msg('The labels in your pack suddenly make sense.', 'magic'); } },
   { id: 'blood', name: 'Blood offering', desc: 'Lose 5 maximum health. Choose a perk now.',

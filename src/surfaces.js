@@ -483,7 +483,7 @@ export const surfaceMethods = {
 
 // Wrap a few Game methods so surfaces join in without more hooks in game.js:
 // fire splashes light oil (splash), you are warned before stepping into fire
-// (move), and smoke hides what stands in it (canSee, noticePlayer).
+// (move), and smoke hides what stands in it (inSight, noticePlayer).
 export function installSurfaces(proto) {
   if (proto._surfacesInstalled) return;
   proto._surfacesInstalled = true;
@@ -519,10 +519,11 @@ export function installSurfaces(proto) {
     this.conduct(target, x, y, n, source);
     return out;
   };
-  const canSee = proto.canSee;
-  proto.canSee = function canSeeSurf(m) {
-    if (!canSee.call(this, m)) return false;
-    if (this.player?.status?.mind || !this.level?.surf) return true;
+  // inSight, not canSee: a potion of clarity (canSee) still senses through smoke.
+  const inSight = proto.inSight;
+  proto.inSight = function inSightSurf(m) {
+    if (!inSight.call(this, m)) return false;
+    if (!this.level?.surf) return true;
     return !this.hiddenBySmoke(m, this.player);
   };
   const notice = proto.noticePlayer;

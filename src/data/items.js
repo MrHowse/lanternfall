@@ -154,11 +154,17 @@ export const ITEMS = [
   { id: 'p_confuse', kind: 'potion', foul: true, value: 25, name: 'potion of confusion', glyph: '!', freq: 4, depth: [2, 15],
     desc: 'Scrambles the senses. Thrown, it confuses everything it splashes.',
     use(g) { g.addStatus(g.player, 'confused', 8); g.msg('The walls swim around you.', 'bad'); },
-    thrown(g, x, y) { g.splash(x, y, 1, (m) => g.addStatus(m, 'confused', 10), '#d48bff'); } },
+    thrown(g, x, y) { g.splash(x, y, 1, (m) => { if (m !== g.player && g.mdef(m).boss) { g.msg(`${g.name(m, true)} shakes off the spell.`, 'warn'); return; } g.addStatus(m, 'confused', 10); }, '#d48bff'); } },
   { id: 'p_sleep', kind: 'potion', foul: true, value: 25, name: 'potion of slumber', glyph: '!', freq: 3, depth: [3, 15],
     desc: 'Puts the drinker to sleep. Thrown, it does the same to monsters.',
     use(g) { g.addStatus(g.player, 'asleep', 6); g.msg('You collapse into a deep sleep...', 'bad'); },
-    thrown(g, x, y) { g.splash(x, y, 1, (m) => { if (m === g.player) g.addStatus(m, 'asleep', 6); else m.asleep = true; }, '#8fb8ff'); } },
+    thrown(g, x, y) {
+      g.splash(x, y, 1, (m) => {
+        if (m === g.player) g.addStatus(m, 'asleep', 6);
+        else if (g.mdef(m).boss) { g.provoke(m); g.msg(`${g.name(m, true)} shrugs off the drowse.`, 'warn'); } // as the wand of drowsing
+        else { m.asleep = true; m.hunting = false; m.target = null; }
+      }, '#8fb8ff');
+    } },
 
   { id: 'p_lampblood', kind: 'potion', value: 60, name: 'potion of lampblood', glyph: '!', freq: 2, depth: [1, 15],
     desc: 'Thick, glowing and faintly sweet. Drunk, it pours 600 oil back into your lantern and warms you a little. Thrown, it bursts into a pool of light that never fades.',
@@ -193,10 +199,10 @@ export const ITEMS = [
     use(g) { const a = g.equipped('armour'); if (!a) { g.msg('Your skin hardens, then softens again.', 'magic'); return; } a.ench = (a.ench || 0) + 1; g.msg(`Your ${g.itemName(a)} hardens.`, 'magic'); } },
   { id: 's_fear', kind: 'scroll', value: 60, name: 'scroll of dread', glyph: '?', freq: 3, depth: [2, 15],
     desc: 'Every monster in sight flees in terror.',
-    use(g) { for (const m of g.visibleMonsters()) if (!g.mdef(m).boss) g.addStatus(m, 'afraid', 15); g.msg('A terrible shriek echoes from the page.', 'magic'); } },
+    use(g) { for (const m of g.monstersInSight()) if (!g.harmless(m) && !g.mdef(m).boss) g.addStatus(m, 'afraid', 15); g.msg('A terrible shriek echoes from the page.', 'magic'); } },
   { id: 's_lightning', kind: 'scroll', shock: true, value: 90, name: 'scroll of storms', glyph: '?', freq: 3, depth: [3, 15],
     desc: 'Lightning strikes every monster in sight. Anything standing in water passes it on through the water, to you as well if you are in it.',
-    use(g) { const ms = g.visibleMonsters(); if (!ms.length) g.msg('Lightning crackles harmlessly around you.', 'magic'); for (const m of ms) { g.fx.push({ t: 'bolt', x: m.x, y: m.y }); g.damage(m, g.rng.roll('3d6'), 'lightning', g.player); } } },
+    use(g) { const ms = g.monstersInSight().filter((m) => !g.harmless(m)); if (!ms.length) g.msg('Lightning crackles harmlessly around you.', 'magic'); for (const m of ms) { g.fx.push({ t: 'bolt', x: m.x, y: m.y }); g.damage(m, g.rng.roll('3d6'), 'lightning', g.player); } } },
   { id: 's_radiance', kind: 'scroll', value: 35, name: 'scroll of radiance', glyph: '?', freq: 3, depth: [2, 15],
     desc: 'Lights up the area around you for good.',
     use(g) { g.lightArea(g.player.x, g.player.y, 7); g.msg('Light pours out of the page and stays.', 'magic'); } },
@@ -217,7 +223,7 @@ export const ITEMS = [
 
   { id: 's_binding', kind: 'scroll', value: 70, name: 'scroll of binding', glyph: '?', freq: 2, depth: [2, 15],
     desc: 'Grey threads lash every monster in sight, slowing it for 12 turns.',
-    use(g) { const ms = g.visibleMonsters().filter((m) => !g.harmless(m)); for (const m of ms) if (!g.mdef(m).boss) g.addStatus(m, 'slow', 12); g.msg(ms.length ? 'Grey threads leap from the page and wind around your foes.' : 'Grey threads leap from the page, find nothing, and fall.', 'magic'); } },
+    use(g) { const ms = g.monstersInSight().filter((m) => !g.harmless(m)); for (const m of ms) if (!g.mdef(m).boss) g.addStatus(m, 'slow', 12); g.msg(ms.length ? 'Grey threads leap from the page and wind around your foes.' : 'Grey threads leap from the page, find nothing, and fall.', 'magic'); } },
   { id: 's_kindling', kind: 'scroll', value: 80, name: 'scroll of kindling', glyph: '?', freq: 2, depth: [3, 15],
     desc: 'A ring of fire bursts out around you, burning every creature within 2 tiles (but not you).',
     use(g) {
@@ -243,7 +249,7 @@ export const ITEMS = [
   { id: 's_lampblack', kind: 'scroll', value: 85, name: 'scroll of lampblack', glyph: '?', freq: 2, depth: [2, 15],
     desc: 'Throws a hood of dark over every creature in sight: each loses track of you, and for 10 turns cannot pick you out unless it is right beside you. Blind hunters and the great ones shrug it off.',
     use(g) {
-      const ms = g.visibleMonsters().filter((m) => !g.harmless(m));
+      const ms = g.monstersInSight().filter((m) => !g.harmless(m));
       let n = 0;
       for (const m of ms) if (g.hoodMonster(m, STAFF.hood) === true) n++;
       g.msg(n ? `Soot pours off the page and folds over ${n === 1 ? 'the eyes of the thing' : `the eyes of ${n} creatures`} watching you. They have lost you.` : 'Soot pours off the page, finds no eyes to cover, and settles.', 'magic');

@@ -186,7 +186,7 @@ export const brewMethods = {
   },
   // The lamplit eye: every creature in sight is marked, as by a Lance.
   brewEye() {
-    const ms = this.visibleMonsters().filter((m) => !m.disguised && !this.harmless(m));
+    const ms = this.monstersInSight().filter((m) => !m.disguised && !this.harmless(m));
     for (const m of ms) { m.status.marked = Math.max(m.status.marked || 0, BREWS.eye.turns + 1); this.fx.push({ t: 'mark', x: m.x, y: m.y }); }
     if (!ms.length) this.fx.push({ t: 'mark', x: this.player.x, y: this.player.y });
     this.msg(BREW_TEXT.eye(ms.length), 'magic');
@@ -291,7 +291,7 @@ export const brewMethods = {
   // False dawn: a Flash with no oil and no cooldown: dazzle by the Flash rules
   // (flashDaze), and light damage to what a Flash burns (flashBurns).
   brewDawn() {
-    const p = this.player, ms = this.visibleMonsters().filter((m) => !m.disguised && !this.harmless(m));
+    const p = this.player, ms = this.monstersInSight().filter((m) => !m.disguised && !this.harmless(m));
     let burnt = 0;
     this.fx.push({ t: 'flash', x: p.x, y: p.y, r: Math.max(2, Math.round(this.stats().light)) });
     for (const m of ms) {

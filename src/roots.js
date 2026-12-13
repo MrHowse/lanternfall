@@ -28,7 +28,7 @@
 //
 // Sight. Hanging roots block sight and light like a wall, and a creature
 // standing in them is hidden from anything more than a step away, both ways
-// (the canSee/noticePlayer wrappers below, as smoke does).
+// (the inSight/noticePlayer wrappers below, as smoke does).
 //
 // Saved state: the tiles, lv.rootward (with each hollow's `sealed`/`open`),
 // lv.rootBurnt and lv.rootLeft: plain data on the level, saved with it.
@@ -305,7 +305,7 @@ export const rootMethods = {
 };
 
 // Wrap a few Game methods: fire laid on a root catches it (addSurface), and
-// hanging roots hide what stands in them (canSee, noticePlayer).
+// hanging roots hide what stands in them (inSight, noticePlayer).
 export function installRoots(proto) {
   if (proto._rootsInstalled) return;
   proto._rootsInstalled = true;
@@ -321,10 +321,11 @@ export function installRoots(proto) {
       return addSurface.call(this, x, y, kind, turns);
     };
   }
-  const canSee = proto.canSee;
-  proto.canSee = function canSeeRoots(m) {
-    if (!canSee.call(this, m)) return false;
-    if (!this.level?.rootward || this.player?.status?.mind) return true;
+  // inSight, not canSee: a potion of clarity (canSee) still senses through roots.
+  const inSight = proto.inSight;
+  proto.inSight = function inSightRoots(m) {
+    if (!inSight.call(this, m)) return false;
+    if (!this.level?.rootward) return true;
     return !this.hiddenByRoots(m, this.player);
   };
   const notice = proto.noticePlayer;

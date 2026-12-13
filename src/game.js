@@ -244,6 +244,15 @@ export class Game {
       s.town.stash = items(s.town.stash || []);
       for (const id of Object.keys(s.town.stock || {})) s.town.stock[id] = items(s.town.stock[id]);
     }
+    // A level-up offer naming a perk the registry no longer has keeps the rest;
+    // if none is left, a fresh offer is rolled.
+    if (Array.isArray(s.pendingPerks)) {
+      const kept = s.pendingPerks.filter((id) => reg.perks.some((k) => k.id === id));
+      if (kept.length !== s.pendingPerks.length) {
+        s.pendingPerks = kept.length ? kept : null;
+        if (!kept.length && s.perkQueue > 0) this.offerPerks();
+      }
+    }
     if (lost) this.msg(`${lost === 1 ? 'Something you remember' : 'A few things you remember'} from your last descent ${lost === 1 ? 'has' : 'have'} gone missing. You shrug and press on.`, 'dim');
     return lost;
   }
@@ -693,9 +702,11 @@ export class Game {
     return Math.max(0.1, Math.min(0.95, 0.35 + (a.acc + mark - d.dodge) / 100));
   }
 
-  canSee(m) {
+  canSee(m) { return !!this.player.status.mind || this.inSight(m); }
+  // Truly in sight: canSee() without the potion of clarity, which only senses.
+  // Effects that reach every monster "in sight" use monstersInSight().
+  inSight(m) {
     const p = this.player;
-    if (p.status.mind) return true;
     if (!this.vis) return false;
     const i = idx(this.level, m.x, m.y);
     // Marked by a Lance (src/lanternarts.js): seen anywhere in your line of sight, lit or not.
@@ -706,6 +717,9 @@ export class Game {
   }
   visibleMonsters() {
     return this.s.monsters.filter((m) => m.hp > 0 && !m.disguised && this.canSee(m));
+  }
+  monstersInSight() {
+    return this.s.monsters.filter((m) => m.hp > 0 && !m.disguised && this.inSight(m));
   }
   threats() { return this.visibleMonsters().filter((m) => !m.asleep && !this.harmless(m)); }
   // The awake monsters in view that should stop auto-explore and resting: ones
@@ -1129,8 +1143,9 @@ export class Game {
       const it = this.rng.weighted(loot, (x) => x.freq);
       if (it) this.s.items.push(this.makeItem(it.id, { x: a.x, y: a.y, ...this.rollItemExtras(it) }));
     }
-    if (byPlayer) {
-      this.s.stats.kills[a.type] = (this.s.stats.kills[a.type] || 0) + 1;
+    if (byPlayer) this.s.stats.kills[a.type] = (this.s.stats.kills[a.type] || 0) + 1;
+    // A death burst (abilityDeath) can kill you too: the dead earn nothing.
+    if (byPlayer && !this.s.over) {
       this.gainXp(Math.round(d.xp * attrEffects(this.player.attr).xp));
       if (this.player.bonus.onKill) this.heal(this.player, this.player.bonus.onKill);
       this.gearHook('onKill', a);
@@ -1178,6 +1193,7 @@ export class Game {
     const ids = this.s.pendingPerks;
     if (this.s.over || !ids || !ids[i]) return false;
     const perk = this.reg.perks.find((k) => k.id === ids[i]);
+    if (!perk) return false;
     perk.apply(this.player, this);
     this.s.perksTaken[perk.id] = (this.s.perksTaken[perk.id] || 0) + 1;
     this.msg(`You gain ${perk.name}: ${perk.desc}`, 'level');
@@ -1394,6 +1410,8 @@ export class Game {
         if (tileAt(this.level, x, y) === T.SHOP) this.openShop(x, y);
         return true;
       }
+      // A confused stumble into a townsperson only jostles them, as with the Remnants.
+      if (m && stumbled && this.mdef(m).townsfolk) { this.msg(`You stumble into ${this.name(m)}.`, 'dim'); return true; }
       // The Remnants at peace: talk at Wick or darker; brighter, a warning, and
       // a second bump attacks (src/remnants.js). A stumble only jostles them.
       if (m && m.peaceful) {
@@ -1450,6 +1468,7 @@ export class Game {
         this.liftDawnstone();
         return;
       }
+      if (this.s.ignore[it.id] === true) continue; // dropped on purpose: only g (pickup()) takes it back
       if (!this.addToInventory(it)) {
         if (!this.s.ignore[it.id]) this.msg(`You see ${this.aName(it)} here, but your pack is full.`, 'warn');
         this.s.ignore[it.id] = 'full'; // explore comes back for it once there is room
@@ -1917,20 +1936,29 @@ export class Game {
     return false;
   }
 
+  // Whether a shrine gift can apply now (its ok(game), which may throw).
+  boonOk(b) { if (!b) return false; try { return !b.ok || !!b.ok(this); } catch { return false; } }
+
   // Sets s.pendingChoice: { kind: 'altar', x, y, title, text, options: [{ id, name, desc }] }.
   // The UI shows it; choose(i) takes an option, declineChoice() walks away.
   // The offer is rolled once per altar, so stepping off and on again changes nothing.
   offerAltar(x, y) {
     const lv = this.level;
     const room = (lv.specials || []).find((r) => r.altar && r.altar.x === x && r.altar.y === y) || null;
-    let ids = room?.offer;
+    // An altar outside a special room (the Glass Nave's chapel) keeps its roll
+    // in lv.altarOffers, by tile.
+    const key = idx(lv, x, y);
+    let ids = room ? room.offer : lv.altarOffers?.[key];
     if (!ids) {
-      const ok = this.reg.boons.filter((b) => { try { return !b.ok || b.ok(this); } catch { return false; } });
+      const ok = this.reg.boons.filter((b) => this.boonOk(b));
       ids = this.rng.shuffle(ok.slice()).slice(0, 3).map((b) => b.id);
       if (room) room.offer = ids;
+      else (lv.altarOffers ||= {})[key] = ids;
     }
-    const options = ids.map((id) => this.reg.boon[id]).filter(Boolean).map((b) => ({ id: b.id, name: b.name, desc: b.desc }));
-    if (!options.length) return false;
+    // The roll stays fixed, but a gift that can no longer take hold (the weapon
+    // put away, the oil burnt low) is not listed until it can.
+    const options = ids.map((id) => this.reg.boon[id]).filter((b) => this.boonOk(b)).map((b) => ({ id: b.id, name: b.name, desc: b.desc }));
+    if (!options.length) { if (ids.length) this.msg('You kneel. The altar is warm, but none of its gifts can take hold of you now.', 'dim'); return false; }
     this.s.pendingChoice = {
       kind: 'altar', x, y, title: 'A shrine to the dawn',
       text: 'You kneel. The altar warms under your hands and offers you one gift. Choose, or walk away and come back later.',
@@ -2000,9 +2028,12 @@ export class Game {
       const boon = this.reg.boon[c.options[i].id];
       if (!boon) return false;
       this.s.pendingChoice = null;
-      this.level.tiles[idx(this.level, c.x, c.y)] = T.ALTAR_USED;
+      // Checked again: the offer may have been listed before the weapon was put
+      // away or the oil burnt low. The altar is left unspent.
+      if (!this.boonOk(boon)) { this.msg("The altar's warmth finds nothing to take hold of. It will wait.", 'dim'); return false; }
       this.msg(`You choose ${boon.name.toLowerCase()}.`, 'magic');
       boon.apply(this);
+      this.level.tiles[idx(this.level, c.x, c.y)] = T.ALTAR_USED;
       this.fx.push({ t: 'boon', x: c.x, y: c.y });
       this.emit('boon', boon);
     }
@@ -2064,7 +2095,8 @@ export class Game {
   findPath(isGoal, ignoreMonsters, avoid) {
     const lv = this.level, p = this.player;
     const blocked = new Set();
-    if (!ignoreMonsters) for (const m of this.s.monsters) if (this.knowsMonster(m)) blocked.add(idx(lv, m.x, m.y));
+    // Townsfolk are not in the way: a step into one swaps places (move()).
+    if (!ignoreMonsters) for (const m of this.s.monsters) if (this.knowsMonster(m) && !this.mdef(m).townsfolk) blocked.add(idx(lv, m.x, m.y));
     const w = lv.w, n = lv.w * lv.h, prev = new Int32Array(n).fill(-1), wk = new Uint8Array(n);
     const start = idx(lv, p.x, p.y);
     prev[start] = start;
@@ -2145,7 +2177,7 @@ export class Game {
     if (!path) return null;
     for (const [x, y] of path) {
       const m = this.monsterAt(x, y);
-      if (m && this.knowsMonster(m) && !m.peaceful) { // the Remnants at peace keep out of the way: never named
+      if (m && this.knowsMonster(m) && !this.harmless(m)) { // townsfolk and the Remnants at peace keep out of the way: never named
         this.blocker = m;
         return this.lastBlock = m.asleep
           ? `${this.name(m, true)} is asleep across your path. Hit it while it sleeps (a sleeping monster takes double damage) or find another way round.`
