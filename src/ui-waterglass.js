@@ -42,10 +42,11 @@ export function installWaterglassUi(UI) {
       label.parentElement?.setAttribute('title', 'You cannot open the shutter in the water.');
       label.dataset.swim = '1';
     } else if (label?.dataset.swim) {
-      // The HUD tips (src/ui-tips.js) may have moved the title into data-tip and aria-description.
+      // The HUD tips (src/ui-tips.js) may have moved the title into data-tip and aria-description,
+      // and relabelKeys (src/ui-keys.js) keeps a copy in data-key-title; the button has no title of its own.
       delete label.dataset.swim;
       const b = label.parentElement;
-      if (b) { b.removeAttribute('title'); delete b.dataset.tip; b.removeAttribute('aria-description'); }
+      if (b) { b.removeAttribute('title'); delete b.dataset.tip; b.removeAttribute('aria-description'); delete b.dataset.keyTitle; }
     }
     return out;
   };

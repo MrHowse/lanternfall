@@ -996,11 +996,35 @@ test('ui-4: on dry land the lantern button no longer says the shutter cannot ope
     assert.match(btn.getAttribute('title'), /in the water/);
     // The HUD tips move a title into data-tip and aria-description on hover (src/ui-tips.js).
     btn.dataset.tip = btn.getAttribute('title'); btn.setAttribute('aria-description', btn.dataset.tip); btn.removeAttribute('title');
+    // A key change while swimming: relabelKeys (src/ui-keys.js) keeps the title in data-key-title.
+    btn.dataset.keyTitle = btn.dataset.tip;
     wet = false;
     ui.renderSide();
     assert.equal(btn.getAttribute('title'), null);
     assert.equal(btn.dataset.tip, undefined);
     assert.equal(btn.getAttribute('aria-description'), null);
+    assert.equal(btn.dataset.keyTitle, undefined);
+  });
+  // The real relabelKeys on dry land then has nothing to put back.
+  withPage((els) => {
+    const label = els.get('lantern-label') || document.getElementById('lantern-label'), btn = fakeEl();
+    label.parentElement = btn;
+    btn.dataset = {};
+    const all = (sel) => (sel.includes('data-key-title') && btn.dataset.keyTitle != null) || (sel.includes('button[title]') && btn.hasAttribute('title')) ? [btn] : [];
+    globalThis.document.querySelectorAll = all;
+    let wet = true;
+    const ui = bareUi(null);
+    ui.meta = { ...ui.meta, keys: bindKey({}, 'z', 'rest', KEYMAP).ov };
+    ui.game = { player: { lantern: false }, s: { depth: 6 }, inCanal: () => wet };
+    // Only the swim wrapper is under test here: a stand-in base for the rest of the side panel.
+    class G { renderSide() {} }
+    installWaterglassUi(G);
+    const swim = G.prototype.renderSide;
+    swim.call(ui); ui.relabelKeys();
+    assert.match(btn.dataset.keyTitle, /in the water/);
+    wet = false;
+    swim.call(ui); ui.relabelKeys();
+    assert.equal(btn.getAttribute('title'), null);
   });
 });
 
@@ -1018,6 +1042,33 @@ test('ui-5: the arrival card lets through the keys that move or wait now, after 
   for (const key of ['h', 'j', 'k', 'l', 'y', 'u', 'b', 'n', '.', '5', 'D', 'ArrowUp', 'Home', 'PageDown', ' ']) assert.ok(cardPassKey({ key, code: '' }, d.keymap, d.dirs), key);
   for (const key of ['i', 'q', 'Escape', 'Enter', 'H', '>', 'd', 'x']) assert.ok(!cardPassKey({ key, code: '' }, d.keymap, d.dirs), key);
   assert.ok(!cardPassKey({ key: 'h', code: '', ctrlKey: true }, d.keymap, d.dirs));
+});
+
+test('ui-5: the real arrival card passes the player\'s keys to the game', () => {
+  const plate = fakeEl();
+  withPage(() => {
+    let onKey = null;
+    globalThis.addEventListener = (t, f) => { if (t === 'keydown') onKey = f; };
+    const was = { raf: globalThis.requestAnimationFrame, rm: globalThis.removeEventListener };
+    globalThis.requestAnimationFrame = () => 0;
+    globalThis.removeEventListener = () => {};
+    try {
+      withTimers(() => {
+        const ui = bareUi(null);
+        ui.meta.keys = bindKey({}, 'd', 'dir:e', KEYMAP).ov;
+        const press = (key) => {
+          ui.showDistrictCard({ district: 'x', title: 'T', sub: 'S', depth: 2 });
+          assert.ok(onKey, 'the card listens for keys');
+          let stopped = 0;
+          onKey({ key, code: '', preventDefault: () => stopped++, stopImmediatePropagation: () => stopped++ });
+          onKey = null;
+          return stopped === 0;
+        };
+        assert.ok(press('d'), 'd (now a move) goes through');
+        assert.ok(!press('l'), 'l (now set down) is kept from the game');
+      });
+    } finally { globalThis.requestAnimationFrame = was.raf; globalThis.removeEventListener = was.rm; }
+  }, { createElement: () => Object.assign(fakeEl(), { querySelector: () => plate, remove() {} }) });
 });
 
 test('ui-6: reloading from storage (Import, Undo import) relabels the action bar\'s keys', () => {

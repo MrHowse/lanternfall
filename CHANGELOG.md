@@ -120,7 +120,8 @@ What changed, newest first, written for players. Each entry ends with a short
   screen-reader description) still said the shutter could not open in the water.
 - **The arrival card follows your keys.** It let the default move keys through,
   so a remapped move key was swallowed and a letter you had given to something
-  else (such as setting the lantern down) acted.
+  else (such as setting the lantern down) acted. Space, which waits, now goes
+  through it as . and 5 do (it spends a turn) instead of only closing the card.
 - **Import updates the key letters.** After Import or Undo import brought in
   other key changes, the action bar and tooltips showed the old keys until you
   reloaded.
