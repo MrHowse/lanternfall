@@ -1,7 +1,8 @@
 // Help (?): seven short tabs instead of one long page. Basics, The Lantern, The
 // City, Fighting, Keys, Magic and the Chapel, and Between Runs. The Keys tab is built from the UI's own
 // keymap, so it never goes stale: an action nobody has described yet still gets
-// a row. Installed with one line at the bottom of src/ui.js:
+// a row. It shows the keys as the player has changed them (src/keys.js, the Keys
+// sheet src/ui-keys.js, reached from the footer here). Installed with one line at the bottom of src/ui.js:
 //   installHelpUi(UI, KEYMAP);
 // Other modules describe their own keys with UI.keyHelp.myAction = 'What it does.'
 //
@@ -18,6 +19,7 @@ import { STAGGER_FRAC, FREEZE_TURNS } from './data/tells.js';
 import { SPILL } from './data/surfaces.js';
 import { WORKS } from './data/works.js';
 import { FLASH, LANCE } from './data/lanternarts.js';
+import { DIRS, dirKeysOf, isLetter } from './keys.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const k = (s) => `<kbd>${esc(s)}</kbd>`;
@@ -57,13 +59,19 @@ export const KEY_TEXT = {
   zoomout: 'Zoom the map out.',
   menu: 'The title screen (or cancel aiming).',
 };
-// Keys that move you are handled apart from the keymap; they get fixed rows.
-export const MOVE_ROWS = [
-  [['arrows', 'h j k l'], 'Move, or attack whatever is in the way.'],
-  [['y u b n', 'numpad'], 'Move diagonally.'],
-  [['shift + move'], 'Run until something changes. Any key stops a run, an explore or a rest.'],
-  [['click'], 'Walk there, attack a monster, or act on your own tile.'],
-];
+// Keys that move you are handled apart from the keymap; they get their own rows,
+// with the letters the player has now (dirs: key -> [dx, dy], src/keys.js).
+const letters = (dirs, ids) => ids.map((id) => dirKeysOf(dirs, id).find(isLetter)).filter(Boolean).join(' ');
+export function moveRows(dirs = DIRS) {
+  const straight = letters(dirs, ['w', 's', 'n', 'e']), diag = letters(dirs, ['nw', 'ne', 'sw', 'se']);
+  return [
+    [['arrows', straight].filter(Boolean), 'Move, or attack whatever is in the way.'],
+    [[diag, 'numpad'].filter(Boolean), 'Move diagonally.'],
+    [['shift + move'], 'Run until something changes. Any key stops a run, an explore or a rest.'],
+    [['click'], 'Walk there, attack a monster, or act on your own tile.'],
+  ];
+}
+export const MOVE_ROWS = moveRows();
 const KEY_NAMES = { ' ': 'space', Escape: 'Esc', Numpad5: 'numpad 5', Enter: 'Enter', Tab: 'Tab' };
 export const keyName = (key) => KEY_NAMES[key] || key;
 const nice = (a) => String(a).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase()) + '.';
@@ -160,7 +168,7 @@ export const HELP_TABS = [
     id: 'keys', name: 'Keys',
     html: (ctx = {}) => `
       <table class="help-keys"><tbody>
-        ${MOVE_ROWS.map(([keys, text]) => `<tr><td>${keys.map(k).join(' ')}</td><td>${esc(text)}</td></tr>`).join('')}
+        ${moveRows(ctx.dirs || DIRS).map(([keys, text]) => `<tr><td>${keys.map(k).join(' ')}</td><td>${esc(text)}</td></tr>`).join('')}
         ${keyRows(ctx.keymap, ctx.keyHelp).map((r) => `<tr data-action="${esc(r.action)}"><td>${r.keys.map(k).join(' ')}</td><td>${esc(r.text)}</td></tr>`).join('')}
       </tbody></table>`,
   },
@@ -233,7 +241,8 @@ export function installHelpUi(UI, keymap) {
   // back: what Esc and the close button do (the title screen, when opened from there).
   P.showHelp = function showHelp(back, tab = this.helpTab || 'basics') {
     const done = () => (back ? back() : this.closeModal());
-    const ctx = { keymap, keyHelp: UI.keyHelp, reg: this.reg };
+    // The keys as the player has them now (src/keys.js), not only the defaults.
+    const ctx = { keymap: this.keymap || keymap, dirs: this.dirs || DIRS, keyHelp: UI.keyHelp, reg: this.reg };
     let cur = HELP_TABS.findIndex((t) => t.id === tab);
     if (cur < 0) cur = 0;
     this.openModal(`
@@ -245,6 +254,7 @@ export function installHelpUi(UI, keymap) {
         <span class="spacer"></span>
         ${this.showReading ? '<button class="btn" id="h-read">Text and hints</button>' : ''}
         ${this.showSound ? '<button class="btn" id="h-sound">Sound and motion</button>' : ''}
+        ${this.showKeys ? '<button class="btn" id="h-keys">Change keys</button>' : ''}
       </div>
       <p class="k" style="color:var(--dim);font-size:14px;margin-top:8px">${k('←')} ${k('→')} or the numbers switch topics.</p>`,
     (e) => {
@@ -272,6 +282,7 @@ export function installHelpUi(UI, keymap) {
     const again = () => this.showHelp(back, HELP_TABS[cur].id);
     if (document.getElementById('h-read')) document.getElementById('h-read').onclick = () => this.showReading(again);
     if (document.getElementById('h-sound')) document.getElementById('h-sound').onclick = () => this.showSound(again);
+    if (document.getElementById('h-keys')) document.getElementById('h-keys').onclick = () => this.showKeys(again);
     show(cur);
   };
 }

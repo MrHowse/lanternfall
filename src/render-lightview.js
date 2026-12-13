@@ -1,6 +1,6 @@
 // Lightview on the map (key w, src/ui-lightview.js): each tile in view washed
-// by its light level, with the level's number in the corner when the tiles are
-// big enough to read it (remembered tiles faintly, from what you saw); found umbral ground outlined; a relit lamp's shelter;
+// by its light level, with the level's number in the corner at every zoom
+// (remembered tiles faintly, wash and number, from what you saw); found umbral ground outlined; a relit lamp's shelter;
 // and your notice ring, a dashed square (noticing counts king moves) labelled
 // with its number. Render-only: reads lightview() from src/lightview.js, never
 // changes the game. Nothing moves, so it reads the same in a screenshot.
@@ -13,6 +13,8 @@ import { lightview } from './lightview.js';
 // Wash per light level (0 dark, 1 ambient, 2 lit), and the number's colour.
 export const LV_WASH = ['rgba(40,60,170,0.42)', 'rgba(70,200,140,0.30)', 'rgba(255,196,80,0.30)'];
 export const LV_INK = ['#9fb4ff', '#8ff0bf', '#ffd98a'];
+// Tiles at least this many pixels wide carry their number (the smallest zoom is 14).
+export const LV_DIGITS_MIN = 12;
 const RING = '#ff8a6a', BAIT = '#ffd27a', LAMP = '#fff0a0', UMBRAL = '#c8b0ff';
 
 export function installLightviewRender(R) {
@@ -33,9 +35,11 @@ export function installLightviewRender(R) {
     if (!view) return;
     const ctx = this.ctx;
     ctx.save();
-    // Washes, then the numbers.
-    const digits = cs >= 18;
-    ctx.font = `800 ${Math.max(9, Math.round(cs * 0.32))}px ui-monospace, monospace`;
+    // Washes, then the numbers: at every zoom, so the level never rests on colour alone
+    // (the colour-blind audit, group 11g: at the smallest zoom the 1 and 2 washes
+    // look alike with red-green colour blindness). LV_DIGITS_MIN is below the smallest zoom.
+    const digits = cs >= LV_DIGITS_MIN;
+    ctx.font = `800 ${Math.max(cs < 18 ? 8 : 9, Math.round(cs * 0.32))}px ui-monospace, monospace`;
     ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     for (let y = b.y0; y <= b.y1; y++) {
       for (let x = b.x0; x <= b.x1; x++) {
@@ -43,7 +47,10 @@ export function installLightviewRender(R) {
         if (!g.vis[i]) {
           // Remembered: a faint wash from what you saw (lasting light or not), no number.
           if (!lv.seen[i]) continue;
-          ctx.globalAlpha = 0.45; ctx.fillStyle = LV_WASH[view.memory[i]]; ctx.fillRect(X(x), Y(y), cs, cs); ctx.globalAlpha = 1;
+          ctx.globalAlpha = 0.45; ctx.fillStyle = LV_WASH[view.memory[i]]; ctx.fillRect(X(x), Y(y), cs, cs);
+          // ...and its number, as faint (11g: blue 0 and green 1 look alike with blue-yellow colour blindness).
+          if (digits) { ctx.fillStyle = LV_INK[view.memory[i]]; ctx.fillText(String(view.memory[i]), X(x) + 2, Y(y) + 1); }
+          ctx.globalAlpha = 1;
           continue;
         }
         const v = view.cells[i];

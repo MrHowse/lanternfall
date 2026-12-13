@@ -75,6 +75,28 @@ What changed, newest first, written for players. Each entry ends with a short
   *For modders:* everything in `mods/` is kept for offline play with nothing to
   register; fetch what must stay fresh with `cache: 'no-store'` (MODDING.md,
   "Testing your mod").
+- **Change any key.** *Change keys*, at the foot of Help and under *Text and
+  hints*, lists every action and each way of moving: choose one and press the
+  key you want. If something else had that key it is told in a line ("w was
+  Lightview, which takes k instead": it takes your old key when it has none
+  left), Delete clears a row and *Reset all* puts the usual keys back. A move
+  takes a letter, and Shift with it still runs; the arrows, the numpad, Esc, Tab
+  and Enter stay as they are. The action bar, Help's Keys tab, the key on each
+  hint and the guide's list follow your keys; Help's paragraphs still name the
+  usual ones. Kept with your settings, not in the save. The bot ignores it (UI
+  only). *For modders:* read `ui.keymap` and `ui.dirs`, not `KEYMAP`;
+  `ui.hintKey(key)` maps a default key (MODDING.md, "Hints").
+- **Less told by colour alone.** We looked at the map, the
+  side panel and the main sheets as players with each common colour blindness
+  see them. Spotted traps were four
+  colours of `^`, and the dart plate, tripwire and cracked floor looked alike;
+  they are now `^` (darts), `¬` (tripwire), `∞` (gas vent) and `╳` (cracked
+  floor). A gear comparison marks better and worse with ▲ and ▼ as well as
+  green and red, and says so to screen readers. Lightview numbers its tiles at
+  every zoom (at the smallest the 1 and 2 washes looked alike), and remembered
+  tiles faintly too. The bot ignores it (UI only). *For modders:* `?cvd=deut`,
+  `?cvd=prot` or `?cvd=trit` after the address shows the page through that
+  colour blindness (MODDING.md, "Hints").
 
 ## Long game II: knowledge you keep (December 2026)
 

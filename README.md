@@ -111,6 +111,15 @@ you see your files.)
 | `?` `esc` | Help, menu |
 | `Ctrl+Shift+P` | Performance meter (frame and turn times), for tinkerers |
 
+Every key above can be changed, except the arrows, the numpad, Esc, Tab and
+Enter: **Change keys** at the foot of Help (or under *Text and hints*). Choose a
+row and press the key you want; if another action had it, the sheet says so, and
+that action takes your old key when it has none left. A move takes a letter
+(Shift and the letter runs). Delete clears a row, *Reset all* goes back to the
+table above. The changes are kept with your settings in this browser; the action
+bar, Help's Keys tab and the key on each hint follow them, but Help's paragraphs
+still name the usual keys.
+
 
 ## A tour of the systems
 
@@ -125,8 +134,9 @@ click, a lamplighter's advice, six small objectives), three dozen one-time hints
 that teach by doing, help in seven tabs whose key list is built from the game's own
 keymap, tooltips with the real numbers on every stat (for the mouse, a held
 finger or the keyboard), personal bests on the game-over screen, a text size
-setting, a red arrow at the map's edge for a danger the view can't reach, and
-`D` to describe your surroundings for screen readers.
+setting, a red arrow at the map's edge for a danger the view can't reach,
+`D` to describe your surroundings for screen readers, keys you can change, and
+fewer things told by colour alone (traps each have their own shape).
 
 **Making a delver.** Pick a name, an ancestry (Wickfolk, Mirefolk, Gloamling,
 and two more to unlock), each with attribute changes and one trait, and a
@@ -367,6 +377,8 @@ in Node too (the tests and the bot use it there).
 | `src/ui-lamps.js`, `src/ui-landmarks.js` | The lamp side block, kindling and riding the line, lamp marks in the Shaft; landmark choices, side line and Shaft marks. |
 | `src/ui-pace.js`, `src/ui-whatsnew.js` | Auto-explore pace and the performance meter; the What's new card. |
 | `src/ui-tips.js` | The HUD's own tooltips: shown on hover, keyboard focus or a held finger, in place of the browser's `title` tooltips. |
+| `src/keys.js`, `src/ui-keys.js` | Keys you can change: the rules (one meaning a key, swaps, fixed keys, Shift and a moving letter runs) and the Keys sheet; the action bar and hint keys follow the changes. |
+| `src/cvd.js` | For developers: `?cvd=deut`, `?cvd=prot` or `?cvd=trit` in the address shows the page as someone with that colour blindness would see it (an SVG colour-matrix filter; nothing links to it). |
 | `src/audio.js` | Generated sound: effects, district ambience, the title tune, the Sound and motion sheet. |
 | `tools/landmark-kit.mjs` | Check your landmark defs, see placement rates, and test one in an open arena. |
 | `mods/` | Mods (`index.js` lists them; `example.js` is a worked example). See [MODDING.md](MODDING.md). |
@@ -384,6 +396,12 @@ node tools/test-all.mjs lamps    # only the files whose names contain "lamps"
 node tools/test-all.mjs --timeout 300  # kill and fail any file still running after 5 minutes (default 600)
 node tools/test-smoke.mjs        # just the smoke test: 30 seeded runs, save/load replays, every-step loads
 ```
+
+To check how something looks to a colour-blind player, open the game with
+`?cvd=deut`, `?cvd=prot` or `?cvd=trit` after the address (for example
+`http://localhost:8000/?cvd=deut`): the whole page is drawn through that
+colour-vision filter, with a label in the corner. It is a developer's tool;
+nothing in the game links to it and it saves nothing.
 
 GitHub Actions runs `node tools/test-all.mjs` on every push and pull request
 (`.github/workflows/test.yml`). Every push to `main` is also published to the site by

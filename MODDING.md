@@ -1265,10 +1265,10 @@ the health bar. The lantern gauge is order 0.
 ## Lightview
 
 `w` turns Lightview on or off (no turn passes). Every tile in sight is washed by
-its light level and numbered when the tiles are big enough: **0** dark, **1**
+its light level and numbered, at every zoom: **0** dark, **1**
 lasting light (moss, glowcaps, a relit lamp: `level.lit`), **2** lit by a source
 (`game.lightMap()`). Tiles you remember but cannot see are washed faintly from
-what you saw (`level.lit` only, never the live map). A dashed square round you is
+what you saw (`level.lit` only, never the live map), with a faint number. A dashed square round you is
 your notice ring, `game.stats().notice` (a shard's dark lowers it further): the
 square shape is honest, because noticing counts king moves (`dist()` in
 `src/fov.js`). With the lantern set down, a second square shows how far it lures
@@ -3054,6 +3054,17 @@ Your own keys can describe themselves in the help's Keys tab, which is built
 from the keymap: `UI.keyHelp.myAction = 'What it does.'` Without that, the row
 shows the action's name.
 
+**Keys the player has changed** (`src/keys.js`, the Keys sheet `src/ui-keys.js`).
+The player can give any action of the keymap, and each direction's letter, a
+key of their own; the changes are kept in the settings as `meta.keys` and laid
+over the defaults. Read the keys as they are now from the UI, not from
+`KEYMAP`: `ui.keymap` (key → action) and `ui.dirs` (key → `[dx, dy]`). An action
+your mod adds to `KEYMAP` gets a row in the Keys sheet too, named by the first
+sentence of its `UI.keyHelp` text. A hint's `key` is written as the default key
+and shown as the player's: `ui.hintKey('[')` gives the key that turns the
+lantern down now (or `null` if nothing does). Prose is not rewritten, so name a
+key in a sentence only where the hint's own key chip also shows it.
+
 The guide's lamplighter speaks in a speech bubble over their head while in
 town (`src/render-bubble.js`). The renderer draws one bubble at a time from
 `renderer.bubble = { id, text, t0, dur }`: the monster's id, the words (wrapped at
@@ -3072,6 +3083,16 @@ only: the log still carries the words.
 screen readers still read it. The map canvas keeps its own tooltip.
 `placeTip(rect, tipW, tipH, vw, vh)` is the pure placement, if you want the same
 rule for a box of your own.
+
+**Colour is never the only cue.** About one man in twelve sees red and green
+alike. Open the game with `?cvd=deut`, `?cvd=prot` or `?cvd=trit` after the
+address to see your monsters, tiles and panels as they would (`src/cvd.js`; a
+developer's filter, nothing links to it). If two things of yours share a glyph,
+make sure they also differ in lightness, or give one its own glyph: the
+spotted traps are `TRAP_GLYPHS` in `src/render.js` (`^ ¬ ∞ ╳`), not four colours
+of `^`. `tools/test-cvd.mjs` checks the game's own terrains this way (no two that
+can meet share a glyph in colours only colour blindness makes alike), and a gear
+comparison marks better and worse with ▲ and ▼ as well as green and red.
 
 **Describe surroundings.** `game.describeSurroundings()` (`src/describe.js`) is
 the `D` key's text: place, health, oil (and, through `describeLantern(l)`, where

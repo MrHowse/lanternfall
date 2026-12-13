@@ -75,6 +75,7 @@ button.row:hover,button.row:focus-visible{background:var(--panel2);border-color:
 .cmp .was{color:var(--dim)}
 .cmp .up{color:#7ddf6a}
 .cmp .down{color:#ff8a7a}
+.cmp .mk{font:.8em var(--glyph);margin-left:3px;vertical-align:.08em} /* better or worse as a shape too (group 11g) */
 .mhp{height:4px;background:#0008;border-radius:2px;margin-top:2px}.mhp i{display:block;height:100%;border-radius:2px}
 .empty{color:var(--dim);font-size:14px;padding:2px 6px}
 #mini{width:100%;height:auto;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;margin-top:6px;background:#07090b}

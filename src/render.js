@@ -42,6 +42,10 @@ const hash = (x, y) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
+// A spotted trap's glyph, by kind: darts fly up from the plate, a wire hooked
+// across, fumes curling, a flagstone cracked corner to corner.
+export const TRAP_GLYPHS = { dart: '^', alarm: '¬', gas: '∞', collapse: '╳' };
+
 // Base look of each terrain: background, glyph, glyph colour.
 const LOOK = {
   [T.FLOOR]: { bg: '#24201c', fg: '#5c5248', g: ['·', '·', '·', '·', '·', ',', '˙', ' '] },
@@ -56,11 +60,13 @@ const LOOK = {
   [T.ALTAR_USED]: { bg: '#24201c', fg: '#6a6258', g: ['Π'], bold: true },
   [T.SHELF]: { bg: '#2e2419', fg: '#8f6c44', g: ['≡'] },
   [T.FUNGUS]: { bg: '#1b2622', fg: '#6fe0c0', g: ['"', '♣', ',', '"', '‚'] },
-  // Spotted traps: all '^', told apart by colour (and the tooltip).
-  [T.PLATE]: { bg: '#2a221c', fg: '#ff8a5a', g: ['^'], bold: true },
-  [T.WIRE]: { bg: '#26221a', fg: '#e8d27a', g: ['^'], bold: true },
-  [T.VENT]: { bg: '#241f2a', fg: '#b48cff', g: ['^'], bold: true },
-  [T.CRACK]: { bg: '#1e1a17', fg: '#c9a27a', g: ['^'], bold: true },
+  // Spotted traps: each its own shape as well as its own colour (the colour-blind
+  // audit, group 11g: all four were '^', and the dart plate, tripwire and cracked
+  // floor look alike with red-green colour blindness). The tooltip names each one.
+  [T.PLATE]: { bg: '#2a221c', fg: '#ff8a5a', g: [TRAP_GLYPHS.dart], bold: true },
+  [T.WIRE]: { bg: '#26221a', fg: '#e8d27a', g: [TRAP_GLYPHS.alarm], bold: true },
+  [T.VENT]: { bg: '#241f2a', fg: '#b48cff', g: [TRAP_GLYPHS.gas], bold: true },
+  [T.CRACK]: { bg: '#1e1a17', fg: '#c9a27a', g: [TRAP_GLYPHS.collapse], bold: true },
   [T.UPSTAIRS]: { bg: '#1f2a26', fg: '#a8f0d0', g: ['<'], bold: true },
   // The town.
   [T.PAVE]: { bg: '#3a3128', fg: '#86725a', g: ['·', '·', '·', ' ', '∙', ' '] },
@@ -76,6 +82,7 @@ Object.assign(LOOK, UMBRAL_LOOK); // w2-umbral: what lies under umbral ground (s
 // Tiles with no look here (added by packs and mods) use their TILE glyph and colour.
 for (const k in TILE) if (!LOOK[k] && TILE[k].glyph) LOOK[k] = { bg: TILE[k].bg || '#24201c', fg: TILE[k].colour || '#b0a898', g: [TILE[k].glyph], bold: !!TILE[k].bold };
 for (const k in LOOK) { LOOK[k].bgc = hexRgb(LOOK[k].bg); LOOK[k].fgc = hexRgb(LOOK[k].fg); }
+export { LOOK }; // read by tools/test-cvd.mjs (no two terrains alike to a colour-blind eye)
 
 // Where an off-screen danger's arrow goes (group 11e). cam: the cell at the
 // middle of the view; half: [hx, hy], how far the arrows may sit from it, in

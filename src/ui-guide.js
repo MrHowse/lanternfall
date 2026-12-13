@@ -183,6 +183,8 @@ export function installGuideUi(UI) {
           <small>A short note the first time you meet something new. Each one shows once, ever.${seen ? ` You have seen ${seen}.` : ''}</small></div>
         <div class="setrow"><span>The guide</span><span><button class="btn" id="rd-guide" aria-pressed="${!this.guideOff()}" style="min-width:5em">${this.guideOff() ? 'Off' : 'On'}</button></span>
           <small>A lamplighter’s advice and six things to try, on your first descent or a guided one.</small></div>
+        ${this.showKeys ? `<div class="setrow"><span>Keys</span><span><button class="btn" id="rd-keys">Change keys</button></span>
+          <small>Give any action, or each way of moving, a key of your own.</small></div>` : ''}
         <div class="setrow"><span>Start over</span><span><button class="btn" id="rd-reset"${seen ? '' : ' disabled'}>Show every hint again</button></span></div>
         <div class="btns"><button class="btn main" id="rd-done"><kbd>Esc</kbd> Done</button>${this.showSound ? '<button class="btn" id="rd-sound">Sound and motion</button>' : ''}</div>`;
       this.labelSheet?.();
@@ -192,6 +194,7 @@ export function installGuideUi(UI) {
       $('rd-reset').onclick = () => { this.resetHints(); draw(); $('rd-done').focus(); };
       $('rd-done').onclick = done;
       if ($('rd-sound')) $('rd-sound').onclick = () => this.showSound(() => this.showReading(back));
+      if ($('rd-keys')) $('rd-keys').onclick = () => this.showKeys(() => this.showReading(back));
     };
     this.openModal('', (e) => { if (e.key === 'Escape') { e.preventDefault(); done(); } });
     draw();
@@ -311,7 +314,8 @@ export function installGuideUi(UI) {
     const log = $('log');
     if (log && this.game) {
       const keys = new Map();
-      for (const h of this.game._hintList || []) if (h.key) keys.set(h.text, h.key);
+      // (A key the player has changed shows as it is now: src/ui-keys.js.)
+      for (const h of this.game._hintList || []) { const k = this.hintKey ? this.hintKey(h.key) : h.key; if (k) keys.set(h.text, k); }
       for (const p of log.querySelectorAll('p.c-hint')) {
         if (p.querySelector('.hk')) continue;
         const key = keys.get(p.firstChild?.textContent);
@@ -328,7 +332,8 @@ export function installGuideUi(UI) {
     clearTimeout(this.hintTimer);
     const el = document.createElement('div');
     el.id = 'hint-toast'; el.setAttribute('role', 'status');
-    el.innerHTML = `<span class="lamp" aria-hidden="true">¤</span><p><small>A hint${h.key ? ` · <kbd>${esc(h.key)}</kbd>` : ''}</small>${esc(h.text)}</p><button aria-label="Dismiss hint" title="Dismiss">×</button>`;
+    const hk = this.hintKey ? this.hintKey(h.key) : h.key;
+    el.innerHTML = `<span class="lamp" aria-hidden="true">¤</span><p><small>A hint${hk ? ` · <kbd>${esc(hk)}</kbd>` : ''}</small>${esc(h.text)}</p><button aria-label="Dismiss hint" title="Dismiss">×</button>`;
     stage.appendChild(el);
     this.toastHint = h;
     el.querySelector('button').onclick = () => { el.remove(); this.toastHint = null; };
@@ -483,12 +488,13 @@ export function installGuideUi(UI) {
       stage.appendChild(el);
     }
     const cur = OBJECTIVES.find((o) => G.obj[o.id] == null);
+    const okey = (key) => (key && this.hintKey ? this.hintKey(key) : key); // as the player has the keys now
     const said = G.lamp && G.lamp.said > 0 && G.lamp.said <= GUIDE_LINES.length && g.s.turn - G.lamp.at < GUIDE_LINE_GAP + 4 ? GUIDE_LINES[G.lamp.said - 1] : null;
     const html = `<h4><span>First descent</span><button class="x" id="guide-x" title="Hide the card for this descent" aria-label="Hide the card for this descent">×</button></h4>
       ${said ? `<p class="say"><b>l</b>${esc(said)}</p>` : ''}
       <ol>${OBJECTIVES.map((o) => {
         const done = G.obj[o.id] != null;
-        return `<li class="${done ? 'done' : o === cur ? 'cur' : ''}${this.guideFresh === o.id ? ' fresh' : ''}"><span class="box" aria-hidden="true"></span><span>${esc(o.text)}${o.key ? ` ${o.key.split(' ').map((k) => `<kbd>${esc(k)}</kbd>`).join(' ')}` : ''}<span class="sr-only">${done ? ' (done)' : ''}</span></span></li>`;
+        return `<li class="${done ? 'done' : o === cur ? 'cur' : ''}${this.guideFresh === o.id ? ' fresh' : ''}"><span class="box" aria-hidden="true"></span><span>${esc(o.text)}${okey(o.key) ? ` ${okey(o.key).split(' ').map((k) => `<kbd>${esc(k)}</kbd>`).join(' ')}` : ''}<span class="sr-only">${done ? ' (done)' : ''}</span></span></li>`;
       }).join('')}</ol>
       ${G.done != null ? `<p class="end">${esc(GUIDE_DONE)}</p>` : ''}
       <button class="off" id="guide-off">Hide the guide for good</button>`;

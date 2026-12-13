@@ -74,12 +74,12 @@ const pctOf = (f) => Math.round(f * 100);
 const ATTR_HINT = { might: 'melee damage, throws', agility: 'accuracy, dodge', wits: 'oil, traps, wands, experience', grit: 'health, healing, poison' };
 const withArticle = (n) => (/^(the|an?) /i.test(n) || /^[A-Z]/.test(n) ? n : (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n);
 
-const DIRS = {
-  ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
-  Home: [-1, -1], PageUp: [1, -1], End: [-1, 1], PageDown: [1, 1],
-  k: [0, -1], j: [0, 1], h: [-1, 0], l: [1, 0], y: [-1, -1], u: [1, -1], b: [-1, 1], n: [1, 1],
-  Numpad8: [0, -1], Numpad2: [0, 1], Numpad4: [-1, 0], Numpad6: [1, 0], Numpad7: [-1, -1], Numpad9: [1, -1], Numpad1: [-1, 1], Numpad3: [1, 1],
-};
+// The direction keys (arrows, h j k l y u b n, numpad), and the player's own
+// changes to them and to KEYMAP (group 11f): src/keys.js, the sheet src/ui-keys.js.
+import { DIRS, DIR_VECS, effectiveKeymap, effectiveDirs, cleanOverrides } from './keys.js';
+import { installKeysUi } from './ui-keys.js';
+// ?cvd=deut|prot|trit: see the page as a colour-blind player would (developers only; src/cvd.js).
+import { installCvd } from './cvd.js';
 
 // The pack screen's and the shop's kinds, in order: what is not in use is listed
 // under these headings. A kind not named here (a mod's own) goes under Other.
@@ -114,6 +114,11 @@ export function gearRows(now, then) {
   return rows;
 }
 
+// One gearRows row as HTML. Better or worse shows as ▲ or ▼ as well as green or
+// red (the colour-blind audit, group 11g: the two colours look alike with
+// red-green colour blindness, and a tie on the damage sum is decided by colour alone).
+export const gearRowHtml = (r) => `${r.label} <span class="was">${r.was}</span> → <b class="${r.better ? 'up' : 'down'}">${r.will}<span class="mk" aria-hidden="true">${r.better ? '▲' : '▼'}</span><span class="sr-only"> (${r.better ? 'better' : 'worse'})</span></b>`;
+
 export class UI {
   // Side-panel extras: { id, order, html(game) }, shown in order under the vitals (src/ui-lantern.js).
   static sideBlocks = [];
@@ -130,6 +135,7 @@ export class UI {
     this.modalKey = null;
     this.actions = 0;
     this.bind();
+    installCvd(); // does nothing without ?cvd= in the address
     this.soundLabel();
     this.installLegendUi();
     this.installSound();
@@ -179,6 +185,10 @@ export class UI {
     this.srLast = null; this.logStick = true;
     this.after();
   }
+
+  // What each key does now: the defaults with the player's changes (meta.keys) laid over them.
+  get keymap() { return effectiveKeymap(KEYMAP, cleanOverrides(this.meta?.keys)); }
+  get dirs() { return effectiveDirs(DIRS, cleanOverrides(this.meta?.keys)); }
 
   // Lifetime totals that unlock callings and ancestries.
   totals() { return this.chronicle().totals; } // src/ui-chronicle.js
@@ -263,18 +273,19 @@ export class UI {
     const g = this.game; if (!g || g.s.over) return;
     if (this.targeting) { this.targetKey(e); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    // Numpad keys go by position (so they work with NumLock on or off); letters by character.
-    const dir = DIRS[e.code?.startsWith('Numpad') ? e.code : e.key] || DIRS[e.key.toLowerCase?.()];
-    const isVi = 'hjklyubnHJKLYUBN'.includes(e.key) && e.key.length === 1;
-    if (dir && (e.key.startsWith('Arrow') || e.code?.startsWith('Numpad') || isVi || ['Home', 'End', 'PageUp', 'PageDown'].includes(e.key))) {
+    // Numpad keys go by position (so they work with NumLock on or off); letters by
+    // character, and Shift and a moving letter runs (its upper case finds it).
+    const dirs = this.dirs, keymap = this.keymap;
+    const dir = dirs[e.code?.startsWith('Numpad') ? e.code : e.key] || (e.key in keymap ? null : dirs[e.key.toLowerCase?.()]);
+    if (dir) {
       e.preventDefault();
       if (e.shiftKey) this.run(dir);
       else this.do(() => g.move(dir[0], dir[1]));
       return;
     }
-    if (e.repeat && !['.', ' ', '5', 'Clear', '+', '=', '-'].includes(e.key)) return;
-    const k = e.key;
-    const act = KEYMAP[e.code === 'Numpad5' ? 'Numpad5' : k];
+    const act = keymap[e.code === 'Numpad5' ? 'Numpad5' : e.key];
+    // A held key repeats only waiting and zooming.
+    if (e.repeat && !['wait', 'zoomin', 'zoomout'].includes(act)) return;
     if (act) { e.preventDefault(); this.command(act); }
   }
 
@@ -368,7 +379,7 @@ export class UI {
 
   run(dir) {
     const g = this.game;
-    const open = () => { const p = g.player; let n = 0; for (const [dx, dy] of Object.values(DIRS).slice(0, 8)) if (g.walkableAt(p.x + dx, p.y + dy)) n++; return n; };
+    const open = () => { const p = g.player; let n = 0; for (const [dx, dy] of Object.values(DIR_VECS)) if (g.walkableAt(p.x + dx, p.y + dy)) n++; return n; };
     let first = true, shape = open(), steps = 0;
     this.runAuto(() => {
       const p = g.player, nx = p.x + dir[0], ny = p.y + dir[1];
@@ -630,19 +641,21 @@ export class UI {
     if (e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     if (e.key === 'Escape') { this.endTarget(); return; }
-    if (e.key === 'Enter' || e.key === ({ zap: 'z', fire: 'v', hook: 'v', lance: 'a', cast: 's' }[t.mode] || 't')) { this.fire(); return; }
+    const keymap = this.keymap, dirs = this.dirs;
+    // Enter, or the key that started the aim, lets fly.
+    if (e.key === 'Enter' || keymap[e.key] === ({ zap: 'zap', fire: 'fire', hook: 'fire', lance: 'lance', cast: 'rites' }[t.mode] || 'throw')) { this.fire(); return; }
     if (e.key === 'Tab' || e.key === ' ') {
       if (!t.list.length) return;
       t.i = (t.i + (e.shiftKey ? -1 : 1) + t.list.length) % t.list.length;
       const m = t.list[t.i]; this.setTarget(m.x, m.y); return;
     }
-    const dir = DIRS[e.code?.startsWith('Numpad') ? e.code : e.key] || DIRS[e.key.toLowerCase?.()];
+    const dir = dirs[e.code?.startsWith('Numpad') ? e.code : e.key] || (e.key in keymap ? null : dirs[e.key.toLowerCase?.()]);
     // Shift moves the aim five tiles at a time.
     if (dir) { const k = e.shiftKey ? 5 : 1; this.setTarget(t.x + dir[0] * k, t.y + dir[1] * k); return; }
     // Any other command key: help, sound, zoom and the character sheet keep the
     // aim; anything else only puts the aim away (no turn spent, press it again).
-    if (e.altKey || e.repeat && !['+', '=', '-'].includes(e.key)) return;
-    const act = KEYMAP[e.key];
+    const act = keymap[e.key];
+    if (e.altKey || e.repeat && !['zoomin', 'zoomout'].includes(act)) return;
     // Keys that would act (wait, explore, pick up...) only put the aim away; looking keys keep it.
     if (act) { if (['help', 'sound', 'soundsheet', 'describe', 'zoomin', 'zoomout', 'char', 'lightview'].includes(act)) this.command(act); else this.endTarget(); }
   }
@@ -1379,7 +1392,7 @@ export class UI {
       const where = old ? `In place of your ${esc(g.itemName(old))}` : slot === 'weapon' ? 'In place of your bare hands' : `In your empty ${esc(SLOT_NAMES[slot] || slot)} slot`;
       if (stuck) return `<p class="cmp"><span class="k">${where}:</span> it is cursed and will not come off.</p>`;
       const body = rows.length
-        ? rows.map((r) => `${r.label} <span class="was">${r.was}</span> → <b class="${r.better ? 'up' : 'down'}">${r.will}</b>`).join(' · ')
+        ? rows.map(gearRowHtml).join(' · ')
         : '<span class="k">no change to damage, accuracy, dodge, armour, crit or sight</span>';
       return `<p class="cmp"><span class="k">${where}:</span> ${body}</p>`;
     }).join('');
@@ -1760,6 +1773,8 @@ installLanternArtsUi(UI);
 // The Rites sheet: s lists your spells, S casts the last again (src/ui-rites.js).
 installRitesUi(UI);
 installHelpUi(UI, KEYMAP);
+// Keys you can change, from Help and from Text and hints (src/ui-keys.js).
+installKeysUi(UI, KEYMAP);
 installGuideUi(UI);
 export { KEYMAP };
 // Auto-explore pace and the Ctrl+Shift+P performance meter (src/ui-pace.js).
