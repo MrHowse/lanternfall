@@ -260,7 +260,7 @@ test('the Codex tab: found pages, ??? for the rest, pages found tonight marked, 
 });
 
 test('a save keeps the echo, and it plays after loading', () => {
-  assert.equal(SAVE_VERSION, 14); // 12: echoes; 13: district secrets; 14: the Remnants
+  assert.equal(SAVE_VERSION, 15); // 12: echoes; 13: district secrets; 14: the Remnants; 15: kept lamps
   const g = withEcho('ech-save');
   const e = g.level.lastNight;
   const g2 = new Game(reg, JSON.parse(JSON.stringify(g)));

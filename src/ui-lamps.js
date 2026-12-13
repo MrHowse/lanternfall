@@ -9,6 +9,7 @@ import { KINDLE_HEAT, KINDLE_FEED, LAMP_OIL, LAMP_DEPTHS, STARVE_AT, RIDE_TURNS 
 import { DIAL, BLAZE_MIN_OIL } from './lantern.js';
 import { MAX_DEPTH } from './game.js';
 import { lampEntry } from './lamps.js';
+import { KEPT_TEXT } from './data/kept.js';
 
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
 
@@ -33,6 +34,7 @@ const STYLE = `
 .shaft .mk .lampmk.lit{color:#ffd27a;font-size:16px;line-height:1;text-shadow:0 0 6px #ffb860,0 0 12px #ffb860aa}
 .shaft .mk .lampmk.dark{color:#4a5260}
 .shaft .mk .lampmk.ever{color:#c9a85a;font-size:15px;line-height:1}
+.shaft .mk .lampmk.kept{color:#e8c070;font-size:15px;line-height:1;text-shadow:0 0 5px #ffb86088}
 .shaft .mk .lampreg{font-size:11px;color:#c9b98a;margin-left:1px;vertical-align:1px}
 `;
 
@@ -77,7 +79,7 @@ export function lampsHtml(g) {
       : own && !feed ? `<button data-dial="${open}" title="Open the lantern again (f): the wick takes your flame. No time passes.">${Math.ceil(left / (KINDLE_FEED[open] || 1)) <= 1 ? 'Let it catch' : 'Open up'}</button>` : '';
     button = `${hold}${feed ? '<button data-lact="wait" title="Wait a turn beside the lamp (. or space)">Wait</button>' : ''}<span>Step away and it goes out.</span>`;
   } else if (s.depth === 0) {
-    if (besideTile(lv, p.x, p.y, T.LAMP) && n) {
+    if (besideTile(lv, p.x, p.y, T.LAMP) && (g.lineDepths?.().length || n)) {
       lines.push('<b>A lamp post.</b> The line runs from here to every lamp you have lit below.');
       button = '<button data-lact="pickup" title="Ride the lamp line (g)">Ride the line</button><span><kbd>g</kbd></span>';
     }
@@ -87,6 +89,10 @@ export function lampsHtml(g) {
     if (near && l.lit && g.onDawnRoad?.()) {
       // The Dawn Road (src/dawnroad.js): no ride home, but a refuge.
       lines.push('<b>A burning city lamp: a refuge.</b> The lamp line will not carry the stone, but no hollow will step into this ring. Rest here (<kbd>r</kbd>) while they wait at its edge.');
+    } else if (near && l.lit && g.keptUnclaimed?.()) {
+      // Kept lamps (src/kept.js): the lamplighters kept it lit; top it up to make it yours.
+      lines.push(`<b>A kept lamp.</b> ${KEPT_TEXT.tip(Number(g.keptEntry?.(s.depth)?.nights) || 1)} Or hold its post ${RIDE_TURNS} turns to ride home.`);
+      button = '<button data-lact="pickup" title="Top it up, or ride the line home (g)">Top up or ride</button><span><kbd>g</kbd></span>';
     } else if (near && l.lit) {
       lines.push(`<b>A burning city lamp.</b> Hold its post for ${RIDE_TURNS} turns and it carries you home to Emberwell, free. Not with anything hunting you.`);
       button = '<button data-lact="pickup" title="Ride the line home (g)">Ride home</button><span><kbd>g</kbd></span>';
@@ -118,12 +124,17 @@ export function lampMarker(g, d, chron = null) {
   const reg = e ? `<span class="lampreg" title="${escq(registerTip(e))}">×${e.relit}</span>` : '';
   if (!g) {
     if (!chron) return '';
+    const k = chron.keptLamps?.[d];
+    if (k && Number(k.nights) >= 1) return `<span class="lampmk ever kept" title="${escq(`${KEPT_TEXT.shaft(Number(k.nights))} ${registerTip(e)}`)}">Ψ</span>${reg}`;
     return `<span class="lampmk ${e ? 'ever' : 'dark'}" title="${escq(registerTip(e))}">Ψ</span>${reg}`;
   }
   const lit = !!g.s?.lamps?.[d];
+  // Kept lamps (src/kept.js): burning for this descent, but not yours until topped up.
+  const kept = !lit && g.keptEntry?.(d);
+  if (kept && d <= (g.s?.stats?.deepest || 0)) return `<span class="lampmk kept" title="${escq(`${KEPT_TEXT.shaft(Number(kept.nights))} Top it up to make it yours. ${registerTip(e)}`)}">Ψ</span>${reg}`;
   // Only depths you have reached this descent: a mark on 'not yet' only reads as noise.
   // Not reached yet: only the register's count, as a small, plain mark.
-  if (!lit && d > (g.s?.stats?.deepest || 0)) return e ? `<span class="lampreg solo" title="${escq(`Not reached this descent. ${registerTip(e)}`)}">Ψ×${e.relit}</span>` : '';
+  if (!lit && d > (g.s?.stats?.deepest || 0)) return e ? `<span class="lampreg solo" title="${escq(`Not reached this descent.${kept ? ` ${KEPT_TEXT.shaft(Number(kept.nights))}` : ''} ${registerTip(e)}`)}">Ψ×${e.relit}</span>` : '';
   const now = lit ? 'Its city lamp burns again' : 'Its city lamp is dark';
   return `<span class="lampmk ${lit ? 'lit' : 'dark'}" title="${escq(`${now}. ${registerTip(e)}`)}">Ψ</span>${reg}`;
 }

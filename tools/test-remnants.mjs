@@ -493,8 +493,8 @@ test('every kind of help does what it says (item, rest, heal, rumour, ferry, cha
 });
 
 // ---------- saving ----------
-test('a save keeps the hold, its people, the stock and an open parley (SAVE_VERSION 14)', () => {
-  assert.equal(SAVE_VERSION, 14);
+test('a save keeps the hold, its people, the stock and an open parley (SAVE_VERSION 15)', () => {
+  assert.equal(SAVE_VERSION, 15);
   const g = holdFor('punt', 'rem-save');
   const m = members(g)[0], p = g.player;
   openParley(g, m);

@@ -29,6 +29,9 @@
 //   callings     calling mastery (from v6): { callingId: { runs, deepest, wins } }, every
 //                descent counted by its calling (a win as depth 15); depth 6 opens the
 //                calling's second kit (src/mastery.js, src/data/mastery.js)
+//   keptLamps    kept lamps (from v6): { depth: { nights, night, by } }, city lamps the
+//                lamplighters keep burning for a night or two after a relight; a descent
+//                finds them lit (src/kept.js, src/data/kept.js)
 //
 // Versions: 1 the first Chronicle (wave 1); 2 adds `legends`, carried over
 // from lanternfall.meta.v1 so nobody loses the uniques and relics they found;
@@ -45,7 +48,9 @@
 // `wardenTier`, the Warden's long memory: tier 1 is open to anyone who has
 // won (totals.wins), nothing has been won at a tier yet; and `callings`,
 // each calling's runs, deepest and wins, rebuilt from the records kept (the
-// newest RECORDS_MAX, so older play is not recovered).
+// newest RECORDS_MAX, so older play is not recovered); and `keptLamps`, the
+// lamps the lamplighters keep burning, which starts empty (no lamp was kept
+// before).
 
 // The storage key keeps its '.v1' for good: the schema version lives inside the
 // Chronicle, in `v`, so an upgrade never has to move it to a new key.
@@ -54,6 +59,7 @@ import { addPages } from './monsterpages.js';
 import { cleanLedger, emptyLedger } from './data/ledger.js';
 import { cleanTier } from './data/warden-tiers.js';
 import { cleanMastery, masteryFromRecords } from './data/mastery.js';
+import { cleanKept } from './data/kept.js';
 
 export const CHRONICLE_KEY = 'lanternfall.chronicle.v1';
 // The schema version this game writes. Raise it by one whenever a new Chronicle
@@ -75,6 +81,7 @@ export function emptyChronicle() {
     ledger: emptyLedger(),
     wardenTier: cleanTier(),
     callings: {},
+    keptLamps: {},
   };
 }
 
@@ -199,12 +206,14 @@ export const CHRONICLE_MIGRATIONS = {
   // key (a hand-edited file's) are kept; anything else becomes 0. The Warden's
   // long memory opens tier 1 to anyone who has won; nothing was won at a tier.
   // Calling mastery counts each calling from the records kept (only the newest
-  // RECORDS_MAX, so older play is not recovered).
+  // RECORDS_MAX, so older play is not recovered). Kept lamps start empty: no
+  // lamp was kept before (a stray `keptLamps` key's sound entries are kept).
   5(c) {
     c.ledger = cleanLedger(c.ledger);
     const wins = count(c.totals && typeof c.totals === 'object' ? c.totals.wins : 0);
     c.wardenTier = { open: wins >= 1 ? 1 : 0, best: 0 };
     c.callings = masteryFromRecords(c.records);
+    c.keptLamps = cleanKept(c.keptLamps);
   },
 };
 
@@ -255,6 +264,7 @@ function fillChronicle(c) {
   out.ledger = cleanLedger(out.ledger);
   out.wardenTier = cleanTier(out.wardenTier, out.totals.wins);
   out.callings = cleanMastery(out.callings);
+  out.keptLamps = cleanKept(out.keptLamps);
   out.v = Math.max(CHRONICLE_VERSION, chronicleVersion(c));
   out.night = Number(out.night) || 0;
   return out;

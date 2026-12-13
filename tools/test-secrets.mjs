@@ -62,7 +62,7 @@ const vaultCells = (r) => {
 const inVault = (r, x, y) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
 
 // ---------- the map ----------
-test('the map: every homed entry is live, none twice, never the Hall, the rest are the unhomed six', () => {
+test('the map: every homed entry is live, none twice, never the Hall, the rest are the unhomed seven', () => {
   const g = new Game(reg).newRun('sec-map');
   const live = new Set(g.loreLiveList().map((e) => e.id));
   assert.deepEqual(SECRET_DISTRICTS, DISTRICTS.filter((d) => d.id !== 'hall').map((d) => d.id));
@@ -427,7 +427,7 @@ test('first sight says the district’s words, once; a revisit does not dig agai
 });
 
 test('a save keeps the vault and where each went (SAVE_VERSION 13; 14: the Remnants)', () => {
-  assert.equal(SAVE_VERSION, 14);
+  assert.equal(SAVE_VERSION, 15);
   const g = withVault('nave', 'sec-save') || withVault('nave', 'sec-save-2');
   const r = g.secretVault();
   const g2 = new Game(reg, JSON.parse(JSON.stringify(g)));

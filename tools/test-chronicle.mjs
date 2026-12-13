@@ -64,7 +64,7 @@ const stepOn = (g, gl) => {
 
 test('chronicle: empty chronicle has the reserved keys and survives a JSON round trip', () => {
   const c = emptyChronicle();
-  for (const k of ['v', 'night', 'totals', 'records', 'line', 'gutters', 'lore', 'codex', 'wardenMemory', 'hints', 'flags', 'mods', 'legends', 'monsters', 'ledger', 'wardenTier', 'callings']) assert.ok(k in c, k);
+  for (const k of ['v', 'night', 'totals', 'records', 'line', 'gutters', 'lore', 'codex', 'wardenMemory', 'hints', 'flags', 'mods', 'legends', 'monsters', 'ledger', 'wardenTier', 'callings', 'keptLamps']) assert.ok(k in c, k);
   const { chron } = advanceChronicle(c, SUM(), [death(REC())]);
   const back = normaliseChronicle(JSON.parse(JSON.stringify(chron)));
   assert.deepEqual(back, chron);
@@ -161,6 +161,9 @@ test('chronicle versions: the frozen v1 veteran loads unchanged in meaning', () 
     assert.equal(chron.callings[id].wins, rs.filter((r) => r.won).length, `callings.${id}.wins`);
     assert.ok(chron.callings[id].deepest >= Math.max(...rs.map((r) => r.deepest || 0)), `callings.${id}.deepest`);
   }
+  // Kept lamps (group 10's step 5 -> 6): none in a v1 Chronicle, so none kept.
+  assert.ok(!('keptLamps' in raw), 'a v1 Chronicle has no kept lamps');
+  assert.deepEqual(chron.keptLamps, {});
   // Loading again changes nothing (the chain runs once), and the next night folds the same.
   assert.deepEqual(readChronicleText(JSON.stringify(chron)).chron, chron);
   assert.equal(readChronicleText(JSON.stringify(chron)).from, CHRONICLE_VERSION);

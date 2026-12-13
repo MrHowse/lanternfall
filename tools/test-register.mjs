@@ -75,16 +75,18 @@ test('register: the Night card tells of a lamp relit for the first time, once pe
   assert.deepEqual(r.changes, [L.REGISTER_TEXT.firstOne(2), STALL_TEXT.opens('The Cellarways'), L.REGISTER_TEXT.firstOne(3), L.REGISTER_TEXT.firstOne(4)]);
   assert.deepEqual(foldLampLines(['x', ...r.changes, 'y']), ['x', L.REGISTER_TEXT.firstMany([2, 3, 4]), STALL_TEXT.opens('The Cellarways'), 'y']);
   r = night(r.chron, 'B', [2, 5]);
+  const noKept = (ls) => ls.filter((l) => !/has gone out|gutters\.$/.test(l)); // kept lamps burning down (src/kept.js)
+  r.changes = noKept(r.changes);
   assert.deepEqual(r.changes, [L.REGISTER_TEXT.firstOne(5), STALL_TEXT.opens('The Chandlers’ Ward')], 'an old lamp says nothing');
   assert.deepEqual(foldLampLines(r.changes), r.changes);
   c = r.chron;
   c = night(c, 'C', [6, 7, 8, 9, 10, 11, 12, 13]).chron;
   assert.equal(c.flags.lampsAll, undefined);
   r = night(c, 'D', [14]);
-  assert.deepEqual(r.changes, [L.REGISTER_TEXT.firstOne(14), STALL_TEXT.opens('Rootward'), L.REGISTER_TEXT.all(13)]);
+  assert.deepEqual(noKept(r.changes), [L.REGISTER_TEXT.firstOne(14), STALL_TEXT.opens('Rootward'), L.REGISTER_TEXT.all(13)]);
   assert.equal(r.chron.flags.lampsAll, r.chron.night);
   assert.equal(lampRegister(r.chron).allNight, r.chron.night);
-  assert.deepEqual(night(r.chron, 'E', [2, 14]).changes, [], 'said once');
+  assert.deepEqual(noKept(night(r.chron, 'E', [2, 14]).changes), [], 'said once');
 });
 
 test('register: an old Chronicle (lamps counted, no register) keeps its count as "before the register"', () => {
@@ -165,7 +167,7 @@ test('register: the Shaft marks every lamp on the title screen, and adds the cou
   assert.equal(lampMarker(null, 3), '', 'no Chronicle, no marks');
   const g = new Game(reg).newRun('reg-shaft', 'wanderer', { chronicle: c });
   g.s.stats.deepest = 2;
-  assert.match(lampMarker(g, 3, c), /^<span class="lampreg solo" title="Not reached this descent\. The register: relit on 2 nights[^"]*">Ψ×2<\/span>$/, 'not reached: only the count');
+  assert.match(lampMarker(g, 3, c), /^<span class="lampreg solo" title="Not reached this descent\. Kept burning by the lamplighters: 2 more nights\. The register: relit on 2 nights[^"]*">Ψ×2<\/span>$/, 'not reached: only the count (and its kept nights, src/kept.js)');
   assert.equal(lampMarker(g, 4, c), '', 'not reached, never relit: nothing');
   g.s.lamps = { 3: true };
   assert.match(lampMarker(g, 3, c), /lampmk lit.*burns again\. The register: relit on 2 nights/);

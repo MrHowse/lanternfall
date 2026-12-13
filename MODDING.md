@@ -1337,6 +1337,7 @@ New events (the older ones are in the Events table above):
 | `lampLit` | `depth, lamp` (a city lamp caught; see City lamps) |
 | `firstLight` | `depth, lamp, monsters` (a city lamp's first light, just after `lampLit`; the monsters it caught, perhaps none) |
 | `lampLine` | `depth` (you rode the lamp line; 0 is home) |
+| `lampTended` | `depth, lamp` (a kept lamp topped up: this descent's now; not `lampLit`, see "Kept lamps") |
 
 A `walkable` filter runs for every tile of every path search, so give it a
 `tiles` list of the tile ids it cares about (`fn.tiles = [api.T.CANAL]`). While
@@ -2234,10 +2235,10 @@ What you know of the city opens its hiding places (roadmap group 9, item 3).
 Every live Lore of Ruin entry has a **home district** (`SECRET_HOMES` in
 `src/data/secrets.js`): eight in each of the Cellarways, the Chandlers' Ward,
 Bellwater and the Wickworks, seven in the Glass Nave and Rootward. The Warden's
-Hall has none. Six live entries are homed nowhere on purpose (`SECRET_UNHOMED`):
+Hall has none. Seven live entries are homed nowhere on purpose (`SECRET_UNHOMED`):
 `warden-starved` (the Hall), `dawn-road` and `refuge` (the Dawn Road, after a
 win), `wickwrights` and `votaries` (one calling each), and `parley` (the
-Remnants, live after the map was frozen). An entry is homed only
+Remnants) and `kept-lamp` (kept lamps), both live after the map was frozen. An entry is homed only
 where it can really be learnt (`tools/test-secrets.mjs` checks the depths), and
 the hard ones are spread evenly, two or three to a district. The map is frozen data:
 an id it does not list (an entry still to come, a mod's entry) belongs nowhere
@@ -2438,6 +2439,7 @@ JSON in the backup and put it back under the main key.
   ledger: { finished, paid, kinds: {}, title },  // the Wick Ledger (version 6): contracts finished, paid, by kind (see Bounties)
   wardenTier: { open, best },  // the Warden's long memory (version 6): the highest tier offered, the highest won at
   callings: { sapper: { runs, deepest, wins } },  // calling mastery (version 6): each calling's descents, deepest (a win as 15) and wins
+  keptLamps: { 4: { nights, night, by } },  // kept lamps (version 6): lamps the lamplighters keep burning (see City lamps, "Kept lamps")
 }
 ```
 
@@ -2551,7 +2553,9 @@ and `callings`, calling mastery: the same step rebuilds each calling's runs,
 deepest and wins from the records kept (`masteryFromRecords` in
 `src/data/mastery.js`). Records keep only the newest 100 descents, so older play
 is not recovered: a long-time player may find a kit still shut that an older
-night had earned. Version 5 (the Keeper
+night had earned. The same step starts `keptLamps` empty (`cleanKept` in
+`src/data/kept.js` keeps only sound entries a hand-edited file may hold): no
+lamp was kept before. Version 5 (the Keeper
 ending) added the totals `keeperWins` and `dawnWins` (`ENDING_TOTAL_KEYS`):
 step 4 sets each to 0 unless a finite count of 0 or more is already there.
 `dawnWins` had been counted since the Dawn Road without a step; old records
@@ -2856,7 +2860,8 @@ character: the streets do not depend on who walks them). `chronStart` sets
 `s.walk = { seed, name, night, depth, x, y, place, by, at, told, seen, stood,
 passed }` (only on the record's own seed) and turns the memories off
 (`s.flame.off`, as `memories: false` does). On a road, as on the daily descent,
-no gutterlights are set down; the Warden remembers no calling; there is no rite
+no gutterlights are set down; the Warden remembers no calling; no lamp is kept
+lit (see "Kept lamps"); there is no rite
 of the chosen flame and no standing grudge contract (both need memories). That
 keeps the night as close to theirs as the city can make it. What still differs:
 the character, what play does, and the mods loaded (another set of mods, or
@@ -3387,8 +3392,8 @@ A lit lamp (`T.LAMP_LIT`) is permanent:
 
 Run state: `s.lamps = { depth: true }`, `s.kindle = { depth, x, y, heat }` while you coax, `s.lampRide`
 while you hold a lit lamp's post, and
-`level.lamp = { x, y, lit, paid, roused }`. Every number is a named constant in
-`src/data/lamps.js`.
+`level.lamp = { x, y, lit, paid, roused }` (and `kept`, `tended` on a kept lamp,
+below). Every number is a named constant in `src/data/lamps.js`.
 
 Events and filters it uses: `levelStart` (placing, the hall, arriving by the
 line), `turn` and `moved` (coaxing, holding the post, stepping away), `enterTown` (the square
@@ -3446,9 +3451,10 @@ as `[[name, n], ...]`, most first, or null). The words are `REGISTER_TEXT` in
 `src/data/lamps.js`.
 
 It changes nothing below: every in-run effect (the town glow, the Warden's
-health, the line, the relight contract) reads this descent's `s.lamps`, so every
-descent's lamps start dark; only Emberwell's stalls read the register, at the
-start of a descent (below). Where it shows: the Shaft marks every lamp
+health, the line, the relight contract) reads this descent's `s.lamps`, so a
+descent's lamps start dark but for the kept ones (`chron.keptLamps`, "Kept
+lamps" below, not the register); only Emberwell's stalls read the register, at
+the start of a descent (below). Where it shows: the Shaft marks every lamp
 (gold if it has ever burned again, with `×n` for its nights, and who lit it in
 the tooltip; `lampMarker(game, depth, chron)` in `src/ui-lamps.js`) and adds one
 register line under the legend; the Night card tells of a lamp relit for the
@@ -3463,6 +3469,59 @@ says when a district's last lamp comes in (`STALL_TEXT.opens`, folded with
 `foldStallLines` when several open on one night), and the Shaft says under each
 district's name whether its stall is open or how many of its lamps have burned
 (`districtRegister(chron, districtId)` in `src/stalls.js`).
+
+### Kept lamps
+
+A lamp relit on a night stays lit for a night or two: Emberwell's lamplighters
+keep it burning (roadmap group 10, "Lamp vigils"; in the game the word is *kept*,
+since a vigil is the Votary's). The code is `src/kept.js`, the numbers and words
+`src/data/kept.js`.
+
+```js
+chron.keptLamps = {
+  4: { nights: 2,      // nights it still burns (1..KEEP_MAX); at 0 it is gone from the list
+       night: 19,      // the last night it was relit or topped up
+       by: 'Ada Fenn' }, // who did it (the run's name), or null
+}
+```
+
+- **Writing.** A second `'lampLit'` reducer, `keepLamp(chron, event, summary)`:
+  a relight sets `nights` to at least `KEEP_NIGHTS` (2); a top-up (`{ t:
+  'lampLit', depth, tended: true }`) adds one, up to `KEEP_MAX` (3).
+- **Burning down.** A night's-end hook, `burnKept(chron, summary)`: every kept
+  lamp not relit or topped up that night loses a night; on a night not won, the
+  Warden dims the deepest of those still burning by one more. At none a lamp goes
+  out. The Night card says so (`KEPT_TEXT.out`, `dimmed`, `dimmedOut`). There is
+  no clock and no rng: the same nights always give the same lamps.
+- **A descent.** A kept lamp is lit on first arrival (`game.keepArrive()`, from
+  the `enterLevel` wrapper in `src/lamps.js`, after the whole arrival stream, so
+  ink wells, landmarks and caches place exactly as they would with it dark). Its
+  ring is lit (`game.lightRing(lamp)`, the part of `lightLamp` that lights the
+  tile and `lv.lit`), so `lampSheltered` keeps wanderers and ink out and the
+  Dawn Road counts it as a refuge, and it always offers the ride home. It is
+  **not** in `s.lamps`: it does not thin the Warden, pool light round the hall's
+  pillars, starve it, widen Emberwell's glow or finish a relight contract
+  (`relightOffer` never offers a kept depth). Its level state is
+  `level.lamp.kept = true` (`SAVE_VERSION` 15).
+- **Topping it up.** `g` beside an unclaimed kept lamp offers a `pendingChoice`
+  of kind `'lampkept'`: a flask, `LAMP_OIL` (40) from the lantern, or the ride
+  home. Paid, the lamp is this descent's (`s.lamps[depth]`, `level.lamp.tended`)
+  with no kindling, no rousing and no first light. It emits **`lampTended`**
+  `(depth, lamp)`, not `lampLit` (the Votary's devotion hears it; the
+  lamplighter's amulet does not, so a top-up never pays oil back), and the
+  Chronicle event `{ t: 'lampLit', depth, tended: true }`, which the register,
+  the Long Night and `totals.lampsLit` count as a relight.
+- **The line.** `game.lineDepths()` is this descent's lamps (`game.litDepths()`)
+  plus the kept depths no deeper than `s.stats.deepest`, so a first-level
+  character cannot ride from the square to depth 9.
+- **Not** in today's descent, on a walked road, with memories off, or with
+  `game.noVigils` (`sim --no-vigils`): `game.keptOn()`.
+
+Helpers: `game.keptEntry(depth)`, `game.keptDepths()`, `game.keptUnclaimed()`,
+`game.keptLook(x, y)` (the map tooltip's line). Teaching: the hint `kept-lamp`,
+the Lore entry `kept-lamp`, a line in Help's Emberwell tab, the What's new lamps
+line. Sounds: `lampKept` (a kept lamp found burning) and `lampTend` (topped up).
+The Shaft marks a kept lamp with its nights.
 
 ## The Warden remembers
 

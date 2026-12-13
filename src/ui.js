@@ -534,7 +534,8 @@ export class UI {
     } else if (!html) {
       const t = g.tileLook?.(c.x, c.y) || TILE[lv.tiles[i]]; // w2-umbral: unfound umbral ground looks like what is under it
       const lit = lv.lit[i] && lv.tiles[i] !== T.WALL ? (lv.warm ? '<p class="k">Lit by the town’s lamps.</p>' : '<p class="k">Lit by glowing moss.</p>') : '';
-      html = `<h4>${esc(t.name[0].toUpperCase() + t.name.slice(1))}</h4><p>${esc(t.desc)}</p>${lit}${vis ? '' : '<p class="k">Remembered, not currently seen.</p>'}`;
+      const kept = g.keptLook?.(c.x, c.y); // a kept lamp (src/kept.js): how many nights the lamplighters keep it
+      html = `<h4>${esc(t.name[0].toUpperCase() + t.name.slice(1))}</h4><p>${esc(t.desc)}</p>${kept ? `<p class="k">${esc(kept)}</p>` : ''}${lit}${vis ? '' : '<p class="k">Remembered, not currently seen.</p>'}`;
     }
     // Oil, grease, fire or smoke on this cell (src/surfaces.js), whatever else is here.
     const sl = vis && g.surfaceLook?.(c.x, c.y);

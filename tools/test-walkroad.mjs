@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Game, SAVE_VERSION, MAX_DEPTH } from '../src/game.js';
+import { T } from '../src/tiles.js';
 import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
 import { walkable, walkableRoads, walkFrom, roadsWalked } from '../src/walkroad.js';
 import * as W from '../src/data/walkroad.js';
@@ -91,7 +92,12 @@ test('the same seed: what the Chronicle does add (gutterlights, grudge uniques, 
   const plain = new Game(reg).newRun('same-3', 'wanderer', { chronicle: emptyChronicle() });
   withMem.enterLevel(1); withMem.enterLevel(2); plain.enterLevel(1); plain.enterLevel(2);
   assert.equal(withMem.level.gutters.length, 1, 'an ordinary descent sets down the fallen lanterns');
-  assert.equal(snap(withMem).tiles, snap(plain).tiles, 'but the streets are the same');
+  // Kept lamps (src/kept.js): the veteran's lamp on depth 2 is lit (by design); the lamp is the same one.
+  const unkept = (x) => ({ ...x, tiles: x.tiles.split(',').map((t) => (Number(t) === T.LAMP_LIT ? T.LAMP_DEAD : Number(t))).join(','), lamp: JSON.stringify((({ x: lx, y: ly }) => ({ x: lx, y: ly }))(JSON.parse(x.lamp) || {})) });
+  assert.ok(withMem.level.lamp?.kept, 'the veteran finds depth 2’s lamp kept');
+  assert.notEqual(snap(withMem).tiles, snap(plain).tiles, 'its tile is lit');
+  assert.equal(unkept(snap(withMem)).tiles, unkept(snap(plain)).tiles, 'but the streets are the same');
+  assert.equal(unkept(snap(withMem)).lamp, unkept(snap(plain)).lamp, 'and the lamp stands in the same place');
   assert.equal(snap(withMem).monsters, snap(plain).monsters);
   // Walking a road with the same veteran Chronicle: no gutterlights, no memories, no Warden memory.
   const { rec } = deathAt('same-3', 4);

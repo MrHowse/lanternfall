@@ -69,7 +69,9 @@ export const MAX_DEPTH = 15;
 //     'remnant_hold' entry in lv.specials, m.peaceful and m.remnant on its
 //     people, s.remnants (per run: which people's hold went where), s.parleyWarn
 //     and s.stats.remnantsAngered.
-export const SAVE_VERSION = 14;
+// 15: Long game III: kept lamps (src/kept.js): lv.lamp.kept on a city lamp the
+//     lamplighters kept burning (lit on arrival), lv.lamp.tended once topped up.
+export const SAVE_VERSION = 15;
 export const INV_MAX = 18;
 // How far a wand reaches unless its definition says otherwise, and the most
 // charges a wand can hold after recharging.
@@ -2390,6 +2392,9 @@ Object.assign(Game.prototype, waterwaysMethods); guardWater(Game.prototype);
 // City lamps, the lamp line and the Warden who remembers (src/lamps.js).
 import { lampMethods, guardLamps } from './lamps.js';
 Object.assign(Game.prototype, lampMethods); guardLamps(Game.prototype);
+// Kept lamps (long game III): relit lamps the lamplighters keep burning for a night or two (src/kept.js).
+import { keptMethods } from './kept.js';
+Object.assign(Game.prototype, keptMethods);
 // Landmarks and their props: barrels, braziers, levers, chandeliers (src/landmarks.js).
 import { landmarkMethods, installLandmarks } from './landmarks.js';
 Object.assign(Game.prototype, landmarkMethods); installLandmarks(Game.prototype);

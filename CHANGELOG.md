@@ -75,6 +75,22 @@ What changed, newest first, written for players. Each entry ends with a short
   keeps (Chronicle version 6). *For modders:* a calling's `loadouts`,
   `api.addLoadout(callingId, def)`, `chron.callings`, and the sim's `--alt-kits`
   (MODDING.md, "Alternate kits").
+- **Kept lamps.** A city lamp you relight no longer goes dark when the night
+  ends: Emberwell's lamplighters keep it burning for two more nights. Each night
+  nobody tends it, it loses one, and on a night the Warden is not beaten it
+  reaches up and dims the deepest of them. Next descent a kept lamp is already
+  lit when you arrive: no wanderers turn up in its ring, ink stays out, it rides
+  you home, and the lamp line can set you down beside it (only on depths you
+  have already reached this descent). It does not thin the Warden or widen the
+  town's glow until you top it up: press g beside it and pour in a flask or 40
+  oil. Then it is yours for the descent, with no kindling and no rousing, and it
+  burns a night longer (three at most). The Night card says when one gutters or
+  goes out, the Shaft shows each kept lamp's nights, and there is a once-only
+  hint, a Lore of Ruin entry and a line in Help's Emberwell tab. Not in today's
+  descent or on a walked road. Saved descents from before this cannot be
+  continued (save version 15); your Chronicle carries over. *For modders:*
+  `chron.keptLamps`, the `'lampTended'` event, `level.lamp.kept`, and the sim's
+  `--no-vigils` and `--ride` (MODDING.md, "Kept lamps").
 
 ## Long game II: knowledge you keep (December 2026)
 

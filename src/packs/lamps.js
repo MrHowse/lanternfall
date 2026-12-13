@@ -2,6 +2,7 @@
 // remembers (src/lamps.js) into the shared events and filters, the way any mod
 // would. Numbers and words live in src/data/lamps.js and src/data/warden-memory.js.
 import { LAMP_LORE } from '../data/lamps.js';
+import { KEPT_LORE } from '../data/kept.js';
 
 export default {
   name: 'lamps',
@@ -30,5 +31,7 @@ export default {
     api.filter('notice', (g, range, m) => g.wardenNotice(range, m));
 
     for (const e of LAMP_LORE) api.addLore?.(e);
+    // Kept lamps (src/kept.js): the lamplighters keep a relit lamp burning a night or two.
+    for (const e of KEPT_LORE) api.addLore?.(e);
   },
 };

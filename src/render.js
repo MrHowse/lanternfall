@@ -233,6 +233,9 @@ export class Renderer {
         case 'trap': this.flashes.push({ x: e.x, y: e.y, r: 1.5, colour: TRAP_FX[e.kind] || '#ff8a5a', t0: now, dur: 700 }); this.burst(e.x, e.y, TRAP_FX[e.kind] || '#ff8a5a', 18, now, 1.3); break;
         case 'noise': if (this.g?.vis?.[idx(this.g.level, e.x, e.y)] || Math.hypot(e.x - this.g.player.x, e.y - this.g.player.y) <= 8) (this.rings ||= []).push({ x: e.x, y: e.y, colour: '#d8cfb8', maxR: e.r, dur: 650 + e.r * 40, t0: now, width: 1.5 }); break;
         case 'kindle': this.flashes.push({ x: e.x, y: e.y, r: 2, colour: '#ffd27a', t0: now, dur: 700 }); this.burst(e.x, e.y, '#ffd27a', 10, now, 0.6); break;
+        // Kept lamps (src/kept.js): a kept lamp found burning glows warm; one topped up flares.
+        case 'lampKept': this.flashes.push({ x: e.x, y: e.y, r: 3, colour: '#ffd27a', t0: now, dur: 1100 }); break;
+        case 'lampTend': this.flashes.push({ x: e.x, y: e.y, r: 3, colour: '#ffe9a8', t0: now, dur: 900 }); this.burst(e.x, e.y, '#ffd27a', 14, now, 0.8); break;
         case 'callout': case 'tell': case 'tellHit': this.tellFx(e, now); break; // src/render-tells.js
         case 'boon': this.flashes.push({ x: e.x, y: e.y, r: 4, colour: '#ffe9a8', t0: now, dur: 1200 }); this.burst(e.x, e.y, '#ffb860', 24, now, 1.2); break;
         case 'ripple': case 'unweave': this.umbralFx(e, now); break; // w2-umbral

@@ -17,6 +17,8 @@
 //   - the fallen lanterns (gutterlights) of other nights: none on a road, as on
 //     the daily descent; the grudge uniques of the line: none (no memories);
 //   - the Warden remembers no calling on a road;
+//   - kept lamps (src/kept.js): none on a road, so a lamp the lamplighters kept
+//     lit in an ordinary descent is dark there (same place, same streets);
 //   - anything the levels' handlers do because of play: a monster or item that
 //     fell through from above, a lamp already lit, kept levels you went back to;
 //   - mods: a different set of mods (or a different version of the game) makes

@@ -25,9 +25,9 @@ export const SECRET_HOMES = Object.freeze({
 
 // Live entries with no home, on purpose: the Warden's Hall and the Dawn Road
 // (found only in the Hall or after a win), the two a single calling learns, and
-// parley (the Remnants, group 9 item 4: live after the map was frozen, so it
-// opens no district).
-export const SECRET_UNHOMED = Object.freeze(['warden-starved', 'dawn-road', 'refuge', 'wickwrights', 'votaries', 'parley']);
+// parley (the Remnants, group 9 item 4) and kept-lamp (long game III, kept
+// lamps): live after the map was frozen, so they open no district.
+export const SECRET_UNHOMED = Object.freeze(['warden-starved', 'dawn-road', 'refuge', 'wickwrights', 'votaries', 'parley', 'kept-lamp']);
 
 // The numbers.
 export const SECRET = {

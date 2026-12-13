@@ -10,7 +10,9 @@
 //   s.kindle       { depth, x, y, heat, auto, held, hand, asked } while you coax a lamp, else null
 //   s.lampRide     { depth, x, y, left, auto } while you hold a lit lamp's post to ride home
 //   s.lampBark     how many lamps the town had heard of last time you came home
-//   level.lamp     { x, y, lit, paid, roused }   the level's city lamp (or null)
+//   level.lamp     { x, y, lit, paid, roused, kept, tended }   the level's city lamp (or null);
+//                  kept: lit on arrival because the lamplighters kept it (src/kept.js),
+//                  tended: topped up, so this descent's own
 //   level.hallPool radius of the light pools kept round the hall's pillars
 // Monster fields (the Warden): m.memory { flags, see warden-memory.js },
 //   m.remembers [who], m.shrugged { phase: true, or a count at tier 2 }, m.struckFirst
@@ -36,7 +38,7 @@ const solidGround = (t) => !!TILE[t]?.walk && !TILE[t].umbral && t !== T.CHASM;
 // Fire, for a Warden that remembers a sapper.
 const FIRE_KINDS = new Set(['fire', 'burning', 'scald', 'oil', 'flame', 'flames']);
 const LAMP_TILES = new Set([T.LAMP_DEAD, T.LAMP_LIT]);
-const CHOICES = new Set(['lamp', 'lampline', 'lamphome']);
+const CHOICES = new Set(['lamp', 'lampline', 'lamphome', 'lampkept']);
 
 export const lampMethods = {
   // A line written while a level is arriving waits until enterLevel has told
@@ -160,6 +162,7 @@ export const lampMethods = {
     const l = this.level?.lamp, s = this.s, p = this.player;
     if (!l || !p || cheb(l.x, l.y, p.x, p.y) !== 1) return false;
     if (l.lit && s.lampRide && s.lampRide.depth === s.depth) { s.lampRide.auto = true; return true; }
+    if (l.lit && this.keptUnclaimed?.()) return this.offerKept(); // a kept lamp: top it up, or ride home (src/kept.js)
     if (l.lit) return this.offerLineHome();
     if (s.kindle && s.kindle.depth === s.depth && s.kindle.x === l.x && s.kindle.y === l.y) {
       s.kindle.auto = true;
@@ -193,6 +196,7 @@ export const lampMethods = {
     if (!o) return false;
     if (c.kind === 'lampline') return this.rideLine(Number(o.id));
     if (c.kind === 'lamphome') return this.startRide();
+    if (c.kind === 'lampkept') return this.chooseKept(c, i);
     const lv = this.level, l = lv.lamp, p = this.player;
     let heat = 0;
     this.s.pendingChoice = null;
@@ -413,10 +417,9 @@ export const lampMethods = {
     if (!quiet) { this.msg(L.LAMP_TEXT.cancel, 'warn'); this.interrupt = 'kindle'; }
   },
 
-  // The lamp catches: a permanent ring of light, a way home, one less shadow for the Warden.
-  lightLamp(l = this.level.lamp) {
-    const s = this.s, lv = this.level, depth = s.depth;
-    s.kindle = null;
+  // A lamp's ring of light: the tile, and lv.lit round it. Kept lamps (src/kept.js) light only this.
+  lightRing(l = this.level.lamp) {
+    const lv = this.level;
     l.lit = true;
     lv.tiles[idx(lv, l.x, l.y)] = T.LAMP_LIT;
     // Moss rules, shade reveal and umbral ground all read lv.lit.
@@ -427,6 +430,12 @@ export const lampMethods = {
     }
     lv.version = (lv.version || 0) + 1;
     this.lightDirty();
+  },
+  // The lamp catches: a permanent ring of light, a way home, one less shadow for the Warden.
+  lightLamp(l = this.level.lamp) {
+    const s = this.s, depth = s.depth;
+    s.kindle = null;
+    this.lightRing(l);
     (s.lamps ||= {})[depth] = true;
     this.msg(L.LAMP_TEXT.lit, 'story');
     // The register as it stood when the night began (s.chron is that copy).
@@ -502,8 +511,15 @@ export const lampMethods = {
     this.enterLevel(0, { arrive: 'recall', lampHome: true });
     return true;
   },
-  // Depths you can ride to from Emberwell, deepest last.
-  lineDepths() { return Object.keys(this.s.lamps || {}).map(Number).filter((d) => d > 0).sort((a, b) => a - b); },
+  // Depths whose lamp you have lit (or topped up) this descent, deepest last.
+  litDepths() { return Object.keys(this.s.lamps || {}).map(Number).filter((d) => d > 0).sort((a, b) => a - b); },
+  // Depths you can ride to from Emberwell, deepest last: your own lamps, and the
+  // kept ones (src/kept.js) no deeper than this descent's deepest.
+  lineDepths() {
+    const deepest = this.s.stats?.deepest || 0;
+    const kept = (this.keptDepths?.() || []).filter((d) => d <= deepest);
+    return [...new Set([...this.litDepths(), ...kept])].sort((a, b) => a - b);
+  },
   lineCost(depth) { return L.LINE_COST * depth; },
   offerLampLine() {
     const T_ = L.LAMP_TEXT, p = this.player, depths = this.lineDepths();
@@ -520,7 +536,7 @@ export const lampMethods = {
   rideLine(depth) {
     const s = this.s, p = this.player;
     s.pendingChoice = null;
-    if (s.depth !== 0 || !s.lamps?.[depth]) return false;
+    if (s.depth !== 0 || !this.lineDepths().includes(depth)) return false;
     const cost = this.lineCost(depth);
     if ((p.gold || 0) < cost) { this.msg(L.LAMP_TEXT.poor(cost), 'warn'); return false; }
     p.gold -= cost;
@@ -561,7 +577,7 @@ export const lampMethods = {
   townHearsLamps() {
     const s = this.s, n = this.lampsLit();
     if (n <= (s.lampBark || 0)) return;
-    const depths = this.lineDepths();
+    const depths = this.litDepths();
     const d = depths.find((x) => !s.lampHeard?.[x]) ?? depths[depths.length - 1];
     s.lampBark = n;
     s.lampHeard = { ...(s.lampHeard || {}), ...Object.fromEntries(depths.map((x) => [x, true])) };
@@ -578,11 +594,13 @@ export const lampMethods = {
 
   // ---------- the Wick Ledger ----------
   // A relight contract for bounties.js: a dark lamp between depth 2 and three
-  // below the deepest you have been. Drawn from the ledger's own rng.
+  // below the deepest you have been. Drawn from the ledger's own rng. Not a
+  // kept lamp's depth (src/kept.js): the contract is for a dark lamp.
   relightOffer(rng, deepest) {
     const lo = L.LAMP_DEPTHS[0], hi = Math.min(L.LAMP_DEPTHS[1], deepest + 3);
     const pool = [];
-    for (let d = lo; d <= hi; d++) if (!this.s.lamps?.[d]) pool.push(d);
+    const kept = new Set(this.keptDepths?.() || []);
+    for (let d = lo; d <= hi; d++) if (!this.s.lamps?.[d] && !kept.has(d)) pool.push(d);
     if (!pool.length) return null;
     const n = rng.pick(pool);
     return { kind: 'relight', target: String(n), n, gold: L.RELIGHT_GOLD * n };
@@ -752,7 +770,8 @@ registerChronicleReducer('win', rememberWin);
 // ---------- wrapped engine methods ----------
 // Called once at the bottom of game.js, after every other mixin:
 //   enterLevel    lines from a level's arrival (the Warden, the line, the bark)
-//                 come after enterLevel's own; the ride home is told as the ride
+//                 come after enterLevel's own; the ride home is told as the ride;
+//                 then a kept lamp is lit (src/kept.js keepArrive)
 //   throwItem     notes what was thrown, so only a potion counts for an alchemist's Warden
 //   umbralBump    walking into a city lamp or a town lamp post touches it
 //   choose        lamp, lamp-line and line-home choices
@@ -777,6 +796,9 @@ export function guardLamps(proto) {
       }
     }
     for (const [text, cls] of said) this.msg(text, cls);
+    // A kept lamp (src/kept.js) is lit after the whole arrival stream, so nothing
+    // placed on arrival places differently for it.
+    this.keepArrive?.();
   };
   const throwIt = proto.throwItem;
   proto.throwItem = function throwItemNoted(id, ...rest) {
