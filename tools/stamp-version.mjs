@@ -12,10 +12,10 @@ import { join } from 'node:path';
 export const VERSION_LINE = "export const VERSION = { id: 'local', date: null };";
 export const SW_LINE = "const VERSION = 'local';";
 
-// Never kept for offline play: the tools and tests, the workflows and other
-// dot files, the docs (*.md), package.json, and the files the service worker
+// Never kept for offline play: the tools and tests, the modding exercises, the
+// workflows and other dot files, the docs (*.md), package.json, and the files the service worker
 // always asks the network for (version.json, sw.js itself, precache.json).
-const SKIP_TOP = new Set(['tools', 'node_modules', 'package.json', 'version.json', 'sw.js', 'precache.json']);
+const SKIP_TOP = new Set(['tools', 'exercises', 'node_modules', 'package.json', 'version.json', 'sw.js', 'precache.json']);
 
 // Every file under dir the site needs, as paths relative to it ('/'-separated), sorted.
 export function precacheList(dir) {

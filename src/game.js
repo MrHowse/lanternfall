@@ -351,7 +351,17 @@ export class Game {
 
   // The current level is packed small for saving; levels you are not on already are.
   // seen: the monsters in view at the last afterMove, so a loaded game does not greet them again.
-  toJSON() { this.s.rngS = this.rng.s; return { ...this.s, seen: [...(this.seenMonsters || [])], level: packLevel(this.s.level) }; }
+  toJSON() {
+    this.s.rngS = this.rng.s;
+    const fm = this.fileModsPlayed();
+    return { ...this.s, ...(fm.length ? { fileMods: fm } : {}), seen: [...(this.seenMonsters || [])], level: packLevel(this.s.level) };
+  }
+  // Mods from a file (src/filemods.js) this run has been played with, in any
+  // session: what the save remembers plus what is loaded now. [] for most runs.
+  fileModsPlayed() {
+    const had = Array.isArray(this.s.fileMods) ? this.s.fileMods : [];
+    return [...new Set([...had, ...(this.reg.fileMods || [])])];
+  }
 
   makeItem(type, extra = {}) {
     const it = { id: this.s.nextId++, type, qty: 1, ench: 0, ...extra };
@@ -2225,7 +2235,14 @@ export class Game {
     const score = s.stats.gold + s.stats.deepest * 100 + p.xp * 2 + (s.won ? 3000 : 0);
     const L = this.legend();
     // monsters: this run's monster pages (src/monsterpages.js), folded into the Chronicle and not kept in its records.
-    return { monsters: this.runPages(), uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', calling: s.kit || 'wanderer', ancestry: s.ancestry || null, name: p.name || '', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, deepestName: this.depthName(s.stats.deepest), place: this.placeName(s.depth), level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now(), ...(this.faithTally ? { tally: this.faithTally() } : {}) };
+    return { monsters: this.runPages(), uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', calling: s.kit || 'wanderer', ancestry: s.ancestry || null, name: p.name || '', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, deepestName: this.depthName(s.stats.deepest), place: this.placeName(s.depth), level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now(), ...(this.faithTally ? { tally: this.faithTally() } : {}), ...this.modsField() };
+  }
+  // The run record's `mods` (roadmap 13b): the mods from a file it was played
+  // with, only when there were any. A record without it is unmodded; the
+  // built-in list in mods/index.js does not count.
+  modsField() {
+    const fm = this.fileModsPlayed();
+    return fm.length ? { mods: fm } : {};
   }
 }
 
@@ -2249,6 +2266,11 @@ export function buildRegistry(base, mods = []) {
     filters: {},
     generators: {},
     modNames: [],
+    // Mods loaded from a file on the live site (src/filemods.js, tagged fileMod):
+    // the names of those whose setup ran, and { name, file, error } for those whose setup threw.
+    fileMods: [],
+    fileModFiles: [], // the stored file name of each, in the same order
+    fileModsFailed: [],
   };
   const upsert = (list, def) => {
     const i = list.findIndex((x) => x.id === def.id);
@@ -2290,7 +2312,13 @@ export function buildRegistry(base, mods = []) {
     try { pack.setup(api); } catch (e) { console.error('Pack failed:', pack.name, e); }
   }
   for (const mod of mods) {
-    try { mod.setup(api); reg.modNames.push(mod.name); } catch (e) { console.error('Mod failed:', mod.name, e); }
+    try {
+      mod.setup(api); reg.modNames.push(mod.name);
+      if (mod.fileMod) { reg.fileMods.push(mod.name); reg.fileModFiles.push(mod.file || mod.name); }
+    } catch (e) {
+      console.error('Mod failed:', mod.name, e);
+      if (mod.fileMod) reg.fileModsFailed.push({ name: mod.file || mod.name, error: String(e?.message || e).split('\n')[0] });
+    }
   }
   for (const d of reg.monsters) if (d.unique) d.freq = 0; // uniques only arrive through spawnUniques
   reg.monster = Object.fromEntries(reg.monsters.map((d) => [d.id, d]));

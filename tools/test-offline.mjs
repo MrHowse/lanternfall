@@ -129,7 +129,8 @@ function neededFiles() {
   while (queue.length) {
     const p = queue.shift();
     if (!existsSync(join(ROOT, p))) throw new Error(`${p} is linked but missing`);
-    const text = /\.(js|css|webmanifest)$/.test(p) ? read(p) : '';
+    // Comment lines are left out: src/filemods.js shows import forms in its header.
+    const text = /\.(js|css|webmanifest)$/.test(p) ? read(p).split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n') : '';
     if (p.endsWith('.js')) {
       for (const m of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+)['"]/g)) add(posix.normalize(posix.join(posix.dirname(p), m[1])));
     } else if (p.endsWith('.css')) {

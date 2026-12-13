@@ -202,6 +202,9 @@ table.rates th:not(:first-child){text-align:right}
 .attrtab td.k{color:var(--dim);font-size:13px}
 .unlock{background:#2a2216;border:1px solid var(--amber);border-radius:8px;padding:8px 12px;color:#ffe0b0}
 .unlock.bad{background:#2a1616;border-color:#ff5d5d;color:#ffc4bc}
+/* A descent played with a mod loaded from a file (src/ui-mods.js). */
+small.modded,.names td small.modded{display:inline-block;margin-left:6px;padding:0 5px;border:1px solid #8a8070;border-radius:4px;font-size:11px;color:#c9bfae;vertical-align:middle}
+table.modlist td{vertical-align:middle}
 .keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:15px;align-items:center}
 .keys dt{white-space:nowrap}
 .keys dd{margin:0;color:#cfc8ba}

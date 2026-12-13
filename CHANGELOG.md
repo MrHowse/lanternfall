@@ -97,6 +97,23 @@ What changed, newest first, written for players. Each entry ends with a short
   tiles faintly too. The bot ignores it (UI only). *For modders:* `?cvd=deut`,
   `?cvd=prot` or `?cvd=trit` after the address shows the page through that
   colour blindness (MODDING.md, "Hints").
+- **Load a mod from a file.** The title screen's new **Mods** button takes a
+  `.js` mod from your computer and runs it from the next reload, with no copy
+  of the game needed: it is kept in this browser (never in an export), can be
+  switched off or removed, and the sheet warns plainly that a mod is code with
+  the same access as the game, your saves included. One that fails to load is
+  switched off and named on the title screen; `?nomods` after the address starts
+  without any. A descent played with one is marked *modded* on the title screen
+  and the Wall of Names, and still counts. The bot ignores it (UI only). *For
+  modders:* relative imports (`'../src/...'`) work as they do in `mods/`; the
+  run record's `mods` and `reg.fileMods` (MODDING.md, "Loading a mod from a
+  file").
+- **Modding exercises.** Four graded exercises in `exercises/`: a monster, a
+  hint, a landmark, and a tuning experiment that keeps the win rate inside
+  8-12%. Each has a task, a starter and a solution, and `node tools/exercise.mjs
+  <n>` grades your work step by step with a hint for each step that fails.
+  *For modders:* MODDING.md, "Exercises"; `landmarkFit` in
+  `tools/landmark-kit.mjs`.
 
 ## Long game II: knowledge you keep (December 2026)
 

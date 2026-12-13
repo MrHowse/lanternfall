@@ -19,7 +19,9 @@ You can change the game in two ways:
 
 ## Contents
 
+- [Lessons](#lessons) and [Exercises](#exercises)
 - [Writing a mod](#writing-a-mod)
+  - [Loading a mod from a file](#loading-a-mod-from-a-file)
 - [Characters](#characters)
 - [Monster fields](#monster-fields)
 - [Item fields](#item-fields)
@@ -100,6 +102,41 @@ sensible order. Each line says what you will learn.
 
 When a new feature ships with a lesson, it is added here.
 
+After lessons 1, 2, 9 and the sim, try the four graded [Exercises](#exercises).
+
+## Exercises
+
+Four short exercises in `exercises/`, each with a task, a starter that does not
+pass yet, a solution, and a check that grades your work and says what to try
+when a step fails:
+
+| | Exercise | Practises |
+|---|---|---|
+| 1 | [A monster](exercises/01-monster/README.md) | `api.addMonster`, monster fields, depth bands (lesson 1) |
+| 2 | [A hint](exercises/02-hint/README.md) | the `'hints'` filter, `facts(game)`, once only (lessons 2 and 5) |
+| 3 | [A landmark](exercises/03-landmark/README.md) | ASCII maps, legends, props and the landmark kit (lesson 9) |
+| 4 | [Tuning](exercises/04-tuning/README.md) | `--tune`, `--json` and `--compare` on the same seeds, and the 8-12% band ([Testing your mod](#testing-your-mod)) |
+
+Copy an exercise's `starter.js` to `mods/exercise.js` (exercise 4: its
+`starter/` folder to `exercises/04-tuning/work/`), work on it, then:
+
+```bash
+node tools/exercise.mjs        # list them
+node tools/exercise.mjs 1      # check exercise 1 against mods/exercise.js
+node tools/exercise.mjs 1 f.js # ...or against another file
+```
+
+Each step prints `pass` or `FAIL`, with a hint under a failure; the exit code is
+0 only when all pass. The check loads your file the way the live site loads a
+mod from a file (see below), so `import ... from '../src/...'` works as it does
+in `mods/`. Exercise 4's check reads the files you made and never runs the sim.
+A teacher can add a fifth: a folder `exercises/05-name/` with `README.md` (its
+first line `# Exercise 5: ...`), `starter.js`, `solution.js` and `check.mjs`,
+whose `export default async function check(target, kit)` returns
+`[{ ok, what, hint }]` (`kit.loadMod(file)` and `kit.registry([mod])` do the
+loading). `tools/test-exercises.mjs` then checks that it fails on the starter
+and passes on the solution. The exercises are not part of the published site.
+
 ## Writing a mod
 
 1. Copy `mods/example.js` to a new file, e.g. `mods/my-mod.js`.
@@ -119,6 +156,43 @@ export default {
 ```
 
 If a mod throws an error, the game skips it and logs the error to the browser console.
+
+### Loading a mod from a file
+
+On the published site there is no `mods/` folder of your own to edit, so the
+title screen has a **Mods** button (`src/ui-mods.js`). It lists the built-in mods,
+then *Load a mod from a file…* takes a `.js` file written like `mods/example.js`.
+The sheet says, in so many words: *A mod is code. It runs with the same access
+as the game, including your saves. Only load files you trust.* Each file can be
+turned off or on, or removed; *Reload to apply* reloads the page, and the title
+screen's *Mods loaded* line names it.
+
+- **Where it is kept.** In this browser only, as text, under
+  `lanternfall.filemods.v1`: `[{ name, code, on }]` (`FILEMODS_KEY`). An export
+  never carries it, so importing someone's export never runs their code.
+- **When it runs.** `src/main.js` imports every file that is on before it builds
+  the registry, through a `blob:` URL, and adds each after the mods of
+  `mods/index.js`. `reg.fileMods` names the ones whose `setup(api)` ran.
+- **Imports.** A `blob:` URL has no folder, so first `rewriteImports(code, base)`
+  (`src/filemods.js`) turns quoted specifiers that start `./` or `../` into full
+  URLs, as if the file sat in the site's `mods/`: `import x from '../src/data/hints.js'`,
+  `export ... from './a.js'`, `import './b.js'` and `import('../c.js')`. Nothing
+  else is rewritten: a root path (`'/src/x.js'`), a template or a variable in
+  `import()` fails, so do not use them. It is a plain text match, so the same
+  words in a comment are rewritten too, harmlessly.
+- **When it fails.** A file that will not import, has no default export with
+  `setup(api)`, or whose `setup` throws is switched off, and the title screen
+  names it with the error (more in the browser console). If a mod breaks the game
+  later, during play, add `?nomods` to the address: the page then loads none of
+  them, and you can switch the culprit off.
+- **The Chronicle.** A descent played with one (in any session) gets
+  `mods: [names]` in its record, and the title screen and the Wall of Names mark
+  it *modded*. It still counts towards totals and unlocks. A record without
+  `mods` is unmodded; the built-in `mods/index.js` list never counts. The save
+  keeps `s.fileMods` while the run lasts, so it stays marked if you reload
+  without the mod. No Chronicle version step: it is an optional field on a record.
+
+The bot ignores all of this (UI only): `tools/sim.mjs` plays with `mods/index.js`.
 
 ### The api
 
@@ -1118,7 +1192,7 @@ in `BEHAVIOUR_FLAGS`.
 **Offline, and your mod.** In the browser, a copy you run yourself has no service
 worker, so an edited mod shows on the next reload. A published copy (stamped by
 `tools/stamp-version.mjs`, see the README's Checks) keeps every file of the site
-for offline play, listed in its `precache.json`: everything but `tools/`, dot
+for offline play, listed in its `precache.json`: everything but `tools/`, `exercises/`, dot
 files, `*.md`, `package.json`, `version.json`, `sw.js` and `precache.json`. So a
 mod in `mods/`, and any file it imports or fetches from inside the site, is kept
 too, with nothing to register. A file kept that way is served from the cache

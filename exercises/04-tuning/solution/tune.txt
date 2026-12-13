@@ -1,0 +1,6 @@
+# Exercise 4: one solution. Oil burns 5% faster everywhere.
+# Result at 200 runs: 9.5% -> 11.5%, inside the band but within chance (the
+# 95% intervals overlap). 135 of 200 seeds ended differently: one change early
+# on reshuffles everything after it. Played on the game of December 2026; the
+# check reads these files and never replays them.
+oilBurnMult=1.05

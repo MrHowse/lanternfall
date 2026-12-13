@@ -21,6 +21,9 @@ export { CHRONICLE_KEY };
 export const BACKUP_KEY = 'lanternfall.backup';
 // Written and removed at once at start-up, to learn whether storage works.
 export const PROBE_KEY = 'lanternfall.probe';
+// Mods loaded from a file on the title screen's Mods sheet (src/filemods.js):
+// [{ name, code, on }]. Never exported: an export file carries no code.
+export const FILEMODS_KEY = 'lanternfall.filemods.v1';
 
 // Every key the game writes, and what it holds. `exported` keys travel in an
 // export file; the others belong to this browser alone.
@@ -32,6 +35,7 @@ export const LASTING_KEYS = [
   { key: CHRONICLE_BACKUP_KEY, what: `copies of an unreadable Chronicle (then ${chronicleBackupKey(2)} ... ${chronicleBackupKey(CHRONICLE_BACKUPS_MAX)})`, exported: false },
   { key: BACKUP_KEY, what: 'what the last import replaced, for Undo import', exported: false },
   { key: PROBE_KEY, what: 'a moment’s test that storage works (removed at once)', exported: false },
+  { key: FILEMODS_KEY, what: 'mods loaded from a file, as text (code is never exported)', exported: false },
 ];
 
 // Is `key` one the game may write? (The unreadable-Chronicle copies count.)

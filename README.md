@@ -382,6 +382,8 @@ in Node too (the tests and the bot use it there).
 | `src/audio.js` | Generated sound: effects, district ambience, the title tune, the Sound and motion sheet. |
 | `tools/landmark-kit.mjs` | Check your landmark defs, see placement rates, and test one in an open arena. |
 | `mods/` | Mods (`index.js` lists them; `example.js` is a worked example). See [MODDING.md](MODDING.md). |
+| `src/filemods.js`, `src/ui-mods.js` | Mods loaded from a file on the live site: the import rewrite, the list kept in the browser, loading through a `blob:` URL, and the title screen's Mods sheet. |
+| `exercises/`, `tools/exercise.mjs` | Four graded modding exercises (task, starter, solution, check) and the command that grades one. |
 | `tools/test.mjs`, `tools/test-*.mjs` | The checks: one file per feature, plus `test-smoke.mjs` (seeded bot runs with save/load replays, and a few runs saved and loaded before every step) and `test-tools.mjs`. |
 | `tools/test-all.mjs` | Runs every test file, each in its own process. |
 | `tools/sim.mjs` | A bot plays many games and reports balance numbers. |
@@ -409,7 +411,7 @@ GitHub Actions runs `node tools/test-all.mjs` on every push and pull request
 `src/version.js` and `version.json` with the commit and its date
 (`tools/stamp-version.mjs`, only in the copy it publishes), stamps the service
 worker's version line in `sw.js` and writes `precache.json` (the files kept for
-offline play: everything but `tools/`, dot files, `*.md`, `package.json` and
+offline play: everything but `tools/`, `exercises/`, dot files, `*.md`, `package.json` and
 the files always fetched fresh), and deploys that.
 It needs the repository's Pages source set to *GitHub Actions* (Settings →
 Pages). The balance guard below is too slow for that:
@@ -570,6 +572,17 @@ Monsters, items, callings, rooms, shops, level generators, sounds and rules are
 all plain data or small functions, loaded through the same api the game's own
 packs use. [MODDING.md](MODDING.md) starts with a table of contents and a set of
 lessons in teaching order.
+
+Four graded exercises in `exercises/` (a monster, a hint, a landmark, a tuning
+experiment) each come with a starter and a check: `node tools/exercise.mjs 1`
+grades `mods/exercise.js` and says what to try next (MODDING.md, "Exercises").
+
+On the published site, the title screen's **Mods** button loads a mod from a
+`.js` file: it is kept in that browser, runs from the next reload, and any
+descent played with it is marked *modded* in the Chronicle. A mod is code with
+the same access as the game, saves included, so load only files you trust. If
+one breaks the game, open the page with `?nomods` (MODDING.md, "Loading a mod
+from a file").
 
 ## Credits
 

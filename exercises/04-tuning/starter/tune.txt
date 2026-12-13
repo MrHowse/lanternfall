@@ -1,0 +1,3 @@
+# Exercise 4: tuning. Copy this folder to exercises/04-tuning/work/ and work there.
+# The task is in exercises/04-tuning/README.md.
+# TODO: the one --tune you chose, as name=value on its own line (no # in front).

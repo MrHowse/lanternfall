@@ -59,6 +59,24 @@ export function landmarkArena(reg, id, seed = `arena-${id}`, opts = {}) {
   return g;
 }
 
+// How often a landmark finds a home: `n` levels of its district (at the first
+// depth of its own band, else the district's), the landmark always offered.
+// Returns { placed, n, first }: first is the first level that took it, or null.
+// The modding exercise on landmarks (exercises/03-landmark) uses it too.
+export function landmarkFit(reg, def, n = 50) {
+  const dist = DISTRICTS.find((d) => d.id === def.district);
+  if (!dist) return { placed: 0, n, first: null };
+  let placed = 0, first = null;
+  for (let s = 0; s < n; s++) {
+    const depth = def.depth?.[0] ?? dist.depths[0];
+    const lv = generateLevel(new Rng(hashSeed(`kit-${def.id}-${s}`)), depth, 15, { ...reg, landmarks: [{ ...def, chance: 1 }], landmarksUsed: [] }, dist);
+    if (!lv.landmark) continue;
+    placed++;
+    first ||= lv;
+  }
+  return { placed, n, first };
+}
+
 // The map of a level around its landmark, as text.
 export function landmarkAscii(lv, pad = 3, def = null) {
   const lm = lv.landmark, out = [];
@@ -93,14 +111,8 @@ async function main(argv) {
     if (problems.length) { bad++; for (const p of problems) console.log(`  problem: ${p}`); continue; }
     const dist = DISTRICTS.find((d) => d.id === def.district);
     if (!dist) { bad++; console.log(`  problem: no district "${def.district}"`); continue; }
-    let placed = 0, shown = false;
-    for (let s = 0; s < 50; s++) {
-      const depth = def.depth?.[0] ?? dist.depths[0];
-      const lv = generateLevel(new Rng(hashSeed(`kit-${def.id}-${s}`)), depth, 15, { ...reg, landmarks: [{ ...def, chance: 1 }], landmarksUsed: [] }, dist);
-      if (!lv.landmark) continue;
-      placed++;
-      if (!shown) { shown = true; console.log(landmarkAscii(lv, 3, def).split('\n').map((r) => '    ' + r).join('\n')); }
-    }
+    const { placed, first } = landmarkFit(reg, def);
+    if (first) console.log(landmarkAscii(first, 3, def).split('\n').map((r) => '    ' + r).join('\n'));
     console.log(`  found a home on ${placed} of 50 levels${placed < 15 ? ' (low: a smaller map, or one with fewer walls round the edge, fits more often)' : ''}`);
   }
   if (bad) process.exitCode = 1;

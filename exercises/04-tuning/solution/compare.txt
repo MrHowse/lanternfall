@@ -1,0 +1,33 @@
+                                 base.json              variant.json   change
+runs                                   200                       200   0
+wins                                    19                        23   +4
+winRate                               9.5%                     11.5%   +2.0 pts
+winLow                                6.2%                      7.8%   +1.6 pts
+winHigh                              14.4%                     16.7%   +2.3 pts
+deaths                                 181                       177   -4
+stuck                                    0                         0   0
+errors                                   0                         0   0
+deepestQ1                                6                         8   +2
+deepestMedian                           11                        11   0
+deepestQ3                               14                        14   0
+avgTurns                              7102                      7227   +125
+oilStarved                              12                        13   +1
+oilOut                                  47                        45   -2
+deepReached                            102                       105   +3
+deepDry                                 36                        30   -6
+deepDryRate                          35.3%                     28.6%   -6.7 pts
+lampsPerRun                           2.17                      2.16   -0.00
+The win rates are within chance of each other (the 95% intervals overlap).
+Deaths by district: chandlers 27->20, wickworks 33->36, cellarways 19->21, rootward 22->21, hall 23->24, nave 38->37, bellwater 19->18
+Deaths by cause: cinder adder 8->21, stone golem 7->2, Old Tollan 4->0, Sir Hollowglass 4->8, Grisk Lampjaw 1->5, deep ogre 15->12, lockjaw crab 5->3, drowned shambler 8->6, Velvetcap 3->1, the Hollow Warden 19->20, gloom shade 5->4, tunnel goblin 20->19
+Same seeds, different ending: 135 of 200
+  sim-0: died at 14 to poison -> died at 11 to stone golem
+  sim-1: won -> died at 15 to the Hollow Warden
+  sim-2: died at 3 to tallow moth -> died at 10 to gloom shade
+  sim-3: died at 15 to the Hollow Warden -> died at 5 to drowned shambler
+  sim-6: died at 13 to gloom drake -> died at 11 to Sir Hollowglass
+  sim-7: died at 11 to rust knight -> died at 13 to lamp-deaf ogre
+  sim-9: won -> died at 10 to bone priest
+  sim-10: died at 5 to lockjaw crab -> died at 8 to deep ogre
+  sim-11: died at 15 to the Hollow Warden -> died at 11 to rust knight
+  sim-12: died at 15 to the Hollow Warden -> died at 13 to flames
