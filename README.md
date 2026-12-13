@@ -62,10 +62,12 @@ button to reload. A copy you run yourself says *Local copy*.
 
 **Offline, and as an app.** Once the site has loaded, it plays with no network:
 a service worker (`sw.js`) keeps every file the game needs, fonts included, in
-one cache per version. Your browser can also install it as an app (its manifest
-is `manifest.webmanifest`). When a newer version is published, the old one keeps
-running until you press the title screen's **Reload**, which swaps the whole
-cache at once, so a page never mixes files from two versions. Saves and the
+one cache per version. Many browsers can also install it as an app (its manifest
+is `manifest.webmanifest`). When a newer version is published, it takes over the
+next time the game is opened fresh (every tab of it closed first), or at once
+when you press the title screen's **Reload**; reloading the page (F5) keeps the
+old one. Either way the whole cache swaps at once, so a page never mixes files
+from two versions. Saves and the
 Chronicle live in the browser's storage, which the service worker never touches.
 
 To run it locally, open `index.html` through any static web server (ES modules

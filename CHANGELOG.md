@@ -65,9 +65,11 @@ What changed, newest first, written for players. Each entry ends with a short
   The bot ignores it (UI only). *For modders:* `css/fonts.css`; credits in the
   README.
 - **Plays offline, and installs as an app.** Once the site has loaded, it plays
-  with no network, and your browser can install it (a lantern icon, its own
-  window). A new version waits until you press **Reload** on the title screen,
-  then swaps in all its files at once, so a page never mixes two versions. Saves
+  with no network, and many browsers can install it (a lantern icon, its own
+  window). A new version takes over the next time the game is opened fresh
+  (every tab closed), or at once when you press **Reload** on the title screen;
+  reloading the page (F5) keeps the old one. It swaps in all its files at once,
+  so a page never mixes two versions. Saves
   and the Chronicle are untouched. A copy you run yourself is unchanged: no
   service worker, edits show on reload. The bot ignores it (UI only).
   *For modders:* everything in `mods/` is kept for offline play with nothing to

@@ -18,7 +18,7 @@ export function installVersionUi(UI) {
       const p = document.createElement('p');
       p.id = 't-version';
       p.className = 'ver';
-      const off = offlineText(VERSION);
+      const off = offlineText(VERSION, navigator);
       p.textContent = versionText(VERSION) + (off ? `. ${off}` : '');
       sheet.appendChild(p);
       // Asked once a page load: the answer does not change while you play.

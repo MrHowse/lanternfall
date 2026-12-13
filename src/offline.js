@@ -19,9 +19,13 @@ export function registerOffline(v = VERSION, nav = globalThis.navigator) {
   return (registration = sw.register('sw.js', { updateViaCache: 'none' }).catch(() => null));
 }
 
-// The title screen's note on stamped copies.
-export function offlineText(v = VERSION) {
-  return !v || !v.id || v.id === 'local' ? '' : 'Plays offline once loaded, and your browser can install it as an app.';
+// The title screen's note on stamped copies, in a browser with service workers
+// (none in some private windows and locked-down browsers: no offline play, so
+// no note). Not every browser can install web apps (Firefox on the desktop
+// cannot), hence "many". nav: as registerOffline.
+export function offlineText(v = VERSION, nav = globalThis.navigator) {
+  if (!v || !v.id || v.id === 'local' || !nav?.serviceWorker) return '';
+  return 'Plays offline once loaded, and many browsers can install it as an app.';
 }
 
 // The new version's worker, once it has installed and is waiting behind this

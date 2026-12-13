@@ -338,8 +338,11 @@ await test('only a stamped copy registers the service worker, from the top of th
   assert.deepEqual(nav.calls, [['sw.js', { updateViaCache: 'none' }]]);
   const broken = { serviceWorker: { register: async () => { throw new Error('denied'); } } };
   assert.equal(await registerOffline({ id: 'abc1234' }, broken), null, 'a failure is quiet');
-  assert.equal(offlineText({ id: 'local' }), '');
-  assert.match(offlineText({ id: 'abc1234' }), /offline/);
+  const withSw = { serviceWorker: {} };
+  assert.equal(offlineText({ id: 'local' }, withSw), '');
+  assert.match(offlineText({ id: 'abc1234' }, withSw), /offline/);
+  assert.equal(offlineText({ id: 'abc1234' }, {}), '', 'no service workers: no offline claim');
+  assert.equal(offlineText({ id: 'abc1234' }, undefined), '', 'no navigator at all');
   assert.match(read('src/main.js'), /registerOffline\(\)/);
   assert.match(read('src/ui-version.js'), /swapToNewest\(\)/, 'the Reload button swaps');
 });
