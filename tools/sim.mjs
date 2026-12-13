@@ -5,7 +5,7 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
-//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-secrets] [--no-remnants] [--no-ab] [--chronicle empty|veteran|veteran-magic|veteran-v1|file.json] [--band]
+//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-secrets] [--no-remnants] [--no-stalls] [--no-ab] [--chronicle empty|veteran|veteran-magic|veteran-v1|file.json] [--band]
 //                     [--unlocks] [--campaign N] [--campaigns K] [--dawn] [--census]
 //
 // --census (variety sweep item 7) adds the content census to the report
@@ -90,6 +90,16 @@
 // and the tend, landmark and avenge contracts it opens change nothing it does: a
 // run plays the same at any standing (tools/test-ledger.mjs checks it). A standing
 // grudge contract it finishes by chance still sends the Chronicle its 'contract' event.
+//
+// Long game III, item 2: Emberwell's district stalls (src/stalls.js). The bot
+// uses one, the Lock-keepers (Bellwater): when that stall is open and it carries
+// a known potion it does not keep for itself (STALL_BOT_KEEP), it walks there
+// right after the Salvage Exchange and, when the offer has a potion of healing
+// for one of those, takes it (Bot.stallTrade). The other stalls it ignores: no
+// chalked way, no other trade. --no-stalls (a behaviour flag) is the world, not
+// the bot: no stalls stand in town at all (game.noStalls), so
+// `--chronicle <every lamp relit> --no-stalls` A/Bs the stalls, layout and all,
+// on paired seeds.
 import { runCountArg } from './args.mjs';
 import { Game, buildRegistry, MAX_DEPTH, INV_MAX, recommendedAttr } from '../src/game.js';
 import { hashSeed, diceRange } from '../src/rng.js';
@@ -217,6 +227,9 @@ const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'a_might', '
 // Shopping: how many potions of healing to carry, gold kept back for them when
 // buying gear, how much gold makes a trip home worth it, gear carried to sell.
 const MAX_HEAL = 5, RESERVE = 80, HOME_GOLD = 300, SELL_CARRY = 3;
+// Long game III, item 2: potions the bot never hands over at the Lock-keepers' stall
+// (Bot.stallTrade): what heals it. Any other known potion it will trade for healing.
+export const STALL_BOT_KEEP = ['p_heal', 'p_vigor', 'p_mossmilk'];
 // Magic and the Chapel, item 3: the blessing each calling buys from Sister Ama
 // (Bot.buyBlessing), in the Chapel (visited before the smith and the general
 // store), when it has the price + RESERVE + BLESS_SPARE gold. Why each: the bot plays at Open and goes home when oil runs
@@ -1525,6 +1538,9 @@ export class Bot {
       // Group 8: a rite of the chosen flame worth paying for is bought first,
       // after selling (the Salvage Exchange), before the gold goes on oil and steel.
       if (this.wantedRite()) this.plan.todo = ['salvage', 'chapel', 'alchemist', 'smith', 'general'];
+      // Long game III, item 2: the Lock-keepers' stall (Bellwater), after selling,
+      // only when it stands open and the bot has a potion it would trade.
+      if (lv.shops?.some((x) => x.id === 'stall_bellwater') && this.stallGive().length) this.plan.todo.splice(this.plan.todo.indexOf('salvage') + 1, 0, 'stall_bellwater');
       this.notes.trips++;
     }
     const plan = this.plan;
@@ -1591,8 +1607,28 @@ export class Bot {
     return price != null && price <= (p.gold || 0) - RESERVE - LENS_BOT_SPARE;
   }
 
+  // Long game III, item 2: known potions the bot would hand over at the Lock-keepers' stall.
+  stallGive() {
+    const g = this.g;
+    return g.player.inv.filter((it) => g.idef(it).kind === 'potion' && g.isKnown(it) && !STALL_BOT_KEEP.includes(it.type));
+  }
+  // At the Lock-keepers: a potion of healing for one it does not keep, when offered.
+  stallTrade(id) {
+    const g = this.g, p = g.player;
+    if (g.stallTradeCost?.(id) == null || !g.service(id, 'trade')) return false;
+    const c = g.s.pendingChoice;
+    if (c?.kind !== 'stall') return false;
+    const give = new Set(this.stallGive().map((it) => it.id));
+    const i = c.options.findIndex((o) => o.take === 'p_heal' && give.has(o.give) && o.fee <= (p.gold || 0));
+    if (i < 0) { g.declineChoice(); return false; }
+    const ok = g.choose(i);
+    if (ok) this.notes.stallTrades = (this.notes.stallTrades || 0) + 1;
+    return ok;
+  }
+
   trade(id) {
     const g = this.g, p = g.player;
+    if (id === 'stall_bellwater') return this.stallTrade(id);
     const pay = (it) => { const c = g.buyPrice(it, id) * (g.buyLot?.(it) || 1); if (c > (p.gold || 0)) return false; if (!g.buy(id, it.id)) return false; this.notes.bought++; this.notes.spent += c; return true; };
     const stock = () => g.shopStock(id);
     // Sell what we carried home (the smith pays better for gear).
@@ -2060,6 +2096,8 @@ export function playRun(reg, seed, opts = {}) {
   g.noSecrets = !!opts.noSecrets;
   // Long game II, item 4: --no-remnants (the world): no Remnants' holds (src/remnants.js).
   g.noRemnants = !!opts.noRemnants;
+  // Long game III, item 2: --no-stalls (the world): no district stalls in Emberwell (src/stalls.js).
+  g.noStalls = !!opts.noStalls;
   const unlockTotals = opts.unlocks ? withLoreTotal(opts.chronicle?.totals, opts.chronicle, reg) : null; // --unlocks
   // group 8: opts.walk (a death record) walks a fallen delver's road on its seed (src/walkroad.js); the CLI never does.
   g.newRun(seed, opts.build ?? botBuild(reg, seed, { ...opts, unlockTotals }), { chronicle: opts.chronicle, ...(opts.walk ? { walk: opts.walk } : {}) }); // w1-chronicle: --campaign carries one
@@ -2273,7 +2311,7 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
 // Given one, the sim plays the same seeds with the default bot as well and
 // prints the A/B line (--no-ab plays the flagged bot only). Later flags
 // (--ride) join this list.
-export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets', '--no-remnants'];
+export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets', '--no-remnants', '--no-stalls'];
 // The long-game budget (roadmap.md): a veteran may win at most this much more often.
 export const BUDGET_PTS = 2;
 export const BAND = [0.08, 0.12];
@@ -2420,7 +2458,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), noSecrets: f('--no-secrets'), noRemnants: f('--no-remnants'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
+      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), noSecrets: f('--no-secrets'), noRemnants: f('--no-remnants'), noStalls: f('--no-stalls'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).

@@ -324,6 +324,9 @@ export const HINTS = [
   // Long game III: the Wick Ledger remembers you (src/ledger.js), at the board once your standing opens a new kind.
   { id: 'ledger-standing', when: (g, e) => tick(e) && !!S(g).shop && !!g.shopDef?.(S(g).shop)?.board && (g.ledgerStanding?.() || 0) >= LEDGER_UNLOCK.tend && (g.ledgerKinds?.() || []).length > 0,
     text: 'The Ledger remembers what you finished, paid or not. Finish more and Odalys posts more: lanterns to tend, landmarks to find, your line to avenge.' },
+  // Long game III: Emberwell's district stalls (src/stalls.js), in town once one stands, shut or open.
+  { id: 'district-stall', when: (g, e) => tick(e) && S(g).depth === 0 && (g.level?.stalls?.length || 0) > 0,
+    text: 'Stalls in the street: once every lamp in a district has burned again, its people trade here. Hover a shuttered one to see how many are left.' },
   { id: 'board', when: (g, e) => tick(e) && !!S(g).shop && !!g.shopDef?.(S(g).shop)?.board,
     text: 'The Wick Ledger posts jobs. Hold two at once, and come back up to be paid.' },
   { id: 'shop', when: (g, e) => tick(e) && !!S(g).shop && !g.shopDef?.(S(g).shop)?.board && !g.shopDef?.(S(g).shop)?.stash,

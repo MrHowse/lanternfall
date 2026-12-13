@@ -22,6 +22,24 @@ What changed, newest first, written for players. Each entry ends with a short
   `'contract'` Chronicle event (`act: 'done'` or `'paid'`), and
   `LEDGER_TITLES`, `LEDGER_UNLOCK` and `LEDGER_GOLD` in `src/data/ledger.js`;
   the new kinds `'tend'`, `'landmark'` and `'avenge'` (MODDING.md, "Bounties").
+- **Emberwell brightens with the Relit City register.** Once every city lamp in
+  a district has burned again, on any nights, by anyone in your line, its people
+  keep a market stall in Emberwell's street, with two lamp posts lit in the
+  district's colour. While only some of its lamps have burned, the stall stands
+  shuttered, and hovering over it tells you how many are still dark. Each stall
+  serves once a trip home and sells breadth, never strength: the Cellarways' hatch
+  chalks the way to your next new depth's stairs (20 gold, and 3 more for every
+  depth you have reached); the Chandlers trade a scroll for a scroll, Bellwater's
+  lock-keepers a potion for a potion, the Wickworks' foundry a wand or staff for
+  either (its charge kept), the Glass Nave's choir a ring, charm or lens for one of
+  the same kind, and the Root-folk a weapon or armour for another (your plus kept,
+  never a curse). They offer up to three trades of about the same worth, for a fee
+  of 15% of what you take, and only for what you have identified and are not
+  using. The Night card says when a district's stall opens, and the Shaft marks it
+  under the district's name. Not in today's descent or on a walked road, and a new
+  player's town is exactly as it was. *For modders:* a shop with `stall: '<district>'`
+  and a short `sign` stands in the street on one of `STALL_PLOTS` (two spare);
+  `trade: { kinds, same }` makes it a trade stall (MODDING.md, "District stalls").
 
 ## Long game II: knowledge you keep (December 2026)
 

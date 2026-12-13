@@ -30,5 +30,6 @@ import echoes from './echoes.js';
 import remnants from './remnants.js';
 import secrets from './secrets.js';
 import keeper from './keeper.js';
+import stalls from './stalls.js';
 
-export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice, works, roots, lanternarts, lenses, inkdark, dawnroad, curses, arms, charms, brews, walkroad, magic, faith, echoes, remnants, secrets, keeper];
+export default [lantern, districts, flame, umbral, photic, tells, waterglass, lamps, landmarks, surfaces, arts, ice, works, roots, lanternarts, lenses, inkdark, dawnroad, curses, arms, charms, brews, walkroad, magic, faith, echoes, remnants, secrets, keeper, stalls];

@@ -18,6 +18,8 @@ import { T, TILE } from './tiles.js';
 import { idx, inside, tileAt, distanceMap, inSpecial, randomFloor } from './mapgen.js';
 import { dist, edist } from './fov.js';
 import { registerChronicleReducer } from './chronicle.js';
+import { districtAt } from './data/districts.js';
+import { STALLS, STALL_TEXT } from './data/stalls.js';
 import { DIAL, DIAL_DEFAULT } from './lantern.js';
 import { addSection } from './tooltip.js';
 import * as L from './data/lamps.js';
@@ -909,6 +911,14 @@ export function registerLamp(c, depth, name) {
   }
   if (!first) return null;
   const lines = [L.REGISTER_TEXT.firstOne(depth)];
+  // Long game III: the district's last lamp came in, and its people open a stall
+  // in Emberwell (src/stalls.js; folded on the Night card by foldStallLines).
+  const district = districtAt(depth);
+  if (district && STALLS.some((st) => st.stall === district.id)) {
+    const depths = [];
+    for (let d = Math.max(district.depths[0], L.LAMP_DEPTHS[0]); d <= Math.min(district.depths[1], L.LAMP_DEPTHS[1]); d++) depths.push(d);
+    if (depths.every((d) => d === depth || lampEntry(c, d))) lines.push(STALL_TEXT.opens(district.name));
+  }
   if (!c.flags.lampsAll && lampRegister(c).ever >= LAMP_COUNT) {
     c.flags.lampsAll = night;
     lines.push(L.REGISTER_TEXT.all(LAMP_COUNT));

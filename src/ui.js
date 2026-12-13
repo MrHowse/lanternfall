@@ -511,7 +511,12 @@ export class UI {
       }).join('');
     }
     const shop = !html && lv.tiles[i] === T.SHOP && g.shopDef((lv.shops || []).find((q) => q.x === c.x && q.y === c.y)?.id);
-    if (shop) {
+    // Long game III: a district stall's wall says whose it is, or what opens it (src/stalls.js).
+    const stall = !html && !shop && lv.tiles[i] === T.HOUSE && g.stallTip?.(c.x, c.y);
+    if (stall) {
+      html = `<h4><span class="g" style="color:${stall.colour || '#ffb860'}">${esc(stall.glyph || '+')}</span> ${esc(stall.name)}</h4>
+        ${stall.keeper ? `<p class="k">Kept by ${esc(stall.keeper)}</p>` : ''}<p>${esc(stall.text)}</p>`;
+    } else if (shop) {
       html = `<h4><span class="g" style="color:${shop.colour}">${esc(shop.glyph)}</span> ${esc(shop.name)}</h4>
         ${shop.keeper ? `<p class="k">Kept by ${esc(shop.keeper)}</p>` : ''}<p>${esc(shop.stash ? 'Your room, and the chest where you can leave things between trips. Step in to open it.' : shop.board ? 'The bounty board. Step into the doorway to read the contracts posted this trip.' : shop.codex ? 'Pages of the city’s history, found below. Step into the doorway to read the Codex.' : 'Step into the doorway to trade.')}</p>`;
     } else if (!html) {
@@ -1432,7 +1437,7 @@ export class UI {
     };
     const rows = (s) => {
       const list = lists[s]();
-      if (!list.length) return `<div class="empty">${s === 'left' ? (home ? 'The chest is empty.' : 'Sold out until your next trip down.') : 'Your pack is empty.'}</div>`;
+      if (!list.length) return `<div class="empty">${s === 'left' ? (home ? 'The chest is empty.' : shop.stall ? (shop.trade ? 'No shelf at a stall: they trade like for like (below).' : 'No shelf at a stall: see what they offer below.') : 'Sold out until your next trip down.') : 'Your pack is empty.'}</div>`;
       const row = (it, i) => `<button class="row${s === side && i === sel[s] ? ' sel' : ''}${s === 'right' && g.isEquipped(it) ? ' eq' : ''}" data-side="${s}" data-i="${i}"${s === side && i === sel[s] ? ' aria-current="true"' : ''}><span class="g" style="color:${colourOf(it, s)}">${esc(g.idef(it).glyph)}</span><span class="nm">${nameOf(it, s)}</span><span class="r">${home && s === 'right' && g.isEquipped(it) ? `<span class="tag">${esc(this.slotWord(it))}</span>` : ''}${price(it, s)}</span></button>`;
       return s === 'right' ? this.groupedRows(list, row) : list.map(row).join('');
     };

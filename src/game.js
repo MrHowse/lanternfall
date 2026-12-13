@@ -213,7 +213,7 @@ export class Game {
       for (const list of [save.monsters, ...Object.values(save.levels || {}).map((k) => k.monsters)]) {
         for (const m of list || []) if (m.stolen && !m.stolenGold && this.mdef(m).steal?.gold) { m.stolenGold = m.stolen; delete m.stolen; }
       }
-      if (save.depth === 0 && save.level) this.fitShops(save.level);
+      if (save.depth === 0 && save.level) { this.fitShops(save.level); this.fitStalls?.(save.level); }
       // Loading must be a no-op: work out what you can see, but notice nothing
       // new (no "You see...", no traps spotted, no lastSeen touched). Which
       // monsters were already in view comes from the save, so the next turn
@@ -1982,6 +1982,7 @@ export class Game {
     if (c.kind === 'epitaph') { const ok = this.chooseEpitaph(i); this.afterMove(); return ok; } // Sister Ama's candle wall (src/candles.js)
     if (c.kind === 'rite') { const ok = this.chooseRite(i); this.afterMove(); return ok; }
     if (c.kind === 'blessing') { const ok = this.chooseBlessing(i); this.afterMove(); return ok; } // Sister Ama's blessings (src/faith.js)
+    if (c.kind === 'stall') { const ok = this.chooseStall(i); this.afterMove(); return ok; } // a district stall's trade (src/stalls.js)
     if (c.kind === 'parley') { const ok = this.chooseParley(i); this.afterMove(); return ok; } // the Remnants (src/remnants.js)
     if (c.kind === 'reliquary') { const ok = this.chooseReliquary(i); this.afterMove(); return ok; } // a reliquary prayed open (src/faith.js)
     if (c.kind === 'altar') {
@@ -2339,6 +2340,9 @@ Object.assign(Game.prototype, carriedMethods);
 // The Wick Ledger remembers you (long game III): standing and the contracts it opens (src/ledger.js).
 import { ledgerMethods } from './ledger.js';
 Object.assign(Game.prototype, ledgerMethods);
+// Long game III: Emberwell brightens with the Relit City register, district stalls (src/stalls.js).
+import { stallMethods } from './stalls.js';
+Object.assign(Game.prototype, stallMethods);
 // Umbral ground, chasms and falls (src/umbral.js); the knock (src/echo.js).
 import { umbralMethods } from './umbral.js';
 import { echoMethods } from './echo.js';

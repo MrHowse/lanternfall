@@ -1549,6 +1549,7 @@ test('town: lit, known, every tile reachable, shops have doors, no hostiles', ()
     }
     assert.equal(lv.tiles[idx(lv, lv.stairs.x, lv.stairs.y)], T.STAIRS);
     for (const shop of reg.shops) {
+      if (shop.stall) continue; // a district stall stands only once the register opens it (tools/test-stalls.mjs)
       const door = lv.shops.find((x) => x.id === shop.id);
       assert.ok(door && lv.tiles[idx(lv, door.x, door.y)] === T.SHOP && d[idx(lv, door.x, door.y)] > 0, `${shop.id} has a reachable door`);
     }

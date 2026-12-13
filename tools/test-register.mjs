@@ -12,6 +12,7 @@ import { lampMarker, registerTip } from '../src/ui-lamps.js';
 import { makeExport, readExport } from '../src/transfer.js';
 import { SAVE_VERSION } from '../src/game.js';
 import * as L from '../src/data/lamps.js';
+import { STALL_TEXT } from '../src/data/stalls.js';
 import { veteranChronicle, v1VeteranText } from './chronicle-fixtures.mjs';
 import { makeRegistry } from './sim.mjs';
 import { HINTS } from '../src/data/hints.js';
@@ -69,16 +70,18 @@ test('register: a name list stays short; the first lighter and tonight\'s never 
 test('register: the Night card tells of a lamp relit for the first time, once per night, folded; and when all thirteen have burned', () => {
   let c = emptyChronicle();
   let r = night(c, 'A', [2, 3, 4]);
-  assert.equal(r.changes.length, 3);
-  assert.deepEqual(foldLampLines(['x', ...r.changes, 'y']), ['x', L.REGISTER_TEXT.firstMany([2, 3, 4]), 'y']);
+  // Long game III: a district's last lamp also opens its stall in Emberwell (src/stalls.js);
+  // the Cellarways have one lamp, the Chandlers' Ward three.
+  assert.deepEqual(r.changes, [L.REGISTER_TEXT.firstOne(2), STALL_TEXT.opens('The Cellarways'), L.REGISTER_TEXT.firstOne(3), L.REGISTER_TEXT.firstOne(4)]);
+  assert.deepEqual(foldLampLines(['x', ...r.changes, 'y']), ['x', L.REGISTER_TEXT.firstMany([2, 3, 4]), STALL_TEXT.opens('The Cellarways'), 'y']);
   r = night(r.chron, 'B', [2, 5]);
-  assert.deepEqual(r.changes, [L.REGISTER_TEXT.firstOne(5)], 'an old lamp says nothing');
+  assert.deepEqual(r.changes, [L.REGISTER_TEXT.firstOne(5), STALL_TEXT.opens('The Chandlers’ Ward')], 'an old lamp says nothing');
   assert.deepEqual(foldLampLines(r.changes), r.changes);
   c = r.chron;
   c = night(c, 'C', [6, 7, 8, 9, 10, 11, 12, 13]).chron;
   assert.equal(c.flags.lampsAll, undefined);
   r = night(c, 'D', [14]);
-  assert.deepEqual(r.changes, [L.REGISTER_TEXT.firstOne(14), L.REGISTER_TEXT.all(13)]);
+  assert.deepEqual(r.changes, [L.REGISTER_TEXT.firstOne(14), STALL_TEXT.opens('Rootward'), L.REGISTER_TEXT.all(13)]);
   assert.equal(r.chron.flags.lampsAll, r.chron.night);
   assert.equal(lampRegister(r.chron).allNight, r.chron.night);
   assert.deepEqual(night(r.chron, 'E', [2, 14]).changes, [], 'said once');

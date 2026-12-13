@@ -530,5 +530,23 @@ await test('title screen: Import asks first; Undo import shows only while a copy
   } finally { globalThis.document = was; }
 });
 
+// Long game III, item 2: a town with district stalls (src/stalls.js) saves and loads
+// as it was: the stalls, their doors and lamp posts are plain level fields (no new
+// layer, so no save version step).
+await test('a town with an open and a shuttered district stall saves and loads unchanged', () => {
+  const c = emptyChronicle();
+  c.flags.lamps = Object.fromEntries([3, 6, 7, 8].map((d) => [d, { relit: 1, firstNight: 1, firstBy: 'Ada', lastNight: 1, byName: { Ada: 1 } }]));
+  const g = new Game(reg).newRun('saves-stalls', 'wanderer', { chronicle: c });
+  assert.deepEqual(g.level.stalls.map((e) => [e.id, e.open]), [['stall_chandlers', false], ['stall_bellwater', true]]);
+  const text = JSON.stringify(g);
+  const back = new Game(reg, JSON.parse(text));
+  assert.equal(JSON.stringify(back), text, 'save, load, save: the same');
+  assert.equal(back.level.shops.filter((s) => s.stall).length, 1);
+  assert.equal(back.level.stallLamps.length, 2);
+  // Kept while you are below, and back again.
+  back.enterLevel(1); back.enterLevel(0);
+  assert.deepEqual(back.level.stalls, g.level.stalls);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

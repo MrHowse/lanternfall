@@ -656,6 +656,64 @@ The shop the player stands in is `game.s.shop`; the UI opens it. Handy methods:
 `game.restockShop(def)`. Spendable gold is `game.player.gold`; `game.s.stats.gold` counts all
 gold found (the score).
 
+### District stalls
+
+Long game III added a row of market **stalls** in the street, one for each
+district whose lamps have all burned again (the Relit City register below). The
+building plots are all taken, so a stall is a small 5x2 block on one of
+`STALL_PLOTS` in `src/mapgen.js`: eight plots, four above the fountain (door on
+the bottom) and four below (door on top). The game's six use plots 0-5; **6 and 7
+are spare**, for mods. A stall is an ordinary shop definition with two more fields
+(`STALLS` in `src/data/stalls.js`, registered by `src/packs/stalls.js`):
+
+| Field | Meaning |
+|---|---|
+| `stall` | The district id whose register opens it. **Absent** while none of its lamps is in `chron.flags.lamps`, **shuttered** (a block of wall, no door, a boarded sign and a tooltip that counts the lamps still dark) while some are, **open** once every lamp depth of the district is (a door, and two lamp posts lit in the district's palette colour). |
+| `sign` | The short name painted on its roof (`drawSigns` uses `def.sign \|\| def.name`; a 5-wide roof holds about 12 letters). |
+| `plot` | An index into `STALL_PLOTS`, not `TOWN_PLOTS`. Taken, it goes on the first free plot no other stall claims. |
+| `trade` | Optional: `{ kinds: [...], same }` makes it a trade stall (see below). |
+
+Keep `stock: 0` and no `always`: then restocking the town draws nothing more from
+the run's dice, and a veteran's seeds stay comparable with a new player's. The rule
+reads only the Chronicle the run began with (`game.s.chron`): lamps relit during the
+descent open nothing until the next one. There are no stalls in today's descent, on
+a walked road, or with `game.noStalls` (`sim --no-stalls`). With an empty Chronicle
+the town is the town as it was, tile for tile (`tools/test-stalls.mjs`). Stalls are
+placed without dice after the town's own draws (`generateTown(rng, shops, stalls)`,
+`placeStall`); a town kept in a save from before them gets them on load (`fitStalls`,
+beside `fitShops`: paving only, never on anyone, a second call adds none).
+
+```js
+// A second Bellwater stall on spare plot 6: opens with Bellwater's three lamps.
+api.addShop({
+  id: 'stall_ferry', stall: 'bellwater', plot: 6, name: 'The Ferry Stall', sign: 'Ferry',
+  keeper: 'Old Peat', glyph: '~', colour: '#7a9aba', greet: 'Ropes, oars and pickled eels.',
+  sells: () => false, stock: 0,
+  trade: { kinds: ['potion', 'scroll'], same: true },
+  services: [{ id: 'trade', name: 'Trade like for like',
+    cost: (g) => g.stallTradeCost('stall_ferry'), note: (g) => g.stallTradeNote('stall_ferry'),
+    apply: (g) => { g.offerStall('stall_ferry'); return ''; } }],
+});
+```
+
+**A trade** opens a choice (`s.pendingChoice` of kind `'stall'`) of up to
+`STALL_TRADE.offers` (3), drawn on the stall's own stream
+(`${seed}:stall:${id}:${trips}`), so the offer is the same however often you look
+and never moves the run's dice. Each pairs one identified, tried, uncursed thing in
+your pack that is not in use with one of theirs: the same kind (`same: true`) or any
+of `kinds`, a bow for a bow and a blade for a blade, never a relic, the stone, a
+ring that clings or anything kept off the shelves, no deeper than the shops stock,
+worth `STALL_TRADE.lo`-`hi` (0.6-1.25) times as much by definition value. The fee is
+`STALL_TRADE.feeRate` (15%) of what you take, at least `feeMin` (5) gold, paid on
+choosing. What you take is identified (as shop goods are labelled); a weapon or
+armour keeps your old plus (never a minus) and loses the affix; a wand or staff
+keeps its share of charge. Each stall serves once a trip home
+(`s.stalls.used[id] = trips`). Methods: `game.stallOffers(id)`, `game.offerStall(id)`,
+`game.stallTrade(id, invId, itemId)`, `game.townStalls()` (what this run's town holds;
+`stallsFor(chron, shops)` in `src/stalls.js` for any Chronicle), and the Cellar
+Hatch's `game.buyChalk()`: `CHALK.base` + `CHALK.perDepth` x deepest gold, and the next
+new depth you reach has its stairs down on your map (`s.chalk`, a `levelStart` handler).
+
 ## Uniques
 
 Uniques are named monsters with a mechanic of their own: Grisk Lampjaw (depths 3-5),
@@ -3330,6 +3388,14 @@ register line under the legend; the Night card tells of a lamp relit for the
 first time (several on one night fold into one line, `foldLampLines`) and of the
 night all thirteen have burned; and when a lamp catches, the log says whether the
 register knew it (from `game.s.chron`, the register as the night began).
+
+One thing does read it at the start of a descent: Emberwell's district stalls
+(Town and shops, "District stalls"). A district whose every lamp is in the register
+keeps an open stall in the street; one with only some is shuttered. The Night card
+says when a district's last lamp comes in (`STALL_TEXT.opens`, folded with
+`foldStallLines` when several open on one night), and the Shaft says under each
+district's name whether its stall is open or how many of its lamps have burned
+(`districtRegister(chron, districtId)` in `src/stalls.js`).
 
 ## The Warden remembers
 

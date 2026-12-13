@@ -11,6 +11,8 @@ import { GUTTER_NIGHTS } from './flame.js';
 import { MAX_DEPTH } from './game.js';
 import { foldNightLines } from './lore.js';
 import { lampRegister, foldLampLines } from './lamps.js';
+import { foldStallLines, districtRegister } from './stalls.js';
+import { STALL_TEXT, STALLS } from './data/stalls.js';
 import { carriedTally } from './carried.js';
 import { CARRIED_TEXT } from './data/carried.js';
 import { TOWN_NAME } from './data/shops.js';
@@ -110,6 +112,8 @@ const CSS = `
 .shaft .dag{font:700 14px var(--glyph);color:#d8cbb8;opacity:.8}
 .shaft .side{align-self:center;font-size:13px;color:var(--dim);line-height:1.2}
 .shaft .side .dist{color:#d9cdb8;font-family:"IM Fell English SC",serif;font-size:14px}
+.shaft .side .stallmk{display:block;font-size:12px;color:var(--dim)}
+.shaft .side .stallmk.open{color:#ffd27a}
 .shaft .mk{margin-left:auto;display:flex;gap:6px;align-items:center}
 .chron .legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--dim);font-size:13px;margin-top:10px}
 .chron .register{color:var(--dim);font-size:13px;margin:6px 0 0}
@@ -274,7 +278,7 @@ export function installChronicleUi(UI) {
   // ---------- the Night card ----------
   P.showNightCard = function showNightCard(then) {
     const c = this.chronicle();
-    const lines = foldNightLines(foldLampLines(this.nightChanges || [])).slice(0, NIGHT_LINES);
+    const lines = foldNightLines(foldStallLines(foldLampLines(this.nightChanges || []))).slice(0, NIGHT_LINES);
     // The Long Night (src/longnight.js): a page turned tonight is read under the news.
     const page = this.nightPage || null;
     if (!lines.length && !page) lines.push('The chapel bell counts another night. Nobody below is listening.');
@@ -369,12 +373,22 @@ export function installChronicleUi(UI) {
       const cls = `st${firstOf ? ' first' : ''}${d === 0 ? ' town' : d === MAX_DEPTH ? ' hall' : ''}`;
       rows.push(`<div class="dn">${d === 0 ? '' : d}</div>
         <div class="${cls}" style="--band:${band.colour}">${here}<span class="pl${place || d === 0 || d === MAX_DEPTH ? '' : ' un'}">${esc(label)}</span>${marks.join('')}${extra ? `<span class="mk">${extra}</span>` : ''}</div>
-        <div class="side">${firstOf && d > 0 && d < MAX_DEPTH ? `<span class="dist">${esc(band.name)}</span>` : ''}</div>`);
+        <div class="side">${firstOf && d > 0 && d < MAX_DEPTH ? `<span class="dist">${esc(band.name)}</span>${stallMark(band, c)}` : ''}</div>`);
     }
     return `<div class="shaft"><div class="sky">· · · the sky · · ·</div>${rows.join('')}</div>
       <div class="legend"><span><b style="color:#fff1d6">@</b> you</span><span><b style="color:#ffb347">¤</b> a gutterlight (nights of oil left)</span><span><b>†</b> where your line went out</span><span><b style="color:#ffd27a">Ψ</b> a city lamp (lit or dark${g ? ' this descent' : ''}; ×n: relit on n nights in all)</span><span><b style="color:#ffe2a0">◆</b> a landmark you found</span>${c.flags.freedLines ? `<span>Lines freed: ${c.flags.freedLines}</span>` : ''}</div>
       ${registerLine(c)}`;
   };
+
+  // Long game III: under a district's name, its stall in Emberwell (src/stalls.js):
+  // open once every lamp there has burned again; how far the register has come before.
+  function stallMark(band, c) {
+    if (!STALLS.some((st) => st.stall === band.id)) return '';
+    const r = districtRegister(c, band.id);
+    if (r.open) return `<span class="stallmk open" title="${esc(STALL_TEXT.shaftOpenTip(band.name))}">${esc(STALL_TEXT.shaftOpen)}</span>`;
+    if (r.shut) return `<span class="stallmk" title="${esc(STALL_TEXT.shaftShutTip(band.name, r.have, r.total))}">${esc(STALL_TEXT.shaftShut(r.have, r.total))}</span>`;
+    return '';
+  }
 
   // The Relit City register, in one line under the Shaft's legend.
   // (The Long Night tab's body is longNightTabHtml below, a plain function for the tests.)

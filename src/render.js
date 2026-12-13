@@ -11,6 +11,7 @@ import { photicGlow, photicMark } from './render-photic.js';
 import { installTellsRender } from './render-tells.js';
 import { installLandmarksRender } from './render-landmarks.js';
 import { installLampsRender } from './render-lamps.js';
+import { installStallsRender } from './render-stalls.js';
 import { installSurfacesRender } from './render-surfaces.js';
 import { installWorksRender } from './render-works.js';
 import { installLightviewRender } from './render-lightview.js';
@@ -688,10 +689,12 @@ export class Renderer {
       const def = g.shopDef?.(at.id), r = at.rect;
       if (!def || !r || !lv.seen[idx(lv, at.x, at.y)]) continue;
       const px = X(r.x) + (r.w * cs) / 2, py = Y(r.y) + (r.h * cs) / 2;
-      const words = def.name.split(' ');
-      // Two lines when the name is wider than the roof.
-      const lines = ctx.measureText(def.name).width > r.w * cs - 8 && words.length > 1
-        ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [def.name];
+      const name = def.sign || def.name; // a district stall's roof is 5 wide: its short sign (src/data/stalls.js)
+      const words = name.split(/(?<=[ -])/).map((w) => w.trim()).filter(Boolean);
+      // Two lines when the name is wider than the roof (a hyphened word may break after its hyphen).
+      const half = Math.ceil(words.length / 2), join = (ws) => ws.join(' ').replace(/- /g, '-');
+      const lines = ctx.measureText(name).width > r.w * cs - 8 && words.length > 1
+        ? [join(words.slice(0, half)), join(words.slice(half))] : [name];
       lines.forEach((text, k) => {
         const ty = py + (k - (lines.length - 1) / 2) * cs * 0.72;
         ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillText(text, px + 1, ty + 1.5);
@@ -893,6 +896,8 @@ installTellsRender(Renderer);
 installLandmarksRender(Renderer);
 // A lamp being kindled, and its first light (src/render-lamps.js).
 installLampsRender(Renderer);
+// District stalls in Emberwell: shuttered signs, lamp posts in their district's colour (src/render-stalls.js).
+installStallsRender(Renderer);
 // Oil, fire and smoke on the floor (src/render-surfaces.js).
 installSurfacesRender(Renderer);
 // The Wickworks' vents and kilns (src/render-works.js).

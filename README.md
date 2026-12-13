@@ -126,7 +126,12 @@ trip home. The Ledger remembers every contract you finish, paid or not, over eve
 night: Clerk Odalys Penn gives you a title as the count grows, and trusts a
 regular with more work (a fallen delver's lantern to tend at 3, a landmark to find
 at 8, someone from your line to avenge at 15; not in today's descent or on a walked
-road, where the board is the same for everyone). A **scroll of recall** brings you back up from any depth and takes
+road, where the board is the same for everyone). And the street brightens with
+the city below: once every lamp in a district has burned again, on any nights, its
+people keep a market stall there, once a trip home: the Cellarways chalk the way to
+your next new depth's stairs, and the others trade one of your identified scrolls,
+potions, wands, rings or blades for one of theirs of about the same worth, for a
+small fee. A **scroll of recall** brings you back up from any depth and takes
 you down again to the deepest.
 
 **The lantern.** It burns oil every turn below ground. It is a dial (`[` `]`):
@@ -318,6 +323,7 @@ in Node too (the tests and the bot use it there).
 | `src/archery.js` | Slings, bows and crossbows. |
 | `src/bounties.js` | The Wick Ledger. |
 | `src/ledger.js` | The Wick Ledger remembers you: standing, titles and the contracts it opens. |
+| `src/stalls.js`, `src/data/stalls.js`, `src/packs/stalls.js`, `src/render-stalls.js` | Emberwell's district stalls: shut or open by the Relit City register, the chalked way and trades of like for like. |
 | `src/districts.js` | Districts, seeded street names and the arrival card (engine side). |
 | `src/umbral.js`, `src/echo.js` | Umbral ground, chasms, falls and gloamglass; the knock. |
 | `src/photic.js` | Photic temperaments (moths, shy things, eaters, blind hunters, kindled glow), habits and grudges. |

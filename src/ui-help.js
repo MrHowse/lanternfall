@@ -199,6 +199,7 @@ export const HELP_TABS = [
         <li><b>Standing.</b> The Ledger counts every contract you finish, paid or not, over every night. Odalys Penn gives you a title as the count grows (${LEDGER_TITLES.map(([, t]) => t).join(', ')}), and trusts you with more as it grows: at ${LEDGER_UNLOCK.tend} she posts a fallen delver’s lantern to tend, at ${LEDGER_UNLOCK.landmark} a landmark to find in a district, at ${LEDGER_UNLOCK.avenge} a kill to avenge someone in your line. Not in today’s descent or on a walked road, where the board is the same for everyone.</li>
         <li><b>Carried lanterns.</b> A unique that takes lanterns earns a title (see its tooltip). While one carries yours, the Wick Ledger pays to bring it home.</li>
         <li><b>Blessings:</b> Sister Ama, at the Chapel, blesses anyone for 30-60 gold, one at a time, until you next come home.</li>
+        <li><b>District stalls.</b> Once every lamp in a district has burned again, on any nights, its people keep a stall in the street, once a trip: a chalked way to your next new depth’s stairs (the Cellarways), or one of your identified things for one of theirs of about the same worth, for a small fee. A shuttered stall counts the lamps still dark.</li>
       </ul>`,
   },
 ];
