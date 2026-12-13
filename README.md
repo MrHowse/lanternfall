@@ -267,6 +267,14 @@ so on); at tier 3 a lamp you relit last night does not thin it again tonight.
 A win at a tier opens the next. Today's descent and a walked road are always
 tier 0, the Warden as everyone meets it.
 
+**Calling mastery.** Take a calling to depth 6 (a win counts) and the character
+sheet opens its second kit: the same calling packed another way, tools swapped
+and not power. A Wanderer can go as a Scout with a sling, a Sapper as a Shover
+with a mace, a Votary as a Pilgrim with a ferryman's pole, and so on, one for
+every calling. The same perks, level and knowledge, gear of about the same worth
+and never more potions of healing; the Chronicle counts each calling's
+descents, deepest and wins.
+
 **Landmarks.** Each district has two hand-drawn set pieces that may turn up once
 a run: a well-shaft whose bucket hauls your things home, a vault of oil barrels
 round the Vintner's last cask, a drowned belfry whose bell brings the whole level
@@ -333,6 +341,7 @@ in Node too (the tests and the bot use it there).
 | `src/bounties.js` | The Wick Ledger. |
 | `src/ledger.js` | The Wick Ledger remembers you: standing, titles and the contracts it opens. |
 | `src/tiers.js`, `src/data/warden-tiers.js`, `src/packs/warden-tiers.js` | The Warden's long memory: opt-in tiers after a win (more winners remembered, deep steps, last night's lamps ignored). |
+| `src/mastery.js`, `src/data/mastery.js` | Calling mastery: each calling's second kit (`loadouts` in `src/data/callings.js`), opened at depth 6, and the Chronicle's count of each calling. |
 | `src/stalls.js`, `src/data/stalls.js`, `src/packs/stalls.js`, `src/render-stalls.js` | Emberwell's district stalls: shut or open by the Relit City register, the chalked way and trades of like for like. |
 | `src/districts.js` | Districts, seeded street names and the arrival card (engine side). |
 | `src/umbral.js`, `src/echo.js` | Umbral ground, chasms, falls and gloamglass; the knock. |
@@ -511,6 +520,19 @@ veteran's register shows only depths 2-5 relit last night. Played as if every
 lamp had been relit last night (a player who relights the same depths night
 after night), it is -1.25 points. Tier 1 is -1.0 points but not beyond chance;
 only tiers 2 and 3 against tier 0 are (roadmap.md, the Warden's long memory).
+
+`--alt-kits` (long game III, calling mastery) is a behaviour flag: every run
+starts with its calling's alternate kit, and the same seeds are played with the
+standard kit for the A/B line. With `--unlocks` only a kit the run's Chronicle has
+opened is taken. The bot has no rule of its own for any kit; it plays the gear as
+it plays found gear. Aim for within 1 point pooled, and within chance:
+`node tools/sim.mjs 600 --calling all --alt-kits --jobs 2`; then
+`--calling sapper` and so on, 200 runs, for any kit that looks off.
+Measured (600 runs, default seeds): the standard kits 65 wins, the alternates
+69 (+0.7 points; 43 seeds won only by the standard kit, 47 only by the
+alternate, sign test p=0.75). At 200 runs each, the three kits that looked off
+are within chance: the Lampwright -0.5 points, the Old campaigner -2.5 and the
+Gloam-runner +0.5 (roadmap.md, calling mastery).
 
 **The long-game budget.** `--chronicle empty|veteran|veteran-magic|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty

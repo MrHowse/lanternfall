@@ -21,6 +21,8 @@ import { DIAL } from './lantern.js';
 import { META_KEY } from './store.js';
 import { OIL_FLASK } from './data/items.js';
 import { diceRange } from './rng.js';
+import { loadoutsOf, loadoutOpen, loadoutAt } from './mastery.js';
+import { MASTERY_TEXT } from './data/mastery.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => (typeof document === 'undefined' ? null : document.getElementById(id));
@@ -495,7 +497,10 @@ export function installGuideUi(UI) {
     return `${a.name}: ${mods}. ${a.trait ? `${a.trait.name}: ${a.trait.desc}` : ''} ${this.chooseWhy(a)}`.replace(/\s+/g, ' ').trim();
   };
   P.callingTip = function (c) {
-    return `${c.name}: ${c.desc || ''} ${c.lean || ''} ${this.chooseWhy(c)}`.replace(/\s+/g, ' ').trim();
+    // Calling mastery: its second kit, open or how to open it.
+    const lo = loadoutsOf(c)[0], chron = this.chronicle?.();
+    const kit = lo ? MASTERY_TEXT.tip(lo.name, loadoutOpen(chron, c, lo), c.name, loadoutAt(lo)) : '';
+    return `${c.name}: ${c.desc || ''} ${c.lean || ''} ${this.chooseWhy(c)} ${kit}`.replace(/\s+/g, ' ').trim();
   };
 
   // ---------- the HUD: tooltips with the numbers ----------

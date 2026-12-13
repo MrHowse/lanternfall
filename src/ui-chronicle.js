@@ -4,6 +4,7 @@
 // on the map. Installed onto the UI (and the Renderer) by installChronicleUi(UI)
 // at the bottom of ui.js. The engine side is src/chronicle.js and src/flame.js.
 import { TIER_TEXT, clampTier } from './data/warden-tiers.js';
+import { findLoadout, kitLabel } from './mastery.js';
 import { Renderer } from './render.js';
 import { store, META_KEY } from './store.js';
 import { CHRONICLE_KEY, backupChronicleText, readChronicleText, advanceChronicle, chronicleFromMeta, CHRONICLE_VERSION } from './chronicle.js';
@@ -408,7 +409,7 @@ export function installChronicleUi(UI) {
     if (sort === 'depth') recs.sort((a, b) => (b.deepest || 0) - (a.deepest || 0) || (b.night || 0) - (a.night || 0));
     else if (sort === 'score') recs.sort((a, b) => (b.score || 0) - (a.score || 0));
     else recs.sort((a, b) => (b.night || 0) - (a.night || 0));
-    const kin = (r) => [reg.ancestry?.[r.ancestry]?.name, reg.calling?.[r.calling || r.kit]?.name].filter(Boolean).join(' ');
+    const kin = (r) => { const c = reg.calling?.[r.calling || r.kit]; return [reg.ancestry?.[r.ancestry]?.name, c?.name && kitLabel(c.name, findLoadout(c, r.loadout)?.name)].filter(Boolean).join(' '); };
     // group 7: a dawn win (the stone carried to Emberwell), and a win that fell on the road home.
     // group 9: a keeper win (the stone set back, src/keeper.js).
     const cause = (r) => (r.dawn ? 'Carried the Dawnstone home at dawn' : r.keeper ? KEEPER_TEXT.cause : r.ending === 'road' ? `Lifted the Dawnstone, fell on the road home${r.road?.fell?.depth ? ` at depth ${r.road.fell.depth}` : ''}` : r.won ? 'Lifted the Dawnstone' : r.deathBy ? `Taken by ${causeName(r.deathBy)}` : 'Lost in the dark');

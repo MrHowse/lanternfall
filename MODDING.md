@@ -21,6 +21,7 @@ You can change the game in two ways:
 
 - [Writing a mod](#writing-a-mod)
 - [Characters](#characters)
+  - [Alternate kits](#alternate-kits)
 - [Monster fields](#monster-fields)
 - [Item fields](#item-fields)
 - [Events](#events)
@@ -132,6 +133,7 @@ If a mod throws an error, the game skips it and logs the error to the browser co
 | `api.addPerk(def)` | Add a level-up perk. |
 | `api.addAncestry(def)` | Add an ancestry (or replace one with the same `id`). See Characters. |
 | `api.addCalling(def)` | Add a calling. `api.addKit` is the old name and still works. See Characters. |
+| `api.addLoadout(callingId, def)` | Add an alternate kit to a calling (or replace one with the same `id`). See Characters, "Alternate kits". |
 | `api.addRoom(def)` | Add a special room (or replace one with the same `id`). See Special rooms. |
 | `api.addTheme(def)` | Add a level theme. See Level themes. |
 | `api.addBoon(def)` | Add a gift that shrine altars can offer. See Shrine gifts. |
@@ -209,6 +211,53 @@ the calling's id. The Wickwright also sets `maxOil` (1800) in its `setup`. A
 calling's **`devotion`** is the devotion it starts each descent with (the
 Votary's 6), and the trait field **`devout`** is added to every devotion it
 earns (the Votary's 1).
+
+### Alternate kits
+
+Calling mastery (long game III): every calling has a second kit, its
+**`loadouts`**: `[{ id, name, desc, at, setup(game, give, calling) }]`. Players
+see the word "kit"; the code says `loadout`, because `game.s.kit` already means the
+calling's id. A kit opens once the player has taken that calling to depth `at`
+(`LOADOUT_DEPTH`, 6, in `src/data/mastery.js`; a win counts as 15) in any
+descent. `build.loadout` picks one (`validateBuild` refuses an id the calling
+does not have, with an error, and the standard kit is played); its `setup`
+replaces the calling's own, and gets the calling as its third argument (the
+Brand-bearer reads `calling.maxOil`). Whether the kit is open is the UI's
+business, as for callings.
+
+A kit swaps tools, not power. `tools/test-mastery.mjs` holds every kit, a mod's
+too if you add its test, to three rules:
+
+- the same perks, traits, `maxOil`, bonuses, level, school and known items as the
+  calling's own `setup` (copy those lines: `grantPerk`, `gainXp`, `identify`,
+  `player.bonus`, `player.maxOil`);
+- gear worth within a quarter of the standard kit's (`LOADOUT_VALUE_BAND`, by
+  `game.itemValue`);
+- no more potions of healing.
+
+Identity stays with the calling: the Warden's memory, unlocks, descent rates and
+records are keyed to it. The run keeps `game.s.loadout` (absent with the standard
+kit), `game.s.build.loadout` and `summary().loadout`; records show
+"Sapper (Shover)". `game.loadoutDef()` is this descent's kit, or null.
+
+```js
+api.addLoadout('wanderer', {
+  id: 'tinker', name: 'Tinker', at: 4,
+  desc: 'A dagger, leather and a pocketful of tinder.',
+  setup(game, give) {
+    game.player.equip.weapon = give('dagger').id;
+    game.player.equip.armour = give('leather').id;
+    give('p_heal', { qty: 2 });
+    give('tinder', { qty: 6 });
+  },
+});
+```
+
+`src/mastery.js` has the helpers the UI and the sim use: `loadoutsOf(calling)`,
+`findLoadout(calling, id)`, `masteryOf(chron, callingId)` (`{ runs, deepest,
+wins }`), `loadoutOpen(chron, calling, loadoutOrId)` and `openLoadouts(reg,
+chron)`. The Chronicle counts every descent by its calling in `chron.callings`
+(see The Chronicle); the Night card says when a kit opens.
 
 ## Monster fields
 
@@ -2388,6 +2437,7 @@ JSON in the backup and put it back under the main key.
   monsters: {},  // monster pages (version 4): { kind: { seen, fought, slain, slainBy, how } }
   ledger: { finished, paid, kinds: {}, title },  // the Wick Ledger (version 6): contracts finished, paid, by kind (see Bounties)
   wardenTier: { open, best },  // the Warden's long memory (version 6): the highest tier offered, the highest won at
+  callings: { sapper: { runs, deepest, wins } },  // calling mastery (version 6): each calling's descents, deepest (a win as 15) and wins
 }
 ```
 
@@ -2496,7 +2546,12 @@ zero, since no record ever held a contract, keeping only finite counts a hand-ed
 file may have put there (`cleanLedger` in `src/data/ledger.js`), and `wardenTier`,
 the Warden's long memory: the same step opens tier 1 for anyone with a win
 (`totals.wins`), with nothing yet won at a tier (`cleanTier` in
-`src/data/warden-tiers.js`; any win keeps tier 1 open whatever a file says). Version 5 (the Keeper
+`src/data/warden-tiers.js`; any win keeps tier 1 open whatever a file says),
+and `callings`, calling mastery: the same step rebuilds each calling's runs,
+deepest and wins from the records kept (`masteryFromRecords` in
+`src/data/mastery.js`). Records keep only the newest 100 descents, so older play
+is not recovered: a long-time player may find a kit still shut that an older
+night had earned. Version 5 (the Keeper
 ending) added the totals `keeperWins` and `dawnWins` (`ENDING_TOTAL_KEYS`):
 step 4 sets each to 0 unless a finite count of 0 or more is already there.
 `dawnWins` had been counted since the Dawn Road without a step; old records

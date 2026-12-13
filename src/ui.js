@@ -51,6 +51,8 @@ import { BREW_TEXT } from './data/brews.js';
 import { causeName } from './data/memories.js';
 import { KEEPER_TEXT } from './data/keeper.js';
 import { TIER, TIER_MAX, TIER_TEXT, clampTier, cleanTier } from './data/warden-tiers.js';
+import { MASTERY_TEXT } from './data/mastery.js';
+import { findLoadout, kitLabel, loadoutAt, loadoutOpen, loadoutsOf, masteryOf, openLoadouts } from './mastery.js';
 export { OLD_SAVE_KEY };
 // The title's note on a save that can't be continued: which = 'older' or
 // 'newer' (than this game), kept = whether the copy under OLD_SAVE_KEY was written.
@@ -191,13 +193,18 @@ export class UI {
     const cal = reg.callings.find((c) => c.id === (b.calling || this.meta.kit) && this.unlocked(c)) || reg.callings.find((c) => this.unlocked(c));
     const v = b.attr && validateBuild(reg, { ancestry: anc?.id, calling: cal?.id, attr: b.attr });
     const attr = v && !v.errors.length ? v.base : recommendedAttr(reg, cal?.id, anc?.id);
-    return { ancestry: anc?.id, calling: cal?.id, attr: { ...attr }, name: b.name || randomName(), tier: Math.min(clampTier(b.tier), this.tierOpen()) };
+    // Calling mastery: the kit last chosen, while it is still this calling's and open.
+    const lo = cal && b.loadout && (b.calling || this.meta.kit) === cal.id && findLoadout(cal, b.loadout);
+    const loadout = lo && loadoutOpen(this.chronicle(), cal, lo) ? lo.id : null;
+    return { ancestry: anc?.id, calling: cal?.id, attr: { ...attr }, name: b.name || randomName(), tier: Math.min(clampTier(b.tier), this.tierOpen()), loadout };
   }
   // The Warden's long memory (src/tiers.js): the highest tier the Chronicle has opened.
   tierOpen() { const c = this.chronicle(); return cleanTier(c.wardenTier, c.totals?.wins).open; }
+  // "Human Sapper", or "Human Sapper (Shover)" with an alternate kit (calling mastery).
   buildLabel(b) {
     const a = this.reg.ancestry[b.ancestry], c = this.reg.calling[b.calling];
-    return [a?.name, c?.name].filter(Boolean).join(' ');
+    const lo = c ? findLoadout(c, b.loadout) : null;
+    return [a?.name, c?.name && kitLabel(c.name, lo?.name)].filter(Boolean).join(' ');
   }
 
   // opts.walk: a death record from the Line of the Flame, to walk their road (src/walkroad.js).
@@ -207,7 +214,7 @@ export class UI {
     this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false;
     // The tier is remembered only from the character sheet (not today's descent, nor a walked road).
     const tier = opts.walk || /^daily-/.test(String(seed ?? '')) ? clampTier(this.meta.build?.tier) : clampTier(build.tier);
-    this.meta.build = { ancestry: build.ancestry, calling: build.calling, attr: { ...build.attr }, name: build.name, ...(tier ? { tier } : {}) };
+    this.meta.build = { ancestry: build.ancestry, calling: build.calling, attr: { ...build.attr }, name: build.name, ...(tier ? { tier } : {}), ...(build.loadout ? { loadout: build.loadout } : {}) };
     this.meta.kit = build.calling;
     this.persist(META_KEY, this.meta);
     this.setGame(new Game(this.reg).newRun(seed, build, { chronicle: this.chronicle(), ...(opts.walk ? { walk: opts.walk } : {}) }));
@@ -706,8 +713,11 @@ export class UI {
   recordRun() {
     const unlockable = [...this.reg.callings, ...this.reg.ancestries];
     const before = unlockable.filter((k) => this.unlocked(k));
+    const kitsBefore = openLoadouts(this.reg, this.chronicle()).map((o) => o.loadout);
     this.advanceChronicle(this.game); // src/ui-chronicle.js: folds the run into the Chronicle and stores it
     this.newlyUnlocked = unlockable.filter((k) => this.unlocked(k) && !before.includes(k));
+    // Calling mastery: kits this night opened (depth 6 with their calling).
+    this.newKits = openLoadouts(this.reg, this.chronicle()).filter((o) => !kitsBefore.includes(o.loadout));
   }
 
   // ---------- panels ----------
@@ -718,7 +728,7 @@ export class UI {
     const prevNeed = p.level > 1 ? xpNeed(p.level - 1) : 0, need = xpNeed(p.level);
     const place = g.s.depth === 0 ? TOWN_NAME : `${g.depthName()} · ${g.s.depth}`;
     $('where').textContent = `${p.name ? p.name + ' · ' : ''}${place} · turn ${g.s.turn} · ${p.gold || 0} gold`;
-    const kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit });
+    const kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit, loadout: g.s.loadout });
     const at = p.attr || {};
     $('vitals').innerHTML = `
       <div class="who"><h3>${esc(p.name || 'You')}</h3><span>Level ${p.level} · ${g.s.depth === 0 ? TOWN_NAME : `${esc(g.depthName())} · ${g.s.depth}`} · <b class="gold">${p.gold || 0} gold</b></span></div>
@@ -874,7 +884,7 @@ export class UI {
     // Starting over abandons the descent in progress: ask first (no confirm() in a sandboxed frame).
     const at = live ? this.game.s : save;
     const start = (seed, build) => (hasSave && at ? this.confirmAbandon(() => this.newRun(seed, build), at.depth, at.player?.level) : this.newRun(seed, build));
-    const who = (r) => { const kin = this.buildLabel({ ancestry: r.ancestry, calling: r.calling || r.kit }); return `${esc(r.name || '-')}${kin ? `<small>${esc(kin)}</small>` : ''}`; };
+    const who = (r) => { const kin = this.buildLabel({ ancestry: r.ancestry, calling: r.calling || r.kit, loadout: r.loadout }); return `${esc(r.name || '-')}${kin ? `<small>${esc(kin)}</small>` : ''}`; };
     const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.dawn ? 'Won at dawn' : r.keeper ? KEEPER_TEXT.record : r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}${r.walk?.name ? `<small>${r.walk.passed ? 'avenged' : 'walked'} ${esc(r.walk.name)}’s road</small>` : ''}${clampTier(r.tier) ? `<small class="tier">${TIER_TEXT.record(clampTier(r.tier))}</small>` : ''}</td><td class="depth">${r.deepestName ? `${esc(r.deepestName)}<small>depth ${r.deepest}</small>` : r.deepest != null ? `Depth ${esc(r.deepest)}` : ''}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td class="seed">${esc(r.seed ?? '')}</td></tr>`).join('');
     const rates = descentRates(runs, this.chronicle().totals);
     const frac = (o) => (o.runs ? `${o.wins} of ${o.runs} <small>${Math.round((100 * o.wins) / o.runs)}%</small>` : '<small>-</small>');
@@ -978,9 +988,23 @@ export class UI {
           return `<button class="kit card${sel ? ' sel' : ''}" id="tier-${k}" data-tier="${k}" aria-pressed="${sel}" ${open ? '' : 'disabled'}><b>${k ? `Tier ${k}` : 'Tier 0'}</b><span>${esc(open ? TIER_TEXT.name[k] : TIER_TEXT.locked(k))}</span>${open ? `<small>${esc(TIER_TEXT.desc[k])}</small>` : ''}</button>`;
         }).join('')}</div>
         <p class="hint tiernote">${esc(TIER_TEXT.sheetNote)}</p>` : '');
+    // Calling mastery (src/mastery.js): the chosen calling's kits, the standard one first.
+    const kitOpen = (cal, lo) => loadoutOpen(this.chronicle(), cal, lo);
+    const kitRow = () => {
+      const cal = reg.calling[d.calling], los = loadoutsOf(cal);
+      if (!cal || !los.length) return '';
+      const kc = (id, sel, open, body) => `<button class="kit card${sel ? ' sel' : ''}" id="loadout-${esc(id || 'standard')}" data-loadout="${esc(id)}" aria-pressed="${sel}" ${open ? '' : 'disabled'}>${body}</button>`;
+      const seen = masteryOf(this.chronicle(), cal.id).deepest;
+      return `<h3 class="sect">${esc(MASTERY_TEXT.sect)}</h3>
+        <div class="cards kits" role="group" aria-label="${esc(MASTERY_TEXT.sect)}">${kc('', !d.loadout, true, `<b>${esc(MASTERY_TEXT.standard)}</b><span>${esc(MASTERY_TEXT.standardDesc)}</span>`)}${los.map((lo) => {
+          const open = kitOpen(cal, lo), at = loadoutAt(lo);
+          return kc(lo.id, d.loadout === lo.id, open, open ? `<b>${esc(lo.name)}</b><span>${esc(lo.desc || '')}</span>` : `<b>${esc(lo.name)}</b><span>Locked. ${esc(MASTERY_TEXT.locked(cal.name, at))}.</span><small>${Math.min(seen, at)} / ${at}</small>`);
+        }).join('')}</div>`;
+    };
     const begin = () => {
-      if (simple) { d.ancestry = first.ancestry; d.calling = first.calling; d.attr = recommendedAttr(reg, first.calling, first.ancestry); }
-      const b = { ...d, attr: { ...d.attr }, name: d.name.trim() || randomName(), tier: tierOpen ? Math.min(clampTier(d.tier), tierOpen) : 0 };
+      if (simple) { d.ancestry = first.ancestry; d.calling = first.calling; d.attr = recommendedAttr(reg, first.calling, first.ancestry); d.loadout = null; }
+      const cal = reg.calling[d.calling], lo = findLoadout(cal, d.loadout);
+      const b = { ...d, attr: { ...d.attr }, name: d.name.trim() || randomName(), tier: tierOpen ? Math.min(clampTier(d.tier), tierOpen) : 0, loadout: lo && kitOpen(cal, lo) ? lo.id : null };
       if (validateBuild(reg, b).errors.length) return;
       (opts.begin || ((x) => this.newRun(opts.seed, x)))(b);
     };
@@ -1065,6 +1089,7 @@ export class UI {
         <h3 class="sect">Calling</h3>
         <div class="cards cal" role="group" aria-label="Calling">${reg.callings.map((c) => card(c, 'calling',
           `<span>${esc(c.desc || '')}</span>${c.lean ? `<small>${esc(c.lean)}</small>` : ''}`)).join('')}</div>
+        ${kitRow()}
         <h3 class="sect">Attributes <span class="pool${left() ? '' : ' spent'}">${left()} of ${pool()} points left</span></h3>
         <div class="create-attrs">
           <div class="attrs">${ATTRS.map((k) => {
@@ -1093,7 +1118,8 @@ export class UI {
         if (!touched || buildCost(d.attr) > pool()) recommend();
         draw();
       };
-      for (const b of document.querySelectorAll('#sheet [data-calling]')) b.onclick = () => { d.calling = b.dataset.calling; if (!touched) recommend(); draw(); };
+      for (const b of document.querySelectorAll('#sheet [data-calling]')) b.onclick = () => { if (d.calling !== b.dataset.calling) d.loadout = null; d.calling = b.dataset.calling; if (!touched) recommend(); draw(); };
+      for (const b of document.querySelectorAll('#sheet [data-loadout]')) b.onclick = () => { d.loadout = b.dataset.loadout || null; draw(); };
       for (const b of document.querySelectorAll('#sheet [data-tier]')) b.onclick = () => { d.tier = Number(b.dataset.tier); draw(); };
       for (const b of document.querySelectorAll('#sheet [data-up]')) b.onclick = () => { const k = b.dataset.up; if (canUp(k)) { d.attr[k]++; touched = true; draw(); } };
       for (const b of document.querySelectorAll('#sheet [data-dn]')) b.onclick = () => { const k = b.dataset.dn; if (canDown(k)) { d.attr[k]--; touched = true; draw(); } };
@@ -1103,7 +1129,7 @@ export class UI {
       $('c-rec').onclick = () => { recommend(); draw(); };
       $('c-rand').onclick = () => {
         const pick = (list) => { const ok = list.filter((x) => this.unlocked(x)); return ok[Math.floor(Math.random() * ok.length)].id; };
-        d.ancestry = pick(reg.ancestries); d.calling = pick(reg.callings); d.name = randomName();
+        d.ancestry = pick(reg.ancestries); d.calling = pick(reg.callings); d.name = randomName(); d.loadout = null;
         d.attr = { might: ATTR_BASE, agility: ATTR_BASE, wits: ATTR_BASE, grit: ATTR_BASE };
         for (let guard = 0; guard < 100 && left() > 0; guard++) { const k = ATTRS[Math.floor(Math.random() * 4)]; if (canUp(k)) d.attr[k]++; else if (!ATTRS.some(canUp)) break; }
         touched = true;
@@ -1135,7 +1161,7 @@ export class UI {
     if (this.targeting) this.endTarget();
     const p = g.player, st = g.stats(), A = g.attrEffects(), at = p.attr || {};
     const anc = this.reg.ancestry[g.s.ancestry], cal = this.reg.calling[g.s.kit];
-    const kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit });
+    const kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit, loadout: g.s.loadout });
     const [lo, hi] = diceRange(st.dice);
     const what = {
       might: `${signed(A.dmg)} melee damage · throws reach ${g.throwRange()}${A.throwDmg ? `, ${signed(A.throwDmg)} damage` : ''}`,
@@ -1615,7 +1641,7 @@ export class UI {
     const g = this.game, s = g.summary();
     const kills = Object.entries(g.s.stats.kills).sort((a, b) => b[1] - a[1]).slice(0, 6)
       .map(([id, n]) => `<tr><td>${esc(this.reg.monster[id]?.name || id)}</td><td class="n">${n}</td></tr>`).join('');
-    const who = s.name || 'You', kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit });
+    const who = s.name || 'You', kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit, loadout: g.s.loadout });
     // The Dawn Road (group 7): a dawn win, or a win that fell on the road home.
     const fell = s.ending === 'road' ? g.s.dawn?.fell : null;
     const title = s.dawn ? 'Dawn over Emberwell' : s.keeper ? KEEPER_TEXT.title : s.won ? 'The Dawnstone is yours' : `${esc(who)} died in ${esc(g.depthName(s.depth, true))}`;
@@ -1648,7 +1674,7 @@ export class UI {
         <table><thead><tr><th>Slain</th><th></th></tr></thead><tbody>${kills || '<tr><td>Nothing.</td><td></td></tr>'}</tbody></table>
       </div>
       ${this.flameLine(g)}
-      ${this.newlyUnlocked?.length ? `<p class="unlock">Unlocked: <b>${this.newlyUnlocked.map((k) => `${esc(k.name)} (${this.reg.calling[k.id] === k ? 'calling' : 'ancestry'})`).join(', ')}</b>. Choose ${this.newlyUnlocked.length > 1 ? 'one' : 'it'} when you make your next character.</p>` : ''}
+      ${this.newlyUnlocked?.length || this.newKits?.length ? `<p class="unlock">Unlocked: <b>${[...(this.newlyUnlocked || []).map((k) => `${esc(k.name)} (${this.reg.calling[k.id] === k ? 'calling' : 'ancestry'})`), ...(this.newKits || []).map((o) => `${esc(o.loadout.name)} (${esc(o.calling.name.toLowerCase())}’s kit)`)].join(', ')}</b>. Choose ${(this.newlyUnlocked?.length || 0) + (this.newKits?.length || 0) > 1 ? 'one' : 'it'} when you make your next character.</p>` : ''}
       <p style="color:var(--dim);font-size:14px">Seed: ${esc(s.seed)}</p>
       <div class="btns">
         <button class="btn main" id="o-new"><kbd>Enter</kbd> New descent</button>

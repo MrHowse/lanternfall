@@ -56,6 +56,25 @@ What changed, newest first, written for players. Each entry ends with a short
   `wardenMemoryMax` and `wardenMemory` filters, the `wardenWakes` event, an
   adaptation's optional `deep(game, warden)`, `TIER` on `--tune`, and the sim's
   `--tier K` (MODDING.md, "The Warden's long memory: tiers").
+- **Calling mastery: a second kit.** Take a calling to depth 6 (a win counts)
+  and it opens a second kit on the character sheet: the same calling, packed
+  another way. Tools change, not power: the same perks, level and knowledge,
+  gear of about the same worth, and never more potions of healing. The Wanderer
+  can go as a Scout (a sling and stones, a scroll of mapping, one potion
+  instead of two), the Lamplighter as a Lampwright (a lamphook), the Sellsword
+  as a Pike-for-hire (a good ferryman's pole), the Alchemist as a Bombardier
+  (fire, confusion and slumber to throw instead of four random potions), the
+  Night walker as a Gloam-runner (an inkweave cloak), the Veteran as an Old
+  campaigner (a war axe and studded leather), the Sapper as a Shover (a mace
+  that knocks things back), the Wickwright as a Brand-bearer (a tallow brand),
+  the Votary as a Pilgrim (a ferryman's pole) and the Archivist as a Courier (a
+  scroll of teleportation and a spare flask). The Night card says when a kit
+  opens, the end screen names it, records show "Sapper (Shover)", and a
+  once-only hint in town tells you when a kit is waiting. The Chronicle now counts
+  every calling's descents, deepest depth and wins, rebuilt from the records it
+  keeps (Chronicle version 6). *For modders:* a calling's `loadouts`,
+  `api.addLoadout(callingId, def)`, `chron.callings`, and the sim's `--alt-kits`
+  (MODDING.md, "Alternate kits").
 
 ## Long game II: knowledge you keep (December 2026)
 

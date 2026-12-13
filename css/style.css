@@ -148,6 +148,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cards.tiers{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
 .cards.tiers small{font-size:13px;color:var(--dim);line-height:1.3}
 .tiernote{font-size:13px;color:var(--dim);margin:4px 0 0}
+.cards.kits{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
 .card{justify-content:flex-start}
 .card em{font-style:normal;font-size:13px;color:var(--teal)}
 .card .trait{font-size:14px;color:#e6dccb}

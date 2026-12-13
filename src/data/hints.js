@@ -327,6 +327,9 @@ export const HINTS = [
   // Long game III: Emberwell's district stalls (src/stalls.js), in town once one stands, shut or open.
   { id: 'district-stall', when: (g, e) => tick(e) && S(g).depth === 0 && (g.level?.stalls?.length || 0) > 0,
     text: 'Stalls in the street: once every lamp in a district has burned again, its people trade here. Hover a shuttered one to see how many are left.' },
+  // Long game III: calling mastery (src/mastery.js), in town before the first step down, once a kit is open that no descent has started with.
+  { id: 'new-kit', when: (g, e) => tick(e) && S(g).depth === 0 && (S(g).stats?.deepest || 1) <= 1 && !!g.unusedOpenKit?.(),
+    text: 'A second kit is open: the same calling, packed another way. Choose it under Kit on the character sheet next time.' },
   // Long game III: the Warden's long memory (src/tiers.js), in the hall at tier 1 or more.
   { id: 'warden-tier', when: (g, e) => tick(e) && S(g).depth === 15 && (g.wardenTier?.() || 0) >= 1 && !!g.warden?.()?.memory,
     text: 'Tiers stack: tier 1 brings more of the Warden’s winners, tier 2 makes each one deeper, tier 3 ignores lamps relit last night. Each scores 10% more.' },

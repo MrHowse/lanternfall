@@ -5,7 +5,7 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
-//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-secrets] [--no-remnants] [--no-stalls] [--tier K] [--no-ab] [--chronicle empty|veteran|veteran-magic|veteran-v1|file.json] [--band]
+//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-secrets] [--no-remnants] [--no-stalls] [--alt-kits] [--tier K] [--no-ab] [--chronicle empty|veteran|veteran-magic|veteran-v1|file.json] [--band]
 //                     [--unlocks] [--campaign N] [--campaigns K] [--dawn] [--census]
 //
 // --census (variety sweep item 7) adds the content census to the report
@@ -106,6 +106,14 @@
 // (the run's Chronicle is given tier K open, as a player who had opened it) and,
 // unless --no-ab, A/Bs it against tier K - 1 on the same seeds: one step at a
 // time. `--chronicle veteran --tier 1` measures tier 1 against the game as it is.
+//
+// Long game III, item 4: calling mastery (src/mastery.js). The bot plays the
+// standard kit; --alt-kits (a behaviour flag, so it A/Bs against the standard
+// kit on the same seeds) starts every run with its calling's alternate kit
+// (botBuild). With --unlocks, only a kit the run's Chronicle has opened (depth 6
+// with that calling) is taken. The bot has no rule of its own for any kit: it
+// plays the gear as it plays found gear (a sling is a kept launcher, foul
+// potions are thrown, a lamphook hooks).
 import { runCountArg } from './args.mjs';
 import { Game, buildRegistry, MAX_DEPTH, INV_MAX, recommendedAttr } from '../src/game.js';
 import { hashSeed, diceRange } from '../src/rng.js';
@@ -127,6 +135,7 @@ import { SLOT_KINDS } from '../src/data/lenses.js';
 const BLOCKED = / is asleep across your path\.| is in your way\./;
 import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
 import { withLoreTotal } from '../src/lore.js';
+import { loadoutsOf, loadoutOpen } from '../src/mastery.js';
 import { chronicleFor } from './chronicle-fixtures.mjs';
 import { DISTRICTS } from '../src/data/districts.js';
 import { RELIQUARY } from '../src/data/faith.js';
@@ -160,7 +169,10 @@ export function botBuild(reg, seed, opts = {}) {
     const open = reg.ancestries.filter(isOpen);
     ancestry = open.length ? open[hashSeed('ancestry-' + seed) % open.length].id : undefined;
   }
-  return { calling, ancestry, attr: recommendedAttr(reg, calling, ancestry), name: 'Bot', ...tier };
+  // --alt-kits (calling mastery): the calling's first alternate kit; with --unlocks, only one the Chronicle has opened.
+  const lo = opts.altKits ? loadoutsOf(reg.calling?.[calling])[0] : null;
+  const loadout = lo && (!T || loadoutOpen(opts.chronicle, reg.calling[calling], lo)) ? { loadout: lo.id } : {};
+  return { calling, ancestry, attr: recommendedAttr(reg, calling, ancestry), name: 'Bot', ...tier, ...loadout };
 }
 
 // --tier K: the run's Chronicle with tier K open (a player who has opened it);
@@ -2328,7 +2340,7 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
 // Given one, the sim plays the same seeds with the default bot as well and
 // prints the A/B line (--no-ab plays the flagged bot only). Later flags
 // (--ride) join this list.
-export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets', '--no-remnants', '--no-stalls'];
+export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets', '--no-remnants', '--no-stalls', '--alt-kits'];
 // The long-game budget (roadmap.md): a veteran may win at most this much more often.
 export const BUDGET_PTS = 2;
 export const BAND = [0.08, 0.12];
@@ -2475,7 +2487,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), noSecrets: f('--no-secrets'), noRemnants: f('--no-remnants'), noStalls: f('--no-stalls'), tier: Math.max(0, Math.floor(Number(o('--tier', 0)) || 0)), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
+      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), noSecrets: f('--no-secrets'), noRemnants: f('--no-remnants'), noStalls: f('--no-stalls'), altKits: f('--alt-kits'), tier: Math.max(0, Math.floor(Number(o('--tier', 0)) || 0)), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).

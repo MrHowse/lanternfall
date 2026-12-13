@@ -180,7 +180,14 @@ export function validateBuild(reg, build, seed = '') {
   // The Warden's long memory (src/tiers.js): a whole number 0..TIER_MAX. What the
   // Chronicle has opened is checked when the descent starts (tierStart).
   const tier = clampTier(build.tier);
-  return { ancestry: anc?.id ?? null, calling: cal?.id ?? null, base, attr: applyAncestry(base, anc), name, pool, spent: buildCost(base), tier, errors };
+  // Calling mastery (src/mastery.js): one of the calling's alternate kits, or null
+  // for its standard kit. Whether the Chronicle has opened it is the UI's business.
+  let loadout = null;
+  if (build.loadout != null && build.loadout !== '') {
+    loadout = findLoadout(cal, build.loadout)?.id ?? null;
+    if (!loadout) errors.push(`unknown kit "${build.loadout}" for ${cal?.id ?? 'no calling'}`);
+  }
+  return { ancestry: anc?.id ?? null, calling: cal?.id ?? null, base, attr: applyAncestry(base, anc), name, pool, spent: buildCost(base), tier, loadout, errors };
 }
 
 // Bring an older save up to date (version 1 had no attributes, name or ancestry).
@@ -311,7 +318,11 @@ export class Game {
     p.maxHp += extra; p.hp = p.maxHp;
     const kit = this.reg.calling?.[b.calling] || (this.reg.callings || this.reg.kits || [])[0];
     s.kit = kit ? kit.id : null;
-    if (kit) kit.setup(this, give);
+    // Calling mastery (src/mastery.js): an alternate kit's setup replaces the calling's own.
+    const lo = kit ? findLoadout(kit, b.loadout) : null;
+    delete s.loadout;
+    if (lo) { s.loadout = lo.id; s.build.loadout = lo.id; lo.setup(this, give, kit); }
+    else if (kit) kit.setup(this, give);
     else { p.equip.weapon = give('dagger').id; p.equip.armour = give('leather').id; give('p_heal', { qty: 2 }); give('oil'); }
     const anc = this.reg.ancestry?.[b.ancestry];
     if (anc?.setup) anc.setup(this, give);
@@ -2230,7 +2241,7 @@ export class Game {
     const score = tierScore(s.stats.gold + s.stats.deepest * 100 + p.xp * 2 + (s.won ? 3000 : 0), s.tier);
     const L = this.legend();
     // monsters: this run's monster pages (src/monsterpages.js), folded into the Chronicle and not kept in its records.
-    return { monsters: this.runPages(), uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', calling: s.kit || 'wanderer', ancestry: s.ancestry || null, name: p.name || '', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, deepestName: this.depthName(s.stats.deepest), place: this.placeName(s.depth), level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now(), ...(s.tier ? { tier: s.tier } : {}), ...(this.faithTally ? { tally: this.faithTally() } : {}) };
+    return { monsters: this.runPages(), uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', calling: s.kit || 'wanderer', ancestry: s.ancestry || null, name: p.name || '', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, deepestName: this.depthName(s.stats.deepest), place: this.placeName(s.depth), level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now(), ...(s.tier ? { tier: s.tier } : {}), ...(s.loadout ? { loadout: s.loadout } : {}), ...(this.faithTally ? { tally: this.faithTally() } : {}) };
   }
 }
 
@@ -2265,6 +2276,15 @@ export function buildRegistry(base, mods = []) {
     addPerk: (def) => upsert(reg.perks, def),
     addCalling: (def) => upsert(reg.callings, def),
     addKit: (def) => upsert(reg.callings, def), // the old name for addCalling
+    // Calling mastery: an alternate kit { id, name, desc, at, setup(game, give, calling) } for a calling (src/mastery.js, MODDING.md).
+    addLoadout: (callingId, def) => {
+      const c = reg.callings.find((x) => x.id === callingId);
+      if (!c || !def?.id) return;
+      const list = Array.isArray(c.loadouts) ? [...c.loadouts] : []; // a copy: the base data is shared between registries
+      const i = list.findIndex((x) => x.id === def.id);
+      if (i >= 0) list[i] = def; else list.push(def);
+      c.loadouts = list;
+    },
     addAncestry: (def) => upsert(reg.ancestries, def),
     addRoom: (def) => upsert(reg.rooms, def),
     addTheme: (def) => upsert(reg.themes, def),
@@ -2310,6 +2330,7 @@ export function buildRegistry(base, mods = []) {
   reg.affix = Object.fromEntries(reg.affixes.map((d) => [d.id, d]));
   reg.spell = Object.fromEntries(reg.spells.map((d) => [d.id, d]));
   reg.blessing = Object.fromEntries(reg.blessings.map((d) => [d.id, d]));
+  noteLoadouts(reg); // the Night card names a mod's kit too (src/mastery.js)
   return reg;
 }
 
@@ -2349,6 +2370,9 @@ Object.assign(Game.prototype, ledgerMethods);
 import { tierMethods, tierScore } from './tiers.js';
 import { clampTier } from './data/warden-tiers.js';
 Object.assign(Game.prototype, tierMethods);
+// Calling mastery (long game III): alternate kits, and the Chronicle's count of each calling.
+import { masteryMethods, findLoadout, noteLoadouts } from './mastery.js';
+Object.assign(Game.prototype, masteryMethods);
 // Long game III: Emberwell brightens with the Relit City register, district stalls (src/stalls.js).
 import { stallMethods } from './stalls.js';
 Object.assign(Game.prototype, stallMethods);

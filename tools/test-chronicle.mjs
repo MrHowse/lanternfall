@@ -187,7 +187,8 @@ test('chronicle: reducers see events in order; a mod counts goblin kills in chro
   registerChronicleReducer('test-goblins', (c, e) => { c.mods.test = (c.mods.test || 0) + e.n; return `Goblins: ${c.mods.test}`; });
   const r = advanceChronicle(emptyChronicle(), SUM(), [{ t: 'test-goblins', n: 2 }, { t: 'test-goblins', n: 3 }]);
   assert.equal(r.chron.mods.test, 5);
-  assert.deepEqual(r.changes, ['Goblins: 2', 'Goblins: 5']);
+  // (A first night to depth 7 also opens the wanderer's second kit: calling mastery, tools/test-mastery.mjs.)
+  assert.deepEqual(r.changes.filter((l) => !/another way to pack/.test(l)), ['Goblins: 2', 'Goblins: 5']);
   assert.equal(advanceChronicle(emptyChronicle(), SUM({ tally: { pies: 2 } }), []).chron.totals.pies, 2);
 });
 
