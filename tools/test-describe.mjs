@@ -127,7 +127,21 @@ test('the lantern: shuttered, set down, dry; the town', () => {
   assert.match(g.describeSurroundings(), /Oil \d+, Open\./);
   g.lanternKey(); // set it down
   assert.ok(g.player.lantern, 'set down');
-  assert.match(g.describeSurroundings(), /Oil \d+, lantern set down\./);
+  assert.match(g.describeSurroundings(), /Oil \d+, lantern set down here\./);
+  const l = g.player.lantern;
+  l.x = g.player.x + 4; l.y = g.player.y;
+  assert.match(g.describeSurroundings(), /Oil \d+, lantern set down 4 east\./);
+  // Stolen: never "set down"; where only while the thief is in sight.
+  const thief = put(g, 'rat', 4, 0, {});
+  l.carriedBy = thief.id;
+  assert.match(g.describeSurroundings(), /Oil \d+, lantern stolen, 4 east\./);
+  g.visibleMonsters = () => [];
+  assert.match(g.describeSurroundings(), /Oil \d+, lantern stolen\./);
+  delete g.visibleMonsters;
+  delete l.carriedBy;
+  l.depth = g.s.depth + 1;
+  assert.match(g.describeSurroundings(), new RegExp(`lantern set down on depth ${g.s.depth + 1}\\.`));
+  l.depth = g.s.depth; l.x = g.player.x; l.y = g.player.y;
   g.lanternKey(); // and up again
   g.player.oil = 0;
   assert.match(g.describeSurroundings(), /Oil 0, dry\./);

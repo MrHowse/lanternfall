@@ -32,6 +32,17 @@ export const describeMethods = {
     return 'awake';
   },
 
+  // Where the lantern is when it is not in your hand: set down (and where), or
+  // stolen (and where, only while you can see the thief).
+  describeLantern(l) {
+    const p = this.player, here = (l.depth ?? this.s.depth) === this.s.depth;
+    if (l.carriedBy) {
+      const m = here && this.visibleMonsters().find((o) => o.id === l.carriedBy);
+      return m ? `lantern stolen, ${where(p, m.x, m.y)}` : 'lantern stolen';
+    }
+    return here ? `lantern set down ${where(p, l.x, l.y)}` : `lantern set down on depth ${l.depth}`;
+  },
+
   describeSurroundings() {
     const s = this.s, p = this.player, lv = this.level;
     if (!s || !p || !lv) return '';
@@ -43,7 +54,7 @@ export const describeMethods = {
     }
     parts.push(`Health ${Math.max(0, p.hp)} of ${p.maxHp}.`);
     const st = this.stats();
-    const lamp = p.noLantern ? 'no lantern' : p.lantern ? 'lantern set down' : p.oil <= 0 ? 'dry' : DIAL[st.dial]?.name || 'lit';
+    const lamp = p.noLantern ? 'no lantern' : p.lantern ? this.describeLantern(p.lantern) : p.oil <= 0 ? 'dry' : DIAL[st.dial]?.name || 'lit';
     parts.push(`Oil ${Math.ceil(Math.max(0, p.oil))}, ${lamp}.`);
     // Monsters in sight, nearest first (then west to east, north to south, so the order never wobbles).
     const mons = this.visibleMonsters()

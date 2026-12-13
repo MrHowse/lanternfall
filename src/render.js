@@ -79,12 +79,14 @@ for (const k in LOOK) { LOOK[k].bgc = hexRgb(LOOK[k].bg); LOOK[k].fgc = hexRgb(L
 
 // Where an off-screen danger's arrow goes (group 11e). cam: the cell at the
 // middle of the view; half: [hx, hy], how far the arrows may sit from it, in
-// cells; target: { x, y }. Returns null when the target is within half of cam
-// (on screen), else the point on that box's border on the line from cam to the
-// target, with the line's angle in radians (0 east, PI/2 south).
-export function edgePoint(cam, half, target) {
+// cells; target: { x, y }; view: [vx, vy], how far from cam a cell is still
+// wholly on screen, in cells (defaults to half). Returns null when the target
+// is within view of cam (on screen), else the point on the half box's border on
+// the line from cam to the target, with the line's angle in radians (0 east,
+// PI/2 south). view should be at least half, so that point lies between them.
+export function edgePoint(cam, half, target, view = half) {
   const dx = target.x - cam.x, dy = target.y - cam.y, [hx, hy] = half;
-  if (Math.abs(dx) <= hx && Math.abs(dy) <= hy) return null;
+  if (Math.abs(dx) <= view[0] && Math.abs(dy) <= view[1]) return null;
   const t = Math.min(dx ? hx / Math.abs(dx) : Infinity, dy ? hy / Math.abs(dy) : Infinity);
   return { x: cam.x + dx * t, y: cam.y + dy * t, angle: Math.atan2(dy, dx) };
 }
@@ -645,7 +647,10 @@ export class Renderer {
     const ctx = this.ctx;
     const s = Math.max(7, Math.min(14, cs * 0.32)); // the chevron's size, in pixels
     const pad = Math.max(cs / 2, s * 2.6 + 4); // keep the chevron and glyph inside the canvas
-    const half = [(this.W / 2 - pad) / cs, (this.H / 2 - pad) / cs];
+    const half = [(this.W / 2 - pad) / cs, (this.H / 2 - pad) / cs]; // where the chevrons sit
+    // A danger whose whole cell is on the canvas is on screen: no arrow, even
+    // in the band between the chevrons' line and the edge.
+    const view = [this.W / 2 / cs - 0.5, this.H / 2 / cs - 0.5];
     if (half[0] <= 0 || half[1] <= 0) return;
     const gsize = Math.round(Math.max(12, Math.min(22, cs * 0.55)));
     ctx.save();
@@ -653,7 +658,7 @@ export class Renderer {
     ctx.font = `800 ${gsize}px ${GLYPH_FONT}`;
     for (const m of list) {
       if (!(m.hp > 0)) continue;
-      const e = edgePoint(this.cam, half, m);
+      const e = edgePoint(this.cam, half, m, view);
       if (!e) continue;
       const px = X(e.x) + cs / 2, py = Y(e.y) + cs / 2, c = Math.cos(e.angle), sn = Math.sin(e.angle);
       // The chevron, pointing out towards the danger.

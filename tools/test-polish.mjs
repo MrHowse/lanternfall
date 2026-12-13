@@ -422,10 +422,22 @@ test('off-screen dangers: edgePoint puts the arrow on the view’s edge towards 
     assert.ok(Math.abs(p.x - 50) <= 10 + 1e-9 && Math.abs(p.y - 20) <= 5 + 1e-9, 'inside the box');
     close((p.x - 50) * (t.y - 20), (p.y - 20) * (t.x - 50)); // on the line to it
   }
+  // A danger wholly on screen but outside the chevrons' box (the band near the
+  // edge) gets no arrow; one past the view does, placed on the chevrons' box.
+  const view = [12, 6.5];
+  assert.equal(edgePoint(cam, half, { x: 50, y: 26 }, view), null, 'in the band below the chevrons: on screen');
+  assert.equal(edgePoint(cam, half, { x: 62, y: 20 }, view), null, 'in the band to the east: on screen');
+  assert.equal(edgePoint(cam, half, { x: 61.5, y: 26.5 }, view), null, 'the corner of the view: on screen');
+  e = edgePoint(cam, half, { x: 50, y: 27 }, view);
+  close(e.y, 25); close(e.x, 50);
+  e = edgePoint(cam, half, { x: 63, y: 20 }, view);
+  close(e.x, 60); close(e.y, 20);
   // The renderer draws them from the dangers camAim read, after the vignette, with no motion.
   const src = readFileSync(new URL('../src/render.js', import.meta.url), 'utf8');
   assert.match(src, /this\.dangerList = list;/);
   assert.match(src, /this\.drawEdgeDangers\(g, X, Y, cs\);/);
+  assert.match(src, /const view = \[this\.W \/ 2 \/ cs - 0\.5, this\.H \/ 2 \/ cs - 0\.5\];/, 'on screen means the whole cell is on the canvas');
+  assert.match(src, /edgePoint\(this\.cam, half, m, view\)/);
   const draw = src.slice(src.indexOf('  drawEdgeDangers(g, X, Y, cs) {'));
   assert.ok(!/\bnow\b|performance\.now|Date\.now/.test(draw.slice(0, draw.indexOf('\n  }\n'))), 'no pulse or animation');
 });

@@ -3062,7 +3062,8 @@ screen readers still read it. The map canvas keeps its own tooltip.
 rule for a box of your own.
 
 **Describe surroundings.** `game.describeSurroundings()` (`src/describe.js`) is
-the `D` key's text: place, health, oil, what is in sight (the nearest
+the `D` key's text: place, health, oil (and, through `describeLantern(l)`, where
+a lantern set down or stolen is), what is in sight (the nearest
 `DESCRIBE_MONSTERS`, 5, by name, with distance, compass direction and a state:
 asleep, hunting, fleeing, awake or peaceful), what is underfoot, then the stairs
 and the city lamp once their tiles are seen. It only reads, so a mod can call it
@@ -3075,8 +3076,9 @@ monster that hides itself stays hidden here too. The `'describe'` hint (last in
 **Dangers off screen.** When a danger (`game.dangers()`) is outside the view
 after the camera's lean, the renderer draws a red chevron at the map's edge on
 the line towards it, with the monster's glyph in its own colour just inside
-(`drawEdgeDangers` in `src/render.js`; the pure `edgePoint(cam, half, target)`
-finds the spot). A mod that changes what counts as a danger changes the arrows
+(`drawEdgeDangers` in `src/render.js`; the pure
+`edgePoint(cam, half, target, view)` finds the spot). A danger whose whole cell
+is on the canvas gets no arrow, even close to the edge. A mod that changes what counts as a danger changes the arrows
 too. They never move the view or the zoom, and do not animate.
 
 ## Writing a level generator
