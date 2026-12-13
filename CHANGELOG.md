@@ -211,9 +211,12 @@ What changed, newest first, written for players. Each entry ends with a short
 - **A mod ending cannot break the road home.** An ending that set
   `s.dawn.road` to `true`, as the endings contract said it could, broke the
   next stairs up with an error; and an ending whose `take` threw left the stone
-  lifted with no way to win. *For modders:* a road that is not an object is
-  replaced by the one `game.takeDawnRoad()` builds, so the Dawn Road's rules
-  apply to it; a `take` that throws is logged and the run ends with END HERE.
+  lifted with no way to win. *For modders:* `game.takeDawnRoad()` is the way to
+  set out (it wakes the depth and queues the first hollows). A road set by hand
+  without a numeric `from` (`true`, `{}`) is replaced by the object
+  `takeDawnRoad` builds, though the depth you set out on is not woken and sends
+  no hollows. A `take` that throws is logged; if it neither ended the run nor
+  set a road, the run ends with END HERE.
 - **After Today's descent, the Line says the right thing.** Once a daily was
   over, the Line of the Flame still said the flame keeps its memories to itself
   because today's descent is the same for everyone. The next descent is not a

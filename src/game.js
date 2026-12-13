@@ -2009,10 +2009,11 @@ export class Game {
     this.s.pendingChoice = null;
     if (e?.take) { try { e.take(this, c); } catch (err) { console.error('Ending failed:', e.id, err); } }
     else this.winDescent('end');
-    // A road that is not the road's object (a mod's `true`) becomes one, as
-    // takeDawnRoad builds it: the Dawn Road's code reads its fields.
+    // A road that is not the road's object (a mod's `true`, or `{}` with no
+    // `from`) becomes one, as takeDawnRoad builds it: the Dawn Road's code reads
+    // its fields. Only the object: this depth is not woken and sends no hollows.
     const road = this.s.dawn?.road, s = this.s;
-    if (road && typeof road !== 'object') s.dawn.road = { from: s.depth, turn: s.turn, top: s.depth, depths: 0, refuge: {} };
+    if (road && typeof road?.from !== 'number') s.dawn.road = { from: s.depth, turn: s.turn, top: s.depth, depths: 0, refuge: {} };
     // An ending must finish the run or let it go on; never leave it lifted and stuck.
     if (!this.s.over && !this.s.dawn?.road) this.winDescent('end');
     return true;

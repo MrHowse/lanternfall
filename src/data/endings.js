@@ -8,11 +8,13 @@
 //   ok(game)    optional: show it only when this returns true.
 //   take(game)  what choosing it does. It must either end the run
 //               (game.winDescent(id)) or set the run going again on the Dawn
-//               Road: game.takeDawnRoad() does that. An ending that sets
-//               game.s.dawn.road itself and calls game.advance() gets the Dawn
-//               Road's rules too (a road that is not an object is made into
-//               the one takeDawnRoad builds). If it does neither, or throws,
-//               the game ends the run with END HERE.
+//               Road: game.takeDawnRoad() does that (it wakes the depth,
+//               queues the first hollows and sets the world going). A road set
+//               by hand must be that object ({ from, turn, top, depths,
+//               refuge }); one without a numeric from is replaced by it, but
+//               the depth you set out on is not woken and sends no hollows.
+//               If take neither ends the run nor sets a road (even when it
+//               throws before doing either), the game ends it with END HERE.
 // 'end' (END HERE) is always first and is what walking away from the choice
 // takes, so the stone can never be left lifted with no way to finish. The bot
 // takes it too. The Dawn Road (group 7) and the Keeper ending (group 9) add

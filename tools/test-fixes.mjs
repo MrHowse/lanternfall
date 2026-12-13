@@ -1537,6 +1537,7 @@ test('endings-2: a mod ending that sets the road to true, or throws, never break
   const linger = { name: 'fix-linger', setup(api) {
     api.addEnding({ id: 'linger', name: 'Linger', desc: 'Keep going.', take(g) { g.s.dawn.road = true; g.advance(); } });
     api.addEnding({ id: 'broken', name: 'Broken', desc: 'Throws.', take() { throw new Error('a mod bug'); } });
+    api.addEnding({ id: 'empty', name: 'Empty', desc: 'An empty road.', take(g) { g.s.dawn.road = {}; g.advance(); } });
   } };
   const r = quiet(() => buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, [...mods, linger]));
   const g = liftedStone('fix-linger', r), p = g.player;
@@ -1553,6 +1554,15 @@ test('endings-2: a mod ending that sets the road to true, or throws, never break
   const b = liftedStone('fix-broken', r);
   pickEnding(b, 'broken');
   assert.equal(b.s.over, true); assert.equal(b.s.won, true); assert.equal(b.s.ending, 'end');
+  // An object road with no `from` ({}) is rebuilt too: depths climbed are counted, not NaN.
+  const e = liftedStone('fix-empty', r), q = e.player;
+  pickEnding(e, 'empty');
+  assert.equal(e.s.dawn.road.from, 3);
+  const up2 = e.level.start; q.x = up2.x; q.y = up2.y;
+  quiet(() => e.ascend());
+  assert.equal(e.s.depth, 2);
+  assert.equal(e.s.dawn.road.depths, 1);
+  assert.equal(e.summary().road.depths, 1);
 });
 
 test('endings-3: after Today\'s descent the Line does not blame the daily for an empty memory list', () => {
