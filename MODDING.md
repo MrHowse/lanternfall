@@ -2859,7 +2859,8 @@ export default {
 
 To give your own effect a sound, push it from your code with `game.fx.push({ t: 'myFx', x, y })`
 and add `FX_SOUNDS.myFx = 'mySound'`. Effects the renderer does not know are simply not drawn,
-so this works for sound-only effects too.
+so this works for sound-only effects too. A `dmg`, `miss`, `heal` or `death` effect marked
+`hidden: true` is heard but not drawn: the engine marks those that happen out of your sight.
 
 To try a recipe without playing, open the browser console on the game page and run
 `lanternfall.sfx.play('bountyBell')`. `node tools/test-sounds.mjs` checks every recipe's

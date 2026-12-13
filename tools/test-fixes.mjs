@@ -25,6 +25,8 @@ import { UI, KEYMAP } from '../src/ui.js';
 import { cardPassKey } from '../src/ui-districts.js';
 import { installWaterglassUi } from '../src/ui-waterglass.js';
 import { bindKey } from '../src/keys.js';
+import { Renderer, LOOK } from '../src/render.js';
+import { districtLook } from '../src/districts.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -1128,6 +1130,249 @@ test('ui-8: the pack sheet marks the relic\'s own row, not the row at its place 
   const marked = rows.filter((r) => r.classList.contains('relic')).map((r) => Number(r.dataset.id));
   assert.deepEqual(marked, [blade.id]);
   assert.ok(h3.classList.contains('relic'), 'the chosen relic\'s heading is marked');
+});
+
+// ---------- render batch ----------
+
+// A 2D canvas that records draw calls ([name, ...args, fillStyle]) and, like a
+// browser's, throws on a radial gradient with a negative or non-finite radius.
+function recCanvas(w = 1200, h = 800, calls = null) {
+  const state = { font: '10px x', fillStyle: '#000', strokeStyle: '#000', globalAlpha: 1, lineWidth: 1, textAlign: 'start', textBaseline: 'alphabetic', lineCap: 'butt', lineJoin: 'miter', lineDashOffset: 0 };
+  const stack = [], grad = { addColorStop() {} };
+  const methods = {
+    save: () => stack.push({ ...state }), restore: () => Object.assign(state, stack.pop() || {}),
+    measureText: (t) => ({ width: String(t).length * 7 }), getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+    createLinearGradient: () => grad,
+    createRadialGradient: (...a) => {
+      if (!a.every(Number.isFinite)) throw new TypeError('createRadialGradient: non-finite value');
+      if (a[2] < 0 || a[5] < 0) throw new RangeError('createRadialGradient: radius less than 0');
+      return grad;
+    },
+  };
+  const canvas = { width: w, height: h, getBoundingClientRect: () => ({ width: w, height: h, left: 0, top: 0 }) };
+  const ctx = new Proxy(state, {
+    get(t, k) {
+      if (k === 'canvas') return canvas;
+      if (k in methods) return methods[k];
+      if (k in t) return t[k];
+      return (...a) => { calls?.push([k, ...a, t.fillStyle]); };
+    },
+    set(t, k, v) { t[k] = v; return true; },
+  });
+  canvas.getContext = () => ctx;
+  return canvas;
+}
+function withCanvas(fn) {
+  const was = { document: globalThis.document, window: globalThis.window };
+  globalThis.window = { devicePixelRatio: 1 };
+  globalThis.document = { documentElement: { dataset: {} }, createElement: () => recCanvas(1, 1) };
+  try { return fn(); } finally { globalThis.document = was.document; globalThis.window = was.window; }
+}
+const newRenderer = (g, calls = null) => { const r = new Renderer(recCanvas(1200, 800, calls)); r.reduced = true; r.setGame(g); r.consume(g.fx); g.fx.length = 0; return r; };
+
+test('render-1: a lit lantern that gear takes below no reach still draws, frame after frame', () => {
+  const g = newGame('fix-neglight'), p = g.player;
+  quiet(() => g.enterLevel(3));
+  for (const [type, o] of [['token_gloam'], ['gloamsteel', { affix: 'gloaming' }], ['inkcloak', { affix: 'sooty' }], ['lens_smoked']]) {
+    const it = g.makeItem(type, o); it.known = true; p.inv.push(it); quiet(() => g.toggleEquip(it.id, true));
+  }
+  quiet(() => g.setDial(2, true));
+  const st = g.stats();
+  assert.equal(st.lit, true);
+  assert.ok(st.light < 0, `the gear takes the lit lantern below nothing (light ${st.light})`);
+  const warned = [];
+  const w0 = console.warn; console.warn = (...a) => warned.push(a.join(' '));
+  try {
+    withCanvas(() => {
+      const r = newRenderer(g);
+      for (let k = 0; k < 3; k++) r.frame();
+      // A mod's own flash pushed without a radius draws nothing rather than throwing.
+      r.consume([{ t: 'flash', x: p.x, y: p.y }]);
+      r.frame();
+    });
+  } finally { console.warn = w0; }
+  assert.deepEqual(warned.filter((t) => /atmos/.test(t)), [], 'the fog and the flame keep painting');
+});
+
+test('render-1: the frame loop asks for its next frame even when one frame throws', () => {
+  const queue = [], errs = [];
+  const was = { raf: globalThis.requestAnimationFrame, mo: globalThis.MutationObserver, win: globalThis.window, err: console.error };
+  globalThis.requestAnimationFrame = (f) => queue.push(f);
+  globalThis.MutationObserver = class { observe() {} };
+  globalThis.window = { devicePixelRatio: 1, addEventListener() {} };
+  try {
+    withPage((els) => {
+      els.set('map', Object.assign(recCanvas(), { addEventListener() {}, style: {}, dataset: {}, setAttribute() {} }));
+      const ui = new UI(reg);
+      assert.equal(queue.length, 1);
+      ui.r.frame = () => { throw new Error('a bad frame'); };
+      console.error = (...a) => errs.push(a);
+      for (let k = 0; k < 3; k++) queue.shift()();
+      assert.equal(queue.length, 1, 'the next frame is still asked for');
+      assert.equal(errs.length, 1, 'the error is logged once');
+    }, { documentElement: fakeEl(), body: fakeEl() });
+  } finally {
+    globalThis.requestAnimationFrame = was.raf; globalThis.MutationObserver = was.mo; globalThis.window = was.win; console.error = was.err;
+  }
+});
+
+test('render-2: blows, misses and deaths out of sight are marked hidden and not drawn over the dark', () => {
+  const g = newGame('fix-darkfloat'), p = g.player;
+  quiet(() => g.enterLevel(5));
+  const lv = g.level;
+  const foes = g.s.monsters.filter((m) => m.hp > 0 && !g.mdef(m).townsfolk && !g.mdef(m).boss);
+  const unseen = foes.find((m) => !g.canSee(m));
+  assert.ok(unseen, 'the test needs a monster out of sight');
+  g.fx.length = 0;
+  unseen.hp = 50; quiet(() => g.damage(unseen, 3, 'burning'));
+  const dmg = g.fx.find((e) => e.t === 'dmg');
+  assert.equal(dmg.hidden, true);
+  quiet(() => g.damage(unseen, 99, 'fire'));
+  assert.equal(g.fx.find((e) => e.t === 'death')?.hidden, true);
+  // Under a potion of clarity every monster on the level is sensed, and its numbers show.
+  const other = foes.find((m) => m !== unseen && m.hp > 0 && !g.canSee(m));
+  if (other) {
+    p.status.mind = 20; g.fx.length = 0;
+    other.hp = 50; quiet(() => g.damage(other, 2, 'poison'));
+    assert.equal(g.fx.find((e) => e.t === 'dmg').hidden, false);
+    delete p.status.mind;
+  }
+  // Damage to you always shows.
+  g.fx.length = 0; p.hp = 50; quiet(() => g.damage(p, 1, 'poison'));
+  assert.equal(g.fx.find((e) => e.t === 'dmg').hidden, false);
+  withCanvas(() => {
+    const r = newRenderer(g), at = { x: unseen.x, y: unseen.y };
+    assert.ok(!g.vis[idx(lv, at.x, at.y)]);
+    r.floats = []; r.parts = [];
+    r.consume([{ t: 'dmg', ...at, n: 4, kind: 'fire', hidden: true }, { t: 'miss', ...at, hidden: true }, { t: 'heal', ...at, n: 2, hidden: true }, { t: 'death', ...at, colour: '#f00', hidden: true }]);
+    assert.deepEqual(r.floats, []); assert.deepEqual(r.parts, []);
+    // Unmarked fx (a mod's, say) still draw.
+    r.consume([{ t: 'dmg', ...at, n: 4, kind: 'fire' }]);
+    assert.deepEqual(r.floats.map((f) => f.text), ['4']);
+  });
+});
+
+test('render-3: a unique in view on arrival keeps its flare and its name (the level marker comes first)', () => {
+  const g = newGame('lvfx11');
+  for (let d = 1; d <= 11; d++) { quiet(() => g.enterLevel(d)); g.fx.length = 0; }
+  quiet(() => g.enterLevel(12));
+  const ts = g.fx.map((e) => e.t);
+  assert.ok(ts.includes('unique'), 'the test needs a unique in view on arrival');
+  assert.ok(ts.indexOf('level') < ts.indexOf('unique'), ts.join());
+  withCanvas(() => {
+    const r = new Renderer(recCanvas()); r.setGame(g);
+    r.consume(g.fx);
+    assert.ok(r.floats.some((f) => f.text === 'the Lampless Abbess'), 'its name floats over it');
+    assert.ok(r.flashes.length >= 1, 'its flare shows');
+  });
+  // What happened on the old map is still dropped: a marker comes after it.
+  g.fx.length = 0; g.fx.push({ t: 'dmg', x: 1, y: 1, n: 5, player: true });
+  quiet(() => g.enterLevel(13));
+  assert.ok(g.fx.findIndex((e) => e.t === 'level') > 0);
+});
+
+test('render-4: the terrain layer is kept through a turn that leaves sight as it was, and rebuilt when sight changes', () => {
+  const g = newGame('fix-layer'), p = g.player;
+  quiet(() => g.enterLevel(2));
+  withCanvas(() => {
+    const r = newRenderer(g);
+    r.frame();
+    const first = r.layer;
+    assert.ok(first, 'a layer is cached');
+    for (let k = 0; k < 4; k++) {
+      const before = Array.from(g.vis);
+      quiet(() => g.afterMove({ quiet: true }));
+      if (Array.from(g.vis).join() !== before.join()) continue;
+      r.frame();
+      assert.equal(r.layer, first, 'no rebuild when sight holds the same cells');
+    }
+    // Step somewhere the view changes: the layer follows.
+    const step = N4.find(([dx, dy]) => g.walkableAt(p.x + dx, p.y + dy) && !g.monsterAt(p.x + dx, p.y + dy));
+    const was = Array.from(g.vis).join();
+    p.x += step[0]; p.y += step[1]; quiet(() => g.afterMove({ quiet: true }));
+    assert.notEqual(Array.from(g.vis).join(), was, 'the step changes what is in sight');
+    r.frame();
+    assert.notEqual(r.layer, first, 'rebuilt for the new sight');
+  });
+});
+
+test('render-5: a monster in sight on ink still shows on the minimap', () => {
+  const g = newGame('fix-mini'), p = g.player;
+  quiet(() => g.enterLevel(4));
+  const lv = g.level;
+  g.inkOn = () => true; // the Inkdark's ink, whatever the level
+  const m = g.s.monsters.find((q) => q.hp > 0 && !q.disguised && !g.mdef(q).townsfolk);
+  let spot = null;
+  for (let y = 1; y < lv.h - 1 && !spot; y++) for (let x = 1; x < lv.w - 1 && !spot; x++) if (lv.tiles[idx(lv, x, y)] === T.FLOOR && !g.monsterAt(x, y) && !(x === p.x && y === p.y)) spot = { x, y };
+  m.x = spot.x; m.y = spot.y;
+  const i = idx(lv, spot.x, spot.y);
+  lv.seen[i] = 1;
+  lv.ink ||= new Array(lv.w * lv.h).fill(0); lv.ink[i] = 1; lv.inkN = (lv.inkN || 0) + 1;
+  p.status.mind = 40;
+  assert.ok(g.canSee(m));
+  const calls = [];
+  withCanvas(() => {
+    const r = newRenderer(g);
+    const mini = recCanvas(216, 120, calls);
+    r.minimap(mini);
+    const s = Math.max(1, Math.floor(216 / lv.w));
+    const over = calls.filter((c) => c[0] === 'fillRect' && c[1] <= m.x * s && c[1] + c[3] > m.x * s && c[2] <= m.y * s && c[2] + c[4] > m.y * s);
+    assert.ok(over.length >= 3);
+    assert.equal(over.at(-1)[5], g.mdef(m).colour, `last fill over the monster: ${over.map((c) => c[5]).join(' -> ')}`);
+  });
+});
+
+test('render-7: the patch cleared under a monster is the district\'s ground colour, as drawn under it', () => {
+  const g = newGame('fix-clear'), p = g.player;
+  quiet(() => g.enterLevel(6));
+  const lv = g.level;
+  const [dx, dy] = N4.find(([dx, dy]) => lv.tiles[idx(lv, p.x + dx, p.y + dy)] === T.FLOOR && !g.monsterAt(p.x + dx, p.y + dy));
+  const at = { x: p.x + dx, y: p.y + dy };
+  assert.notDeepEqual(districtLook(lv, T.FLOOR, LOOK[T.FLOOR]).bgc, LOOK[T.FLOOR].bgc, 'the test needs a district that tints its floor');
+  const m = g.s.monsters.find((q) => q.hp > 0 && !g.mdef(q).townsfolk);
+  m.x = at.x; m.y = at.y; m.asleep = true; m.disguised = false;
+  quiet(() => g.afterMove({ quiet: true }));
+  const calls = [];
+  withCanvas(() => {
+    const r = newRenderer(g, calls);
+    let cell = null;
+    const dc = r.drawCell;
+    r.drawCell = function (ctx, gg, l, x, y, px, py, cs, ...rest) { if (ctx === r.ctx && x === at.x && y === at.y) cell = { px, py, cs }; return dc.call(this, ctx, gg, l, x, y, px, py, cs, ...rest); };
+    r.frame(); calls.length = 0; cell = null; r.frame();
+    assert.ok(cell, 'the cell is drawn this frame');
+    const fills = calls.filter((c) => c[0] === 'fillRect' && c[1] === cell.px && c[2] === cell.py && c[3] === cell.cs + 0.5 && c[4] === cell.cs + 0.5).map((c) => c[5]);
+    assert.ok(fills.length >= 2, `the ground and the patch under the monster: ${fills}`);
+    assert.equal(fills.at(-1), fills[0]);
+  });
+});
+
+test('render-6: a step or a zoom drops the hover outline, even when the tooltip is hidden', () => {
+  const g = newGame('fix-hover'), p = g.player;
+  quiet(() => g.enterLevel(1));
+  withPage((els) => {
+    const ui = bareUi(g);
+    ui.persist = () => {};
+    ui.r = { zoom: 26, hover: { x: p.x + 3, y: p.y }, hoverPath: [[p.x + 1, p.y]] };
+    ui.pointer = { px: p.x, py: p.y };
+    els.get?.('tip');
+    document.getElementById('tip').hidden = true;
+    p.x += 1; // the map moves under the pointer
+    ui.refreshHover();
+    assert.equal(ui.r.hover, null); assert.equal(ui.r.hoverPath, null);
+    p.x -= 1;
+    // A zoom with the tooltip up.
+    ui.r.hover = { x: p.x + 3, y: p.y }; ui.r.hoverPath = [];
+    document.getElementById('tip').hidden = false;
+    ui.zoomBy(2);
+    assert.equal(ui.r.zoom, 28);
+    assert.equal(ui.r.hover, null); assert.equal(ui.r.hoverPath, null);
+    assert.equal(document.getElementById('tip').hidden, true);
+    // Standing still with the tip up, the tooltip is refreshed, not dropped.
+    let shown = 0; ui.tooltip = () => shown++;
+    ui.r.hover = { x: p.x + 1, y: p.y }; document.getElementById('tip').hidden = false;
+    ui.refreshHover();
+    assert.equal(shown, 1); assert.ok(ui.r.hover);
+  });
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

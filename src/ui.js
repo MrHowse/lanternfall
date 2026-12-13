@@ -140,7 +140,12 @@ export class UI {
     this.soundLabel();
     this.installLegendUi();
     this.installSound();
-    const loop = () => { this.r.frame(); requestAnimationFrame(loop); };
+    // Ask for the next frame first, so one frame that throws (a mod's fx, say) does
+    // not stop the map redrawing for good. The first error is logged once.
+    const loop = () => {
+      requestAnimationFrame(loop);
+      try { this.r.frame(); } catch (e) { if (!this.frameErr) { this.frameErr = true; console.error('frame', e); } }
+    };
     requestAnimationFrame(loop);
   }
 
@@ -342,6 +347,8 @@ export class UI {
   zoomBy(d) {
     this.r.zoom = Math.max(14, Math.min(44, this.r.zoom + d));
     this.meta.zoom = this.r.zoom; this.persist(META_KEY, this.meta);
+    // The cells move under the pointer: drop the hover until the pointer moves again.
+    this.r.hover = null; this.r.hoverPath = null; $('tip').hidden = true;
   }
 
   soundLabel() {
@@ -487,11 +494,13 @@ export class UI {
   // pointer moves again.
   refreshHover() {
     const g = this.game, c = this.r.hover, at = this.pointer;
-    if (!c || !at || $('tip').hidden || this.modalKey) return;
+    if (!c || !at || this.modalKey) return;
+    // Checked before the hidden tip, so the outline over an unseen cell does not ride along with the map.
     if (at.px !== g.player.x || at.py !== g.player.y) {
       $('tip').hidden = true; this.r.hover = null; this.r.hoverPath = null;
       return;
     }
+    if ($('tip').hidden) return;
     this.tooltip(c, at);
   }
 

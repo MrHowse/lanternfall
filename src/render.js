@@ -176,6 +176,8 @@ export class Renderer {
     const hasProj = fx.some((e) => e.t === 'proj');
     const delay = hasProj ? 140 : 0;
     for (const e of fx) {
+      // A blow, miss, heal or death out of your sight (the engine marks it hidden) is not drawn.
+      if (e.hidden && (e.t === 'dmg' || e.t === 'miss' || e.t === 'heal' || e.t === 'death')) continue;
       switch (e.t) {
         case 'bump': this.bumps.set(e.id, { dx: e.dx, dy: e.dy, t0: now }); break;
         case 'dmg': {
@@ -361,7 +363,9 @@ export class Renderer {
     const X = (x) => ox + x * cs, Y = (y) => oy + y * cs;
 
     const st = g.stats();
-    const light = st.light;
+    // Gear can push a lit lantern's reach below nothing; draw it as no reach at all,
+    // since a negative radius makes the canvas gradients throw.
+    const light = Math.max(0, st.light);
     const flick = this.reduced ? 1 : 0.94 + 0.04 * Math.sin(now / 90) + 0.03 * Math.sin(now / 37 + 1.3);
     const x0 = Math.max(0, Math.floor((-ox) / cs) - 1), x1 = Math.min(lv.w - 1, Math.ceil((this.W - ox) / cs));
     const y0 = Math.max(0, Math.floor((-oy) / cs) - 1), y1 = Math.min(lv.h - 1, Math.ceil((this.H - oy) / cs));
@@ -464,7 +468,8 @@ export class Renderer {
       }
       // Clear the ground glyph (rubble, moss...) from under the creature so the
       // two don't overprint. (The tile it is heading for, so tweening doesn't smear.)
-      const ti = idx(lv, m.x, m.y), look = LOOK[lv.tiles[ti]];
+      // The district's colours, as drawCell paints the ground.
+      const ti = idx(lv, m.x, m.y), look = districtLook(lv, lv.tiles[ti], LOOK[lv.tiles[ti]]);
       if (look && lv.tiles[ti] !== T.WALL && look.g.some((c) => c !== ' ')) {
         const l = lightAt(m.x, m.y) || MEMORY;
         ctx.fillStyle = rgb3(look.bgc[0] * l[0], look.bgc[1] * l[1], look.bgc[2] * l[2]);
@@ -538,7 +543,7 @@ export class Renderer {
     // Effects
     this.flashes = this.flashes.filter((f) => now - f.t0 < f.dur);
     for (const f of this.flashes) {
-      const t = (now - f.t0) / f.dur; if (t < 0) continue;
+      const t = (now - f.t0) / f.dur; if (t < 0 || !(f.r > -0.5)) continue; // no radius (a mod's fx, say): nothing to draw
       const px = X(f.x) + cs / 2, py = Y(f.y) + cs / 2;
       const rgbc = hexRgb(f.colour);
       const gr = ctx.createRadialGradient(px, py, 0, px, py, cs * (f.r + 0.5) * (0.6 + t * 0.6));
@@ -786,12 +791,14 @@ export class Renderer {
   terrainLayer(g, lv, cs, fontN, fontB) {
     const dpr = this.dpr, w = Math.round(lv.w * cs * dpr), h = Math.round(lv.h * cs * dpr);
     if (w * h > 9e6 || typeof document === 'undefined') return null;
-    const n = lv.w * lv.h, tiles = lv.tiles, seen = lv.seen, lit = lv.lit;
+    const n = lv.w * lv.h, tiles = lv.tiles, seen = lv.seen, lit = lv.lit, sight = g.vis;
+    // Sight goes into the key by what it holds: every turn makes a new vis array,
+    // and a turn that changes nothing in view need not redraw the whole layer.
     let sum = 0;
-    for (let i = 0; i < n; i++) sum = (Math.imul(sum, 31) + tiles[i] * 4 + (seen[i] ? 2 : 0) + (lit[i] ? 1 : 0)) | 0;
+    for (let i = 0; i < n; i++) sum = (Math.imul(sum, 31) + tiles[i] * 8 + (sight[i] ? 4 : 0) + (seen[i] ? 2 : 0) + (lit[i] ? 1 : 0)) | 0;
     const key = [cs, dpr, this.reduced, this.fontsV, sum].join();
     const c = this.layer;
-    if (c && c.lv === lv && c.vis === g.vis && c.key === key) return c;
+    if (c && c.lv === lv && c.key === key) return c;
     const canvas = c && c.canvas.width === w && c.canvas.height === h ? c.canvas : document.createElement('canvas');
     canvas.width = w; canvas.height = h; // also clears it
     const cx = canvas.getContext('2d');
@@ -935,6 +942,7 @@ export class Renderer {
   }
 
   glow(x, y, r, rgbaPrefix, a) {
+    if (!(r > 0)) return; // a negative or missing radius would throw and stop the frame
     const ctx = this.ctx;
     const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
     gr.addColorStop(0, rgbaPrefix + a + ')');
@@ -957,6 +965,14 @@ export class Renderer {
       if (lv.warm && !town && t !== T.WALL && t !== T.WATER && t !== T.ICE && t !== T.STAIRS && t !== T.PILLAR) c.fillStyle = '#5e4c38';
       c.fillRect(x * s, y * s, s, s);
     }
+    this.minimapMarks(c, s);
+  }
+
+  // The stairs, the way in, the monsters in sight and you, over the tiles. The
+  // umbral and ink overlays (src/render-umbral.js, src/render-inkdark.js) paint
+  // their cells after the base pass and draw these again, so nothing hides a mark.
+  minimapMarks(c, s) {
+    const g = this.g, lv = g.level;
     if (lv.stairs && lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)]) { c.fillStyle = '#ffe08a'; c.fillRect(lv.stairs.x * s - 1, lv.stairs.y * s - 1, s + 2, s + 2); }
     if (lv.depth > 0 && lv.start && lv.seen[idx(lv, lv.start.x, lv.start.y)]) { c.fillStyle = '#a8f0d0'; c.fillRect(lv.start.x * s - 1, lv.start.y * s - 1, s + 2, s + 2); }
     for (const m of g.s.monsters) if (m.hp > 0 && !m.disguised && g.canSee(m)) { c.fillStyle = g.mdef(m).colour; c.fillRect(m.x * s, m.y * s, s, s); }

@@ -130,6 +130,34 @@ What changed, newest first, written for players. Each entry ends with a short
 - **The relic mark is on the relic's row.** In the pack sheet the star and gold
   name landed on whatever row sat at the relic's place in the pack (a flask of
   oil, say), and the relic's own heading was not marked.
+- **The map keeps drawing.** Enough darkening gear (the gloaming token, a
+  gloaming dirk, a sooty cloak, a smoked lens) took a lit lantern's reach below
+  nothing, and the map froze on its last picture until you reloaded. A lantern
+  like that now draws as one with no reach, and one bad frame can no longer stop
+  the map redrawing. *For modders:* an effect pushed without a radius is skipped,
+  not fatal.
+- **No numbers over the dark.** Damage numbers, misses and death bursts showed
+  for monsters you could not see, at their exact cell, even on ground you had
+  never seen (a bellows blast or a burning beast out of sight, say). They now
+  show only for what you can see, or sense with a potion of clarity.
+  *For modders:* the engine marks such `dmg`, `miss`, `heal` and `death` effects
+  `hidden: true`, and the renderer skips them.
+- **A unique in view as you arrive gets its full welcome.** Its flare and the
+  name over its head were wiped the moment they appeared (only the ring was
+  left), and so was the flash of a trap you spotted on arrival. *For modders:*
+  the `{ t: 'level' }` effect now comes before the new level's arrival effects.
+- **Waiting is cheaper to draw.** Resting, waiting or fighting in place redrew
+  the whole map's terrain every turn even when nothing in sight had changed; it
+  is now redrawn only when something has.
+- **The minimap shows monsters on ink.** A monster you could see (or sense with
+  clarity) standing on ink, an umbral bridge or an arch vanished from the
+  minimap under the overlay.
+- **The hover outline stays under the pointer.** Pointing at an unseen cell and
+  then walking, or zooming with the pointer on the map, left the outline (and
+  tooltip and path) on the old cell; it now clears until you move the pointer.
+- **No brown square under monsters.** The ground cleared under a monster was the
+  plain floor colour, not the district's, so in Bellwater and elsewhere every
+  monster stood on a slightly different square.
 
 ## Sound, sight and controls (December 2026)
 

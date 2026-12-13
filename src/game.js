@@ -396,6 +396,9 @@ export class Game {
     s.levels ||= {};
     const from = s.level ? s.depth : null;
     if (s.level && from !== depth) { this.emit('leaveLevel', from); this.keepLevel(); }
+    // The renderer drops fx queued before this marker (they belong to the old map, like
+    // a fall's damage number) and keeps the new map's arrival fx that come after it.
+    this.fx.push({ t: 'level' });
     // A pending recall was read to take you home, or down: crossing between the
     // town and the dark by any other way leaves it nothing to do.
     if (s.recall && from != null && (from === 0) !== (depth === 0)) { s.recall = null; this.msg('The humming fades. The scroll has nothing left to do.', 'magic'); }
@@ -461,7 +464,6 @@ export class Game {
       else if (depth < MAX_DEPTH && lv.kind === 'caves') this.msg('The worked stone gives way to raw, natural caves.', 'story');
     }
     if (this.pendingOmen) { this.msg(this.pendingOmen, 'warn'); this.pendingOmen = null; }
-    this.fx.push({ t: 'level' });
     this.onArrive(lv);
   }
 
@@ -1012,7 +1014,7 @@ export class Game {
   heal(a, n) {
     const before = a.hp;
     a.hp = Math.min(a.maxHp, a.hp + n);
-    if (a.hp > before) this.fx.push({ t: 'heal', x: a.x, y: a.y, n: a.hp - before });
+    if (a.hp > before) this.fx.push({ t: 'heal', x: a.x, y: a.y, n: a.hp - before, hidden: a !== this.player && !this.canSee(a) });
   }
 
   // ---------- combat ----------
@@ -1023,7 +1025,7 @@ export class Game {
     this.pageFought(att === this.player ? def : def === this.player ? att : null); // monster pages
     this.fx.push({ t: 'bump', id: att.id, x: att.x, y: att.y, dx: Math.sign(def.x - att.x), dy: Math.sign(def.y - att.y) });
     if (!rng.chance(this.hitChance(att, def))) {
-      this.fx.push({ t: 'miss', x: def.x, y: def.y });
+      this.fx.push({ t: 'miss', x: def.x, y: def.y, hidden: def !== this.player && !this.canSee(def) });
       if (att === this.player) this.msg(`You miss ${this.name(def)}.`, 'dim');
       else if (def === this.player) this.msg(`${this.name(att, true)} misses you.`, 'dim');
       if (att === this.player) this.noise(def.x, def.y, NOISE.melee, 'melee');
@@ -1078,7 +1080,8 @@ export class Game {
     // A wick-ward (src/magic.js) soaks last: it pays only what would reach you.
     if (isP && n > 0 && this.wardSoak) n = this.wardSoak(n, target);
     target.hp -= n;
-    this.fx.push({ t: 'dmg', x: target.x, y: target.y, n, crit, kind, player: isP });
+    // hidden: struck out of your sight, so no number is drawn over the dark (src/render.js).
+    this.fx.push({ t: 'dmg', x: target.x, y: target.y, n, crit, kind, player: isP, hidden: !isP && !this.canSee(target) });
     if (isP) {
       this.s.stats.dmgTaken += n;
       // Poison or flames ticking away interrupt as 'poison' / 'burning', so the UI
@@ -1129,7 +1132,7 @@ export class Game {
       return;
     }
     const d = this.mdef(a);
-    this.fx.push({ t: 'death', x: a.x, y: a.y, colour: d.colour });
+    this.fx.push({ t: 'death', x: a.x, y: a.y, colour: d.colour, hidden: !this.canSee(a) });
     const byPlayer = source === this.player || kind === 'fire' || kind === 'lightning' || kind === 'burning';
     // this.hush is a monster being hurt out of your sight (first light round a
     // corner, src/lamps.js): its death is not named in the log.

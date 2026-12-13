@@ -238,7 +238,6 @@ export function installUmbralRender(R) {
       c.fillStyle = hollow.has(i) ? MINI.violet : t === T.UMBRAL_DOOR || t === T.UMBRAL_STAIR ? MINI.rock : MINI.chasm;
       c.fillRect((i % lv.w) * s, ((i / lv.w) | 0) * s, s, s);
     }
-    const p = g.player;
-    c.fillStyle = '#fff'; c.fillRect(p.x * s - 1, p.y * s - 1, s + 2, s + 2);
+    this.minimapMarks(c, s); // the stairs, monsters in sight and you, back on top
   };
 }

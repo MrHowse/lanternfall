@@ -56,7 +56,6 @@ export function installInkRender(R) {
     const c = canvas.getContext('2d'), s = Math.max(1, Math.floor(canvas.width / lv.w));
     c.fillStyle = INK_MINI;
     for (let i = 0; i < lv.ink.length; i++) if (lv.ink[i] === 1 && lv.seen[i]) c.fillRect((i % lv.w) * s, ((i / lv.w) | 0) * s, s, s);
-    const p = g.player;
-    c.fillStyle = '#fff'; c.fillRect(p.x * s - 1, p.y * s - 1, s + 2, s + 2);
+    this.minimapMarks(c, s); // the stairs, monsters in sight and you, back on top
   };
 }
