@@ -111,9 +111,13 @@
 // standard kit; --alt-kits (a behaviour flag, so it A/Bs against the standard
 // kit on the same seeds) starts every run with its calling's alternate kit
 // (botBuild). With --unlocks, only a kit the run's Chronicle has opened (depth 6
-// with that calling) is taken. The bot has no rule of its own for any kit: it
-// plays the gear as it plays found gear (a sling is a kept launcher, foul
-// potions are thrown, a lamphook hooks).
+// with that calling) is taken. The bot plays a kit's gear as it plays found gear
+// (foul potions are thrown, a lamphook hooks), with one rule of its own: a
+// launcher the run started with is kept, with its ammunition, even below SHOT_MIN
+// (Bot.startLaunchers, keptLauncher), while no better one is carried. Without it
+// the Scout's sling (worth 2.0) and its stones were sold or dropped in town and
+// on depth 1, never shot. Only the Scout starts with a launcher, so the standard
+// kits play as before.
 import { runCountArg } from './args.mjs';
 import { Game, buildRegistry, MAX_DEPTH, INV_MAX, recommendedAttr } from '../src/game.js';
 import { hashSeed, diceRange } from '../src/rng.js';
@@ -241,7 +245,7 @@ export const BOW_LENS = 'lens_lighthouse', BOW_LENS_RANGE = 9;
 export const LENS_PACK = 2, LENS_NEAR = 2, LANCE_BOT_OIL = 300;
 // After the sweep, item 2: launchers (src/archery.js). The bot keeps the best
 // launcher it carries whose shot is worth SHOT_MIN or more (Bot.shotScore: a sling
-// is not), with the ammunition it shoots; it draws it at a threat SHOOT_FROM or
+// is not, unless the run started with it: calling mastery), with the ammunition it shoots; it draws it at a threat SHOOT_FROM or
 // more tiles off (danger DRAW_DANGER or more), shoots while nothing is beside it,
 // and takes its hand weapon back when something is. --no-ranged: the old bot
 // (no launcher, every arrow dropped). At the Banked Forge it buys a launcher with
@@ -321,6 +325,9 @@ export class Bot {
     this.oldLens = !!opts.oldLens;
     this.noRanged = !!opts.noRanged;
     this.botLens = opts.botLens || null;
+    // Calling mastery: the launchers the run started with (the Scout's sling), kept
+    // below SHOT_MIN while no better one is carried (keptLauncher).
+    this.startLaunchers = new Set((game.player?.inv || []).filter((it) => game.idef(it)?.launcher).map((it) => it.id));
     // Group 8: noRite (--no-rite) never pays for the rite of the chosen flame (pickRite).
     this.noRite = !!opts.noRite;
     // Magic and the Chapel, item 3: noBless (--no-bless) never buys a blessing (buyBlessing).
@@ -750,6 +757,15 @@ export class Bot {
       if (it.cursed && !it.veiled && !g.isStuck(it)) continue;
       const sc = this.shotScore(it);
       if (sc > bs) { best = it; bs = sc; }
+    }
+    // Calling mastery: with none worth SHOT_MIN, the launcher the run started
+    // with (the Scout's sling) is kept and shot, as a player would.
+    if (!best && this.startLaunchers?.size) {
+      for (const it of g.player.inv) {
+        if (!this.startLaunchers.has(it.id) || (it.cursed && !it.veiled && !g.isStuck(it))) continue;
+        const sc = this.shotScore(it);
+        if (!best || sc > this.shotScore(best)) best = it;
+      }
     }
     return best;
   }
@@ -1682,7 +1698,7 @@ export class Bot {
       // SHOT_MIN or more), whose ammunition is on the shelf or in the pack, with
       // LAUNCHER_SPARE over RESERVE left; then its ammunition up to AMMO_BUY.
       if (!this.noRanged) {
-        const kept = this.keptLauncher(), base = kept ? this.shotScore(kept) : SHOT_MIN - 1e-9;
+        const kept = this.keptLauncher(), base = Math.max(kept ? this.shotScore(kept) : 0, SHOT_MIN - 1e-9);
         const shoots = (b) => stock().some((x) => g.idef(x).kind === 'ammo' && g.idef(x).ammo === g.idef(b).launcher) || this.ammoOf(b).length;
         const bow = stock().filter((it) => g.idef(it).launcher && this.shotScore(it) > base + 0.5 && shoots(it) && g.buyPrice(it, id) <= (p.gold || 0) - RESERVE - LAUNCHER_SPARE)
           .sort((a, b) => this.shotScore(b) - this.shotScore(a))[0];

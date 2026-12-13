@@ -14,7 +14,7 @@ import { HINTS } from '../src/data/hints.js';
 import { HELP_TABS, tabText } from '../src/ui-help.js';
 import { WHATS_NEW, WHATS_NEW_ID } from '../src/ui-whatsnew.js';
 import { chronicleFor, v1VeteranText } from './chronicle-fixtures.mjs';
-import { makeRegistry, botBuild, BEHAVIOUR_FLAGS } from './sim.mjs';
+import { makeRegistry, botBuild, BEHAVIOUR_FLAGS, Bot, SHOT_MIN } from './sim.mjs';
 import mods from '../mods/index.js';
 import { MONSTERS } from '../src/data/monsters.js';
 import { ITEMS } from '../src/data/items.js';
@@ -295,6 +295,21 @@ test('the sim: --alt-kits is a behaviour flag; the bot takes the calling’s alt
   const open = { ...emptyChronicle(), callings: { sapper: { runs: 1, deepest: 6, wins: 0 } } };
   assert.equal(botBuild(reg, 'sim-1', { calling: 'sapper', altKits: true, unlockTotals: T, chronicle: open }).loadout, 'shover');
   assert.match(root('tools/sim.mjs'), /--alt-kits/);
+});
+
+test('the sim: the bot keeps and shoots the launcher it started with (the Scout’s sling), not one only found', () => {
+  const g = start('wanderer', 'scout', 'mastery-sling');
+  const sling = g.player.inv.find((it) => it.type === 'sling');
+  const bot = new Bot(g);
+  assert.ok(bot.shotScore(sling) < SHOT_MIN, 'a sling is worth less than SHOT_MIN');
+  assert.equal(bot.keptLauncher(), sling, 'the starting sling is kept');
+  assert.equal(bot.ammoOf(sling).reduce((a, x) => a + x.qty, 0), 20, 'with its stones');
+  assert.equal(new Bot(g, { noRanged: true }).keptLauncher(), null, '--no-ranged keeps none');
+  // A sling found later is not kept by this rule; the standard kits start with no launcher.
+  const plain = start('wanderer', null, 'mastery-sling'), pb = new Bot(plain);
+  plain.player.inv.push({ ...sling, id: 'found-sling' });
+  assert.equal(pb.keptLauncher(), null, 'a found sling is not kept');
+  for (const c of reg.callings) assert.ok(!new Game(reg).newRun('mastery-std', c.id).player.inv.some((it) => g.idef(it).launcher), `${c.id}: no launcher in the standard kit`);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

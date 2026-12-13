@@ -524,15 +524,25 @@ only tiers 2 and 3 against tier 0 are (roadmap.md, the Warden's long memory).
 `--alt-kits` (long game III, calling mastery) is a behaviour flag: every run
 starts with its calling's alternate kit, and the same seeds are played with the
 standard kit for the A/B line. With `--unlocks` only a kit the run's Chronicle has
-opened is taken. The bot has no rule of its own for any kit; it plays the gear as
-it plays found gear. Aim for within 1 point pooled, and within chance:
+opened is taken. The bot plays a kit's gear as it plays found gear, with one
+rule of its own: a launcher the run started with (the Scout's sling) is kept and
+shot, with its stones, though a sling is worth less than the bot's usual floor
+for a launcher; without that rule it sold the stones in town, dropped the sling
+on depth 1 and never shot. Aim for within 1 point pooled, and within chance:
 `node tools/sim.mjs 600 --calling all --alt-kits --jobs 2`; then
 `--calling sapper` and so on, 200 runs, for any kit that looks off.
 Measured (600 runs, default seeds): the standard kits 65 wins, the alternates
 69 (+0.7 points; 43 seeds won only by the standard kit, 47 only by the
-alternate, sign test p=0.75). At 200 runs each, the three kits that looked off
-are within chance: the Lampwright -0.5 points, the Old campaigner -2.5 and the
-Gloam-runner +0.5 (roadmap.md, calling mastery).
+alternate, sign test p=0.75); that run's Scouts played without the sling, and
+the Scout re-measured with it at 200 runs is 14 -> 12 wins (-1.0 points,
+p=0.82). At 200 runs each, the three kits that looked off are within chance:
+the Lampwright -0.5 points, the Old campaigner -2.5 and the Gloam-runner +0.5.
+On the veteran fixture (`--chronicle veteran`, 600 runs) the alternates are
++1.2 points (69 -> 76, p=0.52), and the kits that looked off there are within
+chance at 200 runs (the Old campaigner -1.0, the Pilgrim 0, the Lampwright -0.5,
+the Gloam-runner -3.5). A veteran who picks each calling's better kit gains at
+most about +0.8 points on these numbers, none of it beyond chance; the campaign
+band was not checked (roadmap.md, calling mastery).
 
 **The long-game budget.** `--chronicle empty|veteran|veteran-magic|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty
