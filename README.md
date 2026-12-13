@@ -505,6 +505,12 @@ costs (`--no-ab` plays tier K only). The bot has no rule for tiers: it plays
 the tier it is given. Everything is the same until the hall, so only runs that
 reach the Warden can change. Aim for 1 to 2 points a step on the veteran:
 `node tools/sim.mjs 400 --calling all --chronicle veteran --tier 2 --jobs 2`.
+Not every step meets it for the bot: tier 3 measured -0.5 points against tier
+2, within chance, because the bot lights about 2.6 lamps a run and the
+veteran's register shows only depths 2-5 relit last night. Played as if every
+lamp had been relit last night (a player who relights the same depths night
+after night), it is -1.25 points. Tier 1 is -1.0 points but not beyond chance;
+only tiers 2 and 3 against tier 0 are (roadmap.md, the Warden's long memory).
 
 **The long-game budget.** `--chronicle empty|veteran|veteran-magic|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty

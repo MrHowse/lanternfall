@@ -51,7 +51,7 @@ What changed, newest first, written for players. Each entry ends with a short
   thin it tonight, so light other ones. A win at a tier opens the next, and the
   Night card says so. Tier 0 is the Warden everyone meets, and today's descent
   and a walked road are always tier 0. Records show the tier; a once-only hint
-  in the hall says what yours adds. Your Chronicle carries over (Chronicle
+  in the hall says what each tier adds. Your Chronicle carries over (Chronicle
   version 6: anyone who has won starts with tier 1 open). *For modders:* the
   `wardenMemoryMax` and `wardenMemory` filters, the `wardenWakes` event, an
   adaptation's optional `deep(game, warden)`, `TIER` on `--tune`, and the sim's
