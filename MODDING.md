@@ -713,6 +713,9 @@ keeps its share of charge. Each stall serves once a trip home
 `stallsFor(chron, shops)` in `src/stalls.js` for any Chronicle), and the Cellar
 Hatch's `game.buyChalk()`: `CHALK.base` + `CHALK.perDepth` x deepest gold, and the next
 new depth you reach has its stairs down on your map (`s.chalk`, a `levelStart` handler).
+It is not sold once the deepest is 14 or more (`game.chalkSpent()`): the only new
+depth left is the Warden's hall, which has no stairs down. A stall without `trade`
+(the Cellar Hatch) says "see what they offer" in its tooltip, not "trade".
 
 ## Uniques
 
@@ -3379,9 +3382,10 @@ unrecorded, allNight }`) and `lampEntry(chron, depth)` (a clean entry with `byNa
 as `[[name, n], ...]`, most first, or null). The words are `REGISTER_TEXT` in
 `src/data/lamps.js`.
 
-It is a record and nothing more: every in-run effect (the town glow, the
-Warden's health, the line, the relight contract) reads this descent's `s.lamps`,
-so every descent's lamps start dark. Where it shows: the Shaft marks every lamp
+It changes nothing below: every in-run effect (the town glow, the Warden's
+health, the line, the relight contract) reads this descent's `s.lamps`, so every
+descent's lamps start dark; only Emberwell's stalls read the register, at the
+start of a descent (below). Where it shows: the Shaft marks every lamp
 (gold if it has ever burned again, with `×n` for its nights, and who lit it in
 the tooltip; `lampMarker(game, depth, chron)` in `src/ui-lamps.js`) and adds one
 register line under the legend; the Night card tells of a lamp relit for the

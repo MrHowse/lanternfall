@@ -42,6 +42,8 @@ import { districtById } from './data/districts.js';
 import { STALL_TEXT, STALL_TRADE, CHALK, stallDistrictName } from './data/stalls.js';
 import { defaultValue } from './town.js';
 
+const MAX_DEPTH = 15; // as src/game.js (not imported: game.js imports this file)
+
 // The lamp depths of a district: [lo..hi] within the city's lamps.
 export function districtLampDepths(districtId) {
   const d = districtById(districtId);
@@ -86,7 +88,7 @@ export const stallMethods = {
     const e = this.s?.depth === 0 && this.stallAt(x, y);
     if (!e) return null;
     const def = this.shopDef(e.id), name = stallDistrictName(e.district);
-    if (e.open) return { name: def?.name || name, colour: def?.colour, glyph: def?.glyph, keeper: def?.keeper, text: `${STALL_TEXT.openTip(name)} Step into the doorway to trade.` };
+    if (e.open) return { name: def?.name || name, colour: def?.colour, glyph: def?.glyph, keeper: def?.keeper, text: `${STALL_TEXT.openTip(name)} ${def?.trade ? STALL_TEXT.stepTrade : STALL_TEXT.stepOffer}` };
     const r = districtRegister(this.s.chron, e.district);
     return { name: def?.name || name, colour: '#8a7a68', glyph: def?.glyph, keeper: def?.keeper, text: STALL_TEXT.shuttered(name, r.have, r.total) };
   },
@@ -120,11 +122,14 @@ export const stallMethods = {
 
   // ---------- the Cellar Hatch: a chalked way ----------
   chalkPrice() { return CHALK.base + CHALK.perDepth * (this.s.stats?.deepest || 1); },
+  // No way down left to chalk: the only new depth left is the Warden's hall,
+  // which has no stairs down.
+  chalkSpent() { return (this.s.stats?.deepest || 0) >= MAX_DEPTH - 1; },
   chalkCost() {
-    if (this.s.depth !== 0 || this.s.chalk || this.stallUsed('stall_cellarways')) return null;
+    if (this.s.depth !== 0 || this.s.chalk || this.stallUsed('stall_cellarways') || this.chalkSpent()) return null;
     return this.chalkPrice();
   },
-  chalkNote() { return this.s.chalk ? 'chalked: your next new depth' : this.stallUsed('stall_cellarways') ? 'once a trip: done' : ''; },
+  chalkNote() { return this.s.chalk ? 'chalked: your next new depth' : this.chalkSpent() ? STALL_TEXT.chalkNone : this.stallUsed('stall_cellarways') ? 'once a trip: done' : ''; },
   buyChalk() {
     this.s.chalk = true;
     this.markStall('stall_cellarways');

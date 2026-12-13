@@ -37,6 +37,8 @@ export const STALL_TEXT = {
   // The tooltip on a shuttered stall.
   shuttered: (district, have, total) => `Shuttered until every lamp in ${inSentence(district)} has burned again (${have} of ${total} in the register).`,
   openTip: (district) => `Run by the people of ${inSentence(district)}. Every lamp there has burned again.`,
+  stepTrade: 'Step into the doorway to trade.',
+  stepOffer: 'Step into the doorway to see what they offer.',
   // The trade.
   tradeName: 'Trade like for like',
   tradeNote: (used) => (used ? 'once a trip: done' : `fee ${Math.round(STALL_TRADE.feeRate * 100)}% of what you take`),
@@ -56,6 +58,7 @@ export const STALL_TEXT = {
   chalkDesc: 'Old cellar hands chalk the way down. The next new depth you reach has its stairs down on your map when you arrive.',
   chalkBought: 'Dunmore chalks a crooked arrow on your sleeve. "Follow it down."',
   chalkFound: 'A chalk arrow on the wall: someone has marked the way down.',
+  chalkNone: 'no way down left to chalk',
   // The Shaft.
   shaftOpen: 'stall open',
   shaftOpenTip: (name) => `Every lamp in ${inSentence(name)} has burned again: its people keep a stall in Emberwell.`,

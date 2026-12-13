@@ -29,7 +29,8 @@ What changed, newest first, written for players. Each entry ends with a short
   shuttered, and hovering over it tells you how many are still dark. Each stall
   serves once a trip home and sells breadth, never strength: the Cellarways' hatch
   chalks the way to your next new depth's stairs (20 gold, and 3 more for every
-  depth you have reached); the Chandlers trade a scroll for a scroll, Bellwater's
+  depth you have reached; not once only the Warden's hall, with no stairs down,
+  is left); the Chandlers trade a scroll for a scroll, Bellwater's
   lock-keepers a potion for a potion, the Wickworks' foundry a wand or staff for
   either (its charge kept), the Glass Nave's choir a ring, charm or lens for one of
   the same kind, and the Root-folk a weapon or armour for another (your plus kept,

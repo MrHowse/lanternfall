@@ -123,7 +123,15 @@ test('absent, shuttered or open by the register, a partial district shuttered', 
   const tip = g.stallTip(ch.rect.x, ch.rect.y);
   assert.match(tip.text, /Shuttered until every lamp in the Chandlers’ Ward has burned again \(1 of 3 in the register\)\./);
   assert.match(g.stallTip(bw.rect.x, bw.rect.y).text, /Run by the people of Bellwater/);
+  assert.match(g.stallTip(bw.rect.x, bw.rect.y).text, /Step into the doorway to trade\.$/, 'a trade stall trades');
   assert.equal(g.stallTip(lv.start.x, lv.start.y), null);
+  // The Cellar Hatch does not trade: its tooltip says so.
+  const h = run('stalls-rule-hatch', allChron);
+  const hatch = h.level.stalls.find((e) => e.id === 'stall_cellarways');
+  assert.equal(hatch.open, true);
+  const ht = h.stallTip(hatch.rect.x, hatch.rect.y).text;
+  assert.doesNotMatch(ht, /to trade/);
+  assert.match(ht, /Step into the doorway to see what they offer\.$/);
 });
 
 test('only the Chronicle the run began with: in-run lamps change nothing; none in today’s descent, a walked road or with noStalls', () => {
@@ -282,6 +290,27 @@ test('the chalked way: priced by the deepest, once a trip, and the next new dept
   x.s.chalk = true; x.enterLevel(1); y.enterLevel(1);
   assert.equal(x.rng.s, y.rng.s);
   assert.deepEqual(x.level.tiles, y.level.tiles);
+});
+
+test('the chalked way is not sold once no new depth with stairs down is left (the Warden’s hall has none)', () => {
+  const g = run('stalls-chalk-end', allChron);
+  g.player.gold = 1000;
+  g.s.stats.deepest = 13;
+  assert.equal(g.chalkCost(), CHALK.base + CHALK.perDepth * 13, 'depth 14 still has stairs down');
+  for (const deepest of [14, 15]) {
+    g.s.stats.deepest = deepest;
+    assert.equal(g.chalkCost(), null, `not at deepest ${deepest}`);
+    assert.equal(g.chalkNote(), STALL_TEXT.chalkNone);
+    at(g, 'stall_cellarways');
+    const gold = g.player.gold;
+    assert.equal(g.service('stall_cellarways', 'chalk'), false);
+    assert.equal(g.player.gold, gold, 'no gold taken');
+    assert.equal(g.s.chalk, undefined);
+  }
+  // And the Hall truly has no stairs down.
+  const h = run('stalls-chalk-hall', allChron);
+  for (let d = 1; d <= 15; d++) h.enterLevel(d);
+  assert.equal(h.level.stairs, null);
 });
 
 // ---------- trades ----------

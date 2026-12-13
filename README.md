@@ -130,8 +130,8 @@ road, where the board is the same for everyone). And the street brightens with
 the city below: once every lamp in a district has burned again, on any nights, its
 people keep a market stall there, once a trip home: the Cellarways chalk the way to
 your next new depth's stairs, and the others trade one of your identified scrolls,
-potions, wands, rings or blades for one of theirs of about the same worth, for a
-small fee. A **scroll of recall** brings you back up from any depth and takes
+potions, wands and staves, rings, charms and lenses, weapons or armour for one of
+theirs of the same kind and about the same worth, for a small fee. A **scroll of recall** brings you back up from any depth and takes
 you down again to the deepest.
 
 **The lantern.** It burns oil every turn below ground. It is a dial (`[` `]`):
