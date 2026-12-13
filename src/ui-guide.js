@@ -110,7 +110,7 @@ html[data-fs="large"] #sheet{max-height:calc((100vh - 40px) / 1.12)}
 #sheet .firstrun p{margin:0;color:#e0d6c4}
 #sheet .firstrun .k{color:var(--dim);font-size:14px}
 #sheet .firstrun .btns{grid-column:2;margin-top:8px}
-#sheet .attr[title]{cursor:help}
+#sheet .attr:is([title],[data-tip]){cursor:help}
 #sheet .attr .an small.num{display:block;color:#c9bda6;font-size:12px}
 #sheet .cstats td{padding:4px 6px}
 #sheet .cstats td.n{text-align:right;font:800 16px var(--glyph);color:var(--ink);white-space:nowrap}
@@ -122,7 +122,8 @@ html[data-fs="large"] #sheet{max-height:calc((100vh - 40px) / 1.12)}
 #sheet .setrow small{grid-column:2;color:var(--dim);font-size:14px}
 #sheet .seg{display:flex;gap:6px;flex-wrap:wrap}
 #sheet .seg .btn[aria-pressed="true"]{border-color:var(--amber);color:#ffe0b0;background:#3a2a14}
-#vitals [title],#side .lantern-gauge .bar.oil[title]{cursor:help}`;
+#vitals :is([title],[data-tip]),#side .lantern-gauge .bar.oil[data-tip]{cursor:help}
+#vitals [tabindex]:focus-visible{outline:1px solid var(--amber);outline-offset:1px}`;
 
 function addCss() {
   if (typeof document === 'undefined' || document.getElementById('guide-css')) return;
@@ -520,7 +521,9 @@ export function installGuideUi(UI) {
     const g = this.game, p = g?.player; if (!p || typeof document === 'undefined') return;
     const st = g.stats(), A = g.attrEffects(), vit = $('vitals');
     if (!vit) return;
-    const set = (sel, text) => { const el = vit.querySelector(sel); if (el) el.title = text; };
+    // Custom tooltips (src/ui-tips.js) read data-tip; a screen reader reads aria-description.
+    const tipOn = (el, text) => { if (!el) return; el.removeAttribute('title'); el.dataset.tip = text; el.setAttribute('aria-description', text); };
+    const set = (sel, text) => tipOn(vit.querySelector(sel), text);
     set('.bar.hp', `Health ${Math.max(0, p.hp)} of ${p.maxHp}. Grit gives ${signed(A.hp)}, and each level adds more. You heal slowly as you go, faster resting (r) with nothing near. Potions of healing are quicker.`);
     const need = xpNeed(p.level);
     set('.bar.xp', `Experience ${p.xp} of ${need}: ${Math.max(0, need - p.xp)} more for level ${p.level + 1}, and a perk. Kills give it${A.xp !== 1 ? `; your Wits ${A.xp > 1 ? 'add' : 'take'} ${Math.abs(pct(A.xp - 1))}%` : ''}.`);
@@ -532,18 +535,18 @@ export function installGuideUi(UI) {
       `Dodge ${st.dodge}. How hard you are to hit, by blows and shots alike. Agility and light armour raise it.`,
       `Armour ${st.ac}. Every blow that lands on you loses between 0 and ${st.ac} damage. Heavy armour has more, and costs dodge.`,
     ];
-    nums.forEach((el, i) => { if (tips[i]) el.title = tips[i]; });
+    nums.forEach((el, i) => { if (tips[i]) tipOn(el, tips[i]); });
     for (const [i, el] of [...vit.querySelectorAll('.attrs-mini > span')].entries()) {
-      const k = ATTRS[i]; if (k) el.title = this.attrTip(k, p.attr?.[k] ?? 10);
+      const k = ATTRS[i]; if (k) tipOn(el, this.attrTip(k, p.attr?.[k] ?? 10));
     }
     const who = vit.querySelector('.who span');
-    if (who) who.title = g.s.depth === 0 ? 'Emberwell, the town at the top. No oil burns here, and nothing hunts you.' : `${g.placeName()}: depth ${g.s.depth} of ${MAX_DEPTH}. Deepest this descent: ${g.s.stats.deepest}.`;
+    if (who) tipOn(who, g.s.depth === 0 ? 'Emberwell, the town at the top. No oil burns here, and nothing hunts you.' : `${g.placeName()}: depth ${g.s.depth} of ${MAX_DEPTH}. Deepest this descent: ${g.s.stats.deepest}.`);
     const where = $('where');
-    if (where) where.title = `Turn ${g.s.turn}. Gold to spend: ${p.gold || 0}.`;
+    if (where) tipOn(where, `Turn ${g.s.turn}. Gold to spend: ${p.gold || 0}.`);
     const oil = document.querySelector('#side .lantern-gauge .bar.oil');
     if (oil) {
       const burn = st.dial > 0 ? g.burnAt?.(st.dial, st.oilSave) : 0;
-      oil.title = `Oil ${Math.ceil(p.oil)} of ${p.maxOil}. ${g.s.depth === 0 ? 'Nothing burns in town.' : `${DIAL[st.dial]?.name || 'The lantern'} burns ${burn ? Math.round(burn * 100) / 100 : 0} a turn.`} A flask adds about ${OIL_FLASK}. Wits and some charms make it last longer.`;
+      tipOn(oil, `Oil ${Math.ceil(p.oil)} of ${p.maxOil}. ${g.s.depth === 0 ? 'Nothing burns in town.' : `${DIAL[st.dial]?.name || 'The lantern'} burns ${burn ? Math.round(burn * 100) / 100 : 0} a turn.`} A flask adds about ${OIL_FLASK}. Wits and some charms make it last longer.`);
     }
   };
 

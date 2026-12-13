@@ -30,8 +30,9 @@ const ACCENT = {
   nave: '#c8d4ff', rootward: '#a8d870', hall: '#ff7a96',
 };
 
-// Keys that dismiss the arrival card and still act: moving (and so attacking) and waiting.
-const PASS_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'h', 'j', 'k', 'l', 'y', 'u', 'b', 'n', '.', '5']);
+// Keys that dismiss the arrival card and still act: moving (and so attacking) and
+// waiting; and D, which describes the new place (group 11h, src/describe.js).
+const PASS_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'h', 'j', 'k', 'l', 'y', 'u', 'b', 'n', '.', '5', 'D']);
 export function cardPassKey(e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return false;
   return PASS_KEYS.has(e.key) || /^Numpad[1-9]$/.test(e.code || '');

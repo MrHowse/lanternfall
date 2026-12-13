@@ -77,6 +77,18 @@ Object.assign(LOOK, UMBRAL_LOOK); // w2-umbral: what lies under umbral ground (s
 for (const k in TILE) if (!LOOK[k] && TILE[k].glyph) LOOK[k] = { bg: TILE[k].bg || '#24201c', fg: TILE[k].colour || '#b0a898', g: [TILE[k].glyph], bold: !!TILE[k].bold };
 for (const k in LOOK) { LOOK[k].bgc = hexRgb(LOOK[k].bg); LOOK[k].fgc = hexRgb(LOOK[k].fg); }
 
+// Where an off-screen danger's arrow goes (group 11e). cam: the cell at the
+// middle of the view; half: [hx, hy], how far the arrows may sit from it, in
+// cells; target: { x, y }. Returns null when the target is within half of cam
+// (on screen), else the point on that box's border on the line from cam to the
+// target, with the line's angle in radians (0 east, PI/2 south).
+export function edgePoint(cam, half, target) {
+  const dx = target.x - cam.x, dy = target.y - cam.y, [hx, hy] = half;
+  if (Math.abs(dx) <= hx && Math.abs(dy) <= hy) return null;
+  const t = Math.min(dx ? hx / Math.abs(dx) : Infinity, dy ? hy / Math.abs(dy) : Infinity);
+  return { x: cam.x + dx * t, y: cam.y + dy * t, angle: Math.atan2(dy, dx) };
+}
+
 export class Renderer {
   constructor(canvas) {
     this.c = canvas;
@@ -115,6 +127,7 @@ export class Renderer {
     const aim = { x: pp.x, y: pp.y };
     let list = [];
     try { list = g.dangers?.() || []; } catch { list = []; }
+    this.dangerList = list; // kept for the edge arrows (drawEdgeDangers), the same frame
     if (!list.length) return aim;
     const p = g.player;
     const m = list.reduce((a, b) => (Math.max(Math.abs(b.x - p.x), Math.abs(b.y - p.y)) < Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)) ? b : a));
@@ -617,6 +630,51 @@ export class Renderer {
       ctx.globalAlpha = 1;
     }
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.drawEdgeDangers(g, X, Y, cs); // over the vignette, so the edge does not dim them
+  }
+
+  // Group 11e: a danger the camera's lean cannot bring on screen (sight reaches
+  // further than a zoomed-in view) gets a red chevron at the edge of the map,
+  // on the line from the middle of the view towards it, with its glyph just
+  // inside. Only while it is one of g.dangers() (the list camAim read this
+  // frame), so it goes as soon as it stops counting. It never moves the view
+  // or the zoom, and it does not pulse, for players sensitive to motion.
+  drawEdgeDangers(g, X, Y, cs) {
+    const list = this.dangerList;
+    if (!list?.length || !this.cam) return;
+    const ctx = this.ctx;
+    const s = Math.max(7, Math.min(14, cs * 0.32)); // the chevron's size, in pixels
+    const pad = Math.max(cs / 2, s * 2.6 + 4); // keep the chevron and glyph inside the canvas
+    const half = [(this.W / 2 - pad) / cs, (this.H / 2 - pad) / cs];
+    if (half[0] <= 0 || half[1] <= 0) return;
+    const gsize = Math.round(Math.max(12, Math.min(22, cs * 0.55)));
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `800 ${gsize}px ${GLYPH_FONT}`;
+    for (const m of list) {
+      if (!(m.hp > 0)) continue;
+      const e = edgePoint(this.cam, half, m);
+      if (!e) continue;
+      const px = X(e.x) + cs / 2, py = Y(e.y) + cs / 2, c = Math.cos(e.angle), sn = Math.sin(e.angle);
+      // The chevron, pointing out towards the danger.
+      const tipX = px + c * s, tipY = py + sn * s;
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(px - c * s * 0.6 - sn * s, py - sn * s * 0.6 + c * s);
+      ctx.lineTo(px - c * s * 0.1, py - sn * s * 0.1);
+      ctx.lineTo(px - c * s * 0.6 + sn * s, py - sn * s * 0.6 - c * s);
+      ctx.closePath();
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.stroke();
+      ctx.fillStyle = '#ff5a4a'; ctx.fill();
+      // Its glyph, just inside the chevron, on a dark disc.
+      const d = g.mdef(m), gx = px - c * s * 2.1, gy = py - sn * s * 2.1;
+      ctx.fillStyle = 'rgba(7,9,11,.85)';
+      ctx.beginPath(); ctx.arc(gx, gy, gsize * 0.62, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = '#ff5a4a'; ctx.stroke();
+      ctx.fillStyle = d.colour || '#ff5a4a';
+      ctx.fillText(d.glyph || '?', gx, gy + 1);
+    }
+    ctx.restore();
   }
 
   // A canvas-sized radial fade from clear in the middle to rgba(rgb, a) at the edges.

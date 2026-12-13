@@ -3051,6 +3051,34 @@ level. From the browser console, `lanternfall.r.bubble = { id: m.id, text: 'Hell
 t0: performance.now(), dur: 4000 }` puts one over any monster `m`. It is drawing
 only: the log still carries the words.
 
+**Tooltips on the HUD.** Give any element in the page a `title="..."` (or set
+`el.dataset.tip` yourself) and it gets the game's own tooltip
+(`src/ui-tips.js`): shown at once on hover, on keyboard focus (give a plain
+`<div>` `tabindex="0"` so Tab reaches it), and when a finger is held on it for
+`TIP_HOLD_MS` (450 ms) on a phone; Esc hides it. On first use the title moves to
+`data-tip` and `aria-description`, so the browser's own tooltip never shows and
+screen readers still read it. The map canvas keeps its own tooltip.
+`placeTip(rect, tipW, tipH, vw, vh)` is the pure placement, if you want the same
+rule for a box of your own.
+
+**Describe surroundings.** `game.describeSurroundings()` (`src/describe.js`) is
+the `D` key's text: place, health, oil, what is in sight (the nearest
+`DESCRIBE_MONSTERS`, 5, by name, with distance, compass direction and a state:
+asleep, hunting, fleeing, awake or peaceful), what is underfoot, then the stairs
+and the city lamp once their tiles are seen. It only reads, so a mod can call it
+from anywhere, or wrap it to add a line:
+`const d = Game.prototype.describeSurroundings; Game.prototype.describeSurroundings = function () { return d.call(this) + ' Spores drift here.'; };`.
+It names only what `visibleMonsters()` and `lv.seen` allow, so a mod's
+monster that hides itself stays hidden here too. The `'describe'` hint (last in
+`HINTS`) teaches the key on arriving at a depth once the guide is done.
+
+**Dangers off screen.** When a danger (`game.dangers()`) is outside the view
+after the camera's lean, the renderer draws a red chevron at the map's edge on
+the line towards it, with the monster's glyph in its own colour just inside
+(`drawEdgeDangers` in `src/render.js`; the pure `edgePoint(cam, half, target)`
+finds the spot). A mod that changes what counts as a danger changes the arrows
+too. They never move the view or the zoom, and do not animate.
+
 ## Writing a level generator
 
 The short version is under "Level generators" above. This is the long version: how

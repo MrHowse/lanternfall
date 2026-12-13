@@ -23,6 +23,7 @@ import { monsterPageMethods } from './monsterpages.js';
 import { echoesMethods } from './echoes.js';
 import { secretsMethods } from './secrets.js';
 import { remnantsMethods } from './remnants.js';
+import { describeMethods } from './describe.js';
 import { candleMethods } from './candles.js';
 import { carriedMethods } from './carried.js';
 import './longnight.js'; // the Long Night: turns its pages at night's end (no game methods)
@@ -2332,6 +2333,8 @@ Object.assign(Game.prototype, echoesMethods);
 // District secrets: a guarded vault for a district whose Lore you know (src/secrets.js).
 Object.assign(Game.prototype, secretsMethods);
 Object.assign(Game.prototype, remnantsMethods);
+// Describe surroundings, the D key (group 11h): a summary for screen readers (src/describe.js).
+Object.assign(Game.prototype, describeMethods);
 // Sister Ama's candle wall: epitaphs and the rite of the chosen flame (src/candles.js).
 Object.assign(Game.prototype, candleMethods);
 // Carried lanterns: the lifetime tally, titles and the standing grudge contract (src/carried.js).

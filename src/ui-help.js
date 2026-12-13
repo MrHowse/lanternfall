@@ -26,7 +26,7 @@ const k = (s) => `<kbd>${esc(s)}</kbd>`;
 // to UI.keyHelp[action], then to the action's own name.
 export const KEY_TEXT = {
   wait: 'Wait a turn.',
-  explore: 'Explore on your own until something turns up.',
+  explore: 'Explore until something turns up.',
   rest: 'Rest until healed. The lantern is shuttered while you rest.',
   stairs: 'Go down the stairs, or walk to them if you know where they are.',
   upstairs: 'Go up the stairs, or walk back to them.',
@@ -45,13 +45,14 @@ export const KEY_TEXT = {
   get lance() { return `Lance: aim a beam (${LANCE.oil} oil, a turn). Its line stays lit for ${LANCE.lightTurns} turns, and what it touches is marked: seen in the dark, easier to hit.`; },
   rites: 'Your spells or prayers. A number casts one.',
   riteagain: 'Your last spell or prayer again.',
-  lightview: 'Lightview: shade every tile by its light and show how far off you can be noticed. Press again to hide it. Costs no time.',
+  lightview: 'Lightview: shade each tile by its light and show how far off you are noticed. Again to hide. Costs no time.',
   knock: 'Knock on the lantern’s tin. The sound maps the walls round you, and rings hollow on umbral ground. Loud.',
   char: 'Your character sheet, and the Lore of Ruin.',
   chronicle: 'The Chronicle: past nights, the fallen and the flame.',
   help: 'This help.',
   sound: 'Sound on or off.',
   soundsheet: 'Sound and motion: volumes, and reduce motion.',
+  describe: 'Say what is round you, for screen readers. Costs no time.',
   zoomin: 'Zoom the map in.',
   zoomout: 'Zoom the map out.',
   menu: 'The title screen (or cancel aiming).',
@@ -89,20 +90,20 @@ export const HELP_TABS = [
   {
     id: 'basics', name: 'Basics',
     html: () => `
-      <p>You start in <b>${TOWN_NAME}</b>, the last lit street, with a little gold. Fifteen depths below lies the Dawnstone. Lift it and the night is won, then choose how it ends.</p>
+      <p>You start in <b>${TOWN_NAME}</b>, the last lit street. Fifteen depths below lies the Dawnstone. Lift it and the night is won.</p>
       <ul class="help-list">
-        <li><b>Move</b> with the arrow keys, ${k('h j k l')} (and ${k('y u b n')} for diagonals) or the numpad. Click a tile to walk there.</li>
-        <li><b>Fight</b> by walking into a monster. Hover over anything to learn about it.</li>
+        <li><b>Move</b> with the arrow keys, ${k('h j k l')}, ${k('y u b n')} or the numpad, or click a tile.</li>
+        <li><b>Fight</b> by walking into a monster. Hover over anything to learn about it; hold a finger on a number, or Tab to it.</li>
         <li><b>Pick things up</b> by walking over them, or with ${k('g')}. Your pack is ${k('i')}: wear a <b>ring on each hand</b>, a charm and a lens.</li>
-        <li><b>Explore</b> with ${k('x')}. It stops when something turns up. Any key stops it.</li>
-        <li><b>Stairs:</b> ${k('>')} goes down, or walks you to stairs you have seen. ${k('<')} goes back up. Levels stay as you left them.</li>
-        <li><b>Rest</b> with ${k('r')} when nothing is near. You heal, and the lantern is shuttered while you sleep.</li>
+        <li><b>Explore</b> with ${k('x')}. It stops when something turns up, or for any key. A red arrow at the edge points to a danger off screen. ${k('D')} says what is round you.</li>
+        <li><b>Stairs:</b> ${k('>')} goes down, or walks you to stairs you have seen; ${k('<')} goes back up. Levels stay as you left them.</li>
+        <li><b>Rest</b> with ${k('r')} to heal when nothing is near; the lantern is shuttered while you sleep.</li>
         ${INK_ENABLED ? `<li><b>Don’t linger.</b> From depth ${INK.depth[0]}, a level’s night well (◍) starts to leak <b>ink</b> after a few hundred turns. In it your oil burns ${INK.burn}x, you cannot rest, and inklings crawl out. It spreads only into the dark: Open or brighter pushes it back, fire burns it.</li>` : ''}
         <li><b>The Dawn Road:</b> carry the stone up every ${k('<')} to town: double score. It burns at ${DAWN.light}, everything hunts you, hollows follow; relit lamps bar them. Falling still wins.</li>
-        <li><b>Shops</b> in ${TOWN_NAME}: walk into a doorway to buy, sell or pay for a service. Your lodging has a chest.</li>
-        <li><b>A scroll of recall</b> takes you home, and back down to the deepest depth.</li>
+        <li><b>Shops</b> in ${TOWN_NAME}: walk into a doorway to buy, sell or pay for services. Your lodging has a chest.</li>
+        <li><b>A scroll of recall</b> takes you home, and back down again.</li>
       </ul>
-      <p>Death is for good. The game saves as you go, so you can close the page and come back.</p>`,
+      <p>Death is for good. The game saves as you go.</p>`,
   },
   {
     id: 'lantern', name: 'The Lantern',

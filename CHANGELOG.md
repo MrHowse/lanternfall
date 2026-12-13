@@ -34,6 +34,27 @@ What changed, newest first, written for players. Each entry ends with a short
   Levels you have already visited keep their old shape. *For modders:*
   `WORKS.baffle` in `src/data/works.js` (`every`, `gap`, `block`; on `--tune`)
   and `lv.works.baffles`.
+- **Tooltips for touch and keys.** The numbers and buttons that explained
+  themselves only to a mouse resting still now show their note in the game's own
+  box: at once on hover, when you Tab to them (health, experience and the four
+  stat numbers now take focus), or when you hold a finger on them for half a
+  second on a phone; the next tap, or Esc, hides it. Screen readers read the
+  same words. Text size scales the box. The bot ignores it (UI only).
+  *For modders:* any `title` or `data-tip` gets it; `src/ui-tips.js` (MODDING.md, "Hints").
+- **An arrow for a danger off screen.** Zoomed right in, sight reaches further
+  than the view: in a headless check at the largest zoom, about one stop for
+  danger in 45 on a 1280x800 window (one in 11 on a phone) had a danger the
+  camera's lean could not bring on screen. Now a red chevron at the edge of the
+  map points to it, with its letter in its colour, for as long as it counts as a
+  danger. The view and zoom do not move, and nothing pulses. The bot ignores it
+  (UI only). *For modders:* `edgePoint` and `drawEdgeDangers` in `src/render.js`.
+- **D describes where you are.** `D` (shift and d) writes a short summary to
+  the log and to screen readers: depth and street, health, oil and the dial,
+  what is in sight with distance, direction and whether it hunts or sleeps (five
+  at most, then "and N more"), what is underfoot, and the stairs and city lamp
+  once you have seen them. No time passes; it also sends the arrival card away.
+  A hint teaches it once. The bot ignores it (UI only). *For modders:*
+  `game.describeSurroundings()` in `src/describe.js`.
 - **Tidier code.** The tells pack no longer carries an `api.addLore` fallback
   that could never run: `buildRegistry` always provides it. *For modders:*
   nothing changes; `api.addLore` works in every pack and mod.

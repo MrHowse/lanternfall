@@ -5,6 +5,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { wrapBubble, bubbleAlpha, BUBBLE_CHARS } from '../src/render-bubble.js';
+import { placeTip, TIP_HOLD_MS } from '../src/ui-tips.js';
+import { edgePoint } from '../src/render.js';
 import { GUIDE_LINES } from '../src/data/hints.js';
 import { Game, buildRegistry, WANDER_MAX } from '../src/game.js';
 import { T } from '../src/tiles.js';
@@ -348,6 +350,84 @@ test('the lamplighter’s speech bubble wraps at 28 characters and fades only wi
   assert.equal(bubbleAlpha(50, 6000, true), 1, 'reduced motion: no fade');
   assert.equal(bubbleAlpha(5900, 6000, true), 1);
   assert.equal(bubbleAlpha(6000, 6000, true), 0, 'gone when its time is up');
+});
+
+test('HUD tooltips: placeTip keeps the tip under the element, or over it, and on screen (11a)', () => {
+  const r = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
+  // Room below: centred under the element, 8 px down.
+  assert.deepEqual(placeTip(r(500, 100, 100, 30), 200, 60, 1280, 800), { x: 450, y: 138 });
+  // At the right edge: pulled in to 8 px from it.
+  assert.deepEqual(placeTip(r(1200, 100, 70, 30), 290, 60, 1280, 800), { x: 1280 - 8 - 290, y: 138 });
+  // At the left edge: 8 px in.
+  assert.deepEqual(placeTip(r(0, 100, 40, 30), 290, 60, 1280, 800), { x: 8, y: 138 });
+  // No room below: over the element instead.
+  assert.deepEqual(placeTip(r(500, 740, 100, 40), 200, 80, 1280, 800), { x: 450, y: 740 - 8 - 80 });
+  // Room neither below nor above (a tall element, a short window): inside the window, bottom up.
+  assert.deepEqual(placeTip(r(10, 20, 100, 560), 200, 100, 390, 600), { x: 8, y: 600 - 8 - 100 });
+  // Wider than the window: from the left margin.
+  assert.equal(placeTip(r(10, 20, 50, 20), 500, 50, 390, 600).x, 8);
+  // Fuzz: wherever the element is, the tip stays inside the window when it fits.
+  for (let i = 0; i < 500; i++) {
+    const vw = 320 + (i * 37) % 1600, vh = 480 + (i * 53) % 700, w = 120 + (i * 11) % 170, h = 30 + (i * 7) % 140;
+    const el = r((i * 97) % vw, (i * 61) % vh, 10 + (i * 13) % 200, 10 + (i * 17) % 60);
+    const p = placeTip(el, w, h, vw, vh);
+    assert.ok(p.x >= 8 && p.x + w <= vw - 8 && p.y >= 8 && p.y + h <= vh - 8, JSON.stringify({ i, p, vw, vh, w, h }));
+  }
+  assert.ok(TIP_HOLD_MS >= 300 && TIP_HOLD_MS <= 700, 'a held finger, not a tap');
+});
+
+test('HUD tooltips: hudTips writes data-tip, never a native title; #hud-tip is on the page (11a)', () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const guide = read('src/ui-guide.js');
+  const hud = guide.slice(guide.indexOf('P.hudTips = function'), guide.indexOf('// ---------- the character sheet'));
+  assert.ok(hud.length > 500, 'found hudTips');
+  assert.ok(!/\.title\s*=/.test(hud), 'hudTips sets no .title');
+  assert.match(hud, /dataset\.tip = text/);
+  assert.match(hud, /aria-description/);
+  assert.match(guide, /#vitals :is\(\[title\],\[data-tip\]\)/, 'the help cursor follows data-tip');
+  const html = read('index.html');
+  assert.match(html, /<div id="hud-tip" class="tipbox" role="tooltip" hidden><\/div>/);
+  assert.ok(html.indexOf('id="hud-tip"') > html.indexOf('id="modal"'), 'on <body>, outside #stage (which clips)');
+  const css = read('css/style.css');
+  assert.match(css, /#hud-tip\{position:fixed;/);
+  assert.match(css, /#hud-tip\[hidden\]/);
+  assert.match(read('src/ui.js'), /^installHudTips\(UI\);$/m);
+  // Keyboard reach: the four numbers and the two bars take focus.
+  const ui = read('src/ui.js');
+  assert.match(ui, /<div class="bar hp" tabindex="0">/);
+  assert.match(ui, /<div class="bar xp" tabindex="0">/);
+  const nums = ui.slice(ui.indexOf('<div class="nums">'), ui.indexOf('<button class="attrs-mini"'));
+  assert.equal((nums.match(/<div tabindex="0">/g) || []).length, 4);
+});
+
+test('off-screen dangers: edgePoint puts the arrow on the view’s edge towards it (11e)', () => {
+  const cam = { x: 50, y: 20 }, half = [10, 5];
+  assert.equal(edgePoint(cam, half, { x: 55, y: 22 }), null, 'on screen: no arrow');
+  assert.equal(edgePoint(cam, half, { x: 60, y: 25 }), null, 'right on the edge still counts as on screen');
+  const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
+  let e = edgePoint(cam, half, { x: 50, y: 33 }); // straight south
+  close(e.x, 50); close(e.y, 25); close(e.angle, Math.PI / 2);
+  e = edgePoint(cam, half, { x: 20, y: 20 }); // straight west
+  close(e.x, 40); close(e.y, 20); close(Math.abs(e.angle), Math.PI);
+  e = edgePoint(cam, half, { x: 80, y: 26 }); // east, a little south: hits the east side
+  close(e.x, 60); close(e.y, 22); close(e.angle, Math.atan2(6, 30));
+  e = edgePoint(cam, half, { x: 56, y: 32 }); // mostly south: hits the bottom
+  close(e.y, 25); close(e.x, 52.5);
+  // Always on the box's border, on the line towards the target.
+  for (let i = 0; i < 300; i++) {
+    const t = { x: 50 + ((i * 37) % 81) - 40, y: 20 + ((i * 53) % 61) - 30 };
+    const p = edgePoint(cam, half, t);
+    if (!p) { assert.ok(Math.abs(t.x - 50) <= 10 && Math.abs(t.y - 20) <= 5); continue; }
+    assert.ok(Math.abs(Math.abs(p.x - 50) - 10) < 1e-9 || Math.abs(Math.abs(p.y - 20) - 5) < 1e-9, 'on the border');
+    assert.ok(Math.abs(p.x - 50) <= 10 + 1e-9 && Math.abs(p.y - 20) <= 5 + 1e-9, 'inside the box');
+    close((p.x - 50) * (t.y - 20), (p.y - 20) * (t.x - 50)); // on the line to it
+  }
+  // The renderer draws them from the dangers camAim read, after the vignette, with no motion.
+  const src = readFileSync(new URL('../src/render.js', import.meta.url), 'utf8');
+  assert.match(src, /this\.dangerList = list;/);
+  assert.match(src, /this\.drawEdgeDangers\(g, X, Y, cs\);/);
+  const draw = src.slice(src.indexOf('  drawEdgeDangers(g, X, Y, cs) {'));
+  assert.ok(!/\bnow\b|performance\.now|Date\.now/.test(draw.slice(0, draw.indexOf('\n  }\n'))), 'no pulse or animation');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -87,7 +87,10 @@ button.row:hover,button.row:focus-visible{background:var(--panel2);border-color:
 #tip .tipsec b{color:#ffe0a8}
 #banner{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#0d1012ee;border:1px solid var(--amber);color:var(--amber);border-radius:8px;padding:6px 14px;font-size:15px;z-index:4;white-space:nowrap}
 #modal{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:10;padding:16px}
-#modal[hidden],#tip[hidden],#banner[hidden]{display:none}
+#modal[hidden],#tip[hidden],#banner[hidden],#hud-tip[hidden]{display:none}
+/* The HUD's own tooltips (src/ui-tips.js): #tip's look, fixed to the window, over the sheets. */
+.tipbox{pointer-events:none;max-width:290px;background:#0d1012f2;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;box-shadow:0 6px 20px #0008;color:#c9c2b4;line-height:1.35}
+#hud-tip{position:fixed;left:0;top:0;z-index:20}
 #sheet{background:var(--panel);border:1px solid var(--line);border-radius:12px;width:min(760px,100%);max-height:calc(100% - 8px);overflow:auto;padding:22px 24px;box-shadow:0 20px 60px #000}
 #sheet h2{font-size:34px;color:var(--amber);line-height:1.05;margin-bottom:6px}
 #sheet p{margin:6px 0}

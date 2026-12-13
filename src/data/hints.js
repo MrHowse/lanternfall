@@ -328,6 +328,11 @@ export const HINTS = [
     text: 'Levels stay as you leave them. The stairs up (<) take you back the way you came.', key: '<' },
   { id: 'memories', when: (g, e) => tick(e) && below(g) && (S(g).memories || []).length > 0,
     text: 'Your flame carries memories of whoever fell before you. Press ; to read them.', key: ';' },
+  // Group 11h: Describe surroundings (src/describe.js), on arriving at a new depth
+  // once the guide is done with you (or on a descent without it): there is no
+  // screen-reader setting to wait for. Last in the list, so anything more pressing goes first.
+  { id: 'describe', when: (g, e) => e?.t === 'level' && below(g) && (!S(g).guide || S(g).guide.done != null),
+    text: 'Press D to hear what is round you: what is in sight and where, what is underfoot, the stairs and your oil. No time passes.', key: 'D' },
 ];
 
 // ---------- the guided first run ----------

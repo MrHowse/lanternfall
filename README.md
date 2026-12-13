@@ -19,7 +19,9 @@ things to tell you, and a small card at the top right of the map lists six thing
 to try on the first two depths. After that, short hints turn up the first time you
 meet something new: a sleeping monster, a wind-up, a chasm, low oil. Each shows
 once, ever. Press `?` for help in seven short tabs, and hover over any number on the
-screen to see where it comes from. *Text and hints* on the title screen sets the
+screen to see where it comes from (hold a finger on it on a phone, or Tab to it).
+A danger off the edge of a zoomed-in map gets a red arrow at that edge, and `D`
+sums up what is round you, for screen readers. *Text and hints* on the title screen sets the
 text size (all of it: log, side panel, action bar, sheets and hints) and turns hints or the guide off; *Guided descent* brings the guide back.
 
 Played before the big update? The title screen's **What's new** button has a
@@ -90,6 +92,7 @@ Then visit http://localhost:8000. Press `?` in the game for the controls.
 | `a` | Lance (30 oil, a turn): aim a beam that lights its line for 50 turns and marks what it touches; a marked thing is seen in the dark and easier to hit |
 | `m` | Sound on or off |
 | `M` | *Sound and motion*: volumes and reduce motion (also on the title screen) |
+| `D` | Describe what is round you (no time passes): where you are, health and oil, what is in sight with distance and direction, what is underfoot, the stairs and the city lamp once seen; it goes to the log and to screen readers |
 | `+` `-` | Zoom |
 | `?` `esc` | Help, menu |
 | `Ctrl+Shift+P` | Performance meter (frame and turn times), for tinkerers |
@@ -106,8 +109,10 @@ In the order you meet them.
 **A friendly door in.** A guided first descent (a recommended delver in one
 click, a lamplighter's advice, six small objectives), three dozen one-time hints
 that teach by doing, help in seven tabs whose key list is built from the game's own
-keymap, tooltips with the real numbers on every stat, personal bests on the
-game-over screen, and a text size setting.
+keymap, tooltips with the real numbers on every stat (for the mouse, a held
+finger or the keyboard), personal bests on the game-over screen, a text size
+setting, a red arrow at the map's edge for a danger the view can't reach, and
+`D` to describe your surroundings for screen readers.
 
 **Making a delver.** Pick a name, an ancestry (Wickfolk, Mirefolk, Gloamling,
 and two more to unlock), each with attribute changes and one trait, and a
@@ -308,6 +313,7 @@ in Node too (the tests and the bot use it there).
 | `src/game.js` | The engine: turns, combat, items, vision, pathing, saving. No DOM. |
 | `src/rng.js`, `src/fov.js`, `src/tiles.js` | Seeded randomness; field of view; terrain types. |
 | `src/tooltip.js` | Tooltip sections: the extra paragraphs on a monster's tooltip (a carried lantern, what the Warden remembers). |
+| `src/describe.js` | Describe surroundings (`D`): a plain summary of where you are and what is round you, for screen readers. |
 | `src/mapgen.js` | Level generation: rooms and corridors, caves, the hall, the town; level layers for saving. |
 | `src/lantern.js` | The dial, the set-down lantern, the light map, noise and awareness; `walkableAt` and filters. |
 | `src/town.js` | Emberwell: shops, the stash, recall, levels kept as you left them. |
@@ -336,7 +342,7 @@ in Node too (the tests and the bot use it there).
 | `src/gen/` | District map generators: `cellarways.js`, `chandlers.js` (the Chandlers' Ward), `bellwater.js` (canals), `wickworks.js` (the Wickworks foundry), `nave.js` (the Glass Nave), `rootward.js` (Rootward's roots). |
 | `src/packs/` | The game's own content packs (`index.js` lists them), set up through the mod api before any mods: `lantern`, `districts`, `flame`, `umbral`, `photic`, `tells`, `waterglass`, `lamps`, `landmarks`, `surfaces`, `ice`, `arts`, `works`, `roots`. |
 | `src/data/` | Plain data: monsters, items, perks, ancestries, callings, rooms, shops, districts, memories, sounds, umbral rooms, photic numbers, tells, lore, lamps, the Warden's memory, landmarks (their ASCII maps), and `tuning.js` (the main balance numbers, gathered in one place). |
-| `src/render.js`, `src/atmos.js` | Canvas renderer: lighting, animation, effects; dust, flicker, shimmer and fog. |
+| `src/render.js`, `src/atmos.js` | Canvas renderer: lighting, animation, effects, edge arrows for dangers off screen; dust, flicker, shimmer and fog. |
 | `src/render-umbral.js`, `src/render-photic.js`, `src/render-tells.js`, `src/render-landmarks.js`, `src/render-surfaces.js`, `src/render-works.js` | Render add-ons: umbral outlines, ripples and echo shapes; photic marks and glows; tell hatching, callouts and hitstop; landmark props and stained glass; oil, grease, burning ground and smoke, and cracks in thin ice; glowing bellows vents, their blasts and the kilns' glow. |
 | `src/ui.js`, `src/main.js` | Input, panels, dialogs, saving. |
 | `src/store.js`, `src/transfer.js`, `src/ui-saves.js` | The one way to browser storage (every lasting key is listed there); the export file format; Export, Import and Undo import on the title screen. |
@@ -344,6 +350,7 @@ in Node too (the tests and the bot use it there).
 | `src/ui-umbral.js`, `src/ui-waterglass.js`, `src/ui-lore.js` | Side blocks for umbral ground and swimming; the Lore of Ruin tab, its toast and tell tooltips. |
 | `src/ui-lamps.js`, `src/ui-landmarks.js` | The lamp side block, kindling and riding the line, lamp marks in the Shaft; landmark choices, side line and Shaft marks. |
 | `src/ui-pace.js`, `src/ui-whatsnew.js` | Auto-explore pace and the performance meter; the What's new card. |
+| `src/ui-tips.js` | The HUD's own tooltips: shown on hover, keyboard focus or a held finger, in place of the browser's `title` tooltips. |
 | `src/audio.js` | Generated sound: effects, district ambience, the title tune, the Sound and motion sheet. |
 | `tools/landmark-kit.mjs` | Check your landmark defs, see placement rates, and test one in an open arena. |
 | `mods/` | Mods (`index.js` lists them; `example.js` is a worked example). See [MODDING.md](MODDING.md). |

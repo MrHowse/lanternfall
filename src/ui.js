@@ -24,6 +24,7 @@ Object.assign(KEYMAP, { w: 'lightview' }); // group 6: Lightview overlay, costs 
 Object.assign(KEYMAP, { e: 'flash', a: 'lance' }); // group 6: lantern arts (src/lanternarts.js, src/ui-lanternarts.js)
 Object.assign(KEYMAP, { s: 'rites', S: 'riteagain' }); // Magic and the Chapel: the Rites sheet, the last working again (src/ui-rites.js)
 Object.assign(KEYMAP, { M: 'soundsheet' }); // group 11: the Sound and motion sheet (src/audio.js), next to m for mute
+Object.assign(KEYMAP, { D: 'describe' }); // group 11h: describe what is round you, in the log and to a screen reader (src/describe.js)
 import { installDistrictsUi } from './ui-districts.js';
 import { installChronicleUi } from './ui-chronicle.js';
 import { unreadableNote, descentRates, DESCENTS_LAST } from './chronicle.js';
@@ -45,6 +46,7 @@ import { installSavesUi } from './ui-saves.js';
 import { installLightviewUi } from './ui-lightview.js';
 import { installLanternArtsUi } from './ui-lanternarts.js';
 import { installRitesUi } from './ui-rites.js';
+import { installHudTips } from './ui-tips.js';
 
 // Every lasting key, and the one way to them (src/store.js).
 import { store, SAVE_KEY, OLD_SAVE_KEY, META_KEY } from './store.js';
@@ -280,8 +282,8 @@ export class UI {
     const g = this.game; if (!g) return;
     if (this.auto) this.stopAuto();
     // Doing something else puts away a wand or throw you were aiming.
-    if (this.targeting && !['help', 'sound', 'soundsheet', 'zoomin', 'zoomout', 'menu', 'char', 'lightview'].includes(act)) this.endTarget();
-    if (g.s.over && !['help', 'sound', 'soundsheet', 'menu', 'char', 'lightview'].includes(act)) return;
+    if (this.targeting && !['help', 'sound', 'soundsheet', 'describe', 'zoomin', 'zoomout', 'menu', 'char', 'lightview'].includes(act)) this.endTarget();
+    if (g.s.over && !['help', 'sound', 'soundsheet', 'describe', 'menu', 'char', 'lightview'].includes(act)) return;
     switch (act) {
       case 'wait': this.do(() => g.wait()); break;
       case 'explore': this.runAuto(() => g.exploreStep(), 'Exploring'); break;
@@ -315,6 +317,7 @@ export class UI {
       case 'help': this.showHelp(); break;
       case 'sound': this.toggleSound(); break;
       case 'soundsheet': this.showSound?.(() => this.closeModal()); break; // no turn passes
+      case 'describe': g.msg(g.describeSurroundings(), 'info'); this.after(); break; // no turn passes (src/describe.js)
       case 'zoomin': this.zoomBy(2); break;
       case 'zoomout': this.zoomBy(-2); break;
       case 'menu': if (this.targeting) this.endTarget(); else this.showTitle(); break;
@@ -641,7 +644,7 @@ export class UI {
     if (e.altKey || e.repeat && !['+', '=', '-'].includes(e.key)) return;
     const act = KEYMAP[e.key];
     // Keys that would act (wait, explore, pick up...) only put the aim away; looking keys keep it.
-    if (act) { if (['help', 'sound', 'soundsheet', 'zoomin', 'zoomout', 'char', 'lightview'].includes(act)) this.command(act); else this.endTarget(); }
+    if (act) { if (['help', 'sound', 'soundsheet', 'describe', 'zoomin', 'zoomout', 'char', 'lightview'].includes(act)) this.command(act); else this.endTarget(); }
   }
 
   fire() {
@@ -721,13 +724,13 @@ export class UI {
     $('vitals').innerHTML = `
       <div class="who"><h3>${esc(p.name || 'You')}</h3><span>Level ${p.level} · ${g.s.depth === 0 ? TOWN_NAME : `${esc(g.depthName())} · ${g.s.depth}`} · <b class="gold">${p.gold || 0} gold</b></span></div>
       ${kin ? `<div class="kin">${esc(kin)}</div>` : ''}
-      <div class="bar hp"><i style="width:${pct(p.hp, p.maxHp)}%"></i><b><span>Health</span><span>${Math.max(0, p.hp)} / ${p.maxHp}</span></b></div>
-      <div class="bar xp"><i style="width:${pct(p.xp - prevNeed, need - prevNeed)}%"></i><b><span>Experience</span><span>${p.xp} / ${need}</span></b></div>
+      <div class="bar hp" tabindex="0"><i style="width:${pct(p.hp, p.maxHp)}%"></i><b><span>Health</span><span>${Math.max(0, p.hp)} / ${p.maxHp}</span></b></div>
+      <div class="bar xp" tabindex="0"><i style="width:${pct(p.xp - prevNeed, need - prevNeed)}%"></i><b><span>Experience</span><span>${p.xp} / ${need}</span></b></div>
       <div class="nums">
-        <div><b>${lo + st.dmgBonus}-${hi + st.dmgBonus}</b><small>damage</small></div>
-        <div><b>${st.acc}</b><small>accuracy</small></div>
-        <div><b>${st.dodge}</b><small>dodge</small></div>
-        <div><b>${st.ac}</b><small>armour</small></div>
+        <div tabindex="0"><b>${lo + st.dmgBonus}-${hi + st.dmgBonus}</b><small>damage</small></div>
+        <div tabindex="0"><b>${st.acc}</b><small>accuracy</small></div>
+        <div tabindex="0"><b>${st.dodge}</b><small>dodge</small></div>
+        <div tabindex="0"><b>${st.ac}</b><small>armour</small></div>
       </div>
       <button class="attrs-mini" id="v-attrs" title="Character sheet (c)" aria-label="Attributes: ${ATTRS.map((k) => `${ATTR_NAMES[k]} ${at[k] ?? 10}`).join(', ')}. Open the character sheet.">${ATTRS.map((k) => `<span><b>${at[k] ?? 10}</b><small>${ATTR_NAMES[k]}</small></span>`).join('')}</button>`;
     const chips = [];
@@ -1767,3 +1770,5 @@ installWhatsNewUi(UI);
 installVersionUi(UI);
 // Echoes of the last night on the map, the Drowned Archive and the Codex (src/ui-codex.js).
 installCodexUi(UI);
+// Custom HUD tooltips for mouse, keyboard focus and a held finger (src/ui-tips.js).
+installHudTips(UI);

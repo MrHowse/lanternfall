@@ -118,7 +118,7 @@ test('What\'s new: ten lines, skipping systems this build lacks, once per id, re
   // Group 11's line (access-1): one line for the batch, on the card.
   const access = lines.find((b) => b.id === 'access');
   assert.ok(access, 'the access line is on the card');
-  for (const word of ['<kbd>M</kbd>', 'Text size', 'red', 'bubble']) assert.ok(access.text.includes(word), `access mentions ${word}`);
+  for (const word of ['<kbd>M</kbd>', 'Text size', 'red', 'bubble', 'Tab', 'arrow', '<kbd>D</kbd>']) assert.ok(access.text.includes(word), `access mentions ${word}`);
   const fakeList = [{ id: 'a', title: 'A', text: 'a', needs: () => false }, { id: 'b', title: 'B', text: 'b', needs: () => { throw new Error('x'); } }, { id: 'c', title: 'C', text: 'c' }];
   assert.deepEqual(whatsNewLines(fakeList, 8).map((b) => b.id), ['c']);
   assert.equal(shouldShowWhatsNew({}, 0), false);
