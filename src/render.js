@@ -969,8 +969,9 @@ export class Renderer {
   }
 
   // The stairs, the way in, the monsters in sight and you, over the tiles. The
-  // umbral and ink overlays (src/render-umbral.js, src/render-inkdark.js) paint
-  // their cells after the base pass and draw these again, so nothing hides a mark.
+  // umbral and ink overlays (src/render-umbral.js, src/render-inkdark.js) and the
+  // chronicle's gutterlights and marks (src/ui-chronicle.js) paint after the base
+  // pass and draw these again, so nothing hides a mark.
   minimapMarks(c, s) {
     const g = this.g, lv = g.level;
     if (lv.stairs && lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)]) { c.fillStyle = '#ffe08a'; c.fillRect(lv.stairs.x * s - 1, lv.stairs.y * s - 1, s + 2, s + 2); }

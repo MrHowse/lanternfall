@@ -527,8 +527,12 @@ export function installChronicleRender(R) {
 
   const origConsume = P.consume;
   P.consume = function consume(fx) {
+    // Only what follows the last 'level' marker: the base consume drops the old map's
+    // effects there, and would wipe arrival bursts pushed before it reached the marker.
+    const fresh = fx.slice(fx.findLastIndex((e) => e.t === 'level') + 1);
+    const r = origConsume.call(this, fx);
     const now = performance.now();
-    for (const e of fx) {
+    for (const e of fresh) {
       if (e.t === 'shudder') {
         this.flashes.push({ x: e.x, y: e.y, r: 1.6, colour: '#ffb347', t0: now, dur: 450 });
         this.shake = Math.max(this.shake, 2.5);
@@ -543,7 +547,7 @@ export function installChronicleRender(R) {
         (e.cells || []).forEach(([x, y], i) => this.burst(x, y, '#ffb347', 3, now + i * 90, 0.35));
       }
     }
-    return origConsume.call(this, fx);
+    return r;
   };
 
   const origSigns = P.drawSigns;
@@ -570,6 +574,7 @@ export function installChronicleRender(R) {
       c.lineWidth = 1;
       c.strokeRect(m.x * s - 1.5, m.y * s - 1.5, s + 3, s + 3);
     }
+    this.minimapMarks(c, s); // the stairs, monsters in sight and you, back on top
     return r;
   };
 }

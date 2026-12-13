@@ -144,14 +144,18 @@ What changed, newest first, written for players. Each entry ends with a short
   `hidden: true`, and the renderer skips them.
 - **A unique in view as you arrive gets its full welcome.** Its flare and the
   name over its head were wiped the moment they appeared (only the ring was
-  left), and so was the flash of a trap you spotted on arrival. *For modders:*
-  the `{ t: 'level' }` effect now comes before the new level's arrival effects.
+  left), and so was the flash of a trap you spotted on arrival, the sparks of
+  your flame leaning toward the stairs and an echo's shimmer. *For modders:*
+  the `{ t: 'level' }` effect now comes before the new level's arrival effects,
+  and a `consume` wrapper should draw only what follows the last such marker,
+  after calling the one it wraps (as `src/ui-chronicle.js` does).
 - **Waiting is cheaper to draw.** Resting, waiting or fighting in place redrew
   the whole map's terrain every turn even when nothing in sight had changed; it
   is now redrawn only when something has.
 - **The minimap shows monsters on ink.** A monster you could see (or sense with
-  clarity) standing on ink, an umbral bridge or an arch vanished from the
-  minimap under the overlay.
+  clarity) standing on ink, an umbral bridge, an arch, a gutterlight or the walk
+  mark vanished from the minimap under the overlay, and so did you on a
+  gutterlight.
 - **The hover outline stays under the pointer.** Pointing at an unseen cell and
   then walking, or zooming with the pointer on the map, left the outline (and
   tooltip and path) on the old cell; it now clears until you move the pointer.

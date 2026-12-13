@@ -115,13 +115,16 @@ export function installCodexRender(R) {
 
   const origConsume = P.consume;
   P.consume = function consume(fx) {
+    // Only what follows the last 'level' marker, drawn after the base consume (which clears there).
+    const fresh = fx.slice(fx.findLastIndex((e) => e.t === 'level') + 1);
+    const r = origConsume.call(this, fx);
     const now = performance.now();
-    for (const e of fx) {
+    for (const e of fresh) {
       if (e.t === 'echoShimmer') this.flashes.push({ x: e.x, y: e.y, r: 1.4, colour: ECHO.colour, t0: now, dur: 900 });
       else if (e.t === 'echoScene' && e.path?.length) this.echoWalk = { path: e.path, t0: now, dur: this.reduced ? 1 : 500 + 320 * e.path.length };
       else if (e.t === 'codexPage') { this.flashes.push({ x: e.x, y: e.y, r: 1.6, colour: '#9fc4e8', t0: now, dur: 1000 }); this.burst(e.x, e.y, '#e8f2ff', 10, now, 0.7); }
     }
-    return origConsume.call(this, fx);
+    return r;
   };
 
   const origSigns = P.drawSigns;

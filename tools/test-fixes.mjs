@@ -27,6 +27,8 @@ import { installWaterglassUi } from '../src/ui-waterglass.js';
 import { bindKey } from '../src/keys.js';
 import { Renderer, LOOK } from '../src/render.js';
 import { districtLook } from '../src/districts.js';
+import { installChronicleRender } from '../src/ui-chronicle.js';
+import { installCodexRender } from '../src/ui-codex.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -1271,6 +1273,32 @@ test('render-3: a unique in view on arrival keeps its flare and its name (the le
   assert.ok(g.fx.findIndex((e) => e.t === 'level') > 0);
 });
 
+test('render-3: arrival effects drawn by the chronicle and codex wrappers survive the level marker', () => {
+  installChronicleRender(Renderer); installCodexRender(Renderer);
+  const g = newGame('fix-wrapwipe');
+  quiet(() => g.enterLevel(1));
+  // A death on depth 9 left the 'way-down' memory: above it, the flame leans to the stairs.
+  g.s.memories = [{ id: 'way-down', rec: { depth: 9 }, apply: { tiles: 6, turns: 30 } }];
+  g.fx.length = 0;
+  quiet(() => g.enterLevel(2));
+  const ts = g.fx.map((e) => e.t);
+  assert.ok(ts.includes('ember') && ts.indexOf('level') < ts.indexOf('ember'), ts.join());
+  withCanvas(() => {
+    const r = new Renderer(recCanvas()); r.setGame(g);
+    r.parts = []; r.flashes = [];
+    r.consume(g.fx);
+    assert.ok(r.parts.length > 0, 'the ember trail sparks on arrival');
+    assert.equal(g.fx.length, 0, 'the batch is still consumed');
+    r.parts = []; r.flashes = [];
+    r.consume([{ t: 'level' }, { t: 'echoShimmer', x: 3, y: 3 }]);
+    assert.equal(r.flashes.length, 1, 'the echo shimmers on arrival');
+    // What came before the marker is the old map's: not drawn.
+    r.parts = []; r.flashes = [];
+    r.consume([{ t: 'gutter', act: 'oil', x: 2, y: 2 }, { t: 'echoShimmer', x: 3, y: 3 }, { t: 'level' }]);
+    assert.deepEqual([r.parts.length, r.flashes.length], [0, 0]);
+  });
+});
+
 test('render-4: the terrain layer is kept through a turn that leaves sight as it was, and rebuilt when sight changes', () => {
   const g = newGame('fix-layer'), p = g.player;
   quiet(() => g.enterLevel(2));
@@ -1319,6 +1347,32 @@ test('render-5: a monster in sight on ink still shows on the minimap', () => {
     const over = calls.filter((c) => c[0] === 'fillRect' && c[1] <= m.x * s && c[1] + c[3] > m.x * s && c[2] <= m.y * s && c[2] + c[4] > m.y * s);
     assert.ok(over.length >= 3);
     assert.equal(over.at(-1)[5], g.mdef(m).colour, `last fill over the monster: ${over.map((c) => c[5]).join(' -> ')}`);
+  });
+});
+
+test('render-5: the chronicle\'s gutterlights and walk mark do not hide a monster or you on the minimap', () => {
+  installChronicleRender(Renderer);
+  const g = newGame('fix-mini-gutter'), p = g.player;
+  quiet(() => g.enterLevel(3));
+  const lv = g.level;
+  const m = g.s.monsters.find((q) => q.hp > 0 && !q.disguised && !g.mdef(q).townsfolk);
+  let spot = null;
+  for (let y = 1; y < lv.h - 1 && !spot; y++) for (let x = 1; x < lv.w - 1 && !spot; x++) if (lv.tiles[idx(lv, x, y)] === T.FLOOR && !g.monsterAt(x, y) && !(x === p.x && y === p.y)) spot = { x, y };
+  m.x = spot.x; m.y = spot.y;
+  lv.seen[idx(lv, spot.x, spot.y)] = 1; lv.seen[idx(lv, p.x, p.y)] = 1;
+  lv.gutters = [{ x: p.x, y: p.y, state: 'lit' }, { x: m.x, y: m.y, state: 'lit' }];
+  g.walkMark = () => ({ x: m.x, y: m.y });
+  p.status.mind = 40;
+  assert.ok(g.canSee(m));
+  const calls = [];
+  withCanvas(() => {
+    const r = newRenderer(g);
+    r.minimap(recCanvas(216, 120, calls));
+    const s = Math.max(1, Math.floor(216 / lv.w));
+    const over = (x, y) => calls.filter((c) => c[0] === 'fillRect' && c[1] <= x * s && c[1] + c[3] > x * s && c[2] <= y * s && c[2] + c[4] > y * s).map((c) => c[5]);
+    assert.ok(over(m.x, m.y).includes('#ffb347'), 'the gutterlight is drawn');
+    assert.equal(over(m.x, m.y).at(-1), g.mdef(m).colour, over(m.x, m.y).join(' -> '));
+    assert.equal(over(p.x, p.y).at(-1), '#fff', over(p.x, p.y).join(' -> '));
   });
 });
 
