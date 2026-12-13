@@ -1115,6 +1115,18 @@ the same seeds with and without the behaviour and print one A/B line; adding a f
 your own system means a rule in `tools/sim.mjs` (see `Bot.useLandmarks`) and its name
 in `BEHAVIOUR_FLAGS`.
 
+**Offline, and your mod.** In the browser, a copy you run yourself has no service
+worker, so an edited mod shows on the next reload. A published copy (stamped by
+`tools/stamp-version.mjs`, see the README's Checks) keeps every file of the site
+for offline play, listed in its `precache.json`: everything but `tools/`, dot
+files, `*.md`, `package.json`, `version.json`, `sw.js` and `precache.json`. So a
+mod in `mods/`, and any file it imports or fetches from inside the site, is kept
+too, with nothing to register. A file kept that way is served from the cache
+until the next published version, so fetch a file that must always be fresh with
+`{ cache: 'no-store' }`, as `src/version.js` does for `version.json`; the service
+worker sends those to the network. It never touches `localStorage`. The bot
+ignores all of this (UI only).
+
 ## Filters and events
 
 An **event** tells your mod that something happened. A **filter** lets your mod

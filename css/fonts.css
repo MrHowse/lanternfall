@@ -1,0 +1,11 @@
+/* The three fonts, served from this site (roadmap group 12): unmodified TTFs in
+   fonts/, licensed under the SIL Open Font License 1.1 (fonts/OFL.txt). Linked
+   from index.html before style.css. font-display:swap shows text in a fallback
+   font at once; src/render.js redraws the map when the fonts finish loading. */
+@font-face{font-family:"Alegreya Sans";font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/AlegreyaSans-Regular.ttf) format("truetype")}
+@font-face{font-family:"Alegreya Sans";font-style:normal;font-weight:500;font-display:swap;src:url(../fonts/AlegreyaSans-Medium.ttf) format("truetype")}
+@font-face{font-family:"Alegreya Sans";font-style:normal;font-weight:700;font-display:swap;src:url(../fonts/AlegreyaSans-Bold.ttf) format("truetype")}
+@font-face{font-family:"Alegreya Sans";font-style:normal;font-weight:800;font-display:swap;src:url(../fonts/AlegreyaSans-ExtraBold.ttf) format("truetype")}
+@font-face{font-family:"IM Fell English SC";font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/IMFELLEnglishSC-Regular.ttf) format("truetype")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:500;font-display:swap;src:url(../fonts/JetBrainsMono-Medium.ttf) format("truetype")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:800;font-display:swap;src:url(../fonts/JetBrainsMono-ExtraBold.ttf) format("truetype")}

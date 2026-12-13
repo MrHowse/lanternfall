@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Lanternfall's icon: a lantern lit in the dark. The PNGs beside it are
+       rendered from this file by tools/render-icons.mjs. -->
+  <defs>
+    <radialGradient id="glow" cx="256" cy="300" r="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffb860" stop-opacity=".55"/>
+      <stop offset=".45" stop-color="#ff8a3a" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#0b0e10" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glass" cx="256" cy="320" r="95" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff2c8"/>
+      <stop offset=".35" stop-color="#ffcf7a"/>
+      <stop offset="1" stop-color="#c8661e"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="#0b0e10"/>
+  <circle cx="256" cy="300" r="230" fill="url(#glow)"/>
+  <!-- handle -->
+  <path d="M206 140 C206 78 306 78 306 140" fill="none" stroke="#3a3128" stroke-width="18" stroke-linecap="round"/>
+  <!-- cap -->
+  <path d="M176 196 L206 140 L306 140 L336 196 Z" fill="#2a2420" stroke="#6a5226" stroke-width="8" stroke-linejoin="round"/>
+  <rect x="236" y="120" width="40" height="22" rx="6" fill="#6a5226"/>
+  <!-- glass -->
+  <rect x="186" y="196" width="140" height="210" rx="22" fill="url(#glass)" stroke="#6a5226" stroke-width="10"/>
+  <!-- bars -->
+  <path d="M232 200 V402 M280 200 V402" stroke="#6a5226" stroke-width="7" opacity=".7"/>
+  <!-- flame -->
+  <path d="M256 250 C286 292 284 330 256 352 C228 330 226 292 256 250 Z" fill="#fff8e0"/>
+  <path d="M256 292 C268 310 268 328 256 340 C244 328 244 310 256 292 Z" fill="#ffb860"/>
+  <!-- base -->
+  <path d="M168 406 H344 L330 438 H182 Z" fill="#2a2420" stroke="#6a5226" stroke-width="8" stroke-linejoin="round"/>
+</svg>

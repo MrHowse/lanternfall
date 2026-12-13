@@ -60,6 +60,14 @@ The foot of the title screen says which version you are playing: on the site,
 newer version has been published since the page loaded, it says so, with a
 button to reload. A copy you run yourself says *Local copy*.
 
+**Offline, and as an app.** Once the site has loaded, it plays with no network:
+a service worker (`sw.js`) keeps every file the game needs, fonts included, in
+one cache per version. Your browser can also install it as an app (its manifest
+is `manifest.webmanifest`). When a newer version is published, the old one keeps
+running until you press the title screen's **Reload**, which swaps the whole
+cache at once, so a page never mixes files from two versions. Saves and the
+Chronicle live in the browser's storage, which the service worker never touches.
+
 To run it locally, open `index.html` through any static web server (ES modules
 don't load from `file://`). For example, from this folder:
 
@@ -68,6 +76,10 @@ python3 -m http.server 8000
 ```
 
 Then visit http://localhost:8000. Press `?` in the game for the controls.
+A copy you run yourself never registers the service worker, so an edited file
+shows on the next reload. (If a published, stamped copy was once served from the
+same address, its worker removes itself on the next visit; one more reload and
+you see your files.)
 
 ## Keys
 
@@ -309,6 +321,8 @@ in Node too (the tests and the bot use it there).
 | Path | What it is |
 |---|---|
 | `index.html`, `css/style.css` | The page and its styles. |
+| `css/fonts.css`, `fonts/` | The three fonts, served from this site: unmodified TTFs and their licence, `fonts/OFL.txt`. |
+| `manifest.webmanifest`, `icons/`, `sw.js`, `src/offline.js` | Installable and offline: the web manifest and its lantern icons (the PNGs are drawn from `icons/lantern.svg` by `tools/render-icons.mjs`), the service worker, and its registration (published copies only) and the Reload swap. |
 | `src/main.js` | Entry point: builds the registry (data, packs, mods) and starts the UI. |
 | `src/game.js` | The engine: turns, combat, items, vision, pathing, saving. No DOM. |
 | `src/rng.js`, `src/fov.js`, `src/tiles.js` | Seeded randomness; field of view; terrain types. |
@@ -373,7 +387,10 @@ GitHub Actions runs `node tools/test-all.mjs` on every push and pull request
 (`.github/workflows/test.yml`). Every push to `main` is also published to the site by
 `.github/workflows/pages.yml`: it copies the committed files, stamps
 `src/version.js` and `version.json` with the commit and its date
-(`tools/stamp-version.mjs`, only in the copy it publishes), and deploys that.
+(`tools/stamp-version.mjs`, only in the copy it publishes), stamps the service
+worker's version line in `sw.js` and writes `precache.json` (the files kept for
+offline play: everything but `tools/`, dot files, `*.md`, `package.json` and
+the files always fetched fresh), and deploys that.
 It needs the repository's Pages source set to *GitHub Actions* (Settings →
 Pages). The balance guard below is too slow for that:
 run it by hand before a merge.
@@ -533,3 +550,11 @@ Monsters, items, callings, rooms, shops, level generators, sounds and rules are
 all plain data or small functions, loaded through the same api the game's own
 packs use. [MODDING.md](MODDING.md) starts with a table of contents and a set of
 lessons in teaching order.
+
+## Credits
+
+The fonts are Alegreya Sans (The Alegreya Sans Project Authors), IM FELL English
+SC (Igino Marini) and JetBrains Mono (The JetBrains Mono Project Authors), each
+under the SIL Open Font License 1.1. They are served from this site as the
+unmodified files in `fonts/`; the notices and the licence are in
+[`fonts/OFL.txt`](fonts/OFL.txt).

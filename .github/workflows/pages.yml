@@ -5,6 +5,9 @@
 # The copy published is exactly the committed files (git archive), so nothing
 # that is not in the repository ends up on the site. The repository's own
 # src/version.js keeps saying 'local'; only the published copy is stamped.
+# The stamp also writes the service worker's version into sw.js and lists the
+# files it keeps for offline play in precache.json (roadmap group 12,
+# installable and offline), both in _site, so the upload below carries them.
 #
 # Needs, once: Settings → Pages → Build and deployment → Source: "GitHub Actions".
 # (Until then the site keeps publishing from the branch, unstamped, and the

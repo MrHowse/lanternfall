@@ -58,6 +58,21 @@ What changed, newest first, written for players. Each entry ends with a short
 - **Tidier code.** The tells pack no longer carries an `api.addLore` fallback
   that could never run: `buildRegistry` always provides it. *For modders:*
   nothing changes; `api.addLore` works in every pack and mod.
+- **The fonts come from this site.** Alegreya Sans, IM FELL English SC and
+  JetBrains Mono used to load from Google Fonts; the same files, unmodified, now
+  come with the game (about 1 MB, in `fonts/`, with their licence), so the page
+  asks no other site for anything and the map's glyphs look the same offline.
+  The bot ignores it (UI only). *For modders:* `css/fonts.css`; credits in the
+  README.
+- **Plays offline, and installs as an app.** Once the site has loaded, it plays
+  with no network, and your browser can install it (a lantern icon, its own
+  window). A new version waits until you press **Reload** on the title screen,
+  then swaps in all its files at once, so a page never mixes two versions. Saves
+  and the Chronicle are untouched. A copy you run yourself is unchanged: no
+  service worker, edits show on reload. The bot ignores it (UI only).
+  *For modders:* everything in `mods/` is kept for offline play with nothing to
+  register; fetch what must stay fresh with `cache: 'no-store'` (MODDING.md,
+  "Testing your mod").
 
 ## Long game II: knowledge you keep (December 2026)
 

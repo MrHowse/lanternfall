@@ -27,11 +27,12 @@ await test('a stamped version reads as its commit and date', () => {
   assert.equal(versionText({ id: 'c2f51c2', date: null }), 'Version c2f51c2');
 });
 
-await test('the stamp writes the commit and date into a copy of the site, and nothing else', async () => {
+await test('the stamp writes the commit and date into a copy of the site', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'lf-stamp-'));
   try {
     mkdirSync(join(dir, 'src'));
     copyFileSync(new URL('src/version.js', root), join(dir, 'src', 'version.js'));
+    copyFileSync(new URL('sw.js', root), join(dir, 'sw.js')); // the service worker's line too (tools/test-offline.mjs)
     const v = stamp(dir, 'C2F51C2D0123456789abcdef0123456789abcdef', '2026-12-12');
     assert.deepEqual(v, { id: 'c2f51c2', date: '2026-12-12' });
     assert.deepEqual(JSON.parse(readFileSync(join(dir, 'version.json'), 'utf8')), v);
