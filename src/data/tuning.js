@@ -49,6 +49,7 @@ import * as brews from './brews.js';
 import * as secrets from './secrets.js';
 import * as keeper from './keeper.js';
 import * as remnants from './remnants.js';
+import * as revisit from './revisit.js';
 import { WATER } from '../waterways.js';
 import { CELLARS } from '../gen/cellarways.js';
 import { BELLWATER } from '../gen/bellwater.js';
@@ -175,6 +176,11 @@ export const TUNING = {
   // src/data/keeper.js: the Keeper ending (group 9, item 5): scoreMult, a keeper
   // win's score as a multiple of an ordinary win's. The bot never takes it.
   KEEPER: keeper.KEEPER,
+  // src/data/revisit.js: going back up (the sweep): the restock of kept levels
+  // (every, base, perDepth, clear, far, goldMin, goldChance), the XP taper
+  // (expect, full, half, floor) and the hop between lit lamps (lineHop).
+  // Try: --tune REVISIT.half=0.4 (the sim's --grind bot shows what grinding gains)
+  REVISIT: revisit.REVISIT,
   // Single items: --tune item.<id>.<field>=value (e.g. item.ring_regen.regen=1.5,
   // item.s_thirst.freq=1), and freqKind.<kind>=x multiplies every <kind>'s freq.
 };

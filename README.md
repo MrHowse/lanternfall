@@ -216,7 +216,10 @@ nothing sees down its whole length, where lines of bellows vents
 glow, then blast flame on a beat you can read, and lamp kilns in the walls
 refill your lantern once each. Rootward is overgrown: root walls that burn,
 hanging roots you cannot see through, hollows the roots have sealed, and what
-you burn grows back while you are away. Every depth has stairs up as well as down, and levels stay as you left them.
+you burn grows back while you are away. Every depth has stairs up as well as down, and levels stay as you left them,
+but fill up again with sleeping newcomers while you are away, so a trip back up
+makes you stronger. Not for ever: things far beneath your level teach you less,
+and in the end nothing.
 
 **Monsters that read the light.** Moths circle your lantern instead of biting
 you. Shy things wait at the edge of your light until you dim it. Light-eaters go
@@ -276,7 +279,8 @@ street comes to look, so pick your moment: when the lamp catches, its first ligh
 makes everything standing in its ring reel and sears it, and things of the dark
 worst of all. Set your lantern down first and you kindle it by hand instead: one
 heat a turn, and no holding it back. Then it burns for good: a ring where no wanderer comes, a free ride home on the lamp line (and back
-down from any lamp post in Emberwell, for a fare), and a thinner Warden. Light
+down from any lamp post in Emberwell, for a fare), a hop to any other lit lamp
+for 5 gold a depth, and a thinner Warden. Light
 eight and it cannot drink its hall dark. And the Warden remembers the callings
 that beat it: the next delver meets something that has learnt.
 
@@ -514,6 +518,21 @@ runs over just those callings, as `--calling all` does over every one
 the seven callings from before the Wickwright, seed for seed); `--bot-lens <id>` makes
 every bot want that lens. Keep `--no-ink` within a point of the default: the Inkdark is meant
 to cost about what the slower wanderers give back.
+
+Going back up (the sweep): `--no-revisit` is the world as it was before kept
+levels restocked (at most 3 awake newcomers, no XP taper, no hops between lit
+lamps, no explore sweep), so `node tools/sim.mjs 1000 --calling all --no-revisit --jobs 4`
+measures all of it on the default bot, which keeps to its normal play and
+never rides the line. `--grind` is a second bot that goes back up on purpose:
+from depth 4, while it is below the level a delver usually has on the next
+depth, it climbs two depths (by a hop when it can), looks round each level on
+the way down and carries on. The headline bot keeps the 8-12% band; the grind
+bot is measured apart and may win up to about 5 points more (`--tune GRIND.<name>=value`
+and `--tune REVISIT.<name>=value` change it; `--tune REVISIT.half=1` switches
+the XP taper off). The report adds the median level on first reaching depths
+5, 9, 11, 13 and 15 (checked against `REVISIT.expect`) and a Revisits line.
+Measured over 1000 runs (roadmap group 15): 10.3% with revisits against 10.7%
+without, within chance; the grind bot 11.2%, +0.9 points on the same seeds.
 
 `--dawn` (group 7): the bot takes THE DAWN ROAD whenever it lifts the
 Dawnstone (the default bot takes END HERE) and climbs home: it walks to each

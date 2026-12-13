@@ -68,6 +68,7 @@ You can change the game in two ways:
 - [Hints](#hints)
 - [Writing a level generator](#writing-a-level-generator)
 - [City lamps and the lamp line](#city-lamps-and-the-lamp-line)
+- [Going back up: restocks, the XP taper and hops](#going-back-up-restocks-the-xp-taper-and-hops)
 - [The Warden remembers](#the-warden-remembers)
 - [Landmarks: draw a room in ASCII](#landmarks-draw-a-room-in-ascii)
 - [Surfaces: oil, fire and smoke](#surfaces-oil-fire-and-smoke)
@@ -1236,6 +1237,7 @@ next one, and so on, in the order they were registered (the game's own packs in
 | `stepCost` | `energy` (100 is one turn), `who, x, y` | the player steps onto a tile |
 | `interact` | `false`, `x, y` | `g` (or a click) on your own tile. Return `true` if you handled it. |
 | `lore` | the list of Lore of Ruin entries | the journal is read. `api.addLore(entry)` is the easy way in. |
+| `xpTaper` | `mult` (1 is full XP), `monster` | a kill's XP is worked out (and a tooltip asks). Return 1 to switch the taper off for that monster; see [Going back up](#going-back-up-restocks-the-xp-taper-and-hops). |
 | `bump` | `false`, `x, y` | you walk into a tile that is not a monster or a door, before the walk check. Return `true` if you handled it (a barrel shoved, a lever pulled); the turn is used. |
 
 New events (the older ones are in the Events table above):
@@ -1256,7 +1258,7 @@ New events (the older ones are in the Events table above):
 | `freeze` | `cells, turns` (a cold blow landed on water or canal tiles; the ice pack freezes them, see [Ice](#ice-frozen-water)) |
 | `lampLit` | `depth, lamp` (a city lamp caught; see City lamps) |
 | `firstLight` | `depth, lamp, monsters` (a city lamp's first light, just after `lampLit`; the monsters it caught, perhaps none) |
-| `lampLine` | `depth` (you rode the lamp line; 0 is home) |
+| `lampLine` | `depth` (you rode the lamp line; 0 is home; from one lit lamp to another, the depth you hop to) |
 
 A `walkable` filter runs for every tile of every path search, so give it a
 `tiles` list of the tile ids it cares about (`fn.tiles = [api.T.CANAL]`). While
@@ -3422,6 +3424,63 @@ register line under the legend; the Night card tells of a lamp relit for the
 first time (several on one night fold into one line, `foldLampLines`) and of the
 night all thirteen have burned; and when a lamp catches, the log says whether the
 register knew it (from `game.s.chron`, the register as the night began).
+
+## Going back up: restocks, the XP taper and hops
+
+Levels you leave are kept (`keepLevel`, src/town.js) and **fill up again while
+you are away**, so climbing back up is a way to grow stronger before going
+deeper. Three pieces, all in `src/revisit.js` with their numbers in `REVISIT`
+(`src/data/revisit.js`, on `--tune` as `REVISIT.<name>`):
+
+- **The restock.** Arriving on a kept level from depth 1 to 14, `moveIn(away)`
+  calls `game.restock(away)`: one newcomer for every `every` (150) turns you were
+  away, at most `base + floor(perDepth × depth)` (4 + depth/2) a visit, and never
+  more than the level held when you first left it plus that cap. Newcomers come
+  from the level's own band, weighted as `populate` weights it
+  (`game.pickMonster(depth, no)`: freq × the theme's bias × the district's
+  ecology), never a unique, a mimic, the boss, townsfolk or a Remnant, and never
+  out of depth. Each is asleep with its own `sleep` chance (0.6 if it has none),
+  at least `far` (10) tiles from you and from a lit lamp, and `clear` (4) from
+  either stairs and from special rooms. A restock of `goldMin` (3) or more
+  leaves an ordinary gold pile half the time (`goldChance`). Four or more
+  (`fillLine`) and the arrival line says *The level has filled up again while
+  you were away*. It pushes a `{ t: 'restock', n }` fx.
+- **The XP taper.** A kill's XP is `game.killXp(monster)`: its `xp`, times your
+  Wits, times `game.xpTaper(monster)`. The taper compares your level with
+  `REVISIT.expect[depth]` (the level a delver usually has on first reaching that
+  depth; a monster from deeper than the depth counts at its own band): full XP up
+  to `full` (1) level over, then `half` (0.5) for each level past that, down to
+  `floor` (0). Uniques, the Warden and the Dawn Road are never tapered. A
+  tapered kill pushes `{ t: 'xpTaper', x, y, mult, lost }`, says a dim line once
+  a visit, and the monster's tooltip says *little to learn* or *nothing to
+  learn* before you fight. Mods have the last word through the `'xpTaper'`
+  filter, `(game, mult, monster) => mult`; a mod that counts kills for a reward
+  can ask `game.xpTaper(m) === 1` to count only kills worth their full XP.
+- **Hops along the line.** At a lit lamp's post the choice lists, after home,
+  every other lit lamp down to your deepest (`game.hopDepths()`, read from
+  `lineDepths()`): *Up to …* or *Down to …*, `lineHop` (5)
+  gold a depth between them, paid when the line goes. It is the same 3-turn hold
+  as the ride home (`s.lampRide.to` names the lamp), refused while anything hunts
+  you and on the Dawn Road, and you step out beside the other lamp, inside its
+  ring. It emits `lampLine` with that depth.
+- **Explore** on a level that restocked this visit walks to the room centres
+  you have not been near (`s.sweep`, or `sweepCells` floor cells where there are
+  no rooms) before it says *Explored*.
+
+`game.noRevisit = true` plays as before: at most 3 awake newcomers, one for
+every 220 turns away (`REVISIT_OLD`), no taper, no hops and no sweep. The sim's
+`--no-revisit` sets it, so `node tools/sim.mjs 1000 --calling all --no-revisit`
+is the A/B of the whole thing on the default bot, which never rides the line.
+`--grind` is a second bot that climbs back on purpose (tools/sim.mjs, `GRIND`,
+tunable as `--tune GRIND.<name>=value`): it measures what patience is worth,
+and the taper is there to keep that in bounds (`--grind --tune REVISIT.half=1`
+shows it without; at 1000 runs the bot's own trip rules limited it more than
+the taper did, roadmap group 15). Every `--json` run record carries `arrive` (your level on
+first reaching each depth, to check `REVISIT.expect` against) and `revisit`
+(newcomers met, XP the taper kept back, hops, and the grind bot's trips).
+
+Run state, all optional (no `SAVE_VERSION` step): `s.sweep { depth, pts }`,
+`s.taperSaid`, `s.lampRide.to`.
 
 ## The Warden remembers
 

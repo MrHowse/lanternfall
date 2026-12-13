@@ -131,6 +131,13 @@ export const HINTS = [
     text: 'Hit something hard while it winds up and it staggers: the blow is lost, and so is its next turn.' },
   { id: 'hunted', when: (g, e) => tick(e) && below(g) && seesMon(g, (m) => m.hunting),
     text: 'A red ! means it has seen you. A yellow ? means it heard something and has come to look.' },
+  // The sweep, batch "Revisit" (src/revisit.js): a kept level filled up again,
+  // and the first kill the XP taper cut. Here, after the urgent ones, because
+  // their moment passes with the action (a tick hint would otherwise win it).
+  { id: 'restock', when: (g, e) => e?.t === 'restock' && e.n >= 3,
+    text: 'This level filled up again while you were away. Climbing back up is a way to grow stronger before going deeper; a lit lamp can carry you between depths.', key: '<' },
+  { id: 'xp-taper', when: (g, e) => e?.t === 'xpTaper',
+    text: 'Little to learn from that one. Things far beneath your level give less experience, down to none. Deeper foes teach you more.', key: '>' },
 
   // ---- the lantern ----
   // Only when it is quiet: a monster put to sleep by a status effect can still be

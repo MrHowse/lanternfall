@@ -303,7 +303,7 @@ test('the teaching: a hint below the town once ready, the Codex\'s foot, What\'s
   assert.equal(wonHow({ dawnWins: 1, keeperWins: 2 }), ' (<b>1</b> at dawn, <b>2</b> kept)');
   assert.equal(wonHow({ keeperWins: 1 }), ' (<b>1</b> kept)');
   // What's new and Help.
-  assert.match(WHATS_NEW_ID, /^(knowledge|access)-\d+$/);
+  assert.match(WHATS_NEW_ID, /^(knowledge|access|sweep)-\d+$/);
   assert.match(WHATS_NEW.find((b) => b.id === 'dawn').text, /set it back/);
   const between = HELP_TABS.find((t) => t.id === 'between');
   const words = tabText(between, {});

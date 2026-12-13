@@ -12,6 +12,7 @@ import { PERKS } from '../src/data/perks.js';
 import { KITS } from '../src/data/kits.js';
 import mods from '../mods/index.js';
 import { SLOT_KINDS } from '../src/data/lenses.js';
+import { restockCap } from '../src/revisit.js';
 
 const base = { monsters: MONSTERS, items: ITEMS, perks: PERKS, kits: KITS };
 const reg = buildRegistry(base, mods);
@@ -1623,20 +1624,30 @@ test('stairs: < and > keep levels as you left them; arrival positions', () => {
   }
 });
 
-test('kept levels: a few wanderers move in while you are away', () => {
+test('kept levels: wanderers move in while you are away (the sweep: up to 4 + depth/2, src/revisit.js)', () => {
   let more = 0;
   for (let s = 0; s < 10; s++) {
     const g = dive(new Game(reg).newRun(`movein-${s}`));
-    const n = g.s.monsters.length;
+    const n = g.s.monsters.length, cap = restockCap(g.s.depth);
     g.ascend();
     for (let i = 0; i < 1500; i++) g.wait();
     g.descend();
     const added = g.s.monsters.length - n;
-    assert.ok(added >= 0 && added <= 3, `${added} moved in`);
+    assert.ok(added >= 0 && added <= cap, `${added} moved in (at most ${cap})`);
     more += added;
     checkInvariants(g);
   }
   assert.ok(more >= 10, 'long absences bring new monsters');
+  // Under noRevisit (the sim's --no-revisit), the old rule: at most 3.
+  for (let s = 0; s < 4; s++) {
+    const g = dive(new Game(reg).newRun(`movein-${s}`));
+    g.noRevisit = true;
+    const n = g.s.monsters.length;
+    g.ascend();
+    for (let i = 0; i < 1500; i++) g.wait();
+    g.descend();
+    assert.ok(g.s.monsters.length - n <= 3);
+  }
 });
 
 test('shops: buying and selling move gold and items; no gold, no sale', () => {

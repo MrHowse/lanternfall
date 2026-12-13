@@ -532,7 +532,7 @@ export function installGuideUi(UI) {
     const set = (sel, text) => tipOn(vit.querySelector(sel), text);
     set('.bar.hp', `Health ${Math.max(0, p.hp)} of ${p.maxHp}. Grit gives ${signed(A.hp)}, and each level adds more. You heal slowly as you go, faster resting (r) with nothing near. Potions of healing are quicker.`);
     const need = xpNeed(p.level);
-    set('.bar.xp', `Experience ${p.xp} of ${need}: ${Math.max(0, need - p.xp)} more for level ${p.level + 1}, and a perk. Kills give it${A.xp !== 1 ? `; your Wits ${A.xp > 1 ? 'add' : 'take'} ${Math.abs(pct(A.xp - 1))}%` : ''}.`);
+    set('.bar.xp', `Experience ${p.xp} of ${need}: ${Math.max(0, need - p.xp)} more for level ${p.level + 1}, and a perk. Kills give it; things far beneath your level give less${A.xp !== 1 ? `; your Wits ${A.xp > 1 ? 'add' : 'take'} ${Math.abs(pct(A.xp - 1))}%` : ''}.`);
     const nums = vit.querySelectorAll('.nums > div');
     const [lo, hi] = diceRange(st.dice);
     const tips = [

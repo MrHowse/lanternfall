@@ -3,6 +3,28 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Back up the stairs, and on your phone (December 2026)
+
+- **Going back up makes you stronger.** Levels you leave now fill up again while
+  you are away: one newcomer for every 150 turns or so, up to 4 plus half the
+  depth a visit, from that level's own kinds, asleep as a new level's are, well
+  away from you, the stairs and a lit lamp, and now and then with a pile of
+  gold. Explore looks in the rooms of a level that filled up before it says
+  *Explored*. Things far beneath your level teach you less: full experience up
+  to a level past what a delver usually has at that depth, then half for every
+  level more, down to nothing (uniques, the Warden and the Dawn Road are never
+  cut). Tooltips say *little to learn* or *nothing to learn* before you fight.
+  And a lit lamp's post now carries you to any other lit lamp, up or down the
+  line, for 5 gold a depth: the same three-turn hold as the free ride home, and
+  you step out inside the other lamp's ring (a choice with more than four
+  options now shows them as short rows, so a long line fits a phone). Two new
+  hints and a line in Help teach it. The default bot keeps its normal play and
+  never rides the line; a second bot, `--grind`, goes back up on purpose and is
+  measured apart. *For modders:* the `REVISIT` table (`src/data/revisit.js`, on
+  `--tune`), the `'xpTaper'` filter, `game.xpTaper(m)`, `game.pickMonster(depth,
+  no)`, and the sim's `--grind` and `--no-revisit` (MODDING.md, "Going back
+  up").
+
 ## Sound, sight and controls (December 2026)
 
 - **A key for Sound and motion.** `M` (shift and m) opens the Sound and motion

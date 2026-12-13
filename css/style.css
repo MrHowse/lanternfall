@@ -116,6 +116,11 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .perk b{font:400 22px "IM Fell English SC",serif;color:var(--amber)}
 .perk span{color:#cfc8ba;font-size:15px}
 .perk kbd{align-self:flex-start}
+/* A choice with many options (the lamp line's hops, src/revisit.js): one short row each, so they fit a phone. */
+.perks.list{grid-template-columns:minmax(0,1fr);gap:6px}
+.perks.list .perk{min-height:0;padding:8px 12px;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;row-gap:2px;align-items:baseline}
+.perks.list .perk b{font-size:18px;line-height:1.15}
+.perks.list .perk span{grid-column:2;font-size:14px}
 /* The Dawnstone's endings (group 7): the stone's own gold */
 .stone-title{color:#fff1a8}
 .stone-glyph{color:#fff1a8;text-shadow:0 0 12px rgba(255,241,168,.7)}

@@ -1212,7 +1212,7 @@ export class UI {
       <p>${esc(c.text || '')}</p>
       ${c.note ? `<p class="c-amber">${esc(c.note)}</p>` : ''}
       ${stone ? '<p class="stone-note">Time stands still until you choose. Whatever you pick, lifting the stone has already won the night.</p>' : ''}
-      <div class="perks${stone ? ' stone' : ''}">${c.options.map((o, i) => `<button class="perk" data-i="${i}"><kbd>${i + 1}</kbd><b>${esc(o.name)}</b><span>${esc(o.desc)}</span></button>`).join('')}</div>
+      <div class="perks${stone ? ' stone' : ''}${c.options.length > 4 ? ' list' : ''}">${c.options.map((o, i) => `<button class="perk" data-i="${i}"><kbd>${i + 1}</kbd><b>${esc(o.name)}</b><span>${esc(o.desc)}</span></button>`).join('')}</div>
       <div class="btns"><button class="btn" id="c-leave"><kbd>Esc</kbd> ${leaveLabel}</button></div>`,
     (e) => {
       if (e.key === 'Escape') { e.preventDefault(); leave(); return; }

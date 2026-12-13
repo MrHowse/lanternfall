@@ -519,9 +519,9 @@ Order and size: M-L in all.
 
 ---
 
-## 14. Phone and touch (on hold)
+## 14. Phone and touch
 
-**Why together:** one gesture model and one layout pass. On hold since 2026-12-08: you chose game features over touch controls for now (from the project notes). Custom HUD tooltips moved to group 11.
+**Why together:** one gesture model and one layout pass. On hold from 2026-12-08 (you chose game features over touch controls then, from the project notes); off hold since 2026-12-13, when you asked for the iPhone. It is built on the sweep branch (section 15). Custom HUD tooltips moved to group 11.
 
 Order and size: L in all.
 
@@ -530,6 +530,21 @@ Order and size: L in all.
 - [ ] **Pinch to zoom.** *Size S. Source: `css/style.css:23`, `src/ui.js:151,227-228`.*
 - [ ] **On-screen move pad, with wait and run.** *Size M. Source: `src/ui.js:189-195,371`, `index.html:30-42`.*
 - [ ] **Phone layout pass.** Pin an HP and oil strip over the map; let the action bar scroll. *Size M. Source: `css/style.css:198-212`. (unverified: not tested on a device)*
+
+---
+
+## 15. Revisits and the sweep
+
+**Why together:** you asked for "iPhone and a general balancing and playability sweep", and to be able to revisit levels to build up strength for later levels. Your decisions: *Restock, XP tapers* (kept levels refill while you are away, kills far beneath your level teach less, the lamp line is the natural way back up) and *Band for normal play* (the headline bot keeps its normal play and stays in 8-12%; a second bot that grinds is measured apart and may win up to about 5 points more). Built in five batches on one branch: Revisit, Phone layout, Phone controls, Playability, Balance. The phone batches tick group 14.
+
+- [x] **Restock kept levels.** *Built (batch Revisit): `moveIn` (src/town.js) calls `game.restock(away)` (src/revisit.js): one newcomer every `REVISIT.every` (150) turns away, at most 4 + depth/2 a visit and the level's first count plus that, from the level's own band weighted as `populate` weights it (`game.pickMonster`, factored out of `populate`), never unique, mimic, boss, townsfolk or Remnant, never out of depth; asleep by each kind's own chance; 10 tiles from you and from a lit lamp, 4 from either stairs and special rooms; a gold pile half the time for 3 or more; "The level has filled up again while you were away." for 4 or more. Depth 0 and 15, the Dawn Road and `game.noRevisit` keep the old rule (3, every 220, awake). No SAVE_VERSION step.*
+- [x] **XP taper.** *Built: `game.killXp(m)` = xp × Wits × `game.xpTaper(m)`; full up to one level over `REVISIT.expect[depth]` (the census median arrival level; a deeper monster counts at its own band), then half a level, down to 0; never uniques, the Warden or the Dawn Road; an `'xpTaper'` filter for mods. Group 10's kill-counting deeds and mastery can count only `game.xpTaper(m) === 1` kills.*
+- [x] **Ride the line between lit lamps.** *Built: a lit lamp's post lists every other lit lamp after home, "Up to …" / "Down to …", 5 gold a depth (`REVISIT.lineHop`), paid when the line goes; the same 3-turn hold, refused with a hunter and on the Dawn Road; you land beside the other lamp, in its ring. Wrappers in src/revisit.js read `lineDepths()`, so group 10's vigil stops would show by themselves. `s.lampRide.to` is optional run state (an old save rides home).*
+- [x] **Explore finds the newcomers.** *Built: on a level that restocked this visit, explore walks to the room centres (8 spread floor cells on levels without rooms) you have not been within 4 of before it says "Explored" (`s.sweep`).*
+- [x] **Teaching.** *Built: the lamps line of What's new ('sweep-1'), hints `restock` (3 or more newcomers, key <) and `xp-taper` (first tapered kill, key >), Help Basics (278 words), the XP bar's tooltip, the "little to learn" / "nothing to learn" tooltip trait, a dim log line on the first tapered kill of a visit, the arrival line.*
+- [x] **`--grind` and `--no-revisit`.** *Built: both are A/B flags (BEHAVIOUR_FLAGS). `--no-revisit` is the world as before. `--grind` (Bot.grindStart, grindStep; `GRIND` knobs on `--tune GRIND.x=v`) climbs two depths from the stairs down at depth 4-14 while below `expect[d+1] + 1`, once a depth, at most 8 trips, healthy and oiled; up by a hop when a lit lamp is there, else the stairs; looks round each level on the way down (400 turns at most); stops on its target level, low oil, low health or wanting home. The default bot is unchanged and never rides the line: its "bot ignores it".* Every `--json` record now carries `arrive` (level on first reaching each depth) and `revisit` notes.
+- [x] **Tests and docs.** *Built: tools/test-revisit.mjs (17 tests), two every-step save/load cases in tools/test-smoke.mjs (`restock`, `hop`), README, MODDING ("Going back up"), CHANGELOG.*
+- [x] **Measure revisits.** *Measured (2026-12-13, 1000 runs unless said):* `node tools/sim.mjs 1000 --calling all --no-revisit --jobs 2 --json`: revisits on 10.3% (103/1000, 95% 8.6-12.3%), `--no-revisit` 10.7% (107/1000); change -0.4 points, 44 seeds won only without and 40 only with (sign test p=0.74), within chance; 0 stuck, 0 errors on both; median level on first reaching depth 9/13/15 is 6/10/11 on both; median turns 7589 against 7414 (+2.4%); newcomers met 14.5 a run against 6.7; the taper kept back 58 XP a run. `node tools/sim.mjs 1000 --calling all --grind --no-ab --jobs 2 --json`, paired with the "on" half above (same seeds): grind 11.2% (112/1000), +0.9 points, 66 seeds won only by the default bot and 75 only by grind (p=0.50), 95% interval -1.4 to +3.2 points; 2.57 trips a run (median 3), 1610 turns, 39 kills and 117 XP on them, 0.79 hops, 5 deaths on a trip, 0 stuck; mean level on reaching 13/15 is 10.03/11.61 against 9.57/11.22 (median at 15 is 12 against 11). That is just under the plan's +1 floor and within chance, and neither adjusting rule fires (they are for over +5 and for 0 or less), so every `REVISIT` value is as designed. Cross-check, `node tools/sim.mjs 400 --calling all --grind --no-ab --tune REVISIT.half=1 --jobs 2 --json`: 12.3% (49/400), +0.7 points against the default bot on the same 400 seeds and +2.7 against the tapered grind on them (p=0.15), not the +5 to +7 the plan guessed. A harder grinder (`--tune GRIND.ahead=3 --tune GRIND.turns=800`, 400 runs) made only 2.71 trips and 114 XP a run, 11.8% (47/400), +0.2 against the default bot on the same seeds. So the bot's trip rules (once a depth, oil, health and potions) limit what it gains, not the taper: grind gains about half a level by depth 13-15 and, by these numbers, at most a few points. Bench `node tools/bench.mjs`: 0.98/0.81/0.78 ms a turn at depths 3/8/13.*
 
 ---
 

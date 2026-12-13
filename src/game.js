@@ -44,6 +44,7 @@ import { AFFIXES, CURSE_TEXT } from './data/affixes.js';
 import { curseMethods } from './curses.js';
 import { staffMethods } from './staves.js';
 import { armsMethods } from './arms.js';
+import { REVISIT, REVISIT_TEXT } from './data/revisit.js';
 const FIRE_SURF = SURFACES.fire.code, SMOKE_SURF = SURFACES.smoke.code; // lv.surf codes (src/surfaces.js)
 
 export const MAX_DEPTH = 15;
@@ -436,7 +437,7 @@ export class Game {
     } else if (kept) {
       const here = this.depthName(depth, true);
       this.msg(arrive === 'up' ? `You climb back up to ${here}.` : arrive === 'fell' ? `You crash down into ${here}.` : arrive === 'recall' ? `The scroll sets you down in ${here}.` : `You return to ${here}.`, 'story');
-      if (movedIn) this.msg('Something new has moved in while you were away.', 'warn');
+      if (movedIn) this.msg(movedIn >= REVISIT.fillLine && !this.noRevisit ? REVISIT_TEXT.filled : REVISIT_TEXT.movedIn, 'warn'); // src/revisit.js
     } else {
       const here = this.depthName(depth, true), lore = this.districtLoreMsg(depth);
       if (depth === MAX_DEPTH) this.msg('A vast hall. Something enormous waits in the light ahead.', 'story');
@@ -468,15 +469,22 @@ export class Game {
     try { return fn(); } finally { this.rng = run; this.genGear = gear; }
   }
 
+  // A monster for band `dep` on this level: freq x the theme's bias x the
+  // district's ecology, never a unique. `no(d)` rules out more (the restock,
+  // src/revisit.js, leaves out mimics and the boss). Draws on this.rng.
+  pickMonster(dep, no = null) {
+    const lv = this.level, theme = (lv?.theme && this.reg.theme[lv.theme]) || {};
+    const bias = theme.monsters || {}, eco = this.districtFor(this.s.depth)?.ecology || {};
+    const spawnable = this.reg.monsters.filter((d) => d.freq > 0 && !d.unique && !(no && no(d)));
+    return this.rng.weighted(spawnable, (d) => (dep >= d.depth[0] && dep <= d.depth[1] ? d.freq * (bias[d.id] ?? 1) * (eco[d.id] ?? 1) : 0));
+  }
+
   populate() {
     const lv = this.level, depth = this.s.depth, rng = this.rng;
     const fromStart = distanceMap(lv, lv.start.x, lv.start.y);
     const farOk = (x, y) => fromStart[idx(lv, x, y)] >= 8 && !this.monsterAt(x, y);
-    const spawnable = this.reg.monsters.filter((d) => d.freq > 0 && !d.unique);
     const theme = (lv.theme && this.reg.theme[lv.theme]) || {};
-    const bias = theme.monsters || {};
-    const eco = this.districtFor(depth)?.ecology || {};
-    const pickMonster = (dep) => rng.weighted(spawnable, (d) => (dep >= d.depth[0] && dep <= d.depth[1] ? d.freq * (bias[d.id] ?? 1) * (eco[d.id] ?? 1) : 0));
+    const pickMonster = (dep) => this.pickMonster(dep);
 
     if (lv.boss) this.spawn('warden', lv.boss.x, lv.boss.y, { asleep: false });
     const count = lv.boss ? 8 + rng.int(0, 2) : 6 + depth + rng.int(0, 3) + (theme.extraMonsters || 0);
@@ -1131,7 +1139,7 @@ export class Game {
     }
     if (byPlayer) {
       this.s.stats.kills[a.type] = (this.s.stats.kills[a.type] || 0) + 1;
-      this.gainXp(Math.round(d.xp * attrEffects(this.player.attr).xp));
+      this.gainXp(this.killXp(a, d)); // the taper (src/revisit.js): less from things far beneath you
       if (this.player.bonus.onKill) this.heal(this.player, this.player.bonus.onKill);
       this.gearHook('onKill', a);
     }
@@ -2439,3 +2447,7 @@ Object.assign(Game.prototype, dawnRoadMethods); installDawnRoad(Game.prototype);
 // After the Dawn Road, so its summary() wraps last.
 import { keeperMethods, installKeeper } from './keeper.js';
 Object.assign(Game.prototype, keeperMethods); installKeeper(Game.prototype);
+
+// The sweep, batch "Revisit": kept levels refill, the XP taper, the line between lit lamps (wraps last).
+import { revisitMethods, installRevisit } from './revisit.js';
+Object.assign(Game.prototype, revisitMethods); installRevisit(Game.prototype);
