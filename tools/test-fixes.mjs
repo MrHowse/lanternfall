@@ -27,8 +27,13 @@ import { installWaterglassUi } from '../src/ui-waterglass.js';
 import { bindKey } from '../src/keys.js';
 import { Renderer, LOOK } from '../src/render.js';
 import { districtLook } from '../src/districts.js';
-import { installChronicleRender } from '../src/ui-chronicle.js';
+import { installChronicleRender, installChronicleUi } from '../src/ui-chronicle.js';
 import { installCodexRender } from '../src/ui-codex.js';
+import { HELP_TABS } from '../src/ui-help.js';
+import { HINTS } from '../src/data/hints.js';
+import { WORKS, WORKS_WORDS } from '../src/data/works.js';
+import { TILE } from '../src/tiles.js';
+import { STAGGER_FRAC } from '../src/data/tells.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -1427,6 +1432,140 @@ test('render-6: a step or a zoom drops the hover outline, even when the tooltip 
     ui.refreshHover();
     assert.equal(shown, 1); assert.ok(ui.r.hover);
   });
+});
+
+// ---------- data and endings batch ----------
+
+// The worn fields that stats() and the arms engine sum over everything worn.
+const WORN_SUMMED = ['light', 'burn', 'chill', 'dazzle', 'oilDrink', 'thorns', 'ambush', 'fireTurns', 'dawnBane', 'resist', 'flashScorch',
+  'ac', 'dodge', 'stealth', 'dmgBonus', 'accMod', 'regen', 'oilSave', 'oilHeal', 'notice', 'crit', 'deflect',
+  'flashOil', 'flashCooldown', 'flashRadius', 'flashDaze', 'lanceRange', 'lanceTurns', 'lanceOil', 'lanceMark'];
+
+test('data-1/data-2: a holy relic carries no worn field, so a cold one gives nothing', () => {
+  const holy = reg.items.filter((d) => d.holy);
+  assert.ok(holy.length >= 3);
+  for (const d of holy) for (const k of WORN_SUMMED) assert.ok(!(k in d), `${d.id} carries the worn field ${k}`);
+  // The Rosary cold (0 devotion): no blow sets a foe alight.
+  const g = arena('fix-rosary', 'wanderer', 0), p = g.player;
+  const r = g.makeItem('r_rosary'); p.inv.push(r); g.toggleEquip(r.id);
+  assert.equal(g.holyHeld('r_rosary'), null);
+  assert.equal(g.wornSum('burn'), 0);
+  const m = put(g, 'ogre', p.x + 1, p.y); m.hp = m.maxHp = 99999;
+  let lit = 0;
+  for (let k = 0; k < 60; k++) { quiet(() => g.armsStrike(m)); if (m.status.burning) lit++; delete m.status.burning; }
+  assert.equal(lit, 0, 'no fire on hit');
+  // Warm, it still lightens the burn.
+  p.devotion = 10;
+  assert.equal(g.rosaryBurn(10), 8);
+  // The Finger cold: the lantern's reach is what it was.
+  const f = arena('fix-finger', 'wanderer', 0), q = f.player;
+  const light0 = f.stats().light;
+  const fi = f.makeItem('r_finger'); q.inv.push(fi); f.toggleEquip(fi.id);
+  assert.equal(f.holyHeld('r_finger'), null);
+  assert.equal(f.stats().light, light0);
+  // Warm, its bite still lands: 3 light on a thing of the dark.
+  q.devotion = 6;
+  assert.equal(f.stats().light, light0);
+  const shade = put(f, 'shade', q.x + 1, q.y); shade.hp = shade.maxHp = 200;
+  quiet(() => f.fingerHit(q, shade, 1));
+  assert.equal(shade.hp, 197);
+});
+
+test('data-3: the Alchemist perk adds its 30% to an Alchemist\'s own', () => {
+  const perk = reg.perks.find((k) => k.id === 'alch');
+  for (const [calling, before] of [['wanderer', 0], ['alchemist', 0.3]]) {
+    const g = quiet(() => new Game(reg).newRun('fix-alch', calling)), p = g.player;
+    assert.equal(p.bonus.potion || 0, before, calling);
+    quiet(() => perk.apply(p, g));
+    assert.equal(Math.round((p.bonus.potion || 0) * 10) / 10, before + 0.3, calling);
+    p.maxHp = 100; p.hp = 1;
+    quiet(() => reg.item.p_heal.use(g));
+    assert.equal(p.hp, 1 + Math.ceil(100 * 0.6 * (1.3 + before)), calling);
+  }
+});
+
+test('data-4: the Combat help gives the stagger share as the game reads it', () => {
+  const html = HELP_TABS.find((t) => t.id === 'fighting').html({});
+  assert.ok(html.includes(`${Math.round(STAGGER_FRAC * 100)}% of its health`), 'the stagger share');
+  assert.ok(!/a fifth/.test(html));
+});
+
+test('data-5: a kiln is said to give its oil, not to fill the lantern', () => {
+  const hint = HINTS.find((h) => h.id === 'kiln').text;
+  const city = HELP_TABS.find((t) => t.id === 'city').html({});
+  for (const [where, text] of [['hint', hint], ['log', WORKS_WORDS.kiln], ['help', city], ['tile', TILE[T.KILN].desc]]) {
+    assert.ok(!/fills? (it|your lantern)|refill/i.test(text), `${where}: ${text}`);
+  }
+  for (const text of [hint, city, TILE[T.KILN].desc]) assert.ok(text.includes(`${WORKS.kilnOil} oil`), text);
+});
+
+// The stone lifted on depth 3, its choice open.
+function liftedStone(seed, r = reg) {
+  const g = quiet(() => new Game(r).newRun(seed));
+  quiet(() => { for (let k = 1; k <= 3; k++) g.enterLevel(k, { arrive: 'down' }); });
+  g.s.monsters = [];
+  const p = g.player;
+  g.s.items.push(g.makeItem('dawnstone', { x: p.x, y: p.y }));
+  quiet(() => g.autoPickup());
+  assert.equal(g.s.pendingChoice?.kind, 'dawnstone');
+  return g;
+}
+const pickEnding = (g, id) => quiet(() => g.choose(g.s.pendingChoice.options.findIndex((o) => o.id === id)));
+
+test('endings-1: a fall on the road home and the title\'s past descents name the cause in words', () => {
+  for (const [kind, words] of [['cold', 'the cold'], ['spores', 'spores'], ['lightning', 'lightning']]) {
+    const g = liftedStone('fix-fell-' + kind), p = g.player;
+    pickEnding(g, 'road');
+    p.hp = 1;
+    quiet(() => g.damage(p, 50, kind, null));
+    assert.equal(g.s.ending, 'road'); assert.equal(g.s.dawn.fell.by, kind);
+    let html = '';
+    withPage(() => {
+      const ui = bareUi(g);
+      ui.openModal = (h) => { html = h; }; ui.flameLine = () => '';
+      ui.showGameOver();
+    });
+    assert.ok(html.includes(`fell on the road home in`) && html.includes(` to ${words}, after`), html.slice(0, 400));
+    assert.ok(!html.includes(` to a ${kind}`));
+  }
+  // The title's table reads deathBy the same way as the Wall of Names.
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes("r.deathBy ? ' to ' + esc(causeName(r.deathBy))"), 'Past descents: causeName');
+});
+
+test('endings-2: a mod ending that sets the road to true, or throws, never breaks the run', () => {
+  const linger = { name: 'fix-linger', setup(api) {
+    api.addEnding({ id: 'linger', name: 'Linger', desc: 'Keep going.', take(g) { g.s.dawn.road = true; g.advance(); } });
+    api.addEnding({ id: 'broken', name: 'Broken', desc: 'Throws.', take() { throw new Error('a mod bug'); } });
+  } };
+  const r = quiet(() => buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, [...mods, linger]));
+  const g = liftedStone('fix-linger', r), p = g.player;
+  pickEnding(g, 'linger');
+  assert.equal(g.s.over, false);
+  assert.equal(typeof g.s.dawn.road, 'object');
+  assert.equal(g.s.dawn.road.top, 3);
+  assert.ok(g.onDawnRoad());
+  const up = g.level.start; p.x = up.x; p.y = up.y;
+  quiet(() => g.ascend());
+  assert.equal(g.s.depth, 2);
+  assert.equal(g.s.dawn.road.depths, 1);
+  // A take that throws: the stone is not left lifted with no way to win.
+  const b = liftedStone('fix-broken', r);
+  pickEnding(b, 'broken');
+  assert.equal(b.s.over, true); assert.equal(b.s.won, true); assert.equal(b.s.ending, 'end');
+});
+
+test('endings-3: after Today\'s descent the Line does not blame the daily for an empty memory list', () => {
+  class Fake { constructor(c, game) { this.chron = c; this.reg = reg; this.game = game; this.meta = {}; } chronicle() { return this.chron; } }
+  installChronicleUi(Fake);
+  const g = quiet(() => new Game(reg).newRun('daily-2026-12-13', 'wanderer', { daily: true }));
+  g.s.daily = true;
+  const daily = /Today’s descent is the same for everyone/;
+  assert.match(new Fake(emptyChronicle(), g).lineHtml(), daily, 'during the daily');
+  g.s.over = true; g.s.won = true;
+  const html = new Fake(emptyChronicle(), g).lineHtml();
+  assert.ok(!daily.test(html), 'a finished daily');
+  assert.match(html, /Nothing yet/);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

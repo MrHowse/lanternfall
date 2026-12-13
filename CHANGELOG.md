@@ -187,6 +187,37 @@ What changed, newest first, written for players. Each entry ends with a short
   default (or dropped from a list); the sim now names the known ids and exits.
 - **`bench.mjs --json 500` plays 500 turns.** A turn count after a flag that
   takes no value was ignored; bench now reads it as the other tools do.
+- **A cold Rosary sets nothing alight, and a cold Finger lights nothing.** The
+  Lamplighters' Rosary kept its oil saving in a field the arms engine reads as
+  a weapon's fire, so wearing it set about four blows in five alight, cold or
+  warm. The Finger of the Tallow Saint kept its bite in the field your lantern's
+  reach is summed from, so it gave +3 light radius, cold or warm. Each now gives
+  only what its description says, and only while warm. *For modders:* the
+  fields are `oilMult` (the Rosary) and `biteLight` (the Finger); a holy
+  relic's own numbers must not use a worn field's name.
+- **The Alchemist perk helps an Alchemist.** The perk set your potion bonus to
+  30% instead of adding 30%, so the Alchemist calling, which starts with 30%,
+  gained nothing from it. It now adds: potions heal an Alchemist who takes it
+  60% more.
+- **The Combat help gives the stagger share right.** It said "a fifth of its
+  health (30%)"; it now says 30%, the share the game reads.
+- **Kilns say how much oil they give.** The kiln's hint, log line, tile and the
+  City help said it fills your lantern; it gives up to 150 oil (more for the
+  Wisp-sworn), once. The words now say so.
+- **The end screen and the title name a death in words.** A fall on the Dawn
+  Road read "to a cold" or "to a spores", and the title's past descents "Died
+  to cold" or "Died to deep ogre"; they now read "to the cold", "to spores" and
+  "to a deep ogre", as the Wall of Names does.
+- **A mod ending cannot break the road home.** An ending that set
+  `s.dawn.road` to `true`, as the endings contract said it could, broke the
+  next stairs up with an error; and an ending whose `take` threw left the stone
+  lifted with no way to win. *For modders:* a road that is not an object is
+  replaced by the one `game.takeDawnRoad()` builds, so the Dawn Road's rules
+  apply to it; a `take` that throws is logged and the run ends with END HERE.
+- **After Today's descent, the Line says the right thing.** Once a daily was
+  over, the Line of the Flame still said the flame keeps its memories to itself
+  because today's descent is the same for everyone. The next descent is not a
+  daily, so it now gives the usual words.
 
 ## Sound, sight and controls (December 2026)
 

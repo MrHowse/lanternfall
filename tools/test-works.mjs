@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Tests for the Wickworks (roadmap group 5): the foundry map (src/gen/wickworks.js,
 // numbers WORKS in src/data/works.js) and what it does (src/works.js): bellows
-// vents that blast on a beat you can read, lamp kilns that fill your lantern
+// vents that blast on a beat you can read, lamp kilns that top up your lantern
 // once each, and catwalks over chasm. Run with: node tools/test-works.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -528,7 +528,7 @@ test('teaching: hints, help, What’s new, tooltip and a sound for every effect'
   assert.ok(/Wickworks is one long foundry hall/.test(WHATS_NEW.find((b) => b.id === 'districts').text));
   assert.ok(/<b>baffles<\/b> block sight/.test(city) && /baffles/.test(WHATS_NEW.find((b) => b.id === 'districts').text), 'the baffles are taught');
   for (const t of ['bellows', 'bellowsDraw', 'kilnOil']) assert.ok(SOUNDS[FX_SOUNDS[t]], `${t} has a sound`);
-  assert.ok(/Hover/.test(TILE[T.GRATE].desc) && /one filling/.test(TILE[T.KILN].desc));
+  assert.ok(/Hover/.test(TILE[T.GRATE].desc) && /one draw/.test(TILE[T.KILN].desc));
   // The vent tooltip (src/ui.js, DOM side) names its unit: 'the last 2 turns'.
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.ok(/glows for the last \$\{WORKS\.warn\} turns before it does/.test(ui), 'the vent tooltip says turns');

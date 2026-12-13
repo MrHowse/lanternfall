@@ -2007,8 +2007,12 @@ export class Game {
     const id = c.options[i]?.id ?? 'end';
     const e = this.reg.endings.find((x) => x.id === id) || this.reg.endings.find((x) => x.id === 'end');
     this.s.pendingChoice = null;
-    if (e?.take) e.take(this, c);
+    if (e?.take) { try { e.take(this, c); } catch (err) { console.error('Ending failed:', e.id, err); } }
     else this.winDescent('end');
+    // A road that is not the road's object (a mod's `true`) becomes one, as
+    // takeDawnRoad builds it: the Dawn Road's code reads its fields.
+    const road = this.s.dawn?.road, s = this.s;
+    if (road && typeof road !== 'object') s.dawn.road = { from: s.depth, turn: s.turn, top: s.depth, depths: 0, refuge: {} };
     // An ending must finish the run or let it go on; never leave it lifted and stuck.
     if (!this.s.over && !this.s.dawn?.road) this.winDescent('end');
     return true;

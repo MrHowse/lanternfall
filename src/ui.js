@@ -904,7 +904,7 @@ export class UI {
     const at = live ? this.game.s : save;
     const start = (seed, build) => (hasSave && at ? this.confirmAbandon(() => this.newRun(seed, build), at.depth, at.player?.level) : this.newRun(seed, build));
     const who = (r) => { const kin = this.buildLabel({ ancestry: r.ancestry, calling: r.calling || r.kit }); return `${esc(r.name || '-')}${kin ? `<small>${esc(kin)}</small>` : ''}`; };
-    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.dawn ? 'Won at dawn' : r.keeper ? KEEPER_TEXT.record : r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}${moddedMark(r)}${r.walk?.name ? `<small>${r.walk.passed ? 'avenged' : 'walked'} ${esc(r.walk.name)}’s road</small>` : ''}</td><td class="depth">${r.deepestName ? `${esc(r.deepestName)}<small>depth ${r.deepest}</small>` : r.deepest != null ? `Depth ${esc(r.deepest)}` : ''}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td class="seed">${esc(r.seed ?? '')}</td></tr>`).join('');
+    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.dawn ? 'Won at dawn' : r.keeper ? KEEPER_TEXT.record : r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(causeName(r.deathBy)) : ''}${moddedMark(r)}${r.walk?.name ? `<small>${r.walk.passed ? 'avenged' : 'walked'} ${esc(r.walk.name)}’s road</small>` : ''}</td><td class="depth">${r.deepestName ? `${esc(r.deepestName)}<small>depth ${r.deepest}</small>` : r.deepest != null ? `Depth ${esc(r.deepest)}` : ''}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td class="seed">${esc(r.seed ?? '')}</td></tr>`).join('');
     const rates = descentRates(runs, this.chronicle().totals);
     const frac = (o) => (o.runs ? `${o.wins} of ${o.runs} <small>${Math.round((100 * o.wins) / o.runs)}%</small>` : '<small>-</small>');
     const callName = (id) => this.reg.calling?.[id]?.name || id;
@@ -1641,7 +1641,7 @@ export class UI {
     const line = (kin ? `${esc(who)}, ${esc(withArticle(kin))}. ` : '') + (s.dawn
       ? `${s.name ? esc(s.name) + ' carried' : 'You carried'} the Dawnstone up every depth to Emberwell after ${turns}, and the city saw its first morning in an age. A dawn win: the score counts double.`
       : s.keeper ? KEEPER_TEXT.line(s.name ? esc(s.name) : '', turns)
-      : fell ? `${s.name ? esc(s.name) + ' lifted' : 'You lifted'} the Dawnstone and won the night, then fell on the road home in ${esc(g.depthName(fell.depth, true))}${fell.by ? ` to ${esc(['poison', 'flames'].includes(fell.by) ? fell.by : withArticle(fell.by))}` : ''}, after ${turns}. The win stands.`
+      : fell ? `${s.name ? esc(s.name) + ' lifted' : 'You lifted'} the Dawnstone and won the night, then fell on the road home in ${esc(g.depthName(fell.depth, true))}${fell.by ? ` to ${esc(causeName(fell.by))}` : ''}, after ${turns}. The win stands.`
       : s.won
       ? `${s.name ? esc(s.name) + ' carried' : 'You carried'} the light out of the dark after ${turns}.`
       : `Killed by ${esc(s.deathBy ? causeName(s.deathBy) : 'the dark')} after ${s.turn} turn${s.turn === 1 ? '' : 's'}.`);

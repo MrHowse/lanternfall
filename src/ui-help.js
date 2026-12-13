@@ -140,7 +140,7 @@ export const HELP_TABS = [
       <dl class="help-districts">${DISTRICTS.map((d) => `<dt>${esc(d.name)} <small>${d.depths[0] === d.depths[1] ? `depth ${d.depths[0]}` : `depths ${d.depths[0]}-${d.depths[1]}`}</small></dt><dd>${esc(d.lore || '')}</dd>`).join('')}</dl>
       <p><b>Umbral ground</b> (bridges, arches, stairs) exists only in the dark: shuttered, it holds you; lit, it lets go.</p>
       <p>In the Chandlers’ Ward, fight just inside a shop’s <b>door</b>, not in it; <b>grease</b> burns like oil; dying goblins drop torches.</p>
-      <p>Wickworks: glowing <b>vents</b> blast ${WORKS.warn} turns later; <b>kilns</b> refill you once each; <b>baffles</b> block sight.</p>
+      <p>Wickworks: glowing <b>vents</b> blast ${WORKS.warn} turns later; <b>kilns</b> give ${WORKS.kilnOil} oil, once; <b>baffles</b> block sight.</p>
       <p>Rootward: <b>root walls</b> burn (g beside one); <b>hanging roots</b> hide anyone in them; burnt roots regrow while you’re away.</p>
       <p><b>Canals</b> can be swum, slowly; frost breath freezes them to <b>ice</b> for ${FREEZE_TURNS} turns. <b>Glass</b> passes light, not you.${T.LAMP_DEAD != null ? ' <b>Dead city lamps</b> take oil, then your flame; first light staggers anything near.' : ''}</p>
       <p><b>Remnants</b> trade for oil at Wick or darker.</p>
@@ -153,7 +153,7 @@ export const HELP_TABS = [
         <li><b>Marks over heads:</b> <span style="color:#bcd">z</span> asleep, <span style="color:#ffc24d">?</span> looking for something, <span style="color:#ff5a4a">!</span> hunting you.</li>
         <li><b>Sleepers</b> take double damage from your first blow. So does anything awake that hasn’t spotted you while you stand in the dark, at Wick or shuttered: an ambush.</li>
         <li><b>Tells.</b> Heavy blows are wound up in plain sight: a countdown over the monster, the tiles it will hit hatched in its colour. Step out.</li>
-        <li><b>Stagger.</b> Hit a monster for a fifth of its health (${Math.round(STAGGER_FRAC * 100)}%) while it winds up and it loses the blow and its next turn.</li>
+        <li><b>Stagger.</b> Hit a monster for ${Math.round(STAGGER_FRAC * 100)}% of its health while it winds up and it loses the blow and its next turn.</li>
         <li><b>Fire</b> burns a few turns. Water puts it out. <b>Burning ground</b> sets alight whatever stands in it and runs along oil; walk into it twice to cross. It often leaves <b>smoke</b>, which nothing sees into or through. Hollow hounds and deep ogres fear fire: they shun burning ground and braziers.</li>
         <li><b>Oil and lightning.</b> A thrown flask bursts over a 3x3 and burns; a tinderstick lights one tile. Lightning that strikes something standing in water runs through it, at half strength, to all in it, you too.</li>
         <li><b>Throwing:</b> ${k('t')}. Potions that hurt you hurt them; pitch and gall are for throwing.</li>

@@ -7,9 +7,12 @@
 //   name, desc  the button text in the choice.
 //   ok(game)    optional: show it only when this returns true.
 //   take(game)  what choosing it does. It must either end the run
-//               (game.winDescent(id)) or set the run going again: then it sets
-//               game.s.dawn.road (any truthy value) and calls game.advance().
-//               If it does neither, the game ends the run with END HERE.
+//               (game.winDescent(id)) or set the run going again on the Dawn
+//               Road: game.takeDawnRoad() does that. An ending that sets
+//               game.s.dawn.road itself and calls game.advance() gets the Dawn
+//               Road's rules too (a road that is not an object is made into
+//               the one takeDawnRoad builds). If it does neither, or throws,
+//               the game ends the run with END HERE.
 // 'end' (END HERE) is always first and is what walking away from the choice
 // takes, so the stone can never be left lifted with no way to finish. The bot
 // takes it too. The Dawn Road (group 7) and the Keeper ending (group 9) add

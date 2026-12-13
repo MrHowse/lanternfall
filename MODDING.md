@@ -1072,7 +1072,7 @@ api.addEnding({
 | `id` | Saved in the choice and in `game.s.ending` when it wins. Reusing `end` replaces END HERE. |
 | `name`, `desc` | The button. |
 | `ok(game)` | Optional. Offer it only when this returns true (an error counts as false). |
-| `take(game, choice)` | What choosing it does. It must either end the run with `game.winDescent(id)` (which sets `s.won`, `s.over` and `s.ending`, shows the win and fires `win`), or set the run going again: set `game.s.dawn.road` to something truthy and call `game.advance()` so the world moves on. If it does neither, the game ends the run with END HERE, so a broken ending can never leave the stone lifted and the run stuck. |
+| `take(game, choice)` | What choosing it does. It must either end the run with `game.winDescent(id)` (which sets `s.won`, `s.over` and `s.ending`, shows the win and fires `win`), or set the run going again on the Dawn Road: call `game.takeDawnRoad()`, or set `game.s.dawn.road` yourself and call `game.advance()` so the world moves on. Either way the Dawn Road's rules apply (stone light, hollows, a fall still wins), and a road that is not an object is replaced by the one `takeDawnRoad` builds. If it does neither, or throws, the game ends the run with END HERE, so a broken ending can never leave the stone lifted and the run stuck. |
 
 `game.choose(i)` takes option `i` (`game.chooseEnding(i)` underneath).
 `game.declineChoice()` does **not** walk away from this choice: it takes END
@@ -1764,12 +1764,15 @@ one, and `holyRelic` when you carry a holy relic.
 | Relic | Kind | Needs (votary) | What it does |
 |---|---|---|---|
 | the Censer of Saint Ivo (`r_censer`) | tool, kept | a use: 4 (3) | `game.swingCenser`: a turn, noise 3; every thing of the dark within 4 on a clear line takes 2d4 light and is afraid 6 (a boss only burns); anything else within 2 is dazzled; fx `censer`; counts `s.faith.relicUse`. Not in town. |
-| the Lamplighters' Rosary (`r_rosary`) | charm | hold 10 (6) | the `'oilBurn'` filter x0.8 (`burn`), and the `'devotionGain'` filter +1 (`each`) |
-| the Finger of the Tallow Saint (`r_finger`) | charm | hold 6 (4) | the `'hit'` event: a blow that lands on a thing of the dark adds 3 light (`light`, fx `fingerBite`); the `'playerDamage'` filter: a thing of the dark's blows deal 2 less (`ward`), never below 1 |
+| the Lamplighters' Rosary (`r_rosary`) | charm | hold 10 (6) | the `'oilBurn'` filter x0.8 (`oilMult`), and the `'devotionGain'` filter +1 (`each`) |
+| the Finger of the Tallow Saint (`r_finger`) | charm | hold 6 (4) | the `'hit'` event: a blow that lands on a thing of the dark adds 3 light (`biteLight`, fx `fingerBite`); the `'playerDamage'` filter: a thing of the dark's blows deal 2 less (`ward`), never below 1 |
 
 A mod adds its own the same way: `api.addItem({ id, kind, relic: true, holy:
 true, vault: 0, freq: 0, depth, found, desc, faithAt: { hold: 8, votary: 5 } })`,
-then read `game.holyHeld(id)` in a filter or hook.
+then read `game.holyHeld(id)` in a filter or hook. Give its own numbers names
+that no worn field uses (`light`, `burn`, `ac` and the rest): those are summed
+over everything you wear, warm or cold, so a relic carrying one would give it
+without the devotion.
 
 **State:** `level.reliquary`, tiles 50-51, `it.warm`, `s.faith.reliquaries`
 and `s.faith.relicUse`, all plain JSON (no new `SAVE_VERSION`: the branch's 11

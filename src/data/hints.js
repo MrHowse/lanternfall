@@ -28,6 +28,7 @@ import { ROOTS } from './roots.js';
 import { FLASH, LANCE } from './lanternarts.js';
 import { INK } from './inkdark.js';
 import { RITE_AT } from './candles.js';
+import { WORKS } from './works.js';
 
 export const HINT_GAP = 40; // turns between two hints, at least
 export const HINT_TOAST_MS = 7000; // how long a hint stays on screen
@@ -201,7 +202,7 @@ export const HINTS = [
   { id: 'bellows', gap: 1, when: (g, e) => tick(e) && !!g?.level?.works && seesCharged(g),
     text: 'The vents are glowing: that line blasts flame when the number runs out. Stay off it till it has, then cross. Hover a vent to see its beat.' },
   { id: 'kiln', when: (g, e) => tick(e) && T.KILN != null && seesTile(g, T.KILN) && (P(g).oil ?? 0) < (P(g).maxOil ?? 0) - 100,
-    text: 'A lamp kiln with a trough of warm oil. Walk into it, or press g beside it, to fill your lantern. Each one fills it once.', key: 'g' },
+    text: `A lamp kiln with a trough of warm oil. Walk into it, or press g beside it, to pour about ${WORKS.kilnOil} oil into your lantern. Each one gives once.`, key: 'g' },
   // Rootward (src/roots.js): a root wall in view, and hanging roots in view.
   { id: 'roots', when: (g, e) => tick(e) && T.ROOTS != null && !!g?.level?.rootward && seesTile(g, T.ROOTS),
     text: `Root walls burn: g beside one holds your lantern to it (${ROOTS.kindleOil} oil, a turn), or let fire find it. Leave the level long and they grow back.`, key: 'g' },
