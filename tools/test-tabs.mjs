@@ -186,11 +186,12 @@ await test('descent: a tab opened on the descent and closed (or hidden) untouche
 });
 
 // Round six: what an untouched tab does on its own at boot (the lamplighter's
-// next line on a guided descent), or for a key that spends no time (D, g, <, z,
-// v and S refusals), is only log, hint or guide bookkeeping: it does not make
-// that tab's older copy one to write. A turn taken in it still does.
-await test('descent: a tab whose boot moved the guide on, or that only looked, does not push the playing tab off it; one that played does', async () => {
-  for (const how of ['guide', 'look', 'play']) {
+// next line on a guided descent), for a key that spends no time (D, g, <, z,
+// v and S refusals), or closing the shop sheet its boot reopened, is only log,
+// hint, guide or shop-door bookkeeping: it does not make that tab's older copy
+// one to write. A turn taken in it still does.
+await test('descent: a tab whose boot moved the guide on, that only looked, or that closed the shop it opened in, does not push the playing tab off it; one that played does', async () => {
+  for (const how of ['guide', 'look', 'shop', 'play']) {
     const ctx = await browser.newContext();
     const A = await open(ctx);
     await begin(A, 'tabs-look', 'Al');
@@ -199,19 +200,39 @@ await test('descent: a tab whose boot moved the guide on, or that only looked, d
       // A guided descent whose lamplighter is due its second line: whichever window acts next says it.
       await A.evaluate(() => { const ui = window.lanternfall, g = ui.game; g.s.guide = { obj: {}, lamp: { id: null, said: 1, at: -100, start: 0 }, hidden: false, done: null }; });
     }
-    await A.evaluate(() => window.lanternfall.save(true));
+    if (how === 'shop') {
+      // A stands in a shop's door with its sheet open when the descent is stored.
+      await A.evaluate(() => { const ui = window.lanternfall, g = ui.game; g.s.shop = (g.level.shops.find((s) => s.id === 'general') || g.level.shops[0]).id; ui.after(); });
+      assert.ok(await A.evaluate(() => !!window.lanternfall.modalKey), 'the shop sheet is open in A');
+    }
+    await A.evaluate(() => { const ui = window.lanternfall; ui.save(true); ui.actions = 1; }); // and no periodic save of A's own before B is closed
     const before = await stored(A, 'lanternfall.save.v1');
     const B = await open(ctx);
     assert.equal(await B.evaluate(() => window.lanternfall.game?.s.turn), before.turn);
     if (how === 'guide') assert.equal(await B.evaluate(() => window.lanternfall.game.s.guide.lamp.said), 2, 'the lamplighter spoke as B booted');
     if (how === 'look') {
-      for (const k of ['D', 'g', '<', 'z', 'v', 'Shift+S']) { await B.keyboard.press(k); await B.keyboard.press('Escape'); }
-      assert.equal(await B.evaluate(() => window.lanternfall.game.s.turn), before.turn, 'no time passed in B');
+      const said = () => B.evaluate(() => { const ui = window.lanternfall; return { n: ui.game.s.log.length, turn: ui.game.s.turn, open: !!(ui.modalKey || ui.targeting) }; });
+      for (const k of ['D', 'g', '<', 'z', 'v', 'Shift+S']) {
+        const was = await said();
+        assert.equal(was.open, false, `nothing is open in B before ${k}`);
+        await B.keyboard.press(k);
+        const now = await said();
+        assert.ok(now.n > was.n, `${k} reached the game and said something in B`);
+        assert.equal(now.turn, before.turn, `${k} spent no time in B`);
+        if (now.open) await B.keyboard.press('Escape'); // close only what the key opened
+      }
+    }
+    if (how === 'shop') {
+      assert.deepEqual(await B.evaluate(() => ({ open: !!window.lanternfall.modalKey, shop: window.lanternfall.game.s.shop })), { open: true, shop: before.shop }, 'B opened in the shop');
+      await B.keyboard.press('Escape');
+      assert.deepEqual(await B.evaluate(() => ({ open: !!window.lanternfall.modalKey, shop: window.lanternfall.game.s.shop, turn: window.lanternfall.game.s.turn })), { open: false, shop: null, turn: before.turn }, 'B only closed the shop');
     }
     if (how === 'play') await B.keyboard.press('.');
     await A.bringToFront();
+    if (how === 'shop') await A.keyboard.press('Escape');
     await play(A, 6);
     const turn = await live(A);
+    assert.equal((await stored(A, 'lanternfall.save.v1')).turn, before.turn, 'A has stored nothing since');
     await B.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
     await B.close({ runBeforeUnload: true });
     await A.waitForTimeout(300);
@@ -223,6 +244,29 @@ await test('descent: a tab whose boot moved the guide on, or that only looked, d
       assert.equal((await title(A)).note, null);
       assert.equal((await stored(A, 'lanternfall.save.v1')).turn, before.turn, `B wrote nothing (${how})`);
     }
+    await ctx.close();
+  }
+});
+
+// Hiding the guide card (its X, or Hide the guide for good) is the player's
+// choice, not bookkeeping: a descent taken up with Continue keeps it when the
+// tab is closed straight after, as it did before the check above.
+await test('descent: the guide card hidden just after Continue stays hidden when the tab is closed and opened again', async () => {
+  for (const which of ['guide-x', 'guide-off']) {
+    const ctx = await browser.newContext();
+    const A = await open(ctx);
+    await A.evaluate(() => { const ui = window.lanternfall; ui.wantGuide = true; const b = ui.lastBuild(); b.name = 'Al'; ui.newRun('tabs-guide-hide', b); ui.closeModal(); });
+    await play(A, 7);
+    await A.evaluate(() => window.lanternfall.save(true));
+    await A.close({ runBeforeUnload: true });
+    const B = await open(ctx);
+    await B.waitForFunction(() => window.lanternfall.game, null, { timeout: 30000 });
+    assert.ok(await B.evaluate(() => !!document.getElementById('guide-card')), `the guide card shows after Continue (${which})`);
+    await B.click('#' + which);
+    await B.close({ runBeforeUnload: true });
+    const C = await open(ctx);
+    await C.waitForFunction(() => window.lanternfall.game, null, { timeout: 30000 });
+    assert.deepEqual(await C.evaluate(() => ({ hidden: window.lanternfall.game.s.guide?.hidden, card: !!document.getElementById('guide-card') })), { hidden: true, card: false }, `the card stays hidden (${which})`);
     await ctx.close();
   }
 });

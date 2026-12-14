@@ -827,10 +827,12 @@ export class UI {
     if (this.persist(SAVE_KEY, data)) { this.saveText = store.raw(SAVE_KEY); this.cleanText = text; }
   }
 
-  // A save as far as play goes, for that check: the log, hints and the guide
-  // change without a turn (a look, a refusal, the lamplighter's next line), and
-  // writing for them alone would put this window's older copy over the one played.
-  playedText(data) { return JSON.stringify({ ...data, log: null, hints: null, guide: null }); }
+  // A save as far as play goes, for that check: the log, hints, the guide and
+  // the shop door change without a turn (a look, a refusal, the lamplighter's
+  // next line, a shop sheet a boot reopened and closed), and writing for them
+  // alone would put this window's older copy over the one played. Hiding the
+  // guide card is the player's choice, so that still counts.
+  playedText(data) { return JSON.stringify({ ...data, log: null, hints: null, guide: data.guide?.hidden ? true : null, shop: null }); }
 
   // Write to localStorage, and say so (once) when it fails, rather than letting
   // the game quietly resume from an older save next time.

@@ -718,9 +718,11 @@ What changed, newest first, written for players. Each entry ends with a short
   tab or window that you only opened still wrote its older copy back when you
   hid or closed it, if anything had been added to its log there: the guide's
   lamplighter speaking as it opened, or a key that takes no time (`D`, `g` with
-  nothing there, `<` in town, or `z`, `v` or `S` with nothing to use). The
-  window you were playing in then stopped and lost the turns since its last
-  save. Only a turn taken in a window, or something done to the world, counts now.
+  nothing there, `<` in town, or `z`, `v` or `S` with nothing to use), or if
+  it opened in a shop and you closed the shop. The window you were playing in
+  then stopped and lost the turns since its last save. Only a turn taken in a
+  window, something done to the world, or hiding the guide card counts now, so
+  *Hide the guide for good* is still kept after Continue and closing the tab.
 - **A save made as you come down the stairs loads seeing the same.** When a new
   level's arrival lit something near the stairs (a brazier, a gutterlight, a
   kept lamp), you did not see by it until your first move, but a save made at

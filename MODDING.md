@@ -2858,8 +2858,9 @@ replaced elsewhere writes nothing more (`ui.saveTaken()`) and goes back to the
 title screen. A window writes the descent only once it has been played since the
 window took it up or last stored it, so one merely opened (or taken up again
 with *Continue*) and closed again changes nothing. What counts is the save
-without its log, hints and guide (`ui.playedText(data)`), taken once boot's own
-`after()` has run: a look (`D`), a refusal or the guide's next line is not play. Each descent carries `game.s.runId`, set by `ui.newRun` (not
+without its log, hints, guide and shop door (`ui.playedText(data)`), taken once boot's own
+`after()` has run: a look (`D`), a refusal, the guide's next line or closing a
+shop sheet the window opened in is not play; hiding the guide card is. Each descent carries `game.s.runId`, set by `ui.newRun` (not
 by `Game.newRun`, so a seed still makes the same descent), which tells a new
 descent from the same one saved on, whatever its seed and name; a save from
 before it has none and is told apart by seed and name. A night that did not fit
