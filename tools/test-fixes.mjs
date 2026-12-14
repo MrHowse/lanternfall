@@ -3,7 +3,7 @@
 // (December 2026)"). Each test names the bug it guards.
 // Run with: node tools/test-fixes.mjs
 import assert from 'node:assert/strict';
-import { Game, INV_MAX, xpNeed, buildRegistry } from '../src/game.js';
+import { Game, INV_MAX, xpNeed, buildRegistry, MAX_DEPTH, SAVE_VERSION } from '../src/game.js';
 import { T, walkable } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import { makeRegistry } from './sim.mjs';
@@ -13,13 +13,13 @@ import { ITEMS } from '../src/data/items.js';
 import { PERKS } from '../src/data/perks.js';
 import { CALLINGS } from '../src/data/callings.js';
 import mods from '../mods/index.js';
-import { edist } from '../src/fov.js';
+import { edist, dist } from '../src/fov.js';
 import { lampsHtml } from '../src/ui-lamps.js';
 import { noticeRule } from '../src/lightview.js';
 import { installRitesUi } from '../src/ui-rites.js';
 import { advanceChronicle, emptyChronicle, readChronicleText } from '../src/chronicle.js';
 import { readExport } from '../src/transfer.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import * as LAMP from '../src/data/lamps.js';
 import { UI, KEYMAP } from '../src/ui.js';
 import { cardPassKey } from '../src/ui-districts.js';
@@ -27,8 +27,19 @@ import { installWaterglassUi } from '../src/ui-waterglass.js';
 import { bindKey } from '../src/keys.js';
 import { Renderer, LOOK } from '../src/render.js';
 import { districtLook } from '../src/districts.js';
-import { installChronicleRender } from '../src/ui-chronicle.js';
+import { installChronicleRender, installChronicleUi } from '../src/ui-chronicle.js';
 import { installCodexRender } from '../src/ui-codex.js';
+import { HELP_TABS } from '../src/ui-help.js';
+import { HINTS } from '../src/data/hints.js';
+import { WORKS, WORKS_WORDS } from '../src/data/works.js';
+import { TILE } from '../src/tiles.js';
+import { STAGGER_FRAC } from '../src/data/tells.js';
+import { GREASE } from '../src/data/surfaces.js';
+import { landmarkArena } from './landmark-kit.mjs';
+import { store, SAVE_KEY, OLD_SAVE_KEY, FILEMODS_KEY } from '../src/store.js';
+import { ANCESTRIES } from '../src/data/ancestries.js';
+import { Audio } from '../src/audio.js';
+import { SOUNDS } from '../src/data/sounds.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -811,6 +822,58 @@ test('faith-3: S casts at the last target only while it is in reach, else at the
   }
 });
 
+test('fixes-2: S opens the aim when its line cannot reach the target, and casts when it can', () => {
+  class Fake {} installRitesUi(Fake);
+  const run = (g) => { const ui = new Fake(); ui.game = g; ui.after = () => {}; let aimed = false; ui.startCast = () => { aimed = true; }; quiet(() => ui.castAgain()); return aimed; };
+  const g = arena('fix-again-wall', 'wickwright'), p = g.player, lv = g.level;
+  g.s.magic = { n: {}, last: { id: 'ember', x: p.x - 3, y: p.y, target: 9999 } }; // an earlier cast at something now gone
+  for (let y = 14; y <= 24; y++) lv.tiles[idx(lv, p.x + 2, y)] = T.WALL;
+  lv.version++; g.lightDirty();
+  const rat = put(g, 'rat', p.x + 4, p.y); rat.hp = rat.maxHp = 50;
+  p.status.mind = 50; quiet(() => g.afterMove()); // clarity: sensed through the wall, not in sight
+  assert.ok(g.canSee(rat) && !g.inSight(rat) && g.spellTargets(g.spellDef('ember')).includes(rat));
+  const oil = p.oil, turn = g.s.turn;
+  assert.ok(run(g), 'the aim opens');
+  assert.equal(p.oil, oil, 'no oil spent'); assert.equal(g.s.turn, turn, 'no turn spent'); assert.equal(rat.hp, 50);
+  // A pillar the line clips: in sight, but the ember would hit stone.
+  for (let y = 14; y <= 24; y++) lv.tiles[idx(lv, p.x + 2, y)] = T.FLOOR;
+  rat.x = p.x + 3; rat.y = p.y - 2; lv.tiles[idx(lv, p.x + 2, p.y - 1)] = T.PILLAR;
+  delete p.status.mind; lv.version++; g.lightDirty(); quiet(() => g.afterMove());
+  const def = g.spellDef('ember');
+  assert.ok(g.inSight(rat) && g.spellPath(def, rat.x, rat.y).target !== rat, 'in sight, out of the line');
+  assert.ok(run(g), 'the aim opens past a corner'); assert.equal(p.oil, oil); assert.equal(rat.hp, 50);
+  // One the line does reach is struck at once.
+  lv.tiles[idx(lv, p.x + 2, p.y - 1)] = T.FLOOR; lv.version++; g.lightDirty(); quiet(() => g.afterMove());
+  assert.equal(run(g), false, 'no aim');
+  assert.ok(rat.hp < 50 && p.oil < oil, 'the ember strikes');
+});
+
+test('fixes-3: stone dug out of a lit lamp\'s ring, or a hole an older save kept, is lit for good', () => {
+  const g = arena('fix-dig-ring', 'wanderer'), lv = g.level, p = g.player;
+  lv.lit.fill(0);
+  for (let y = 14; y <= 24; y++) lv.tiles[idx(lv, 33, y)] = T.WALL;
+  lv.tiles[idx(lv, 30, 19)] = T.LAMP_DEAD; lv.lamp = { x: 30, y: 19, lit: false };
+  p.x = 28; p.y = 19;
+  quiet(() => g.lightLamp(lv.lamp));
+  const i = idx(lv, 35, 19);
+  assert.equal(lv.lit[i], 0, 'behind the wall when it caught');
+  assert.equal(g.dig([[33, 19]]), 1);
+  assert.equal(lv.lit[i], 1, 'dug open: the ring reaches it');
+  // A shade there shows in the lamp's light.
+  p.x = 37; p.y = 19;
+  const m = g.spawn('shade', 35, 19, {}); m.asleep = true;
+  quiet(() => g.afterMove({ quiet: true }));
+  assert.ok(g.canSee(m), 'the shade is seen');
+  m.hp = 0; quiet(() => g.afterMove({ quiet: true }));
+  // An older save's hole is filled on load, and on coming back to the level.
+  lv.lit[i] = 0;
+  const h = reload(g);
+  assert.equal(h.level.lit[i], 1, 'filled on load');
+  h.level.lit[i] = 0;
+  quiet(() => { h.enterLevel(5); h.enterLevel(4, { arrive: 'up' }); });
+  assert.equal(h.level.lit[i], 1, 'filled on coming back');
+});
+
 test('faith-4: a fall does not move the wayside candles or the reliquary', () => {
   let diff = 0, n = 0;
   for (let i = 0; i < 8; i++) for (const depth of [3, 6, 9]) {
@@ -819,15 +882,188 @@ test('faith-4: a fall does not move the wayside candles or the reliquary', () =>
     quiet(() => a.enterLevel(depth));
     const b = quiet(() => new Game(reg).newRun(seed, 'wanderer'));
     quiet(() => { b.enterLevel(depth - 1); b.enterLevel(depth, { fell: true }); });
-    // On a level otherwise drawn the same (other levelStart handlers may differ
-    // with play), the candles' niches must not depend on where you land.
-    const bare = (g) => JSON.stringify(Array.from(g.level.tiles, (t) => (t === T.VOTIVE || t === T.RELIQUARY ? T.WALL : t)));
-    if (bare(a) !== bare(b)) continue;
+    // The candles' niches must not depend on where you land (mapgen-1: nor may
+    // anything else the arrival handlers place; no level is skipped).
     n++;
     if (JSON.stringify([a.level.votives, a.level.reliquary]) !== JSON.stringify([b.level.votives, b.level.reliquary])) diff++;
   }
   assert.ok(n >= 12, `levels compared: ${n}`);
   assert.equal(diff, 0);
+});
+
+test('mapgen-1: a new depth is made the same by the stairs, a fall, a recall or a climb', () => {
+  // Spotted traps show as trap tiles, and what you spot depends on where you
+  // stand: the lists of traps must match, not which of them you have seen.
+  const snap = (g) => {
+    const lv = g.level, trap = new Set((lv.traps || []).map((t) => idx(lv, t.x, t.y)));
+    const o = {
+      tiles: Array.from(lv.tiles, (t, i) => (trap.has(i) ? -1 : t)), traps: (lv.traps || []).map((t) => [t.x, t.y, t.kind]),
+      lamp: lv.lamp && [lv.lamp.x, lv.lamp.y], wells: lv.inkWells || null, votives: [lv.votives || null, lv.reliquary || null],
+      echo: lv.lastNight ? [lv.lastNight.x, lv.lastNight.y] : null, specials: (lv.specials || []).map((r) => [r.id, r.x, r.y]),
+      monsters: g.s.monsters.filter((m) => m.hp > 0).map((m) => `${m.type}@${m.x},${m.y}`).sort(),
+      items: g.s.items.map((it) => `${it.type}@${it.x},${it.y}`).sort(),
+    };
+    for (const k in o) o[k] = JSON.stringify(o[k]);
+    return o;
+  };
+  const same = (a, b, what) => { for (const k in a) assert.ok(a[k] === b[k], `${what}: ${k} differs`); };
+  let n = 0, landed = 0;
+  for (let i = 0; i < 5; i++) for (const depth of [3, 5, 8, 11, 14]) {
+    const seed = `mg1-${i}`;
+    const go = (opts) => quiet(() => { const g = new Game(reg).newRun(seed, 'wanderer'); g.enterLevel(depth - 1); g.enterLevel(depth, opts); return g; });
+    const base = snap(go({}));
+    for (const opts of [{ fell: true }, { arrive: 'recall' }]) {
+      const g = go(opts), p = g.player;
+      same(snap(g), base, `${seed} depth ${depth} ${JSON.stringify(opts)}`);
+      assert.ok(g.walkableAt(p.x, p.y) && !g.monsterAt(p.x, p.y), 'you land on open floor');
+      if (p.x !== g.level.start.x || p.y !== g.level.start.y) landed++;
+      n++;
+    }
+    // Climbing into a depth first seen from below: the same as walking down into it from below.
+    const deep = () => { const g = new Game(reg).newRun(seed, 'wanderer'); g.enterLevel(depth + 1); return g; };
+    if (depth < 14) same(snap(quiet(() => { const g = deep(); g.enterLevel(depth, { arrive: 'up' }); return g; })), snap(quiet(() => { const g = deep(); g.enterLevel(depth); return g; })), `${seed} depth ${depth} up`);
+  }
+  assert.ok(n >= 50 && landed >= 40, `arrivals ${n}, away from the start ${landed}`);
+  // Traps in your light are still spotted on arrival, once the handlers are done.
+  let lit = 0;
+  for (let i = 0; i < 40 && lit < 2; i++) {
+    const g = quiet(() => { const g = new Game(reg).newRun(`mg1-spot-${i}`, 'wanderer'); g.enterLevel(2); g.enterLevel(3, { fell: true }); return g; }), lv = g.level;
+    for (const t of lv.traps) if (g.vis[idx(lv, t.x, t.y)]) { lit++; assert.ok(t.found && lv.tiles[idx(lv, t.x, t.y)] !== T.FLOOR, 'a trap in your light is spotted'); }
+  }
+  assert.ok(lit >= 2, `traps in the light on arrival: ${lit}`);
+});
+
+test('mapgen-1: a monster that fell ahead of you is not set down beside where you land', () => {
+  // umbralArrive keeps it 3 steps off where you came in (levelStart's info.land),
+  // not off lv.start, where the handlers hold you.
+  let n = 0;
+  for (let i = 0; i < 24; i++) for (const depth of [3, 6, 9]) {
+    const seed = i < 20 ? `pf1-${i}` : `pf1-${i - 20 + 11}`; // pf1-11 depth 9 landed beside it
+    const g = quiet(() => { const g = new Game(reg).newRun(seed, 'wanderer'); g.enterLevel(depth - 1); return g; });
+    const m = g.spawn('rat', g.level.start.x + 1, g.level.start.y, { asleep: false });
+    quiet(() => { g.fallTo(m, 'jump'); g.enterLevel(depth, { fell: true }); });
+    const p = g.player, f = g.s.monsters.find((x) => x.fellIn && x.hp > 0);
+    if (!f) continue;
+    n++;
+    assert.ok(dist(f.x, f.y, p.x, p.y) >= 3, `${seed} depth ${depth}: the rat that fell first is at ${f.x},${f.y}, you at ${p.x},${p.y}`);
+  }
+  assert.ok(n >= 40, `falls compared: ${n}`);
+});
+
+test('mapgen-1: grease is laid clear of where you fall into a Chandlers\' Ward depth', () => {
+  let n = 0;
+  for (const seed of ['gf1', 'gf3', 'gf14', 'gf19', 'st16', 'st20', 'gf0', 'gf2', 'gf4', 'gf5']) {
+    const probe = quiet(() => new Game(reg).newRun(seed, 'wanderer'));
+    for (let depth = 1; depth <= 14; depth++) {
+      if (probe.districtFor(depth)?.hazard !== 'tallow') continue;
+      for (const opts of [{ fell: true }, { arrive: 'recall' }]) {
+        const go = (o) => quiet(() => { const g = new Game(reg).newRun(seed, 'wanderer'); g.enterLevel(depth - 1); g.enterLevel(depth, o); return g; });
+        const g = go(opts), lv = g.level, p = g.player;
+        if (!lv.greased) continue;
+        n++;
+        for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) {
+          if (g.surfaceAt(x, y) === 'grease') assert.ok(dist(x, y, p.x, p.y) > GREASE.clear, `${seed} depth ${depth}: grease at ${x},${y}, you at ${p.x},${p.y}`);
+        }
+        // The rest of the level is laid as it is by the stairs: nothing moves to make room.
+        const base = go({}).level;
+        for (let i = 0; i < lv.w * lv.h; i++) if (lv.surf?.[i] && lv.surf[i] !== base.surf?.[i]) assert.fail(`${seed} depth ${depth}: grease at cell ${i} that the stairs do not lay`);
+        assert.deepEqual([lv.inkWells || null, lv.lamp && [lv.lamp.x, lv.lamp.y], lv.votives || null], [base.inkWells || null, base.lamp && [base.lamp.x, base.lamp.y], base.votives || null], `${seed} depth ${depth}: the same wells, lamp and candles`);
+      }
+    }
+  }
+  assert.ok(n >= 10, `tallow arrivals: ${n}`);
+});
+
+test('mapgen-1: a fall into Rootward leaves your sight where you stand, and the start unseen', () => {
+  // sealHollows works out sight (afterMove) while the handlers hold you at lv.start.
+  let n = 0;
+  for (const [seed, depth] of [['rf29', 14], ['rf2', 13], ...Array.from({ length: 30 }, (_, i) => [`rf${i + 40}`, 13 + (i % 2)])]) {
+    const g = quiet(() => new Game(reg).newRun(seed, 'wanderer'));
+    if (g.districtFor(depth)?.id !== 'rootward') continue;
+    quiet(() => { g.enterLevel(depth - 1); g.enterLevel(depth, { fell: true }); });
+    const lv = g.level, p = g.player, vis = Array.from(g.vis), si = idx(lv, lv.start.x, lv.start.y);
+    const startSeen = lv.seen[si];
+    quiet(() => g.afterMove({ quiet: true }));
+    n++;
+    assert.deepEqual(vis, Array.from(g.vis), `${seed} depth ${depth}: sight is from ${p.x},${p.y}`);
+    if (!g.vis[si] && edist(p.x, p.y, lv.start.x, lv.start.y) > 12) assert.ok(!startSeen, `${seed} depth ${depth}: the start is not marked seen`);
+  }
+  assert.ok(n >= 10, `Rootward falls: ${n}`);
+});
+
+test('mapgen-2: a city lamp or a night well never buries a gutterlight', () => {
+  for (const [seed, depth, id] of [['gu32', 11, 'gl-11-5'], ['gu20', 9, 'gl-9-0'], ['gu45', 9, 'gl-9-5']]) {
+    const chronicle = { ...emptyChronicle(), night: 5, gutters: [{ id, depth, name: 'Mara Vell', night: 4, nights: 3, oil: 300, calling: 'wanderer' }] };
+    const go = (opts) => quiet(() => { const g = new Game(reg).newRun(seed, 'wanderer', opts); g.enterLevel(depth - 1); g.enterLevel(depth); return g; });
+    const g = go({ chronicle }), lv = g.level, q = lv.gutters[0];
+    assert.ok(q, `${seed}: the gutterlight is set down`);
+    assert.equal(lv.tiles[idx(lv, q.x, q.y)], T.FLOOR, `${seed}: on bare floor`);
+    assert.ok(g.walkableAt(q.x, q.y), `${seed}: you can stand on it`);
+    // The lamp and the wells stand where they would with no Chronicle at all.
+    const bare = go({}).level;
+    assert.deepEqual([lv.lamp && [lv.lamp.x, lv.lamp.y], lv.inkWells || null], [bare.lamp && [bare.lamp.x, bare.lamp.y], bare.inkWells || null], `${seed}: same lamp and wells`);
+  }
+});
+
+test('mapgen-3: the Well-shaft bucket stacks onto a pile in the chest, as the chest does', () => {
+  const send = (g, it) => { g.lmBucket(g.level.landmark); return quiet(() => g.choose(g.s.pendingChoice.options.findIndex((o) => o.id === it.id))); };
+  const piles = (g, type) => g.s.town.stash.filter((x) => x.type === type).map((x) => x.qty);
+  {
+    const g = quiet(() => landmarkArena(reg, 'well_shaft', 'fix-bucket-a'));
+    g.s.town ||= { stock: {}, stash: [], trips: 0 };
+    g.s.town.stash.push(g.makeItem('p_heal', { qty: 2 }));
+    const it = g.makeItem('p_heal', { qty: 3 }); g.player.inv.push(it);
+    assert.ok(send(g, it));
+    assert.deepEqual(piles(g, 'p_heal'), [5], 'one pile');
+  }
+  {
+    const g = quiet(() => landmarkArena(reg, 'well_shaft', 'fix-bucket-b'));
+    g.s.town ||= { stock: {}, stash: [], trips: 0 };
+    g.s.town.stash.push(g.makeItem('p_heal', { qty: 2 }));
+    while (g.s.town.stash.length < STASH_MAX) g.s.town.stash.push(g.makeItem('dagger'));
+    const it = g.makeItem('p_heal', { qty: 1 }); g.player.inv.push(it);
+    assert.ok(send(g, it), 'a full chest still takes what stacks');
+    assert.ok(!g.player.inv.includes(it));
+    assert.deepEqual(piles(g, 'p_heal'), [3]);
+    assert.equal(g.s.town.stash.length, STASH_MAX);
+  }
+  {
+    const g = quiet(() => landmarkArena(reg, 'well_shaft', 'fix-bucket-c'));
+    g.s.town ||= { stock: {}, stash: [], trips: 0 };
+    while (g.s.town.stash.length < STASH_MAX) g.s.town.stash.push(g.makeItem('dagger'));
+    const blade = g.makeItem('dagger'); g.player.inv.push(blade);
+    const n0 = g.s.log.length;
+    assert.equal(send(g, blade), false, 'a full chest takes no new pile');
+    assert.ok(g.player.inv.includes(blade));
+    assert.match(g.s.log.slice(n0).map((l) => l.text).join(' '), /chest at home is full/);
+  }
+});
+
+test('fixes-1: the restock\'s random fill never adds to a stack you sold unidentified', () => {
+  const g = newGame('fix-restock-fill');
+  const shop = reg.shops.find((x) => x.id === 'alchemist');
+  const door = g.level.shops.find((x) => x.id === 'alchemist');
+  g.player.x = door.x; g.player.y = door.y; quiet(() => g.openShop(door.x, door.y));
+  const d = reg.items.find((x) => x.kind === 'potion' && x.freq > 0 && shop.sells(x) && !g.isKnown({ type: x.id }) && x.depth[0] <= g.stockDepth());
+  const type = d.id, st = () => g.s.town.stock.alchemist;
+  g.s.town.stock.alchemist = st().filter((x) => x.type !== type);
+  const it = g.makeItem(type, { qty: 1 }); g.player.inv.push(it);
+  quiet(() => g.sell('alchemist', it.id));
+  const standing = new Set([...(shop.always || []).map((a) => a.id), ...reg.items.filter((x) => [].concat(x.shop || []).includes('alchemist')).map((x) => x.id)]);
+  g.s.town.stock.alchemist = st().filter((x) => standing.has(x.type) || x.type === type);
+  // The fill's first pick is the type you sold; nothing is retired.
+  const pick = g.rng.weighted.bind(g.rng); let first = true;
+  g.rng.weighted = (pool, f) => (first ? ((first = false), pool.find((x) => x.id === type)) : pick(pool, f));
+  g.rng.chance = () => false;
+  g.restockShop(shop);
+  const mine = st().filter((x) => x.type === type && x.fromYou);
+  assert.deepEqual(mine.map((x) => x.qty), [1], 'your stack is as you left it');
+  // The shop's own stack of it, once it has one, still grows.
+  g.s.town.stock.alchemist = st().filter((x) => standing.has(x.type) || x.type === type);
+  const own = g.makeItem(type, { qty: 1 }); st().push(own);
+  first = true; g.restockShop(shop);
+  assert.equal(own.qty, 2);
+  assert.deepEqual(st().filter((x) => x.type === type && x.fromYou).map((x) => x.qty), [1]);
 });
 
 test('faith-5: Ember Dart on one at peace strikes nothing and does not stir it', () => {
@@ -1427,6 +1663,512 @@ test('render-6: a step or a zoom drops the hover outline, even when the tooltip 
     ui.refreshHover();
     assert.equal(shown, 1); assert.ok(ui.r.hover);
   });
+});
+
+// ---------- data and endings batch ----------
+
+// The worn fields that stats() and the arms engine sum over everything worn.
+const WORN_SUMMED = ['light', 'burn', 'chill', 'dazzle', 'oilDrink', 'thorns', 'ambush', 'fireTurns', 'dawnBane', 'resist', 'flashScorch',
+  'ac', 'dodge', 'stealth', 'dmgBonus', 'accMod', 'regen', 'oilSave', 'oilHeal', 'notice', 'crit', 'deflect',
+  'flashOil', 'flashCooldown', 'flashRadius', 'flashDaze', 'lanceRange', 'lanceTurns', 'lanceOil', 'lanceMark'];
+
+test('data-1/data-2: a holy relic carries no worn field, so a cold one gives nothing', () => {
+  const holy = reg.items.filter((d) => d.holy);
+  assert.ok(holy.length >= 3);
+  for (const d of holy) for (const k of WORN_SUMMED) assert.ok(!(k in d), `${d.id} carries the worn field ${k}`);
+  // The Rosary cold (0 devotion): no blow sets a foe alight.
+  const g = arena('fix-rosary', 'wanderer', 0), p = g.player;
+  const r = g.makeItem('r_rosary'); p.inv.push(r); g.toggleEquip(r.id);
+  assert.equal(g.holyHeld('r_rosary'), null);
+  assert.equal(g.wornSum('burn'), 0);
+  const m = put(g, 'ogre', p.x + 1, p.y); m.hp = m.maxHp = 99999;
+  let lit = 0;
+  for (let k = 0; k < 60; k++) { quiet(() => g.armsStrike(m)); if (m.status.burning) lit++; delete m.status.burning; }
+  assert.equal(lit, 0, 'no fire on hit');
+  // Warm, it still lightens the burn.
+  p.devotion = 10;
+  assert.equal(g.rosaryBurn(10), 8);
+  // The Finger cold: the lantern's reach is what it was.
+  const f = arena('fix-finger', 'wanderer', 0), q = f.player;
+  const light0 = f.stats().light;
+  const fi = f.makeItem('r_finger'); q.inv.push(fi); f.toggleEquip(fi.id);
+  assert.equal(f.holyHeld('r_finger'), null);
+  assert.equal(f.stats().light, light0);
+  // Warm, its bite still lands: 3 light on a thing of the dark.
+  q.devotion = 6;
+  assert.equal(f.stats().light, light0);
+  const shade = put(f, 'shade', q.x + 1, q.y); shade.hp = shade.maxHp = 200;
+  quiet(() => f.fingerHit(q, shade, 1));
+  assert.equal(shade.hp, 197);
+});
+
+test('data-3: the Alchemist perk adds its 30% to an Alchemist\'s own', () => {
+  const perk = reg.perks.find((k) => k.id === 'alch');
+  for (const [calling, before] of [['wanderer', 0], ['alchemist', 0.3]]) {
+    const g = quiet(() => new Game(reg).newRun('fix-alch', calling)), p = g.player;
+    assert.equal(p.bonus.potion || 0, before, calling);
+    quiet(() => perk.apply(p, g));
+    assert.equal(Math.round((p.bonus.potion || 0) * 10) / 10, before + 0.3, calling);
+    p.maxHp = 100; p.hp = 1;
+    quiet(() => reg.item.p_heal.use(g));
+    assert.equal(p.hp, 1 + Math.ceil(100 * 0.6 * (1.3 + before)), calling);
+  }
+});
+
+test('data-4: the Combat help gives the stagger share as the game reads it', () => {
+  const html = HELP_TABS.find((t) => t.id === 'fighting').html({});
+  assert.ok(html.includes(`${Math.round(STAGGER_FRAC * 100)}% of its health`), 'the stagger share');
+  assert.ok(!/a fifth/.test(html));
+});
+
+test('data-5: a kiln is said to give its oil, not to fill the lantern', () => {
+  const hint = HINTS.find((h) => h.id === 'kiln').text;
+  const city = HELP_TABS.find((t) => t.id === 'city').html({});
+  for (const [where, text] of [['hint', hint], ['log', WORKS_WORDS.kiln], ['help', city], ['tile', TILE[T.KILN].desc]]) {
+    assert.ok(!/fills? (it|your lantern)|refill/i.test(text), `${where}: ${text}`);
+  }
+  for (const text of [hint, city, TILE[T.KILN].desc]) assert.ok(text.includes(`${WORKS.kilnOil} oil`), text);
+});
+
+// The stone lifted on depth 3, its choice open.
+function liftedStone(seed, r = reg) {
+  const g = quiet(() => new Game(r).newRun(seed));
+  quiet(() => { for (let k = 1; k <= 3; k++) g.enterLevel(k, { arrive: 'down' }); });
+  g.s.monsters = [];
+  const p = g.player;
+  g.s.items.push(g.makeItem('dawnstone', { x: p.x, y: p.y }));
+  quiet(() => g.autoPickup());
+  assert.equal(g.s.pendingChoice?.kind, 'dawnstone');
+  return g;
+}
+const pickEnding = (g, id) => quiet(() => g.choose(g.s.pendingChoice.options.findIndex((o) => o.id === id)));
+
+test('endings-1: a fall on the road home and the title\'s past descents name the cause in words', () => {
+  for (const [kind, words] of [['cold', 'the cold'], ['spores', 'spores'], ['lightning', 'lightning']]) {
+    const g = liftedStone('fix-fell-' + kind), p = g.player;
+    pickEnding(g, 'road');
+    p.hp = 1;
+    quiet(() => g.damage(p, 50, kind, null));
+    assert.equal(g.s.ending, 'road'); assert.equal(g.s.dawn.fell.by, kind);
+    let html = '';
+    withPage(() => {
+      const ui = bareUi(g);
+      ui.openModal = (h) => { html = h; }; ui.flameLine = () => '';
+      ui.showGameOver();
+    });
+    assert.ok(html.includes(`fell on the road home in`) && html.includes(` to ${words}, after`), html.slice(0, 400));
+    assert.ok(!html.includes(` to a ${kind}`));
+  }
+  // The title's table reads deathBy the same way as the Wall of Names.
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes("r.deathBy ? ' to ' + esc(causeName(r.deathBy))"), 'Past descents: causeName');
+});
+
+test('endings-2: a mod ending that sets the road to true, or throws, never breaks the run', () => {
+  const linger = { name: 'fix-linger', setup(api) {
+    api.addEnding({ id: 'linger', name: 'Linger', desc: 'Keep going.', take(g) { g.s.dawn.road = true; g.advance(); } });
+    api.addEnding({ id: 'broken', name: 'Broken', desc: 'Throws.', take() { throw new Error('a mod bug'); } });
+    api.addEnding({ id: 'empty', name: 'Empty', desc: 'An empty road.', take(g) { g.s.dawn.road = {}; g.advance(); } });
+  } };
+  const r = quiet(() => buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, [...mods, linger]));
+  const g = liftedStone('fix-linger', r), p = g.player;
+  pickEnding(g, 'linger');
+  assert.equal(g.s.over, false);
+  assert.equal(typeof g.s.dawn.road, 'object');
+  assert.equal(g.s.dawn.road.top, 3);
+  assert.ok(g.onDawnRoad());
+  const up = g.level.start; p.x = up.x; p.y = up.y;
+  quiet(() => g.ascend());
+  assert.equal(g.s.depth, 2);
+  assert.equal(g.s.dawn.road.depths, 1);
+  // A take that throws: the stone is not left lifted with no way to win.
+  const b = liftedStone('fix-broken', r);
+  pickEnding(b, 'broken');
+  assert.equal(b.s.over, true); assert.equal(b.s.won, true); assert.equal(b.s.ending, 'end');
+  // An object road with no `from` ({}) is rebuilt too: depths climbed are counted, not NaN.
+  const e = liftedStone('fix-empty', r), q = e.player;
+  pickEnding(e, 'empty');
+  assert.equal(e.s.dawn.road.from, 3);
+  const up2 = e.level.start; q.x = up2.x; q.y = up2.y;
+  quiet(() => e.ascend());
+  assert.equal(e.s.depth, 2);
+  assert.equal(e.s.dawn.road.depths, 1);
+  assert.equal(e.summary().road.depths, 1);
+});
+
+test('endings-3: after Today\'s descent the Line does not blame the daily for an empty memory list', () => {
+  class Fake { constructor(c, game) { this.chron = c; this.reg = reg; this.game = game; this.meta = {}; } chronicle() { return this.chron; } }
+  installChronicleUi(Fake);
+  const g = quiet(() => new Game(reg).newRun('daily-2026-12-13', 'wanderer', { daily: true }));
+  g.s.daily = true;
+  const daily = /Today’s descent is the same for everyone/;
+  assert.match(new Fake(emptyChronicle(), g).lineHtml(), daily, 'during the daily');
+  g.s.over = true; g.s.won = true;
+  const html = new Fake(emptyChronicle(), g).lineHtml();
+  assert.ok(!daily.test(html), 'a finished daily');
+  assert.match(html, /Nothing yet/);
+});
+
+// ---------- mods batch ----------
+
+const modBase = { monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES };
+const modReg = (...extra) => quiet(() => buildRegistry(modBase, [...mods, ...extra]));
+
+test('mods-1: a mod that removes the knight, the shade or the skitter never breaks the Warden\'s hall or a summon', () => {
+  for (const gone of ['knight', 'shade', 'skitter']) {
+    const r = modReg({ name: `no ${gone}`, setup(api) { api.removeMonster(gone); } });
+    assert.ok(!r.monster[gone]);
+    const g = quiet(() => new Game(r).newRun(`fix-rm-${gone}`, 'wanderer'));
+    quiet(() => g.enterLevel(MAX_DEPTH));
+    assert.ok(g.level.boss, 'the Warden\'s hall');
+    assert.ok(!g.s.monsters.some((m) => m.type === gone), `no ${gone} in the hall`);
+    // A hunting caller next to the player, its summon roll forced: it fights on instead.
+    for (const caller of ['priest', 'warden']) {
+      const d = r.monster[caller];
+      g.s.monsters = [];
+      const p = g.player;
+      const spot = N4.map(([dx, dy]) => ({ x: p.x + 2 * dx, y: p.y + 2 * dy })).find((c) => g.isFree(c.x, c.y)) || N4.map(([dx, dy]) => ({ x: p.x + dx, y: p.y + dy })).find((c) => g.isFree(c.x, c.y));
+      const m = g.spawn(caller, spot.x, spot.y, { hunting: true });
+      m.target = { x: p.x, y: p.y };
+      quiet(() => g.afterMove());
+      const chance = g.rng.chance.bind(g.rng);
+      g.rng.chance = (c) => (c === d.summon?.chance ? true : chance(c));
+      try { for (let k = 0; k < 8 && !g.s.over; k++) quiet(() => g.monsterTurn(m)); } finally { g.rng.chance = chance; }
+      assert.ok(g.s.monsters.every((x) => r.monster[x.type]), `${caller}: nothing unregistered spawned`);
+      if (d.summon && d.summon.id !== gone) assert.ok(g.s.monsters.some((x) => x.type === d.summon.id), `${caller} still summons its ${d.summon.id}`);
+    }
+  }
+});
+
+test('mods-2: under ?nomods a descent played with file mods waits untouched, and loads whole without it', () => {
+  const was = globalThis.localStorage, mem = new Map();
+  globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  try {
+    const bell = { name: 'Bell mod', fileMod: true, file: 'bell.js', setup(api) { api.addItem({ id: 'fix_bell', kind: 'charm', name: 'fix bell', glyph: '"', colour: '#c87', depth: [1, 15], freq: 0, value: 10, desc: 'x' }); } };
+    const withFiles = modReg(bell), without = modReg();
+    const g = quiet(() => new Game(withFiles).newRun('fix-nomods', 'wanderer'));
+    g.player.inv.push(g.makeItem('fix_bell'));
+    store.set(SAVE_KEY, g.toJSON());
+    const raw = store.raw(SAVE_KEY);
+    assert.deepEqual(JSON.parse(raw).fileMods, ['Bell mod']);
+    const page = (r, off) => {
+      const ui = Object.create(UI.prototype);
+      ui.reg = r; ui.fileModsState = { failed: [], off };
+      ui.titled = 0; ui.showTitle = () => { ui.titled++; };
+      ui.setGame = (gg) => { ui.game = gg; }; ui.after = () => {}; ui.r = { setGame() {} };
+      quiet(() => ui.boot(null));
+      return ui;
+    };
+    const held = page(without, true);
+    assert.ok(!held.game, 'not loaded under ?nomods');
+    assert.equal(held.titled, 1);
+    assert.equal(held.heldForMods(), true);
+    assert.match(held.fileModsNoteHtml(), /waits, untouched/);
+    assert.equal(store.raw(SAVE_KEY), raw, 'the save is left as it was');
+    // An import (or Undo import) that stores a plain descent: it no longer waits.
+    const plain = quiet(() => new Game(without).newRun('fix-nomods-plain', 'wanderer')).toJSON();
+    store.set(SAVE_KEY, plain);
+    held.reloadFromStore();
+    assert.ok(!held.heldForMods(), 'Continue is back for a plain descent');
+    assert.doesNotMatch(held.fileModsNoteHtml(), /waits, untouched/);
+    store.set(SAVE_KEY, JSON.parse(raw));
+    held.reloadFromStore();
+    assert.ok(held.heldForMods(), 'an imported descent with file mods waits too');
+    // Back without ?nomods: the whole run, the bell too.
+    const back = page(withFiles, false);
+    assert.ok(back.game?.player.inv.some((it) => it.type === 'fix_bell'));
+    assert.ok(!back.heldForMods());
+    // Abandoning the held descent for a new one: the note goes with it.
+    store.set(SAVE_KEY, JSON.parse(raw));
+    const gone = page(without, true);
+    gone.closeModal = () => {}; gone.meta = {}; gone.chronicle = () => emptyChronicle();
+    quiet(() => gone.newRun('fix-nomods-fresh', gone.lastBuild()));
+    assert.equal(store.get(SAVE_KEY, null).seed, 'fix-nomods-fresh');
+    assert.ok(!gone.heldForMods());
+    assert.doesNotMatch(gone.fileModsNoteHtml(), /waits, untouched/);
+    // A run with no file mods still continues under ?nomods.
+    store.set(SAVE_KEY, plain);
+    assert.ok(page(without, true).game, 'a plain run continues under ?nomods');
+    // A descent saved by another version is set aside as ever, not held: New
+    // descent would otherwise write over it without asking.
+    const older = { ...JSON.parse(raw), v: SAVE_VERSION - 1 };
+    store.set(SAVE_KEY, older);
+    const olderRaw = store.raw(SAVE_KEY);
+    const aside = page(without, true);
+    assert.ok(!aside.game);
+    assert.equal(aside.oldSave, 'older');
+    assert.equal(aside.oldSaveKept, true);
+    assert.equal(store.raw(OLD_SAVE_KEY), olderRaw, 'kept whole under OLD_SAVE_KEY');
+    assert.equal(store.raw(SAVE_KEY), null);
+    assert.ok(!aside.heldForMods());
+    assert.doesNotMatch(aside.fileModsNoteHtml(), /waits, untouched/);
+  } finally { globalThis.localStorage = was; }
+});
+
+test('mods-3: a mod theme no district names turns up in real levels by its depth and weight', () => {
+  const theme = { id: 'fix_bonepit', name: 'bone pits', depth: [6, 14], weight: 2, msg: 'Bones crunch underfoot.', rubble: 2 };
+  const r = modReg({ name: 'bone pits', setup(api) { api.addTheme(theme); } });
+  const seen = {};
+  quiet(() => {
+    for (let i = 0; i < 6; i++) {
+      const g = new Game(r).newRun(`fix-theme-${i}`, 'wanderer');
+      for (let d = 2; d <= 14; d++) { g.enterLevel(d); const t = g.level.theme || '-'; (seen[t] ||= []).push(d); }
+    }
+  });
+  assert.ok((seen.fix_bonepit || []).length >= 3, JSON.stringify(seen));
+  assert.ok(seen.fix_bonepit.every((d) => d >= 6 && d <= 14), 'only within its depth');
+  // Without it, the same seeds give the same themes as ever: the district's own conditions.
+  const plain = modReg();
+  for (let i = 0; i < 3; i++) {
+    const a = quiet(() => new Game(plain).newRun(`fix-theme-${i}`, 'wanderer')), b = quiet(() => new Game(reg).newRun(`fix-theme-${i}`, 'wanderer'));
+    for (let d = 2; d <= 14; d++) {
+      quiet(() => { a.enterLevel(d); b.enterLevel(d); });
+      assert.equal(a.level.theme, b.level.theme);
+      if (a.level.theme) assert.ok(a.districtFor(d).conditions.includes(a.level.theme));
+    }
+  }
+});
+
+test('mods-5: a built-in mod whose setup throws leaves nothing of itself live', () => {
+  const half = { name: 'Half a mod', setup(api) {
+    api.addMonster({ id: 'fix_toad', name: 'fix toad', glyph: 't', colour: '#575', hp: 8, atk: '1d4', acc: 55, dodge: 5, armour: 0, speed: 100, xp: 4, depth: [1, 3], freq: 40, desc: 'x' });
+    api.editMonster('rat', { name: 'TYPO RAT' });
+    api.on('afterMove', () => {});
+    api.addItem({ id: 'fix_x', kind: 'charm', name: 'x' }).oops();
+  } };
+  const plain = modReg(), r = modReg(half);
+  assert.ok(!r.modNames.includes('Half a mod') && !r.builtInModNames.includes('Half a mod'));
+  assert.ok(!r.monster.fix_toad && !r.item.fix_x);
+  assert.equal(r.monster.rat.name, plain.monster.rat.name);
+  assert.equal((r.hooks.afterMove || []).length, (plain.hooks.afterMove || []).length);
+  assert.deepEqual(r.modNames, plain.modNames, 'the other mods still load');
+  assert.deepEqual(r.fileModsFailed, [], 'a built-in mod is not a file to switch off');
+});
+
+test('mods-6: removing a file mod that runs in this page asks for the reload', () => {
+  const was = globalThis.localStorage, mem = new Map();
+  globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  try {
+    store.set(FILEMODS_KEY, []); // glow.js was removed from the list; it still runs here
+    withPage((els) => {
+      const ui = Object.create(UI.prototype);
+      ui.reg = { ...reg, fileMods: ['Glow'], fileModFiles: ['glow.js'], builtInModNames: [] };
+      ui.fileModsState = { failed: [], off: false };
+      let html = '';
+      ui.openModal = (h) => { html = h; };
+      ui.showMods();
+      assert.match(html, /glow\.js<\/td><td>removed; runs until you reload/);
+      assert.match(html, /class="btn main" id="m-reload"/, 'Reload is the main button');
+      // Nothing removed: Back stays the main one.
+      ui.reg = { ...ui.reg, fileMods: [], fileModFiles: [] };
+      ui.showMods();
+      assert.match(html, /class="btn main" id="m-back"/);
+      assert.ok(!/removed; runs/.test(html));
+    });
+  } finally { globalThis.localStorage = was; }
+});
+
+// ---------- audio and motion batch ----------
+
+// A pretend AudioContext that records each AudioParam's automation, so an
+// envelope can be read back at any time, as the browser would compute it.
+function fakeAudioCtx() {
+  const params = [];
+  const param = (v = 0) => {
+    const p = { value: v, ev: [], setValueAtTime(x, t) { p.ev.push(['set', x, t]); }, linearRampToValueAtTime(x, t) { p.ev.push(['lin', x, t]); },
+      exponentialRampToValueAtTime(x, t) { p.ev.push(['exp', x, t]); }, setTargetAtTime() {} };
+    params.push(p); return p;
+  };
+  const node = (extra) => ({ connect: (n) => n, disconnect() {}, start() {}, stop() {}, ...extra });
+  const gains = [];
+  const ctx = {
+    currentTime: 0, sampleRate: 8000, state: 'running', resumed: 0,
+    resume() { ctx.resumed++; ctx.state = 'running'; return Promise.resolve(); }, suspend() { return Promise.resolve(); },
+    createGain: () => { const g = node({ gain: param(1) }); gains.push(g); return g; },
+    createStereoPanner: () => node({ pan: param(0) }),
+    createBiquadFilter: () => node({ frequency: param(350), Q: param(1) }),
+    createOscillator: () => node({ frequency: param(440) }),
+    createBufferSource: () => node({}),
+    createBuffer: (ch, n) => ({ getChannelData: () => new Float32Array(n) }),
+  };
+  return { ctx, gains };
+}
+// An AudioParam's value at time x from its recorded events (set, linear and exponential ramps).
+function paramAt(p, x) {
+  let v = p.value, t0 = 0;
+  for (const [kind, val, t] of p.ev) {
+    if (t <= x) { v = val; t0 = t; continue; }
+    if (kind === 'lin') return v + (val - v) * (x - t0) / (t - t0);
+    if (kind === 'exp') return v * (val / v) ** ((x - t0) / (t - t0));
+    return v;
+  }
+  return v;
+}
+const withoutTimers = (fn) => { const st = globalThis.setTimeout; globalThis.setTimeout = () => 0; try { return fn(); } finally { globalThis.setTimeout = st; } };
+
+test('audio-1: a chord or pluck holds its envelope until its last note has reached its peak', () => {
+  let checked = 0;
+  for (const [k, r0] of Object.entries(SOUNDS)) {
+    if (!((r0.type === 'chord' || r0.type === 'pluck') && r0.step && r0.freqs?.length > 1)) continue;
+    const r = { ...r0 }; delete r.also;
+    const { ctx, gains } = fakeAudioCtx();
+    const a = new Audio(true); a.ctx = ctx; a.buffers = {};
+    const out = ctx.createGain();
+    withoutTimers(() => a.voice(r, {}, out, out));
+    const env = gains[1]; // the first gain voice() makes is the outer envelope
+    const peak = r.gain, t = 0.005 + (r.delay || 0);
+    const attack = Math.min(r.dur * 0.8, r.attack ?? 0.004);
+    for (let i = 0; i < r.freqs.length; i++) {
+      // From each note's start until it has finished its attack, the outer envelope is at its peak
+      // (it was -43 dB for lowOil's second note; holding only until the last start left echo's third -9 dB).
+      for (const at of [t + r.step * i, t + r.step * i + attack]) {
+        const db = 20 * Math.log10(paramAt(env.gain, Math.max(at, t + attack)) / peak);
+        assert.ok(db > -0.5, `${k}: note ${i + 1} at ${(at - t).toFixed(3)} s is ${db.toFixed(1)} dB under the first`);
+      }
+    }
+    // And it still fades out within its time: the last ramp ends dur after the last note starts.
+    const last = env.gain.ev.at(-1);
+    assert.equal(last[0], 'exp');
+    assert.ok(Math.abs(last[2] - (t + r.step * (r.freqs.length - 1) + r.dur)) < 1e-9, `${k}: fade ends ${last[2]}`);
+    checked++;
+  }
+  assert.ok(checked >= 30, `checked ${checked} stepped sounds`);
+  // A plain tone is unchanged: one ramp up, one down, ending at dur.
+  const { ctx, gains } = fakeAudioCtx();
+  const a = new Audio(true); a.ctx = ctx; a.buffers = {};
+  withoutTimers(() => a.voice({ type: 'tone', wave: 'sine', freq: 440, dur: 0.3, gain: 0.05 }, {}, ctx.createGain(), null));
+  assert.deepEqual(gains[1].gain.ev.map((e) => e[0]), ['set', 'lin', 'exp']);
+  assert.ok(Math.abs(gains[1].gain.ev[2][2] - 0.305) < 1e-9);
+});
+
+test('audio-2: the in-game Reduce motion stops every animation the system setting stops', () => {
+  // Every rule inside a @media (prefers-reduced-motion: reduce) block has a twin
+  // under html.reduce-motion in the same file, and nothing animates on
+  // no-preference alone without leaving the class out.
+  const files = [...readdirSync(new URL('../src/', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => `../src/${f}`), '../css/style.css'];
+  const norm = (x) => x.replace(/\s+/g, ' ').trim();
+  let blocks = 0;
+  for (const f of files) {
+    const src = readFileSync(new URL(f, import.meta.url), 'utf8');
+    const flat = norm(src);
+    for (const m of src.matchAll(/@media\s*\(prefers-reduced-motion:\s*(reduce|no-preference)\)\s*\{/g)) {
+      let depth = 1, i = m.index + m[0].length; const start = i;
+      while (depth && i < src.length) { if (src[i] === '{') depth++; else if (src[i] === '}') depth--; i++; }
+      const body = src.slice(start, i - 1);
+      for (const rule of body.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const sels = rule[1].split(',').map(norm), decl = norm(rule[2]);
+        for (const sel of sels) {
+          if (m[1] === 'reduce') {
+            assert.ok(flat.includes(`html.reduce-motion ${sel}`), `${f}: "${sel}{${decl}}" has no html.reduce-motion twin`);
+          } else if (/animation|transition/.test(decl)) {
+            assert.ok(sel.startsWith('html:not(.reduce-motion)'), `${f}: "${sel}" moves on no-preference even with Reduce motion on`);
+          }
+        }
+        blocks++;
+      }
+    }
+  }
+  assert.ok(blocks >= 7, `found ${blocks} reduced-motion rules: the scan is reading the CSS`);
+  // The Night card's lines start hidden and are shown by their animation: the twin shows them.
+  const chron = norm(readFileSync(new URL('../src/ui-chronicle.js', import.meta.url), 'utf8'));
+  assert.ok(/html\.reduce-motion \.nightcard \.ch li,html\.reduce-motion \.nightcard \.lnpage\{animation:none;opacity:1\}/.test(chron));
+});
+
+test('audio-3: stored volumes are checked on load, so a bad one cannot break the sound', () => {
+  const v = (audio) => new Audio(true, { audio }).vol;
+  assert.deepEqual(v({ master: '80%', sfx: 5, amb: -1 }), { master: 0.8, sfx: 1, amb: 0 }, 'not a number: the default; out of range: clamped');
+  assert.deepEqual(v({ master: '0.5', sfx: 0.25 }), { master: 0.5, sfx: 0.25, amb: 0.7 });
+  assert.deepEqual(v('loud'), { master: 0.8, sfx: 0.9, amb: 0.7 });
+  assert.deepEqual(v(null), { master: 0.8, sfx: 0.9, amb: 0.7 });
+  // null (how JSON writes NaN) reads as the import does: the usual value, not 0.
+  assert.deepEqual(v({ master: null, sfx: undefined, amb: 0 }), { master: 0.8, sfx: 0.9, amb: 0 });
+  assert.deepEqual(Object.keys(v({ master: 0.4, extra: 9 })), ['master', 'sfx', 'amb'], 'nothing else comes in');
+  // With a checked value the graph builds whole (it threw on the first click before).
+  const { ctx } = fakeAudioCtx();
+  const a = new Audio(true, { audio: { master: '80%' } }); a.ctx = ctx;
+  ctx.createDynamicsCompressor = () => ({ threshold: {}, knee: {}, ratio: {}, attack: {}, release: {}, connect: (n) => n });
+  ctx.createConvolver = () => ({ connect: (n) => n });
+  ctx.destination = {};
+  const gainSet = (g) => { let val = 1; Object.defineProperty(g.gain, 'value', { get: () => val, set: (x) => { if (!Number.isFinite(x)) throw new TypeError('non-finite'); val = x; } }); return g; };
+  const cg = ctx.createGain; ctx.createGain = () => gainSet(cg());
+  a.build();
+  assert.equal(a.master.gain.value, 0.8);
+  assert.ok(a.ambLp && a.sfxIn && a.musicBus, 'every bus is there');
+});
+
+test('audio-4: on a volume slider the keys for sound and its sheet work as changed', () => {
+  const ui = Object.create(UI.prototype);
+  const slider = (key) => ({ key, target: { tagName: 'INPUT', type: 'range' }, preventDefault() {} });
+  const passed = [];
+  ui.modalKey = (e) => passed.push(e.key);
+  ui.meta = {};
+  for (const k of ['m', 'M', 'Enter', 'Escape', 'q', 'x']) ui.onKey(slider(k));
+  assert.deepEqual(passed, ['m', 'M', 'Enter', 'Escape'], 'default keys');
+  passed.length = 0;
+  ui.meta = { keys: bindKey(bindKey({}, 'q', 'sound', KEYMAP).ov, 'Q', 'soundsheet', KEYMAP).ov };
+  for (const k of ['m', 'M', 'q', 'Q', 'x']) ui.onKey(slider(k));
+  assert.deepEqual(passed, ['q', 'Q'], 'moved: the new keys pass, the old ones do nothing');
+  // A text field still passes only Enter and Esc.
+  passed.length = 0;
+  ui.onKey({ key: 'q', target: { tagName: 'INPUT', type: 'text' } });
+  assert.deepEqual(passed, []);
+  // The sheet's line names the keys as they are now.
+  let html = '';
+  withPage(() => {
+    const s = Object.create(UI.prototype);
+    s.sfx = { on: true, vol: { master: 0.8, sfx: 0.9, amb: 0.7 } };
+    s.openModal = (h) => { html = h; };
+    s.meta = { keys: ui.meta.keys };
+    s.showSound();
+    assert.match(html, /<kbd>q<\/kbd> switches it on and off, and <kbd>Q<\/kbd> opens this sheet/);
+    s.meta = {};
+    s.showSound();
+    assert.match(html, /<kbd>m<\/kbd> switches it on and off, and <kbd>M<\/kbd> opens this sheet/);
+    s.meta = { keys: { act: { m: null } } };
+    s.showSound();
+    assert.match(html, /During play, <kbd>M<\/kbd> opens this sheet\./, 'an unbound key leaves its clause out');
+  });
+});
+
+test('audio-5: nothing wakes the sound while the tab is hidden', () => {
+  const was = globalThis.document;
+  try {
+    const { ctx } = fakeAudioCtx();
+    ctx.state = 'suspended';
+    const a = new Audio(true); a.ctx = ctx; a.buffers = {};
+    a.sfxIn = ctx.createGain(); a.sfxVerb = ctx.createGain();
+    a.syncAmbience = a.syncMusic = () => {};
+    let voiced = 0; const voice = a.voice; a.voice = (...x) => { voiced++; return withoutTimers(() => voice.apply(a, x)); };
+    globalThis.document = { hidden: true };
+    a.resume(); a.ensure(); a.play('door'); a.play('pickup');
+    assert.equal(ctx.resumed, 0, 'still suspended while hidden');
+    assert.equal(voiced, 0, 'no sound scheduled on the stopped clock');
+    globalThis.document = { hidden: false };
+    a.play('door');
+    assert.equal(ctx.resumed, 1, 'shown again: it wakes');
+    assert.ok(voiced > 0, 'and plays');
+  } finally { globalThis.document = was; }
+});
+
+test('audio-6: every shipped sound uses only the parameters its type reads', () => {
+  const SHARED = ['type', 'dur', 'gain', 'attack', 'delay', 'rev', 'pan', 'vary', 'also'];
+  const USED = { // what Audio.voice() and osc() read for each type
+    tone: ['freq', 'to', 'wave', 'wobble', 'depth', 'lp'],
+    noise: ['color', 'filter', 'freq', 'to', 'q', 'stutter'],
+    chord: ['freqs', 'gains', 'step', 'wave', 'wobble', 'depth', 'lp'],
+    pluck: ['freq', 'freqs', 'step', 'bright'],
+  };
+  const bad = [];
+  const walk = (r, path) => {
+    for (const p of Object.keys(r)) if (!SHARED.includes(p) && !USED[r.type].includes(p)) bad.push(`${path}: ${r.type} ignores ${p}`);
+    (r.also || []).forEach((x, i) => walk(x, `${path}.also[${i}]`));
+  };
+  for (const [k, r] of Object.entries(SOUNDS)) walk(r, k);
+  assert.deepEqual(bad, []);
+  // The three that had it wrong keep their character with parameters that work.
+  assert.equal(SOUNDS.quicken.type, 'pluck');
+  assert.ok(SOUNDS.quicken.freqs.every((f, i, a) => !i || f > a[i - 1]), 'quickening: a fast rising run of ticks');
+  for (const k of ['pray', 'parley']) assert.ok(SOUNDS[k].also.some((x) => x.type === 'tone' && x.wobble), `${k}: the murmur wavers`);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -1,6 +1,7 @@
 // Level generation: room-and-corridor levels, natural caves, and the final hall.
 import { T, TILE, walkable } from './tiles.js';
 import { ROOMS, THEMES } from './data/rooms.js';
+import { DISTRICTS } from './data/districts.js';
 import { placeUmbral } from './data/umbral.js';
 import { stampLandmark } from './landmarks.js';
 
@@ -321,12 +322,17 @@ function addTraps(lv, rng, depth, maxDepth, theme) {
 
 // A level in a district: its own generator if it has one registered (falling
 // back to rooms and corridors if that fails), else caves or rooms. A theme, when
-// rolled, comes from the district's conditions.
+// rolled, comes from the district's conditions, joined by any theme no district
+// names (a mod's api.addTheme) by its own depth and weight.
 function districtLevel(rng, depth, content, district, themes) {
   let theme = null;
   if (depth >= 2 && rng.chance(0.35)) {
     const conds = (district.conditions || []).map((id) => themes.find((t) => t.id === id)).filter(Boolean);
-    theme = conds.length ? rng.pick(conds) : rng.weighted(themes, (t) => (depth >= t.depth[0] && depth <= t.depth[1] ? t.weight ?? 1 : 0));
+    const named = new Set(DISTRICTS.flatMap((d) => d.conditions || []));
+    const extra = themes.filter((t) => !named.has(t.id) && !conds.includes(t) && depth >= t.depth[0] && depth <= t.depth[1]);
+    // With no such theme the pick is as it always was (the same seeds, the same levels).
+    theme = conds.length && !extra.length ? rng.pick(conds)
+      : rng.weighted(conds.length ? [...conds, ...extra] : themes, (t) => (conds.includes(t) || (depth >= t.depth[0] && depth <= t.depth[1]) ? t.weight ?? 1 : 0));
   }
   const gen = district.gen && content.generators?.[district.gen];
   if (gen) {

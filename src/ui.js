@@ -155,7 +155,8 @@ export class UI {
     const s = save || store.get(SAVE_KEY, null);
     // A save that isn't even JSON can never load: clear it out.
     if (!save && !s && store.raw(SAVE_KEY)) { store.del(SAVE_KEY); this.loadFailed = true; }
-    if (s && !s.over) {
+    // Under ?nomods a descent played with mods from files waits, untouched (heldForMods).
+    if (s && !s.over && !this.heldForMods(s)) {
       try {
         const g = new Game(this.reg, s);
         g.endRest(); // a save made mid-rest has the lantern shuttered for the rest
@@ -181,6 +182,15 @@ export class UI {
       }
     }
     this.showTitle();
+  }
+
+  // Under ?nomods a descent played with mods from files waits, untouched, for
+  // them: loaded now it would lose everything they added (Game.dropUnknown),
+  // and the next save would make that for good. Only a save this version can
+  // play waits; one of another version is set aside by boot as ever. Read from
+  // what is stored now, so an abandoned or imported-over descent no longer waits.
+  heldForMods(s = store.get(SAVE_KEY, null)) {
+    return !!(this.fileModsState?.off && !(this.game && !this.game.s.over) && s && !s.over && s.v === SAVE_VERSION && Array.isArray(s.fileMods) && s.fileMods.length);
   }
 
   setGame(g) {
@@ -262,9 +272,11 @@ export class UI {
 
   onKey(e) {
     // In a text field only Enter and Esc reach the sheet; a slider (the volumes) has no
-    // use for letters, so m and M still mute and close the Sound and motion sheet there.
+    // use for letters, so the keys for sound (m) and the Sound and motion sheet (M),
+    // whichever keys they are now, still mute and close the sheet there.
     if (e.target.tagName === 'INPUT') {
-      const pass = e.key === 'Enter' || e.key === 'Escape' || (e.target.type === 'range' && (e.key === 'm' || e.key === 'M'));
+      const act = this.keymap[e.key];
+      const pass = e.key === 'Enter' || e.key === 'Escape' || (e.target.type === 'range' && (act === 'sound' || act === 'soundsheet'));
       if (pass && this.modalKey) this.modalKey(e);
       return;
     }
@@ -885,6 +897,7 @@ export class UI {
   showTitle() {
     const save = store.get(SAVE_KEY, null);
     const hasSave = this.game && !this.game.s.over ? true : !!(save && !save.over && save.v === SAVE_VERSION);
+    const held = this.heldForMods(save); // no Continue under ?nomods
     const runs = this.chronicle().records;
     const best = runs.reduce((b, r) => (r.score > (b?.score ?? -1) ? r : b), null);
     const wins = runs.filter((r) => r.won).length;
@@ -904,7 +917,7 @@ export class UI {
     const at = live ? this.game.s : save;
     const start = (seed, build) => (hasSave && at ? this.confirmAbandon(() => this.newRun(seed, build), at.depth, at.player?.level) : this.newRun(seed, build));
     const who = (r) => { const kin = this.buildLabel({ ancestry: r.ancestry, calling: r.calling || r.kit }); return `${esc(r.name || '-')}${kin ? `<small>${esc(kin)}</small>` : ''}`; };
-    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.dawn ? 'Won at dawn' : r.keeper ? KEEPER_TEXT.record : r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(r.deathBy) : ''}${moddedMark(r)}${r.walk?.name ? `<small>${r.walk.passed ? 'avenged' : 'walked'} ${esc(r.walk.name)}’s road</small>` : ''}</td><td class="depth">${r.deepestName ? `${esc(r.deepestName)}<small>depth ${r.deepest}</small>` : r.deepest != null ? `Depth ${esc(r.deepest)}` : ''}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td class="seed">${esc(r.seed ?? '')}</td></tr>`).join('');
+    const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.dawn ? 'Won at dawn' : r.keeper ? KEEPER_TEXT.record : r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(causeName(r.deathBy)) : ''}${moddedMark(r)}${r.walk?.name ? `<small>${r.walk.passed ? 'avenged' : 'walked'} ${esc(r.walk.name)}’s road</small>` : ''}</td><td class="depth">${r.deepestName ? `${esc(r.deepestName)}<small>depth ${r.deepest}</small>` : r.deepest != null ? `Depth ${esc(r.deepest)}` : ''}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td class="seed">${esc(r.seed ?? '')}</td></tr>`).join('');
     const rates = descentRates(runs, this.chronicle().totals);
     const frac = (o) => (o.runs ? `${o.wins} of ${o.runs} <small>${Math.round((100 * o.wins) / o.runs)}%</small>` : '<small>-</small>');
     const callName = (id) => this.reg.calling?.[id]?.name || id;
@@ -925,8 +938,8 @@ export class UI {
       ${this.loadFailed ? '<p class="unlock">Your last descent could not be loaded. Something in the save was broken beyond mending. Start a new one.</p>' : ''}
       ${this.fileModsNoteHtml()}
       <div class="btns">
-        ${hasSave ? '<button class="btn main" id="t-cont">Continue descent</button>' : ''}
-        <button class="btn ${hasSave ? '' : 'main'}" id="t-new">New descent</button>
+        ${hasSave && !held ? '<button class="btn main" id="t-cont">Continue descent</button>' : ''}
+        <button class="btn ${hasSave && !held ? '' : 'main'}" id="t-new">New descent</button>
         ${last ? `<button class="btn" id="t-again" title="Start at once with the character you made last time">Again as ${esc(last.name)}</button>` : ''}
         <button class="btn" id="t-daily">Today’s descent</button>
         ${walkableRoads(this.chronicle()).length ? '<button class="btn" id="t-walk" title="Start a descent on the seed of a recent death, with a mark where they fell">Walk their road</button>' : ''}
@@ -947,7 +960,7 @@ export class UI {
         return;
       }
       if (e.key === 'Escape' && live) this.closeModal();
-      if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') (hasSave ? cont() : create());
+      if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') (hasSave && !held ? cont() : create());
       // n starts a new descent only when there is none to lose (n is also a movement key).
       if (e.key === 'n' && !hasSave) create();
     }, live);
@@ -1641,7 +1654,7 @@ export class UI {
     const line = (kin ? `${esc(who)}, ${esc(withArticle(kin))}. ` : '') + (s.dawn
       ? `${s.name ? esc(s.name) + ' carried' : 'You carried'} the Dawnstone up every depth to Emberwell after ${turns}, and the city saw its first morning in an age. A dawn win: the score counts double.`
       : s.keeper ? KEEPER_TEXT.line(s.name ? esc(s.name) : '', turns)
-      : fell ? `${s.name ? esc(s.name) + ' lifted' : 'You lifted'} the Dawnstone and won the night, then fell on the road home in ${esc(g.depthName(fell.depth, true))}${fell.by ? ` to ${esc(['poison', 'flames'].includes(fell.by) ? fell.by : withArticle(fell.by))}` : ''}, after ${turns}. The win stands.`
+      : fell ? `${s.name ? esc(s.name) + ' lifted' : 'You lifted'} the Dawnstone and won the night, then fell on the road home in ${esc(g.depthName(fell.depth, true))}${fell.by ? ` to ${esc(causeName(fell.by))}` : ''}, after ${turns}. The win stands.`
       : s.won
       ? `${s.name ? esc(s.name) + ' carried' : 'You carried'} the light out of the dark after ${turns}.`
       : `Killed by ${esc(s.deathBy ? causeName(s.deathBy) : 'the dark')} after ${s.turn} turn${s.turn === 1 ? '' : 's'}.`);

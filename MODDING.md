@@ -156,6 +156,9 @@ export default {
 ```
 
 If a mod throws an error, the game skips it and logs the error to the browser console.
+Anything its `setup` added before the error is left out too (the registry is built
+again without it), and the title screen's *Mods loaded* line does not list it.
+Changes it made to shared data directly (pushing onto `DISTRICTS`, say) stay.
 
 ### Loading a mod from a file
 
@@ -189,7 +192,11 @@ file copy of a built-in mod shows as both, with a note that both are running.
   that file, so none of it is live. If a mod breaks the game
   later, during play, add `?nomods` to the address: the page then loads none of
   them, and you can switch the culprit off; the sheet's button then reads
-  *Reload without ?nomods*.
+  *Reload without ?nomods*. A descent played with mods from files is not
+  loaded under `?nomods` (it would lose what they added): it waits in the save,
+  untouched, and continues once you reload without `?nomods`. Starting a new
+  descent there asks first, as it always does with one in progress. (A descent
+  saved by another version of the game is set aside as usual, not held.)
 - **The Chronicle.** A descent played with one (in any session) gets
   `mods: [names]` in its record, and the title screen and the Wall of Names mark
   it *modded*. It still counts towards totals and unlocks. A record without
@@ -532,7 +539,7 @@ api.addItem({
 | Event | Arguments after `game` |
 |---|---|
 | `newRun` | |
-| `levelStart` | `{ revisit, from, arrive }`: the level is `game.level`, depth is `game.s.depth` (0 is the town). `revisit` is true when you come back to a kept level; `arrive` is `'down'`, `'up'`, `'fell'` or `'recall'`. |
+| `levelStart` | `{ revisit, from, arrive, land }`: the level is `game.level`, depth is `game.s.depth` (0 is the town). `revisit` is true when you come back to a kept level; `arrive` is `'down'`, `'up'`, `'fell'` or `'recall'`. On a first arrival `land` is `{ x, y }`, where the player came in (they stand at `lv.start` while the handlers run); a revisit has none. |
 | `enterTown` | `{ from }` (the depth you came from, or null at the start of a run) |
 | `buy`, `sell` | `item, price, shopId` |
 | `service` | `service, cost, shopId` |
@@ -676,7 +683,8 @@ The shop the player stands in is `game.s.shop`; the UI opens it. Handy methods:
 `game.itemValue(it)`, `game.buyPrice(it, shopId)`, `game.sellPrice(it, shopId)`,
 `game.shopStock(shopId)` (the item list, which you may change), `game.buy(shopId, stockId)`,
 `game.sell(shopId, invId)`, `game.service(shopId, serviceId)`, `game.stash()`,
-`game.restockShop(def)`. Spendable gold is `game.player.gold`; `game.s.stats.gold` counts all
+`game.stashFits(it)` and `game.stashAdd(it)` (into the chest from anywhere, onto a pile
+of the same if it stacks), `game.restockShop(def)`. Spendable gold is `game.player.gold`; `game.s.stats.gold` counts all
 gold found (the score).
 
 ## Uniques
@@ -833,7 +841,10 @@ store plain data on it (the shrine stores `altar: { x, y }`).
 
 A room-and-corridor level from depth 2 to 14 sometimes gets a theme (`THEMES` in
 `src/data/rooms.js`): flooded depths, fungal depths, a ruined district. The theme's
-`msg` is shown on arrival.
+`msg` is shown on arrival. A district rolls one of its own `conditions` (see
+Districts). A theme that no district names, like this one, joins every
+district's pick within its `depth`, by its `weight` (the built-in themes weigh 2).
+To keep one to a district instead, push its id onto that district's `conditions`.
 
 ```js
 api.addTheme({
@@ -871,7 +882,7 @@ All of it is plain data in `DISTRICTS` in `src/data/districts.js`:
 | `gen` | The id of a level generator (see below), or `null` for rooms and corridors. |
 | `cavesChance` | When there is no generator, the chance a level is natural caves. A generator may read it too: the Chandlers' Ward's, the Wickworks' and Rootward's do (`ctx.district.cavesChance`). |
 | `ecology` | `{ monsterId: multiplier }`. Multiplies how often a monster turns up here. It only works inside the monster's own `depth` range. |
-| `conditions` | Theme ids. When a level rolls a theme (about a third of levels from depth 2), it is one of these. |
+| `conditions` | Theme ids. When a level rolls a theme (about a third of levels from depth 2), it is one of these, or a theme no district names (see Level themes). |
 | `lore` | The line on the card and in the log. |
 | `names` | `{ words, places }`: the street-name tables. Leave it out and set `fixedName` for a place with one name. |
 | `cardTitle` | Optional. The small-caps line on the arrival card, instead of the district's name in capitals. The Warden's Hall uses it so the card doesn't say its name twice. |
@@ -926,8 +937,16 @@ whoever plays and whatever the Chronicle holds: the daily descent and *Walk
 their road* rely on it. Use the `rng` you are handed (or `game.rng` in a
 handler) and the rule holds for your mod too; `Math.random()` breaks it. What
 play does on arrival (a lucky coin doubling the gold, an item that fell from
-above) is play, and differs. Revisits and everything after the arrival roll on
-the run's own stream, as before.
+above) is play, and differs. How you came in is not: on a first arrival the
+handlers see the player standing at `lv.start` whether they took the stairs,
+climbed, fell or read a scroll of recall (they are put where they landed
+afterwards, on new floor if a handler built there), and no trap is spotted until
+the handlers are done. To keep something away from where the player really came
+in, measure from `info.land`, not the drawn cells: what fell in ahead of them
+(`umbralArrive`) is set down 3 steps from it, and play may differ from there.
+Sight worked out while they are held (`game.afterMove`) marks nothing on the
+map, and it is worked out again from where they land. Revisits and everything after the arrival roll on the
+run's own stream, as before.
 
 Your level must set `lv.start` (where you arrive; it becomes the stairs up) and
 `lv.rooms` (a list of `{ x, y, w, h, cx, cy }`, used for special rooms; the first
@@ -1072,7 +1091,7 @@ api.addEnding({
 | `id` | Saved in the choice and in `game.s.ending` when it wins. Reusing `end` replaces END HERE. |
 | `name`, `desc` | The button. |
 | `ok(game)` | Optional. Offer it only when this returns true (an error counts as false). |
-| `take(game, choice)` | What choosing it does. It must either end the run with `game.winDescent(id)` (which sets `s.won`, `s.over` and `s.ending`, shows the win and fires `win`), or set the run going again: set `game.s.dawn.road` to something truthy and call `game.advance()` so the world moves on. If it does neither, the game ends the run with END HERE, so a broken ending can never leave the stone lifted and the run stuck. |
+| `take(game, choice)` | What choosing it does. It must either end the run with `game.winDescent(id)` (which sets `s.won`, `s.over` and `s.ending`, shows the win and fires `win`), or set the run going again on the Dawn Road with `game.takeDawnRoad()`, which wakes the depth, queues the first hollows and sets the world moving. A road set by hand (`game.s.dawn.road`, then `game.advance()`) must be the object `takeDawnRoad` builds (`{ from, turn, top, depths, refuge }`); one without a numeric `from` (`true`, `{}`) is replaced by it, but the depth you set out on is not woken and sends no hollows. If `take` neither ends the run nor sets a road, including when it throws before doing either, the game ends the run with END HERE, so a broken ending can never leave the stone lifted and the run stuck. |
 
 `game.choose(i)` takes option `i` (`game.chooseEnding(i)` underneath).
 `game.declineChoice()` does **not** walk away from this choice: it takes END
@@ -1764,12 +1783,15 @@ one, and `holyRelic` when you carry a holy relic.
 | Relic | Kind | Needs (votary) | What it does |
 |---|---|---|---|
 | the Censer of Saint Ivo (`r_censer`) | tool, kept | a use: 4 (3) | `game.swingCenser`: a turn, noise 3; every thing of the dark within 4 on a clear line takes 2d4 light and is afraid 6 (a boss only burns); anything else within 2 is dazzled; fx `censer`; counts `s.faith.relicUse`. Not in town. |
-| the Lamplighters' Rosary (`r_rosary`) | charm | hold 10 (6) | the `'oilBurn'` filter x0.8 (`burn`), and the `'devotionGain'` filter +1 (`each`) |
-| the Finger of the Tallow Saint (`r_finger`) | charm | hold 6 (4) | the `'hit'` event: a blow that lands on a thing of the dark adds 3 light (`light`, fx `fingerBite`); the `'playerDamage'` filter: a thing of the dark's blows deal 2 less (`ward`), never below 1 |
+| the Lamplighters' Rosary (`r_rosary`) | charm | hold 10 (6) | the `'oilBurn'` filter x0.8 (`oilMult`), and the `'devotionGain'` filter +1 (`each`) |
+| the Finger of the Tallow Saint (`r_finger`) | charm | hold 6 (4) | the `'hit'` event: a blow that lands on a thing of the dark adds 3 light (`biteLight`, fx `fingerBite`); the `'playerDamage'` filter: a thing of the dark's blows deal 2 less (`ward`), never below 1 |
 
 A mod adds its own the same way: `api.addItem({ id, kind, relic: true, holy:
 true, vault: 0, freq: 0, depth, found, desc, faithAt: { hold: 8, votary: 5 } })`,
-then read `game.holyHeld(id)` in a filter or hook.
+then read `game.holyHeld(id)` in a filter or hook. Give its own numbers names
+that no worn field uses (`light`, `burn`, `ac` and the rest): those are summed
+over everything you wear, warm or cold, so a relic carrying one would give it
+without the devotion.
 
 **State:** `level.reliquary`, tiles 50-51, `it.warm`, `s.faith.reliquaries`
 and `s.faith.relicUse`, all plain JSON (no new `SAVE_VERSION`: the branch's 11
@@ -2259,7 +2281,8 @@ uses is out of sight of the level's start by a fixed reach, `REMNANT.sight` (8,
 plus lit ground in line of sight), not by the arriving lantern. Nothing the
 Chronicle adds moves it: the pack comes before the secrets pack, so a district
 vault is dug after the hold and keeps clear of it, and gutterlights are not
-avoided (one the hold lands on is set down again afterwards). A new player and
+avoided (one the hold, the city lamp or a night well lands on is set down again
+afterwards, by its own seed: `game.settleGutters()` in `src/flame.js`). A new player and
 a veteran on the same seed meet the same hold in the same spot. The depth is
 fixed by the seed alone. The spot is fixed by the seed and the streets, with
 one exception from play: the hold keeps clear of whatever lies on the level
@@ -2826,8 +2849,12 @@ Every recipe has a `type`, a `dur` (seconds, at most 3) and a `gain` (peak loudn
 |---|---|---|
 | `tone` | one oscillator, gliding | `wave` (`'sine'`, `'triangle'`, `'square'`, `'sawtooth'`), `freq` → `to` (Hz), `lp` (lowpass, Hz), `wobble` (vibrato speed, Hz) and `depth` (vibrato width, 0.05 is 5%) |
 | `noise` | a filtered burst of hiss | `color` (`'white'` bright, `'pink'` softer, `'brown'` rumbly), `filter` (`'lowpass'`, `'bandpass'`, `'highpass'`), `freq` → `to` (the filter sweeps), `q` (how narrow), `stutter` (chops it into a guttering on-off) |
-| `chord` | several notes | `freqs: [Hz, ...]`, `gains: [0..1, ...]` (one per note), `step` (seconds between notes; 0 plays them together), `wave` |
+| `chord` | several notes | `freqs: [Hz, ...]`, `gains: [0..1, ...]` (one per note), `step` (seconds between notes; 0 plays them together), `wave`, and `lp`, `wobble`, `depth` as for a tone |
 | `pluck` | plucked string notes | `freq` or `freqs`, `step`, `bright` (how bright the attack is, Hz) |
+
+A field the type does not list does nothing: a `stutter` on a tone or a `wobble` on noise is
+ignored (layer a tone with `wobble` in `also` to make noise waver). In a `chord` or `pluck`
+each note lasts `dur` from its own start, so the whole sound takes `step` × (notes − 1) + `dur`.
 
 All types also take `attack` (fade-in seconds), `delay` (seconds), `rev` (0-1, how much
 goes into the shared echo), `pan` (-1 left to 1 right) and `vary` (up to 0.5: each play
@@ -3795,7 +3822,10 @@ and only once: `lv.greased` is set, a plain flag saved with the level) it calls
 `game.layGrease()`, which lays `GREASE.patches` blobs on room floors (the ward's
 building shells, square and yard; any floor on its caves levels), each `r` cells
 round its centre (the centre always, the rest each with chance `fill`), none
-within `clear` steps of the arrival point or either stairs. It also listens for
+within `clear` steps of `lv.start` or either stairs. When the handlers are done,
+`enterLevel` calls `game.greaseLanded(x, y)`, which clears any grease within
+`clear` steps of where you came in (after a fall or a scroll of recall), so the
+level is laid the same however you arrive. It also listens for
 `'kill'` and calls `game.tallowDeath(m)`: a monster with `tallow: true` dying on
 such a level, on oil or grease or right beside it, drops its torch in with
 chance `torch`. The cell under it (or the first flammable one beside it) catches;

@@ -38,7 +38,7 @@ export function installModsUi(UI) {
   // The title screen's note about files that failed to load, as HTML, or ''.
   P.fileModsNoteHtml = function fileModsNoteHtml() {
     const st = this.fileModsState || {};
-    if (st.off) return '<p class="unlock">Mods from files are off for this page (<code>?nomods</code>). Load the page without it to switch them back on.</p>';
+    if (st.off) return `<p class="unlock">Mods from files are off for this page (<code>?nomods</code>). Load the page without it to switch them back on.${this.heldForMods() ? ' <span id="t-held">Your descent was played with mods from files, so it waits, untouched, until they are back. Switch off the one that breaks the game on the Mods sheet, then reload without <code>?nomods</code> to continue.</span>' : ''}</p>`;
     const note = failedNote(st.failed || []);
     return note ? `<p class="unlock bad">${note}</p>` : '';
   };
@@ -63,7 +63,9 @@ export function installModsUi(UI) {
       : r.on ? (st.off ? 'on (this page has ?nomods)' : 'on from the next load') : r.loaded ? 'off from the next load' : 'off');
     // Under ?nomods nothing from a file loaded, so a file that is on is not a change
     // to apply; the reload button then loads the page without ?nomods.
-    const changed = !st.off && rows.some((r) => r.on !== r.loaded && !r.failed);
+    // A file removed from the list while it runs here is a change too: it runs until the reload.
+    const gone = st.off ? [] : (this.reg.fileModFiles || []).filter((f) => !list.some((e) => e.name === f));
+    const changed = !st.off && (rows.some((r) => r.on !== r.loaded && !r.failed) || gone.length > 0);
     this.openModal(`
       <h2>Mods</h2>
       <p>A mod changes the game: new monsters, items, rules (see <code>MODDING.md</code>). Built in: ${builtIn.length ? esc(builtIn.join(', ')) : 'none'}.</p>
@@ -73,8 +75,9 @@ export function installModsUi(UI) {
       <p class="k">Choose a <code>.js</code> file written like <code>mods/example.js</code>. It is kept in this browser, not in an export, and loads when the page reloads. Its <code>'./…'</code> and <code>'../…'</code> imports are read as if the file were in the site’s <code>mods/</code> folder. A descent played with one is marked <i>modded</i> in the Chronicle. If one breaks the game, add <code>?nomods</code> to the address to start without them.</p>
       <div class="btns"><button class="btn" id="m-add">Load a mod from a file…</button><input type="file" id="m-file" accept=".js,.mjs,text/javascript" hidden></div>
       <p id="m-msg" role="status" class="k">${esc(msg)}</p>
-      ${rows.length ? `<div class="scroll"><table class="runs modlist"><thead><tr><th>File</th><th>State</th><th></th></tr></thead><tbody>
+      ${rows.length || gone.length ? `<div class="scroll"><table class="runs modlist"><thead><tr><th>File</th><th>State</th><th></th></tr></thead><tbody>
         ${rows.map((r, i) => `<tr><td>${esc(r.name)}</td><td>${state(r)}</td><td class="n"><button class="btn mini" data-on="${i}">${r.on ? 'Turn off' : 'Turn on'}</button> <button class="btn mini" data-rm="${i}">Remove</button></td></tr>`).join('')}
+        ${gone.map((f) => `<tr class="gone"><td>${esc(f)}</td><td>removed; runs until you reload</td><td></td></tr>`).join('')}
       </tbody></table></div>` : '<p class="k" style="color:var(--dim)">No mods from files yet.</p>'}
       <div class="btns">
         <button class="btn ${changed ? 'main' : ''}" id="m-reload">${st.off ? 'Reload without <code>?nomods</code>' : 'Reload to apply'}</button>

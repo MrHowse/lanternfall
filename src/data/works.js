@@ -1,7 +1,7 @@
 // The Wickworks (depths 9-10): the lamp foundry. Numbers for the map
 // (src/gen/wickworks.js) and for what the foundry still does (src/works.js):
 // bellows that blast flame up through the floor grates on a beat you can read,
-// and lamp kilns whose oil troughs fill your lantern once each.
+// and lamp kilns whose oil troughs top up your lantern (kilnOil) once each.
 //
 // The map: one long foundry hall across the level, with workshops packed along
 // both sides, a casting floor off it (a kept room: landmarks such as the Great
@@ -47,7 +47,7 @@ export const WORKS_WORDS = {
   hitMon: 'The bellows blast catches {name}.',
   warnStep: 'That vent is about to blast. Move into it again to step on anyway.',
   waitVent: 'You wait for the vents ahead to blast before going on.',
-  kiln: 'You fill your lantern from the kiln’s oil trough. It is warm, and smells of the foundry.',
+  kiln: 'You pour the kiln’s warm oil into your lantern. It smells of the foundry.',
   kilnFull: 'Your lantern is already full. The kiln’s oil can wait.',
   kilnCold: 'The trough is dry. You drew this kiln’s oil already.',
   kilnNoLantern: 'You have no lantern in hand to fill.',

@@ -221,6 +221,8 @@ export class Game {
       // announces exactly what it would have without the save and load.
       this.seenMonsters = new Set(Array.isArray(save.seen) ? save.seen : []);
       delete save.seen;
+      // A lamp lit in an older save left holes in its ring (doors, smoke, dug stone): fill them. Only sets light.
+      if (save.level?.lamp?.lit) this.markRing?.(save.level.lamp);
       this.afterMove({ quiet: true });
     }
   }
@@ -413,7 +415,7 @@ export class Game {
     const kept = from !== depth ? s.levels[depth] : null;
     delete s.levels[depth];
     const p = this.player;
-    if (kept) this.restoreLevel(kept);
+    if (kept) { this.restoreLevel(kept); if (s.level.lamp?.lit) this.markRing?.(s.level.lamp); } // (holes from an older save: see the constructor)
     else this.onLevelStream(depth, 'level', () => {
       s.level = depth === 0 ? this.makeTown() : generateLevel(this.rng, depth, MAX_DEPTH, this.reg, this.districtFor(depth));
       this.nameLevel(s.level, depth);
@@ -427,21 +429,45 @@ export class Game {
     const lv = s.level;
     const at = arrive === 'up' && lv.stairs ? lv.stairs : lv.start;
     p.x = at.x; p.y = at.y;
-    if (arrive === 'fell' || (arrive === 'recall' && depth > 0)) {
-      const spot = randomFloor(lv, this.rng, (x, y) => this.walkableAt(x, y) && !inSpecial(lv, x, y) && !this.trapAt(x, y) && !this.s.monsters.some((m) => m.hp > 0 && dist(m.x, m.y, x, y) <= 5));
+    const fall = arrive === 'fell' || (arrive === 'recall' && depth > 0);
+    const landing = () => randomFloor(lv, this.rng, (x, y) => this.walkableAt(x, y) && !inSpecial(lv, x, y) && !this.trapAt(x, y) && !this.s.monsters.some((m) => m.hp > 0 && dist(m.x, m.y, x, y) <= 5));
+    if (fall) {
+      const spot = landing();
       if (spot) { p.x = spot.x; p.y = spot.y; }
     }
     // Something standing on the stairs steps aside.
-    const blocker = this.monsterAt(p.x, p.y);
-    if (blocker) { const spot = this.freeNear(p.x, p.y, 3, blocker); if (spot) { blocker.x = spot.x; blocker.y = spot.y; } else blocker.hp = 0; }
+    const stepAside = () => {
+      const blocker = this.monsterAt(p.x, p.y);
+      if (blocker) { const spot = this.freeNear(p.x, p.y, 3, blocker); if (spot) { blocker.x = spot.x; blocker.y = spot.y; } else blocker.hp = 0; }
+    };
+    if (kept) stepAside();
     const movedIn = kept ? this.moveIn(s.turn - (kept.left ?? s.turn)) : 0;
     this.seenMonsters = new Set();
+    // On a new level, traps are spotted only after its arrival handlers (below):
+    // what you spot depends on where you land and on your light.
+    this.holdSpot = !kept;
     this.afterMove();
     if (depth === 0 && from != null && from > 0) this.restockTown();
     if (depth === 0) this.bounties(); else this.checkBounties();
     // A new level's arrival (its lamp, landmark, wells, caches) rolls on a stream of its own too.
     if (kept) this.emit('levelStart', { revisit: !!kept, from, arrive });
-    else this.onLevelStream(depth, 'arrive', () => this.emit('levelStart', { revisit: false, from, arrive }));
+    else {
+      // And it is made the same however you arrive (stairs, a fall, a scroll): its
+      // handlers see you at the level's start, then you are put where you came in.
+      // They are told where you came in (info.land), and sight worked out while you
+      // are held there marks nothing seen (afterMove: this.pinned).
+      const land = { x: p.x, y: p.y };
+      p.x = lv.start.x; p.y = lv.start.y;
+      this.pinned = land.x !== lv.start.x || land.y !== lv.start.y;
+      try { this.onLevelStream(depth, 'arrive', () => this.emit('levelStart', { revisit: false, from, arrive, land: { ...land } })); } finally { this.holdSpot = false; this.pinned = false; }
+      if (p.x === lv.start.x && p.y === lv.start.y) { p.x = land.x; p.y = land.y; } // a handler that moved you (the Lamp Line) has its way
+      // Something they built may stand where you fell (a lamp, a well, a hold).
+      const moved = fall && (!this.walkableAt(p.x, p.y) || inSpecial(lv, p.x, p.y)) && landing();
+      if (moved) { p.x = moved.x; p.y = moved.y; }
+      stepAside();
+      this.greaseLanded?.(p.x, p.y); // laid clear of lv.start: now clear of you (src/surfaces.js)
+      if (moved || p.x !== lv.start.x || p.y !== lv.start.y) this.afterMove(); else this.spotTraps();
+    }
     // levelStart handlers may change tiles (a city lamp, a landmark): rebuild the chase map so it is not one move stale.
     this.playerMap = this.playerDistances(this.level, this.player.x, this.player.y, this.passable());
     if (depth === 0) this.emit('enterTown', { from });
@@ -514,6 +540,7 @@ export class Game {
     this.spawnUniques();
     if (lv.boss) {
       for (const id of ['knight', 'shade', 'knight']) {
+        if (!this.reg.monster[id]) continue; // a mod removed it (api.removeMonster)
         const spot = this.freeNear(lv.boss.x - 4, lv.boss.y, 5, { type: id });
         if (spot) this.spawn(id, spot.x, spot.y, { asleep: true });
       }
@@ -768,6 +795,7 @@ export class Game {
     this.los = new Uint8Array(n);
     this.vis = new Uint8Array(n);
     const st = this.stats(), light = st.light;
+    const seen0 = this.pinned ? lv.seen.slice() : null; // held at lv.start for a new level's handlers (enterLevel): you are not there
     // A doorLight relic lets the lantern's light (and so your sight) pass closed doors within its radius.
     // Smoke (src/surfaces.js) blocks sight as a wall does.
     const sf = lv.surf;
@@ -780,9 +808,10 @@ export class Game {
       if ((x - px) * (x - px) + (y - py) * (y - py) <= reach2 || lv.lit[i]) { vis[i] = 1; lv.seen[i] = 1; }
     });
     this.lanternSight(); // the pool of light round a set-down lantern
+    if (seen0) for (let i = 0; i < n; i++) lv.seen[i] = seen0[i];
     if (quiet) { this.playerMap = this.playerDistances(lv, p.x, p.y, this.passable()); return; }
     for (const it of this.s.items) if (this.vis[idx(lv, it.x, it.y)]) it.seen = true;
-    this.spotTraps();
+    if (!this.holdSpot) this.spotTraps(); // held while a new level's arrival handlers run (enterLevel)
     this.noticeRooms();
     this.playerMap = this.playerDistances(lv, p.x, p.y, this.passable());
     // Notice monsters that have just come into view.
@@ -1264,7 +1293,7 @@ export class Game {
     if (d.act && d.act(this, m, { dd, seesPlayer, inLos }) === true) return;
     if (this.ask('monsterAct', false, m, { dd, seesPlayer, inLos })) return;
 
-    if (d.summon && m.hunting && seesPlayer && m.summoned < d.summon.max && rng.chance(d.summon.chance)) {
+    if (d.summon && this.reg.monster[d.summon.id] && m.hunting && seesPlayer && m.summoned < d.summon.max && rng.chance(d.summon.chance)) {
       const spot = this.freeNear(m.x, m.y, 2, { type: d.summon.id });
       if (spot) {
         this.spawn(d.summon.id, spot.x, spot.y, { hunting: true });
@@ -1796,6 +1825,8 @@ export class Game {
       else if (!TILE[lv.tiles[i]]?.walk) break; // w2-waterglass: glass, shelves and casks stop the ray (no sealed pockets beyond)
     }
     if (dug.length) this.fx.push({ t: 'dust', cells: dug });
+    // A lit lamp's ring now reaches past the stone that hid part of it (as burnRoot, src/roots.js).
+    if (dug.length && lv.lamp?.lit) { this.markRing?.(lv.lamp); lv.version = (lv.version || 0) + 1; this.lightDirty?.(); }
     return dug.length;
   }
 
@@ -2007,8 +2038,13 @@ export class Game {
     const id = c.options[i]?.id ?? 'end';
     const e = this.reg.endings.find((x) => x.id === id) || this.reg.endings.find((x) => x.id === 'end');
     this.s.pendingChoice = null;
-    if (e?.take) e.take(this, c);
+    if (e?.take) { try { e.take(this, c); } catch (err) { console.error('Ending failed:', e.id, err); } }
     else this.winDescent('end');
+    // A road that is not the road's object (a mod's `true`, or `{}` with no
+    // `from`) becomes one, as takeDawnRoad builds it: the Dawn Road's code reads
+    // its fields. Only the object: this depth is not woken and sends no hollows.
+    const road = this.s.dawn?.road, s = this.s;
+    if (road && typeof road?.from !== 'number') s.dawn.road = { from: s.depth, turn: s.turn, top: s.depth, depths: 0, refuge: {} };
     // An ending must finish the run or let it go on; never leave it lifted and stuck.
     if (!this.s.over && !this.s.dawn?.road) this.winDescent('end');
     return true;
@@ -2355,21 +2391,23 @@ export function buildRegistry(base, mods = []) {
   for (const pack of PACKS) {
     try { pack.setup(api); } catch (e) { console.error('Pack failed:', pack.name, e); }
   }
-  const brokeFiles = [];
+  const broke = [];
   for (const mod of mods) {
     try {
       mod.setup(api); reg.modNames.push(mod.name);
       if (mod.fileMod) { reg.fileMods.push(mod.name); reg.fileModFiles.push(mod.file || mod.name); } else reg.builtInModNames.push(mod.name);
     } catch (e) {
       console.error('Mod failed:', mod.name, e);
-      if (mod.fileMod) { brokeFiles.push(mod); reg.fileModsFailed.push({ name: mod.file || mod.name, error: String(e?.message || e).split('\n')[0] }); }
+      broke.push(mod);
+      if (mod.fileMod) reg.fileModsFailed.push({ name: mod.file || mod.name, error: String(e?.message || e).split('\n')[0] });
     }
   }
-  // A file mod's setup may add content before it throws. Build again without
-  // those files, so what the title screen calls switched off is really gone
-  // and nothing from them is live in a run that is not marked modded.
-  if (brokeFiles.length) {
-    const again = buildRegistry(base, mods.filter((m) => !brokeFiles.includes(m)));
+  // A mod's setup may add content before it throws. Build again without those
+  // mods, so a mod the game skips (one the title screen does not list, or
+  // calls switched off) is really gone, and nothing from a file is live in a
+  // run that is not marked modded.
+  if (broke.length) {
+    const again = buildRegistry(base, mods.filter((m) => !broke.includes(m)));
     again.fileModsFailed = [...reg.fileModsFailed, ...again.fileModsFailed];
     return again;
   }

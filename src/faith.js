@@ -402,7 +402,7 @@ export const faithMethods = {
     return this.devotion() >= this.faithNeed(this.idef(it)) ? this.idef(it) : null;
   },
   // 'oilBurn': the Rosary's lighter burn.
-  rosaryBurn(v) { const d = this.holyHeld('r_rosary'); return d ? v * d.burn : v; },
+  rosaryBurn(v) { const d = this.holyHeld('r_rosary'); return d ? v * d.oilMult : v; },
   // 'devotionGain': the Rosary's +1 a source.
   rosaryGain(n) { const d = this.holyHeld('r_rosary'); return d ? n + d.each : n; },
   // 'hit': the Finger's light on a thing of the dark.
@@ -411,9 +411,9 @@ export const faithMethods = {
     if (att !== p || !(dmg > 0) || !def || def === p || def.hp <= 0) return;
     const d = this.holyHeld('r_finger');
     if (!d || !this.darkThing?.(this.mdef(def))) return;
-    this.msg(RELIC_TEXT.fingerBite(d.light), 'hit');
+    this.msg(RELIC_TEXT.fingerBite(d.biteLight), 'hit');
     this.fx.push({ t: 'fingerBite', x: def.x, y: def.y });
-    this.damage(def, d.light, 'light', p);
+    this.damage(def, d.biteLight, 'light', p);
   },
   // 'playerDamage': the Finger takes `ward` off a thing of the dark's blows (never below 1).
   fingerWard(n, target, kind, source) {

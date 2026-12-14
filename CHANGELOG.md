@@ -200,6 +200,123 @@ What changed, newest first, written for players. Each entry ends with a short
   default (or dropped from a list); the sim now names the known ids and exits.
 - **`bench.mjs --json 500` plays 500 turns.** A turn count after a flag that
   takes no value was ignored; bench now reads it as the other tools do.
+- **A cold Rosary sets nothing alight, and a cold Finger lights nothing.** The
+  Lamplighters' Rosary kept its oil saving in a field the arms engine reads as
+  a weapon's fire, so wearing it set about four blows in five alight, cold or
+  warm. The Finger of the Tallow Saint kept its bite in the field your lantern's
+  reach is summed from, so it gave +3 light radius, cold or warm. Each now gives
+  only what its description says, and only while warm. *For modders:* the
+  fields are `oilMult` (the Rosary) and `biteLight` (the Finger); a holy
+  relic's own numbers must not use a worn field's name.
+- **The Alchemist perk helps an Alchemist.** The perk set your potion bonus to
+  30% instead of adding 30%, so the Alchemist calling, which starts with 30%,
+  gained nothing from it. It now adds: potions heal an Alchemist who takes it
+  60% more.
+- **The Combat help gives the stagger share right.** It said "a fifth of its
+  health (30%)"; it now says 30%, the share the game reads.
+- **Kilns say how much oil they give.** The kiln's hint, log line, tile and the
+  City help said it fills your lantern; it gives up to 150 oil (more for the
+  Wisp-sworn), once. The words now say so.
+- **The end screen and the title name a death in words.** A fall on the Dawn
+  Road read "to a cold" or "to a spores", and the title's past descents "Died
+  to cold" or "Died to deep ogre"; they now read "to the cold", "to spores" and
+  "to a deep ogre", as the Wall of Names does.
+- **A mod ending cannot break the road home.** An ending that set
+  `s.dawn.road` to `true`, as the endings contract said it could, broke the
+  next stairs up with an error; and an ending whose `take` threw left the stone
+  lifted with no way to win. *For modders:* `game.takeDawnRoad()` is the way to
+  set out (it wakes the depth and queues the first hollows). A road set by hand
+  without a numeric `from` (`true`, `{}`) is replaced by the object
+  `takeDawnRoad` builds, though the depth you set out on is not woken and sends
+  no hollows. A `take` that throws is logged; if it neither ended the run nor
+  set a road, the run ends with END HERE.
+- **After Today's descent, the Line says the right thing.** Once a daily was
+  over, the Line of the Flame still said the flame keeps its memories to itself
+  because today's descent is the same for everyone. The next descent is not a
+  daily, so it now gives the usual words.
+- **A depth is the same however you come into it.** Falling in (a collapse, a
+  chasm or a bridge giving way) or being set down by a scroll of recall could
+  move its city lamp, night wells, wayside candles, Remnants' hold, echo and even
+  its monsters, because the arrival worked around where you landed and around the
+  traps you had just spotted. It no longer does, so Today's descent and a walked
+  road match for anyone who arrives that way. A depth you skip (Saint Ivo's Steps
+  drop you two) or first climb into from below can still differ, because what
+  comes once a run (a landmark, the Remnants' hold) is dealt out in the order you
+  meet the depths. What fell in ahead of you still lands at least 3 steps from
+  you, a Chandlers' Ward depth has no grease within 6 steps of where you land,
+  and your sight and map start from where you land. *For modders:* on a first
+  arrival the `levelStart` handlers see the player at `lv.start` and are told
+  where they really came in (`info.land`); traps are spotted once they are done.
+- **A gutterlight is never buried.** A city lamp or a night well could be set
+  down on a fallen delver's gutterlight, so you could not stand on it and its
+  oil and heirloom were lost. It is now set down again beside them. *For
+  modders:* `game.settleGutters()` (src/flame.js) runs before the district vault.
+- **The well bucket stacks.** Sending something that stacks (potions, arrows)
+  up the Well-shaft made a second pile in your chest, and a full chest refused
+  it even with a pile of the same there. It now goes on the pile, as at home.
+  *For modders:* `game.stashAdd(it)` (src/town.js).
+- **A shop's own potions are labelled.** After you sold a shop a potion you had
+  not identified, the shop's own new ones of that kind could be added to your
+  unlabelled stack and sold cheap, unnamed. They now never join your stack.
+- **Cast again (S) does not waste the spell on stone.** S cast at a monster you
+  only sensed (clarity) through a wall, or past a corner the spell's line
+  clips, spending oil and a turn on the stone. It now casts only at one in sight
+  that the line reaches, and otherwise opens the aim.
+- **Digging opens a lamp's ring.** Stone dug out with a wand of digging inside a
+  lit lamp's ring stayed dark for good, so a shade there stayed hidden in the
+  lamp's own light. The ring now reaches there, and holes kept in an older save
+  are filled when it loads.
+- **Removing a monster is safe.** A mod that removed the knight or the shade
+  (`api.removeMonster`) crashed the game on reaching the Warden's Hall, and one
+  that removed the skitter crashed it when a priest called for help. The hall now
+  goes without the missing guard, and a monster whose summon is gone fights on.
+- **`?nomods` never costs you your descent.** Opening the page with `?nomods`
+  went straight back into a run played with mods from files, dropped everything
+  they had added (from the healthy mods too) and saved it that way. That run now
+  waits, untouched, until you reload without `?nomods`; the title screen says
+  so, and New descent asks before it starts over it. A descent saved by
+  another version is still set aside as before, and once the waiting descent
+  is abandoned or an import replaces it, the title stops saying it waits.
+- **A mod's own level theme turns up.** A theme added with `api.addTheme` never
+  appeared, because every district rolls only its own conditions. A theme no
+  district names now joins the pick within its `depth`, by its `weight`.
+  *For modders:* MODDING's Level themes example works as written; push a theme's
+  id onto a district's `conditions` to keep it to that district.
+- **The exercises pass when your mod is also in mods/index.js.** As the first
+  lesson says to do; before, the checker failed a correct solution.
+- **A broken mod is wholly skipped.** A mod in `mods/index.js` whose `setup`
+  threw partway was left out of *Mods loaded* but kept what it added before the
+  error. Now none of it is live, as with a mod from a file.
+- **Removing a running mod asks for the reload.** On the Mods sheet, removing a
+  file that runs in this page now lists it as running until you reload and
+  makes *Reload to apply* the main button, as turning it off does.
+- **Every note of a run of notes is heard.** Sounds that play notes one after
+  another (the low-oil warning, a level gained, a relic, the dawn, the Keeper,
+  pickups and coins) faded every note after the first, some nearly to silence:
+  the low-oil warning's second note was 43 dB down, a pickup's or a coin's
+  13 dB. Each note now sounds at full strength.
+  *For modders:* in a `chord` or `pluck`, each note lasts `dur` from its own
+  start.
+- **Reduce motion stops the moving page too.** Turned on under *Sound and
+  motion*, it stopped the map's motion but not the page's: the Chronicle's
+  candles, the Shaft's marker, the oil bar's shake, the swimming wave, the
+  district card and Lore slide-ins and the bars' easing still moved unless your
+  system asked for less motion. They now stop with the setting as well.
+- **A bad volume in a settings file cannot silence the game.** A volume that
+  was not a number (say `"80%"` in a hand-edited export) broke sound on the next
+  visit, and with it every key and button. Stored volumes are now checked on
+  load like the sliders' (0 to 1, the usual value if unreadable).
+- **Changed sound keys work on the volume sliders.** With *Sound on or off* or
+  *Sound and motion* moved to another key, that key did nothing while a slider
+  had focus. The sheet's line about the keys now names them as you have them.
+- **A hidden tab stays quiet.** Auto-explore or a rest running in a background
+  tab woke the sound again at its first door or pickup. Sound now waits until
+  you come back to the tab.
+- **Quickening ticks and prayers murmur.** The quickening brew's sound was meant
+  to tick and the prayer and parley murmurs to waver, but each used a setting
+  its kind of sound ignores. They now use ones that work.
+  *For modders:* a recipe field its `type` does not list does nothing; the
+  tests now refuse one in the game's own sounds.
 
 ## Sound, sight and controls (December 2026)
 

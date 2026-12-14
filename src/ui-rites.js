@@ -143,6 +143,8 @@ export function installRitesUi(UI) {
   };
 
   // S: the last working again, at the same thing if it is still in reach (else the nearest in reach).
+  // Only at one in sight that its line reaches: one only sensed (clarity), or past
+  // a corner the line clips, opens the aim instead of spending the working on stone.
   P.castAgain = function castAgain() {
     const g = this.game, last = g.s.magic?.last;
     const def = last && g.spellDef(last.id);
@@ -150,9 +152,12 @@ export function installRitesUi(UI) {
     if (def.aim === 'self') { g.cast(def.id); this.after(); return; }
     let at = null;
     if (def.aim === 'bolt' || def.aim === 'beam') {
-      const list = g.spellTargets(def); // in reach and fair game, nearest first
+      const all = g.spellTargets(def); // in reach and fair game, nearest first
+      const reaches = (m) => { const z = g.spellPath(def, m.x, m.y); return g.inSight(m) && (def.aim === 'beam' ? z.monsters.includes(m) : z.target === m); };
+      const list = all.filter(reaches);
       const m = (last.target != null && list.find((x) => x.id === last.target)) || list[0];
       if (m) at = [m.x, m.y];
+      else if (all.length) { this.startCast(def.id); return; }
     }
     if (!at && last.x != null && cheb(last.x, last.y, g.player.x, g.player.y) <= g.spellRange(def)) at = [last.x, last.y];
     if (!at) { this.startCast(def.id); return; }

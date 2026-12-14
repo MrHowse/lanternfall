@@ -214,7 +214,7 @@ burns like oil, and its goblins carry tallow torches. The Wickworks is one long
 foundry hall over a chasm, crossed by catwalks and zigzagged by baffle walls so
 nothing sees down its whole length, where lines of bellows vents
 glow, then blast flame on a beat you can read, and lamp kilns in the walls
-refill your lantern once each. Rootward is overgrown: root walls that burn,
+give up to 150 oil once each. Rootward is overgrown: root walls that burn,
 hanging roots you cannot see through, hollows the roots have sealed, and what
 you burn grows back while you are away. Every depth has stairs up as well as down, and levels stay as you left them.
 
@@ -356,7 +356,7 @@ in Node too (the tests and the bot use it there).
 | `src/landmarks.js` | Landmarks: stamping the hand-drawn set pieces, first sight, and the props (barrels, braziers, levers, chandeliers). |
 | `src/surfaces.js`, `src/data/surfaces.js` | Surfaces: oil, tallow grease, fire and smoke on the floor (a saved layer over the tiles), the Chandlers' Ward's grease patches and the goblins' tallow torches, the reaction table, the fire cap, smoke that blocks sight; spilling lantern oil (`p`), the flask's burning oil, the tinderstick, lightning running through water. |
 | `src/roots.js`, `src/data/roots.js`, `src/packs/roots.js` | Rootward's roots: root walls that burn (fire beside them, or your lantern held to them with `g`), hanging roots that block sight and hide what stands in them, hollows sealed on first arrival, and burnt roots that grow back while you are away. |
-| `src/works.js`, `src/data/works.js`, `src/packs/works.js` | The Wickworks: bellows vents that blast on a beat you can read (warned, timed for travel and the bot), and lamp kilns that refill your lantern once each. |
+| `src/works.js`, `src/data/works.js`, `src/packs/works.js` | The Wickworks: bellows vents that blast on a beat you can read (warned, timed for travel and the bot), and lamp kilns that give up to 150 oil once each. |
 | `src/ice.js`, `src/data/ice.js` | Ice: water frozen by a drake's breath (the `'freeze'` event), saved per level; swimmers forced out, the thaw, fire melting it. |
 | `src/arts.js`, `src/data/arts.js` | Weapon arts on the `hit` event: the mace's and great hammer's shove (walls, other monsters, chasms, fire, oil) and the lamphook's reach and pull (`v`). |
 | `src/chronicle.js`, `src/flame.js` | The Chronicle (the lifetime store, pure) and the Line of the Flame: memories and gutterlights. |

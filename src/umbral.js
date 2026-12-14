@@ -324,8 +324,9 @@ export const umbralMethods = {
     this.umbralRefresh();
   },
   // 'levelStart': things that fell from above arrive; the level's umbral state is read in.
-  umbralArrive() {
-    const s = this.s, lv = this.level, p = this.player;
+  // On a first arrival you are held at lv.start: info.land is where you really came in.
+  umbralArrive(info) {
+    const s = this.s, lv = this.level, p = info?.land || this.player;
     if (!lv) return;
     if (s.umbralFrom && s.umbralFrom.depth !== s.depth) s.umbralFrom = null;
     const list = s.pendingFalls?.[s.depth];

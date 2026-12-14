@@ -22,7 +22,8 @@ const CSS = `
 #district-card .place{font:400 clamp(30px,4.4vw,46px)/1.05 "IM Fell English SC",Georgia,serif;color:#f3ead8;text-shadow:0 0 18px #000,0 0 32px var(--glow,#ffb86044)}
 #district-card .depth{font:500 13px var(--glyph);color:var(--dim);margin-top:8px;letter-spacing:.12em}
 #district-card .lore{font-style:italic;color:#d8cfbf;margin-top:12px;font-size:17px;line-height:1.35;text-shadow:0 1px 6px #000}
-@media (prefers-reduced-motion: reduce){#district-card .plate,#district-card.off .plate{transition:none;transform:none}}`;
+@media (prefers-reduced-motion: reduce){#district-card .plate,#district-card.off .plate{transition:none;transform:none}}
+html.reduce-motion #district-card .plate,html.reduce-motion #district-card.off .plate{transition:none;transform:none}`;
 
 // Accent colours per district: the card's small caps and rule.
 const ACCENT = {

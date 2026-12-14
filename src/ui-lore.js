@@ -55,7 +55,8 @@ const CSS = `
 #lore-toast b{display:block;font:400 22px "IM Fell English SC",Georgia,serif;color:#f3ead8;margin:1px 0}
 #lore-toast p{margin:0;color:#d8cfbf;font-style:italic;font-size:15px}
 #tip .tellnote{color:#ff9a6a;font-weight:700}
-@media (prefers-reduced-motion: reduce){#lore-toast{transition:none;transform:translate(-50%,0)}}`;
+@media (prefers-reduced-motion: reduce){#lore-toast{transition:none;transform:translate(-50%,0)}}
+html.reduce-motion #lore-toast{transition:none;transform:translate(-50%,0)}`;
 
 // Identical lines in a row merge into one with a count ('The goblin burns. ×3'),
 // however far apart their turns. Returns new line objects; the log is unchanged.

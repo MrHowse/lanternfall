@@ -143,6 +143,18 @@ export const flameMethods = {
     }
   },
 
+  // After the first arrival's other placers (a lamp, a night well, a hold) have
+  // built where they would, ignoring gutterlights (they come from the Chronicle,
+  // and the level must not), one left on what is no longer bare floor is set down
+  // again by its own seed. Called by placeRemnants and before the district vault.
+  settleGutters() {
+    const lv = this.level;
+    if ((lv?.gutters || []).some((q) => inSpecial(lv, q.x, q.y) || lv.tiles[idx(lv, q.x, q.y)] !== T.FLOOR || this.monsterAt?.(q.x, q.y))) {
+      lv.gutters = null;
+      this.placeGutters();
+    }
+  },
+
   // Words for a gutterlight: its hover text.
   gutterText(g) {
     const d = this.gutterDef(g.id);

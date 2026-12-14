@@ -120,6 +120,7 @@ const STYLE = `
   .lantern-gauge .lg-set{font-size:11.5px;padding:1px 6px;margin-left:4px;border:1px solid #ffd27a66;border-radius:5px;background:#2a2216;color:${LANTERN_COLOUR};white-space:nowrap}
   .lantern-gauge .lg-set:hover,.lantern-gauge .lg-set:focus-visible{border-color:var(--amber);outline:none}
   @media (prefers-reduced-motion: reduce){.lantern-gauge .lg-n.lit .fl{filter:none}}
+  html.reduce-motion .lantern-gauge .lg-n.lit .fl{filter:none}
 `;
 
 export function installLanternUi(UI) {

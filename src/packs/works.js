@@ -15,7 +15,7 @@ export default {
     const vents = (g, ok, x, y, who) => (g.worksWalkable ? g.worksWalkable(ok, x, y, who) : ok);
     vents.tiles = [api.T.GRATE];
     api.filter('walkable', vents);
-    // Walking into a lamp kiln, or g beside one, fills your lantern from its trough.
+    // Walking into a lamp kiln, or g beside one, tops up your lantern from its trough.
     api.filter('bump', (g, done, x, y) => done || (g.kilnBump ? g.kilnBump(x, y) : false));
     api.filter('interact', (g, done, x, y) => (g.kilnInteract ? g.kilnInteract(done, x, y) : done));
   },

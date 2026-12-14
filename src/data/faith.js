@@ -211,8 +211,10 @@ export const RELIQUARY = {
 //   faith: { cost, votary }         a use costs `cost` devotion (`votary` for a votary)
 //   faithAt: { hold, votary }       its gift works only while you hold this much devotion
 // and their numbers: censer (reach, dark, afraid, dazzleReach), rosary
-// (burn: the oil burn multiplier, each: added to every devotion source), finger
-// (light: added to a blow on a thing of the dark, ward: taken off its blows).
+// (oilMult: the oil burn multiplier, each: added to every devotion source), finger
+// (biteLight: added to a blow on a thing of the dark, ward: taken off its blows).
+// Never name one after a worn field (light, burn, ac...): stats() and the arms
+// engine sum those over everything worn, warm or cold.
 export const FAITH_ITEMS = [
   { id: 'r_censer', kind: 'tool', value: 500, relic: true, holy: true, keep: true, vault: 0, freq: 0, depth: [4, 14],
     name: 'the Censer of Saint Ivo', glyph: '¤', colour: '#fff1a8',
@@ -221,12 +223,12 @@ export const FAITH_ITEMS = [
     desc: 'Swing it (use it) for 4 devotion (a votary 3): every thing of the dark within 4 that you can see takes 2d4 light and flees for 6 turns; anything else beside you or a step further is dazzled. The great ones are not frightened.' },
   { id: 'r_rosary', kind: 'charm', value: 500, relic: true, holy: true, vault: 0, freq: 0, depth: [4, 14],
     name: 'the Lamplighters’ Rosary', glyph: '=', colour: '#ffe08a',
-    faithAt: { hold: 10, votary: 6 }, burn: 0.8, each: 1,
+    faithAt: { hold: 10, votary: 6 }, oilMult: 0.8, each: 1,
     found: 'Beads of old lampglass, one for every lamp of the Line.',
     desc: 'Worn while you hold 10 devotion (a votary 6): your lantern burns 20% less oil, and every devotion you earn is 1 more. It rewards keeping faith, not spending it.' },
   { id: 'r_finger', kind: 'charm', value: 500, relic: true, holy: true, vault: 0, freq: 0, depth: [4, 14],
     name: 'the Finger of the Tallow Saint', glyph: '=', colour: '#fff4c8',
-    faithAt: { hold: 6, votary: 4 }, light: 3, ward: 2,
+    faithAt: { hold: 6, votary: 4 }, biteLight: 3, ward: 2,
     found: 'A finger of yellow wax, or of something that was once a finger.',
     desc: 'Worn while you hold 6 devotion (a votary 4): your blows on a thing of the dark carry 3 more light, and its blows on you deal 2 less (never less than 1). Below that it is only a candle-end.' },
 ];
