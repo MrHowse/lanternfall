@@ -90,7 +90,7 @@ export const townMethods = {
   // ---------- the town ----------
   makeTown() {
     const shops = this.reg.shops || [];
-    const lv = generateTown(this.rng, shops);
+    const lv = generateTown(this.rng, shops, (d) => this.stallOpen?.(d) !== false); // a district's stall is shuttered until it is relit (src/streets.js)
     if (!this.s.town) this.initTown();
     return lv;
   },
@@ -164,6 +164,8 @@ export const townMethods = {
     const used = (pl) => lv.shops.some((sh) => sh.rect && sh.rect.x === pl.x && sh.rect.y === pl.y);
     for (const shop of this.reg.shops || []) {
       if (lv.shops.some((sh) => sh.id === shop.id)) continue;
+      // A stall shop (src/streets.js) only ever opens in a town built with its stall.
+      if (shop.stall != null) continue;
       if (this.s.town) (this.s.town.stock ||= {})[shop.id] ||= []; // filled at the next restock
       const plots = [TOWN_PLOTS[shop.plot], ...TOWN_PLOTS].filter((pl) => pl && !used(pl));
       let placed = false;

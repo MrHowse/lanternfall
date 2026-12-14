@@ -425,7 +425,7 @@ test('the Chapel’s vigil: free, once a trip, +1 (+1 devout), a votary leaves w
 });
 
 test('save and load mid-prayer: devotion, the ring, candles, statuses and the tally come back (SAVE_VERSION 14)', () => {
-  assert.equal(SAVE_VERSION, 14);
+  assert.ok(SAVE_VERSION >= 14); // 15: Emberwell's stalls (group 10)
   const g = arena('save', 5, 8, 'votary', 20), p = g.player;
   const [x, y] = niche(g, 30, true);
   g.level.tiles[idx(g.level, x, y)] = T.VOTIVE_LIT;

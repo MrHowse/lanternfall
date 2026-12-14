@@ -70,7 +70,11 @@ export const MAX_DEPTH = 15;
 //     'remnant_hold' entry in lv.specials, m.peaceful and m.remnant on its
 //     people, s.remnants (per run: which people's hold went where), s.parleyWarn
 //     and s.stats.remnantsAngered.
-export const SAVE_VERSION = 14;
+// 15: Long game III, item 3: market stalls in Emberwell (src/streets.js): the
+//     town level's lv.stalls (and the stalls' house tiles, doors and posts in a
+//     new layout), and s.street (per run: which stalls served you this trip,
+//     the Ferry Steps' charts).
+export const SAVE_VERSION = 15;
 export const INV_MAX = 18;
 // How far a wand reaches unless its definition says otherwise, and the most
 // charges a wand can hold after recharging.
@@ -2068,6 +2072,7 @@ export class Game {
     if (c.kind === 'epitaph') { const ok = this.chooseEpitaph(i); this.afterMove(); return ok; } // Sister Ama's candle wall (src/candles.js)
     if (c.kind === 'rite') { const ok = this.chooseRite(i); this.afterMove(); return ok; }
     if (c.kind === 'blessing') { const ok = this.chooseBlessing(i); this.afterMove(); return ok; } // Sister Ama's blessings (src/faith.js)
+    if (c.kind === 'street') { const ok = this.chooseStreet(i); this.afterMove(); return ok; } // a market stall in Emberwell (src/streets.js)
     if (c.kind === 'parley') { const ok = this.chooseParley(i); this.afterMove(); return ok; } // the Remnants (src/remnants.js)
     if (c.kind === 'reliquary') { const ok = this.chooseReliquary(i); this.afterMove(); return ok; } // a reliquary prayed open (src/faith.js)
     if (c.kind === 'altar') {
@@ -2461,6 +2466,9 @@ Object.assign(Game.prototype, carriedMethods);
 // The Wick Ledger remembers you: standing, its ranks and the contract kinds they open (src/ledger.js, group 10).
 import { ledgerMethods } from './ledger.js';
 Object.assign(Game.prototype, ledgerMethods);
+// Group 10, item 3: Emberwell's market stalls, opened by the Relit City register (src/streets.js).
+import { streetMethods } from './streets.js';
+Object.assign(Game.prototype, streetMethods);
 // Umbral ground, chasms and falls (src/umbral.js); the knock (src/echo.js).
 import { umbralMethods } from './umbral.js';
 import { echoMethods } from './echo.js';

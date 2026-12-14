@@ -562,8 +562,13 @@ export class UI {
     const shop = !html && lv.tiles[i] === T.SHOP && g.shopDef((lv.shops || []).find((q) => q.x === c.x && q.y === c.y)?.id);
     if (shop) {
       html = `<h4><span class="g" style="color:${shop.colour}">${esc(shop.glyph)}</span> ${esc(shop.name)}</h4>
-        ${shop.keeper ? `<p class="k">Kept by ${esc(shop.keeper)}</p>` : ''}<p>${esc(shop.stash ? 'Your room, and the chest where you can leave things between trips. Step in to open it.' : shop.board ? 'The bounty board. Step into the doorway to read the contracts posted this trip.' : shop.codex ? 'Pages of the city’s history, found below. Step into the doorway to read the Codex.' : 'Step into the doorway to trade.')}</p>`;
-    } else if (!html) {
+        ${shop.keeper ? `<p class="k">Kept by ${esc(shop.keeper)}</p>` : ''}<p>${esc(shop.stash ? 'Your room, and the chest where you can leave things between trips. Step in to open it.' : shop.board ? 'The bounty board. Step into the doorway to read the contracts posted this trip.' : shop.codex ? 'Pages of the city’s history, found below. Step into the doorway to read the Codex.' : shop.street ? `A market stall: ${shop.services?.[0]?.name || 'one service'}, once a trip home. Step into the doorway.` : 'Step into the doorway to trade.')}</p>`;
+    } else if (!html && g.s.depth === 0 && lv.tiles[i] === T.HOUSE && g.stallAt?.(c.x, c.y)) {
+      // A market stall in the square (group 10, src/streets.js): whose, and when it opens.
+      const look = g.stallLook(g.stallAt(c.x, c.y)), def = g.shopDef(g.stallAt(c.x, c.y).id);
+      if (look) html = `<h4><span class="g" style="color:${def.colour}">${esc(def.glyph)}</span> ${esc(look.title)}</h4><p>${esc(look.text)}</p>`;
+    }
+    if (!html) {
       const t = g.tileLook?.(c.x, c.y) || TILE[lv.tiles[i]]; // w2-umbral: unfound umbral ground looks like what is under it
       const lit = lv.lit[i] && lv.tiles[i] !== T.WALL ? (lv.warm ? '<p class="k">Lit by the town’s lamps.</p>' : '<p class="k">Lit by glowing moss.</p>') : '';
       html = `<h4>${esc(t.name[0].toUpperCase() + t.name.slice(1))}</h4><p>${esc(t.desc)}</p>${lit}${vis ? '' : '<p class="k">Remembered, not currently seen.</p>'}`;

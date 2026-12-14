@@ -10,7 +10,7 @@ import { emptyChronicle, advanceChronicle } from '../src/chronicle.js';
 import { ECHO, ECHO_SCENES, ECHO_TEXT, CODEX, ARCHIVE } from '../src/data/echoes.js';
 import { codexFound, chapterDone, nextPage, chapterPages, CODEX_DISTRICTS, sceneText, wayTo } from '../src/echoes.js';
 import { DISTRICTS } from '../src/data/districts.js';
-import { TOWN_PLOTS } from '../src/mapgen.js';
+import { TOWN_PLOTS, TOWN_STALLS, STALL_SPARE } from '../src/mapgen.js';
 import { makeRegistry } from './sim.mjs';
 import { buildRegistry } from '../src/game.js';
 import { MONSTERS } from '../src/data/monsters.js';
@@ -228,15 +228,19 @@ test('the Drowned Archive takes town plot 7', () => {
   assert.ok(g.shopDef('archive').codex);
 });
 
-test('the Archive yields its plot to a mod shop when the town is full, and hands over its door in a kept town', () => {
+test('the Archive yields its plot to a mod shop when the town is full (to a spare stall since group 10), and hands over its door in a kept town', () => {
   const tinker = { name: 'tinker', setup(api) { api.addShop({ id: 'tinker', name: 'The Tinker', keeper: 'Bram', glyph: '&', colour: '#9cf', greet: 'Clink.', stock: 0 }); } };
   const r2 = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, [...mods, tinker]);
   const g = new Game(r2).newRun('ech-yield');
   const t = g.level.shops.find((s) => s.id === 'tinker');
   assert.ok(t, 'the mod shop gets a plot');
   assert.equal(t.x, TOWN_PLOTS[7].x + 4, 'the Archive\u2019s plot');
-  assert.ok(!g.level.shops.some((s) => s.id === 'archive'), 'and the Archive steps aside');
-  assert.equal(g.level.shops.length, 8);
+  // Group 10: the square's spare stalls (TOWN_STALLS 6 and 7) take the Archive.
+  const a = g.level.shops.find((s) => s.id === 'archive');
+  assert.ok(a, 'the Archive moves to a spare stall');
+  assert.equal(a.stall, STALL_SPARE[0]);
+  assert.deepEqual([a.x, a.y], [TOWN_STALLS[STALL_SPARE[0]].door.x, TOWN_STALLS[STALL_SPARE[0]].door.y]);
+  assert.equal(g.level.shops.filter((s) => s.stall == null).length, 8);
   // A town saved with the Archive, loaded with the mod: the tinker takes its door.
   const old = new Game(reg).newRun('ech-yield-2');
   const g2 = new Game(r2, JSON.parse(JSON.stringify(old.toJSON())));
@@ -260,7 +264,7 @@ test('the Codex tab: found pages, ??? for the rest, pages found tonight marked, 
 });
 
 test('a save keeps the echo, and it plays after loading', () => {
-  assert.equal(SAVE_VERSION, 14); // 12: echoes; 13: district secrets; 14: the Remnants
+  assert.ok(SAVE_VERSION >= 14); // 12: echoes; 13: district secrets; 14: the Remnants; 15: Emberwell's stalls
   const g = withEcho('ech-save');
   const e = g.level.lastNight;
   const g2 = new Game(reg, JSON.parse(JSON.stringify(g)));

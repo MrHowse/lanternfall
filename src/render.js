@@ -768,19 +768,24 @@ export class Renderer {
     ctx.save();
     ctx.font = `${Math.max(10, Math.round(cs * 0.62))}px "IM Fell English SC", Georgia, serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (const at of lv.shops) {
+    // Shops, then the shuttered market stalls (group 10, src/streets.js), dim.
+    const signs = [...lv.shops.map((at) => ({ at, x: at.x, y: at.y })), ...(lv.stalls || []).filter((st) => st.shut).map((st) => ({ at: st, x: st.rect.x, y: st.rect.y, shut: true }))];
+    for (const { at, x, y, shut } of signs) {
       const def = g.shopDef?.(at.id), r = at.rect;
-      if (!def || !r || !lv.seen[idx(lv, at.x, at.y)]) continue;
+      if (!def || !r || !lv.seen[idx(lv, x, y)]) continue;
+      const name = def.sign || def.name; // a stall's awning is short (src/data/streets.js)
       const px = X(r.x) + (r.w * cs) / 2, py = Y(r.y) + (r.h * cs) / 2;
-      const words = def.name.split(' ');
+      const words = name.split(' ');
       // Two lines when the name is wider than the roof.
-      const lines = ctx.measureText(def.name).width > r.w * cs - 8 && words.length > 1
-        ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [def.name];
+      const lines = ctx.measureText(name).width > r.w * cs - 8 && words.length > 1
+        ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [name];
+      ctx.globalAlpha = shut ? 0.4 : 1;
       lines.forEach((text, k) => {
         const ty = py + (k - (lines.length - 1) / 2) * cs * 0.72;
         ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillText(text, px + 1, ty + 1.5);
-        ctx.fillStyle = def.colour || '#ffb860'; ctx.fillText(text, px, ty);
+        ctx.fillStyle = shut ? '#b0a898' : def.colour || '#ffb860'; ctx.fillText(text, px, ty);
       });
+      ctx.globalAlpha = 1;
     }
     ctx.restore();
   }

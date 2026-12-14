@@ -384,7 +384,8 @@ export function generateLevel(rng, depth, maxDepth, content = {}, district = nul
 // ---------- the town: Emberwell, depth 0 ----------
 // A fixed layout with a little noise in the cavern walls: a paved street, a
 // fountain, glowcap gardens, eight building plots (four facing the street from
-// each side) and the gate down into the Undercroft. `shops` is a list of
+// each side), market stalls in the square (TOWN_STALLS, below) and the gate down
+// into the Undercroft. `shops` is a list of
 // { id, plot? } (the registry's shop definitions); each takes a plot, in order,
 // and gets a door (a SHOP tile) facing the street. Plots left over are ordinary
 // houses. Everything is lit (lv.warm: lamp light, not moss) and already known.
@@ -392,7 +393,24 @@ export const TOWN_PLOTS = [
   { x: 7, y: 5, top: true }, { x: 20, y: 5, top: true }, { x: 43, y: 5, top: true }, { x: 56, y: 5, top: true },
   { x: 7, y: 29, top: false }, { x: 20, y: 29, top: false }, { x: 43, y: 29, top: false }, { x: 56, y: 29, top: false },
 ];
-export function generateTown(rng, shops = []) {
+// Group 10, item 3 (src/streets.js): eight market stalls in the square, 5 wide
+// and 3 deep, in two lanes either side of the fountain, each with its door on
+// the lane between its row and the next (`face`: 's' for the door on its south
+// side, 'n' on its north) and a lamp post at the lane end beside it (`post`).
+// Stalls 0-5 are kept for the districts' people (a shop with `stall: n` and a
+// `district`), shuttered until that district is relit; 6 and 7 are spare, for a
+// mod's shop with `stall: 6` or `7`, or for a shop left with no building plot.
+// A stall that nobody asks for is not built: the square stays open paving.
+export const TOWN_STALLS = [
+  { x: 9, y: 15, face: 's' }, { x: 19, y: 15, face: 's' }, { x: 9, y: 21, face: 'n' },
+  { x: 49, y: 15, face: 's' }, { x: 59, y: 15, face: 's' }, { x: 59, y: 21, face: 'n' },
+  { x: 19, y: 21, face: 'n' }, { x: 49, y: 21, face: 'n' },
+].map((st) => ({ ...st, w: 5, h: 3, door: { x: st.x + 2, y: st.face === 's' ? st.y + 2 : st.y }, post: { x: st.x - 1, y: st.face === 's' ? st.y + 2 : st.y } }));
+export const STALL_SPARE = [6, 7];
+
+// `isOpen(shop)` (optional): false for a stall shop that stays shuttered on this
+// descent (src/streets.js stallOpen); its stall is built with no door or post.
+export function generateTown(rng, shops = [], isOpen = () => true) {
   const lv = blank(0, 'town');
   lv.warm = true;
   lv.shops = [];
@@ -417,10 +435,14 @@ export function generateTown(rng, shops = []) {
   // A shop that `yields` (the Drowned Archive) gives up its plot when the town
   // has more shops than plots, or when another shop asks for the same plot, so a
   // mod's shop always has somewhere to stand.
-  const free = shops.slice();
-  for (const y of shops.filter((s) => s.yields).reverse()) {
-    const clash = y.plot != null && shops.some((s) => s !== y && !s.yields && s.plot === y.plot);
-    if (clash || free.length > TOWN_PLOTS.length) free.splice(free.indexOf(y), 1);
+  // Stall shops (group 10) take stalls, never a building plot.
+  const stallShops = shops.filter((s) => s.stall != null);
+  const free = shops.filter((s) => s.stall == null);
+  // (Since group 10 it moves to a spare stall in the square, if one is free.)
+  const bumped = [];
+  for (const y of free.filter((s) => s.yields).reverse()) {
+    const clash = y.plot != null && free.some((s) => s !== y && !s.yields && s.plot === y.plot);
+    if (clash || free.length > TOWN_PLOTS.length) { free.splice(free.indexOf(y), 1); bumped.unshift(y); }
   }
   // A shop whose plot is already taken counts as plotless and takes the next free one.
   const taken = new Set();
@@ -434,6 +456,22 @@ export function generateTown(rng, shops = []) {
     set(lv, door.x, door.y, T.SHOP);
     lv.shops.push({ id: shop.id, x: door.x, y: door.y, rect: { x: pl.x, y: pl.y, w: 9, h: 6 } });
   });
+  // The stalls: each asked-for stall is built; an open one gets its door and its
+  // lamp post. A shop left over with no building plot takes a spare stall.
+  lv.stalls = [];
+  const byStall = new Map();
+  for (const s of stallShops) if (TOWN_STALLS[s.stall] && !byStall.has(s.stall)) byStall.set(s.stall, s);
+  for (const s of [...free, ...bumped]) { const i = STALL_SPARE.find((k) => !byStall.has(k)); if (i == null) break; byStall.set(i, s); }
+  for (const [i, shop] of [...byStall].sort((a, b) => a[0] - b[0])) {
+    const st = TOWN_STALLS[i], open = shop.stall == null || isOpen(shop) !== false;
+    for (let y = st.y; y < st.y + st.h; y++) for (let x = st.x; x < st.x + st.w; x++) set(lv, x, y, T.HOUSE);
+    const rect = { x: st.x, y: st.y, w: st.w, h: st.h };
+    lv.stalls.push({ id: shop.id, stall: i, rect, shut: !open });
+    if (!open) continue;
+    set(lv, st.door.x, st.door.y, T.SHOP);
+    set(lv, st.post.x, st.post.y, T.LAMP);
+    lv.shops.push({ id: shop.id, x: st.door.x, y: st.door.y, rect, stall: i });
+  }
   // The gate: a ring of pillars round the stairs down, open towards the square.
   const sx = 36, sy = 31;
   for (let y = sy - 2; y <= sy + 2; y++) for (let x = sx - 3; x <= sx + 3; x++) set(lv, x, y, T.PAVE);

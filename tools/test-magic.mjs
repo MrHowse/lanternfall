@@ -285,7 +285,7 @@ test('the Warden that remembers a wickwright: spells deal half in its first phas
 });
 
 test('save and load mid-spell: motes, searing glass, the ward and the last cast come back, and play goes on the same (SAVE_VERSION 14)', () => {
-  assert.equal(SAVE_VERSION, 14);
+  assert.ok(SAVE_VERSION >= 14); // 15: Emberwell's stalls (group 10)
   const g = arena('save', 5, 8), p = g.player;
   put(g, 'ogre', 30, 19);
   assert.equal(g.cast('ward'), true);
