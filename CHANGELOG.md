@@ -392,11 +392,15 @@ What changed, newest first, written for players. Each entry ends with a short
   delver, Tab or Shift+Tab could leave the open sheet for the page behind (or
   the browser's own bar), or not go round at all. It now goes round the
   sheet's own buttons and fields, and skips the Help topics that are not
-  chosen.
+  chosen. A box of text that scrolls (the Chronicle's Monsters and Codex, the
+  Lore of Ruin) is a stop on the way round, no longer a jump back to the start
+  that left *Back* or *Close* out of reach.
 - **Closing a sheet puts you back where you were.** Keyboard focus was left
   nowhere when a sheet closed, so the next Tab started again from the top of
   the page. It now goes back to the button or side-panel row that opened the
-  sheet.
+  sheet, also when the sheet closed because you drank, wore, removed or
+  dropped the item (a row that is gone gives focus to the one beside it). A
+  side-panel row keeps focus when the panel is drawn again after a turn.
 - **Screen readers hear what happens in a shop.** Buying, selling, paying for a
   service, the stash and the bounty board were silent while the sheet was open,
   and stayed so after it closed. The game's spoken line no longer sits behind

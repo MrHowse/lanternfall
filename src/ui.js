@@ -781,6 +781,8 @@ export class UI {
   // ---------- panels ----------
   renderSide() {
     const g = this.game, p = g.player, st = g.stats();
+    // The rows below are redrawn: a row that had focus gives it to its new copy.
+    const keep = $('side').contains(document.activeElement) ? this.openerOf(document.activeElement) : null;
     const [lo, hi] = diceRange(st.dice);
     const pct = (a, b) => Math.max(0, Math.min(100, (a / b) * 100)).toFixed(1);
     const prevNeed = p.level > 1 ? xpNeed(p.level - 1) : 0, need = xpNeed(p.level);
@@ -854,6 +856,7 @@ export class UI {
       return `<button class="row" data-item="${it.id}"${tip}><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${LETTERS[p.inv.indexOf(it)]}</span></button>`;
     }) : '<div class="empty">Empty.</div>';
     this.r.minimap($('mini'));
+    if (keep && !keep.el.isConnected) this.focusOpener(keep);
   }
 
   renderLog() {
@@ -907,7 +910,13 @@ export class UI {
     const els = [...$('sheet').querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
       .filter((el) => el.tabIndex >= 0 && !el.disabled && !el.hidden && el.getClientRects().length);
     if (!els.length) { e.preventDefault(); return; }
-    const i = els.indexOf(document.activeElement);
+    const a = document.activeElement, i = els.indexOf(a);
+    // Something else Tab stops on in the sheet (a scrolling box of text): the browser
+    // moves on from it, unless nothing of the list lies that way.
+    if (i < 0 && a !== $('sheet') && $('sheet').contains(a)) {
+      const next = els.findIndex((el) => a.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+      if (e.shiftKey ? next !== 0 : next >= 0) return;
+    }
     if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === els.length - 1)) {
       e.preventDefault();
       els[e.shiftKey ? els.length - 1 : 0].focus();
@@ -940,7 +949,8 @@ export class UI {
   focusOpener(r) {
     if (!r) return;
     const box = $(r.box);
-    const el = r.el.isConnected ? r.el : r.sel ? box?.querySelector(r.sel) || document.querySelector(r.sel) : r.i >= 0 ? box?.querySelectorAll('button, [tabindex]')[r.i] : null;
+    const near = () => { const all = box?.querySelectorAll('button, [tabindex]') || []; return r.i >= 0 ? all[Math.min(r.i, all.length - 1)] : null; }; // a row used up or dropped: its neighbour
+    const el = r.el.isConnected ? r.el : (r.sel && (box?.querySelector(r.sel) || document.querySelector(r.sel))) || near();
     if (el && !el.disabled && el.getClientRects().length) el.focus({ preventScroll: true });
   }
 

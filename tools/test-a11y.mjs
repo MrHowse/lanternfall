@@ -101,6 +101,21 @@ await test('a11y-1: Tab and Shift+Tab stay in the dialog: Help on a later topic,
   await page.evaluate(() => window.lanternfall.closeModal());
 });
 
+await test('a11y-1: a scrolling box of text that Tab stops on does not cut the way round: the Chronicle\'s Monsters reaches Back', async () => {
+  await begin(page, 'a11y-scroll');
+  await page.keyboard.press(';'); await page.keyboard.press('5');
+  const box = await page.evaluate(() => { const b = document.querySelector('#sheet .scrollbox'); return !!b && b.scrollHeight > b.clientHeight; });
+  assert.ok(box, 'the Monsters tab has a box that scrolls');
+  const seq = [];
+  for (let i = 0; i < 12 && !seq.includes('in ch-back'); i++) { await page.keyboard.press('Tab'); seq.push(await where(page)); }
+  assert.ok(seq.includes('in DIV'), `Tab stops on the scrolling box: ${seq.join(' > ')}`);
+  assert.equal(seq.at(-1), 'in ch-back', `Tab goes on from the box to Back: ${seq.join(' > ')}`);
+  await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Shift+Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.tab), 'codex', 'Shift+Tab from the box goes to the tab before it');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { if (!document.getElementById('modal').hidden) window.lanternfall.closeModal(); });
+});
+
 await test('a11y-2: closing a sheet gives focus back to the control that opened it, even a redrawn side-panel row', async () => {
   await begin(page, 'a11y-return');
   for (const act of ['inv', 'char']) {
@@ -117,6 +132,21 @@ await test('a11y-2: closing a sheet gives focus back to the control that opened 
   assert.equal(await page.evaluate(() => !document.getElementById('modal').hidden), true, 'the row opens its sheet');
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(() => document.activeElement.closest('#pack')?.querySelector?.('[data-item]') && document.activeElement.dataset.item), id);
+  // Acting from the sheet closes it too, and the turn that passes draws the panel again.
+  const pot = await page.evaluate(() => [...document.querySelectorAll('#pack [data-item]')].find((b) => /potion/.test(b.textContent))?.dataset.item);
+  assert.ok(pot, 'a potion in the pack');
+  await page.focus(`#pack [data-item="${pot}"]`); await page.keyboard.press('Enter');
+  const turn = await page.evaluate(() => window.lanternfall.game.s.turn);
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate((t) => document.getElementById('modal').hidden && window.lanternfall.game.s.turn > t, turn), true, 'Enter drank it and closed the sheet');
+  assert.equal(await page.evaluate(() => document.activeElement.closest('#pack') && document.activeElement.dataset.item), pot, 'focus is on the potion\'s row after drinking');
+  const gear = await page.evaluate(() => document.querySelector('#gear [data-item]').dataset.item);
+  await page.focus(`#gear [data-item="${gear}"]`); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement.closest('#pack') && document.activeElement.dataset.item), gear, 'focus follows a removed piece into the pack');
+  // Dropped: the row is gone, so its neighbour has focus.
+  await page.focus(`#pack [data-item="${gear}"]`); await page.keyboard.press('Enter'); await page.keyboard.press('Shift+D');
+  assert.equal(await page.evaluate((id) => document.getElementById('modal').hidden && !document.querySelector(`#pack [data-item="${id}"]`), gear), true, 'D dropped it');
+  assert.ok(await page.evaluate(() => document.activeElement.closest('#pack') && document.activeElement.dataset.item), 'focus is on a row beside the dropped one');
   // Enter that closes a sheet does not also press the button focus went back to.
   await page.focus('#actions [data-act="char"]'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => document.getElementById('modal').hidden), true, 'Enter closed the character sheet and did not open it again');
