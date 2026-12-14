@@ -192,7 +192,7 @@ export const HELP_TABS = [
       <ul class="help-list">
         <li><b>The Chronicle</b> keeps your descents, the fallen, monster pages and the <b>Codex</b>: know every page and the Dawnstone offers <b>Set it back</b>.</li>
         <li><b>The Long Night:</b> your nights turn its pages on the Night card; reread them in the Chronicle.</li>
-        <li><b>The Relit City register:</b> the Shaft shows every lamp ever relit; each descent’s lamps start dark. Relight a whole district and its <b>stall</b> opens in the square.</li>
+        <li><b>The Relit City register:</b> the Shaft shows every lamp relit; each descent’s lamps start dark. Relight a whole district and its <b>stall</b> opens in the square.</li>
         <li><b>The Warden</b> remembers the last three winning callings. Its <b>long memory</b>: a full register, the whole Codex, every vault, a flame of memories.</li>
         <li><b>The flame remembers</b> up to three recent deaths: warnings, not gifts.</li>
         <li><b>Gutterlights:</b> a fallen delver’s lantern burns on a few nights. Take its oil or heirloom, or tend it.</li>
