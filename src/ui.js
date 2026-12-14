@@ -166,7 +166,12 @@ export class UI {
         // The stored text this window took the descent from: if another window
         // saves over it or removes it, this one stops saving (src/ui-saves.js).
         this.saveText = save ? undefined : store.raw(SAVE_KEY);
-        this.setGame(g); g.msg('Welcome back. Your descent continues.', 'story'); this.after(); return;
+        this.setGame(g); g.msg('Welcome back. Your descent continues.', 'story'); this.after();
+        // The descent as it stood when taken up: until it changes, this window has
+        // nothing of its own to write (save(), so an untouched window that is
+        // hidden or closed does not push another window off this descent).
+        this.cleanText = save ? undefined : JSON.stringify(g.toJSON());
+        return;
       }
       catch (e) {
         console.warn('Could not load save', e);
@@ -251,8 +256,12 @@ export class UI {
     this.meta.kit = build.calling;
     this.persist(META_KEY, this.meta);
     if (this.chronUnsaved) this.storeChronicle(); // a night that would not fit before: try again
-    this.saveText = undefined; // a new descent takes the save over, whatever another window left there
-    this.setGame(new Game(this.reg).newRun(seed, build, { chronicle: this.chronicle(), ...(opts.walk ? { walk: opts.walk } : {}) }));
+    this.saveText = this.cleanText = undefined; // a new descent takes the save over, whatever another window left there
+    const g = new Game(this.reg).newRun(seed, build, { chronicle: this.chronicle(), ...(opts.walk ? { walk: opts.walk } : {}) });
+    // Which descent this is, kept in the save: another on the same seed with the same
+    // name is still another descent (leaveDescent in src/ui-saves.js). Not used in play.
+    g.s.runId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    this.setGame(g);
     this.save(true);
   }
 
@@ -282,12 +291,12 @@ export class UI {
     });
     $('side').addEventListener('pointerover', (e) => { const m = e.target.closest('[data-mon]'); this.r.highlight = m ? Number(m.dataset.mon) : null; });
     $('side').addEventListener('pointerleave', () => { this.r.highlight = null; });
-    const persist = () => this.save(true);
+    const persist = () => { this.save(true); if (this.chronUnsaved) this.storeChronicle(); }; // and a night that would not fit before
     addEventListener('pagehide', persist);
     document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
     // Another window of the game wrote the settings, Chronicle or save (src/ui-saves.js);
     // a page back from the browser's cache may have missed those events.
-    addEventListener('storage', (e) => this.onStorage(e.key));
+    addEventListener('storage', (e) => this.onStorage(e.key, e.key === null)); // a null key: storage was cleared
     addEventListener('pageshow', (e) => { if (e.persisted) this.onStorage(null); });
   }
 
@@ -767,7 +776,10 @@ export class UI {
     // Another window has saved this descent since, or ended it: write nothing,
     // and leave it once the action under way is done (src/ui-saves.js).
     if (this.saveTaken()) { queueMicrotask(() => this.leaveDescent()); return; }
-    if (this.persist(SAVE_KEY, g.toJSON())) this.saveText = store.raw(SAVE_KEY);
+    // Nothing has happened since this window took the descent up or last stored it: write nothing.
+    const data = g.toJSON(), text = JSON.stringify(data);
+    if (text === this.cleanText) return;
+    if (this.persist(SAVE_KEY, data)) { this.saveText = store.raw(SAVE_KEY); this.cleanText = text; }
   }
 
   // Write to localStorage, and say so (once) when it fails, rather than letting

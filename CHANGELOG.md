@@ -554,6 +554,29 @@ What changed, newest first, written for players. Each entry ends with a short
   monster that is hurt. *For modders:* `game.describeHurt(m)`.
 - **The title picture is not read out.** Screen readers no longer read the
   title screen's picture as rows of # and · before the introduction.
+- **A window that did nothing no longer stops the one you play in.** Opening
+  the game in a second tab or window took the descent up there, and hiding or
+  closing that window, with nothing done in it, wrote its older copy back: the
+  window you were playing in then stopped, said the descent was saved
+  elsewhere, and lost the turns since its last save. A window now writes the
+  descent only once it has changed since it took it up or last stored it.
+- **A night that would not fit is not lost to another window.** When the
+  Chronicle was too full for the night just ended, and another window stored
+  the Chronicle (turning the guide off, say) before there was room, the night
+  was dropped without a word. It is now laid onto the other window's copy and
+  stored once there is room, and closing the window tries too.
+- **The same seed and name again is a new descent.** Starting today's descent,
+  or the same seed and character again, in one window told another window that
+  the descent it was playing had been saved on elsewhere, and *Continue* there
+  gave the new one. Each descent now has its own mark in the save, so the
+  other window says that a new descent was started. Older saves load as before.
+  *For modders:* `game.s.runId`.
+- **Clearing the browser's storage blames no other window.** Deleting the
+  site's data (to make room, as the warning when a save will not fit asks) made
+  an open window drop its descent, its Chronicle and its settings, and say the
+  descent had ended in another window. The window now keeps all three, stores
+  them again and says so in the log. To start afresh, clear the data with no
+  game window open. *For modders:* `ui.storageCleared()`.
 
 ## Sound, sight and controls (December 2026)
 

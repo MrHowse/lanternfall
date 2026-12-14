@@ -781,5 +781,137 @@ await test('storage-4: settings stored as something other than an object read as
   assert.match(src, /constructor\(reg\) \{[\s\S]{0,120}this\.readSettings\(\);/, 'the UI reads its settings the same way at start');
 });
 
+// ---------- two windows, round five ----------
+await test('windows-3: a window that only took the descent up writes nothing when hidden or closed, so the one playing keeps it', async () => {
+  mem.clear();
+  const build = { ...botBuild(reg, 'w3-idle', { calling: 'sellsword' }), name: 'Al' };
+  const A = windowUi();
+  A.newRun('w3-idle', build);
+  A.game.s.turn = 10; A.game.player.gold += 1; A.save(true); // A's last periodic save
+  const t10 = mem.get(SAVE_KEY);
+  const B = windowUi(); quietly(() => B.boot(null)); // opened: takes the descent up ('Welcome back')
+  assert.equal(B.game.s.turn, 10);
+  A.game.s.turn = 20; A.game.player.gold += 250; // A plays on, not saved yet
+  written.clear();
+  B.save(true); // B is hidden or closed without an action taken (pagehide, visibilitychange)
+  assert.ok(!written.has(SAVE_KEY) && mem.get(SAVE_KEY) === t10, 'B writes nothing');
+  A.onStorage(SAVE_KEY);
+  await null;
+  assert.ok(A.game, 'A keeps playing');
+  assert.equal(A.saveNote, undefined);
+  A.save(true);
+  assert.equal(JSON.parse(mem.get(SAVE_KEY)).turn, 20, 'and stores its own progress');
+  // Nothing new since A stored it: A's next hide writes nothing either.
+  written.clear(); A.save(true);
+  assert.ok(!written.has(SAVE_KEY));
+  // A window that did act still stores, and the other then gives way (the round-three rule).
+  const C = windowUi(); quietly(() => C.boot(null));
+  C.game.s.turn += 3; C.save(true);
+  assert.equal(JSON.parse(mem.get(SAVE_KEY)).turn, 23);
+  A.onStorage(SAVE_KEY);
+  assert.equal(A.game, null);
+  assert.match(A.saveNote.text, /saved in another window/);
+  // B, still on its untouched turn-10 copy, writes nothing and leaves too.
+  B.save(true);
+  await null;
+  assert.equal(JSON.parse(mem.get(SAVE_KEY)).turn, 23);
+  assert.equal(B.game, null);
+});
+
+await test('windows-2: a new descent on the same seed and name in another window is told as a new descent; saves without a run id still load', async () => {
+  mem.clear();
+  const seed = 'daily-2026-12-14', build = { ...botBuild(reg, seed, { calling: 'sellsword' }), name: 'Odile' };
+  const A = windowUi();
+  A.newRun(seed, build);
+  A.game.s.turn += 900; A.game.s.depth = 4; A.save(true);
+  const runId = JSON.parse(mem.get(SAVE_KEY)).runId;
+  assert.ok(typeof runId === 'string' && runId, 'each descent has its own id, kept in the save');
+  const B = windowUi(); quietly(() => B.boot(null));
+  assert.equal(B.game.s.runId, runId, 'taken up with the descent');
+  B.newRun(seed, build); // Today's descent again, prefilled with the same name: abandoned and begun again
+  assert.notEqual(B.game.s.runId, runId);
+  A.onStorage(SAVE_KEY);
+  assert.equal(A.game, null);
+  assert.match(A.saveNote.text, /Another window started a new descent/);
+  assert.doesNotMatch(A.saveNote.text, /Continue takes it up from there/);
+  // A save from before run ids: the same descent saved on elsewhere is still told as that.
+  const old = JSON.parse(mem.get(SAVE_KEY)); delete old.runId; mem.set(SAVE_KEY, JSON.stringify(old));
+  const D = windowUi(), E = windowUi();
+  quietly(() => D.boot(null)); quietly(() => E.boot(null));
+  assert.ok(D.game && E.game && D.game.s.runId === undefined, 'an old save loads as it was');
+  E.game.s.turn += 5; E.save(true);
+  D.onStorage(SAVE_KEY);
+  assert.match(D.saveNote.text, /saved in another window since/);
+  // ... and a new descent begun over it on the same seed and name is a new descent.
+  quietly(() => D.boot(null));
+  E.newRun(seed, build);
+  D.onStorage(SAVE_KEY);
+  assert.match(D.saveNote.text, /Another window started a new descent/);
+});
+
+await test('windows-1: a night that did not fit is stored on the retry even when another window stored the Chronicle meanwhile', () => {
+  mem.clear();
+  const A = windowUi(), W = windowUi();
+  A.advanceChronicle(finishedRun('w1-first', 'First'));
+  W.chronicle();
+  const size = () => [...mem].reduce((n, [k, v]) => n + k.length + v.length, 0);
+  const set = fakeStorage.setItem;
+  let limit = size() + 40;
+  fakeStorage.setItem = (k, v) => { const now = size() - (mem.has(k) ? k.length + mem.get(k).length : 0); if (now + k.length + String(v).length > limit) throw new Error('QuotaExceededError'); set(k, v); };
+  try {
+    A.warnSaveFailed = () => {};
+    A.advanceChronicle(finishedRun('w1-second', 'Second'));
+    assert.equal(A.chronUnsaved, true);
+    assert.deepEqual(JSON.parse(mem.get(CHRONICLE_KEY)).records.map((r) => r.name), ['First']);
+    W.setGuideOff(true); // a small write from another window that does fit
+    assert.equal(JSON.parse(mem.get(CHRONICLE_KEY)).hints.guideOff, true);
+    assert.deepEqual(A.chronicle().records.map((r) => r.name), ['Second', 'First'], 'A rereads W’s copy and keeps its night on it');
+    A.reloadFromStore(); // as when another window's save sends it back to the title screen
+    assert.deepEqual(A.chronicle().records.map((r) => r.name), ['Second', 'First'], 'and keeps it there too');
+    limit = Infinity; // room is freed; the title screen (or a new descent, or closing) tries again
+    A.storeChronicle();
+  } finally { fakeStorage.setItem = set; }
+  const c = JSON.parse(mem.get(CHRONICLE_KEY));
+  assert.deepEqual(c.records.map((r) => r.name), ['Second', 'First'], 'the night is stored');
+  assert.equal(c.night, 2); assert.equal(c.totals.runs, 2);
+  assert.equal(c.hints.guideOff, true, 'and W’s change is kept');
+  assert.equal(A.chronUnsaved, false);
+  // Stored once: rereading it adds nothing more.
+  W.chronicle(); W.setGuideOff(false);
+  assert.equal(A.chronicle().night, 2);
+});
+
+await test('windows-4: cleared storage is not blamed on another window; the live descent, Chronicle and settings are kept and stored again', async () => {
+  mem.clear();
+  const A = windowUi();
+  A.advanceChronicle(finishedRun('w4-first', 'First'));
+  A.meta.zoom = 34; A.persist(META_KEY, A.meta);
+  A.newRun('w4-clear', { ...botBuild(reg, 'w4-clear', { calling: 'sellsword' }), name: 'Al' });
+  A.game.s.turn += 5;
+  // The browser's 'delete site data', or localStorage.clear() in another window: a 'storage' event with key null.
+  mem.clear();
+  A.onStorage(null, true);
+  await null;
+  assert.ok(A.game, 'the descent goes on');
+  assert.equal(A.saveNote, undefined, 'and no other window is blamed');
+  assert.equal(JSON.parse(mem.get(SAVE_KEY)).turn, A.game.s.turn, 'stored again');
+  assert.equal(JSON.parse(mem.get(META_KEY)).zoom, 34, 'the settings are kept, not the defaults');
+  assert.equal(A.meta.zoom, 34);
+  assert.equal(JSON.parse(mem.get(CHRONICLE_KEY)).night, 1, 'and the Chronicle');
+  assert.match(A.game.s.log.at(-1).text, /storage for Lanternfall was cleared/);
+  // The browser sends the event more than once: the second changes nothing.
+  A.onStorage(null, true);
+  await null;
+  assert.ok(A.game);
+  A.game.s.turn += 12; A.save(true);
+  assert.equal(JSON.parse(mem.get(SAVE_KEY)).turn, A.game.s.turn);
+  // A page back from the browser's cache (pageshow: onStorage(null)) after a death elsewhere still gives way.
+  const B = windowUi(); quietly(() => B.boot(null));
+  A.game.die(A.game.player, null, 'fire'); store.del(SAVE_KEY); A.recordRun();
+  B.onStorage(null);
+  assert.equal(B.game, null);
+  assert.match(B.saveNote.text, /ended or was given up in another window/);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

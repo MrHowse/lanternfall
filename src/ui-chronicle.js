@@ -244,6 +244,9 @@ export function installChronicleUi(UI) {
           unkept = !key; // no spare copy: writing now would destroy the only one
         }
       }
+      // Nights this window could not store yet (no room) go onto what was read,
+      // so another window's write meanwhile does not lose them.
+      for (const [summary, events] of this.chronPending || []) this.chron = advanceChronicle(this.chron, summary, events).chron;
       // Legends now live in the Chronicle: once it is stored with them, the
       // settings' old copy goes (never before, so a failed write loses nothing).
       if (upgraded && !unkept && this.storeChronicle() && this.meta?.legends) {
@@ -257,7 +260,7 @@ export function installChronicleUi(UI) {
   // chronUnsaved: the last write failed (storage full), so it is tried again later.
   P.storeChronicle = function storeChronicle() {
     const ok = store.set(CHRONICLE_KEY, this.chronicle());
-    if (ok) this.chronText = store.raw(CHRONICLE_KEY);
+    if (ok) { this.chronText = store.raw(CHRONICLE_KEY); this.chronPending = null; }
     this.chronUnsaved = !ok;
     return ok;
   };
@@ -265,12 +268,15 @@ export function installChronicleUi(UI) {
   P.advanceChronicle = function advance(game) {
     if (!game || this.chronRecorded === game) return null;
     this.chronRecorded = game;
-    const { chron, changes } = advanceChronicle(this.chronicle(), game.summary(), game.s.chronOut || []);
+    const summary = game.summary(), events = game.s.chronOut || [];
+    const { chron, changes } = advanceChronicle(this.chronicle(), summary, events);
     this.chron = chron;
     this.chronUnreadable = false; // the fresh Chronicle has a night in it now: the title-screen note has said its piece
     this.nightChanges = changes;
     this.nightPage = longNightPage(chron); // the Long Night: the page this night turned, or null
-    if (!this.storeChronicle()) this.warnSaveFailed?.(); // the game-over sheet says so too
+    // The game-over sheet says so too. The night is kept to be laid again onto
+    // the Chronicle if another window stores it first (chronicle()).
+    if (!this.storeChronicle()) { (this.chronPending ||= []).push([summary, events]); this.warnSaveFailed?.(); }
     return changes;
   };
 

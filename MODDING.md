@@ -2825,9 +2825,22 @@ ui.meta)`, which lays only what this window changed over what another stored;
 read them with `readMeta()` (always an object). The descent belongs to the
 window that last saved it: one whose stored descent was saved on, ended or
 replaced elsewhere writes nothing more (`ui.saveTaken()`) and goes back to the
-title screen. The browser's `storage` event calls `ui.onStorage(key)`. A
-button that starts a descent goes through `ui.startOver(go)`, which reads what
-is stored when it is pressed and asks before throwing a descent away.
+title screen. A window writes the descent only once it has changed since the
+window took it up or last stored it, so one merely opened and closed again
+changes nothing. Each descent carries `game.s.runId`, set by `ui.newRun` (not
+by `Game.newRun`, so a seed still makes the same descent), which tells a new
+descent from the same one saved on, whatever its seed and name; a save from
+before it has none and is told apart by seed and name. A night that did not fit
+in the Chronicle is kept (`ui.chronPending`) and laid onto whatever another
+window stored meanwhile, until a store succeeds. The browser's `storage` event
+calls `ui.onStorage(key, cleared)`. When the game's storage is cleared (the
+browser's clear-site-data, or `localStorage.clear()`), no window is blamed:
+each keeps what it has in memory and stores it again (`ui.storageCleared()`;
+the settings and Chronicle at once, the descent at once from a window in view
+and otherwise at its next save), so to start afresh, clear it with no game
+window open. A button that starts a descent goes through `ui.startOver(go)`,
+which reads what is stored when it is pressed and asks before throwing a
+descent away.
 
 *Export* on the title screen writes one JSON file (`format: 'lanternfall-export'`,
 `version: 1`, then `chronicle`, `settings` and `save`; `src/transfer.js`). So a
