@@ -399,6 +399,10 @@ export const SOUNDS = {
     also: [{ type: 'pluck', freqs: [659, 988], step: 0.08, dur: 0.4, gain: 0.03, bright: 2600, delay: 0.25 }] },
   angered: { type: 'noise', color: 'white', filter: 'bandpass', freq: 1400, q: 1.5, dur: 0.18, gain: 0.06,
     also: [{ type: 'chord', wave: 'sawtooth', freqs: [185, 196, 277], step: 0.02, dur: 0.7, gain: 0.03, lp: 1600, delay: 0.08 }] },
+  // The Warden's long memory (group 10, src/lamps.js wardenWakes): what your long
+  // Chronicle taught it, as it wakes. A slow low fall and a dry breath of dust.
+  wardenLearns: { type: 'tone', wave: 'sine', freq: 110, to: 82, dur: 1.4, attack: 0.2, gain: 0.06, rev: 0.4,
+    also: [{ type: 'noise', color: 'brown', filter: 'lowpass', freq: 500, to: 180, dur: 1, attack: 0.3, gain: 0.03, delay: 0.2 }] },
 };
 
 // game.fx entry type -> sound key. A few types pick a variant in src/audio.js
@@ -489,6 +493,8 @@ export const FX_SOUNDS = {
   reliquary: 'reliquary', censer: 'censer', fingerBite: 'fingerBite', relicWake: 'relicWake', relicCold: 'relicCold',
   // The Remnants (src/remnants.js): a parley opened, a trade made, a people turned on you.
   parley: 'parley', trade: 'trade', angered: 'angered',
+  // The Warden's long memory (group 10, src/lamps.js): what your long Chronicle taught it.
+  wardenLearns: 'wardenLearns',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes

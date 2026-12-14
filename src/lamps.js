@@ -21,7 +21,7 @@ import { registerChronicleReducer } from './chronicle.js';
 import { DIAL, DIAL_DEFAULT } from './lantern.js';
 import { addSection } from './tooltip.js';
 import * as L from './data/lamps.js';
-import { WARDEN_ADAPT, DEFAULT_ADAPT, HALL_GREETING, WARDEN_MEMORY_MAX, learnLine } from './data/warden-memory.js';
+import { WARDEN_ADAPT, DEFAULT_ADAPT, HALL_GREETING, WARDEN_MEMORY_MAX, WARDEN_LONG, LONG_MEMORY, learnLine } from './data/warden-memory.js';
 
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -647,6 +647,13 @@ export const lampMethods = {
     const s = this.s;
     return s.walk || s.daily ? [] : (s.chron?.wardenMemory || []).slice(-WARDEN_MEMORY_MAX);
   },
+  // The long memory tonight (src/data/warden-memory.js WARDEN_LONG): the entries
+  // whose long-game record this descent holds. Never on a walked road or Today's descent.
+  wardenLongNow() {
+    const s = this.s;
+    if (!s || s.walk || s.daily || LONG_MEMORY.off) return [];
+    return WARDEN_LONG.filter((e) => { try { return !!e.when(this); } catch (err) { return false; } });
+  },
   // Its health tonight, as wardenWakes sets it (an awake Warden's own, once it has woken).
   wardenHpTonight(n = this.lampsLit()) {
     for (const lv of [{ monsters: this.s.monsters }, ...Object.values(this.s.levels || {})]) {
@@ -657,6 +664,9 @@ export const lampMethods = {
     m.maxHp = m.hp = Math.round(this.ask('wardenHp', this.wardenHpFor(n), n));
     for (const id of this.wardenMemoryNow()) {
       try { (WARDEN_ADAPT[id] || DEFAULT_ADAPT).apply(this, m); } catch (e) { /* told when it wakes */ }
+    }
+    for (const e of this.wardenLongNow()) {
+      try { e.apply(this, m); } catch (err) { /* told when it wakes */ }
     }
     return m.maxHp;
   },
@@ -679,6 +689,15 @@ export const lampMethods = {
       m.remembers.push(who);
       this.lampSay(k === 0 ? `${HALL_GREETING} ${line}.` : `${line}.`, 'warn');
     });
+    // Then the long memory: what your long Chronicle has taught it (group 10).
+    const told = m.remembers.length;
+    this.wardenLongNow().forEach((e, k) => {
+      try { e.apply(this, m); } catch (err) { console.error('Warden long memory failed:', e.id, err); }
+      m.remembers.push(e.who);
+      (m.longMemory ||= []).push(e.id);
+      this.lampSay(told + k === 0 ? `${HALL_GREETING} ${e.line}.` : `${e.line}.`, 'warn');
+    });
+    if (m.longMemory?.length) this.fx.push({ t: 'wardenLearns', x: m.x, y: m.y, n: m.longMemory.length });
   },
 
   // Hook at the top of legends.darkenLevel(). Returns true if it handled the darkening.

@@ -176,7 +176,8 @@ test('register: the Shaft marks every lamp on the title screen, and adds the cou
 test('register: export and import carry it whole (round trip)', () => {
   const vet = veteranChronicle(reg);
   const c = night(vet, 'Odile Marsh', [9, 12]).chron;
-  assert.equal(lampRegister(c).ever, 6);
+  assert.equal(lampRegister(c).ever, 13);
+  assert.equal(lampEntry(c, 9).relit, 2, 'relit again on a new night');
   const text = JSON.stringify(makeExport({ chronicle: c, settings: { zoom: 30 } }));
   const r = readExport(text, { saveVersion: SAVE_VERSION });
   assert.ok(r.ok, r.error);
@@ -190,10 +191,12 @@ test('register: export and import carry it whole (round trip)', () => {
 test('register: the veteran fixture has its lamps in the register', () => {
   const vet = veteranChronicle(reg);
   const R = lampRegister(vet);
-  assert.equal(R.ever, 4);
+  assert.equal(R.ever, 13, 'every lamp at least once (the Warden\'s long memory of a relit city, group 10)');
+  assert.ok(R.allNight, 'the night all thirteen burned is kept');
   assert.equal(R.unrecorded, 0);
   assert.equal(lampEntry(vet, 2).relit, 40);
   assert.equal(lampEntry(vet, 2).firstBy, 'Night 1');
+  assert.equal(lampEntry(vet, 14).relit, 1);
 });
 
 test('register: registerLamp is usable on its own (mods)', () => {

@@ -498,6 +498,7 @@ export const remnantsMethods = {
           const name = this.reg.calling?.[id]?.name?.toLowerCase() || String(id);
           return DEFAULT_ADAPT.who(/^[aeiou]/.test(name) ? `an ${name}` : `a ${name}`);
         });
+        if (this.wardenLongNow) for (const e of this.wardenLongNow()) who.push(e.who);
         this.msg(REMNANT_TEXT.warden(hp, who), 'story');
         return true;
       }

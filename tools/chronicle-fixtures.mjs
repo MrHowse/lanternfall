@@ -3,12 +3,16 @@
 //   empty     a first night: nothing found, nothing unlocked
 //   veteran   forty nights in: every Lore of Ruin entry a player can find (none
 //             still to come) and every landmark
-//             found, lamps lit night after night, every page of the Codex (one a
+//             found, lamps lit night after night (every one of the thirteen at
+//             least once, so the Relit City register is full), every page of the Codex (one a
 //             night, nights 1-18, so every chapter's stairs are known), three
 //             wins (so the Warden remembers three callings), the last of them a
 //             keeper win (the Dawnstone set back, so every calling is open, the
 //             Archivist too), and three deaths since the last win (a line of the
-//             flame, flame memories and gutterlights below)
+//             flame, flame memories and gutterlights below). So the Warden's
+//             memory is full: three callings, and every entry of its long memory
+//             (WARDEN_LONG, group 10: the relit city, the opened vaults, the
+//             Codex read, the lanterns before yours)
 //   veteran-magic  the veteran, but its last two wins were a wickwright and a
 //             votary, so the Warden remembers both (Magic and the Chapel: the
 //             spellWard and shrugPrayer memories; the plain veteran never meets
@@ -31,6 +35,7 @@ import { Game } from '../src/game.js';
 import { advanceChronicle, emptyChronicle, normaliseChronicle } from '../src/chronicle.js';
 import { WARDEN_MEMORY_MAX } from '../src/data/warden-memory.js';
 import { CODEX } from '../src/data/echoes.js';
+import { LAMP_DEPTHS } from '../src/data/lamps.js';
 
 export const VETERAN_NIGHTS = 40;
 // The wins, by night and calling. The last three wins are what the Warden remembers.
@@ -46,6 +51,7 @@ const LAST_DEATHS = [
   { night: 40, name: 'Piers Mallow', calling: 'shade', depth: 11, killer: 'knight', oil: 340 },
 ];
 const LAMPS_A_NIGHT = 4;
+const LAMP_LAST = LAMP_DEPTHS[1]; // the deepest city lamp
 // Magic and the Chapel: wayside candles lit a night (so the Votary is open), and devotion earned.
 export const VOTIVES_A_NIGHT = 3;
 
@@ -84,6 +90,9 @@ export function veteranChronicle(reg, wins = VETERAN_WINS) {
     for (let i = night - 1; i < lore.length; i += 20) events.push({ t: 'lore', id: lore[i] });
     for (let i = night - 1; i < landmarks.length; i += 20) events.push({ t: 'landmark', id: landmarks[i], depth: 3 });
     for (let i = 0; i < LAMPS_A_NIGHT; i++) events.push({ t: 'lampLit', depth: 2 + i });
+    // And one deeper lamp a night, nights 1-9 (depths 6-14), so the Relit City
+    // register is full: the Warden's long memory of a relit city (group 10).
+    if (2 + LAMPS_A_NIGHT - 1 + night <= LAMP_LAST) events.push({ t: 'lampLit', depth: 2 + LAMPS_A_NIGHT - 1 + night });
     // The Codex: one page a night, every page by night 18.
     if (CODEX[night - 1]) events.push({ t: 'codex', id: CODEX[night - 1].id });
     if (won) events.push({ t: 'win', calling: won });

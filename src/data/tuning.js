@@ -49,6 +49,7 @@ import * as brews from './brews.js';
 import * as secrets from './secrets.js';
 import * as keeper from './keeper.js';
 import * as remnants from './remnants.js';
+import * as wardenMemory from './warden-memory.js';
 import { WATER } from '../waterways.js';
 import { CELLARS } from '../gen/cellarways.js';
 import { BELLWATER } from '../gen/bellwater.js';
@@ -175,6 +176,11 @@ export const TUNING = {
   // src/data/keeper.js: the Keeper ending (group 9, item 5): scoreMult, a keeper
   // win's score as a multiple of an ordinary win's. The bot never takes it.
   KEEPER: keeper.KEEPER,
+  // src/data/warden-memory.js: the Warden's long memory (group 10, item 1):
+  // what a long Chronicle teaches it on top of the callings. registerShare,
+  // secretsArmour, codexHp, lineAt, lineHp; off=1 switches it all off.
+  // Try: node tools/sim.mjs 1000 --calling all --band --jobs 4 --tune LONG_MEMORY.off=1
+  LONG_MEMORY: wardenMemory.LONG_MEMORY,
   // Single items: --tune item.<id>.<field>=value (e.g. item.ring_regen.regen=1.5,
   // item.s_thirst.freq=1), and freqKind.<kind>=x multiplies every <kind>'s freq.
 };

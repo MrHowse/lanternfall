@@ -26,6 +26,8 @@
 // in its sight each phase is swallowed: spent, a turn, no effect; src/faith.js).
 
 import { DAWN, DAWN_MEMORY } from './dawnroad.js';
+import { SECRET_HOMES } from './secrets.js';
+import { CODEX } from './echoes.js';
 
 export const WARDEN_MEMORY_MAX = 3;
 export const WANDERER_HP = 15;
@@ -64,3 +66,66 @@ export const HALL_GREETING = 'The Warden turns its empty face towards your lante
 
 // The Chronicle side: what the Night card says when the Warden learns a calling.
 export const learnLine = (calling) => `The Warden will remember ${WARDEN_ADAPT[calling]?.who || `the ${calling}`}.`;
+
+// ---------- the long memory (roadmap group 10, item 1: the counterweight) ----------
+// Long-game power teaches the Warden too. Each entry of WARDEN_LONG is something
+// a long Chronicle gives you that the Warden has learnt to answer. It applies
+// when `when(game)` holds as the Warden wakes (read from game.s.chron, the
+// Chronicle as the night began, and from this descent: a power that is off
+// tonight, such as memories in a memories-off descent, teaches it nothing).
+// These come on top of the callings: they take no place in the list of three
+// (WARDEN_MEMORY_MAX), are not stored anywhere (no Chronicle key, nothing to
+// migrate: the Warden reads the records you already have), and, like the
+// callings, never apply on a walked road or Today's descent.
+//
+// An entry: { id, line, who, when(game), apply(game, warden) }, the same as an
+// adaptation plus `when`. Ids start with '@' so they never meet a calling's.
+// apply also runs on the cantor's stand-in (see above), so change only `m`.
+// A mod can push its own entry onto WARDEN_LONG (MODDING.md, The Warden remembers).
+//
+// The numbers are in LONG_MEMORY (on --tune: --tune LONG_MEMORY.codexHp=0, and
+// LONG_MEMORY.off=1 switches the whole long memory off for an A/B).
+export const LONG_MEMORY = {
+  off: 0,
+  registerShare: 0.5, // a relit city: lamps burning tonight take only this share of what they would (the rest comes back as health)
+  secretsArmour: 1, // the city's secrets opened: this much more armour
+  codexHp: 15, // every page of the Codex read: this much more health
+  lineAt: 3, // the flame carries at least this many memories tonight...
+  lineHp: 8, // ...and this much more health for each one
+};
+
+const lampsTaken = (g) => {
+  const n = g.lampsLit?.() || 0;
+  return n && g.wardenHpFor ? g.wardenHpFor(0) - g.wardenHpFor(n) : 0;
+};
+
+export const WARDEN_LONG = [
+  {
+    id: '@register',
+    line: 'It remembers a city relit, every lamp of it, and has learnt to stand in their light',
+    who: 'the relit city',
+    when: (g) => !!g.s?.chron?.flags?.lampsAll,
+    apply(g, m) { addHp(m, lampsTaken(g) * (1 - LONG_MEMORY.registerShare)); },
+  },
+  {
+    id: '@secrets',
+    line: 'It knows its hidden rooms were opened, and has grown a harder skin',
+    who: 'the opened vaults',
+    when: (g) => !!g.secretsOn?.() && Object.keys(SECRET_HOMES).every((d) => g.secretOpen(d)),
+    apply(g, m) { m.memory.armour = (m.memory.armour || 0) + LONG_MEMORY.secretsArmour; },
+  },
+  {
+    id: '@codex',
+    line: 'It has read the Codex over the Archive\'s shoulder, and knows the end of every page',
+    who: 'the Codex read',
+    when: (g) => CODEX.length > 0 && CODEX.every((p) => g.s?.chron?.codex?.[p.id] != null),
+    apply(g, m) { addHp(m, LONG_MEMORY.codexHp); },
+  },
+  {
+    id: '@line',
+    line: 'It remembers the lanterns it put out before yours, and feels them in your flame',
+    who: 'the lanterns before yours',
+    when: (g) => (g.s?.memories?.length || 0) >= LONG_MEMORY.lineAt,
+    apply(g, m) { addHp(m, LONG_MEMORY.lineHp * (g.s?.memories?.length || 0)); },
+  },
+];
