@@ -532,7 +532,7 @@ api.addItem({
 | Event | Arguments after `game` |
 |---|---|
 | `newRun` | |
-| `levelStart` | `{ revisit, from, arrive }`: the level is `game.level`, depth is `game.s.depth` (0 is the town). `revisit` is true when you come back to a kept level; `arrive` is `'down'`, `'up'`, `'fell'` or `'recall'`. |
+| `levelStart` | `{ revisit, from, arrive, land }`: the level is `game.level`, depth is `game.s.depth` (0 is the town). `revisit` is true when you come back to a kept level; `arrive` is `'down'`, `'up'`, `'fell'` or `'recall'`. On a first arrival `land` is `{ x, y }`, where the player came in (they stand at `lv.start` while the handlers run); a revisit has none. |
 | `enterTown` | `{ from }` (the depth you came from, or null at the start of a run) |
 | `buy`, `sell` | `item, price, shopId` |
 | `service` | `service, cost, shopId` |
@@ -931,7 +931,11 @@ above) is play, and differs. How you came in is not: on a first arrival the
 handlers see the player standing at `lv.start` whether they took the stairs,
 climbed, fell or read a scroll of recall (they are put where they landed
 afterwards, on new floor if a handler built there), and no trap is spotted until
-the handlers are done. Revisits and everything after the arrival roll on the
+the handlers are done. To keep something away from where the player really came
+in, measure from `info.land`, not the drawn cells: what fell in ahead of them
+(`umbralArrive`) is set down 3 steps from it, and play may differ from there.
+Sight worked out while they are held (`game.afterMove`) marks nothing on the
+map, and it is worked out again from where they land. Revisits and everything after the arrival roll on the
 run's own stream, as before.
 
 Your level must set `lv.start` (where you arrive; it becomes the stairs up) and
@@ -3759,7 +3763,10 @@ and only once: `lv.greased` is set, a plain flag saved with the level) it calls
 `game.layGrease()`, which lays `GREASE.patches` blobs on room floors (the ward's
 building shells, square and yard; any floor on its caves levels), each `r` cells
 round its centre (the centre always, the rest each with chance `fill`), none
-within `clear` steps of the arrival point or either stairs. It also listens for
+within `clear` steps of `lv.start` or either stairs. When the handlers are done,
+`enterLevel` calls `game.greaseLanded(x, y)`, which clears any grease within
+`clear` steps of where you came in (after a fall or a scroll of recall), so the
+level is laid the same however you arrive. It also listens for
 `'kill'` and calls `game.tallowDeath(m)`: a monster with `tallow: true` dying on
 such a level, on oil or grease or right beside it, drops its torch in with
 chance `torch`. The cell under it (or the first flammable one beside it) catches;

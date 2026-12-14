@@ -454,15 +454,19 @@ export class Game {
     else {
       // And it is made the same however you arrive (stairs, a fall, a scroll): its
       // handlers see you at the level's start, then you are put where you came in.
+      // They are told where you came in (info.land), and sight worked out while you
+      // are held there marks nothing seen (afterMove: this.pinned).
       const land = { x: p.x, y: p.y };
       p.x = lv.start.x; p.y = lv.start.y;
-      try { this.onLevelStream(depth, 'arrive', () => this.emit('levelStart', { revisit: false, from, arrive })); } finally { this.holdSpot = false; }
+      this.pinned = land.x !== lv.start.x || land.y !== lv.start.y;
+      try { this.onLevelStream(depth, 'arrive', () => this.emit('levelStart', { revisit: false, from, arrive, land: { ...land } })); } finally { this.holdSpot = false; this.pinned = false; }
       if (p.x === lv.start.x && p.y === lv.start.y) { p.x = land.x; p.y = land.y; } // a handler that moved you (the Lamp Line) has its way
       // Something they built may stand where you fell (a lamp, a well, a hold).
       const moved = fall && (!this.walkableAt(p.x, p.y) || inSpecial(lv, p.x, p.y)) && landing();
       if (moved) { p.x = moved.x; p.y = moved.y; }
       stepAside();
-      if (moved) this.afterMove(); else this.spotTraps();
+      this.greaseLanded?.(p.x, p.y); // laid clear of lv.start: now clear of you (src/surfaces.js)
+      if (moved || p.x !== lv.start.x || p.y !== lv.start.y) this.afterMove(); else this.spotTraps();
     }
     // levelStart handlers may change tiles (a city lamp, a landmark): rebuild the chase map so it is not one move stale.
     this.playerMap = this.playerDistances(this.level, this.player.x, this.player.y, this.passable());
@@ -790,6 +794,7 @@ export class Game {
     this.los = new Uint8Array(n);
     this.vis = new Uint8Array(n);
     const st = this.stats(), light = st.light;
+    const seen0 = this.pinned ? lv.seen.slice() : null; // held at lv.start for a new level's handlers (enterLevel): you are not there
     // A doorLight relic lets the lantern's light (and so your sight) pass closed doors within its radius.
     // Smoke (src/surfaces.js) blocks sight as a wall does.
     const sf = lv.surf;
@@ -802,6 +807,7 @@ export class Game {
       if ((x - px) * (x - px) + (y - py) * (y - py) <= reach2 || lv.lit[i]) { vis[i] = 1; lv.seen[i] = 1; }
     });
     this.lanternSight(); // the pool of light round a set-down lantern
+    if (seen0) for (let i = 0; i < n; i++) lv.seen[i] = seen0[i];
     if (quiet) { this.playerMap = this.playerDistances(lv, p.x, p.y, this.passable()); return; }
     for (const it of this.s.items) if (this.vis[idx(lv, it.x, it.y)]) it.seen = true;
     if (!this.holdSpot) this.spotTraps(); // held while a new level's arrival handlers run (enterLevel)

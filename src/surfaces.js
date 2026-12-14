@@ -449,6 +449,19 @@ export const surfaceMethods = {
     }
     return laid;
   },
+  // After a new level's arrival handlers (enterLevel): no grease within
+  // GREASE.clear steps of where you came in. layGrease keeps off lv.start, where
+  // the handlers hold you, so the level is laid the same however you arrive; a
+  // fall or a scroll of recall is cleared round here. Returns the cells cleared.
+  greaseLanded(x, y) {
+    const lv = this.level, c = GREASE.clear;
+    if (!lv?.greased) return 0;
+    let n = 0;
+    for (let yy = y - c; yy <= y + c; yy++) for (let xx = x - c; xx <= x + c; xx++) {
+      if (inside(lv, xx, yy) && this.surfaceAt(xx, yy) === 'grease' && this.clearSurface(xx, yy)) n++;
+    }
+    return n;
+  },
   // 'kill': a torch-carrying monster (`tallow: true`) dying on a tallow level,
   // on or beside oil or grease, drops its torch in with chance GREASE.torch.
   // Returns the cell that caught, or null.

@@ -26,7 +26,7 @@ export default {
     api.on('dial', (g) => g.umbralRefresh());
     api.on('lanternSet', (g) => g.umbralRefresh());
     api.on('lanternTaken', (g) => g.umbralRefresh());
-    api.on('levelStart', (g) => g.umbralArrive());
+    api.on('levelStart', (g, info) => g.umbralArrive(info));
 
     // The rooms: chasm galleries, night doors, lightless stairs.
     for (const def of UMBRAL_ROOMS) api.addRoom(def);

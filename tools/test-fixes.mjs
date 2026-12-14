@@ -13,7 +13,7 @@ import { ITEMS } from '../src/data/items.js';
 import { PERKS } from '../src/data/perks.js';
 import { CALLINGS } from '../src/data/callings.js';
 import mods from '../mods/index.js';
-import { edist } from '../src/fov.js';
+import { edist, dist } from '../src/fov.js';
 import { lampsHtml } from '../src/ui-lamps.js';
 import { noticeRule } from '../src/lightview.js';
 import { installRitesUi } from '../src/ui-rites.js';
@@ -34,6 +34,7 @@ import { HINTS } from '../src/data/hints.js';
 import { WORKS, WORKS_WORDS } from '../src/data/works.js';
 import { TILE } from '../src/tiles.js';
 import { STAGGER_FRAC } from '../src/data/tells.js';
+import { GREASE } from '../src/data/surfaces.js';
 import { landmarkArena } from './landmark-kit.mjs';
 
 const reg = makeRegistry();
@@ -926,6 +927,64 @@ test('mapgen-1: a new depth is made the same by the stairs, a fall, a recall or 
     for (const t of lv.traps) if (g.vis[idx(lv, t.x, t.y)]) { lit++; assert.ok(t.found && lv.tiles[idx(lv, t.x, t.y)] !== T.FLOOR, 'a trap in your light is spotted'); }
   }
   assert.ok(lit >= 2, `traps in the light on arrival: ${lit}`);
+});
+
+test('mapgen-1: a monster that fell ahead of you is not set down beside where you land', () => {
+  // umbralArrive keeps it 3 steps off where you came in (levelStart's info.land),
+  // not off lv.start, where the handlers hold you.
+  let n = 0;
+  for (let i = 0; i < 24; i++) for (const depth of [3, 6, 9]) {
+    const seed = i < 20 ? `pf1-${i}` : `pf1-${i - 20 + 11}`; // pf1-11 depth 9 landed beside it
+    const g = quiet(() => { const g = new Game(reg).newRun(seed, 'wanderer'); g.enterLevel(depth - 1); return g; });
+    const m = g.spawn('rat', g.level.start.x + 1, g.level.start.y, { asleep: false });
+    quiet(() => { g.fallTo(m, 'jump'); g.enterLevel(depth, { fell: true }); });
+    const p = g.player, f = g.s.monsters.find((x) => x.fellIn && x.hp > 0);
+    if (!f) continue;
+    n++;
+    assert.ok(dist(f.x, f.y, p.x, p.y) >= 3, `${seed} depth ${depth}: the rat that fell first is at ${f.x},${f.y}, you at ${p.x},${p.y}`);
+  }
+  assert.ok(n >= 40, `falls compared: ${n}`);
+});
+
+test('mapgen-1: grease is laid clear of where you fall into a Chandlers\' Ward depth', () => {
+  let n = 0;
+  for (const seed of ['gf1', 'gf3', 'gf14', 'gf19', 'st16', 'st20', 'gf0', 'gf2', 'gf4', 'gf5']) {
+    const probe = quiet(() => new Game(reg).newRun(seed, 'wanderer'));
+    for (let depth = 1; depth <= 14; depth++) {
+      if (probe.districtFor(depth)?.hazard !== 'tallow') continue;
+      for (const opts of [{ fell: true }, { arrive: 'recall' }]) {
+        const go = (o) => quiet(() => { const g = new Game(reg).newRun(seed, 'wanderer'); g.enterLevel(depth - 1); g.enterLevel(depth, o); return g; });
+        const g = go(opts), lv = g.level, p = g.player;
+        if (!lv.greased) continue;
+        n++;
+        for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) {
+          if (g.surfaceAt(x, y) === 'grease') assert.ok(dist(x, y, p.x, p.y) > GREASE.clear, `${seed} depth ${depth}: grease at ${x},${y}, you at ${p.x},${p.y}`);
+        }
+        // The rest of the level is laid as it is by the stairs: nothing moves to make room.
+        const base = go({}).level;
+        for (let i = 0; i < lv.w * lv.h; i++) if (lv.surf?.[i] && lv.surf[i] !== base.surf?.[i]) assert.fail(`${seed} depth ${depth}: grease at cell ${i} that the stairs do not lay`);
+        assert.deepEqual([lv.inkWells || null, lv.lamp && [lv.lamp.x, lv.lamp.y], lv.votives || null], [base.inkWells || null, base.lamp && [base.lamp.x, base.lamp.y], base.votives || null], `${seed} depth ${depth}: the same wells, lamp and candles`);
+      }
+    }
+  }
+  assert.ok(n >= 10, `tallow arrivals: ${n}`);
+});
+
+test('mapgen-1: a fall into Rootward leaves your sight where you stand, and the start unseen', () => {
+  // sealHollows works out sight (afterMove) while the handlers hold you at lv.start.
+  let n = 0;
+  for (const [seed, depth] of [['rf29', 14], ['rf2', 13], ...Array.from({ length: 30 }, (_, i) => [`rf${i + 40}`, 13 + (i % 2)])]) {
+    const g = quiet(() => new Game(reg).newRun(seed, 'wanderer'));
+    if (g.districtFor(depth)?.id !== 'rootward') continue;
+    quiet(() => { g.enterLevel(depth - 1); g.enterLevel(depth, { fell: true }); });
+    const lv = g.level, p = g.player, vis = Array.from(g.vis), si = idx(lv, lv.start.x, lv.start.y);
+    const startSeen = lv.seen[si];
+    quiet(() => g.afterMove({ quiet: true }));
+    n++;
+    assert.deepEqual(vis, Array.from(g.vis), `${seed} depth ${depth}: sight is from ${p.x},${p.y}`);
+    if (!g.vis[si] && edist(p.x, p.y, lv.start.x, lv.start.y) > 12) assert.ok(!startSeen, `${seed} depth ${depth}: the start is not marked seen`);
+  }
+  assert.ok(n >= 10, `Rootward falls: ${n}`);
 });
 
 test('mapgen-2: a city lamp or a night well never buries a gutterlight', () => {

@@ -221,14 +221,19 @@ What changed, newest first, written for players. Each entry ends with a short
   over, the Line of the Flame still said the flame keeps its memories to itself
   because today's descent is the same for everyone. The next descent is not a
   daily, so it now gives the usual words.
-- **A depth is the same however you come into it.** Falling in (a collapse,
-  Saint Ivo's Steps), being set down by a scroll of recall or climbing up into it
-  could move its city lamp, night wells, wayside candles, Remnants' hold, echo
-  and even its monsters, because the arrival worked around where you landed and
-  around the traps you had just spotted. Today's descent and a walked road are
-  now the same for everyone whichever way they arrive. *For modders:* on a first
-  arrival the `levelStart` handlers see the player at `lv.start`, and traps are
-  spotted once they are done.
+- **A depth is the same however you come into it.** Falling in (a collapse, a
+  chasm or a bridge giving way) or being set down by a scroll of recall could
+  move its city lamp, night wells, wayside candles, Remnants' hold, echo and even
+  its monsters, because the arrival worked around where you landed and around the
+  traps you had just spotted. It no longer does, so Today's descent and a walked
+  road match for anyone who arrives that way. A depth you skip (Saint Ivo's Steps
+  drop you two) or first climb into from below can still differ, because what
+  comes once a run (a landmark, the Remnants' hold) is dealt out in the order you
+  meet the depths. What fell in ahead of you still lands at least 3 steps from
+  you, a Chandlers' Ward depth has no grease within 6 steps of where you land,
+  and your sight and map start from where you land. *For modders:* on a first
+  arrival the `levelStart` handlers see the player at `lv.start` and are told
+  where they really came in (`info.land`); traps are spotted once they are done.
 - **A gutterlight is never buried.** A city lamp or a night well could be set
   down on a fallen delver's gutterlight, so you could not stand on it and its
   oil and heirloom were lost. It is now set down again beside them. *For
