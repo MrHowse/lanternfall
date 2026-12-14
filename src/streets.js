@@ -128,7 +128,7 @@ export const streetMethods = {
         const opts = this[`${kind}Options`]?.() || [];
         if (!opts.length) return '';
         const T_ = { swap: [W.swapTitle, W.swapText], recast: [W.recastTitle, W.recastText(this.itemName(this.equipped('weapon')))], regrind: [W.regrindTitle, W.regrindText], graft: [W.graftTitle, W.graftText] }[kind];
-        s.pendingChoice = { kind: 'street', service: kind, shop: shopId, title: T_[0], text: T_[1], leave: W.leave, options: opts.slice(0, STREET.choices) };
+        s.pendingChoice = { kind: 'street', service: kind, shop: shopId, title: T_[0], text: `${T_[1]} ${W.price(STREET[kind])}`, leave: W.leave, options: opts.slice(0, STREET.choices) };
         return '';
       }
     }
@@ -194,7 +194,7 @@ export const streetMethods = {
   },
   sideOptions(items) {
     const out = [];
-    for (const it of items) for (const x of this.sidegrades(it)) out.push({ id: `${it.id}-${x.id}`, item: it.id, to: x.id, name: `${this.itemName(it)} → ${x.name}`, desc: W.option(this.itemName(it), x.name, x.value ?? 0) });
+    for (const it of items) for (const x of this.sidegrades(it)) out.push({ id: `${it.id}-${x.id}`, item: it.id, to: x.id, name: `${this.itemName(it)} → ${x.name}`, desc: W.option(x) });
     return out;
   },
   recastOptions() { const w = this.equipped('weapon'); return w ? this.sideOptions([w]) : []; },

@@ -127,5 +127,7 @@ export const STREET_TEXT = {
   graftDone: (was, now) => `The Gaffer works the knot loose and ties it again. Your ${was} is ${now} now.`,
   // A choice walked away from: nothing is paid.
   leave: 'You keep what you have. Nothing is paid.',
-  option: (from, to, worth) => `${from} becomes ${to} (worth ${worth}).`,
+  price: (n) => `${n} gold, paid when you choose; walk away and you pay nothing.`,
+  // A sidegrade's option: what it becomes, in its own words, and its worth.
+  option: (d) => `${d.kind === 'weapon' && d.dmg ? `Damage ${d.dmg}, accuracy ${d.acc >= 0 ? '+' : ''}${d.acc ?? 0}. ` : ''}${d.desc || ''} Worth ${d.value ?? 0}.`.trim(),
 };
