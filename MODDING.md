@@ -2630,7 +2630,9 @@ ui.meta)`, which lays only what this window changed over what another stored;
 read them with `readMeta()` (always an object). The descent belongs to the
 window that last saved it: one whose stored descent was saved on, ended or
 replaced elsewhere writes nothing more (`ui.saveTaken()`) and goes back to the
-title screen. The browser's `storage` event calls `ui.onStorage(key)`.
+title screen. The browser's `storage` event calls `ui.onStorage(key)`. A
+button that starts a descent goes through `ui.startOver(go)`, which reads what
+is stored when it is pressed and asks before throwing a descent away.
 
 *Export* on the title screen writes one JSON file (`format: 'lanternfall-export'`,
 `version: 1`, then `chronicle`, `settings` and `save`; `src/transfer.js`). So a

@@ -74,7 +74,12 @@ export function installSavesUi(UI) {
     if (data.aside) keys[OLD_SAVE_KEY] = JSON.stringify(data.aside);
     if (!writeKeys(keys)) {
       // Clear everything the import wrote, then put back what was here.
-      if (!writeKeys(before)) {
+      const putBack = writeKeys(before);
+      // What is in memory is still this window's own, whatever storage holds
+      // now: it is stored again as play goes on, not dropped as another window's.
+      this.saveText = store.raw(SAVE_KEY); this.sawMeta();
+      if (this.chron) this.chronText = store.raw(CHRONICLE_KEY);
+      if (!putBack) {
         // The copy just taken is the only full one now: keep it, and say so.
         // What is in memory (the Chronicle, settings and any descent) is still
         // what was here, and is stored again as play goes on.
@@ -164,10 +169,13 @@ export function installSavesUi(UI) {
   // If so, this window stops here, drops its copy and says why on the title screen.
   P.leaveDescent = function () {
     if (!this.saveTaken()) return false;
-    const now = store.raw(SAVE_KEY);
+    const now = store.raw(SAVE_KEY), s = parse(now), g = this.game;
+    const other = s && (s.seed !== g.s.seed || s.player?.name !== g.player.name); // another window started a new descent
     this.reloadFromStore();
     this.saveText = undefined;
-    this.saveNote = { bad: true, text: now
+    this.saveNote = { bad: true, text: other
+      ? 'Another window started a new descent, so this one stopped rather than save over it. Continue takes up that new descent.'
+      : now
       ? 'This descent was saved in another window since, so this one stopped rather than save over it. Continue takes it up from there.'
       : 'This descent ended or was given up in another window, so this one stopped rather than bring it back.' };
     this.showTitle();

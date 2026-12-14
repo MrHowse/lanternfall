@@ -372,7 +372,10 @@ What changed, newest first, written for players. Each entry ends with a short
   brought back a character who had died in the other. A window whose descent
   was saved on, or ended, elsewhere now stops, writes nothing, and says why on
   the title screen; *Continue* takes it up from where the other left it.
-  *For modders:* `ui.saveTaken()`, `ui.onStorage(key)`.
+  Starting a new descent from a title screen or game-over sheet left open in
+  one window now asks first when another window has a descent going, as it
+  does for this window's own.
+  *For modders:* `ui.saveTaken()`, `ui.onStorage(key)`, `ui.startOver(go)`.
 - **A full browser is said at the end, too.** When storage was nearly full the
   night just ended could fail to reach the Chronicle without a word, and was
   lost when the tab closed. The finished save is now removed first, which

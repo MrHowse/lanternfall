@@ -113,6 +113,55 @@ await test('descent: a character who died in one tab is not brought back by anot
   await ctx.close();
 });
 
+// What is stored is read when New descent is pressed, not when the screen was
+// drawn: a title screen or game-over sheet left open in one tab asks before it
+// throws away a descent another tab started since (review of the storage batch).
+const heading = (page) => page.evaluate(() => document.querySelector('#modal:not([hidden]) #sheet h2')?.textContent || null);
+const savedName = async (page) => (await stored(page, 'lanternfall.save.v1'))?.player.name ?? null;
+await test('descent: a title screen left open in one tab asks before a new descent there throws away another tab’s', async () => {
+  const ctx = await browser.newContext();
+  const A = await open(ctx); // on its title screen, nothing to continue
+  assert.equal((await title(A)).cont, false);
+  const B = await open(ctx);
+  await begin(B, 'tabs-stale', 'Bea');
+  await B.evaluate(() => { const ui = window.lanternfall, g = ui.game; g.enterLevel(1); ui.after(); for (let i = 0; i < 20; i++) ui.command('wait'); ui.save(true); });
+  await A.evaluate(() => document.getElementById('t-new').click());
+  await A.evaluate(() => (document.getElementById('c-first') || document.getElementById('c-go')).click());
+  assert.equal(await heading(A), 'Abandon this descent?');
+  assert.equal(await savedName(A), 'Bea', 'nothing written yet');
+  await A.evaluate(() => document.getElementById('a-back').click());
+  assert.equal(await B.evaluate(() => window.lanternfall.game?.player.name), 'Bea');
+  // Abandoning it is the player's choice; the other tab then says what happened.
+  await A.evaluate(() => document.getElementById('t-new').click());
+  await A.evaluate(() => (document.getElementById('c-first') || document.getElementById('c-go')).click());
+  await A.evaluate(() => document.getElementById('a-yes').click());
+  await B.waitForFunction(() => !window.lanternfall.game, null, { timeout: 5000 });
+  const t = await title(B);
+  assert.match(t.note, /Another window started a new descent/);
+  assert.doesNotMatch(t.note, /Continue takes it up from there/);
+  await ctx.close();
+});
+
+await test('descent: a game-over sheet left open in one tab asks before s (or New descent) throws away another tab’s', async () => {
+  const ctx = await browser.newContext();
+  const A = await open(ctx);
+  await begin(A, 'tabs-over-a', 'Al'); await die(A);
+  await A.waitForFunction(() => document.getElementById('o-same'), null, { timeout: 10000 });
+  const B = await open(ctx);
+  await begin(B, 'tabs-over-b', 'Bea');
+  await A.keyboard.press('s');
+  assert.equal(await heading(A), 'Abandon this descent?');
+  await A.keyboard.press('Escape');
+  assert.equal(await savedName(A), 'Bea');
+  assert.equal(await B.evaluate(() => window.lanternfall.game?.player.name), 'Bea');
+  // With nothing stored, s starts again at once, as ever.
+  await die(B);
+  await A.evaluate(() => window.lanternfall.showGameOver());
+  await A.keyboard.press('s');
+  assert.equal(await A.evaluate(() => window.lanternfall.game && !window.lanternfall.game.s.over && window.lanternfall.game.player.name), 'Al');
+  await ctx.close();
+});
+
 await test('no page errors', () => { assert.deepEqual(errors, []); });
 
 await browser.close();

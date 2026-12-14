@@ -930,9 +930,8 @@ export class UI {
       if (live) { this.closeModal(); return; }
       this.modalKey = null; $('modal').hidden = true; $('app').inert = false; this.boot();
     };
-    // Starting over abandons the descent in progress: ask first (no confirm() in a sandboxed frame).
-    const at = live ? this.game.s : save;
-    const start = (seed, build) => (hasSave && at ? this.confirmAbandon(() => this.newRun(seed, build), at.depth, at.player?.level) : this.newRun(seed, build));
+    // Starting over abandons the descent in progress: ask first (startOver).
+    const start = (seed, build) => this.startOver(() => this.newRun(seed, build));
     const who = (r) => { const kin = this.buildLabel({ ancestry: r.ancestry, calling: r.calling || r.kit }); return `${esc(r.name || '-')}${kin ? `<small>${esc(kin)}</small>` : ''}`; };
     const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.dawn ? 'Won at dawn' : r.keeper ? KEEPER_TEXT.record : r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(causeName(r.deathBy)) : ''}${moddedMark(r)}${r.walk?.name ? `<small>${r.walk.passed ? 'avenged' : 'walked'} ${esc(r.walk.name)}’s road</small>` : ''}</td><td class="depth">${r.deepestName ? `${esc(r.deepestName)}<small>depth ${r.deepest}</small>` : r.deepest != null ? `Depth ${esc(r.deepest)}` : ''}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td class="seed">${esc(r.seed ?? '')}</td></tr>`).join('');
     const rates = descentRates(runs, this.chronicle().totals);
@@ -996,12 +995,18 @@ export class UI {
   // seed, then start (asking first if a descent is in progress).
   walkRoad(rec, back = () => this.showChronicle(() => this.showTitle(), 'line')) {
     if (!canWalkRoad(rec)) return;
-    const save = store.get(SAVE_KEY, null);
-    const live = this.game && !this.game.s.over;
-    const at = live ? this.game.s : save && !save.over && save.v === SAVE_VERSION ? save : null;
     const go = (b) => this.newRun(rec.seed, b, { walk: rec });
     this.showCreate({ seed: rec.seed, label: `${rec.name}’s road`, back, guided: false,
-      begin: (b) => (at ? this.confirmAbandon(() => go(b), at.depth, at.player?.level) : go(b)) });
+      begin: (b) => this.startOver(() => go(b)) });
+  }
+
+  // Start a descent with go(), asking first if that throws one away: this
+  // window's, or one stored by another window since this screen was drawn, so
+  // what is stored is read when the button is pressed (no confirm() in a sandboxed frame).
+  startOver(go) {
+    const save = store.get(SAVE_KEY, null);
+    const at = this.game && !this.game.s.over ? this.game.s : save && !save.over && save.v === SAVE_VERSION ? save : null;
+    if (at) this.confirmAbandon(go, at.depth, at.player?.level); else go();
   }
 
   confirmAbandon(go, depth, level) {
@@ -1678,7 +1683,8 @@ export class UI {
       : `Killed by ${esc(s.deathBy ? causeName(s.deathBy) : 'the dark')} after ${s.turn} turn${s.turn === 1 ? '' : 's'}.`);
     // The same character as this run (older saves made before characters: the last one made).
     const b = g.s.build ? { ...g.s.build, attr: { ...g.s.build.attr }, name: g.player.name } : this.lastBuild();
-    const fresh = () => this.showNightCard(() => this.showCreate({ begin: (b) => this.newRun(undefined, b), back: () => this.showGameOver() }));
+    const fresh = () => this.showNightCard(() => this.showCreate({ begin: (b) => this.startOver(() => this.newRun(undefined, b)), back: () => this.showGameOver() }));
+    const same = () => this.startOver(() => this.newRun(s.seed, b)); // another window may have a descent going
     this.openModal(`
       <h2>${title}</h2>
       <p>${line}</p>
@@ -1705,9 +1711,9 @@ export class UI {
         <button class="btn" id="o-chron"><kbd>;</kbd> The Chronicle</button>
         <button class="btn" id="o-title">Title screen</button>
       </div>`,
-    (e) => { if (e.key === 'Enter') { e.preventDefault(); fresh(); } if (e.key === 's') this.newRun(s.seed, b); if (e.key === ';') this.showChronicle(() => this.showGameOver()); }, false);
+    (e) => { if (e.key === 'Enter') { e.preventDefault(); fresh(); } if (e.key === 's') same(); if (e.key === ';') this.showChronicle(() => this.showGameOver()); }, false);
     $('o-new').onclick = fresh;
-    $('o-same').onclick = () => this.newRun(s.seed, b);
+    $('o-same').onclick = same;
     $('o-title').onclick = () => this.showTitle();
     if ($('o-chron')) $('o-chron').onclick = () => this.showChronicle(() => this.showGameOver());
   }

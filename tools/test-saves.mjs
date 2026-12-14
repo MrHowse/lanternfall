@@ -663,6 +663,34 @@ await test('storage-2: a descent that ended in one window is not brought back by
   assert.equal(JSON.parse(mem.get(SAVE_KEY)).player.name, 'Eve');
 });
 
+await test('storage-2: an import that fails twice for room leaves this window owning its descent, settings and Chronicle', async () => {
+  mem.clear();
+  const A = windowUi();
+  A.newRun('imp-twice', { ...botBuild(reg, 'imp-twice', { calling: 'sellsword' }), name: 'Al' });
+  A.advanceChronicle(finishedRun('imp-twice-0', 'Bo'));
+  A.meta.hintsOff = true; A.persist(META_KEY, A.meta);
+  A.game.s.turn += 30; A.save(true);
+  const data = A.readImportText(JSON.stringify(A.exportData())).data;
+  // Storage is full: neither the import nor what was here will go back in.
+  const set = fakeStorage.setItem;
+  A.warnSaveFailed = () => {}; // the save before the import fails too (no page here for the banner)
+  fakeStorage.setItem = (k, v) => { if (REPLACED_KEYS.includes(k)) throw new Error('QuotaExceededError'); set(k, v); };
+  let res;
+  try { res = A.importData(data); } finally { fakeStorage.setItem = set; }
+  assert.equal(res.ok, false);
+  assert.match(res.note, /would not take back everything/);
+  assert.equal(mem.get(SAVE_KEY), undefined);
+  // Room again: play goes on, and what is in memory is stored again, as the note promises.
+  A.game.s.turn += 12; A.save(true);
+  await null;
+  assert.ok(A.game, 'the descent is not dropped as another window’s');
+  assert.equal(JSON.parse(mem.get(SAVE_KEY)).turn, A.game.s.turn);
+  A.persist(META_KEY, A.meta);
+  assert.equal(JSON.parse(mem.get(META_KEY)).hintsOff, true, 'the settings are not swapped for the defaults');
+  A.storeChronicle();
+  assert.equal(JSON.parse(mem.get(CHRONICLE_KEY)).night, 1, 'nor the Chronicle for an empty one');
+});
+
 await test('storage-3: a night that does not fit is said on the game-over sheet and stored once there is room; the finished save goes first', () => {
   mem.clear();
   const ui = windowUi();
