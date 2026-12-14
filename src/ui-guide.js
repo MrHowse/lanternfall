@@ -181,9 +181,9 @@ export function installGuideUi(UI) {
         <h2>Text and hints</h2>
         <div class="setrow"><span>Text size</span><span class="seg" role="group" aria-label="Text size">${Object.entries(FONT_SIZES).map(([k, n]) => `<button class="btn" data-fs="${k}" aria-pressed="${fs === k}">${n}</button>`).join('')}</span>
           <small>Changes all text: the log, the side panel, the action bar, sheets and hints.</small></div>
-        <div class="setrow"><span>Hints</span><span><button class="btn" id="rd-hints" aria-pressed="${!this.meta.hintsOff}" style="min-width:5em">${this.meta.hintsOff ? 'Off' : 'On'}</button></span>
+        <div class="setrow"><label for="rd-hints">Hints</label><span><button class="btn" id="rd-hints" aria-pressed="${!this.meta.hintsOff}" style="min-width:5em">${this.meta.hintsOff ? 'Off' : 'On'}</button></span>
           <small>A short note the first time you meet something new. Each one shows once, ever.${seen ? ` You have seen ${seen}.` : ''}</small></div>
-        <div class="setrow"><span>The guide</span><span><button class="btn" id="rd-guide" aria-pressed="${!this.guideOff()}" style="min-width:5em">${this.guideOff() ? 'Off' : 'On'}</button></span>
+        <div class="setrow"><label for="rd-guide">The guide</label><span><button class="btn" id="rd-guide" aria-pressed="${!this.guideOff()}" style="min-width:5em">${this.guideOff() ? 'Off' : 'On'}</button></span>
           <small>A lamplighter’s advice and six things to try, on your first descent or a guided one.</small></div>
         ${this.showKeys ? `<div class="setrow"><span>Keys</span><span><button class="btn" id="rd-keys">Change keys</button></span>
           <small>Give any action, or each way of moving, a key of your own.</small></div>` : ''}

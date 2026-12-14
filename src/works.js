@@ -126,8 +126,11 @@ export const worksMethods = {
 
   // ---------- monsters keep off a grate about to blast (the 'walkable' filter) ----------
   // (Where it already stands still counts as ground it can stand on.)
+  // While a level is being made (onLevelStream) a monster never takes a grate, whatever
+  // the turn: the beat comes from the turn count, and the level must not.
   worksWalkable(ok, x, y, who) {
     if (!ok || !who || who === this.player || (who.x === x && who.y === y)) return ok;
+    if (this.genGear) return false;
     return !this.ventCharged(x, y);
   },
 

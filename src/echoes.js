@@ -115,8 +115,10 @@ export const echoesMethods = {
     const end = rng.weighted(ends3, ([, w]) => w)[0];
     // A fallen delver of your line, when there is one (none in today's descent or a walked road).
     const line = s.daily || s.walk ? [] : (s.chron?.line || []).filter((r) => r?.name).slice(0, 3);
+    // `who` is drawn last, so the scene and the cache's seed do not hang on whether you have a line.
+    const scene = rng.int(0, scenes.length - 1), seed = rng.int(0, 1e9);
     const who = line.length ? line[rng.int(0, line.length - 1)].name : null;
-    lv.lastNight = { x, y, path, scene: rng.int(0, scenes.length - 1), end, who, district, shown: false, played: false, seed: rng.int(0, 1e9) };
+    lv.lastNight = { x, y, path, scene, end, who, district, shown: false, played: false, seed };
   },
 
   // ---------- seeing it ----------

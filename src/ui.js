@@ -129,7 +129,7 @@ export class UI {
   constructor(reg) {
     this.reg = reg;
     this.sideBlocks = UI.sideBlocks;
-    this.meta = store.get(META_KEY, { sound: true, zoom: 26 }); // settings only; lifetime data is in the Chronicle
+    this.readSettings(); // this.meta: settings only; lifetime data is in the Chronicle (src/ui-saves.js)
     this.sfx = new Sfx(this.meta.sound !== false, this.meta);
     this.r = new Renderer($('map'));
     this.r.zoom = this.meta.zoom || 26;
@@ -163,6 +163,9 @@ export class UI {
       try {
         const g = new Game(this.reg, s);
         g.endRest(); // a save made mid-rest has the lantern shuttered for the rest
+        // The stored text this window took the descent from: if another window
+        // saves over it or removes it, this one stops saving (src/ui-saves.js).
+        this.saveText = save ? undefined : store.raw(SAVE_KEY);
         this.setGame(g); g.msg('Welcome back. Your descent continues.', 'story'); this.after(); return;
       }
       catch (e) {
@@ -247,6 +250,8 @@ export class UI {
     this.meta.build = { ancestry: build.ancestry, calling: build.calling, attr: { ...build.attr }, name: build.name, ...(tier ? { tier } : {}), ...(build.loadout ? { loadout: build.loadout } : {}) };
     this.meta.kit = build.calling;
     this.persist(META_KEY, this.meta);
+    if (this.chronUnsaved) this.storeChronicle(); // a night that would not fit before: try again
+    this.saveText = undefined; // a new descent takes the save over, whatever another window left there
     this.setGame(new Game(this.reg).newRun(seed, build, { chronicle: this.chronicle(), ...(opts.walk ? { walk: opts.walk } : {}) }));
     this.save(true);
   }
@@ -280,24 +285,31 @@ export class UI {
     const persist = () => this.save(true);
     addEventListener('pagehide', persist);
     document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
+    // Another window of the game wrote the settings, Chronicle or save (src/ui-saves.js);
+    // a page back from the browser's cache may have missed those events.
+    addEventListener('storage', (e) => this.onStorage(e.key));
+    addEventListener('pageshow', (e) => { if (e.persisted) this.onStorage(null); });
   }
 
   onKey(e) {
     // In a text field only Enter and Esc reach the sheet; a slider (the volumes) has no
     // use for letters, so the keys for sound (m) and the Sound and motion sheet (M),
     // whichever keys they are now, still mute and close the sheet there.
+    // Tab stays inside an open dialog, from a text field too.
+    if (e.key === 'Tab' && this.modalKey) { this.trapTab(e); return; }
     if (e.target.tagName === 'INPUT') {
       const act = this.keymap[e.key];
       const pass = e.key === 'Enter' || e.key === 'Escape' || (e.target.type === 'range' && (act === 'sound' || act === 'soundsheet'));
-      if (pass && this.modalKey) this.modalKey(e);
+      // A key that closed the sheet must not also press the control focus went back to.
+      if (pass && this.modalKey) { this.modalKey(e); if (!this.modalKey) e.preventDefault(); }
       return;
     }
     this.sfx.ensure();
     if (this.modalKey) {
-      if (e.key === 'Tab') { this.trapTab(e); return; }
       // Enter or space on a focused button presses that button (and nothing else).
       if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('#sheet button')) return;
       this.modalKey(e);
+      if (!this.modalKey) e.preventDefault();
       return;
     }
     // Any key stops automatic movement. A held-down key's repeats don't, so
@@ -467,6 +479,8 @@ export class UI {
   }
 
   banner(text) { const b = $('banner'); b.hidden = !text; if (text) b.textContent = text; }
+  // Read a line out to screen readers (the live region #sr-log, outside #app so a sheet does not silence it).
+  say(text) { const el = $('sr-log'); if (el && text) el.textContent = text; }
 
   // ---------- mouse ----------
   cellFromEvent(e) {
@@ -679,6 +693,12 @@ export class UI {
       this.r.target = { path, radius: t.radius, id, danger };
       this.banner(danger ? 'Careful: the splash will reach you! Enter to throw anyway, Esc cancels' : t.label);
     }
+    // Screen readers hear what the aim is on, and the line above the map when it is
+    // new (how to aim, at the start) or a warning; not the plain line again.
+    const b = $('banner').textContent, news = b !== t.heard && (b !== t.label || !t.told);
+    const line = `${news ? `${b.replace(/[.!?]?$/, '.')} ` : ''}Aim: ${g.describeAt(x, y)}.`;
+    if (line !== t.said) this.say(line);
+    t.heard = b; t.said = line; t.told ||= b === t.label;
   }
 
   targetKey(e) {
@@ -727,8 +747,10 @@ export class UI {
     if (++this.actions % 12 === 0) this.save();
     if (g.s.over && !this.overShown) {
       this.overShown = true;
-      this.recordRun();
+      // The finished save goes first: it can never be continued, and its room
+      // may be what the night needs in the Chronicle.
       store.del(SAVE_KEY);
+      this.recordRun();
       if (this.auto) this.stopAuto();
       // (Unless a new descent has been started in the meantime.) A win gets time for the dawn.
       setTimeout(() => { if (this.game === g) this.showGameOver(); }, g.s.won ? 2800 : 1300);
@@ -741,14 +763,19 @@ export class UI {
   save(force) {
     const g = this.game;
     if (!g || g.s.over) return;
-    if (force || this.actions % 12 === 0) this.persist(SAVE_KEY, g.toJSON());
+    if (!force && this.actions % 12 !== 0) return;
+    // Another window has saved this descent since, or ended it: write nothing,
+    // and leave it once the action under way is done (src/ui-saves.js).
+    if (this.saveTaken()) { queueMicrotask(() => this.leaveDescent()); return; }
+    if (this.persist(SAVE_KEY, g.toJSON())) this.saveText = store.raw(SAVE_KEY);
   }
 
   // Write to localStorage, and say so (once) when it fails, rather than letting
   // the game quietly resume from an older save next time.
   persist(key, value) {
+    if (key === META_KEY && value === this.meta) value = this.mergeMeta(); // keeps another window's settings changes (src/ui-saves.js)
     const ok = store.set(key, value);
-    if (ok) { this.saveWarned = false; return true; }
+    if (ok) { if (key === META_KEY) this.sawMeta(); this.saveWarned = false; return true; }
     this.warnSaveFailed();
     return false;
   }
@@ -775,6 +802,8 @@ export class UI {
   // ---------- panels ----------
   renderSide() {
     const g = this.game, p = g.player, st = g.stats();
+    // The rows below are redrawn: a row that had focus gives it to its new copy.
+    const keep = $('side').contains(document.activeElement) ? this.openerOf(document.activeElement) : null;
     const [lo, hi] = diceRange(st.dice);
     const pct = (a, b) => Math.max(0, Math.min(100, (a / b) * 100)).toFixed(1);
     const prevNeed = p.level > 1 ? xpNeed(p.level - 1) : 0, need = xpNeed(p.level);
@@ -811,7 +840,7 @@ export class UI {
     $('sight').innerHTML = vm.length ? vm.slice(0, 8).map((m) => {
       const d = g.describeMonster(m), f = m.hp / m.maxHp;
       return `<button class="row" data-mon="${m.id}"><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span>
-        <span class="nm">${esc(d.name)}<div class="mhp"><i style="width:${(f * 100).toFixed(0)}%;background:${f > 0.5 ? '#7ddf6a' : f > 0.25 ? '#ffc24d' : '#ff5a4a'}"></i></div></span>
+        <span class="nm">${esc(d.name)}<span class="sr-only"> (${g.describeHurt(m) || 'unhurt'})</span><div class="mhp"><i style="width:${(f * 100).toFixed(0)}%;background:${f > 0.5 ? '#7ddf6a' : f > 0.25 ? '#ffc24d' : '#ff5a4a'}"></i></div></span>
         <span class="r">${esc(d.state)}</span></button>`;
     }).join('') + (vm.length > 8 ? `<div class="empty">and ${vm.length - 8} more</div>` : '') : '<div class="empty">Nothing you can see.</div>';
 
@@ -848,6 +877,7 @@ export class UI {
       return `<button class="row" data-item="${it.id}"${tip}><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${LETTERS[p.inv.indexOf(it)]}</span></button>`;
     }) : '<div class="empty">Empty.</div>';
     this.r.minimap($('mini'));
+    if (keep && !keep.el.isConnected) this.focusOpener(keep);
   }
 
   renderLog() {
@@ -875,6 +905,7 @@ export class UI {
     sheet.className = '';
     this.onModalClose = null;
     sheet.innerHTML = html;
+    if ($('modal').hidden) this.modalReturn = this.openerOf(document.activeElement);
     $('modal').hidden = false;
     sheet.scrollTop = 0; // #sheet is reused; don't inherit the last dialog's scroll
     // The page behind can't be clicked or tabbed to while a dialog is open.
@@ -891,14 +922,26 @@ export class UI {
     if (h) { h.id = 'sheet-title'; sheet.setAttribute('aria-labelledby', 'sheet-title'); } else sheet.removeAttribute('aria-labelledby');
   }
   focusSheet() {
-    const first = $('sheet').querySelector('.main') || $('sheet').querySelector('button:not([disabled]), input');
+    let first = $('sheet').querySelector('.main') || $('sheet').querySelector('button:not([disabled]), input');
+    // A list of choices (a level's perks, an altar's gifts, the Dawnstone's endings)
+    // does not start on its first option, or Space (Wait) or Enter would take it unread:
+    // the dialog itself has focus, the number keys pick and Tab reaches the options.
+    if (first?.classList?.contains('perk')) { first = $('sheet'); first.tabIndex = -1; }
     if (first && navigator.userActivation?.hasBeenActive !== false) first.focus({ preventScroll: true });
   }
-  // Keep Tab inside the open dialog.
+  // Keep Tab inside the open dialog. Only what Tab can really reach counts: not a
+  // Help topic tab left out of the order (tabindex -1), a hidden file input or a closed pane.
   trapTab(e) {
-    const els = [...$('sheet').querySelectorAll('button:not([disabled]), input, [tabindex="0"]')];
+    const els = [...$('sheet').querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
+      .filter((el) => el.tabIndex >= 0 && !el.disabled && !el.hidden && el.getClientRects().length);
     if (!els.length) { e.preventDefault(); return; }
-    const i = els.indexOf(document.activeElement);
+    const a = document.activeElement, i = els.indexOf(a);
+    // Something else Tab stops on in the sheet (a scrolling box of text): the browser
+    // moves on from it, unless nothing of the list lies that way.
+    if (i < 0 && a !== $('sheet') && $('sheet').contains(a)) {
+      const next = els.findIndex((el) => a.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+      if (e.shiftKey ? next !== 0 : next >= 0) return;
+    }
     if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === els.length - 1)) {
       e.preventDefault();
       els[e.shiftKey ? els.length - 1 : 0].focus();
@@ -912,10 +955,32 @@ export class UI {
     $('modal').hidden = true;
     $('app').inert = false;
     this.modalKey = null;
+    const back = this.modalReturn;
+    this.modalReturn = null;
     if (this.game) this.after();
+    // Focus goes back to what opened the sheet, unless after() opened the next one (a level-up, a shop).
+    if ($('modal').hidden) this.focusOpener(back); else this.modalReturn ||= back;
+  }
+  // The control a sheet was opened from, found again later by its id, its data-act,
+  // data-item, data-mon or data-dial, or its place in its panel: the side panel is
+  // redrawn while the sheet is open.
+  openerOf(a) {
+    const box = a?.parentElement?.closest('[id]');
+    if (!box || !$('app').contains(a)) return null;
+    const key = ['act', 'item', 'mon', 'dial'].find((k) => a.dataset[k] != null);
+    const sel = a.id ? '#' + CSS.escape(a.id) : key ? `[data-${key}="${CSS.escape(a.dataset[key])}"]` : null;
+    return { el: a, box: box.id, sel, i: [...box.querySelectorAll('button, [tabindex]')].indexOf(a) };
+  }
+  focusOpener(r) {
+    if (!r) return;
+    const box = $(r.box);
+    const near = () => { const all = box?.querySelectorAll('button, [tabindex]') || []; return r.i >= 0 ? all[Math.min(r.i, all.length - 1)] : null; }; // a row used up or dropped: its neighbour
+    const el = r.el.isConnected ? r.el : (r.sel && (box?.querySelector(r.sel) || document.querySelector(r.sel))) || near();
+    if (el && !el.disabled && el.getClientRects().length) el.focus({ preventScroll: true });
   }
 
   showTitle() {
+    if (this.chronUnsaved) this.storeChronicle(); // a night that would not fit before: try again
     const save = store.get(SAVE_KEY, null);
     const hasSave = this.game && !this.game.s.over ? true : !!(save && !save.over && save.v === SAVE_VERSION);
     const held = this.heldForMods(save); // no Continue under ?nomods
@@ -934,9 +999,8 @@ export class UI {
       if (live) { this.closeModal(); return; }
       this.modalKey = null; $('modal').hidden = true; $('app').inert = false; this.boot();
     };
-    // Starting over abandons the descent in progress: ask first (no confirm() in a sandboxed frame).
-    const at = live ? this.game.s : save;
-    const start = (seed, build) => (hasSave && at ? this.confirmAbandon(() => this.newRun(seed, build), at.depth, at.player?.level) : this.newRun(seed, build));
+    // Starting over abandons the descent in progress: ask first (startOver).
+    const start = (seed, build) => this.startOver(() => this.newRun(seed, build));
     const who = (r) => { const kin = this.buildLabel({ ancestry: r.ancestry, calling: r.calling || r.kit, loadout: r.loadout }); return `${esc(r.name || '-')}${kin ? `<small>${esc(kin)}</small>` : ''}`; };
     const rows = runs.slice(0, 6).map((r) => `<tr><td class="char">${who(r)}</td><td>${r.dawn ? 'Won at dawn' : r.keeper ? KEEPER_TEXT.record : r.won ? 'Won' : 'Died'}${r.deathBy ? ' to ' + esc(causeName(r.deathBy)) : ''}${moddedMark(r)}${r.walk?.name ? `<small>${r.walk.passed ? 'avenged' : 'walked'} ${esc(r.walk.name)}’s road</small>` : ''}${clampTier(r.tier) ? `<small class="tier">${TIER_TEXT.record(clampTier(r.tier))}</small>` : ''}</td><td class="depth">${r.deepestName ? `${esc(r.deepestName)}<small>depth ${r.deepest}</small>` : r.deepest != null ? `Depth ${esc(r.deepest)}` : ''}</td><td class="n">${r.level ?? ''}</td><td class="n">${r.score ?? ''}</td><td class="seed">${esc(r.seed ?? '')}</td></tr>`).join('');
     const rates = descentRates(runs, this.chronicle().totals);
@@ -952,7 +1016,7 @@ export class UI {
     const create = (seed, label) => this.showCreate({ seed, label, begin: (b) => start(seed, b) });
     this.openModal(`
       <h2>Lanternfall</h2>
-      <div class="title-art">${art}</div>
+      <div class="title-art" aria-hidden="true">${art}</div>
       <p>The city above sank into the earth long ago, and took its light with it. Only ${TOWN_NAME}, at the top of the Undercroft, still keeps its lamps burning. Fifteen depths down, the Hollow Warden guards the Dawnstone. Your lantern has oil for now.</p>
       ${this.oldSave ? `<p class="unlock">${oldSaveNote(this.oldSave, this.oldSaveKept)}</p>` : ''}
       ${this.chronUnreadable ? ((n) => `<p class="unlock">${n.head} ${n.tail} <code>${n.key}</code>, ${n.end}</p>`)(unreadableNote(this.chronUnreadable.key)) : ''}
@@ -976,12 +1040,13 @@ export class UI {
       ${storageWorks ? '' : '<p style="color:var(--dim);font-size:14px;margin-top:12px">This page can’t save here, so your descent lasts until you close or reload it.</p>'}`,
     (e) => {
       if (e.target.id === 't-seed') {
-        if (e.key === 'Enter') { const v = $('t-seed').value.trim() || undefined; create(v, v ? `Seed ${v}` : null); }
+        if (e.key === 'Enter') { e.preventDefault(); const v = $('t-seed').value.trim() || undefined; create(v, v ? `Seed ${v}` : null); }
         if (e.key === 'Escape') { e.target.blur(); if (live) this.closeModal(); }
         return;
       }
       if (e.key === 'Escape' && live) this.closeModal();
-      if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') (hasSave && !held ? cont() : create());
+      // preventDefault: the same Enter must not also press the creation sheet's Begin button.
+      if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); (hasSave && !held ? cont() : create()); }
       // n starts a new descent only when there is none to lose (n is also a movement key).
       if (e.key === 'n' && !hasSave) create();
     }, live);
@@ -1000,12 +1065,18 @@ export class UI {
   // seed, then start (asking first if a descent is in progress).
   walkRoad(rec, back = () => this.showChronicle(() => this.showTitle(), 'line')) {
     if (!canWalkRoad(rec)) return;
-    const save = store.get(SAVE_KEY, null);
-    const live = this.game && !this.game.s.over;
-    const at = live ? this.game.s : save && !save.over && save.v === SAVE_VERSION ? save : null;
     const go = (b) => this.newRun(rec.seed, b, { walk: rec });
     this.showCreate({ seed: rec.seed, label: `${rec.name}’s road`, back, guided: false, tierless: true,
-      begin: (b) => (at ? this.confirmAbandon(() => go(b), at.depth, at.player?.level) : go(b)) });
+      begin: (b) => this.startOver(() => go(b)) });
+  }
+
+  // Start a descent with go(), asking first if that throws one away: this
+  // window's, or one stored by another window since this screen was drawn, so
+  // what is stored is read when the button is pressed (no confirm() in a sandboxed frame).
+  startOver(go) {
+    const save = store.get(SAVE_KEY, null);
+    const at = this.game && !this.game.s.over ? this.game.s : save && !save.over && save.v === SAVE_VERSION ? save : null;
+    if (at) this.confirmAbandon(go, at.depth, at.player?.level); else go();
   }
 
   confirmAbandon(go, depth, level) {
@@ -1362,12 +1433,12 @@ export class UI {
         <div class="inv">
           <div class="list">${this.groupedRows(list, (x, i) => `<button class="row${i === sel ? ' sel' : ''}${g.isEquipped(x) ? ' eq' : ''}" data-i="${i}" data-id="${x.id}"${i === sel ? ' aria-current="true"' : ''}><span class="g" style="color:${g.itemColour(x)}">${esc(g.idef(x).glyph)}</span><span class="nm">${esc(g.itemName(x))}</span><span class="r">${g.isEquipped(x) ? `<span class="tag">${esc(this.slotWord(x))}</span>` : ''}${letter(x)}</span></button>`)}</div>
           <div class="detail">${it ? `
-            <h3><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span>${esc(g.itemName(it))}</h3>
+            <h3><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span id="i-sel">${esc(g.itemName(it))}</span></h3>
             ${facts ? `<p class="k">${facts}</p>` : ''}
             ${mode === 'use' ? this.compareHtml(it, known) : ''}
             <p>${esc(known ? d.desc : 'You don’t know what this does yet. Use it to find out, or throw it at something.')}</p>
             <div class="btns">
-              ${mode === 'throw' ? '<button class="btn main" id="i-throw"><kbd>Enter</kbd> Throw</button>' : `<button class="btn main" id="i-use"><kbd>Enter</kbd> ${verb(it)}</button><button class="btn" id="i-throw"><kbd>T</kbd> Throw</button>`}
+              ${mode === 'throw' ? '<button class="btn main" id="i-throw" aria-describedby="i-sel"><kbd>Enter</kbd> Throw</button>' : `<button class="btn main" id="i-use" aria-describedby="i-sel"><kbd>Enter</kbd> ${verb(it)}</button><button class="btn" id="i-throw"><kbd>T</kbd> Throw</button>`}
               <button class="btn" id="i-drop"><kbd>D</kbd> Drop</button>
               <button class="btn" id="i-close"><kbd>Esc</kbd> Close</button>
             </div>` : ''}</div>
@@ -1514,7 +1585,7 @@ export class UI {
     const inUse = (it, s) => !home && s === 'right' && g.isEquipped(it);
     let side = home || !lists.left().length ? 'right' : 'left';
     const sel = { left: 0, right: 0 };
-    let note = '';
+    let note = '', said = '';
     const noteOf = (v) => { try { return v.note ? v.note(g) : ''; } catch { return ''; } }; // a service's own price text (Ama's blessings)
     const svcs = (shop.services || []).filter((v) => { try { return !v.shown || v.shown(g); } catch { return false; } }); // `shown`: a service not open yet (the candle wall's rites)
     const labelled = (it) => (home ? g.isKnown(it) : g.shelfKnown(it));
@@ -1541,7 +1612,7 @@ export class UI {
     const act = () => {
       const list = lists[side](), it = list[sel[side]];
       if (!it) return;
-      if (inUse(it, side)) { note = g.isStuck?.(it) ? `Your ${g.itemName(it)} is cursed: it will not come off to be sold.` : `You are using your ${g.itemName(it)}. Take it off first if you mean to sell it.`; draw(); return; }
+      if (inUse(it, side)) { note = g.isStuck?.(it) ? `Your ${g.itemName(it)} is cursed: it will not come off to be sold.` : `You are using your ${g.itemName(it)}. Take it off first if you mean to sell it.`; draw(); this.say(note); return; }
       const n = g.s.log.length;
       if (home) (side === 'left' ? g.stashTake(it.id) : g.stashPut(it.id));
       else if (side === 'left') g.buy(id, it.id);
@@ -1584,6 +1655,8 @@ export class UI {
       else if (it) { cost = g.sellPrice(it, id); verb = cost ? `Sell for ${cost} gold` : 'Not wanted here'; can = cost > 0; }
       const canTakeOff = it && inUse(it, side) && !g.isStuck?.(it);
       const stashFull = home && side === 'right' && it && !g.stashFits(it);
+      // What the arrow keys chose, read out (focus stays on the dialog).
+      said = it ? `${g.itemName(it, true, side === 'left' && !home ? g.shelfKnown(it) : g.isKnown(it))}, ${stashFull ? 'the chest is full' : verb}` : 'Nothing here.';
       $('sheet').innerHTML = `
         <div class="shop-head"><h2 style="color:${shop.colour}">${esc(shop.name)}</h2><span class="purse">${p.gold || 0} gold</span></div>
         <p class="greet">${esc(shop.greet || '')}</p>
@@ -1623,8 +1696,8 @@ export class UI {
       if (e.key === 'Escape') { e.preventDefault(); this.closeModal(); return; }
       if (e.key === 'Enter') { e.preventDefault(); act(); return; }
       if (e.key === 'r' || e.key === 'R') { e.preventDefault(); takeOff(); return; }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel[side] = Math.max(0, Math.min(list.length - 1, sel[side] + (e.key === 'ArrowDown' ? 1 : -1))); note = ''; draw(); return; }
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); side = e.key === 'ArrowLeft' ? 'left' : 'right'; note = ''; draw(); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel[side] = Math.max(0, Math.min(list.length - 1, sel[side] + (e.key === 'ArrowDown' ? 1 : -1))); note = ''; draw(); this.say(said); return; }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); side = e.key === 'ArrowLeft' ? 'left' : 'right'; note = ''; draw(); this.say(`${side === 'right' ? 'Your pack' : home ? 'Your chest' : 'For sale'}. ${said}`); return; }
       const n = Number(e.key);
       if (n >= 1 && n <= svcs.length) pay(n - 1);
     });
@@ -1693,6 +1766,7 @@ export class UI {
   }
 
   showGameOver() {
+    if (this.chronUnsaved) this.storeChronicle(); // the night would not fit: try again
     const g = this.game, s = g.summary();
     const kills = Object.entries(g.s.stats.kills).sort((a, b) => b[1] - a[1]).slice(0, 6)
       .map(([id, n]) => `<tr><td>${esc(this.reg.monster[id]?.name || id)}</td><td class="n">${n}</td></tr>`).join('');
@@ -1710,7 +1784,8 @@ export class UI {
       : `Killed by ${esc(s.deathBy ? causeName(s.deathBy) : 'the dark')} after ${s.turn} turn${s.turn === 1 ? '' : 's'}.`);
     // The same character as this run (older saves made before characters: the last one made).
     const b = g.s.build ? { ...g.s.build, attr: { ...g.s.build.attr }, name: g.player.name } : this.lastBuild();
-    const fresh = () => this.showNightCard(() => this.showCreate({ begin: (b) => this.newRun(undefined, b), back: () => this.showGameOver() }));
+    const fresh = () => this.showNightCard(() => this.showCreate({ begin: (b) => this.startOver(() => this.newRun(undefined, b)), back: () => this.showGameOver() }));
+    const same = () => this.startOver(() => this.newRun(s.seed, b)); // another window may have a descent going
     this.openModal(`
       <h2>${title}</h2>
       <p>${line}</p>
@@ -1730,6 +1805,7 @@ export class UI {
       </div>
       ${this.flameLine(g)}
       ${this.newlyUnlocked?.length || this.newKits?.length ? `<p class="unlock">Unlocked: <b>${[...(this.newlyUnlocked || []).map((k) => `${esc(k.name)} (${this.reg.calling[k.id] === k ? 'calling' : 'ancestry'})`), ...(this.newKits || []).map((o) => `${esc(o.loadout.name)} (${esc(o.calling.name.toLowerCase())}’s kit)`)].join(', ')}</b>. Choose ${(this.newlyUnlocked?.length || 0) + (this.newKits?.length || 0) > 1 ? 'one' : 'it'} when you make your next character.</p>` : ''}
+      ${this.chronUnsaved && storageWorks ? '<p class="unlock bad" role="alert">This night would not fit in the Chronicle: the browser’s storage is full. Free some, and it is tried again when you start a new descent or go back to the title screen.</p>' : ''}
       <p style="color:var(--dim);font-size:14px">Seed: ${esc(s.seed)}</p>
       <div class="btns">
         <button class="btn main" id="o-new"><kbd>Enter</kbd> New descent</button>
@@ -1737,9 +1813,9 @@ export class UI {
         <button class="btn" id="o-chron"><kbd>;</kbd> The Chronicle</button>
         <button class="btn" id="o-title">Title screen</button>
       </div>`,
-    (e) => { if (e.key === 'Enter') { e.preventDefault(); fresh(); } if (e.key === 's') this.newRun(s.seed, b); if (e.key === ';') this.showChronicle(() => this.showGameOver()); }, false);
+    (e) => { if (e.key === 'Enter') { e.preventDefault(); fresh(); } if (e.key === 's') same(); if (e.key === ';') this.showChronicle(() => this.showGameOver()); }, false);
     $('o-new').onclick = fresh;
-    $('o-same').onclick = () => this.newRun(s.seed, b);
+    $('o-same').onclick = same;
     $('o-title').onclick = () => this.showTitle();
     if ($('o-chron')) $('o-chron').onclick = () => this.showChronicle(() => this.showGameOver());
   }

@@ -56,6 +56,12 @@ export const waterwaysMethods = {
     if (!who || who === this.player) return true;
     return !!this.reg.monster[who.type]?.swim;
   },
+  // Has this level any canal water? A canal level, or any level with a landmark's
+  // canal in it (the Drowned Belfry, Lock-gate Three), not only the canals kind.
+  hasCanal() {
+    const lv = this.level;
+    return !!lv && (!!lv.canals || lv.tiles.includes(T.CANAL));
+  },
 
   // ---- filters ----
   // 'walkable': only swimmers enter a canal. avoidWater (set by the sim bot, or
@@ -252,10 +258,10 @@ export const waterwaysMethods = {
     return null;
   },
 
-  // 'monsterAct': on a canal level, a hunter that cannot swim goes round by the
+  // 'monsterAct': on a level with canal water, a hunter that cannot swim goes round by the
   // bridges instead of standing on the bank staring at you.
   waterHunt(done, m, info) {
-    if (done || !this.level?.canals || !m.hunting || info.dd <= 1 || this.canSwim(m)) return done;
+    if (done || !m.hunting || info.dd <= 1 || this.canSwim(m) || !this.hasCanal()) return done;
     const d = this.mdef(m);
     if (d.ranged && info.seesPlayer && info.dd <= d.ranged.range) return false; // it would rather shoot
     if (m.status?.afraid || (d.flee && m.hp < m.maxHp * d.flee)) return false;
@@ -404,7 +410,7 @@ export function guardWater(proto) {
   };
   const basePath = proto.pathTo;
   proto.pathTo = function pathToDryFirst(...args) {
-    if (this.avoidWater || !this.level?.canals || this.inCanal()) return basePath.apply(this, args);
+    if (this.avoidWater || this.swimFree || !this.hasCanal() || this.inCanal()) return basePath.apply(this, args);
     this.avoidWater = true;
     let path;
     try { path = basePath.apply(this, args); } finally { this.avoidWater = false; }

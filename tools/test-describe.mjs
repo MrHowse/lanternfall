@@ -183,6 +183,30 @@ test('D is the key, it costs no turn, and Help lists it', () => {
   assert.ok(!cardPassKey({ key: 'd', code: 'KeyD' }), 'd (set down) is still eaten by the card');
 });
 
+test('a11y-5: describeAt names what an aim is on: a monster in sight as In sight does, else where the tile is', () => {
+  const g = arena('describe-aim');
+  const p = g.player;
+  const rat = put(g, 'rat', 2, 0, { asleep: true });
+  assert.equal(g.describeAt(rat.x, rat.y), 'cave rat, 2 east, asleep');
+  assert.equal(g.describeAt(p.x + 1, p.y - 1), '1 north-east');
+  assert.equal(g.describeAt(p.x, p.y), 'here');
+  // One you cannot see is not named.
+  g.vis[idx(g.level, rat.x, rat.y)] = 0;
+  assert.equal(g.canSee(rat), false);
+  assert.equal(g.describeAt(rat.x, rat.y), '2 east');
+});
+
+test('a11y-11: In sight says how hurt a monster is, in the words its health bar\'s colour stands for', () => {
+  const g = arena('describe-hurt');
+  const rat = put(g, 'rat', 2, 0, { asleep: true });
+  const say = (hp) => { rat.hp = hp; return g.describeSurroundings().match(/In sight: [^.]*\./)[0]; };
+  assert.equal(say(rat.maxHp), 'In sight: cave rat, 2 east, asleep.', 'an unhurt monster reads as before');
+  const words = [];
+  for (const f of [1, 0.75, 0.5, 0.3, 0.25, 0.1]) { rat.maxHp = 20; rat.hp = 20 * f; words.push(g.describeHurt(rat)); }
+  assert.deepEqual(words, ['', 'lightly hurt', 'hurt', 'hurt', 'badly hurt', 'badly hurt'], 'the bar\'s thresholds: over half, over a quarter');
+  assert.equal(say(4), 'In sight: cave rat, 2 east, asleep, badly hurt.');
+});
+
 test('the describe hint: on arriving at a depth, once the guide is done or without one', () => {
   const h = HINTS.find((x) => x.id === 'describe');
   assert.ok(h && h.key === 'D' && /Press D/.test(h.text));

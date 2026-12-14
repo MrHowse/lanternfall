@@ -1,7 +1,7 @@
 // "Describe surroundings" (group 11h): the D key's summary of where you are,
 // for players who use a screen reader or would rather read than look:
 //   Depth 4, Lower Brineway, the Chandlers’ Ward. Health 23 of 30. Oil 640, Open.
-//   In sight: tunnel goblin, 3 north-east, hunting; rat, 7 west, asleep.
+//   In sight: tunnel goblin, 3 north-east, hunting, badly hurt; rat, 7 west, asleep.
 //   Underfoot: tallow grease. Stairs down 12 south-east. City lamp 5 north, dark.
 // Only what you can see or have seen is named: monsters you can see now
 // (visibleMonsters), the stairs and the city lamp once their tile is seen.
@@ -32,6 +32,13 @@ export const describeMethods = {
     return 'awake';
   },
 
+  // How hurt a monster is, in words matching its health bar's colour in In sight
+  // (more than half green, more than a quarter yellow, else red); '' when unhurt.
+  describeHurt(m) {
+    const f = m.hp / m.maxHp;
+    return f >= 1 ? '' : f > 0.5 ? 'lightly hurt' : f > 0.25 ? 'hurt' : 'badly hurt';
+  },
+
   // Where the lantern is when it is not in your hand: set down (and where), or
   // stolen (and where, only while you can see the thief).
   describeLantern(l) {
@@ -41,6 +48,13 @@ export const describeMethods = {
       return m ? `lantern stolen, ${where(p, m.x, m.y)}` : 'lantern stolen';
     }
     return here ? `lantern set down ${where(p, l.x, l.y)}` : `lantern set down on depth ${l.depth}`;
+  },
+
+  // What an aim is on, read out while you aim a throw, wand, shot or hook: a
+  // monster you can see, as In sight names it, or else just where the tile is.
+  describeAt(x, y) {
+    const p = this.player, m = this.monsterAt(x, y), at = where(p, x, y);
+    return m && this.canSee(m) && !m.disguised ? `${this.name(m).replace(/^the /, '')}, ${at}, ${this.describeState(m)}` : at;
   },
 
   describeSurroundings() {
@@ -62,7 +76,7 @@ export const describeMethods = {
       .sort((a, b) => a.d - b.d || a.m.y - b.m.y || a.m.x - b.m.x);
     if (!mons.length) parts.push('Nothing in sight.');
     else {
-      const named = mons.slice(0, DESCRIBE_MONSTERS).map(({ m }) => `${this.name(m).replace(/^the /, '')}, ${where(p, m.x, m.y)}, ${this.describeState(m)}`);
+      const named = mons.slice(0, DESCRIBE_MONSTERS).map(({ m }) => `${this.name(m).replace(/^the /, '')}, ${where(p, m.x, m.y)}, ${this.describeState(m)}${this.describeHurt(m) ? `, ${this.describeHurt(m)}` : ''}`);
       const more = mons.length - named.length;
       parts.push(`In sight: ${named.join('; ')}${more > 0 ? `; and ${more} more` : ''}.`);
     }

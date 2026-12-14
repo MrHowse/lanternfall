@@ -31,8 +31,9 @@
 // step walks in when it explores that part of the level (not always: it may
 // take the stairs first), and its fight logic meets the guards.
 import { SECRET, SECRET_HOMES, SECRET_VAULTS, SECRET_TEXT } from './data/secrets.js';
-import { T, TILE } from './tiles.js';
+import { T, TILE, transparent } from './tiles.js';
 import { idx, inside, inSpecial, distanceMap } from './mapgen.js';
+import { computeFov } from './fov.js';
 import { hashSeed } from './rng.js';
 import { registerNightEnd } from './chronicle.js';
 import { DISTRICTS } from './data/districts.js';
@@ -82,6 +83,19 @@ registerNightEnd((c) => {
 });
 
 // ---------- finding a place (pure, on a level) ----------
+// What can be seen from the way in: a fixed reach from the start (and lit ground in
+// its line of sight), not the arriving lantern's and not where you landed, so the
+// vault stands where it stands however you come in (as the Remnants' hold).
+function startSight(lv, start, reach) {
+  const sight = new Uint8Array(lv.w * lv.h), reach2 = (reach + 0.5) ** 2;
+  computeFov(start.x, start.y, 22, (x, y) => !inside(lv, x, y) || !transparent(lv.tiles[idx(lv, x, y)]), (x, y) => {
+    if (!inside(lv, x, y)) return;
+    const i = idx(lv, x, y);
+    if ((x - start.x) ** 2 + (y - start.y) ** 2 <= reach2 || lv.lit[i]) sight[i] = 1;
+  });
+  return sight;
+}
+
 // A spot is { x, y, w, h, door, neck, ring, at, deep, wide, off }: the vault's
 // floor (a rectangle), its one door, the passage from the door to it (`neck`),
 // any walls to raise round it (`ring`), and at(u, v), which maps vault
@@ -227,7 +241,8 @@ export const secretsMethods = {
     const groundT = new Set(SECRET.ground.map((k) => T[k]).filter((t) => t != null));
     const plainT = new Set(SECRET.plain.map((k) => T[k]).filter((t) => t != null));
     // Open ground you can reach, clear of everything: no stairs, nobody, nothing
-    // lying there (an echo of the last night, a gutterlight), out of your sight.
+    // lying there (an echo of the last night, a gutterlight), out of sight of the way in.
+    const sight = startSight(lv, start, SECRET.sight);
     const taken = new Set();
     for (const [x, y] of lv.lastNight?.path || []) taken.add(idx(lv, x, y));
     if (lv.lastNight) taken.add(idx(lv, lv.lastNight.x, lv.lastNight.y));
@@ -235,12 +250,12 @@ export const secretsMethods = {
     const clear = (x, y, kinds) => {
       if (!inside(lv, x, y)) return false;
       const i = idx(lv, x, y);
-      if (!kinds.has(lv.tiles[i]) || inSpecial(lv, x, y) || before[i] < 0 || this.vis?.[i] || taken.has(i)) return false;
+      if (!kinds.has(lv.tiles[i]) || inSpecial(lv, x, y) || before[i] < 0 || sight[i] || taken.has(i)) return false;
       if ((start.x === x && start.y === y) || (stairs && stairs.x === x && stairs.y === y) || (p && p.x === x && p.y === y)) return false;
       return !this.monsterAt?.(x, y) && !this.itemsAt?.(x, y).length && !this.trapAt?.(x, y) && !this.surfaceAt?.(x, y);
     };
     const ground = (x, y) => clear(x, y, groundT), plain = (x, y) => clear(x, y, plainT);
-    const unseen = (x, y) => !this.vis?.[idx(lv, x, y)];
+    const unseen = (x, y) => !sight[idx(lv, x, y)];
     const [w0, h0] = [rng.int(SECRET.size.w[0], SECRET.size.w[1]), rng.int(SECRET.size.h[0], SECRET.size.h[1])];
     const sizes = [[w0, h0], ...SECRET.fallback.filter(([w, h]) => w !== w0 || h !== h0)];
     const neck = rng.int(SECRET.neck[0], SECRET.neck[1]);
@@ -269,7 +284,7 @@ export const secretsMethods = {
         lv.specials.push(room);
         room.after();
         delete room.after;
-        this.stockSecretVault(room, def);
+        this.stockSecretVault(room, def, sight);
         lv.version = (lv.version || 0) + 1;
         this._lmLight = null; // a brazier in the vault is a light (src/landmarks.js)
         this.lightDirty?.();
@@ -345,7 +360,7 @@ export const secretsMethods = {
 
   // vault (src/data/rooms.js) in kind, but mostly gathered from the level itself (SECRET.gather).
   // vault (src/data/rooms.js), on top of the level's own loot.
-  stockSecretVault(room, def) {
+  stockSecretVault(room, def, sight = this.vis) {
     const s = this.s, depth = s.depth, rng = this.rng, lv = this.level;
     const bad = new Set([T.CANAL, T.GRATE, T.DOOR]);
     const plain = (x, y) => !bad.has(lv.tiles[idx(lv, x, y)]) && !(room.chandelier && room.chandelier[0] === x && room.chandelier[1] === y);
@@ -375,7 +390,7 @@ export const secretsMethods = {
     // other special rooms), the vault's own stream choosing which.
     const loose = s.items.filter((it) => it.x != null && it.y != null && this.reg.item[it.type]
       && SECRET.kinds.includes(this.reg.item[it.type].kind) && !inSpecial(lv, it.x, it.y)
-      && !this.vis?.[idx(lv, it.x, it.y)]);
+      && !sight?.[idx(lv, it.x, it.y)]);
     room.gathered = 0;
     for (const it of rng.shuffle(loose).slice(0, SECRET.gather || 0)) {
       const at = this.spotIn(room, (x, y) => plain(x, y) && !this.itemsAt(x, y).length);

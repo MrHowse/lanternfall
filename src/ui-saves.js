@@ -6,7 +6,7 @@
 // Everything goes through the one store (src/store.js). No network: the file
 // is downloaded from a Blob link and read from an <input type=file>.
 import { Game, SAVE_VERSION } from './game.js';
-import { store, SAVE_KEY, META_KEY, OLD_SAVE_KEY, BACKUP_KEY } from './store.js';
+import { store, readMeta, SAVE_KEY, META_KEY, OLD_SAVE_KEY, BACKUP_KEY } from './store.js';
 import { CHRONICLE_KEY, CHRONICLE_VERSION, readChronicleText } from './chronicle.js';
 import { EXPORT_FORMAT, EXPORT_VERSION, makeExport, readExport, sideSummary, exportFileName } from './transfer.js';
 import { DEFAULT_VOLUME } from './audio.js';
@@ -56,7 +56,7 @@ export function installSavesUi(UI) {
   // back, and so is the earlier Undo import copy (or none, if there was none).
   P.importData = function (data) {
     // The descent in progress is stored first, so the backup has the latest of it.
-    if (this.game && !this.game.s.over) this.persist(SAVE_KEY, this.game.toJSON());
+    if (this.game && !this.game.s.over) this.save(true);
     const before = Object.fromEntries(REPLACED_KEYS.map((k) => [k, store.raw(k)]));
     const backup = { format: EXPORT_FORMAT, version: EXPORT_VERSION, kind: 'backup', taken: Date.now(), keys: before };
     const prevBackup = store.raw(BACKUP_KEY);
@@ -74,7 +74,12 @@ export function installSavesUi(UI) {
     if (data.aside) keys[OLD_SAVE_KEY] = JSON.stringify(data.aside);
     if (!writeKeys(keys)) {
       // Clear everything the import wrote, then put back what was here.
-      if (!writeKeys(before)) {
+      const putBack = writeKeys(before);
+      // What is in memory is still this window's own, whatever storage holds
+      // now: it is stored again as play goes on, not dropped as another window's.
+      this.saveText = store.raw(SAVE_KEY); this.sawMeta();
+      if (this.chron) this.chronText = store.raw(CHRONICLE_KEY);
+      if (!putBack) {
         // The copy just taken is the only full one now: keep it, and say so.
         // What is in memory (the Chronicle, settings and any descent) is still
         // what was here, and is stored again as play goes on.
@@ -116,14 +121,73 @@ export function installSavesUi(UI) {
     this.game = null; this.r?.setGame?.(null); this.targeting = null; this.overShown = false;
     this.chron = null; this.chronUnreadable = false;
     this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false;
-    this.meta = store.get(META_KEY, null) || { sound: true, zoom: 26 };
+    this.readSettings(); this.applySettings();
+    if (typeof document !== 'undefined') this.clearPanels();
+  };
+
+  // ---------- more than one window (two tabs, or the installed app and a tab) ----------
+  // Storage is shared and each window keeps its own copy in memory. The
+  // Chronicle is read again whenever another window has stored it (chronicle()
+  // in src/ui-chronicle.js); settings and the descent are handled here.
+  // The settings as stored (always an object: src/store.js), and what this window saw.
+  P.readSettings = function () {
+    this.meta = readMeta();
+    this.sawMeta();
+  };
+  P.sawMeta = function () { this.metaSeen = { raw: store.raw(META_KEY), mine: JSON.stringify(this.meta) }; };
+  // Before the settings are stored: if another window stored them since this
+  // one last saw them, take its settings and lay over them only what this window changed.
+  P.mergeMeta = function () {
+    const seen = this.metaSeen;
+    if (!seen || store.raw(META_KEY) === seen.raw) return this.meta;
+    const was = parse(seen.mine) || {}, now = readMeta();
+    for (const k of new Set([...Object.keys(was), ...Object.keys(this.meta)])) {
+      if (JSON.stringify(this.meta[k]) === JSON.stringify(was[k])) continue;
+      if (k in this.meta) now[k] = this.meta[k]; else delete now[k];
+    }
+    this.meta = now;
+    this.applySettings();
+    return now;
+  };
+  // Put the settings in this.meta into effect at once.
+  P.applySettings = function () {
     if (this.sfx) {
       for (const k of Object.keys(DEFAULT_VOLUME)) this.sfx.setVolume?.(k, this.meta.audio?.[k] ?? DEFAULT_VOLUME[k]);
       this.sfx.on = this.meta.sound !== false;
     }
     if (this.r) this.r.zoom = this.meta.zoom || 26;
     this.applyMotion?.(); this.applyFontSize?.();
-    if (typeof document !== 'undefined') { this.soundLabel?.(); this.relabelKeys?.(); this.clearPanels(); }
+    if (typeof document !== 'undefined') { this.soundLabel?.(); this.relabelKeys?.(); }
+  };
+  // Has another window saved this descent since this one took it up, ended it,
+  // or started another? Then this window must not write its older copy over
+  // that (or bring a dead character back).
+  P.saveTaken = function () {
+    const g = this.game;
+    return !!(g && !g.s.over && this.saveText !== undefined && store.raw(SAVE_KEY) !== this.saveText);
+  };
+  // If so, this window stops here, drops its copy and says why on the title screen.
+  P.leaveDescent = function () {
+    if (!this.saveTaken()) return false;
+    const now = store.raw(SAVE_KEY), s = parse(now), g = this.game;
+    const other = s && (s.seed !== g.s.seed || s.player?.name !== g.player.name); // another window started a new descent
+    this.reloadFromStore();
+    this.saveText = undefined;
+    this.saveNote = { bad: true, text: other
+      ? 'Another window started a new descent, so this one stopped rather than save over it. Continue takes up that new descent.'
+      : now
+      ? 'This descent was saved in another window since, so this one stopped rather than save over it. Continue takes it up from there.'
+      : 'This descent ended or was given up in another window, so this one stopped rather than bring it back.' };
+    this.showTitle();
+    return true;
+  };
+  // A 'storage' event: another window wrote `key` (null: storage was cleared,
+  // or this page came back from the browser's cache and may have missed some).
+  P.onStorage = function (key) {
+    if ((key == null || key === META_KEY) && this.metaSeen && store.raw(META_KEY) !== this.metaSeen.raw) {
+      this.readSettings(); this.applySettings();
+    }
+    if (key == null || key === SAVE_KEY) this.leaveDescent();
   };
   // Empty the header, log and side panel, which showed the descent just dropped.
   P.clearPanels = function () {

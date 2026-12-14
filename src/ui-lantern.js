@@ -100,6 +100,7 @@ const STYLE = `
   .lantern-gauge .lg-n:hover:not([disabled]),.lantern-gauge .lg-n:focus-visible{border-color:var(--amber);outline:none}
   .lantern-gauge .lg-n[disabled]{cursor:default}
   .lantern-gauge .lg-n.cur{border-color:#ffb86077;background:#2a2216}
+  .lantern-gauge .lg-n:focus-visible{border-color:var(--amber);outline:2px solid var(--amber);outline-offset:1px}
   .lantern-gauge .fl{fill:#5a5046}.lantern-gauge .core{fill:#3a342d}
   .lantern-gauge .tin{fill:#5a5046}.lantern-gauge .slit{fill:#1a1714}
   .lantern-gauge .lg-n.cur .tin{fill:#7a6a52}.lantern-gauge .lg-n.cur .slit{fill:#ffb86088}

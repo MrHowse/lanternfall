@@ -110,7 +110,7 @@ const CSS = `
 .shaft .st.town{background:linear-gradient(#ffb86033,#0000),var(--band)}
 .shaft .st.hall{background:radial-gradient(ellipse at 50% 100%,#ff5a7a44,transparent 70%),var(--band);border-radius:0 0 12px 12px;min-height:38px}
 .shaft .st .pl{font:400 16px "IM Fell English SC",serif;color:#efe3c8;text-shadow:0 1px 2px #000}
-.shaft .st .pl.un{color:#ffffff40;font-style:italic;font-family:"Alegreya Sans",sans-serif;font-size:14px}
+.shaft .st .pl.un{color:#efe3c8;font-style:italic;font-family:"Alegreya Sans",sans-serif;font-size:14px}
 .shaft .st .here{font:800 15px var(--glyph);color:#fff1d6;text-shadow:0 0 10px #ffb860;animation:chronPulse 1.6s ease-in-out infinite}
 .shaft .st .here.dead{color:#ff8a7a;text-shadow:0 0 8px #ff5d5d;animation:none}
 .shaft .gut{font:13px "Alegreya Sans",sans-serif;color:#ffd9a0;background:#0006;border:1px solid #ffb86055;border-radius:20px;padding:0 8px 0 6px;white-space:nowrap}
@@ -213,8 +213,12 @@ export function installChronicleUi(UI) {
 
   // ---------- the store ----------
   P.chronicle = function chronicle() {
+    // Another window of the game stored the Chronicle since this one read or
+    // wrote it: read it again, so what this window adds goes onto that, not over it.
+    if (this.chron && this.chronText !== undefined && store.raw(CHRONICLE_KEY) !== this.chronText) this.chron = null;
     if (!this.chron) {
       const stored = store.raw(CHRONICLE_KEY);
+      this.chronText = stored;
       // What older games kept in the settings instead (totals and runs before
       // wave 1, legends before Chronicle v2) comes across through the chain.
       const ctx = { legacyMeta: this.meta };
@@ -250,8 +254,12 @@ export function installChronicleUi(UI) {
     return this.chron;
   };
   // Store the Chronicle. Returns false when the write failed.
+  // chronUnsaved: the last write failed (storage full), so it is tried again later.
   P.storeChronicle = function storeChronicle() {
-    return store.set(CHRONICLE_KEY, this.chronicle());
+    const ok = store.set(CHRONICLE_KEY, this.chronicle());
+    if (ok) this.chronText = store.raw(CHRONICLE_KEY);
+    this.chronUnsaved = !ok;
+    return ok;
   };
   // A finished run joins the Chronicle (once).
   P.advanceChronicle = function advance(game) {
@@ -262,7 +270,7 @@ export function installChronicleUi(UI) {
     this.chronUnreadable = false; // the fresh Chronicle has a night in it now: the title-screen note has said its piece
     this.nightChanges = changes;
     this.nightPage = longNightPage(chron); // the Long Night: the page this night turned, or null
-    this.storeChronicle();
+    if (!this.storeChronicle()) this.warnSaveFailed?.(); // the game-over sheet says so too
     return changes;
   };
 

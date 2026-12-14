@@ -548,5 +548,238 @@ await test('a town with an open and a shuttered district stall saves and loads u
   assert.deepEqual(back.level.stalls, g.level.stalls);
 });
 
+// ---------- two windows on one storage (storage batch, round three) ----------
+// Two headless UIs share `mem`, as two tabs share the browser's storage. A
+// 'storage' event is the onStorage(key) call the browser would make in the other one.
+const { readMeta } = await import('../src/store.js');
+const { advanceChronicle: advanceNight } = await import('../src/chronicle.js');
+function windowUi() {
+  const ui = headlessUi();
+  ui.readSettings(); ui.applySettings();
+  ui.titled = 0; ui.showTitle = () => { ui.titled++; };
+  ui.setGame = (gg) => { ui.game = gg; }; ui.after = () => {}; ui.closeModal = () => {};
+  ui.actions = 0;
+  return ui;
+}
+const quietly = (fn) => { const w = console.warn; console.warn = () => {}; try { return fn(); } finally { console.warn = w; } };
+const finishedRun = (seed, name) => {
+  const g = new Game(reg).newRun(seed, { ...botBuild(reg, seed, { calling: 'sellsword' }), name });
+  g.die(g.player, null, 'fire');
+  assert.ok(g.s.over);
+  return g;
+};
+
+await test('storage-1: a second window adds its nights to the Chronicle the first stored, never over them', () => {
+  mem.clear();
+  const A = windowUi(), B = windowUi();
+  A.chronicle(); B.chronicle(); // both read it at start, as the title screens do
+  B.advanceChronicle(finishedRun('two-b1', 'Bea'));
+  B.advanceChronicle(finishedRun('two-b2', 'Bob'));
+  assert.equal(JSON.parse(mem.get(CHRONICLE_KEY)).night, 2);
+  // A, opened before those nights, ends a descent of its own.
+  A.advanceChronicle(finishedRun('two-a1', 'Al'));
+  const c = JSON.parse(mem.get(CHRONICLE_KEY));
+  assert.equal(c.night, 3, 'three nights, not one');
+  assert.equal(c.totals.runs, 3);
+  assert.deepEqual(c.records.map((r) => r.name), ['Al', 'Bob', 'Bea']);
+  assert.equal(A.totals().runs, 3, 'what unlocks callings counts every window');
+  // A hint shown (or the guide turned off) in a window with an older copy keeps the nights too.
+  B.advanceChronicle(finishedRun('two-b3', 'Bo'));
+  A.setGuideOff(true);
+  const d = JSON.parse(mem.get(CHRONICLE_KEY));
+  assert.equal(d.night, 4);
+  assert.equal(d.hints.guideOff, true);
+  // Legends counted at a run's end go onto the stored ones as well.
+  const gl = finishedRun('two-leg', 'Lea'); gl.legend().seen.grubnak = 1;
+  B.game = gl; B.legendHook();
+  const ga = finishedRun('two-leg2', 'Lia'); ga.legend().seen.grubnak = 1;
+  A.game = ga; A.legendHook();
+  assert.equal(JSON.parse(mem.get(CHRONICLE_KEY)).legends.met.grubnak, 2);
+});
+
+await test('storage-1: settings changed in one window survive a settings write in another, and show there at once', () => {
+  mem.clear();
+  mem.set(META_KEY, JSON.stringify({ sound: true, zoom: 26 }));
+  const A = windowUi(), B = windowUi();
+  B.meta.hintsOff = true; B.meta.fontSize = 'large'; B.meta.keys = { act: { x: null, X: 'explore' }, dir: {} };
+  B.persist(META_KEY, B.meta);
+  // A missed the event and mutes: only the sound is A's to change.
+  A.meta.sound = false; A.persist(META_KEY, A.meta);
+  const m = JSON.parse(mem.get(META_KEY));
+  assert.equal(m.sound, false);
+  assert.equal(m.hintsOff, true); assert.equal(m.fontSize, 'large'); assert.deepEqual(m.keys, B.meta.keys);
+  assert.equal(A.meta.fontSize, 'large', 'A takes them up as it stores');
+  assert.equal(A.sfx.on, false);
+  // A setting one window removes is removed, not brought back from the other's copy.
+  delete A.meta.hintsOff; A.persist(META_KEY, A.meta);
+  B.meta.zoom = 30; B.persist(META_KEY, B.meta);
+  const m2 = JSON.parse(mem.get(META_KEY));
+  assert.equal(m2.hintsOff, undefined); assert.equal(m2.zoom, 30); assert.equal(m2.sound, false);
+  // The 'storage' event: B picks A's change up at once.
+  A.meta.reduceMotion = true; A.persist(META_KEY, A.meta);
+  B.onStorage(META_KEY);
+  assert.equal(B.meta.reduceMotion, true);
+  assert.equal(B.sfx.on, false, 'and puts it into effect');
+});
+
+await test('storage-2: a window whose descent was saved on in another stops, and never writes its older copy back', async () => {
+  mem.clear();
+  const A = windowUi();
+  A.newRun('two-same', { ...botBuild(reg, 'two-same', { calling: 'sellsword' }), name: 'Al' });
+  const t0 = mem.get(SAVE_KEY);
+  const B = windowUi();
+  quietly(() => B.boot(null));
+  assert.equal(B.game?.s.turn, A.game.s.turn, 'B continues the same descent');
+  B.game.player.gold += 500; B.game.s.turn += 40;
+  B.save(true);
+  const t1 = mem.get(SAVE_KEY);
+  assert.notEqual(t1, t0);
+  // A missed the event (or is closing): its save writes nothing, and it leaves the descent.
+  A.save(true);
+  assert.ok(mem.get(SAVE_KEY) === t1, 'the newer progress stands');
+  await null;
+  assert.equal(A.game, null);
+  assert.equal(A.titled, 1);
+  assert.match(A.saveNote.text, /saved in another window/);
+  assert.match(A.saveNote.text, /Continue takes it up/);
+  // B goes on saving as before.
+  B.game.s.turn++; B.save(true);
+  assert.notEqual(mem.get(SAVE_KEY), t1);
+  // A's Continue takes the descent up again, and then B is the one that gives way, on the event.
+  quietly(() => A.boot(null));
+  assert.equal(A.game.s.turn, B.game.s.turn);
+  A.game.s.turn++; A.save(true);
+  B.onStorage(SAVE_KEY);
+  assert.equal(B.game, null);
+  assert.match(B.saveNote.text, /saved in another window/);
+});
+
+await test('storage-2: a descent that ended in one window is not brought back by another', async () => {
+  mem.clear();
+  const A = windowUi();
+  A.newRun('two-dead', { ...botBuild(reg, 'two-dead', { calling: 'sellsword' }), name: 'Al' });
+  const B = windowUi(), C = windowUi();
+  quietly(() => B.boot(null)); quietly(() => C.boot(null));
+  assert.ok(B.game && C.game);
+  // A's character dies: the run is recorded and its save removed (after()).
+  A.game.die(A.game.player, null, 'fire');
+  store.del(SAVE_KEY); A.recordRun();
+  // B gets the event; C missed it and plays on.
+  B.onStorage(SAVE_KEY);
+  assert.equal(B.game, null);
+  assert.match(B.saveNote.text, /ended or was given up in another window/);
+  C.actions = 11; C.game.s.turn += 12; C.actions++; C.save();
+  assert.equal(mem.get(SAVE_KEY), undefined, 'the dead character is not written back');
+  await null;
+  assert.equal(C.game, null);
+  const D = windowUi(); quietly(() => D.boot(null));
+  assert.ok(!D.game, 'a new window has nothing to continue');
+  assert.equal(JSON.parse(mem.get(CHRONICLE_KEY)).totals.runs, 1, 'and the death is counted once');
+  // A new descent is a new descent: it takes the save over whatever is there.
+  quietly(() => B.boot(null));
+  const E = windowUi(); E.newRun('two-new', { ...botBuild(reg, 'two-new', { calling: 'sellsword' }), name: 'Eve' });
+  assert.equal(JSON.parse(mem.get(SAVE_KEY)).player.name, 'Eve');
+});
+
+await test('storage-2: an import that fails twice for room leaves this window owning its descent, settings and Chronicle', async () => {
+  mem.clear();
+  const A = windowUi();
+  A.newRun('imp-twice', { ...botBuild(reg, 'imp-twice', { calling: 'sellsword' }), name: 'Al' });
+  A.advanceChronicle(finishedRun('imp-twice-0', 'Bo'));
+  A.meta.hintsOff = true; A.persist(META_KEY, A.meta);
+  A.game.s.turn += 30; A.save(true);
+  const data = A.readImportText(JSON.stringify(A.exportData())).data;
+  // Storage is full: neither the import nor what was here will go back in.
+  const set = fakeStorage.setItem;
+  A.warnSaveFailed = () => {}; // the save before the import fails too (no page here for the banner)
+  fakeStorage.setItem = (k, v) => { if (REPLACED_KEYS.includes(k)) throw new Error('QuotaExceededError'); set(k, v); };
+  let res;
+  try { res = A.importData(data); } finally { fakeStorage.setItem = set; }
+  assert.equal(res.ok, false);
+  assert.match(res.note, /would not take back everything/);
+  assert.equal(mem.get(SAVE_KEY), undefined);
+  // Room again: play goes on, and what is in memory is stored again, as the note promises.
+  A.game.s.turn += 12; A.save(true);
+  await null;
+  assert.ok(A.game, 'the descent is not dropped as another window’s');
+  assert.equal(JSON.parse(mem.get(SAVE_KEY)).turn, A.game.s.turn);
+  A.persist(META_KEY, A.meta);
+  assert.equal(JSON.parse(mem.get(META_KEY)).hintsOff, true, 'the settings are not swapped for the defaults');
+  A.storeChronicle();
+  assert.equal(JSON.parse(mem.get(CHRONICLE_KEY)).night, 1, 'nor the Chronicle for an empty one');
+});
+
+await test('storage-3: a night that does not fit is said on the game-over sheet and stored once there is room; the finished save goes first', () => {
+  mem.clear();
+  const ui = windowUi();
+  ui.newRun('full-night', { ...botBuild(reg, 'full-night', { calling: 'sellsword' }), name: 'Al' });
+  ui.storeChronicle();
+  const size = () => [...mem].reduce((n, [k, v]) => n + k.length + v.length, 0);
+  const set = fakeStorage.setItem;
+  let limit = Infinity;
+  fakeStorage.setItem = (k, v) => { const now = size() - (mem.has(k) ? k.length + mem.get(k).length : 0); if (now + k.length + String(v).length > limit) throw new Error('QuotaExceededError'); set(k, v); };
+  try {
+    // after(): the finished save is removed before the run is recorded.
+    const src = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+    const over = src.slice(src.indexOf('if (g.s.over && !this.overShown)'));
+    assert.ok(over.indexOf('store.del(SAVE_KEY)') < over.indexOf('this.recordRun()'), 'after() removes the finished save first');
+    // Room for the night only once the save is gone.
+    const g = ui.game;
+    g.die(g.player, null, 'fire');
+    const night = JSON.stringify(advanceNight(structuredClone(ui.chronicle()), g.summary(), g.s.chronOut || []).chron);
+    limit = size() - (SAVE_KEY.length + mem.get(SAVE_KEY).length) - (CHRONICLE_KEY.length + mem.get(CHRONICLE_KEY).length) + CHRONICLE_KEY.length + night.length + 8;
+    store.del(SAVE_KEY); ui.recordRun();
+    assert.equal(JSON.parse(mem.get(CHRONICLE_KEY)).night, 1, 'the night fits once the save is gone');
+    assert.ok(!ui.chronUnsaved);
+    // No room at all: said at once, kept in memory, and stored when there is room again.
+    const g2 = new Game(reg).newRun('full-night2', botBuild(reg, 'full-night2', { calling: 'sellsword' }));
+    g2.die(g2.player, null, 'fire');
+    limit = size() + 10;
+    let warned = 0; ui.warnSaveFailed = () => { warned++; };
+    ui.advanceChronicle(g2);
+    assert.equal(warned, 1, 'the player is told at once');
+    assert.equal(ui.chronUnsaved, true);
+    assert.equal(JSON.parse(mem.get(CHRONICLE_KEY)).night, 1, 'not stored yet');
+    assert.equal(ui.chronicle().night, 2, 'but kept in memory, not swapped for the older stored copy');
+    assert.match(src, /this\.chronUnsaved && storageWorks \? '<p class="unlock bad" role="alert">This night would not fit/, 'the game-over sheet says so');
+    // The title screen tries again (its first line; there is no page here to draw the rest on).
+    limit = Infinity;
+    ui._whatsNewChecked = true; // the card would come first
+    try { UI.prototype.showTitle.call(ui); } catch { /* no DOM */ }
+    assert.equal(JSON.parse(mem.get(CHRONICLE_KEY)).night, 2, 'stored from the title screen');
+    assert.equal(ui.chronUnsaved, false);
+    // And so does a new descent.
+    const g3 = new Game(reg).newRun('full-night3', botBuild(reg, 'full-night3', { calling: 'sellsword' }));
+    g3.die(g3.player, null, 'fire');
+    limit = size() + 10;
+    ui.advanceChronicle(g3);
+    assert.equal(ui.chronUnsaved, true);
+    limit = Infinity;
+    ui.newRun('full-night4', { ...botBuild(reg, 'full-night4', { calling: 'sellsword' }), name: 'Bea' });
+    assert.equal(JSON.parse(mem.get(CHRONICLE_KEY)).night, 3, 'stored as the next descent starts');
+  } finally { fakeStorage.setItem = set; }
+});
+
+await test('storage-4: settings stored as something other than an object read as the defaults; zoom is kept in 14..44', () => {
+  for (const bad of ['null', '0', '5', '"x"', 'true', '[]', 'not json']) {
+    mem.clear(); mem.set(META_KEY, bad);
+    assert.deepEqual(readMeta(), { sound: true, zoom: 26 }, bad);
+    const ui = windowUi();
+    ui.meta.build = { name: 'x' }; // what newRun and the What's new card write: no throw
+    ui.reloadFromStore();
+    assert.deepEqual(ui.meta, { sound: true, zoom: 26 }, `reloadFromStore: ${bad}`);
+    ui.meta.fontSize = 'large'; ui.persist(META_KEY, ui.meta);
+    assert.equal(JSON.parse(mem.get(META_KEY)).fontSize, 'large', `a setting is kept after ${bad}`);
+  }
+  for (const [z, want] of [[-10, 14], [99, 44], ['big', 26], [30, 30], [null, null]]) {
+    mem.clear(); mem.set(META_KEY, JSON.stringify({ sound: false, zoom: z }));
+    assert.equal(readMeta().zoom, want, String(z));
+    const ui = windowUi();
+    assert.equal(ui.r.zoom, want ?? 26);
+  }
+  const src = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.match(src, /constructor\(reg\) \{[\s\S]{0,120}this\.readSettings\(\);/, 'the UI reads its settings the same way at start');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

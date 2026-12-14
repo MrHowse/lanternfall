@@ -287,6 +287,7 @@ export const photicMethods = {
   // A magpie with your lantern runs from you, and gives up on it in the end.
   magpieRun(m, info) {
     const p = this.player;
+    if (p.lantern?.carriedBy !== m.id) { delete m.carrying; delete m.carryT; return false; } // it lost it somewhere (an older save's fall)
     m.ph = 'carrying';
     m.carryT = (m.carryT || 0) + 1;
     if (m.carryT >= P.MAGPIE_CARRY_TURNS) { this.dropLanternFar(m); return true; }
@@ -299,9 +300,12 @@ export const photicMethods = {
   // Keep a carried lantern where its carrier is.
   syncCarried() {
     const p = this.player, l = p.lantern;
+    if (l && !l.carriedBy && l.depth === this.s.depth && this.level && inside(this.level, l.x, l.y) && this.level.tiles[idx(this.level, l.x, l.y)] === T.CHASM) { // an older save's lantern left on the chasm its magpie fell into
+      const at = this.lanternDropNear(l.x, l.y); p.lantern = { ...l, x: at.x, y: at.y }; this.lightDirty(); return;
+    }
     if (!l?.carriedBy || l.depth !== this.s.depth) return;
     const m = this.liveMonster(l.carriedBy);
-    if (!m) { this.dropLantern(l.x, l.y); return; }
+    if (!m) { const at = this.lanternDropNear(l.x, l.y); this.dropLantern(at.x, at.y); return; } // never on the chasm it went into
     if (l.x !== m.x || l.y !== m.y) { l.x = m.x; l.y = m.y; this.lightDirty(); }
   },
   dropLantern(x, y) {
@@ -318,6 +322,27 @@ export const photicMethods = {
   // (where the lantern's own light would keep the arch shut).
   lanternDropOk(x, y) {
     return this.umbralSolid ? this.umbralSolid(x, y) && this.walkableAt(x, y) && !this.inCanal?.(x, y) : this.walkableAt(x, y);
+  },
+  // The nearest cell to (x, y) a lantern may lie on (lanternDropOk), else anywhere that is.
+  lanternDropNear(x, y) {
+    if (this.lanternDropOk(x, y)) return { x, y };
+    for (let r = 1; r <= 3; r++) {
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) === r && inside(this.level, nx, ny) && this.lanternDropOk(nx, ny)) return { x: nx, y: ny };
+      }
+    }
+    return randomFloor(this.level, this.rng, (a, b) => this.lanternDropOk(a, b)) || { x, y };
+  },
+  // A magpie leaving the level (a fall, src/umbral.js) lets go of your lantern at the edge.
+  magpieLetGo(m) {
+    const p = this.player;
+    if (m.carrying === 'lantern' && p.lantern?.carriedBy === m.id) {
+      const at = this.lanternDropNear(m.x, m.y);
+      this.dropLantern(at.x, at.y);
+      this.msg(p.oil > 0 && !p.lantern.out ? P.PHOTIC_MSG.dropDead : P.PHOTIC_MSG.dropDeadDark, 'good');
+    }
+    delete m.carrying; delete m.carryT;
   },
   dropLanternFar(m) {
     const p = this.player, lv = this.level;
@@ -470,7 +495,7 @@ export const photicMethods = {
     if (m.shyWait === 3 && this.canSee(m)) this.discover?.('shy-wait');
     m.ph = 'waiting';
     // Spitters and singers still use their range from the dark.
-    if (d.ranged && info.seesPlayer && info.dd <= d.ranged.range && this.rng.chance(d.ranged.chance) && this.clearShot(m, p)) {
+    if (d.ranged && !m.status.dazzled && info.seesPlayer && info.dd <= d.ranged.range && this.rng.chance(d.ranged.chance) && this.clearShot(m, p)) {
       this.shoot(m, p, d.ranged);
       return true;
     }
@@ -578,7 +603,9 @@ export const photicMethods = {
     m.hunting = false;
     m.ph = 'fleeing';
     if (this.stepAway(m)) return true;
-    return info.dd > 1; // cornered beside you: it bites
+    if (info.dd > 1) return true;
+    m.hunting = true; // cornered beside you: it bites (monsterTurn's fleeing blow needs hunting)
+    return false;
   },
 
   // ---------- kindled things and light ----------

@@ -420,6 +420,140 @@ What changed, newest first, written for players. Each entry ends with a short
   its kind of sound ignores. They now use ones that work.
   *For modders:* a recipe field its `type` does not list does nothing; the
   tests now refuse one in the game's own sounds.
+- **A banished monster takes its blow with it.** A monster you sent away with
+  the wand of banishing while it wound up a blow still landed it on the cells it
+  had marked beside you, and a hollow hound banished mid-Lunge leapt straight
+  back to bite. Banishing now breaks the wind-up.
+- **Dazzled means no shots.** A soot spitter waiting in the dark and the Hollow
+  Warden's chain lash still fired while dazzled by a Flash, the Censer or Turn
+  the Dark. They now hold their fire like everything else.
+  *For modders:* a def's own `act()` that shoots should check
+  `m.status.dazzled` too.
+- **Kills you did not make are not yours.** A monster set alight by another
+  monster's fire (Grisk Lampjaw's tallow fling) and burnt to death by it gave
+  you its experience and counted in your kills. Fire a monster starts is now its
+  own, as the blow itself already was, even when the burning monster lights the
+  grease or oil it stands in and catches again from it; a fire you or the world
+  start is still yours. *For modders:* `m.burnNotYours` marks such a burn; any
+  other `addStatus(m, 'burning')` clears it, except a monster already so marked
+  catching again from the ground it stands on.
+- **A cornered glimmerkin bites.** A timid thing trapped beside you with
+  nowhere to run stood still forever instead of fighting back.
+- **No lost turns to a blow with nowhere to fall.** An ogre beside you while
+  you stood in hanging roots tried to wind up a blow that could not mark any
+  cells, and lost about a quarter of its turns doing nothing. It now swings
+  instead.
+- **A falling magpie lets go of your lantern.** A soot magpie knocked into a
+  chasm with your lantern left it on the chasm, out of reach for the rest of the
+  run, and the magpie below went on "dropping" it far off every turn, stopping
+  your rests. It now drops the lantern at the edge, where you can pick it up,
+  and a run already hit by this finds its lantern moved to the edge too.
+  A magpie's hoard of coins (and Mother Wick's stolen oil) now goes down with
+  it and drops where it dies, instead of vanishing.
+  *For modders:* a lantern whose carrier is gone lands on the nearest cell
+  `game.lanternDropOk` allows (`game.lanternDropNear(x, y)`); a fall no longer
+  carries `carrying`, but does carry `hoard`, `hoardRec` and `stolen`.
+- **A dry way past every canal.** Travel and auto-explore took the shortest
+  way through the Drowned Belfry's and Lock-gate Three's water when there was a
+  dry way round, shuttering your lantern and risking your oil, and hunters that
+  cannot swim stood on the bank, unless the level was one of Bellwater's canal
+  levels. Every level with canal water now keeps you dry, and they go round.
+  *For modders:* `game.hasCanal()`; `game.swimFree` lets a search swim.
+- **Caught on the lock bed.** When Lock-gate Three refilled round you, you were
+  in the water without going in: no splash, the lantern shut without a word,
+  and it stayed shut when you climbed out. You now go in as you would by
+  walking, and the shutter opens again when you climb out.
+- **An echo is the same for everyone.** The echo of the last night showed a
+  different scene, and left a different cache, depending on whether your
+  Chronicle held fallen delvers, so a walked road did not show the night as it
+  was. Only the name in the scene changes now.
+- **The Wickworks do not hang on the clock.** Depths 9 and 10 could be made
+  with other monsters and other finds depending on the turn you arrived, when a
+  monster being placed came to a vent grate that was about to blast. While a
+  level is made, no monster stands on a grate at all, so today's descent and a
+  walked road are the same for everyone there.
+- **A district vault stands where it stands.** Where a district's vault was dug,
+  and which finds it gathered, moved with your lantern's reach and with where
+  you landed (a fall, a shuttered lantern, the Lamplighter's brighter flame). It
+  now keeps out of a fixed reach from the way in, as the Remnants' hold does.
+  *For modders:* `SECRET.sight` (5).
+- **Two windows, one Chronicle.** With the game open in two tabs (or the
+  installed app and a tab), whichever ended a descent or changed a setting last
+  wrote its own older copy over the other's: nights, records and unlocks, and
+  settings, were lost. Each window now reads the Chronicle again whenever
+  another has stored it, takes up the other's settings at once, and keeps them
+  when it stores its own.
+- **One descent, one window.** A window left open on a descent wrote its older
+  copy back over the progress made in another when it was hidden or closed, and
+  brought back a character who had died in the other. A window whose descent
+  was saved on, or ended, elsewhere now stops, writes nothing, and says why on
+  the title screen; *Continue* takes it up from where the other left it.
+  Starting a new descent from a title screen or game-over sheet left open in
+  one window now asks first when another window has a descent going, as it
+  does for this window's own.
+  *For modders:* `ui.saveTaken()`, `ui.onStorage(key)`, `ui.startOver(go)`.
+- **A full browser is said at the end, too.** When storage was nearly full the
+  night just ended could fail to reach the Chronicle without a word, and was
+  lost when the tab closed. The finished save is now removed first, which
+  usually makes the room; if it still does not fit, the game-over sheet says
+  so, and it is stored as soon as you go back to the title screen or start
+  again.
+- **Damaged settings no longer stop the game.** Settings stored as something
+  other than a list of settings (hand-edited, say) left a blank page or made
+  *New descent* fail; they now read as the defaults. A zoom out of range (from
+  an edited export file) is brought back into 14 to 44.
+  *For modders:* `readMeta()` in `src/store.js`.
+- **Tab stays in the sheet.** In Help on any topic but the first, on the title
+  screen after *Import* was cancelled, and from the name field when making a
+  delver, Tab or Shift+Tab could leave the open sheet for the page behind (or
+  the browser's own bar), or not go round at all. It now goes round the
+  sheet's own buttons and fields, and skips the Help topics that are not
+  chosen. A box of text that scrolls (the Chronicle's Monsters and Codex, the
+  Lore of Ruin) is a stop on the way round, no longer a jump back to the start
+  that left *Back* or *Close* out of reach.
+- **Closing a sheet puts you back where you were.** Keyboard focus was left
+  nowhere when a sheet closed, so the next Tab started again from the top of
+  the page. It now goes back to the button or side-panel row that opened the
+  sheet, also when the sheet closed because you drank, wore, removed or
+  dropped the item (a row that is gone gives focus to the one beside it). A
+  side-panel row keeps focus when the panel is drawn again after a turn.
+- **Screen readers hear what happens in a shop.** Buying, selling, paying for a
+  service, the stash and the bounty board were silent while the sheet was open,
+  and stayed so after it closed. The game's spoken line no longer sits behind
+  the open sheet.
+- **The arrow keys' choice is read out.** In a shop the item the arrow keys
+  choose is now read out with its price (or why it cannot be sold), and in the
+  pack the button that Enter presses now names the item it acts on.
+- **Aiming is read out.** Aiming a throw, wand, shot or hook said nothing to a
+  screen reader, not even "the splash will reach you". The warning, how to
+  aim, and what the aim is on (a monster, with how far and which way, or just
+  the distance) are now read out as they change.
+  *For modders:* `game.describeAt(x, y)`, `ui.say(text)`.
+- **The Hints and guide switches have names.** In *Text and hints* they were
+  read out only as "On" or "Off"; they are now "Hints" and "The guide".
+- **Older log lines are easier to read.** Lines more than two turns old faded so
+  far that most fell below the usual 4.5:1 contrast for text (red ones to about
+  2.6:1); they fade less now and keep it. In the Chronicle's Shaft, "not yet" for
+  a depth you have not reached was barely visible; it is now in the same light
+  colour as the places you have reached, still in italics.
+- **The lantern dial shows focus on its current notch.** Tabbing to the notch
+  the lantern is already set to changed nothing on screen; every notch now gets
+  an amber ring when it has keyboard focus.
+- **A level-up no longer takes a perk on the Wait key.** The level-up sheet,
+  and an altar's gifts, the Dawnstone's endings and other one-off choices,
+  opened with focus on the first option, so Space (Wait) or Enter took it at
+  once, unread. Focus now starts on the sheet itself: the number keys pick, and
+  Tab reaches the options.
+- **Enter on the title stops at making your delver.** Enter on the title screen
+  (or in its Seed field) opened the sheet for making a delver and then pressed
+  its *Begin* button with the same key, so a descent started straight away with
+  a random name.
+- **Screen readers hear how hurt a monster is.** In sight showed a monster's
+  health only as a coloured bar. Each row now also says "unhurt", "lightly
+  hurt", "hurt" or "badly hurt" to a screen reader, and `D` adds the word for a
+  monster that is hurt. *For modders:* `game.describeHurt(m)`.
+- **The title picture is not read out.** Screen readers no longer read the
+  title screen's picture as rows of # and · before the introduction.
 
 ## Sound, sight and controls (December 2026)
 

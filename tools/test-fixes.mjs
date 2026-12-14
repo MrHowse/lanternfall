@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Game, INV_MAX, xpNeed, buildRegistry, MAX_DEPTH, SAVE_VERSION } from '../src/game.js';
 import { T, walkable } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
-import { makeRegistry } from './sim.mjs';
+import { makeRegistry, Bot } from './sim.mjs';
 import { STASH_MAX } from '../src/data/shops.js';
 import { MONSTERS } from '../src/data/monsters.js';
 import { ITEMS } from '../src/data/items.js';
@@ -40,6 +40,8 @@ import { store, SAVE_KEY, OLD_SAVE_KEY, FILEMODS_KEY } from '../src/store.js';
 import { ANCESTRIES } from '../src/data/ancestries.js';
 import { Audio } from '../src/audio.js';
 import { SOUNDS } from '../src/data/sounds.js';
+import { veteranChronicle } from './chronicle-fixtures.mjs';
+import { distanceMap } from '../src/mapgen.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -2169,6 +2171,343 @@ test('audio-6: every shipped sound uses only the parameters its type reads', () 
   assert.equal(SOUNDS.quicken.type, 'pluck');
   assert.ok(SOUNDS.quicken.freqs.every((f, i, a) => !i || f > a[i - 1]), 'quickening: a fast rising run of ticks');
   for (const k of ['pray', 'parley']) assert.ok(SOUNDS[k].also.some((x) => x.type === 'tone' && x.wobble), `${k}: the murmur wavers`);
+});
+
+// ---------- monsters batch (round three) ----------
+
+// A cleared, lit field at a depth, nobody about; a wall-lined corridor on y 19 with corridor: true.
+function field(seed, depth, { corridor = false, dark = false } = {}) {
+  const g = quiet(() => new Game(reg).newRun(seed));
+  quiet(() => g.enterLevel(depth));
+  g.s.monsters = []; g.s.items = []; g.s.wanderers = 1e9;
+  const lv = g.level;
+  for (let y = 10; y <= 28; y++) for (let x = 5; x <= 60; x++) lv.tiles[idx(lv, x, y)] = corridor && y !== 19 ? T.WALL : T.FLOOR;
+  lv.traps = []; lv.lit.fill(dark ? 0 : 1); lv.seen.fill(1); delete lv.surf;
+  const p = g.player;
+  p.x = 22; p.y = 19; p.hp = p.maxHp = 5000; p.status = {}; p.oil = p.maxOil = 5000; p.dial = 2;
+  lv.version = (lv.version || 0) + 1;
+  g.lightDirty(); quiet(() => g.afterMove());
+  return g;
+}
+
+test('ai-1: a monster banished mid-wind-up does not land the blow, and a banished hound does not lunge back', () => {
+  let tried = 0;
+  for (let i = 0; i < 40 && tried < 4; i++) {
+    const g = field('fix-banish-' + i, 6), p = g.player;
+    const m = g.spawn(i % 2 ? 'hound' : 'ogre', i % 2 ? 25 : 23, 19, { hunting: true }); m.target = { x: p.x, y: p.y };
+    const tell = g.tellsOf(m)[0];
+    if (!g.startTell(m, tell)) continue;
+    tried++;
+    const w = g.makeItem('w_tele', { charges: 3 }); p.inv.push(w); g.s.known.w_tele = true;
+    const hp0 = p.hp;
+    quiet(() => g.zapWand(w.id, m.x, m.y));
+    assert.equal(m.tell, undefined, `${m.type}: the wind-up goes with it`);
+    assert.equal(p.hp, hp0, `${m.type}: no blow lands`);
+    assert.ok(dist(m.x, m.y, p.x, p.y) > 2, `${m.type}: it stays far away`);
+  }
+  assert.ok(tried >= 2);
+});
+
+test('ai-2: a dazzled soot spitter and a dazzled Warden do not shoot', () => {
+  let shots = 0;
+  for (let i = 0; i < 12; i++) {
+    const g = field('fix-dazzle-' + i, i % 2 ? 15 : 4, { dark: true });
+    const m = i % 2 ? g.spawn('warden', 26, 19, { hunting: true }) : g.spawn('snuffer', 26, 19, { hunting: true });
+    m.target = { x: 22, y: 19 };
+    if (m.type === 'warden') { m.lashing = true; m.phase = 2; m.hp = Math.floor(m.maxHp * 0.2); }
+    const shoot = g.shoot; g.shoot = function (s, ...a) { if (s === m) shots++; return shoot.call(this, s, ...a); };
+    for (let t = 0; t < 4; t++) { m.status.dazzled = 3; quiet(() => g.wait()); g.player.hp = g.player.maxHp; }
+  }
+  assert.equal(shots, 0);
+});
+
+test('ai-3: a goblin burnt to death by Grisk\'s tallow fling is not your kill; your own fire still is', () => {
+  let burnt = 0;
+  for (let k = 0; k < 20 && burnt < 3; k++) {
+    const g = field('fix-fling-' + k, 4), p = g.player;
+    const grisk = g.spawn('grisk', 27, 19, { hunting: true }); grisk.target = { x: 22, y: 19 };
+    if (!g.startTell(grisk, g.tellsOf(grisk).find((t) => t.id === 'fling'))) continue;
+    const gob = g.spawn('goblin', 24, 19, {}); gob.asleep = true;
+    quiet(() => g.move(0, -1)); // out of the line
+    for (let t = 0; t < 3 && grisk.tell; t++) { gob.status.asleep = 50; quiet(() => g.wait()); }
+    if (!(gob.hp > 0 && gob.status.burning)) continue;
+    assert.ok(gob.burnNotYours, 'marked as a monster\'s fire');
+    burnt++;
+    grisk.status.asleep = 50;
+    gob.hp = 1; const xp0 = p.xp;
+    quiet(() => g.wait());
+    assert.ok(gob.hp <= 0, 'the burn finished it');
+    assert.equal(p.xp, xp0, 'no experience');
+    assert.equal(g.s.stats.kills.goblin || 0, 0, 'not in your kills (the run, the Chronicle, monster pages)');
+  }
+  assert.ok(burnt >= 1);
+  // Your own fire on a monster a monster had lit: yours again.
+  const g = field('fix-fling-own', 4), p = g.player;
+  const gob = g.spawn('goblin', 30, 19, {}); gob.asleep = true;
+  gob.status.burning = 3; gob.burnNotYours = true;
+  g.addStatus(gob, 'burning', 3);
+  assert.equal(gob.burnNotYours, undefined);
+  gob.hp = 1; gob.status.asleep = 50;
+  quiet(() => g.wait());
+  assert.ok(gob.hp <= 0 && p.xp > 0 && g.s.stats.kills.goblin === 1);
+});
+
+test('ai-3: a goblin Grisk set alight on grease, which its burn lights under it, is still not your kill', () => {
+  let burnt = 0, relit = 0;
+  for (let k = 0; k < 20 && burnt < 3; k++) {
+    const g = field('fix-fling-grease-' + k, 4), p = g.player;
+    const grisk = g.spawn('grisk', 27, 19, { hunting: true }); grisk.target = { x: 22, y: 19 };
+    if (!g.startTell(grisk, g.tellsOf(grisk).find((t) => t.id === 'fling'))) continue;
+    const gob = g.spawn('goblin', 24, 19, {}); gob.asleep = true;
+    g.addSurface(24, 19, 'grease');
+    quiet(() => g.move(0, -1)); // out of the line
+    for (let t = 0; t < 3 && grisk.tell; t++) { gob.status.asleep = 50; quiet(() => g.wait()); }
+    if (!(gob.hp > 0 && gob.status.burning)) continue;
+    burnt++;
+    grisk.status.asleep = 50;
+    const xp0 = p.xp;
+    for (let t = 0; t < 12 && gob.hp > 0; t++) {
+      gob.status.asleep = 50; if (gob.hp > 1) gob.hp = Math.min(gob.hp, 3);
+      quiet(() => g.wait());
+      if (g.surfaceAt(gob.x, gob.y) === 'fire') relit++;
+      if (gob.hp > 0 && gob.status.burning) assert.ok(gob.burnNotYours, 'still marked after the grease catches');
+    }
+    assert.ok(gob.hp <= 0, 'the burn finished it');
+    assert.equal(p.xp, xp0, 'no experience');
+    assert.equal(g.s.stats.kills.goblin || 0, 0, 'not in your kills');
+  }
+  assert.ok(burnt >= 1 && relit >= 1, `burnt ${burnt}, grease alight under it ${relit}`);
+});
+
+test('ai-4: a cornered glimmerkin beside you bites', () => {
+  let bites = 0;
+  for (let k = 0; k < 3; k++) {
+    const g = field('fix-timid-' + k, 2, { corridor: true });
+    for (let x = 24; x <= 60; x++) g.level.tiles[idx(g.level, x, 19)] = T.WALL; // a dead end at x 23
+    g.lightDirty(); quiet(() => g.afterMove());
+    const m = g.spawn('glimmerkin', 23, 19, { hunting: true }); m.target = { x: 22, y: 19 };
+    const at = g.attack; g.attack = function (a, d) { if (a === m) bites++; return at.call(this, a, d); };
+    for (let t = 0; t < 10; t++) { quiet(() => g.wait()); g.player.hp = g.player.maxHp; }
+  }
+  assert.ok(bites > 0);
+});
+
+test('ai-6: an ogre whose wind-up has no cells (you in hanging roots) swings instead of losing its turn', () => {
+  let lost = 0, turns = 0;
+  for (let k = 0; k < 3; k++) {
+    const g = field('fix-roots-' + k, 9, { corridor: true });
+    g.level.tiles[idx(g.level, 22, 19)] = T.HANGING_ROOTS;
+    g.lightDirty(); quiet(() => g.afterMove());
+    const m = g.spawn('ogre', 23, 19, { hunting: true }); m.target = { x: 22, y: 19 }; m.hp = m.maxHp = 100000;
+    let acted = false;
+    const at = g.attack; g.attack = function (a, d) { if (a === m) acted = true; return at.call(this, a, d); };
+    const st = g.startTell; g.startTell = function (mm, ...r) { const ok = st.call(this, mm, ...r); if (mm === m && ok) acted = true; return ok; };
+    for (let t = 0; t < 20; t++) {
+      acted = false; const e = m.energy;
+      quiet(() => g.wait()); g.player.hp = g.player.maxHp; g.player.status = {};
+      if (m.x !== 23) break;
+      turns++; if (!acted) lost++;
+    }
+  }
+  assert.ok(turns >= 30);
+  assert.equal(lost, 0);
+});
+
+// The magpie's fall (ai-5, districts-1, districts-2).
+function magpieAtEdge(seed) {
+  const g = field(seed, 3), p = g.player;
+  g.level.tiles[idx(g.level, 30, 19)] = T.CHASM;
+  p.x = 28; p.y = 19; g.lightDirty(); quiet(() => g.afterMove());
+  const m = g.spawn('magpie', 29, 19, { asleep: false });
+  return { g, p, m };
+}
+
+test('ai-5/districts-1: a magpie shoved into a chasm with your lantern lets go of it at the edge, and nothing below thinks it has it', () => {
+  const { g, p, m } = magpieAtEdge('fix-magpie-fall');
+  p.lantern = { x: 29, y: 19, depth: 3, dial: 2 };
+  quiet(() => g.stealLantern(m));
+  assert.equal(quiet(() => g.shove(m, 1, 0)), 'dropped');
+  assert.equal(p.lantern.carriedBy, undefined, 'let go');
+  assert.ok(g.lanternDropOk(p.lantern.x, p.lantern.y), 'on ground you can reach, not the chasm');
+  assert.ok(dist(p.lantern.x, p.lantern.y, 30, 19) <= 1, 'at the edge');
+  const fall = g.s.pendingFalls[4][0];
+  assert.equal(fall.carrying, undefined);
+  quiet(() => g.wait());
+  assert.equal(p.lantern.x !== 30 || p.lantern.y !== 19, true);
+  // You can walk over and take it.
+  p.x = p.lantern.x; p.y = p.lantern.y; quiet(() => g.afterMove());
+  assert.ok(quiet(() => g.takeLantern()) !== false && !p.lantern, 'taken back');
+  quiet(() => g.enterLevel(4));
+  const mm = g.s.monsters.find((q) => q.type === 'magpie' && q.fellIn);
+  assert.ok(mm && mm.carrying === undefined);
+});
+
+test('ai-5: a dead carrier\'s lantern never lies on a chasm, and a magpie that lost the lantern stops running with it', () => {
+  const { g, p, m } = magpieAtEdge('fix-magpie-sync');
+  p.lantern = { x: 30, y: 19, depth: 3, dial: 2, carriedBy: 999 }; // its carrier gone, on the chasm
+  g.syncCarried();
+  assert.equal(p.lantern.carriedBy, undefined);
+  assert.ok(g.lanternDropOk(p.lantern.x, p.lantern.y) && dist(p.lantern.x, p.lantern.y, 30, 19) <= 1);
+  // An older save's phantom: carrying, but the lantern is not with it.
+  m.carrying = 'lantern'; m.carryT = 250;
+  const n0 = g.s.log.length;
+  for (let t = 0; t < 5; t++) quiet(() => g.wait());
+  assert.equal(m.carrying, undefined);
+  assert.ok(!g.s.log.slice(n0).some((l) => /drops your lantern/.test(l.text)));
+});
+
+test('ai-5: an older save\'s lantern left lying on the chasm its magpie fell into is moved to the edge', () => {
+  const { g, p } = magpieAtEdge('fix-magpie-oldsave');
+  p.lantern = { x: 30, y: 19, depth: 3, dial: 2 }; // set down on the chasm (a save made before the fix)
+  const h = quiet(() => reload(g));
+  quiet(() => h.wait());
+  const l = h.player.lantern;
+  assert.ok(l && !l.carriedBy && l.depth === 3);
+  assert.ok(h.lanternDropOk(l.x, l.y) && dist(l.x, l.y, 30, 19) <= 1, `at ${l.x},${l.y}`);
+  assert.equal(h.level.tiles[idx(h.level, l.x, l.y)] !== T.CHASM, true);
+});
+
+test('districts-2: a magpie that falls takes its hoard down with it and drops it where it dies', () => {
+  const { g, m } = magpieAtEdge('fix-magpie-hoard');
+  m.hoard = 40; m.hoardRec = 25;
+  assert.equal(quiet(() => g.shove(m, 1, 0)), 'dropped');
+  quiet(() => g.enterLevel(4));
+  const mm = g.s.monsters.find((q) => q.type === 'magpie' && q.fellIn);
+  assert.equal(mm.hoard, 40); assert.equal(mm.hoardRec, 25);
+  quiet(() => g.damage(mm, 999, 'melee', g.player));
+  const gold = g.s.items.filter((it) => it.type === 'gold' && it.x === mm.x && it.y === mm.y).map((it) => it.qty).sort((a, b) => b - a);
+  assert.deepEqual(gold, [40, 25]);
+});
+
+test('ai-4 (the bot): dry, with a flask in the pack and a kiting slinger it has given up chasing, the bot refills first', () => {
+  const g = field('fix-bot-dry', 3), p = g.player;
+  const m = g.spawn('slinger', 26, 19, { hunting: true }); m.target = { x: 22, y: 19 };
+  p.oil = 0; p.inv = p.inv.filter((it) => it.type !== 'oil'); p.inv.push(g.makeItem('oil'));
+  quiet(() => g.afterMove());
+  const bot = new Bot(g, {});
+  bot.chase = 40;
+  quiet(() => bot.step());
+  assert.ok(p.oil > 0, 'refilled');
+  assert.ok(!p.inv.some((it) => it.type === 'oil'));
+});
+
+// ---------- districts and determinism batch (round three) ----------
+
+// vd3-7 depth 8: a rooms-kind Bellwater level with Lock-gate Three (no lv.canals).
+function lockLevel() {
+  const g = newGame('vd3-7');
+  quiet(() => g.enterLevel(8));
+  const lv = g.level, p = g.player;
+  g.s.monsters = []; g.s.wanderers = 1e9; lv.seen.fill(1);
+  p.hp = p.maxHp = 999; p.oil = p.maxOil = 3000; p.status = {};
+  return g;
+}
+
+test('districts-3: on a rooms level with a landmark\'s canal, travel keeps to a dry way and a land-bound hunter goes round', () => {
+  const g = lockLevel(), lv = g.level, lm = lv.landmark, p = g.player;
+  assert.equal(lm?.id, 'lock_gate');
+  assert.ok(!lv.canals, 'not a canals-kind level');
+  assert.ok(g.hasCanal());
+  const wet = (path) => path.filter(([x, y]) => lv.tiles[idx(lv, x, y)] === T.CANAL).length;
+  let pairs = 0, swamFree = 0;
+  const doors = [];
+  for (let y = lm.y; y < lm.y + lm.h; y++) for (let x = lm.x; x < lm.x + lm.w; x++) if (lv.tiles[idx(lv, x, y)] === T.DOOR || lv.tiles[idx(lv, x, y)] === T.OPEN) doors.push([x, y]);
+  for (const [ax, ay] of doors) {
+    const dry = distanceMap(lv, ax, ay, (t) => t !== T.CANAL && !!TILE[t]?.walk);
+    for (let i = 0; i < lv.tiles.length; i += 3) {
+      if (lv.tiles[i] !== T.FLOOR || dry[i] < 0) continue;
+      const bx = i % lv.w, by = (i / lv.w) | 0, goal = (x, y) => x === bx && y === by;
+      p.x = ax; p.y = ay;
+      const path = g.pathTo(goal);
+      if (!path) continue;
+      pairs++;
+      assert.equal(wet(path), 0, `${ax},${ay} -> ${bx},${by} keeps dry`);
+      g.swimFree = true; const free = g.pathTo(goal); g.swimFree = false; // the --swim bot's opt-out still swims
+      if (free && wet(free)) swamFree++;
+    }
+  }
+  assert.ok(pairs > 50 && swamFree > 0, `${pairs} pairs, ${swamFree} shorter wet ways for swimFree`);
+  // A hunter that cannot swim, across the lock from you, walks round instead of standing on the bank.
+  p.x = lm.x + 7; p.y = lm.y + 6; quiet(() => g.afterMove());
+  const type = MONSTERS.find((d) => !d.swim && d.depth[0] <= 8 && d.depth[1] >= 8 && !d.ranged && !d.flee && !d.unique && !d.boss && d.freq > 0).id;
+  const m = g.spawn(type, lm.x + 7, lm.y + 1, { hunting: true });
+  m.target = { x: p.x, y: p.y };
+  const from = [m.x, m.y];
+  for (let t = 0; t < 12; t++) { quiet(() => g.wait()); p.hp = p.maxHp; }
+  assert.notDeepEqual([m.x, m.y], from, 'it does not stand at the bank');
+  assert.equal(g.inCanal(m.x, m.y), false);
+});
+
+test('districts-4: Lock-gate Three refilling round you puts you in the water properly, and climbing out opens the shutter again', () => {
+  const g = lockLevel(), lv = g.level, lm = lv.landmark, p = g.player;
+  quiet(() => g.lmDrain(lm));
+  const [x, y] = lm.zones.lock[0];
+  assert.equal(lv.tiles[idx(lv, x, y)], T.FLOOR, 'drained');
+  p.x = x; p.y = y; quiet(() => g.afterMove());
+  quiet(() => g.setDial(2, true));
+  assert.equal(p.dial, 2);
+  const noises = [], noise = g.noise;
+  g.noise = function (...a) { noises.push(a[3]); return noise.apply(this, a); };
+  g.s.turn = lm.state.drainUntil - 1;
+  quiet(() => { g.wait(); g.wait(); });
+  assert.equal(g.inCanal(), true);
+  assert.deepEqual(p.swim, { dial: 2 }, 'the dial you had is kept');
+  assert.equal(p.dial, 0, 'shuttered in the water');
+  assert.ok(noises.includes('water'), 'a splash');
+  for (let t = 0; t < 6 && g.inCanal(); t++) quiet(() => g.move(0, -1));
+  assert.equal(g.inCanal(), false, 'climbed out');
+  assert.equal(p.dial, 2, 'the shutter is open again');
+});
+
+test('determinism-1: the echo of the last night shows the same scene and cache with or without a line in the Chronicle', () => {
+  let echoes = 0;
+  const a = quiet(() => new Game(reg).newRun('dA', 'wanderer', { chronicle: emptyChronicle() }));
+  const b = quiet(() => new Game(reg).newRun('dA', 'wanderer', { chronicle: veteranChronicle(reg), memories: false }));
+  for (let d = 1; d <= 6; d++) {
+    quiet(() => { a.enterLevel(d); b.enterLevel(d); });
+    const ea = a.level.lastNight, eb = b.level.lastNight;
+    if (!ea || !eb) continue;
+    echoes++;
+    assert.equal(ea.who, null);
+    assert.ok(eb.who, 'the veteran\'s echo names one of the line');
+    const strip = ({ who, ...rest }) => rest;
+    assert.deepEqual(strip(eb), strip(ea), `depth ${d}`);
+  }
+  assert.ok(echoes >= 2, `${echoes} echoes`);
+});
+
+test('determinism-2: a Wickworks level is the same whatever turn you arrive on (vent grates while it is made)', () => {
+  const g0 = quiet(() => new Game(reg).newRun('daily-2026-12-14', 'wanderer', { chronicle: emptyChronicle() }));
+  quiet(() => { for (let d = 1; d <= 9; d++) g0.enterLevel(d); });
+  const at9 = JSON.stringify(g0.toJSON());
+  const seen = new Set();
+  for (let t = 1000; t < 1006; t++) {
+    const g = new Game(reg, JSON.parse(at9));
+    g.s.turn = t;
+    quiet(() => g.enterLevel(10));
+    assert.ok(g.level.tiles.includes(T.GRATE), 'the Wickworks, with vents');
+    seen.add(JSON.stringify([g.s.monsters.map((m) => `${m.type}@${m.x},${m.y}`).sort(), g.s.items.map((i) => `${i.type}@${i.x},${i.y}`).sort(), [...g.level.tiles]]));
+  }
+  assert.equal(seen.size, 1, 'one depth 10 for arrival turns 1000-1005');
+});
+
+test('determinism-3: a district vault stands in the same place with the same finds however you come in', () => {
+  const vet = veteranChronicle(reg);
+  const vaults = (build, how) => {
+    const g = quiet(() => new Game(reg).newRun('va0', build, { chronicle: vet })), out = {};
+    for (let d = 1; d <= 9; d++) {
+      if (how === 'dark') { g.player.oil = 1500; g.setDial(0, true); }
+      quiet(() => g.enterLevel(d, how === 'fell' ? { fell: true } : {}));
+      const v = g.secretVault();
+      if (v) out[d] = `${v.way}@${v.x},${v.y} ${v.w}x${v.h} [${g.s.items.filter((i) => i.x >= v.x && i.x < v.x + v.w && i.y >= v.y && i.y < v.y + v.h).map((i) => i.type).sort()}]`;
+    }
+    return out;
+  };
+  const base = vaults('wanderer', 'stairs');
+  assert.ok(base[9], 'va0 depth 9 has a vault');
+  assert.deepEqual(vaults('lamplighter', 'stairs'), base, 'a brighter lantern');
+  assert.deepEqual(vaults('wanderer', 'dark'), base, 'a shuttered lantern');
+  assert.deepEqual(vaults('wanderer', 'fell'), base, 'falling in');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

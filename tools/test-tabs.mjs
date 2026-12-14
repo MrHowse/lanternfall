@@ -1,0 +1,170 @@
+#!/usr/bin/env node
+// Two windows of the game in one browser (two tabs, or the installed app and a
+// tab): they share storage, and neither may write its older copy over what the
+// other stored (the storage batch, round three). Two pages in one Playwright
+// context share localStorage and get each other's 'storage' events, as two tabs do.
+// Needs Playwright and its Chromium; without them it says so and passes.
+// Run with: node tools/test-tabs.mjs
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+let chromium = null;
+try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch { /* not installed */ }
+let browser = null;
+if (chromium) { try { browser = await chromium.launch(); } catch { browser = null; } }
+if (!browser) { console.log('skip: Playwright or its Chromium is not installed here\n\n0 passed, 0 failed'); process.exit(0); }
+
+// The checkout, served as the published site is.
+const root = fileURLToPath(new URL('..', import.meta.url));
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const server = createServer(async (req, res) => {
+  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
+  try { const body = await readFile(join(root, path || 'index.html')); res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' }); res.end(body); }
+  catch { res.writeHead(404); res.end(); }
+});
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+const URL0 = `http://127.0.0.1:${server.address().port}/index.html`;
+
+let failed = 0, passed = 0;
+async function test(name, fn) {
+  const t0 = Date.now();
+  try { await fn(); passed++; console.log(`ok   ${name} (${Date.now() - t0}ms)`); }
+  catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.stack.split('\n').slice(0, 6).join('\n     ')}`); }
+}
+
+const errors = [];
+async function open(ctx) {
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(URL0);
+  await page.waitForFunction(() => window.lanternfall, null, { timeout: 30000 });
+  return page;
+}
+const begin = (page, seed, name) => page.evaluate(([seed, name]) => { const ui = window.lanternfall; const b = ui.lastBuild(); b.name = name; ui.newRun(seed, b); ui.closeModal(); }, [seed, name]);
+const die = (page) => page.evaluate(() => { const ui = window.lanternfall, g = ui.game; g.die(g.player, null, 'fire'); ui.after(); });
+const stored = (page, key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), key);
+const nights = async (page) => { const c = await stored(page, 'lanternfall.chronicle.v1'); return c && { night: c.night, runs: c.totals.runs, names: c.records.map((r) => r.name) }; };
+// What the player sees and a screen reader is told, on the page's title screen.
+const title = (page) => page.evaluate(() => {
+  const note = document.getElementById('t-savenote');
+  return { live: !!window.lanternfall.game, cont: !!document.getElementById('t-cont'), note: note?.textContent || null, role: note?.getAttribute('role') || null, focusInSheet: !!document.activeElement?.closest?.('#sheet') };
+});
+
+await test('Chronicle: nights ended in one tab are kept when an older tab ends one of its own', async () => {
+  const ctx = await browser.newContext();
+  const A = await open(ctx), B = await open(ctx);
+  await begin(B, 'tabs-b1', 'Bea'); await die(B);
+  await begin(B, 'tabs-b2', 'Bob'); await die(B);
+  await begin(A, 'tabs-a1', 'Al'); await die(A);
+  assert.deepEqual(await nights(A), { night: 3, runs: 3, names: ['Al', 'Bob', 'Bea'] });
+  await ctx.close();
+});
+
+await test('settings: a change in one tab shows in the other at once and survives its next settings write', async () => {
+  const ctx = await browser.newContext();
+  const A = await open(ctx), B = await open(ctx);
+  await B.evaluate(() => { const ui = window.lanternfall; ui.meta.fontSize = 'large'; ui.meta.hintsOff = true; ui.persist('lanternfall.meta.v1', ui.meta); });
+  await A.waitForFunction(() => document.documentElement.dataset.fs === 'large', null, { timeout: 5000 });
+  await A.evaluate(() => window.lanternfall.toggleSound());
+  const m = await stored(A, 'lanternfall.meta.v1');
+  assert.equal(m.fontSize, 'large'); assert.equal(m.hintsOff, true); assert.equal(m.sound, false);
+  await ctx.close();
+});
+
+await test('descent: an older tab leaves a descent another tab saved on, and closing it writes nothing', async () => {
+  const ctx = await browser.newContext();
+  const A = await open(ctx);
+  await begin(A, 'tabs-same', 'Al');
+  const B = await open(ctx); // continues the same descent
+  assert.equal(await B.evaluate(() => window.lanternfall.game?.player.name), 'Al');
+  await B.evaluate(() => { const ui = window.lanternfall; ui.closeModal(); const g = ui.game; g.player.gold += 500; g.enterLevel(1); ui.after(); for (let i = 0; i < 20; i++) ui.command('wait'); ui.save(true); });
+  const newer = await stored(B, 'lanternfall.save.v1');
+  await A.waitForFunction(() => !window.lanternfall.game, null, { timeout: 5000 });
+  const t = await title(A);
+  assert.equal(t.cont, true, 'Continue is offered');
+  assert.match(t.note, /saved in another window/);
+  assert.equal(t.role, 'alert', 'and a screen reader is told');
+  await A.close({ runBeforeUnload: true });
+  await B.close({ runBeforeUnload: true });
+  const C = await open(ctx);
+  assert.deepEqual(await C.evaluate(() => ({ depth: window.lanternfall.game?.s.depth, gold: window.lanternfall.game?.player.gold })), { depth: 1, gold: newer.player.gold });
+  await ctx.close();
+});
+
+await test('descent: a character who died in one tab is not brought back by another', async () => {
+  const ctx = await browser.newContext();
+  const A = await open(ctx);
+  await begin(A, 'tabs-dead', 'Al');
+  const B = await open(ctx);
+  await die(A);
+  await B.waitForFunction(() => !window.lanternfall.game, null, { timeout: 5000 });
+  const t = await title(B);
+  assert.equal(t.cont, false, 'nothing to continue');
+  assert.match(t.note, /ended or was given up in another window/);
+  await B.close({ runBeforeUnload: true });
+  assert.equal(await stored(A, 'lanternfall.save.v1'), null);
+  const C = await open(ctx);
+  assert.equal(await C.evaluate(() => !!window.lanternfall.game), false);
+  assert.equal((await nights(C)).runs, 1, 'counted once');
+  await ctx.close();
+});
+
+// What is stored is read when New descent is pressed, not when the screen was
+// drawn: a title screen or game-over sheet left open in one tab asks before it
+// throws away a descent another tab started since (review of the storage batch).
+const heading = (page) => page.evaluate(() => document.querySelector('#modal:not([hidden]) #sheet h2')?.textContent || null);
+const savedName = async (page) => (await stored(page, 'lanternfall.save.v1'))?.player.name ?? null;
+await test('descent: a title screen left open in one tab asks before a new descent there throws away another tab’s', async () => {
+  const ctx = await browser.newContext();
+  const A = await open(ctx); // on its title screen, nothing to continue
+  assert.equal((await title(A)).cont, false);
+  const B = await open(ctx);
+  await begin(B, 'tabs-stale', 'Bea');
+  await B.evaluate(() => { const ui = window.lanternfall, g = ui.game; g.enterLevel(1); ui.after(); for (let i = 0; i < 20; i++) ui.command('wait'); ui.save(true); });
+  await A.evaluate(() => document.getElementById('t-new').click());
+  await A.evaluate(() => (document.getElementById('c-first') || document.getElementById('c-go')).click());
+  assert.equal(await heading(A), 'Abandon this descent?');
+  assert.equal(await savedName(A), 'Bea', 'nothing written yet');
+  await A.evaluate(() => document.getElementById('a-back').click());
+  assert.equal(await B.evaluate(() => window.lanternfall.game?.player.name), 'Bea');
+  // Abandoning it is the player's choice; the other tab then says what happened.
+  await A.evaluate(() => document.getElementById('t-new').click());
+  await A.evaluate(() => (document.getElementById('c-first') || document.getElementById('c-go')).click());
+  await A.evaluate(() => document.getElementById('a-yes').click());
+  await B.waitForFunction(() => !window.lanternfall.game, null, { timeout: 5000 });
+  const t = await title(B);
+  assert.match(t.note, /Another window started a new descent/);
+  assert.doesNotMatch(t.note, /Continue takes it up from there/);
+  await ctx.close();
+});
+
+await test('descent: a game-over sheet left open in one tab asks before s (or New descent) throws away another tab’s', async () => {
+  const ctx = await browser.newContext();
+  const A = await open(ctx);
+  await begin(A, 'tabs-over-a', 'Al'); await die(A);
+  await A.waitForFunction(() => document.getElementById('o-same'), null, { timeout: 10000 });
+  const B = await open(ctx);
+  await begin(B, 'tabs-over-b', 'Bea');
+  await A.keyboard.press('s');
+  assert.equal(await heading(A), 'Abandon this descent?');
+  await A.keyboard.press('Escape');
+  assert.equal(await savedName(A), 'Bea');
+  assert.equal(await B.evaluate(() => window.lanternfall.game?.player.name), 'Bea');
+  // With nothing stored, s starts again at once, as ever.
+  await die(B);
+  await A.evaluate(() => window.lanternfall.showGameOver());
+  await A.keyboard.press('s');
+  assert.equal(await A.evaluate(() => window.lanternfall.game && !window.lanternfall.game.s.over && window.lanternfall.game.player.name), 'Al');
+  await ctx.close();
+});
+
+await test('no page errors', () => { assert.deepEqual(errors, []); });
+
+await browser.close();
+server.close();
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed) process.exitCode = 1;

@@ -1600,7 +1600,8 @@ with less oil than it costs; a refusal costs no turn.
 **Statuses** (counters in `m.status`, saved with the monster):
 
 - `dazzled`: accuracy down `DAZZLE_ACC` (30), no ranged attacks, and no new
-  tell (wind-up). A tell already winding up is broken.
+  tell (wind-up). A tell already winding up is broken. A def's own `act()` that
+  shoots checks it too (the Warden's chain lash does).
 - `marked`: `canSee(m)` is true anywhere in your line of sight (`game.los`),
   lit or not, shadows too; your accuracy against it is up `MARK_ACC` (15).
 
@@ -2312,7 +2313,8 @@ the scene ends in a **cache** (one or two items from `ECHO.cache` where it
 stopped), a **warning** (the traps within `ECHO.warnRadius` of the end are
 shown; with none, it looks towards the strongest monster on the level) or a
 **page** of the Codex. When your Line of the Flame has fallen delvers, the scene
-names one of them; in today's descent and a walked road it is "a delver". The
+names one of them; in today's descent and a walked road it is "a delver". That
+name is drawn last, so the scene and what it leaves are the same either way. The
 engine is `src/echoes.js` (not `src/echo.js`, which is the knock), the numbers
 and words `src/data/echoes.js`, the wiring `src/packs/echoes.js` and the screens
 `src/ui-codex.js`.
@@ -2390,8 +2392,11 @@ depth or a deeper one of the district, `game.placeSecretVault()` tries
 room of the level with one door and nothing in it (`'room'`), or raise walls
 round it on open ground with open ground all round them (`'raise'`, for caves).
 Every try is checked: everything reachable before stays reachable, the stairs
-are no further, the vault is reached only through its door, and nothing in your
-sight changes; a try that fails is undone. When nothing fits, the district's
+are no further, the vault is reached only through its door, and nothing in sight
+of the way in changes (a fixed reach, `SECRET.sight`, from `lv.start`, and lit
+ground in its line of sight: not your lantern's or where you landed, so the vault
+and the finds it gathers are the same however you come in); a try that fails is
+undone. When nothing fits, the district's
 next depth tries; past its last, `s.secrets[id]` says `'none'`.
 
 **Not in today's descent, a walked road or a descent with memories off.** The
@@ -2810,6 +2815,20 @@ touches `localStorage` outside that module):
 | `lanternfall.backup` | what the last import replaced, for *Undo import* | no |
 | `lanternfall.probe` | a moment's test that storage works, removed at once | no |
 
+**More than one window.** Two tabs (or the installed app and a tab) share
+these keys, and each keeps its own copy in memory, so none is trusted over what
+is stored. `ui.chronicle()` reads the Chronicle again whenever another window
+has stored it since this one read or wrote it, so a change made through it
+(`chron.mods` too: take `ui.chronicle()`, change it, `ui.storeChronicle()` in
+one go) lands on the newest copy. Settings go through `ui.persist(META_KEY,
+ui.meta)`, which lays only what this window changed over what another stored;
+read them with `readMeta()` (always an object). The descent belongs to the
+window that last saved it: one whose stored descent was saved on, ended or
+replaced elsewhere writes nothing more (`ui.saveTaken()`) and goes back to the
+title screen. The browser's `storage` event calls `ui.onStorage(key)`. A
+button that starts a descent goes through `ui.startOver(go)`, which reads what
+is stored when it is pressed and asks before throwing a descent away.
+
 *Export* on the title screen writes one JSON file (`format: 'lanternfall-export'`,
 `version: 1`, then `chronicle`, `settings` and `save`; `src/transfer.js`). So a
 mod's lasting data travels with the player **if it lives in `chron.mods`**: that
@@ -3113,13 +3132,13 @@ named constants, so you can tune them), and the wiring in `src/packs/photic.js`.
 | `'blind'` | Ignores light: it notices you from 5 tiles, whatever the dial. But any `noise()` it hears sends it hunting straight to the sound, not to you. |
 | `'kindled'` | Carries its own glow (radius 2, through the `lightSources` filter), so you see it in the dark. When it dies it leaves a little light behind (or its own `deathLight`). |
 
-`flee: 1` (or more) means the monster always keeps away from you, not only when hurt.
+`flee: 1` (or more) means the monster always keeps away from you, not only when hurt. Cornered beside you, with no step away, it bites.
 
 **Habits** go in `habits`:
 
 - `eats: ['rat', 'leech']`. If it sees one of these closer than you, it goes for that instead, then spends 3 turns feeding after the kill. That is your window.
 - `fears: ['fire']`. It will not step onto or beside fire: a burning tile (any tile where `game.surfaceAt(x, y)` says `'fire'`; see [Surfaces](#surfaces-oil-fire-and-smoke)) or a standing brazier (`T.BRAZIER`). `game.burningAt(x, y)` is that test and `game.nearFire(x, y)` checks a tile and its eight neighbours. With fire within `FIRE_FEAR_RANGE` (3) tiles it picks its own steps. A hunter walks round the fire to a cell beside you that is clear of it (`game.fireRoute(m)` finds the first step, searching up to `FIRE_ROUTE_MAX` cells); only when there is no such way does it hold back and wait, so a brazier at your side keeps it off that side, not off you; caught in the middle of a fire with no clean step, it walks out through the least of it, and where nowhere nearby is cooler (a hall lined with braziers) it acts as usual rather than freezing in place. A hunter whose way to you the fire really blocks or turns aside says so once while you can see it (a monster merely passing a brazier does not): a log line, a `BALKS` callout (heard as a callout) and the Lore entry *At bay* (`m.fireBalk` remembers that it balked until it is clear of fire again). Its Habits line reads `FEARS_FIRE_TEXT`. Barrel blasts, thrown flasks, tipped braziers and the Bellows Gallery all leave burning ground. The hollow hound and the deep ogre fear fire; the once-only hint `fears-fire` names it when one hunts you and you carry a flask or a tinderstick. The bot does nothing special about it: it fights them as before, and they keep off the fire it makes with its flasks.
-- `hoards: ['gold', 'lantern']`. It picks up loose coins before it bothers with you, and drops the pile where it dies. With `'lantern'`, it steals your **set-down** lantern if it stands beside it while you cannot see it (40% a turn). The light then moves with it (`player.lantern.carriedBy` is its id) and it runs. Kill it and the lantern drops on its tile. After 200 turns, or if you leave the level, it drops the lantern somewhere far away.
+- `hoards: ['gold', 'lantern']`. It picks up loose coins before it bothers with you, and drops the pile where it dies. With `'lantern'`, it steals your **set-down** lantern if it stands beside it while you cannot see it (40% a turn). The light then moves with it (`player.lantern.carriedBy` is its id) and it runs. Kill it and the lantern drops on its tile. If it falls a depth (a shove into a chasm), it lets go of the lantern at the edge, on the nearest cell a lantern may lie on, and takes its pile down with it. After 200 turns, or if you leave the level, it drops the lantern somewhere far away.
 
 **Grudges.** Any monster hurt by another monster (a burst, a confused swing, a
 blow meant for something else) turns on it for 5 turns: `m.foe = { id, t }`.
@@ -3210,7 +3229,14 @@ monster winding up has `m.tell = { id, cells, due }`; `game.activeTells()` lists
 the ones you can see, `game.tellCellSet()` gives their cells as a Set of indexes
 (the sim bot steps out of them), and `game.tellPreview(m)` is the tooltip line.
 It hooks in through the `'monsterAct'` filter (src/packs/tells.js), and the
-stagger check is one line in `damage()`.
+stagger check is one line in `damage()`. A tell with no cells to mark (you stand
+on ground it cannot see across, such as hanging roots) does not start, and the
+monster does something else with its turn. Other monsters caught in a blow take
+it from the monster, never from you: a `kind: 'fire'` blow hurts them as
+`'scald'`, and a `'burning'` it leaves on them is not your kill either
+(`m.burnNotYours`, cleared when anything else sets them alight, but kept when
+the burning monster lights the grease or oil under it and catches again). A monster you
+banish (`game.teleportMonster(m)`) drops its wind-up.
 
 **Worked example: a tusked boar that charges.**
 
@@ -3407,12 +3433,17 @@ comparison marks better and worse with ▲ and ▼ as well as green and red.
 the `D` key's text: place, health, oil (and, through `describeLantern(l)`, where
 a lantern set down or stolen is), what is in sight (the nearest
 `DESCRIBE_MONSTERS`, 5, by name, with distance, compass direction and a state:
-asleep, hunting, fleeing, awake or peaceful), what is underfoot, then the stairs
+asleep, hunting, fleeing, awake or peaceful, then, for one that is hurt,
+`describeHurt(m)`: lightly hurt, hurt or badly hurt, as its In sight health bar
+is green, yellow or red), what is underfoot, then the stairs
 and the city lamp once their tiles are seen. It only reads, so a mod can call it
 from anywhere, or wrap it to add a line:
 `const d = Game.prototype.describeSurroundings; Game.prototype.describeSurroundings = function () { return d.call(this) + ' Spores drift here.'; };`.
 It names only what `visibleMonsters()` and `lv.seen` allow, so a mod's
-monster that hides itself stays hidden here too. The `'describe'` hint (last in
+monster that hides itself stays hidden here too. `game.describeAt(x, y)` names
+one tile the same way (`cave rat, 2 east, asleep`, or `2 east`): it is what is
+read out while you aim. `ui.say(text)` puts a line in the screen-reader live
+region (`#sr-log`, outside `#app` so an open sheet does not silence it). The `'describe'` hint (last in
 `HINTS`) teaches the key on arriving at a depth once the guide is done.
 
 **Dangers off screen.** When a danger (`game.dangers()`) is outside the view
@@ -3533,14 +3564,16 @@ export default {
 All the swimming numbers live in `WATER` in `src/waterways.js` (step cost, oil
 lost, how long oil floats, lurkers in the canals, and the Nave's `hush` and
 `sealed`: how much of its population starts at rest, and how much never got in).
-Auto-explore and travel take a dry way when there is one.
+Auto-explore and travel take a dry way when there is one, and land-bound hunters
+go round, on any level with canal water: a canals level, or a landmark's canal (the
+Drowned Belfry, Lock-gate Three) on any other (`game.hasCanal()`).
 
 Anything that would rather not swim can set `game.avoidWater = true`: the player
 then treats canals as walls unless already in the water (the sim bot does this
 while it carries spare oil; `node tools/sim.mjs --swim` plays the same seeds with a
 bot that never does, and prints the A/B line). Auto-explore and travel keep dry
 whatever `avoidWater` says, so the `--swim` bot also gives its game a `pathTo`
-that hides `level.canals` from that rule for the length of a search (`Bot`
+that sets `game.swimFree`, that rule's opt-out, for the length of a search (`Bot`
 constructor in `tools/sim.mjs`); the game itself is unchanged.
 
 ## City lamps and the lamp line
@@ -4536,6 +4569,8 @@ The works pack wires the foundry in through the shared hooks:
     The first draw and the first blast each explain themselves once.
 - A `'walkable'` filter with `tiles = [T.GRATE]` makes monsters refuse a
   charged grate. A monster may still stand on the grate it already occupies.
+  While a level is being made (`game.onLevelStream`) no monster is placed on a
+  grate at all, charged or not, so the level does not depend on the turn you arrive.
   Only grates reach the filter, so other path searches keep their fast path.
 - You are warned once before stepping onto a grate that is due next turn. The
   step costs no time, the same as a known trap: move again to go.

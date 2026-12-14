@@ -106,7 +106,7 @@ you see your files.)
 | `a` | Lance (30 oil, a turn): aim a beam that lights its line for 50 turns and marks what it touches; a marked thing is seen in the dark and easier to hit |
 | `m` | Sound on or off |
 | `M` | *Sound and motion*: volumes and reduce motion (also on the title screen) |
-| `D` | Describe what is round you (no time passes): where you are, health and oil, what is in sight with distance and direction, what is underfoot, the stairs and the city lamp once seen; it goes to the log and to screen readers |
+| `D` | Describe what is round you (no time passes): where you are, health and oil, what is in sight with distance, direction and how hurt it is, what is underfoot, the stairs and the city lamp once seen; it goes to the log and to screen readers |
 | `+` `-` | Zoom |
 | `?` `esc` | Help, menu |
 | `Ctrl+Shift+P` | Performance meter (frame and turn times), for tinkerers |
@@ -415,7 +415,7 @@ in Node too (the tests and the bot use it there).
 | `src/render.js`, `src/atmos.js` | Canvas renderer: lighting, animation, effects, edge arrows for dangers off screen; dust, flicker, shimmer and fog. |
 | `src/render-umbral.js`, `src/render-photic.js`, `src/render-tells.js`, `src/render-landmarks.js`, `src/render-surfaces.js`, `src/render-works.js` | Render add-ons: umbral outlines, ripples and echo shapes; photic marks and glows; tell hatching, callouts and hitstop; landmark props and stained glass; oil, grease, burning ground and smoke, and cracks in thin ice; glowing bellows vents, their blasts and the kilns' glow. |
 | `src/ui.js`, `src/main.js` | Input, panels, dialogs, saving. |
-| `src/store.js`, `src/transfer.js`, `src/ui-saves.js` | The one way to browser storage (every lasting key is listed there); the export file format; Export, Import and Undo import on the title screen. |
+| `src/store.js`, `src/transfer.js`, `src/ui-saves.js` | The one way to browser storage (every lasting key is listed there); the export file format; Export, Import and Undo import on the title screen; two windows of the game sharing that storage. |
 | `src/ui-lantern.js`, `src/ui-districts.js`, `src/ui-chronicle.js` | The lantern gauge and side blocks; arrival cards; the Chronicle panel and the Night card. |
 | `src/ui-umbral.js`, `src/ui-waterglass.js`, `src/ui-lore.js` | Side blocks for umbral ground and swimming; the Lore of Ruin tab, its toast and tell tooltips. |
 | `src/ui-lamps.js`, `src/ui-landmarks.js` | The lamp side block, kindling and riding the line, lamp marks in the Shaft; landmark choices, side line and Shaft marks. |
@@ -428,7 +428,7 @@ in Node too (the tests and the bot use it there).
 | `mods/` | Mods (`index.js` lists them; `example.js` is a worked example). See [MODDING.md](MODDING.md). |
 | `src/filemods.js`, `src/ui-mods.js` | Mods loaded from a file on the live site: the import rewrite, the list kept in the browser, loading through a `blob:` URL, and the title screen's Mods sheet. |
 | `exercises/`, `tools/exercise.mjs` | Four graded modding exercises (task, starter, solution, check) and the command that grades one. |
-| `tools/test.mjs`, `tools/test-*.mjs` | The checks: one file per feature, plus `test-smoke.mjs` (seeded bot runs with save/load replays, and a few runs saved and loaded before every step) and `test-tools.mjs`. |
+| `tools/test.mjs`, `tools/test-*.mjs` | The checks: one file per feature, plus `test-smoke.mjs` (seeded bot runs with save/load replays, and a few runs saved and loaded before every step), `test-tabs.mjs` (two tabs of the game in a headless Chromium; it passes with a note when Playwright is not installed), `test-a11y.mjs` (keyboard focus and what screen readers are told, in the same way) and `test-tools.mjs`. |
 | `tools/test-all.mjs` | Runs every test file, each in its own process. |
 | `tools/sim.mjs` | A bot plays many games and reports balance numbers. |
 | `tools/bench.mjs` | Times the engine: milliseconds per turn and where they go. |

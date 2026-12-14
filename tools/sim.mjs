@@ -341,18 +341,17 @@ export class Bot {
     this.swim = !!opts.swim;
     // The engine's pathTo (exploreStep, travelStep and the bot's own pathTo calls)
     // goes through src/waterways.js pathToDryFirst, which keeps to a dry way on a
-    // canal level whenever there is one, whatever avoidWater says. So the --swim
-    // bot gives its game a pathTo that hides the level's canals from that wrapper
+    // level with canal water whenever there is one, whatever avoidWater says. So the
+    // --swim bot gives its game a pathTo that sets swimFree (the wrapper's opt-out)
     // for the length of the search: canal tiles stay walkable (the walkable filter
     // reads the tile, and this bot never sets avoidWater), and the search takes
     // the shortest way, wet or dry. The game itself is unchanged (bot-1).
     if (this.swim && !game.pathTo.swimBot) {
       const dryFirst = game.pathTo;
       game.pathTo = Object.assign(function pathToSwim(...args) {
-        const lv = this.level, canals = lv?.canals;
-        if (!canals || this.avoidWater) return dryFirst.apply(this, args);
-        lv.canals = undefined;
-        try { return dryFirst.apply(this, args); } finally { lv.canals = canals; }
+        if (this.avoidWater || this.swimFree) return dryFirst.apply(this, args);
+        this.swimFree = true;
+        try { return dryFirst.apply(this, args); } finally { this.swimFree = false; }
       }, { swimBot: true });
     }
     // noFlash (--no-flash): never flash; the default bot flashes shy or shadow packs (flashPack).
@@ -447,6 +446,8 @@ export class Bot {
     if (threats.length && this.chase > 30 && p.hp > p.maxHp * 0.5) {
       if (this.chase > 80) this.chase = 0;
       this.notes.gaveUpChase = (this.notes.gaveUpChase || 0) + 1;
+      const flask = p.oil <= 0 && this.inv('oil'); // dark with a flask in the pack (a slinger kiting us): refill first
+      if (flask) { this.log('refuel'); return g.useItem(flask.id); }
       return this.explore(true);
     }
     if (threats.length) {
