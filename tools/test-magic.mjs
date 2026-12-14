@@ -306,6 +306,18 @@ test('leaks-3 (round six): Flicker refuses only a monster you know of; one unsee
   assert.deepEqual([p.x, p.y], [22, 19]);
 });
 
+test('leaks-3 review (round six): Flicker goes by what you saw: a sleeper seen and lost from view is refused whether or not it has woken since', () => {
+  const g = arena('flicker-sleeper', 5, 10), def = g.spellDef('flicker');
+  g.setDial(2, true); g.lightDirty(); g.afterMove();
+  const spot = [24, 19];
+  const rat = put(g, 'rat', ...spot, { asleep: true });
+  assert.ok(g.canSee(rat) && rat.seenAsleep, 'seen asleep');
+  const see = g.canSee.bind(g); g.canSee = (m) => m !== rat && see(m); // lost from view (the tile stays lit)
+  assert.equal(def.check(g, def, ...spot, g.spellPower()), MAGIC_TEXT.hurt, 'asleep: refused');
+  rat.asleep = false; // woken out of sight, on its tile
+  assert.equal(def.check(g, def, ...spot, g.spellPower()), MAGIC_TEXT.hurt, 'woken unseen: still refused, the aim does not tell you it woke');
+});
+
 test('the Warden that remembers a wickwright: spells deal half in its first phase, full after', () => {
   assert.equal(WARDEN_ADAPT.wickwright.line, 'It remembers a wickwright');
   const g = arena('warden');

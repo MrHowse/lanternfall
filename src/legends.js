@@ -171,7 +171,7 @@ export const legendMethods = {
     const p = this.player;
     this.fx.push({ t: 'proj', from: [p.x, p.y], to: [m.x, m.y], glyph: r.glyph, colour: r.colour });
     this.fx.push({ t: 'mirror', x: p.x, y: p.y });
-    this.msg(`Your armour catches the shot and flings it back at ${this.name(m)}!`, 'good');
+    this.msg(`Your armour catches the shot and flings it back at ${this.seenName(m)}!`, 'good');
     this.damage(m, this.rng.roll(r.dmg), 'reflected', p);
   },
 

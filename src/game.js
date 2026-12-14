@@ -899,6 +899,7 @@ export class Game {
       }
       m.lastSeen = this.s.turn;
       m.seenAt = idx(lv, m.x, m.y);
+      m.seenAsleep = !!m.asleep; // as you last saw it (the aim's aimKnows): its waking out of sight is not seen
     }
     this.seenMonsters = now;
     this.lastNightCheck?.(); // an echo of the last night: first sight, and stepping in (src/echoes.js)
@@ -1735,7 +1736,7 @@ export class Game {
   }
 
   // Where a thrown item would land, and what it would hit. `known` (the aim
-  // preview) stops only at a monster you know is there (knowsMonster): one unseen,
+  // preview) stops only at a monster you know is there (aimKnows): one unseen,
   // or a mimic in its disguise, is not shown by the line; the real throw still hits it.
   throwPath(tx, ty, known = false) {
     const p = this.player, pts = [];
@@ -1743,7 +1744,7 @@ export class Game {
       if (dist(x, y, p.x, p.y) > this.throwRange() || !walkable(tileAt(this.level, x, y)) || tileAt(this.level, x, y) === T.DOOR || this.umbralBlocksShot?.(x, y)) break;
       pts.push([x, y]);
       const m = this.monsterAt(x, y);
-      if (m && (!known || this.knowsMonster(m))) break;
+      if (m && (!known || this.aimKnows(m))) break;
     }
     return pts;
   }
@@ -1804,7 +1805,7 @@ export class Game {
   //   'dig'   bores through rock;  anything else (e.g. 'unknown') previews like a beam.
   // Bolts, beams and digs carry on past the target to their full range.
   // Returns { path, end, target, monsters, radius, shape }. Changes nothing.
-  // `known` (the aim preview): only monsters you know are there (knowsMonster)
+  // `known` (the aim preview): only monsters you know are there (aimKnows)
   // stop it or count in target and monsters, as throwPath.
   zapPath(tx, ty, kind = 'bolt', range = WAND_RANGE, radius = 1, known = false) {
     const p = this.player, lv = this.level;
@@ -1826,7 +1827,7 @@ export class Game {
       } else if (!inside(lv, x, y) || !transparent(tileAt(lv, x, y))) break;
       res.path.push([x, y]);
       const m = this.monsterAt(x, y);
-      if (m && (!known || this.knowsMonster(m))) {
+      if (m && (!known || this.aimKnows(m))) {
         res.monsters.push(m);
         res.target ||= m;
         if (kind === 'bolt' || kind === 'ball') break;
@@ -2267,6 +2268,13 @@ export class Game {
   knowsMonster(m) {
     if (m.hp <= 0 || m.disguised) return false;
     return this.canSee(m) || (m.asleep && m.lastSeen != null && m.seenAt === idx(this.level, m.x, m.y));
+  }
+  // The aim's knowsMonster (throwPath, shotPath, zapPath, Flicker): seen now, or last
+  // seen asleep on this tile, whether or not it has woken since (you did not see it wake).
+  // A save from before seenAsleep goes by its sleep, as knowsMonster.
+  aimKnows(m) {
+    if (m.hp <= 0 || m.disguised) return false;
+    return this.canSee(m) || ((m.seenAsleep ?? m.asleep) && m.lastSeen != null && m.seenAt === idx(this.level, m.x, m.y));
   }
 
   stepAlong(path) {

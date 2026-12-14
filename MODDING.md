@@ -486,7 +486,7 @@ Handy game methods for wand effects: `game.provoke(m)` (wake it, make it hunt yo
 `game.damage(m, n, kind, game.player)`, `game.addStatus(m, 'slow' | 'confused' | 'afraid' | 'burning' | ..., turns)`.
 `game.zapPath(x, y, shape, range, radius, known)` returns the same `z` object without doing anything;
 the UI's targeting preview passes `known` true, so only monsters the player knows are there
-(`game.knowsMonster(m)`) stop it or count in `target` and `monsters` (`throwPath(x, y, known)`,
+(`game.aimKnows(m)`: in sight, or last seen asleep on that tile, woken since or not) stop it or count in `target` and `monsters` (`throwPath(x, y, known)`,
 `shotPath(x, y, known)` and `spellPath(def, x, y, F, known)` take the same flag). `game.zapWand(itemId, x, y)` zaps for real.
 
 ### Staves

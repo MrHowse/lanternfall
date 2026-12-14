@@ -55,7 +55,7 @@ export const archeryMethods = {
       if (dist(x, y, p.x, p.y) > range || !walkable(t) || t === T.DOOR || this.umbralBlocksShot?.(x, y)) break;
       pts.push([x, y]);
       const m = this.monsterAt(x, y);
-      if (m && (!known || this.knowsMonster(m))) break;
+      if (m && (!known || this.aimKnows(m))) break;
     }
     return pts;
   },

@@ -73,6 +73,14 @@ test('Dawn Road: the wand of exchange will not set you down inside an umbral roo
   assert.ok(spot, 'a floor tile inside the room');
   const m = g.spawn('rat', spot.x, spot.y);
   const [px, py] = [p.x, p.y];
+  // Out of sight (the dark inside the room), the refusal shows nothing: an unknown wand stays unknown.
+  assert.ok(!g.canSee(m), 'the rat is out of sight'); {
+    const n1 = g.s.log.length;
+    assert.equal(g.brewSwap(m), false, 'nothing seen');
+    assert.deepEqual([p.x, p.y, m.x, m.y], [px, py, spot.x, spot.y], 'nobody moves');
+    assert.doesNotMatch(logs(g, n1), /Dawnstone/);
+  }
+  const see = g.canSee.bind(g); g.canSee = (a) => a === m || see(a); // the rat in sight
   const n0 = g.s.log.length;
   assert.equal(g.brewSwap(m), true, 'the zap is spent (the wand is known to work)');
   assert.deepEqual([p.x, p.y], [px, py], 'you stay put');

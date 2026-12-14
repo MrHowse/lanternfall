@@ -3039,6 +3039,39 @@ test('leaks-2 (round six): the aim previews stop only at monsters you know of; t
   assert.ok(rites.includes('g.spellPath(def, x, y, F, true).path'));
 });
 
+test('leaks-2 review (round six): the aim goes by what you saw: a sleeper seen and lost from view stops it whether or not it has woken since', () => {
+  const g = darkRow('leaks2-sleeper'), p = g.player;
+  quiet(() => { g.setDial(4, true); g.afterMove(); });
+  const rat = g.spawn('rat', p.x + 4, p.y, { asleep: true }); quiet(() => g.afterMove());
+  assert.ok(g.canSee(rat) && rat.seenAsleep, 'seen asleep');
+  quiet(() => { g.setDial(0, true); g.afterMove(); });
+  assert.ok(!g.canSee(rat), 'then lost from view');
+  const tx = p.x + 8, ty = p.y, east = (c) => c && c[0] - p.x;
+  const sling = g.makeItem('sling'); g.addToInventory(sling);
+  const aim = () => {
+    p.equip.weapon = sling.id; const shot = east(g.shotPath(tx, ty, true).at(-1)); p.equip.weapon = null;
+    const z = g.zapPath(tx, ty, 'bolt', 8, 1, true);
+    return [east(g.throwPath(tx, ty, true).at(-1)), shot, east(z.end), z.target === rat];
+  };
+  assert.deepEqual(aim(), [4, 4, 4, true], 'asleep: the aim stops at it');
+  rat.asleep = false; // woken by a noise out of sight, still on its tile
+  assert.deepEqual(aim(), [4, 4, 4, true], 'woken unseen: the aim still stops at it (you did not see it wake)');
+  assert.ok(!g.knowsMonster(rat), 'knowsMonster (travel, danger) still goes by its sleep');
+  // Seen awake, then asleep out of sight: the aim does not know it is there.
+  quiet(() => { g.setDial(4, true); g.afterMove(); g.setDial(0, true); g.afterMove(); });
+  assert.equal(rat.seenAsleep, false);
+  rat.asleep = true;
+  assert.equal(east(g.throwPath(tx, ty, true).at(-1)), 8);
+  // Gone from its tile: not stopped there.
+  rat.seenAsleep = true; g.moveMonster(rat, p.x + 6, p.y);
+  assert.equal(east(g.throwPath(tx, ty, true).at(-1)), 8);
+  // A save from before seenAsleep: as knowsMonster, by its sleep.
+  g.moveMonster(rat, p.x + 4, p.y); delete rat.seenAsleep;
+  assert.equal(east(g.throwPath(tx, ty, true).at(-1)), 4);
+  rat.asleep = false;
+  assert.equal(east(g.throwPath(tx, ty, true).at(-1)), 8);
+});
+
 test('leaks-6 (round six): your own throws, shots, zaps and spells do not name what you cannot see; an unknown wand is not known by an effect you never saw', () => {
   const lines = (g, fn) => { const n = g.s.log.length; quiet(fn); return g.s.log.slice(n).map((e) => e.text); };
   {
@@ -3102,6 +3135,55 @@ test('leaks-6 (round six): your own throws, shots, zaps and spells do not name w
   assert.ok(src.includes('The ember strikes ${g.seenName(m)}.') && src.includes('The word strikes ${g.seenName(m)}.'));
   const mm = g.spawn('mimic', p.x + 1, p.y);
   assert.equal(g.seenName(mm), 'something', 'a mimic in disguise is not named');
+});
+
+test('leaks-6 review (round six): an unknown wand of beckoning, exchange or siphoning that does nothing you can see stays unknown; a deflected shot does not name its shooter', () => {
+  const lines = (g, fn) => { const n = g.s.log.length; quiet(fn); return g.s.log.slice(n).map((e) => e.text); };
+  const zapDark = (label, type, setup) => {
+    const g = darkRow(`leaks6r-${label}`), p = g.player;
+    setup?.(g, p);
+    const gob = g.spawn('goblin', p.x + 5, p.y, { asleep: true }); quiet(() => g.afterMove());
+    assert.ok(!g.canSee(gob));
+    const w = g.makeItem(type, { charges: 5 }); g.addToInventory(w);
+    const px = p.x, said = lines(g, () => g.zapWand(w.id, p.x + 7, p.y));
+    return { g, p, gob, w, said, px };
+  };
+  {
+    // Beckoning across a chasm: the goblin cannot be hauled over it.
+    const { g, w, said } = zapDark('beckon', 'w_beckon', (g, p) => { g.level.tiles[idx(g.level, p.x + 4, p.y)] = T.CHASM; });
+    assert.ok(!g.isKnown(w), `beckoning stays unknown: ${said}`);
+    assert.ok(said.includes('Nothing obvious happens.'), `${said}`);
+    assert.ok(!said.some((t) => /tugged|budge|hauled/.test(t)), `${said}`);
+  }
+  {
+    // Siphoning with a full lantern: no oil comes.
+    const { g, w, said } = zapDark('siphon', 'w_siphon', (g, p) => { p.oil = p.maxOil; });
+    assert.ok(!g.isKnown(w), `siphoning stays unknown: ${said}`);
+    assert.ok(said.includes('Nothing obvious happens.') && !said.some((t) => /drains|lantern is full/.test(t)), `${said}`);
+  }
+  {
+    // Exchange while you stand in water: neither of you moves.
+    const { g, p, w, said, px } = zapDark('swap', 'w_swap', (g, p) => { g.level.tiles[idx(g.level, p.x, p.y)] = T.WATER; });
+    assert.equal(p.x, px, 'you did not move');
+    assert.ok(!g.isKnown(w), `exchange stays unknown: ${said}`);
+    assert.ok(said.includes('Nothing obvious happens.') && !said.some((t) => /twists/.test(t)), `${said}`);
+  }
+  {
+    // What you notice still names the wand: the goblin hauled to your side.
+    const { g, gob, w, said, p } = zapDark('beckon-ok', 'w_beckon');
+    assert.equal(gob.x - p.x, 1, 'hauled in');
+    assert.ok(g.isKnown(w), `${said}`);
+  }
+  {
+    // A shot out of the dark, caught by your armour and flung back: the shooter is not named.
+    const g = darkRow('leaks6r-deflect'), p = g.player;
+    const m = g.spawn('slinger', p.x + 5, p.y, { hunting: true }); quiet(() => g.afterMove());
+    assert.ok(!g.canSee(m));
+    const st = g.stats.bind(g); g.stats = () => ({ ...st(), deflect: 1 });
+    const said = lines(g, () => g.shoot(m, p, g.mdef(m).ranged));
+    assert.ok(said.includes('Your armour catches the shot and flings it back at something!'), `${said}`);
+    assert.ok(!said.some((t) => /slinger/.test(t)), `${said}`);
+  }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

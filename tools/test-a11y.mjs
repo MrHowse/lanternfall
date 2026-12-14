@@ -577,6 +577,33 @@ await test('leaks-2 (round six): the aim line and the spoken stop show only mons
   await page.keyboard.press('Escape');
 });
 
+await test('leaks-2 review (round six): a sleeper seen and lost from view still stops the aim when it wakes unseen (you did not see it wake)', async () => {
+  await begin(page, 'leaks2-sleeper');
+  const pot = await page.evaluate(() => {
+    const ui = window.lanternfall, g = ui.game, p = g.player;
+    g.enterLevel(1); g.s.monsters = []; g.s.items = []; g.s.wanderers = 1e9;
+    const L = g.level;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -2; dx <= 9; dx++) { const x = p.x + dx, y = p.y + dy; if (x > 0 && y > 0 && x < L.w - 1 && y < L.h - 1) { L.tiles[y * L.w + x] = 1; L.lit[y * L.w + x] = 0; } }
+    g.setDial(4, true); g.afterMove();
+    g.spawn('rat', p.x + 4, p.y, { asleep: true }); g.afterMove();
+    g.setDial(0, true); g.afterMove();
+    ui.after(); ui.closeModal(); ui.hideDistrictCard?.(true);
+    return 'abcdefghijklmnopqrstuvwxyz'[p.inv.indexOf(p.inv.find((it) => g.idef(it).kind === 'potion'))];
+  });
+  const state = () => page.evaluate(() => { const g = window.lanternfall.game, rat = g.s.monsters[0]; return { seen: g.canSee(rat), known: g.knowsMonster(rat) }; });
+  assert.deepEqual(await state(), { seen: false, known: true }, 'seen asleep, now out of sight');
+  const drawn = () => page.evaluate(() => { const ui = window.lanternfall, p = ui.game.player, path = ui.r.target.path; return path.length ? path[path.length - 1][0] - p.x : 0; });
+  for (const awake of [false, true]) {
+    await page.evaluate((awake) => { const ui = window.lanternfall; ui.game.s.monsters[0].asleep = !awake; ui.after(); }, awake);
+    await page.keyboard.press('t'); await page.keyboard.press(pot);
+    await page.evaluate(() => { const ui = window.lanternfall, p = ui.game.player; ui.setTarget(p.x + 5, p.y); });
+    const said = await srLog(page);
+    assert.match(said, / Aim: 5 east\. It stops at 4 east\.$/, `${awake ? 'woken unseen' : 'asleep'}: ${said}`);
+    assert.equal(await drawn(), 4);
+    await page.keyboard.press('Escape');
+  }
+});
+
 await test('a11y-1 (round five, review): a hover tip on a side-panel bar keeps up with the bar while a notch has focus', async () => {
   await begin(page, 'a11y5-hover');
   await page.evaluate(() => { const ui = window.lanternfall, g = ui.game; g.enterLevel(1); g.s.monsters = []; g.afterMove(); ui.after(); ui.closeModal(); ui.hideDistrictCard?.(true); });

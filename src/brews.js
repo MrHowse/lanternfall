@@ -335,13 +335,16 @@ export const brewMethods = {
     if (!m) return false;
     const p = this.player, d = this.mdef(m);
     this.provoke(m);
-    if (d.boss || d.steady) { this.msg(`${this.cap(this.seenName(m, true))} holds its ground.`, 'warn'); return true; }
+    // Out of sight, a swap that fails shows you nothing (an unknown wand stays unknown).
+    if (d.boss || d.steady) { if (!this.canSee(m)) return false; this.msg(`${this.cap(this.seenName(m, true))} holds its ground.`, 'warn'); return true; }
     const bad = (x, y) => tileAt(this.level, x, y) === T.DOOR || tileAt(this.level, x, y) === T.CHASM || this.wetAt?.(x, y);
     if (!this.walkableAt(m.x, m.y) || !this.walkableAt(p.x, p.y, m) || bad(m.x, m.y) || bad(p.x, p.y)) {
+      if (!this.canSee(m)) return false;
       this.msg(`The spell twists between you and ${this.seenName(m)}, but neither of you can stand where the other is.`, 'dim');
       return true;
     }
     if (!this.roadLanding(m.x, m.y)) {
+      if (!this.canSee(m)) return false;
       this.msg(BREW_TEXT.swapRoad(this.seenName(m)), 'dim');
       return true;
     }
@@ -363,7 +366,8 @@ export const brewMethods = {
     const p = this.player, who = () => this.cap(this.seenName(m, true));
     this.provoke(m);
     this.fx.push({ t: 'hook', x: m.x, y: m.y, from: [p.x, p.y] });
-    if (this.artSteady?.(m)) { this.msg(`${who()} does not budge.`, 'warn'); return true; }
+    // Out of sight, a haul that moves nothing shows you nothing (an unknown wand stays unknown).
+    if (this.artSteady?.(m)) { if (!this.canSee(m)) return false; this.msg(`${who()} does not budge.`, 'warn'); return true; }
     const k = z.path.findIndex(([x, y]) => x === m.x && y === m.y);
     let moved = 0;
     for (let j = k - 1; j >= 0 && m.hp > 0; j--) {
@@ -373,6 +377,7 @@ export const brewMethods = {
       moved++;
     }
     if (moved) { this.artLanded?.(m, this.canSee(m)); this.msg(`${who()} is hauled in to you!`, 'hit'); }
+    else if (!this.canSee(m)) return false;
     else this.msg(`${who()} is tugged, but something is in the way.`, 'dim');
     return true;
   },
@@ -386,6 +391,7 @@ export const brewMethods = {
     const gain = Math.min(Math.max(0, p.maxOil - p.oil), took * BREWS.siphon.oil);
     const wasDry = p.oil <= 0;
     p.oil += gain;
+    if (!gain && !this.canSee(m)) return false; // no oil, and nothing seen: an unknown wand stays unknown
     this.fx.push({ t: 'drink', x: p.x, y: p.y });
     this.msg(gain ? `Light drains out of ${this.seenName(m)} and runs into your lantern (+${gain} oil).` : `Light drains out of ${this.seenName(m)}, but your lantern is full.`, 'hit');
     if (wasDry && gain) this.lightDirty?.();

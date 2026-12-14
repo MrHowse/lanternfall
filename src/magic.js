@@ -399,7 +399,7 @@ export const SPELL_ACTS = {
       // Only a monster you know is there: one unseen (or a mimic in its disguise) is
       // not told by the aim for nothing; cast() meets it, at the full price.
       const m = g.monsterAt(x, y);
-      if ((m && g.knowsMonster(m)) || t === T.WATER || t === T.CHASM || g.wetAt?.(x, y) || g.surfaceAt?.(x, y) === 'fire' || TILE[t]?.umbral || TILE[t]?.trap) return MAGIC_TEXT.hurt;
+      if ((m && g.aimKnows(m)) || t === T.WATER || t === T.CHASM || g.wetAt?.(x, y) || g.surfaceAt?.(x, y) === 'fire' || TILE[t]?.umbral || TILE[t]?.trap) return MAGIC_TEXT.hurt;
       if (!g.walkableAt(x, y)) return MAGIC_TEXT.notFloor;
       if (!g.isLitAt(x, y)) return MAGIC_TEXT.noLight;
       if (g.roadLanding && !g.roadLanding(x, y)) return MAGIC_TEXT.hurt;

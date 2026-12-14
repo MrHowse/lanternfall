@@ -777,6 +777,20 @@ What changed, newest first, written for players. Each entry ends with a short
   banished, frightened or sleeping creature out of sight shows nothing, so it
   is "Nothing obvious happens." and the wand stays unknown. Sparks and fire you
   still see. *For modders:* `game.seenName(m)`.
+- **The aim no longer tells you that a sleeper out of sight has woken.** A
+  monster you saw asleep and then lost from view stopped the aim line (and
+  Flicker's aim) only while it really slept: once it woke on its tile, the
+  line ran on through it, so a sweep of the aim told you it was awake. The aim
+  now goes by what you saw, and stops there either way. *For modders:*
+  `game.aimKnows(m)`.
+- **More wands keep quiet about what you cannot see.** An unknown wand of
+  beckoning, exchange or siphoning zapped at a monster in the dark was named
+  even when nothing happened that you could notice (the monster could not be
+  hauled, the swap failed, or your lantern was already full). It is now
+  "Nothing obvious happens." and the wand stays unknown. Hauled to your side,
+  changing places or oil in your lantern still name it.
+- **Armour that flings a shot back no longer names a shooter in the dark.**
+  It now reads "Your armour catches the shot and flings it back at something!"
 
 ## Sound, sight and controls (December 2026)
 
