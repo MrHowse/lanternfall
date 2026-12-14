@@ -22,6 +22,15 @@ const where = (p, x, y) => {
   return d === 0 ? 'here' : `${d} ${compass(x - p.x, y - p.y)}`;
 };
 
+// Where an aimed tile is, exactly: off the eight compass lines it is two steps,
+// the longer first ("3 east, 1 south"), so moving the aim always changes what is said.
+const aimWhere = (p, x, y) => {
+  const dx = x - p.x, dy = y - p.y;
+  if (!dx || !dy || Math.abs(dx) === Math.abs(dy)) return where(p, x, y);
+  const ew = `${Math.abs(dx)} ${dx > 0 ? 'east' : 'west'}`, ns = `${Math.abs(dy)} ${dy > 0 ? 'south' : 'north'}`;
+  return Math.abs(dx) > Math.abs(dy) ? `${ew}, ${ns}` : `${ns}, ${ew}`;
+};
+
 export const describeMethods = {
   // A monster's state in a word, as the badge over its head shows it.
   describeState(m) {
@@ -53,7 +62,7 @@ export const describeMethods = {
   // What an aim is on, read out while you aim a throw, wand, shot or hook: a
   // monster you can see, as In sight names it, or else just where the tile is.
   describeAt(x, y) {
-    const p = this.player, m = this.monsterAt(x, y), at = where(p, x, y);
+    const p = this.player, m = this.monsterAt(x, y), at = aimWhere(p, x, y);
     return m && this.canSee(m) && !m.disguised ? `${this.name(m).replace(/^the /, '')}, ${at}, ${this.describeState(m)}` : at;
   },
 

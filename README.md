@@ -120,6 +120,10 @@ goes back to the table above. The changes are kept with your settings in this
 browser; the action bar, Help's Keys tab and the key on each hint follow them,
 but Help's paragraphs still name the usual keys.
 
+In a sheet of choices (a level's perks, an altar's gifts, a shop's services, the
+Ledger's contracts, the hand for a third ring) the number row picks; the numpad
+never does, even with NumLock on, so a move pressed as the sheet opens takes nothing.
+
 
 ## A tour of the systems
 

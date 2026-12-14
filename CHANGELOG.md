@@ -581,6 +581,38 @@ What changed, newest first, written for players. Each entry ends with a short
   any window stored, and the descent is the one from the window you are
   playing in, not an older copy in a window left alone. To start afresh, clear the data with no
   game window open. *For modders:* `ui.storageCleared()`.
+- **Focus in the side panel stays put.** With keyboard focus on a pack or gear
+  row, a bar, a stat or a lantern notch, every turn moved it to a new copy of the
+  control: its tooltip came back, a screen reader read it again each step, and
+  Esc only hid the tooltip instead of opening the menu. A block that has not
+  changed is now left alone, and one that has is brought up to date in place; a
+  tooltip shown for focus goes once you act. After a death, *New descent* no longer puts focus on a row in the new
+  descent's pack. *For modders:* each side block is drawn in a box of its own,
+  `#sb-<id>`.
+- **The numpad picks nothing in a sheet.** With NumLock on, the numpad types
+  digits, so a move pressed just as the level-up sheet, an altar's gifts, a
+  shop, the Ledger or the choice of ring hand opened took a perk, a gift, a
+  service or a contract. The numpad now always moves and never picks; the
+  number row still does.
+- **A shop says what is chosen.** Walking in now reads out the chosen item after
+  the greeting, and a buy or sale that moves the choice to another item says
+  the new one, so Enter never buys something you have not heard named.
+- **Aiming says every move, and where it will land.** Moving the aim to a tile
+  described the same way as the last one said nothing; a tile off the eight
+  compass lines is now said exactly ("3 east, 1 south"). And a throw, zap, shot
+  or Lance that stops short of the aim (at a nearer monster, or a wall) says
+  where it stops, or that nothing can go that way.
+- **The Chronicle and the Ledger keep focus.** Changing the Chronicle's tab
+  (number keys, arrows or a tab button) or its sort order, or taking a contract
+  on the Ledger, dropped focus to the page, so a screen reader said nothing. The
+  tab, sort button or offer keeps focus and is read out.
+- **Making a delver reads out the attributes.** Pressing + or - beside an
+  attribute now says its new value and the points left, and the focused button
+  is described by the value.
+- **Focus after a lamp's sheet stays in its block.** Riding the line home from a
+  kept lamp's buttons put focus on the lantern dial's Blaze notch, so the next
+  Enter turned the lantern up. Focus now never moves to a control in another
+  block.
 
 ## Sound, sight and controls (December 2026)
 

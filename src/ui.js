@@ -77,10 +77,31 @@ const pctOf = (f) => Math.round(f * 100);
 // What each attribute is for, in a few words.
 const ATTR_HINT = { might: 'melee damage, throws', agility: 'accuracy, dodge', wits: 'oil, traps, wands, experience', grit: 'health, healing, poison' };
 const withArticle = (n) => (/^(the|an?) /i.test(n) || /^[A-Z]/.test(n) ? n : (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n);
+// Bring a box's nodes up to date in place from new HTML, where its shape (tags, in
+// order, and what each control is for) is unchanged; else draw it afresh. Used for a
+// side-panel block that holds focus, so the focused control stays the same element
+// (putHtml). A title the HUD tips moved into data-tip and aria-description
+// (src/ui-tips.js) goes back there.
+const TIP_ATTRS = ['data-tip', 'aria-description', 'aria-describedby', 'data-tip-by'];
+const KEY_ATTRS = ['id', 'data-item', 'data-mon', 'data-dial', 'data-lact', 'data-act'];
+const sameKind = (n, m) => n.nodeName === m.nodeName && (n.nodeType !== 1 || KEY_ATTRS.every((k) => n.getAttribute(k) === m.getAttribute(k)));
+function patchKids(a, b) {
+  const ak = a.childNodes, bk = b.childNodes;
+  if (ak.length !== bk.length || [...ak].some((n, i) => !sameKind(n, bk[i]))) { a.replaceChildren(...bk); return; }
+  for (let i = 0; i < ak.length; i++) {
+    const n = ak[i], m = bk[i];
+    if (n.nodeType !== 1) { if (n.nodeValue !== m.nodeValue) n.nodeValue = m.nodeValue; continue; }
+    for (const { name } of [...n.attributes]) if (!m.hasAttribute(name) && !TIP_ATTRS.includes(name)) n.removeAttribute(name);
+    for (const { name, value } of m.attributes) {
+      if (name === 'title' && n.hasAttribute('data-tip')) { n.dataset.tip = value; n.setAttribute('aria-description', value); } else if (n.getAttribute(name) !== value) n.setAttribute(name, value);
+    }
+    patchKids(n, m);
+  }
+}
 
 // The direction keys (arrows, h j k l y u b n, numpad), and the player's own
 // changes to them and to KEYMAP (group 11f): src/keys.js, the sheet src/ui-keys.js.
-import { DIRS, DIR_VECS, effectiveKeymap, effectiveDirs, cleanOverrides } from './keys.js';
+import { DIRS, DIR_VECS, effectiveKeymap, effectiveDirs, cleanOverrides, sheetDigit } from './keys.js';
 import { installKeysUi } from './ui-keys.js';
 // ?cvd=deut|prot|trit: see the page as a colour-blind player would (developers only; src/cvd.js).
 import { installCvd } from './cvd.js';
@@ -213,6 +234,7 @@ export class UI {
     this.r.target = null; this.r.hoverPath = null;
     this.targeting = null;
     this.srLast = null; this.logStick = true;
+    this.sideHtml = null; // the side panel is drawn afresh
     this.after();
   }
 
@@ -249,6 +271,7 @@ export class UI {
 
   // opts.walk: a death record from the Line of the Flame, to walk their road (src/walkroad.js).
   newRun(seed, build = this.lastBuild(), opts = {}) {
+    this.modalReturn = null; // focus does not go back into the last descent's side panel
     this.closeModal();
     // A new descent: the title's notes about the last save are old news.
     this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false;
@@ -678,21 +701,30 @@ export class UI {
     const id = m && g.canSee(m) && !m.disguised ? m.id : null;
     // Warn when a blast or splash would reach you.
     const hurtsYou = (end, r) => !!(r && end && cheb(end[0], end[1], p.x, p.y) <= r && g.blastReaches(end[0], end[1], p.x, p.y));
+    // Where the throw, zap or shot really ends, by the path the game uses (said when it is not the aim).
+    let ends = null;
+    const reaches = (path) => path.some(([a, b]) => a === x && b === y);
+    const zapEnd = (z, stops) => (z.path.length ? (stops && z.target ? [z.target.x, z.target.y] : reaches(z.path) ? null : z.end) : []);
     if (t.mode === 'zap') {
       const it = p.inv.find((q) => q.id === t.itemId), d = it && g.idef(it);
       const z = g.zapPath(x, y, t.shape, d?.range ?? 8, d?.radius ?? 1);
+      ends = zapEnd(z, z.shape === 'bolt' || z.shape === 'ball'); // a bolt or ball stops at the first creature; a beam goes through
       const danger = hurtsYou(z.end, z.radius);
       // Lightning into water you are standing in comes back to you (src/surfaces.js).
       const shock = !danger && d?.shock && it && g.isKnown(it) && g.shockReachesYou?.(z.monsters?.length ? z.monsters : [z.target]);
       this.r.target = { path: z.path, radius: z.radius, id, danger: danger || !!shock };
       this.banner(danger ? 'Careful: the blast will reach you! Enter to zap anyway, Esc cancels' : shock ? 'Careful: you stand in the same water, and the lightning will run through it to you! Enter to zap anyway, Esc cancels' : t.label);
     } else if (t.mode === 'lance') {
-      this.r.target = { path: g.lancePath(x, y).path, radius: 0, id, danger: false };
+      const z = g.lancePath(x, y);
+      ends = zapEnd(z, false);
+      this.r.target = { path: z.path, radius: 0, id, danger: false };
       this.banner(t.label);
     } else if (t.mode === 'cast') {
       this.castAim(x, y, id); // src/ui-rites.js
     } else if (t.mode === 'fire') {
-      this.r.target = { path: g.shotPath(x, y), radius: 0, id, danger: false };
+      const path = g.shotPath(x, y);
+      ends = path.length ? path[path.length - 1] : [];
+      this.r.target = { path, radius: 0, id, danger: false };
       this.banner(t.label);
     } else if (t.mode === 'hook') {
       const h = g.hookPath(x, y);
@@ -700,6 +732,7 @@ export class UI {
       this.banner(h.target ? t.label : `${h.why} Esc cancels`);
     } else {
       const path = g.throwPath(x, y);
+      ends = path.length ? path[path.length - 1] : [];
       const danger = hurtsYou(path[path.length - 1], t.radius);
       this.r.target = { path, radius: t.radius, id, danger };
       this.banner(danger ? 'Careful: the splash will reach you! Enter to throw anyway, Esc cancels' : t.label);
@@ -707,9 +740,13 @@ export class UI {
     // Screen readers hear what the aim is on, and the line above the map when it is
     // new (how to aim, at the start) or a warning; not the plain line again.
     const b = $('banner').textContent, news = b !== t.heard && (b !== t.label || !t.told);
-    const line = `${news ? `${b.replace(/[.!?]?$/, '.')} ` : ''}Aim: ${g.describeAt(x, y)}.`;
-    if (line !== t.said) this.say(line);
-    t.heard = b; t.said = line; t.told ||= b === t.label;
+    if (x === p.x && y === p.y) ends = null;
+    const end = !ends ? '' : !ends.length ? ' Blocked: nothing can go that way.' : ends[0] !== x || ends[1] !== y ? ` It stops at ${g.describeAt(ends[0], ends[1])}.` : '';
+    const line = `${news ? `${b.replace(/[.!?]?$/, '.')} ` : ''}Aim: ${g.describeAt(x, y)}.${end}`;
+    // Said again whenever the aim moves (to another tile, or what it reaches changes), not only when the words differ.
+    const said = `${x},${y}|${line}`;
+    if (said !== t.said) this.say(line);
+    t.heard = b; t.said = said; t.told ||= b === t.label;
   }
 
   targetKey(e) {
@@ -826,7 +863,7 @@ export class UI {
     $('where').textContent = `${p.name ? p.name + ' · ' : ''}${place} · turn ${g.s.turn} · ${p.gold || 0} gold`;
     const kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit, loadout: g.s.loadout });
     const at = p.attr || {};
-    $('vitals').innerHTML = `
+    this.putHtml($('vitals'), `
       <div class="who"><h3>${esc(p.name || 'You')}</h3><span>Level ${p.level} · ${g.s.depth === 0 ? TOWN_NAME : `${esc(g.depthName())} · ${g.s.depth}`} · <b class="gold">${p.gold || 0} gold</b></span></div>
       ${kin ? `<div class="kin">${esc(kin)}</div>` : ''}
       <div class="bar hp" tabindex="0"><i style="width:${pct(p.hp, p.maxHp)}%"></i><b><span>Health</span><span>${Math.max(0, p.hp)} / ${p.maxHp}</span></b></div>
@@ -837,7 +874,7 @@ export class UI {
         <div tabindex="0"><b>${st.dodge}</b><small>dodge</small></div>
         <div tabindex="0"><b>${st.ac}</b><small>armour</small></div>
       </div>
-      <button class="attrs-mini" id="v-attrs" title="Character sheet (c)" aria-label="Attributes: ${ATTRS.map((k) => `${ATTR_NAMES[k]} ${at[k] ?? 10}`).join(', ')}. Open the character sheet.">${ATTRS.map((k) => `<span><b>${at[k] ?? 10}</b><small>${ATTR_NAMES[k]}</small></span>`).join('')}</button>`;
+      <button class="attrs-mini" id="v-attrs" title="Character sheet (c)" aria-label="Attributes: ${ATTRS.map((k) => `${ATTR_NAMES[k]} ${at[k] ?? 10}`).join(', ')}. Open the character sheet.">${ATTRS.map((k) => `<span><b>${at[k] ?? 10}</b><small>${ATTR_NAMES[k]}</small></span>`).join('')}</button>`);
     const chips = [];
     const S = p.status;
     const lab = { haste: ['Hasted', 'good'], mind: ['Sensing life', 'good'], confused: ['Confused', 'bad'], poison: ['Poisoned', 'bad'], burning: ['Burning', 'bad'], asleep: ['Asleep', 'bad'], slow: ['Slowed', 'bad'], invisible: ['Unseen', 'good'], ...BREW_TEXT.chips };
@@ -846,18 +883,18 @@ export class UI {
     if (g.s.recall) chips.push(`<span class="chip magic">Recall in ${g.s.recall}</span>`);
     if (p.oil <= 0) chips.push('<span class="chip bad">No light</span>');
     else if (p.oil < 200) chips.push('<span class="chip bad">Oil low</span>');
-    $('statuses').innerHTML = chips.join('');
+    this.putHtml($('statuses'), chips.join(''));
     // On the Dawn Road the stone cannot be shuttered, so the button does not offer to.
     $('lantern-label').textContent = st.stone ? 'Stone: no shutter' : st.lantern === 'set' ? (g.player.lantern.x === g.player.x && g.player.lantern.y === g.player.y && g.player.lantern.depth === g.s.depth ? 'Pick up lantern' : 'Lantern set down') : st.lantern === 'none' ? 'No lantern' : st.dial > 0 ? 'Shutter lantern' : 'Open lantern';
     this.renderSideBlocks(); // the lantern gauge and other side-panel extras
 
     const vm = g.visibleMonsters().sort((a, b) => cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
-    $('sight').innerHTML = vm.length ? vm.slice(0, 8).map((m) => {
+    this.putHtml($('sight'), vm.length ? vm.slice(0, 8).map((m) => {
       const d = g.describeMonster(m), f = m.hp / m.maxHp;
       return `<button class="row" data-mon="${m.id}"><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span>
         <span class="nm">${esc(d.name)}<span class="sr-only"> (${g.describeHurt(m) || 'unhurt'})</span><div class="mhp"><i style="width:${(f * 100).toFixed(0)}%;background:${f > 0.5 ? '#7ddf6a' : f > 0.25 ? '#ffc24d' : '#ff5a4a'}"></i></div></span>
         <span class="r">${esc(d.state)}</span></button>`;
-    }).join('') + (vm.length > 8 ? `<div class="empty">and ${vm.length - 8} more</div>` : '') : '<div class="empty">Nothing you can see.</div>';
+    }).join('') + (vm.length > 8 ? `<div class="empty">and ${vm.length - 8} more</div>` : '') : '<div class="empty">Nothing you can see.</div>');
 
     // Worn pieces two to a row, glyph and name (what each does is in the row's
     // tooltip, and damage and armour are in the stats above), so the six slots
@@ -881,18 +918,36 @@ export class UI {
     }
     gear.unshift(...cursedGear); // cursed pieces first, so the pairs below keep slot order with no gaps
     if (free.length) gear.push(`<div class="row free" title="Empty slots"><span class="g" style="color:#555">-</span><span class="nm" style="color:var(--dim)">free: ${esc(free.join(', '))}</span><span></span></div>`);
-    $('gear').innerHTML = gear.join('');
+    this.putHtml($('gear'), gear.join(''));
     const pack = p.inv.filter((it) => !g.isEquipped(it));
     $('pack-count').textContent = `${p.inv.length} / ${INV_MAX}`;
     // By kind, under small headings, as the pack screen lists it (PACK_GROUPS); letters unchanged.
-    $('pack').innerHTML = pack.length ? this.groupedRows(this.inUseFirst(pack), (it) => {
+    this.putHtml($('pack'), pack.length ? this.groupedRows(this.inUseFirst(pack), (it) => {
       const d = g.idef(it);
       // A staff says when its next charge comes back (src/staves.js).
       const tip = d.kind === 'staff' ? ` title="${esc(g.staffFacts(it))}"` : '';
       return `<button class="row" data-item="${it.id}"${tip}><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${LETTERS[p.inv.indexOf(it)]}</span></button>`;
-    }) : '<div class="empty">Empty.</div>';
+    }) : '<div class="empty">Empty.</div>');
     this.r.minimap($('mini'));
-    if (keep && !keep.el.isConnected) this.focusOpener(keep);
+    // Focus goes to the new copy of a row redrawn from under it, without its tooltip (src/ui-tips.js).
+    if (keep && !keep.el.isConnected) { UI.quietFocus = true; try { this.focusOpener(keep); } finally { UI.quietFocus = false; } }
+  }
+
+  // A side-panel block, drawn again after every action: left alone when its HTML is
+  // unchanged, and brought up to date in place when it holds focus, so a focused row,
+  // bar or dial notch is not replaced each turn (which fired a new focus, tooltip and
+  // screen-reader announcement every turn).
+  putHtml(el, html) {
+    if (!el) return;
+    const memo = (this.sideHtml ||= new WeakMap());
+    if (memo.get(el) === html && (el.firstChild || !html)) return; // (emptied since: clearPanels)
+    memo.set(el, html);
+    const a = document.activeElement;
+    if (a === el || !el.contains(a)) { el.innerHTML = html; return; }
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    patchKids(el, t.content);
+    this.markLegends?.(); // its marks are classes, which the patch set back
   }
 
   renderLog() {
@@ -977,12 +1032,13 @@ export class UI {
     if ($('modal').hidden) this.focusOpener(back); else this.modalReturn ||= back;
   }
   // The control a sheet was opened from, found again later by its id, its data-act,
-  // data-item, data-mon or data-dial, or its place in its panel: the side panel is
+  // data-item, data-mon, data-dial or data-lact, or its place in its panel (a side
+  // block is a panel of its own, src/ui-lantern.js): the side panel is
   // redrawn while the sheet is open.
   openerOf(a) {
     const box = a?.parentElement?.closest('[id]');
     if (!box || !$('app').contains(a)) return null;
-    const key = ['act', 'item', 'mon', 'dial'].find((k) => a.dataset[k] != null);
+    const key = ['act', 'item', 'mon', 'dial', 'lact'].find((k) => a.dataset[k] != null);
     const sel = a.id ? '#' + CSS.escape(a.id) : key ? `[data-${key}="${CSS.escape(a.dataset[key])}"]` : null;
     return { el: a, box: box.id, sel, i: [...box.querySelectorAll('button, [tabindex]')].indexOf(a) };
   }
@@ -990,7 +1046,8 @@ export class UI {
     if (!r) return;
     const box = $(r.box);
     const near = () => { const all = box?.querySelectorAll('button, [tabindex]') || []; return r.i >= 0 ? all[Math.min(r.i, all.length - 1)] : null; }; // a row used up or dropped: its neighbour
-    const el = r.el.isConnected ? r.el : (r.sel && (box?.querySelector(r.sel) || document.querySelector(r.sel))) || near();
+    // (A dial notch or lantern button is looked for only in its own block: another block has its own.)
+    const el = r.el.isConnected ? r.el : (r.sel && (box?.querySelector(r.sel) || (!/^\[data-(dial|lact)=/.test(r.sel) && document.querySelector(r.sel)))) || near();
     if (el && !el.disabled && el.getClientRects().length) el.focus({ preventScroll: true });
   }
 
@@ -1236,9 +1293,9 @@ export class UI {
           <div class="attrs">${ATTRS.map((k) => {
             const m = anc?.mods?.[k] || 0;
             return `<div class="attr" title="${esc(this.attrTip?.(k, fin[k]) || '')}"><span class="an"><b>${ATTR_NAMES[k]}</b><small>${ATTR_HINT[k]}</small></span>
-              <button class="pm" id="c-dn-${k}" data-dn="${k}" aria-label="Lower ${ATTR_NAMES[k]}" ${canDown(k) ? '' : 'disabled'}>−</button>
-              <b class="av" aria-live="polite">${d.attr[k]}</b>
-              <button class="pm" id="c-up-${k}" data-up="${k}" aria-label="Raise ${ATTR_NAMES[k]}" ${canUp(k) ? '' : 'disabled'}>+</button>
+              <button class="pm" id="c-dn-${k}" data-dn="${k}" aria-label="Lower ${ATTR_NAMES[k]}" aria-describedby="c-av-${k}" ${canDown(k) ? '' : 'disabled'}>−</button>
+              <b class="av" id="c-av-${k}">${d.attr[k]}</b>
+              <button class="pm" id="c-up-${k}" data-up="${k}" aria-label="Raise ${ATTR_NAMES[k]}" aria-describedby="c-av-${k}" ${canUp(k) ? '' : 'disabled'}>+</button>
               <span class="fin">${m ? `<span title="${esc(anc.name)}">${signed(m)}</span> = <b>${fin[k]}</b>` : ''}</span></div>`;
           }).join('')}
             <p class="hint">Every attribute starts at ${ATTR_BASE}. Raising one costs 1 point a step up to 14, then 2 for 15. Lowering gives the points back. 10 is average; ten in everything plays like the plain Wanderer. Your ancestry adds its changes on top.</p>
@@ -1262,8 +1319,10 @@ export class UI {
       for (const b of document.querySelectorAll('#sheet [data-calling]')) b.onclick = () => { if (d.calling !== b.dataset.calling) d.loadout = null; d.calling = b.dataset.calling; if (!touched) recommend(); draw(); };
       for (const b of document.querySelectorAll('#sheet [data-loadout]')) b.onclick = () => { d.loadout = b.dataset.loadout || null; draw(); };
       for (const b of document.querySelectorAll('#sheet [data-tier]')) b.onclick = () => { d.tier = Number(b.dataset.tier); draw(); };
-      for (const b of document.querySelectorAll('#sheet [data-up]')) b.onclick = () => { const k = b.dataset.up; if (canUp(k)) { d.attr[k]++; touched = true; draw(); } };
-      for (const b of document.querySelectorAll('#sheet [data-dn]')) b.onclick = () => { const k = b.dataset.dn; if (canDown(k)) { d.attr[k]--; touched = true; draw(); } };
+      // The sheet is drawn afresh, so the new value is read out from #sr-log (outside it).
+      const told = (k) => this.say(`${ATTR_NAMES[k]} ${d.attr[k]}, ${left()} of ${pool()} points left.`);
+      for (const b of document.querySelectorAll('#sheet [data-up]')) b.onclick = () => { const k = b.dataset.up; if (canUp(k)) { d.attr[k]++; touched = true; draw(); told(k); } };
+      for (const b of document.querySelectorAll('#sheet [data-dn]')) b.onclick = () => { const k = b.dataset.dn; if (canDown(k)) { d.attr[k]--; touched = true; draw(); told(k); } };
       const nm = $('c-name');
       nm.oninput = () => { d.name = nm.value; const h = $('sheet').querySelector('.preview h4'); if (h) h.textContent = `${d.name.trim() || 'Your character'}, ${withArticle(this.buildLabel(d))}`; };
       $('c-rname').onclick = () => { d.name = randomName(); draw(); };
@@ -1350,7 +1409,7 @@ export class UI {
       <h2>Level ${g.player.level}</h2>
       <p>You grow stronger. Choose one.</p>
       <div class="perks">${perks.map((k, i) => `<button class="perk" data-i="${i}"><kbd>${i + 1}</kbd><b>${esc(k.name)}</b><span>${esc(k.desc)}</span>${g.s.perksTaken[k.id] ? `<span style="color:var(--dim);font-size:13px">Taken ${g.s.perksTaken[k.id]}×</span>` : ''}</button>`).join('')}</div>`,
-    (e) => { const n = Number(e.key); if (n >= 1 && n <= perks.length) pick(n - 1); }, false);
+    (e) => { const n = sheetDigit(e); if (n >= 1 && n <= perks.length) pick(n - 1); }, false);
     for (const b of document.querySelectorAll('.perk')) b.onclick = () => pick(Number(b.dataset.i));
   }
 
@@ -1376,7 +1435,7 @@ export class UI {
       <div class="btns"><button class="btn" id="c-leave"><kbd>Esc</kbd> ${leaveLabel}</button></div>`,
     (e) => {
       if (e.key === 'Escape') { e.preventDefault(); leave(); return; }
-      const n = Number(e.key); if (n >= 1 && n <= c.options.length) pick(n - 1);
+      const n = sheetDigit(e); if (n >= 1 && n <= c.options.length) pick(n - 1);
     }, false);
     for (const b of document.querySelectorAll('.perk')) b.onclick = () => pick(Number(b.dataset.i));
     $('c-leave').onclick = leave;
@@ -1515,7 +1574,7 @@ export class UI {
       <div class="btns"><button class="btn" id="r-keep"><kbd>Esc</kbd> Keep both</button></div>`,
     (e) => {
       if (e.key === 'Escape') { e.preventDefault(); this.closeModal(); return; }
-      const n = Number(e.key); if (n >= 1 && n <= worn.length) pick(n - 1);
+      const n = sheetDigit(e); if (n >= 1 && n <= worn.length) pick(n - 1);
     });
     for (const b of document.querySelectorAll('.perk')) b.onclick = () => pick(Number(b.dataset.i));
     $('r-keep').onclick = () => this.closeModal();
@@ -1600,7 +1659,7 @@ export class UI {
     const inUse = (it, s) => !home && s === 'right' && g.isEquipped(it);
     let side = home || !lists.left().length ? 'right' : 'left';
     const sel = { left: 0, right: 0 };
-    let note = '', said = '';
+    let note = '', said = '', saidKey = null;
     const noteOf = (v) => { try { return v.note ? v.note(g) : ''; } catch { return ''; } }; // a service's own price text (Ama's blessings)
     const svcs = (shop.services || []).filter((v) => { try { return !v.shown || v.shown(g); } catch { return false; } }); // `shown`: a service not open yet (the candle wall's rites)
     const labelled = (it) => (home ? g.isKnown(it) : g.shelfKnown(it));
@@ -1703,6 +1762,10 @@ export class UI {
       this.showRow(document.querySelector('.trade .row.sel'));
       // Keep focus on the dialog itself, so Enter always means buy or sell (not a focused button).
       if (refocus || first) { $('sheet').tabIndex = -1; $('sheet').focus({ preventScroll: true }); }
+      // A new choice is read out whatever chose it (walking in, a buy or sale that used
+      // the last one up, a click), after the greeting or what just happened.
+      const key = `${side}|${it?.id ?? ''}`;
+      if (key !== saidKey) { saidKey = key; this.say([first ? $('sr-log').textContent : note, said].filter(Boolean).join(' ')); }
       first = false;
     };
     let first = true;
@@ -1713,7 +1776,7 @@ export class UI {
       if (e.key === 'r' || e.key === 'R') { e.preventDefault(); takeOff(); return; }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel[side] = Math.max(0, Math.min(list.length - 1, sel[side] + (e.key === 'ArrowDown' ? 1 : -1))); note = ''; draw(); this.say(said); return; }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); side = e.key === 'ArrowLeft' ? 'left' : 'right'; note = ''; draw(); this.say(`${side === 'right' ? 'Your pack' : home ? 'Your chest' : 'For sale'}. ${said}`); return; }
-      const n = Number(e.key);
+      const n = sheetDigit(e);
       if (n >= 1 && n <= svcs.length) pay(n - 1);
     });
     $('sheet').classList.add('wide');
@@ -1726,7 +1789,13 @@ export class UI {
   showBoard() {
     const g = this.game, shop = g.shopDef(g.s.shop);
     let note = '';
-    const did = (fn) => { const n = g.s.log.length; fn(); note = g.s.log.length > n ? g.s.log[g.s.log.length - 1].text : ''; this.boardArmed.clear(); this.after(); draw(); };
+    const did = (fn) => {
+      // The button pressed is drawn again: focus goes to its new copy (the next offer, when
+      // it was taken), else to the dialog, never to the page behind.
+      const a = document.activeElement, again = a?.id ? '#' + CSS.escape(a.id) : a?.dataset?.i != null ? `.perk[data-i="${CSS.escape(a.dataset.i)}"]` : null;
+      const n = g.s.log.length; fn(); note = g.s.log.length > n ? g.s.log[g.s.log.length - 1].text : ''; this.boardArmed.clear(); this.after(); draw();
+      if (!$('modal').hidden && !$('sheet').contains(document.activeElement)) { const el = again && $('sheet').querySelector(again); (el && !el.disabled ? el : $('sheet')).focus({ preventScroll: true }); }
+    };
     const draw = () => {
       const B = g.bounties(), p = g.player;
       const full = B.active.length >= 2;
@@ -1769,7 +1838,7 @@ export class UI {
       if (e.key === 'Escape') { e.preventDefault(); this.closeModal(); return; }
       // Enter while a Give up is armed confirms that (even if focus has wandered off the button).
       if (e.key === 'Enter') { e.preventDefault(); const armed = [...this.boardArmed][0]; if (armed) { $('sheet').querySelector(`[data-drop="${CSS.escape(armed)}"]`)?.click(); return; } did(() => g.claimBounties()); return; }
-      const n = Number(e.key);
+      const n = sheetDigit(e);
       if (n >= 1 && n <= g.bounties().offers.length) did(() => g.acceptBounty(n - 1));
     });
     $('sheet').classList.add('wide');

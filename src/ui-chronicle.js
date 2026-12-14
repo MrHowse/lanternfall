@@ -337,7 +337,9 @@ export function installChronicleUi(UI) {
     back ||= () => this.closeModal();
     const tabs = [['shaft', 'The Shaft'], ['names', 'The Wall of Names'], ['line', 'The Line of the Flame'], ['night', LN.name], ['monsters', MP.tabName], ['codex', CODEX_TEXT.tabName]];
     let sort = this.chronSort || 'night';
-    const draw = () => {
+    // focus: the tab or sort button that changed what is shown keeps focus on its
+    // new copy, so a screen reader says the tab (role tab, selected) as Help does.
+    const draw = (focus) => {
       this.chronTab = tab;
       const c = this.chronicle(), t = c.totals;
       const body = tab === 'shaft' ? this.shaftHtml() : tab === 'names' ? this.namesHtml(sort) : tab === 'night' ? this.longNightHtml() : tab === 'monsters' ? this.monsterBookHtml() : tab === 'codex' ? (this.codexHtml?.() || '') : this.lineHtml();
@@ -351,19 +353,20 @@ export function installChronicleUi(UI) {
         <div class="btns"><button class="btn main" id="ch-back"><kbd>Esc</kbd> Back</button></div>`;
       sheet.className = 'chron';
       const box = sheet.querySelector('.scrollbox'); if (box) box.scrollTop = y;
-      for (const b of sheet.querySelectorAll('[data-tab]')) b.onclick = () => { tab = b.dataset.tab; draw(); };
-      for (const b of sheet.querySelectorAll('[data-sort]')) b.onclick = () => { sort = ui.chronSort = b.dataset.sort; draw(); };
+      for (const b of sheet.querySelectorAll('[data-tab]')) b.onclick = () => { tab = b.dataset.tab; draw('tab'); };
+      for (const b of sheet.querySelectorAll('[data-sort]')) b.onclick = () => { sort = ui.chronSort = b.dataset.sort; draw('sort'); };
       // Walk their road (src/walkroad.js): Back from making the character returns here.
       for (const b of sheet.querySelectorAll('[data-walk]')) b.onclick = () => { const r = ui.chronicle().line[Number(b.dataset.walk)]; if (r) ui.walkRoad(r, () => ui.showChronicle(back, 'line')); };
       $('ch-back').onclick = back;
       this.labelSheet();
+      if (focus) sheet.querySelector(focus === 'sort' ? `[data-sort="${sort}"]` : `[data-tab="${tab}"]`)?.focus({ preventScroll: true });
     };
     this.openModal('<h2>The Chronicle</h2>', (e) => {
       if (e.key === 'Escape' || ui.keymap[e.key] === 'chronicle') { e.preventDefault(); back(); return; }
       const i = ['1', '2', '3', '4', '5', '6'].indexOf(e.key);
       const cur = tabs.findIndex(([id]) => id === tab);
-      if (i >= 0) { tab = tabs[i][0]; draw(); return; }
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); tab = tabs[(cur + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length][0]; draw(); }
+      if (i >= 0) { tab = tabs[i][0]; draw('tab'); return; }
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); tab = tabs[(cur + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length][0]; draw('tab'); }
     }, false);
     draw();
     this.focusSheet();

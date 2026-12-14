@@ -196,6 +196,19 @@ test('a11y-5: describeAt names what an aim is on: a monster in sight as In sight
   assert.equal(g.describeAt(rat.x, rat.y), '2 east');
 });
 
+test('a11y-4 (round five): every aimed tile has its own words: off the compass lines, two steps, the longer first', () => {
+  const g = arena('describe-aim-exact');
+  const p = g.player;
+  assert.equal(g.describeAt(p.x + 3, p.y), '3 east');
+  assert.equal(g.describeAt(p.x + 3, p.y + 1), '3 east, 1 south');
+  assert.equal(g.describeAt(p.x + 3, p.y + 2), '3 east, 2 south');
+  assert.equal(g.describeAt(p.x + 3, p.y + 3), '3 south-east');
+  assert.equal(g.describeAt(p.x - 1, p.y - 4), '4 north, 1 west');
+  const seen = new Set();
+  for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) seen.add(g.describeAt(p.x + dx, p.y + dy));
+  assert.equal(seen.size, 81, 'no two tiles round you are said alike');
+});
+
 test('a11y-11: In sight says how hurt a monster is, in the words its health bar\'s colour stands for', () => {
   const g = arena('describe-hurt');
   const rat = put(g, 'rat', 2, 0, { asleep: true });

@@ -35,6 +35,10 @@ for (const id of DIR_IDS) for (const key of DIR_KEYS[id]) DIRS[key] = DIR_VECS[i
 export const RESERVED = ['Escape', 'Tab', 'Enter'];
 const NAV = ['Home', 'End', 'PageUp', 'PageDown'];
 export const isFixedKey = (key) => RESERVED.includes(key) || NAV.includes(key) || /^Arrow/.test(key) || /^Numpad/.test(key);
+// The number a key picks in a sheet of choices (a perk, a gift, a service, a
+// contract, a ring's hand), or 0. A numpad key picks nothing: with NumLock on it
+// types a digit, but it is the player's next move (the numpad always moves).
+export const sheetDigit = (e) => (/^Numpad/.test(e.code || '') ? 0 : Number(e.key));
 // Keys a capture waits past rather than binds (pressed on their own).
 export const IGNORED_KEYS = ['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'NumLock', 'ScrollLock', 'Dead', 'Unidentified', 'Process', 'OS', 'Fn', 'ContextMenu'];
 // A letter in any script: it has an upper and a lower case.

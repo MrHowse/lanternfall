@@ -1535,7 +1535,12 @@ api.filter('lightSources', (game, list) => {
 
 Side panel blocks: a UI installer (see `src/ui-lantern.js`) can push
 `{ id, order, html(game) }` onto `UI.sideBlocks`; they are drawn in order under
-the health bar. The lantern gauge is order 0.
+the health bar, each in a box of its own (`<div id="sb-<id>">`). The lantern gauge
+is order 0. The panel is redrawn after every action, but a block whose HTML is
+unchanged is left alone, and one that holds keyboard focus is brought up to date in
+place, so a focused button stays the same element: give a button the same tags
+from turn to turn, and a `data-lact` (a command) or `data-dial`, so focus can find
+it again after a sheet it opened closes.
 
 ## Lightview
 

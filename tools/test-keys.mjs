@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { UI, KEYMAP } from '../src/ui.js';
-import { DIRS, DIR_IDS, DIR_VECS, DIR_KEYS, RESERVED, effectiveKeymap, effectiveDirs, bindKey, unbindAll, keysOf, dirKeysOf, keyFor, isFixedKey, isLetter, cleanOverrides, isEmpty } from '../src/keys.js';
+import { DIRS, DIR_IDS, DIR_VECS, DIR_KEYS, RESERVED, effectiveKeymap, effectiveDirs, bindKey, unbindAll, keysOf, dirKeysOf, keyFor, isFixedKey, isLetter, cleanOverrides, isEmpty, sheetDigit } from '../src/keys.js';
 import { bindMessage, targetLabel, showKey, KEY_LABEL } from '../src/ui-keys.js';
 import { HELP_TABS, keyRows, moveRows, MOVE_ROWS, tabText } from '../src/ui-help.js';
 import { makeRegistry } from './sim.mjs';
@@ -372,6 +372,16 @@ test('wiring: play, Help, Text and hints, the action bar; kept in meta, not the 
   for (const f of ['src/game.js', 'src/chronicle.js', 'src/store.js']) assert.ok(!/meta\.keys|keyOverrides/.test(src(f)), f);
   const g = new Game(makeRegistry()).newRun('keys', 'wanderer');
   assert.ok(!('keys' in g.toJSON()), 'no keys in the save');
+});
+
+test('a11y-2 (round five): a numpad key picks nothing in a sheet of choices, NumLock on or off; the digit row and a soft keyboard do', () => {
+  assert.equal(sheetDigit({ key: '2', code: 'Numpad2' }), 0, 'NumLock on: a digit, but the numpad moves');
+  assert.equal(sheetDigit({ key: 'ArrowDown', code: 'Numpad2' }), 0);
+  assert.equal(sheetDigit({ key: '2', code: 'Digit2' }), 2);
+  assert.equal(sheetDigit({ key: '3', code: '' }), 3, 'a soft keyboard reports no code');
+  assert.equal(sheetDigit({ key: '3' }), 3);
+  // Every sheet that picks by number goes through it.
+  for (const f of ['src/ui.js', 'src/ui-landmarks.js']) assert.ok(!/Number\(e\.key\)/.test(src(f)), `${f} reads no digit past sheetDigit`);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
