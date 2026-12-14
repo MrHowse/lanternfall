@@ -283,18 +283,21 @@ export class UI {
     // In a text field only Enter and Esc reach the sheet; a slider (the volumes) has no
     // use for letters, so the keys for sound (m) and the Sound and motion sheet (M),
     // whichever keys they are now, still mute and close the sheet there.
+    // Tab stays inside an open dialog, from a text field too.
+    if (e.key === 'Tab' && this.modalKey) { this.trapTab(e); return; }
     if (e.target.tagName === 'INPUT') {
       const act = this.keymap[e.key];
       const pass = e.key === 'Enter' || e.key === 'Escape' || (e.target.type === 'range' && (act === 'sound' || act === 'soundsheet'));
-      if (pass && this.modalKey) this.modalKey(e);
+      // A key that closed the sheet must not also press the control focus went back to.
+      if (pass && this.modalKey) { this.modalKey(e); if (!this.modalKey) e.preventDefault(); }
       return;
     }
     this.sfx.ensure();
     if (this.modalKey) {
-      if (e.key === 'Tab') { this.trapTab(e); return; }
       // Enter or space on a focused button presses that button (and nothing else).
       if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('#sheet button')) return;
       this.modalKey(e);
+      if (!this.modalKey) e.preventDefault();
       return;
     }
     // Any key stops automatic movement. A held-down key's repeats don't, so
@@ -464,6 +467,8 @@ export class UI {
   }
 
   banner(text) { const b = $('banner'); b.hidden = !text; if (text) b.textContent = text; }
+  // Read a line out to screen readers (the live region #sr-log, outside #app so a sheet does not silence it).
+  say(text) { const el = $('sr-log'); if (el && text) el.textContent = text; }
 
   // ---------- mouse ----------
   cellFromEvent(e) {
@@ -670,6 +675,12 @@ export class UI {
       this.r.target = { path, radius: t.radius, id, danger };
       this.banner(danger ? 'Careful: the splash will reach you! Enter to throw anyway, Esc cancels' : t.label);
     }
+    // Screen readers hear what the aim is on, and the line above the map when it is
+    // new (how to aim, at the start) or a warning; not the plain line again.
+    const b = $('banner').textContent, news = b !== t.heard && (b !== t.label || !t.told);
+    const line = `${news ? `${b.replace(/[.!?]?$/, '.')} ` : ''}Aim: ${g.describeAt(x, y)}.`;
+    if (line !== t.said) this.say(line);
+    t.heard = b; t.said = line; t.told ||= b === t.label;
   }
 
   targetKey(e) {
@@ -870,6 +881,7 @@ export class UI {
     sheet.className = '';
     this.onModalClose = null;
     sheet.innerHTML = html;
+    if ($('modal').hidden) this.modalReturn = this.openerOf(document.activeElement);
     $('modal').hidden = false;
     sheet.scrollTop = 0; // #sheet is reused; don't inherit the last dialog's scroll
     // The page behind can't be clicked or tabbed to while a dialog is open.
@@ -889,9 +901,11 @@ export class UI {
     const first = $('sheet').querySelector('.main') || $('sheet').querySelector('button:not([disabled]), input');
     if (first && navigator.userActivation?.hasBeenActive !== false) first.focus({ preventScroll: true });
   }
-  // Keep Tab inside the open dialog.
+  // Keep Tab inside the open dialog. Only what Tab can really reach counts: not a
+  // Help topic tab left out of the order (tabindex -1), a hidden file input or a closed pane.
   trapTab(e) {
-    const els = [...$('sheet').querySelectorAll('button:not([disabled]), input, [tabindex="0"]')];
+    const els = [...$('sheet').querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
+      .filter((el) => el.tabIndex >= 0 && !el.disabled && !el.hidden && el.getClientRects().length);
     if (!els.length) { e.preventDefault(); return; }
     const i = els.indexOf(document.activeElement);
     if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === els.length - 1)) {
@@ -907,7 +921,27 @@ export class UI {
     $('modal').hidden = true;
     $('app').inert = false;
     this.modalKey = null;
+    const back = this.modalReturn;
+    this.modalReturn = null;
     if (this.game) this.after();
+    // Focus goes back to what opened the sheet, unless after() opened the next one (a level-up, a shop).
+    if ($('modal').hidden) this.focusOpener(back); else this.modalReturn ||= back;
+  }
+  // The control a sheet was opened from, found again later by its id, its data-act,
+  // data-item, data-mon or data-dial, or its place in its panel: the side panel is
+  // redrawn while the sheet is open.
+  openerOf(a) {
+    const box = a?.parentElement?.closest('[id]');
+    if (!box || !$('app').contains(a)) return null;
+    const key = ['act', 'item', 'mon', 'dial'].find((k) => a.dataset[k] != null);
+    const sel = a.id ? '#' + CSS.escape(a.id) : key ? `[data-${key}="${CSS.escape(a.dataset[key])}"]` : null;
+    return { el: a, box: box.id, sel, i: [...box.querySelectorAll('button, [tabindex]')].indexOf(a) };
+  }
+  focusOpener(r) {
+    if (!r) return;
+    const box = $(r.box);
+    const el = r.el.isConnected ? r.el : r.sel ? box?.querySelector(r.sel) || document.querySelector(r.sel) : r.i >= 0 ? box?.querySelectorAll('button, [tabindex]')[r.i] : null;
+    if (el && !el.disabled && el.getClientRects().length) el.focus({ preventScroll: true });
   }
 
   showTitle() {
@@ -1336,12 +1370,12 @@ export class UI {
         <div class="inv">
           <div class="list">${this.groupedRows(list, (x, i) => `<button class="row${i === sel ? ' sel' : ''}${g.isEquipped(x) ? ' eq' : ''}" data-i="${i}" data-id="${x.id}"${i === sel ? ' aria-current="true"' : ''}><span class="g" style="color:${g.itemColour(x)}">${esc(g.idef(x).glyph)}</span><span class="nm">${esc(g.itemName(x))}</span><span class="r">${g.isEquipped(x) ? `<span class="tag">${esc(this.slotWord(x))}</span>` : ''}${letter(x)}</span></button>`)}</div>
           <div class="detail">${it ? `
-            <h3><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span>${esc(g.itemName(it))}</h3>
+            <h3><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span id="i-sel">${esc(g.itemName(it))}</span></h3>
             ${facts ? `<p class="k">${facts}</p>` : ''}
             ${mode === 'use' ? this.compareHtml(it, known) : ''}
             <p>${esc(known ? d.desc : 'You don’t know what this does yet. Use it to find out, or throw it at something.')}</p>
             <div class="btns">
-              ${mode === 'throw' ? '<button class="btn main" id="i-throw"><kbd>Enter</kbd> Throw</button>' : `<button class="btn main" id="i-use"><kbd>Enter</kbd> ${verb(it)}</button><button class="btn" id="i-throw"><kbd>T</kbd> Throw</button>`}
+              ${mode === 'throw' ? '<button class="btn main" id="i-throw" aria-describedby="i-sel"><kbd>Enter</kbd> Throw</button>' : `<button class="btn main" id="i-use" aria-describedby="i-sel"><kbd>Enter</kbd> ${verb(it)}</button><button class="btn" id="i-throw"><kbd>T</kbd> Throw</button>`}
               <button class="btn" id="i-drop"><kbd>D</kbd> Drop</button>
               <button class="btn" id="i-close"><kbd>Esc</kbd> Close</button>
             </div>` : ''}</div>
@@ -1488,7 +1522,7 @@ export class UI {
     const inUse = (it, s) => !home && s === 'right' && g.isEquipped(it);
     let side = home || !lists.left().length ? 'right' : 'left';
     const sel = { left: 0, right: 0 };
-    let note = '';
+    let note = '', said = '';
     const noteOf = (v) => { try { return v.note ? v.note(g) : ''; } catch { return ''; } }; // a service's own price text (Ama's blessings)
     const svcs = (shop.services || []).filter((v) => { try { return !v.shown || v.shown(g); } catch { return false; } }); // `shown`: a service not open yet (the candle wall's rites)
     const labelled = (it) => (home ? g.isKnown(it) : g.shelfKnown(it));
@@ -1515,7 +1549,7 @@ export class UI {
     const act = () => {
       const list = lists[side](), it = list[sel[side]];
       if (!it) return;
-      if (inUse(it, side)) { note = g.isStuck?.(it) ? `Your ${g.itemName(it)} is cursed: it will not come off to be sold.` : `You are using your ${g.itemName(it)}. Take it off first if you mean to sell it.`; draw(); return; }
+      if (inUse(it, side)) { note = g.isStuck?.(it) ? `Your ${g.itemName(it)} is cursed: it will not come off to be sold.` : `You are using your ${g.itemName(it)}. Take it off first if you mean to sell it.`; draw(); this.say(note); return; }
       const n = g.s.log.length;
       if (home) (side === 'left' ? g.stashTake(it.id) : g.stashPut(it.id));
       else if (side === 'left') g.buy(id, it.id);
@@ -1558,6 +1592,8 @@ export class UI {
       else if (it) { cost = g.sellPrice(it, id); verb = cost ? `Sell for ${cost} gold` : 'Not wanted here'; can = cost > 0; }
       const canTakeOff = it && inUse(it, side) && !g.isStuck?.(it);
       const stashFull = home && side === 'right' && it && !g.stashFits(it);
+      // What the arrow keys chose, read out (focus stays on the dialog).
+      said = it ? `${g.itemName(it, true, side === 'left' && !home ? g.shelfKnown(it) : g.isKnown(it))}, ${stashFull ? 'the chest is full' : verb}` : 'Nothing here.';
       $('sheet').innerHTML = `
         <div class="shop-head"><h2 style="color:${shop.colour}">${esc(shop.name)}</h2><span class="purse">${p.gold || 0} gold</span></div>
         <p class="greet">${esc(shop.greet || '')}</p>
@@ -1597,8 +1633,8 @@ export class UI {
       if (e.key === 'Escape') { e.preventDefault(); this.closeModal(); return; }
       if (e.key === 'Enter') { e.preventDefault(); act(); return; }
       if (e.key === 'r' || e.key === 'R') { e.preventDefault(); takeOff(); return; }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel[side] = Math.max(0, Math.min(list.length - 1, sel[side] + (e.key === 'ArrowDown' ? 1 : -1))); note = ''; draw(); return; }
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); side = e.key === 'ArrowLeft' ? 'left' : 'right'; note = ''; draw(); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel[side] = Math.max(0, Math.min(list.length - 1, sel[side] + (e.key === 'ArrowDown' ? 1 : -1))); note = ''; draw(); this.say(said); return; }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); side = e.key === 'ArrowLeft' ? 'left' : 'right'; note = ''; draw(); this.say(`${side === 'right' ? 'Your pack' : home ? 'Your chest' : 'For sale'}. ${said}`); return; }
       const n = Number(e.key);
       if (n >= 1 && n <= svcs.length) pay(n - 1);
     });

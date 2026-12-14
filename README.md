@@ -384,7 +384,7 @@ in Node too (the tests and the bot use it there).
 | `mods/` | Mods (`index.js` lists them; `example.js` is a worked example). See [MODDING.md](MODDING.md). |
 | `src/filemods.js`, `src/ui-mods.js` | Mods loaded from a file on the live site: the import rewrite, the list kept in the browser, loading through a `blob:` URL, and the title screen's Mods sheet. |
 | `exercises/`, `tools/exercise.mjs` | Four graded modding exercises (task, starter, solution, check) and the command that grades one. |
-| `tools/test.mjs`, `tools/test-*.mjs` | The checks: one file per feature, plus `test-smoke.mjs` (seeded bot runs with save/load replays, and a few runs saved and loaded before every step), `test-tabs.mjs` (two tabs of the game in a headless Chromium; it passes with a note when Playwright is not installed) and `test-tools.mjs`. |
+| `tools/test.mjs`, `tools/test-*.mjs` | The checks: one file per feature, plus `test-smoke.mjs` (seeded bot runs with save/load replays, and a few runs saved and loaded before every step), `test-tabs.mjs` (two tabs of the game in a headless Chromium; it passes with a note when Playwright is not installed), `test-a11y.mjs` (keyboard focus and what screen readers are told, in the same way) and `test-tools.mjs`. |
 | `tools/test-all.mjs` | Runs every test file, each in its own process. |
 | `tools/sim.mjs` | A bot plays many games and reports balance numbers. |
 | `tools/bench.mjs` | Times the engine: milliseconds per turn and where they go. |

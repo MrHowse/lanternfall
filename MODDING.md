@@ -3242,7 +3242,10 @@ and the city lamp once their tiles are seen. It only reads, so a mod can call it
 from anywhere, or wrap it to add a line:
 `const d = Game.prototype.describeSurroundings; Game.prototype.describeSurroundings = function () { return d.call(this) + ' Spores drift here.'; };`.
 It names only what `visibleMonsters()` and `lv.seen` allow, so a mod's
-monster that hides itself stays hidden here too. The `'describe'` hint (last in
+monster that hides itself stays hidden here too. `game.describeAt(x, y)` names
+one tile the same way (`cave rat, 2 east, asleep`, or `2 east`): it is what is
+read out while you aim. `ui.say(text)` puts a line in the screen-reader live
+region (`#sr-log`, outside `#app` so an open sheet does not silence it). The `'describe'` hint (last in
 `HINTS`) teaches the key on arriving at a depth once the guide is done.
 
 **Dangers off screen.** When a danger (`game.dangers()`) is outside the view

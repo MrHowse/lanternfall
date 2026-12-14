@@ -43,6 +43,13 @@ export const describeMethods = {
     return here ? `lantern set down ${where(p, l.x, l.y)}` : `lantern set down on depth ${l.depth}`;
   },
 
+  // What an aim is on, read out while you aim a throw, wand, shot or hook: a
+  // monster you can see, as In sight names it, or else just where the tile is.
+  describeAt(x, y) {
+    const p = this.player, m = this.monsterAt(x, y), at = where(p, x, y);
+    return m && this.canSee(m) && !m.disguised ? `${this.name(m).replace(/^the /, '')}, ${at}, ${this.describeState(m)}` : at;
+  },
+
   describeSurroundings() {
     const s = this.s, p = this.player, lv = this.level;
     if (!s || !p || !lv) return '';

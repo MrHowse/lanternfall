@@ -387,6 +387,30 @@ What changed, newest first, written for players. Each entry ends with a short
   *New descent* fail; they now read as the defaults. A zoom out of range (from
   an edited export file) is brought back into 14 to 44.
   *For modders:* `readMeta()` in `src/store.js`.
+- **Tab stays in the sheet.** In Help on any topic but the first, on the title
+  screen after *Import* was cancelled, and from the name field when making a
+  delver, Tab or Shift+Tab could leave the open sheet for the page behind (or
+  the browser's own bar), or not go round at all. It now goes round the
+  sheet's own buttons and fields, and skips the Help topics that are not
+  chosen.
+- **Closing a sheet puts you back where you were.** Keyboard focus was left
+  nowhere when a sheet closed, so the next Tab started again from the top of
+  the page. It now goes back to the button or side-panel row that opened the
+  sheet.
+- **Screen readers hear what happens in a shop.** Buying, selling, paying for a
+  service, the stash and the bounty board were silent while the sheet was open,
+  and stayed so after it closed. The game's spoken line no longer sits behind
+  the open sheet.
+- **The arrow keys' choice is read out.** In a shop the item the arrow keys
+  choose is now read out with its price (or why it cannot be sold), and in the
+  pack the button that Enter presses now names the item it acts on.
+- **Aiming is read out.** Aiming a throw, wand, shot or hook said nothing to a
+  screen reader, not even "the splash will reach you". The warning, how to
+  aim, and what the aim is on (a monster, with how far and which way, or just
+  the distance) are now read out as they change.
+  *For modders:* `game.describeAt(x, y)`, `ui.say(text)`.
+- **The Hints and guide switches have names.** In *Text and hints* they were
+  read out only as "On" or "Off"; they are now "Hints" and "The guide".
 
 ## Sound, sight and controls (December 2026)
 
