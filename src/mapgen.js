@@ -460,8 +460,19 @@ export function generateTown(rng, shops = [], isOpen = () => true) {
   // lamp post. A shop left over with no building plot takes a spare stall.
   lv.stalls = [];
   const byStall = new Map();
-  for (const s of stallShops) if (TOWN_STALLS[s.stall] && !byStall.has(s.stall)) byStall.set(s.stall, s);
-  for (const s of [...free, ...bumped]) { const i = STALL_SPARE.find((k) => !byStall.has(k)); if (i == null) break; byStall.set(i, s); }
+  // A stall shop that asks for a stall that does not exist, or one already taken,
+  // goes to a spare stall like a shop with no plot (and the mod's author is told).
+  const misplaced = [];
+  for (const s of stallShops) {
+    if (TOWN_STALLS[s.stall] && !byStall.has(s.stall)) { byStall.set(s.stall, s); continue; }
+    misplaced.push(s);
+    console.warn(`Shop '${s.id}' asks for stall ${s.stall}, which ${TOWN_STALLS[s.stall] ? `is taken by '${byStall.get(s.stall).id}'` : `does not exist (0-${TOWN_STALLS.length - 1})`}: it takes a spare stall if one is free.`);
+  }
+  for (const s of [...misplaced, ...free, ...bumped]) {
+    const i = STALL_SPARE.find((k) => !byStall.has(k));
+    if (i == null) { console.warn(`Shop '${s.id}' has nowhere to stand in Emberwell: every plot and spare stall is taken.`); continue; }
+    byStall.set(i, s);
+  }
   for (const [i, shop] of [...byStall].sort((a, b) => a[0] - b[0])) {
     const st = TOWN_STALLS[i], open = shop.stall == null || isOpen(shop) !== false;
     for (let y = st.y; y < st.y + st.h; y++) for (let x = st.x; x < st.x + st.w; x++) set(lv, x, y, T.HOUSE);

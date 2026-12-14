@@ -53,9 +53,11 @@
 // src/remnants.js). The bot never trades with them: it declines a parley, treats
 // a member at peace as a wall (bfs) and never bumps one twice (Bot.step), so the
 // A/B should come out near 0. --no-streets (group 10, item 3) is the world too:
-// Emberwell's market stalls stay shuttered (game.noStreets, src/streets.js).
-// The bot ignores the stalls (it never visits one: its town walk names its
-// shops), so with a veteran it measures only the square's new layout. With one, the same seeds are played with the
+// Emberwell's district stalls are not built at all (game.noStreets, src/town.js
+// makeTown), so the square is paved as before group 10 and the dice match a
+// build without the stalls. The bot ignores the stalls (it never visits one: its
+// town walk names its shops), so the A/B measures only the square's layout
+// (shuttered or open stalls in the way of its walks). With one, the same seeds are played with the
 // default bot too and the report ends with the A/B line (abLine); --no-ab skips that.
 //
 // --dawn (group 7): when the bot lifts the Dawnstone it takes THE DAWN ROAD
@@ -2080,7 +2082,7 @@ export function playRun(reg, seed, opts = {}) {
   g.noSecrets = !!opts.noSecrets;
   // Long game II, item 4: --no-remnants (the world): no Remnants' holds (src/remnants.js).
   g.noRemnants = !!opts.noRemnants;
-  // Long game III, item 3: --no-streets (the world): Emberwell's stalls stay shuttered (src/streets.js).
+  // Long game III, item 3: --no-streets (the world): no district stalls in Emberwell's square (src/town.js makeTown).
   g.noStreets = !!opts.noStreets;
   const unlockTotals = opts.unlocks ? withLoreTotal(opts.chronicle?.totals, opts.chronicle, reg) : null; // --unlocks
   // group 8: opts.walk (a death record) walks a fallen delver's road on its seed (src/walkroad.js); the CLI never does.

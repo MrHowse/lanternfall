@@ -697,7 +697,7 @@ api.editItem('w_sparks', { shop: 'tinker', shopQty: 1 }); // an item can ask to 
 |---|---|
 | `plot` | Which of the town's eight building plots it takes (0-7). The base shops use 0-6 and the Drowned Archive 7; a new shop (or one whose plot is already taken) takes the first free plot. A shop left with no plot takes a spare **market stall** in the square (`stall` 6 or 7, see Market stalls below); shops beyond that don't appear. A town kept in a save from before the shop existed gets a door for it on load; a door whose shop is gone (its mod removed) goes to a shop without one, or turns back into a house. |
 | `yields` | `true`: the shop gives up its plot to a shop without one when the town is full, or to a shop that asks for the same plot, and moves to a spare stall if one is free. The Drowned Archive yields (its Codex is also in the Chronicle), so a mod's shop always finds a plot. |
-| `stall` | A market stall in the square instead of a building plot (0-7, `TOWN_STALLS` in `src/mapgen.js`): see Market stalls. |
+| `stall` | A market stall in the square instead of a building plot (0-7, `TOWN_STALLS` in `src/mapgen.js`): see Market stalls. The base stalls use 0-5. A stall that does not exist or is already taken (an earlier shop has it) sends the shop to a free spare stall (6 or 7) with a console warning; with none free it does not appear, and the console says so. |
 | `sign` | A short name for the awning (a stall's roof is 5 tiles wide); the full `name` is used everywhere else. |
 | `opens(game)` | A stall shop only: false keeps its stall shuttered on this descent. Read once, when the town is built. |
 | `enter` | The log line when you walk in (default `You step into <name>.`). |
@@ -758,7 +758,8 @@ It reads `game.s.chron`, the Chronicle as the night began, so a district relit t
 opens from the next descent; the Night card says so the night its last lamp is first
 relit (a second `'lampLit'` reducer, `streetLines`). No new Chronicle key. Never on
 Today's descent, a walked road, a descent with memories off, or with
-`game.noStreets` (`game.streetsOn()`; the sim's `--no-streets`).
+`game.noStreets` (`game.streetsOn()`; the sim's `--no-streets`, which also leaves the
+district stalls unbuilt, so the square is paved as it was before them and an A/B keeps its dice).
 
 Each stall sells breadth for run gold, never strength, and serves you once a trip home
 (`s.street.used`, cleared when `s.town.trips` moves on). Numbers in `STREET` (on `--tune`):
@@ -777,7 +778,13 @@ Each stall sells breadth for run gold, never strength, and serves you once a tri
 price); walking away costs nothing. The in-place swaps keep the item (its id, plus,
 affix and the hand it is in) and change only `it.type`; never for a relic, a ring that
 clings, untried gear, a cursed piece you wear, or a kind you have not identified (the
-options would name it). Each service done pushes the `'street'` fx (a sound) and emits
+options would name it). The band is measured from what the piece was worth as found:
+its first rework stores that on the item as `it.found`, and every later rework of it reads
+`it.found`, so a chain of reworks moves sideways and never climbs. An option is never a
+kind whose `depth[0]` is deeper than both the piece's own `depth[0]` and the deepest depth
+of this descent. A choice service with nothing to offer shows why in its note
+(`STREET_TEXT.nothing`); one you cannot afford says `not enough gold`. A stall's
+empty shelf reads `emptyText` (a shop field) or a default line, not "Sold out". Each service done pushes the `'street'` fx (a sound) and emits
 `'streetService'` (shopId). To add a district stall of your own, add a district with
 lamps, a `STALLS`-shaped shop with `district` and a free `stall`, and services built on
 `game.streetCost` / `streetApply` or your own.
@@ -3638,7 +3645,7 @@ uses). A `when` that throws counts as false.
 
 | id | when | it says | what it does |
 |---|---|---|---|
-| `@register` | the Relit City register is full (`chron.flags.lampsAll`: all 13 lamps have burned again at some point) | It remembers a city relit, every lamp of it, and has learnt to stand in their light | the lamps lit tonight take only half (`registerShare` 0.5) of what they would from its health |
+| `@register` | the Relit City register is full (`chron.flags.lampsAll`: all 13 lamps have burned again at some point), and memories are on tonight (`game.memoriesOn()`) | It remembers a city relit, every lamp of it, and has learnt to stand in their light | the lamps lit tonight take only half (`registerShare` 0.5) of what they would from its health, as measured through the `'wardenHp'` filter (so `--tune wardenPerLamp` and a mod's filter count) |
 | `@secrets` | every district's secrets are open, and secrets are on tonight (not with memories off) | It knows its hidden rooms were opened, and has grown a harder skin | +1 armour (`secretsArmour`), added to a sellsword's |
 | `@codex` | every page of the Codex is in `chron.codex` | It has read the Codex over the Archive's shoulder, and knows the end of every page | +15 health (`codexHp`) |
 | `@line` | your flame carries at least 3 memories tonight (`lineAt`; `s.memories`, so none with memories off) | It remembers the lanterns it put out before yours, and feels them in your flame | +8 health for each memory (`lineHp`) |

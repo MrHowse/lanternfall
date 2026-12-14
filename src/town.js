@@ -89,7 +89,9 @@ export const townMethods = {
 
   // ---------- the town ----------
   makeTown() {
-    const shops = this.reg.shops || [];
+    // With game.noStreets (sim --no-streets) the district stalls are not built at
+    // all, so the square is paved as before group 10 and an A/B keeps its dice.
+    const shops = (this.reg.shops || []).filter((sh) => !(this.noStreets && sh.district && sh.stall != null));
     const lv = generateTown(this.rng, shops, (d) => this.stallOpen?.(d) !== false); // a district's stall is shuttered until it is relit (src/streets.js)
     if (!this.s.town) this.initTown();
     return lv;

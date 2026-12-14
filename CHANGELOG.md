@@ -40,8 +40,11 @@ What changed, newest first, written for players. Each entry ends with a short
   tooltip says what opens it. The Night card tells you when a district is
   relit; a stallholder's bell as a service is done; a once-only hint, a Help
   line and a What's new line. Not on Today's descent, a walked road or with
-  memories off. The square was planned for eight stalls, so the Drowned Archive
-  keeps its plot: a mod's shop with nowhere to stand now takes a spare stall.
+  memories off. The square has eight stalls, two of them spare: when a mod adds a
+  ninth shop, the Drowned Archive gives up plot 7 to it and moves to a spare
+  stall, instead of vanishing. Stall services with nothing to offer say why.
+  A piece reworked again and again stays near what it was worth when found,
+  and is never reworked into gear found only deeper than you have been.
   Saves from before this change cannot be loaded. *For modders:* `TOWN_STALLS`
   and `STALL_SPARE` in `src/mapgen.js`, the shop fields `stall`, `sign` and
   `opens(game)`, `lv.stalls` (`SAVE_VERSION` 15), `game.stallOpen(def)`,

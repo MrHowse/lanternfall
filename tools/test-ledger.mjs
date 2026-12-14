@@ -184,6 +184,16 @@ test('ledger: tend a gutterlight: done when this descent\'s flame tends it, told
   assert.equal(g.ledgerOffer('tend', { pick: (a) => a.find((q) => q?.id === gd.id) || null }, 1, 9), null);
 });
 
+test('ledger: tend never offers a gutterlight a unique holds', () => {
+  const chron = structuredClone(VET);
+  for (const q of chron.gutters) q.holder = 'some-unique';
+  const g = new Game(reg).newRun('ledger-held', 'wanderer', { chronicle: chron });
+  assert.equal(g.ledgerOffer('tend', { pick: (a) => a[0] || null }, 1, 15), null, 'every lantern held: no tend contract');
+  const free = structuredClone(VET);
+  const g2 = new Game(reg).newRun('ledger-held', 'wanderer', { chronicle: free });
+  assert.ok(g2.ledgerOffer('tend', { pick: (a) => a[0] || null }, 1, 15), 'none held: one is offered');
+});
+
 test('ledger: find a landmark: only one found after taking it counts, in that district', () => {
   const g = new Game(reg).newRun('ledger-landmark', 'wanderer', { chronicle: VET });
   const d = DISTRICTS.find((q) => q.id === 'bellwater');

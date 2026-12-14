@@ -1491,7 +1491,7 @@ export class UI {
     };
     const rows = (s) => {
       const list = lists[s]();
-      if (!list.length) return `<div class="empty">${s === 'left' ? (home ? 'The chest is empty.' : 'Sold out until your next trip down.') : 'Your pack is empty.'}</div>`;
+      if (!list.length) return `<div class="empty">${s === 'left' ? (home ? 'The chest is empty.' : shop?.stall != null && !shop.stock ? (shop.emptyText || 'Nothing for sale here: this stall offers one service, below.') : 'Sold out until your next trip down.') : 'Your pack is empty.'}</div>`;
       const row = (it, i) => `<button class="row${s === side && i === sel[s] ? ' sel' : ''}${s === 'right' && g.isEquipped(it) ? ' eq' : ''}" data-side="${s}" data-i="${i}"${s === side && i === sel[s] ? ' aria-current="true"' : ''}><span class="g" style="color:${colourOf(it, s)}">${esc(g.idef(it).glyph)}</span><span class="nm">${nameOf(it, s)}</span><span class="r">${home && s === 'right' && g.isEquipped(it) ? `<span class="tag">${esc(this.slotWord(it))}</span>` : ''}${price(it, s)}</span></button>`;
       return s === 'right' ? this.groupedRows(list, row) : list.map(row).join('');
     };

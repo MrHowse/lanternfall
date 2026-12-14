@@ -96,7 +96,11 @@ export const LONG_MEMORY = {
 
 const lampsTaken = (g) => {
   const n = g.lampsLit?.() || 0;
-  return n && g.wardenHpFor ? g.wardenHpFor(0) - g.wardenHpFor(n) : 0;
+  if (!n || !g.wardenHpFor) return 0;
+  // Through the 'wardenHp' filter, as the Warden's own health is (src/lamps.js
+  // wardenWakes), so --tune wardenPerLamp and mods' filters are answered in proportion.
+  const hp = (k) => Math.round(g.ask ? g.ask('wardenHp', g.wardenHpFor(k), k) : g.wardenHpFor(k));
+  return Math.max(0, hp(0) - hp(n));
 };
 
 export const WARDEN_LONG = [
@@ -104,7 +108,8 @@ export const WARDEN_LONG = [
     id: '@register',
     line: 'It remembers a city relit, every lamp of it, and has learnt to stand in their light',
     who: 'the relit city',
-    when: (g) => !!g.s?.chron?.flags?.lampsAll,
+    // Not with memories off: that descent shutters the relit city's stalls.
+    when: (g) => !!g.s?.chron?.flags?.lampsAll && (g.memoriesOn ? g.memoriesOn() : !g.s?.flame?.off),
     apply(g, m) { addHp(m, lampsTaken(g) * (1 - LONG_MEMORY.registerShare)); },
   },
   {

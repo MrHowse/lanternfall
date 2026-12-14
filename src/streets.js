@@ -107,7 +107,11 @@ export const streetMethods = {
   streetNote(kind, shopId) {
     if (this.stallUsed(shopId)) return W.used;
     const n = { swap: STREET.swap, recast: STREET.recast, regrind: STREET.regrind, graft: STREET.graft }[kind];
-    return n ? `${n} gold` : '';
+    if (!n) return '';
+    // A choice service that has nothing to offer says why, not just its price.
+    if (this.inShop(shopId) && !this[`${kind}Options`]?.().length) return W.nothing[kind] || W.used;
+    if ((this.player?.gold || 0) < n) return `${n} gold: ${W.short}`;
+    return `${n} gold`;
   },
   streetApply(kind, shopId) {
     const s = this.s;
@@ -154,6 +158,7 @@ export const streetMethods = {
     } else {
       // In place: the same item (its id, plus, affix and where it is worn), another kind.
       const was = this.itemName(it);
+      it.found ??= this.idef(it)?.value ?? 0;
       it.type = o.to;
       this.identify?.(o.to);
       const now = this.aName({ ...it, qty: 1 });
@@ -187,9 +192,14 @@ export const streetMethods = {
   sidegrades(it) {
     const d = this.idef(it);
     if (!d || d.relic || d.clings || it.veiled || !this.isKnown(it) || this.isStuck?.(it)) return []; // never an unknown: its options would name it
-    const v = d.value ?? 0, [lo, hi] = STREET.band;
+    // The band is measured from the worth of the thing as it was found (it.found,
+    // set at its first rework), so reworking it again and again never climbs:
+    // only sideways. And never into something that is only found deeper than
+    // both it and the deepest you have been this descent.
+    const v = it.found ?? d.value ?? 0, [lo, hi] = STREET.band;
+    const deep = Math.max(d.depth?.[0] ?? 1, this.s?.stats?.deepest ?? 1);
     return this.reg.items
-      .filter((x) => x.kind === d.kind && x.id !== d.id && !x.relic && !x.clings && !x.noShelf && (x.freq > 0 || x.shop) && !!x.launcher === !!d.launcher && (x.value ?? 0) >= v * lo && (x.value ?? 0) <= v * hi)
+      .filter((x) => x.kind === d.kind && x.id !== d.id && !x.relic && !x.clings && !x.noShelf && (x.freq > 0 || x.shop) && !!x.launcher === !!d.launcher && (x.value ?? 0) >= v * lo && (x.value ?? 0) <= v * hi && (x.depth?.[0] ?? 1) <= deep)
       .sort((a, b) => Math.abs((a.value ?? 0) - v) - Math.abs((b.value ?? 0) - v) || (a.value ?? 0) - (b.value ?? 0));
   },
   sideOptions(items) {

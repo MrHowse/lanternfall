@@ -29,7 +29,8 @@
 //   regrind   Choir Loft: gold to regrind a lens
 //   graft     Graft-House: gold to rework a ring or a charm
 //   band      what a recast, regrind or graft may become: another of its kind
-//             worth between band[0] and band[1] times the old one's worth
+//             worth between band[0] and band[1] times what the piece was worth
+//             as found (it.found, kept from its first rework: no ratchet)
 //   choices   at most this many options in one stall's choice
 export const STREET = {
   swap: 15, swapCap: 90, bomb: 20, bombOil: 2, charts: 40,
@@ -97,6 +98,14 @@ export const STREET_TEXT = {
   shutOff: 'Its shutters stay down on this descent: Today’s descent, a walked road and a descent with memories off are the same for everyone.',
   openTip: (stall) => `Kept by ${stall.keeper}, of ${stall.people}. One service, once a trip home.`,
   used: 'Done this trip. Come home again for another.',
+  // Why a choice service is greyed out (the note beside its button).
+  nothing: {
+    swap: 'no potion or scroll it could swap',
+    recast: 'nothing to pour it as: no weapon of its kind is near its worth',
+    regrind: 'no lens it could grind into another',
+    graft: 'no ring or charm it could rework',
+  },
+  short: 'not enough gold',
   // The services.
   swapName: 'Swap a potion or a scroll',
   swapDesc: (n, cap) => `Hand Bettany one potion or scroll; she gives you a different one of its kind, worth no more than yours (or ${cap} gold). ${n} gold. Unknown kinds stay unknown.`,

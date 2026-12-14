@@ -18,7 +18,7 @@ import * as L from '../src/data/lamps.js';
 import { WARDEN_LONG, LONG_MEMORY, WARDEN_MEMORY_MAX } from '../src/data/warden-memory.js';
 import { CODEX } from '../src/data/echoes.js';
 import { FX_SOUNDS, SOUNDS } from '../src/data/sounds.js';
-import { TUNING } from '../src/data/tuning.js';
+import { TUNING, FILTER_TUNES } from '../src/data/tuning.js';
 import { HINTS } from '../src/data/hints.js';
 import { WHATS_NEW } from '../src/ui-whatsnew.js';
 
@@ -74,6 +74,38 @@ test('the relit city: half of what tonight\'s lamps take comes back', () => {
   // The register alone, without lampsAll (an unfinished one), teaches nothing.
   const part = advanceChronicle(emptyChronicle(), { name: 'Kit' }, [{ t: 'lampLit', depth: 2 }]).chron;
   assert.deepEqual(ids(hall(part, 'wl-2c').g), []);
+});
+
+test('the relit city answers in proportion: a share other than a half, a --tune of the lamps, and the wardenHp filter', () => {
+  const chron = withRegister(), lamps = [2, 3, 4, 5, 6];
+  const keep = { ...LONG_MEMORY };
+  try {
+    LONG_MEMORY.registerShare = 0.25;
+    let { w } = hall(chron, 'wl-2d', { lamps });
+    const taken = L.WARDEN_PER_LAMP * lamps.length;
+    assert.equal(w.maxHp, L.WARDEN_BASE_HP - taken + Math.round(taken * 0.75), 'a quarter taken, three quarters back');
+    LONG_MEMORY.registerShare = 0.5;
+    // Through the 'wardenHp' filter, as the Warden's own health is: a filter that
+    // doubles what the lamps take doubles what comes back.
+    // (--tune wardenPerLamp goes through that filter.)
+    const r2 = makeRegistry();
+    FILTER_TUNES.wardenPerLamp(r2, 2 * L.WARDEN_PER_LAMP);
+    const g = new Game(r2);
+    quiet(() => g.newRun('wl-2e', 'wanderer', { chronicle: chron }));
+    g.s.lamps = Object.fromEntries(lamps.map((x) => [x, true]));
+    const tonight = g.wardenHpTonight();
+    assert.equal(tonight, L.WARDEN_BASE_HP - 2 * taken + Math.round(2 * taken * 0.5), 'twice taken, half of that back');
+    // Memories off: the relit city's stalls are shuttered, so it learns nothing from it.
+    assert.deepEqual(ids(hall(chron, 'wl-2f', { lamps, run: { memories: false } }).g), []);
+  } finally { Object.assign(LONG_MEMORY, keep); }
+});
+
+test('the warden-long hint: only once the woken Warden has a long memory', () => {
+  const h = HINTS.find((x) => x.id === 'warden-long');
+  assert.equal(!!h.when(hall(emptyChronicle(), 'wl-h1').g, { t: 'tick' }), false, 'an empty Chronicle: no hint');
+  const { g } = hall(withCodex(), 'wl-h2');
+  assert.equal(!!h.when(g, { t: 'tick' }), true, 'the Codex read: the hint');
+  assert.equal(!!h.when(g, { t: 'move' }), false, 'only on a tick');
 });
 
 test('the opened vaults: every district\'s secrets open gives it armour, stacking with a sellsword\'s', () => {

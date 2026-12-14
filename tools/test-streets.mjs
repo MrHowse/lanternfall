@@ -48,6 +48,7 @@ const stalls = (g) => g.level.stalls || [];
 const openIds = (g) => stalls(g).filter((s) => !s.shut).map((s) => s.id);
 const at = (g, id) => { const d = g.level.shops.find((s) => s.id === id); g.player.x = d.x; g.player.y = d.y; assert.ok(g.interact()); assert.equal(g.s.shop, id); };
 const svcOf = (g, id) => g.shopDef(id).services[0];
+const fresh = (g) => { g.s.street ||= { trip: g.s.town?.trips || 0, used: [] }; return g.s.street; };
 const vet = (seed = 'street', opts = {}) => { const g = new Game(reg).newRun(seed, 'wanderer', { chronicle: VET, ...opts }); g.player.gold = 2000; return g; };
 
 test('streets: one stall for each district with lamps, on stalls 0-5, every service known', () => {
@@ -292,7 +293,7 @@ test('streets: the stalls and their state survive save and load (SAVE_VERSION 15
   assert.equal(k.fitShops(k.level), 0, 'nothing to fit');
 });
 
-test('streets: a mod’s shop can ask for a spare stall, and a ninth plot shop takes one', () => {
+test('streets: a mod’s shop can ask for a spare stall, and the Archive yields plot 7 to a ninth plot shop and takes one', () => {
   const tent = { name: 'tent', setup(api) {
     api.addShop({ id: 'tent', name: 'The Fortune Tent', sign: 'Fortunes', keeper: 'Madame Oss', glyph: '?', colour: '#c9f', greet: 'Hush.', stock: 0, stall: 7, opens: (g) => g.s.seed !== 'shut' });
     api.addShop({ id: 'tinker', name: 'The Tinker', keeper: 'Bram', glyph: '&', colour: '#9cf', greet: 'Clink.', stock: 0 });
@@ -307,6 +308,109 @@ test('streets: a mod’s shop can ask for a spare stall, and a ninth plot shop t
   const shut = new Game(r2).newRun('shut');
   assert.ok(!shut.level.shops.some((s) => s.id === 'tent'));
   assert.ok(shut.level.stalls.find((s) => s.id === 'tent').shut);
+});
+
+test('streets: reworks never climb: the band is from the worth as found, and never into deeper gear', () => {
+  const g = vet('street-ratchet');
+  const w = g.makeItem('shortsword', { ench: 1 }); g.player.inv.push(w); g.player.equip.weapon = w.id;
+  g.identify('shortsword');
+  g.s.stats.deepest = 15; // so only the band holds it back
+  const base = reg.item.shortsword.value, [lo, hi] = STREET.band;
+  // Rework it many times, taking the dearest option every time, a trip home each.
+  for (let k = 0; k < 8; k++) {
+    g.s.town.trips = (g.s.town.trips || 0) + 1;
+    at(g, 'stall_works');
+    if (!g.service('stall_works', 'recast')) { g.leaveShop(); break; }
+    const opts = g.s.pendingChoice.options;
+    for (const o of opts) assert.ok(reg.item[o.to].value <= base * hi && reg.item[o.to].value >= base * lo, `${o.to} within the band of a short sword`);
+    let best = 0; opts.forEach((o, i) => { if (reg.item[o.to].value > reg.item[opts[best].to].value) best = i; });
+    assert.ok(g.choose(best));
+    assert.equal(w.found, base, 'the worth as found is kept on the item');
+    g.leaveShop();
+  }
+  assert.ok(reg.item[w.type].value <= base * hi, `${w.type} is no dearer than the band allows`);
+  // Nothing found only deeper than both the piece and the deepest depth reached.
+  const g2 = vet('street-deep');
+  const h = g2.makeItem('cleaver'); g2.player.inv.push(h); g2.player.equip.weapon = h.id; g2.identify('cleaver');
+  g2.s.stats.deepest = 1;
+  for (const x of g2.sidegrades(h)) assert.ok((x.depth?.[0] ?? 1) <= reg.item.cleaver.depth[0], `${x.id} not deeper than a cleaver`);
+  assert.ok(!g2.sidegrades(h).some((x) => x.id === 'greatsword'), 'no greatsword at the top of the dungeon');
+  g2.s.stats.deepest = 9;
+  assert.ok(g2.sidegrades(h).some((x) => x.id === 'greatsword'), 'once you have been as deep, it may be');
+});
+
+test('streets: never a relic, a ring that clings, or a cursed piece you wear; swap never gives the scroll of calling; charts only on a first arrival', () => {
+  const g = vet('street-never');
+  const relic = g.makeItem('r_blade'); g.player.inv.push(relic); g.identify('r_blade');
+  assert.deepEqual(g.sidegrades(relic), [], 'a relic');
+  const oath = g.makeItem('ring_oath'); g.player.inv.push(oath); g.identify('ring_oath');
+  assert.deepEqual(g.sidegrades(oath), [], 'a ring that clings');
+  const w = g.makeItem('axe'); g.player.inv.push(w); g.player.equip.weapon = w.id; g.identify('axe');
+  assert.ok(g.sidegrades(w).length > 0);
+  w.cursed = true;
+  assert.ok(g.isStuck(w));
+  assert.deepEqual(g.sidegrades(w), [], 'a cursed piece you wear');
+  for (const sc of reg.items.filter((x) => x.kind === 'scroll' && x.id !== 's_summon')) {
+    const it = g.makeItem(sc.id);
+    assert.ok(!g.swapPool(it).some((x) => x.id === 's_summon'), `${sc.id} never swaps for the scroll of calling`);
+  }
+  // Charts: a depth you come back to is not charted again.
+  g.enterLevel(6, { arrive: 'down' });
+  fresh(g).charts = true;
+  g.level.seen.fill(0);
+  g.streetLevelStart({ revisit: true });
+  assert.ok(g.level.seen.every((v) => !v), 'a revisit is not charted');
+  g.streetLevelStart({});
+  assert.ok(g.level.seen.some((v) => v), 'a first arrival is');
+});
+
+test('streets: a greyed-out service says why; a stall’s shelf does not say sold out', () => {
+  const g = vet('street-why');
+  const d = g.player.inv.find((x) => g.idef(x)?.kind === 'weapon');
+  for (const x of g.player.inv.filter((y) => g.idef(y)?.kind === 'weapon')) g.player.inv.splice(g.player.inv.indexOf(x), 1);
+  const dag = g.makeItem('dagger'); g.player.inv.push(dag); g.player.equip.weapon = dag.id; g.identify('dagger');
+  assert.deepEqual(g.sidegrades(dag), [], 'nothing near a dagger’s worth');
+  at(g, 'stall_works');
+  assert.equal(svcOf(g, 'stall_works').cost(g), null);
+  assert.equal(g.streetNote('recast', 'stall_works'), STREET_TEXT.nothing.recast);
+  g.leaveShop();
+  const w = g.makeItem('axe'); g.player.inv.push(w); g.player.equip.weapon = w.id; g.identify('axe');
+  g.player.gold = 5;
+  at(g, 'stall_works');
+  assert.match(g.streetNote('recast', 'stall_works'), new RegExp(`${STREET.recast} gold: ${STREET_TEXT.short}`));
+  g.player.gold = 999;
+  assert.equal(g.streetNote('recast', 'stall_works'), `${STREET.recast} gold`);
+  assert.ok(d || true);
+  for (const k of ['swap', 'recast', 'regrind', 'graft']) assert.ok(STREET_TEXT.nothing[k], k);
+  const ui = root('src/ui.js');
+  assert.match(ui, /shop\?\.stall != null && !shop\.stock/, 'the stall sheet has its own empty-shelf line');
+});
+
+test('streets: a mod stall that does not exist or is taken goes to a spare stall, with a warning; a stall shop never gets a building door on load', () => {
+  const mk = (stall, id) => ({ name: id, setup(api) { api.addShop({ id, name: `The ${id}`, keeper: 'Oss', glyph: '?', colour: '#c9f', greet: 'Hush.', stock: 0, stall }); } });
+  const warn = console.warn, said = [];
+  console.warn = (m) => said.push(String(m));
+  try {
+    const r2 = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, [...mods, mk(9, 'modA'), mk(0, 'modB')]);
+    const g = new Game(r2).newRun('mod-stall');
+    const a = g.level.stalls.find((s) => s.id === 'modA'), b = g.level.stalls.find((s) => s.id === 'modB');
+    assert.ok(a && STALL_SPARE.includes(a.stall), 'stall 9 does not exist: a spare stall');
+    assert.ok(b && STALL_SPARE.includes(b.stall), 'stall 0 is the Cask Hatch’s: a spare stall');
+    assert.equal(g.level.stalls.find((s) => s.stall === 0).id, 'stall_cellar');
+    assert.ok(said.some((m) => m.includes("'modA'")) && said.some((m) => m.includes("'modB'")), 'the author is told');
+  } finally { console.warn = warn; }
+  // Loading a town built before a stall shop existed never gives it a plot's door.
+  const g = new Game(reg).newRun('fit-stall', 'wanderer');
+  const before = g.level.shops.length;
+  g.fitShops(g.level);
+  assert.ok(!g.level.shops.some((s) => s.id.startsWith('stall_')), 'a shuttered district stall gets no door');
+  assert.equal(g.level.shops.length, before);
+});
+
+test('streets: --no-streets builds no district stalls, so the square is as it was before them', () => {
+  const g = new Game(reg); g.noStreets = true; g.newRun('street-none', 'wanderer', { chronicle: VET });
+  assert.deepEqual(g.level.stalls, []);
+  for (const st of TOWN_STALLS.slice(0, 6)) assert.notEqual(tileAt(g.level, st.x, st.y), T.HOUSE, 'paving where a stall would be');
 });
 
 test('streets: the sound, Help, What’s new, MODDING, CHANGELOG, roadmap; a whole veteran bot run finishes', () => {
