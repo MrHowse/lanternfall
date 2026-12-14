@@ -188,12 +188,14 @@ export class UI {
         // saves over it or removes it, this one stops saving (src/ui-saves.js).
         this.saveText = save ? undefined : store.raw(SAVE_KEY);
         g.msg('Welcome back. Your descent continues.', 'story');
-        // The descent as it stood when taken up: until it changes, this window has
+        // The descent as it stood when taken up: until it is played, this window has
         // nothing of its own to write (save(), so an untouched window that is
-        // hidden or closed does not push another window off this descent). Set
-        // before after(), whose periodic save would otherwise write it now.
-        this.cleanText = save ? undefined : JSON.stringify(g.toJSON());
-        this.setGame(g); this.after();
+        // hidden or closed does not push another window off this descent). Taken
+        // once boot's own after() has run (the guide may speak then), with saves
+        // held until it is, so its periodic save does not write it now.
+        this.booting = true;
+        try { this.setGame(g); this.after(); } finally { this.booting = false; }
+        this.cleanText = save ? undefined : this.playedText(g.toJSON());
         return;
       }
       catch (e) {
@@ -813,17 +815,22 @@ export class UI {
 
   save(force) {
     const g = this.game;
-    if (!g || g.s.over) return;
+    if (!g || g.s.over || this.booting) return;
     if (!force && this.actions % 12 !== 0) return;
     // Another window has saved this descent since, or ended it: write nothing,
     // and leave it once the action under way is done (src/ui-saves.js).
     if (this.saveTaken()) { queueMicrotask(() => this.leaveDescent()); return; }
     // Nothing has happened since this window took the descent up or last stored it: write nothing.
-    const data = g.toJSON(), text = JSON.stringify(data);
+    const data = g.toJSON(), text = this.playedText(data);
     // (Unless the save is gone since storage was cleared: then even an unchanged copy is stored.)
     if (text === this.cleanText && !(this.saveText === null && store.raw(SAVE_KEY) == null)) return;
     if (this.persist(SAVE_KEY, data)) { this.saveText = store.raw(SAVE_KEY); this.cleanText = text; }
   }
+
+  // A save as far as play goes, for that check: the log, hints and the guide
+  // change without a turn (a look, a refusal, the lamplighter's next line), and
+  // writing for them alone would put this window's older copy over the one played.
+  playedText(data) { return JSON.stringify({ ...data, log: null, hints: null, guide: null }); }
 
   // Write to localStorage, and say so (once) when it fails, rather than letting
   // the game quietly resume from an older save next time.

@@ -216,10 +216,10 @@ export function installSavesUi(UI) {
     }
     const g = this.game;
     if (g && !g.s.over && this.saveText != null && store.raw(SAVE_KEY) == null) {
-      const changed = JSON.stringify(g.toJSON()) !== this.cleanText;
+      const changed = this.playedText(g.toJSON()) !== this.cleanText;
       this.saveText = null; // not stored now: the next save writes it
       g.msg('The browser’s storage for Lanternfall was cleared. This window keeps its descent, Chronicle and settings, and stores them again.', 'bad');
-      if (!changed) this.cleanText = JSON.stringify(g.toJSON()); // that line is no change of this window's own
+      if (!changed) this.cleanText = this.playedText(g.toJSON()); // that line is no change of this window's own
       if (typeof document !== 'undefined') this.renderLog?.();
       if (changed && (typeof document === 'undefined' || !document.hidden)) this.save(true);
     }

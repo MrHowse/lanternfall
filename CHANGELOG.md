@@ -714,6 +714,21 @@ What changed, newest first, written for players. Each entry ends with a short
   What's new card) after a win started the recommended delver at the Warden tier
   you chose last, though the guided sheet shows no tier. It plays at tier 0 now,
   and the tier you chose waits on the full sheet for your next descent.
+- **A window you only looked in no longer stops the one you play in.** A second
+  tab or window that you only opened still wrote its older copy back when you
+  hid or closed it, if anything had been added to its log there: the guide's
+  lamplighter speaking as it opened, or a key that takes no time (`D`, `g` with
+  nothing there, `<` in town, or `z`, `v` or `S` with nothing to use). The
+  window you were playing in then stopped and lost the turns since its last
+  save. Only a turn taken in a window, or something done to the world, counts now.
+- **A save made as you come down the stairs loads seeing the same.** When a new
+  level's arrival lit something near the stairs (a brazier, a gutterlight, a
+  kept lamp), you did not see by it until your first move, but a save made at
+  that moment did, so reloading there could change how the rest of the descent
+  went. You now see by it as you arrive, as the save does.
+- **The Warden's swallowed spell is told once.** "The Warden's silence swallows
+  half the spell" was said again after every reload; it is now said once a
+  fight, reload or not.
 
 ## Sound, sight and controls (December 2026)
 

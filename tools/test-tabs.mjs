@@ -185,6 +185,48 @@ await test('descent: a tab opened on the descent and closed (or hidden) untouche
   await ctx.close();
 });
 
+// Round six: what an untouched tab does on its own at boot (the lamplighter's
+// next line on a guided descent), or for a key that spends no time (D, g, <, z,
+// v and S refusals), is only log, hint or guide bookkeeping: it does not make
+// that tab's older copy one to write. A turn taken in it still does.
+await test('descent: a tab whose boot moved the guide on, or that only looked, does not push the playing tab off it; one that played does', async () => {
+  for (const how of ['guide', 'look', 'play']) {
+    const ctx = await browser.newContext();
+    const A = await open(ctx);
+    await begin(A, 'tabs-look', 'Al');
+    await play(A, 3);
+    if (how === 'guide') {
+      // A guided descent whose lamplighter is due its second line: whichever window acts next says it.
+      await A.evaluate(() => { const ui = window.lanternfall, g = ui.game; g.s.guide = { obj: {}, lamp: { id: null, said: 1, at: -100, start: 0 }, hidden: false, done: null }; });
+    }
+    await A.evaluate(() => window.lanternfall.save(true));
+    const before = await stored(A, 'lanternfall.save.v1');
+    const B = await open(ctx);
+    assert.equal(await B.evaluate(() => window.lanternfall.game?.s.turn), before.turn);
+    if (how === 'guide') assert.equal(await B.evaluate(() => window.lanternfall.game.s.guide.lamp.said), 2, 'the lamplighter spoke as B booted');
+    if (how === 'look') {
+      for (const k of ['D', 'g', '<', 'z', 'v', 'Shift+S']) { await B.keyboard.press(k); await B.keyboard.press('Escape'); }
+      assert.equal(await B.evaluate(() => window.lanternfall.game.s.turn), before.turn, 'no time passed in B');
+    }
+    if (how === 'play') await B.keyboard.press('.');
+    await A.bringToFront();
+    await play(A, 6);
+    const turn = await live(A);
+    await B.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await B.close({ runBeforeUnload: true });
+    await A.waitForTimeout(300);
+    if (how === 'play') {
+      assert.equal((await stored(A, 'lanternfall.save.v1')).turn, before.turn + 1, 'B played a turn and stored it');
+      assert.equal(await live(A), null, 'A gives way to it');
+    } else {
+      assert.equal(await live(A), turn, `A plays on (${how})`);
+      assert.equal((await title(A)).note, null);
+      assert.equal((await stored(A, 'lanternfall.save.v1')).turn, before.turn, `B wrote nothing (${how})`);
+    }
+    await ctx.close();
+  }
+});
+
 await test('descent: a new descent on the same seed and name in another tab is told as a new descent', async () => {
   const ctx = await browser.newContext();
   const A = await open(ctx);

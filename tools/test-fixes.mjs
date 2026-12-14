@@ -36,6 +36,7 @@ import { TILE } from '../src/tiles.js';
 import { STAGGER_FRAC } from '../src/data/tells.js';
 import { GREASE } from '../src/data/surfaces.js';
 import { landmarkArena } from './landmark-kit.mjs';
+import { chronicleFor } from './chronicle-fixtures.mjs';
 import { store, SAVE_KEY, OLD_SAVE_KEY, FILEMODS_KEY } from '../src/store.js';
 import { ANCESTRIES } from '../src/data/ancestries.js';
 import { Audio } from '../src/audio.js';
@@ -2718,6 +2719,21 @@ test('invariants-3 (round five): a lamp that caught while a bone cage stood keep
   g.markRing(l);
   assert.deepEqual(lv.lit, before, 'no holes in the ring');
   assert.equal(JSON.stringify(reload(g)), JSON.stringify(g), 'a save round trip changes nothing');
+});
+
+test('roundtrip-1 (round six): down the stairs onto light the arrival lit (a brazier, a gutterlight), a save made then loads seeing the same, and plays on the same', () => {
+  const chron = chronicleFor('veteran', reg);
+  for (const [seed, depth] of [['arrive-26', 10], ['arrive-28', 9]]) {
+    const g = quiet(() => new Game(reg).newRun(seed, { calling: 'lamplighter', ancestry: reg.ancestries[0].id, attr: { might: 10, agility: 10, wits: 10, grit: 10 } }, { chronicle: chron }));
+    for (let d = 1; d <= depth; d++) { quiet(() => g.enterLevel(d)); g.player.hp = g.player.maxHp; }
+    const lv = g.level, p = g.player;
+    assert.deepEqual([p.x, p.y], [lv.start.x, lv.start.y], `${seed} d${depth}: on the stairs`);
+    const g2 = reload(g);
+    assert.deepEqual([...g2.vis], [...g.vis], `${seed} d${depth}: the same in view`);
+    assert.deepEqual([...g2.level.seen], [...lv.seen], `${seed} d${depth}: the same seen`);
+    quiet(() => { g.exploreStep(); g2.exploreStep(); });
+    assert.equal(g2.rng.s, g.rng.s, `${seed} d${depth}: and plays on the same`);
+  }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

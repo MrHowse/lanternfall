@@ -140,7 +140,7 @@ export const magicMethods = {
   spellHurt(m, n) {
     const w = m?.memory?.spellWard;
     if (w == null || (m.phase > 0 && !m.memory.spellWardAll)) return n;
-    if (!this._spellWardSaid) { this._spellWardSaid = true; this.msg(MAGIC_TEXT.spellWard, 'warn'); }
+    if (!m.spellWardSaid) { m.spellWardSaid = true; this.msg(MAGIC_TEXT.spellWard, 'warn'); } // kept on it, so a save keeps it said
     return Math.max(1, Math.round(n * w));
   },
   // A spell's blow on m (it wakes and hunts you). Damage kind 'fire' or 'light'.

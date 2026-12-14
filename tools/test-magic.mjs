@@ -284,6 +284,21 @@ test('the Warden that remembers a wickwright: spells deal half in its first phas
   assert.equal(g.spellHurt(m, 10), 10);
 });
 
+test('roundtrip-2 (round six): the Warden that remembers a wickwright says it swallows half the spell once, a save and load between included', () => {
+  const g = arena('warden-said');
+  const m = put(g, 'ogre', 26, 19);
+  m.memory = {}; WARDEN_ADAPT.wickwright.apply(g, m);
+  const said = (gg) => gg.s.log.filter((l) => l.text === MAGIC_TEXT.spellWard).reduce((a, l) => a + (l.n || 1), 0);
+  g.spellHurt(m, 10);
+  assert.equal(said(g), 1);
+  const g2 = new Game(reg, JSON.parse(JSON.stringify(g)));
+  const m2 = g2.s.monsters.find((q) => q.id === m.id);
+  assert.equal(g2.spellHurt(m2, 10), 5, 'still half');
+  g.spellHurt(m, 10);
+  assert.equal(said(g), 1, 'once');
+  assert.equal(said(g2), 1, 'and not again after a load');
+});
+
 test('save and load mid-spell: motes, searing glass, the ward and the last cast come back, and play goes on the same (SAVE_VERSION 15)', () => {
   assert.equal(SAVE_VERSION, 15);
   const g = arena('save', 5, 8), p = g.player;

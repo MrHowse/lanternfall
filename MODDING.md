@@ -1131,7 +1131,8 @@ the handlers are done. To keep something away from where the player really came
 in, measure from `info.land`, not the drawn cells: what fell in ahead of them
 (`umbralArrive`) is set down 3 steps from it, and play may differ from there.
 Sight worked out while they are held (`game.afterMove`) marks nothing on the
-map, and it is worked out again from where they land. Revisits and everything after the arrival roll on the
+map, and it is worked out again once they are done, from where they land (on the
+stairs too, so light a handler lit is in view at once, as in a save loaded then). Revisits and everything after the arrival roll on the
 run's own stream, as before.
 
 Your level must set `lv.start` (where you arrive; it becomes the stairs up) and
@@ -1764,7 +1765,8 @@ lit or not.
 
 **The Warden remembers a wickwright** (`WARDEN_ADAPT.wickwright`): its
 `m.memory.spellWard` (`SPELL_WARD`, 0.5) is the share of a spell's damage it
-takes in its first phase.
+takes in its first phase. The log says so once a fight (`m.spellWardSaid`, kept
+on the Warden so a save keeps it said).
 
 **The bot** (`tools/sim.mjs`, `Bot.castDefend` and `Bot.castAttack`) keeps at
 least `CAST_FLOOR` (250) oil after any spell but Drink and Flicker. Before the
@@ -2853,9 +2855,11 @@ ui.meta)`, which lays only what this window changed over what another stored;
 read them with `readMeta()` (always an object). The descent belongs to the
 window that last saved it: one whose stored descent was saved on, ended or
 replaced elsewhere writes nothing more (`ui.saveTaken()`) and goes back to the
-title screen. A window writes the descent only once it has changed since the
+title screen. A window writes the descent only once it has been played since the
 window took it up or last stored it, so one merely opened (or taken up again
-with *Continue*) and closed again changes nothing. Each descent carries `game.s.runId`, set by `ui.newRun` (not
+with *Continue*) and closed again changes nothing. What counts is the save
+without its log, hints and guide (`ui.playedText(data)`), taken once boot's own
+`after()` has run: a look (`D`), a refusal or the guide's next line is not play. Each descent carries `game.s.runId`, set by `ui.newRun` (not
 by `Game.newRun`, so a seed still makes the same descent), which tells a new
 descent from the same one saved on, whatever its seed and name; a save from
 before it has none and is told apart by seed and name. A night that did not fit

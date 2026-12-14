@@ -484,7 +484,10 @@ export class Game {
       if (moved) { p.x = moved.x; p.y = moved.y; }
       stepAside();
       this.greaseLanded?.(p.x, p.y); // laid clear of lv.start: now clear of you (src/surfaces.js)
-      if (moved || p.x !== lv.start.x || p.y !== lv.start.y) this.afterMove(); else this.spotTraps();
+      // On lv.start (the stairs) sight is worked out again with the handlers' light
+      // (a gutterlight, a brazier) as loading a save made now works it out; quietly,
+      // so the arrival says and rolls just what it did.
+      if (moved || p.x !== lv.start.x || p.y !== lv.start.y) this.afterMove(); else { this.afterMove({ quiet: true }); this.spotTraps(); }
     }
     // levelStart handlers may change tiles (a city lamp, a landmark): rebuild the chase map so it is not one move stale.
     this.playerMap = this.playerDistances(this.level, this.player.x, this.player.y, this.passable());
