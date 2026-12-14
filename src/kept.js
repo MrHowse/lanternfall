@@ -176,3 +176,20 @@ export function burnKept(c, summary = {}) {
   return lines;
 }
 registerNightEnd(burnKept);
+
+// Night card lines: several kept lamps going out on one night (left alone, not
+// the one the Warden reached for) read as one line, in place of the first.
+export function foldKeptLines(lines = []) {
+  const one = /^The lamp at depth (\d+) has gone out\.$/;
+  const depths = [];
+  let at = -1;
+  const out = [];
+  for (const l of lines) {
+    const m = typeof l === 'string' && l.match(one);
+    if (!m) { out.push(l); continue; }
+    if (at < 0) { at = out.length; out.push(l); }
+    depths.push(Number(m[1]));
+  }
+  if (depths.length > 1) out[at] = KEPT_TEXT.outMany(depths);
+  return out;
+}

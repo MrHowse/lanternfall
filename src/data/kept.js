@@ -34,6 +34,8 @@ const nightsWord = (n) => (n === 1 ? 'one more night' : `${n} more nights`);
 // A kept lamp's nights once topped up (src/kept.js tendLamp, the reducer keepLamp).
 export const keptTopUp = (n) => Math.min(KEEP_MAX, (Number(n) || 0) + 1);
 // Left alone, a kept lamp with n nights found on a later night burns tonight and n - 1 more.
+// 'a, b and c'
+const andList = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const leftAlone = (n) => (n <= 1 ? 'tonight, its last night' : `tonight and ${nightsWord(n - 1)}`);
 
 export const KEPT_TEXT = {
@@ -58,6 +60,8 @@ export const KEPT_TEXT = {
   tended: (n) => `You top up the lamp. It burns brighter, and it is yours this descent: it will burn ${nightsWord(n)} after this one.`,
   // The Night card.
   out: (depth) => `The lamp at depth ${depth} has gone out.`,
+  // Several going out on one night read as one line (foldKeptLines, src/kept.js).
+  outMany: (depths) => `The lamps at depths ${andList(depths)} have gone out.`,
   dimmed: (depth) => `The Warden reached up through the dark: the lamp at depth ${depth} gutters.`,
   dimmedOut: (depth) => `The Warden reached up through the dark, and the lamp at depth ${depth} has gone out.`,
   // The Shaft: during a descent (the night in play counts), and between descents.

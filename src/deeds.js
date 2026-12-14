@@ -8,8 +8,11 @@
 // Derived, not stored: the deeds are read from the Chronicle as it stands
 // (wardenDeeds), so there is no Chronicle version step. The Night card tells
 // each deed once, the first night it holds: chron.flags.wardenDeeds = { id: night }
-// (flags is free-form, as for the register). Not on a walked road (the Warden
-// remembers nobody there) or with game.noDeeds (sim --no-deeds). Today's
+// (flags is free-form, as for the register). The card folds what the Warden
+// learnt into one line and puts it first (foldWardenLines; nightCardLines in
+// src/ui-chronicle.js), so its line cap never drops a deed told here. Not on a
+// walked road (the Warden remembers nobody there) or with game.noDeeds (sim
+// --no-deeds). Today's
 // descent meets deeds as it meets the callings, except a kept lamp's, since
 // today's descent keeps no lamps.
 import { registerNightEnd } from './chronicle.js';

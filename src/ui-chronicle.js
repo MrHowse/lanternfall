@@ -14,6 +14,8 @@ import { MAX_DEPTH } from './game.js';
 import { foldNightLines } from './lore.js';
 import { lampRegister, foldLampLines } from './lamps.js';
 import { foldStallLines, districtRegister } from './stalls.js';
+import { foldKeptLines } from './kept.js';
+import { foldWardenLines } from './data/warden-memory.js';
 import { STALL_TEXT, STALLS } from './data/stalls.js';
 import { carriedTally } from './carried.js';
 import { CARRIED_TEXT } from './data/carried.js';
@@ -38,7 +40,12 @@ SHAFT_MARKERS.push(landmarkMarker); // w3-landmarks: landmarks found, by depth (
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => document.getElementById(id);
 const first = (name) => String(name || 'Someone').split(' ')[0];
-const NIGHT_LINES = 4; // change lines on the Night card
+export const NIGHT_LINES = 4; // change lines on the Night card
+// The Night card's lines from a night's changes: folded (lamps, kept lamps,
+// stalls, lore, and what the Warden learnt, which goes first), then capped.
+export function nightCardLines(changes = []) {
+  return foldWardenLines(foldNightLines(foldStallLines(foldLampLines(foldKeptLines(changes || []))))).slice(0, NIGHT_LINES);
+}
 // The head's "N won" note: one parenthetical, e.g. " (1 at dawn, 1 kept)".
 export function wonHow(t = {}) {
   const parts = [t.dawnWins ? `<b>${t.dawnWins}</b> at dawn` : '', t.keeperWins ? `<b>${t.keeperWins}</b> kept` : ''].filter(Boolean);
@@ -280,7 +287,7 @@ export function installChronicleUi(UI) {
   // ---------- the Night card ----------
   P.showNightCard = function showNightCard(then) {
     const c = this.chronicle();
-    const lines = foldNightLines(foldStallLines(foldLampLines(this.nightChanges || []))).slice(0, NIGHT_LINES);
+    const lines = nightCardLines(this.nightChanges);
     // The Long Night (src/longnight.js): a page turned tonight is read under the news.
     const page = this.nightPage || null;
     if (!lines.length && !page) lines.push('The chapel bell counts another night. Nobody below is listening.');

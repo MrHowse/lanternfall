@@ -2517,7 +2517,12 @@ Other things to know:
   `fn(chron, summary)` runs once a night, after every event, the gutters and the
   line have been folded, on the same private copy, and may return a Night card
   line (or a list). The same purity rules as reducers apply. The Long Night turns
-  its pages in one.
+  its pages in one. The Night card shows at most four lines (`NIGHT_LINES`,
+  `nightCardLines(changes)` in `src/ui-chronicle.js`): it folds lamps relit, kept
+  lamps gone out, stalls opened and lore into one line each, puts what the Warden
+  learnt tonight (a winner's calling, a deed: every line of the form "The Warden
+  will remember ….") first as one line, then cuts the rest. A line told only once
+  should not count on surviving the cut unless it is one of those.
 - The event `'chron'` fires whenever `chronEvent` is called.
 - Daily descents (seeds starting `daily-`) still count towards totals and
   records, but give no flame memories.
@@ -3496,7 +3501,9 @@ chron.keptLamps = {
 - **Burning down.** A night's-end hook, `burnKept(chron, summary)`: every kept
   lamp not relit or topped up that night loses a night; on a night not won, the
   Warden dims the deepest of those still burning by one more. At none a lamp goes
-  out. The Night card says so (`KEPT_TEXT.out`, `dimmed`, `dimmedOut`). There is
+  out. The Night card says so (`KEPT_TEXT.out`, `dimmed`, `dimmedOut`; several
+  left alone going out on one night read as one line, `KEPT_TEXT.outMany`,
+  `foldKeptLines` in `src/kept.js`). There is
   no clock and no rng: the same nights always give the same lamps.
 - **A descent.** A kept lamp is lit on first arrival (`game.keepArrive()`, from
   the `enterLevel` wrapper in `src/lamps.js`, after the whole arrival stream, so
@@ -3645,7 +3652,9 @@ stands, so there is no Chronicle version step, and an old Chronicle with every l
 relit meets the deed at once. The Night card tells each deed once, the first night
 it holds ("The Warden will remember the city burning again."), and keeps that night
 in `chron.flags.wardenDeeds = { id: night }` (after the kept lamps burn down, so a
-lamp that goes out tonight is no deed). Not on a walked road (the Warden remembers
+lamp that goes out tonight is no deed). On the card the deeds learnt that night
+and a winner's calling read as one line, first, so the card's four-line cap never
+drops one (`foldWardenLines`). Not on a walked road (the Warden remembers
 nobody there) or with `game.noDeeds` (sim `--no-deeds`); today's descent meets them
 as it meets the callings, except the kept lamp's, since it keeps no lamps. The
 Warden gets `m.deeds` (the ids applied), the tooltip's "It remembers" lists their

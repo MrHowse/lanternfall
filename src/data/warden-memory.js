@@ -99,9 +99,10 @@ export const HALL_GREETING = 'The Warden turns its empty face towards your lante
 export const learnLine = (calling) => `The Warden will remember ${WARDEN_ADAPT[calling]?.who || `the ${calling}`}.`;
 
 // ---------- deeds ----------
-// hp: health a deed adds (tuned last, by the long-game budget: roadmap.md);
+// hp: health a deed adds (tuned last, by the long-game budget: the smallest hp
+// that leaves the veteran at most 1 point over an empty Chronicle; roadmap.md);
 // max: how many deeds it applies at most. Mutable: --tune WARDEN_DEEDS.hp=20.
-export const WARDEN_DEEDS = { hp: 5, max: 3 };
+export const WARDEN_DEEDS = { hp: 10, max: 3 };
 // The Ledger's top title (Ledger-sworn) is the deed's mark.
 export const LEDGER_DEED_AT = LEDGER_TITLES[LEDGER_TITLES.length - 1][0];
 
@@ -145,3 +146,19 @@ export const applyDeed = (g, m, d) => {
 
 // The Night card, once a deed: the night it was first told is kept in chron.flags.wardenDeeds.
 export const deedLearnLine = (id, defs = WARDEN_DEED_ADAPT) => `The Warden will remember ${defs[id]?.who || id}.`;
+
+// The Night card: what the Warden learnt tonight (the winner's calling, deeds)
+// reads as one line, and that line goes first, so the card's line cap never
+// drops it (a deed is told only once). The tier line ('... more of you: tier 2
+// ...') is not one of these.
+export function foldWardenLines(lines = []) {
+  const one = /^The Warden will remember ([^:]+)\.$/;
+  const whos = [], rest = [];
+  for (const l of lines) {
+    const m = typeof l === 'string' && l.match(one);
+    if (m) whos.push(m[1]); else rest.push(l);
+  }
+  if (!whos.length) return rest;
+  const list = whos.length < 2 ? whos[0] : `${whos.slice(0, -1).join(', ')} and ${whos[whos.length - 1]}`;
+  return [`The Warden will remember ${list}.`, ...rest];
+}

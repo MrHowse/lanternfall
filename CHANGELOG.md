@@ -96,13 +96,15 @@ What changed, newest first, written for players. Each entry ends with a short
 - **The Warden remembers more.** The long game teaches the Warden too. Once
   every one of the thirteen city lamps has burned again, once the Wick Ledger
   calls you Ledger-sworn, and while a kept lamp is still burning, it comes to
-  its hall with 5 more health for each, after the callings it remembers
+  its hall with 10 more health for each, after the callings it remembers
   (never in their place). It says so as you enter ("It remembers the city
   burning again, and holds the dark closer"), its tooltip lists them, and the
-  Night card tells you once, the night it learns each. This is the long game's
-  counterweight: what the city gives a long-time player, the hall takes back, so
-  a veteran wins at most about 2 points more often than a new player (measured:
-  12.3% against 10.3% over 1000 runs; roadmap.md, the long-game budget). Not on a walked road; today's descent keeps no lamps, so only the
+  Night card tells you once, the night it learns each, first among the night's
+  news, so a busy night never crowds it out (several kept lamps going out on one
+  night now read as one line too). This is the long game's counterweight: what
+  the city gives a long-time player, the hall takes back. Measured over 1000
+  runs, a veteran now wins 11.0% against a new player's 10.3% (+0.7 points;
+  without deeds it was +1.9); roadmap.md, the long-game budget. Not on a walked road; today's descent keeps no lamps, so only the
   first two count there. A once-only hint in the hall, a line in Help's Between
   Runs tab and on the What's new card. Your Chronicle carries over (nothing new
   is stored but the nights each was told). *For modders:* `api.addWardenDeed(id,

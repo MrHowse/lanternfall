@@ -21,6 +21,11 @@ import {
 import { LEDGER_TITLES, LEDGER_KINDS } from '../src/data/ledger.js';
 import { TUNING, applyTune } from '../src/data/tuning.js';
 import { tellDeeds } from '../src/deeds.js';
+import { nightCardLines, NIGHT_LINES } from '../src/ui-chronicle.js';
+import { foldWardenLines, learnLine } from '../src/data/warden-memory.js';
+import { foldKeptLines } from '../src/kept.js';
+import { KEPT_TEXT } from '../src/data/kept.js';
+import { TIER_TEXT } from '../src/data/warden-tiers.js';
 import { lampRegister, LAMP_COUNT } from '../src/lamps.js';
 import { openLoadouts, loadoutsOf } from '../src/mastery.js';
 import { HINTS } from '../src/data/hints.js';
@@ -178,6 +183,43 @@ test('the Night card tells a deed once, the first night it holds; the night is k
   assert.ok(!out.changes.includes(deedLearnLine('@vigil')));
 });
 
+// A deed is told once, so its line must survive the Night card's line cap.
+test('the Night card: what the Warden learns reads as one line, first, so the cap never drops a deed', () => {
+  assert.equal(NIGHT_LINES, 4);
+  // The night the thirteenth lamp is relit: register, stall, bell and a kept lamp
+  // the Warden put out come first in the changes; the deed line still shows.
+  let c = emptyChronicle(), r;
+  for (let n = 0; n < LAMP_COUNT; n++) {
+    r = advanceChronicle(c, { name: 'Ada', calling: 'wanderer', deepest: 2 + n, date: 0 }, [{ t: 'lampLit', depth: 2 + n }]);
+    c = r.chron;
+  }
+  assert.ok(r.changes.length > NIGHT_LINES, r.changes.join(' | '));
+  assert.equal(r.changes[r.changes.length - 1], deedLearnLine('@city'), 'the deed is told last tonight');
+  const card = nightCardLines(r.changes);
+  assert.equal(card.length, NIGHT_LINES);
+  assert.equal(card[0], deedLearnLine('@city'));
+  // An existing long-time Chronicle's first night: lamps going out, and all three deeds at once.
+  const old = structuredClone(vet); delete old.flags.wardenDeeds;
+  const first = advanceChronicle(old, { name: 'Ada', calling: 'wanderer', deepest: 6, date: 0 }, [{ t: 'lampLit', depth: 6 }]);
+  const told = Object.keys(first.chron.flags.wardenDeeds);
+  assert.deepEqual(told, ['@city', '@ledger', '@vigil']);
+  const shown = nightCardLines(first.changes);
+  assert.ok(shown.length <= NIGHT_LINES);
+  const who = told.map((id) => WARDEN_DEED_ADAPT[id].who);
+  assert.equal(shown[0], `The Warden will remember ${who[0]}, ${who[1]} and ${who[2]}.`);
+  assert.equal(shown.filter((l) => /has gone out|have gone out/.test(l)).length, first.changes.filter((l) => /^The Warden reached/.test(l)).length + 1, 'lamps left alone that go out read as one line');
+  // The winner's calling joins the same line; the tier line is not folded in.
+  const tier = TIER_TEXT.opens(1);
+  assert.deepEqual(foldWardenLines(['a', learnLine('wanderer'), tier, deedLearnLine('@city')]),
+    [`The Warden will remember ${learnLine('wanderer').slice(25, -1)} and ${WARDEN_DEED_ADAPT['@city'].who}.`, 'a', tier]);
+  assert.deepEqual(foldWardenLines(['a', 'b']), ['a', 'b']);
+  // Kept lamps going out on one night: one line, in place of the first; the Warden's own stays.
+  assert.deepEqual(foldKeptLines(['x', KEPT_TEXT.dimmedOut(5), KEPT_TEXT.out(11), KEPT_TEXT.out(12), 'y', KEPT_TEXT.out(13)]),
+    ['x', KEPT_TEXT.dimmedOut(5), 'The lamps at depths 11, 12 and 13 have gone out.', 'y']);
+  assert.deepEqual(foldKeptLines([KEPT_TEXT.out(4)]), [KEPT_TEXT.out(4)]);
+  assert.match(root('src/ui-chronicle.js'), /const lines = nightCardLines\(this\.nightChanges\)/);
+});
+
 test('api.addWardenDeed: a mod adds a deed to its registry; addWardenDeed checks its input', () => {
   const mod = { name: 'test-deed', setup(api) {
     api.addWardenDeed('@test', { line: 'It remembers a test', who: 'a test', when: (c) => !!c?.flags?.testDeed });
@@ -254,8 +296,10 @@ test('taught: a hint in the hall, What’s new, Help, and the docs', () => {
   assert.ok(WHATS_NEW.find((b) => b.id === 'lamps').text.includes('the Warden learns your long game'));
   assert.match(WHATS_NEW_ID, /^longgame-\d+$/);
   const between = tabText(HELP_TABS.find((t) => t.id === 'between'), {});
-  assert.match(between, /The Warden remembers its last three winners’ callings, and deeds: every lamp relit, the Ledger’s top title, a kept lamp/);
+  assert.match(between, /The Warden remembers its last three winners’ callings, and deeds: all thirteen lamps relit, the Ledger’s top title, a kept lamp/);
   assert.ok(between.split(' ').length < 280, `${between.split(' ').length} words`);
+  assert.match(between, /Tiers\. On the character sheet after a win/, 'where a tier is picked');
+  assert.ok(!/every lamp relit/.test(WHATS_NEW.find((b) => b.id === 'lamps').text + h.text), 'all thirteen, not every lamp');
   assert.match(root('MODDING.md'), /### The Warden remembers more/);
   assert.match(root('MODDING.md'), /addWardenDeed/);
   assert.match(root('MODDING.md'), /WARDEN_DEEDS/);

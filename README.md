@@ -362,7 +362,7 @@ in Node too (the tests and the bot use it there).
 | `src/waterways.js` | Swimming, canal hunters, glass that stops shots. |
 | `src/lamps.js` | Dead city lamps, kindling, the lamp line, the starved Warden and the Warden who remembers. |
 | `src/kept.js`, `src/data/kept.js` | Kept lamps: relit lamps the lamplighters keep burning between descents (`chron.keptLamps`), topping one up, the night's-end burn-down. |
-| `src/deeds.js` | The Warden remembers more: long-game deeds (every lamp relit, Ledger-sworn, a kept lamp) that give the Warden more health, told once on the Night card (`chron.flags.wardenDeeds`). The deeds and `WARDEN_DEEDS` are in `src/data/warden-memory.js`. |
+| `src/deeds.js` | The Warden remembers more: long-game deeds (all thirteen lamps relit, Ledger-sworn, a kept lamp) that give the Warden more health, told once on the Night card (`chron.flags.wardenDeeds`). The deeds and `WARDEN_DEEDS` are in `src/data/warden-memory.js`. |
 | `src/landmarks.js` | Landmarks: stamping the hand-drawn set pieces, first sight, and the props (barrels, braziers, levers, chandeliers). |
 | `src/surfaces.js`, `src/data/surfaces.js` | Surfaces: oil, tallow grease, fire and smoke on the floor (a saved layer over the tiles), the Chandlers' Ward's grease patches and the goblins' tallow torches, the reaction table, the fire cap, smoke that blocks sight; spilling lantern oil (`p`), the flask's burning oil, the tinderstick, lightning running through water. |
 | `src/roots.js`, `src/data/roots.js`, `src/packs/roots.js` | Rootward's roots: root walls that burn (fire beside them, or your lantern held to them with `g`), hanging roots that block sight and hide what stands in them, hollows sealed on first arrival, and burnt roots that grow back while you are away. |
@@ -573,7 +573,7 @@ kept lamps, and every run plays as before. Measured (600 veteran runs,
 (1000 veteran runs against the empty Chronicle, paired seeds), the veteran was
 12.8% against 10.3%, +2.5 points: over the +2 long-game budget, which the
 Warden's counterweight (`--no-deeds`, below) and the fuller veteran fixture
-brought back to +2.0. `--ride` on the
+brought back to +0.7. `--ride` on the
 veteran (300 runs): 12.3% to 14.3%, +2.0 pts, within chance (p=0.109).
 
 `--no-deeds` (long game III, the Warden remembers more) is a behaviour flag for
@@ -585,13 +585,17 @@ hall. `--tune WARDEN_DEEDS.hp=N` sets the health each deed adds; `hp=0` plays as
 seeds; every run plays the same until the hall, so the 253 runs that reached it
 were replayed at each health): no deeds 12.2%, 5 a deed 12.3%, 10 a deed 11.0%,
 15 a deed 10.1%, 30 a deed 8.1%, against 10.3% from an empty Chronicle. The
-default is 5: with no deeds the veteran is already +1.9 points, inside the +2
-budget, and the design's rule then ships 5 so the deeds are there to be told.
-`node tools/sim.mjs 1000 --calling all --band --jobs 2` with it: empty 10.3%,
-veteran 12.3%, +2.0 points (95% -0.4 to +4.4, not a verdict; 68 seeds won only
-from the empty Chronicle, 88 only by the veteran, p=0.128). Each 5 health is
-roughly a point off the veteran's rate, so `WARDEN_DEEDS.hp` 10 (+0.7) is the
-next step if a later item pushes the veteran over (roadmap.md).
+default is 10, by the design's rule: the smallest health that leaves the
+veteran at most 1 point over an empty Chronicle, never under 8%. With it the
+veteran is +0.7 points (95% -1.7 to +3.1, p=0.626, within chance), inside the
++2 budget and the 8-12% band. With no deeds it was +1.9, and at 5 a deed +2.0
+(`node tools/sim.mjs 1000 --calling all --band --jobs 2`: empty 10.3%, veteran
+12.3%, outside the band). Each 5 health is roughly a point off the veteran's
+rate (roadmap.md). Confirmed at 10, and the stalls alone on the same veteran:
+`node tools/sim.mjs 1000 --calling all --chronicle veteran --no-stalls --jobs 2`
+gives 11.0% with the stalls (the sweep's hp 10 run for run) against 10.2%
+without, +0.8 points for the stalls (45 seeds won only with them, 37 only
+without, p=0.440, within chance).
 
 **The long-game budget.** `--chronicle empty|veteran|veteran-magic|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty
