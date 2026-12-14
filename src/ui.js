@@ -275,8 +275,8 @@ export class UI {
     this.closeModal();
     // A new descent: the title's notes about the last save are old news.
     this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false;
-    // The tier is remembered only from the character sheet (not today's descent, nor a walked road).
-    const tier = opts.walk || /^daily-/.test(String(seed ?? '')) ? clampTier(this.meta.build?.tier) : clampTier(build.tier);
+    // The tier is remembered only from the character sheet (not today's descent, a walked road, nor the guided sheet).
+    const tier = opts.walk || build.keepTier || /^daily-/.test(String(seed ?? '')) ? clampTier(this.meta.build?.tier) : clampTier(build.tier);
     this.meta.build = { ancestry: build.ancestry, calling: build.calling, attr: { ...build.attr }, name: build.name, ...(tier ? { tier } : {}), ...(build.loadout ? { loadout: build.loadout } : {}) };
     this.meta.kit = build.calling;
     this.persist(META_KEY, this.meta);
@@ -1204,7 +1204,8 @@ export class UI {
     const begin = () => {
       if (simple) { d.ancestry = first.ancestry; d.calling = first.calling; d.attr = recommendedAttr(reg, first.calling, first.ancestry); d.loadout = null; }
       const cal = reg.calling[d.calling], lo = findLoadout(cal, d.loadout);
-      const b = { ...d, attr: { ...d.attr }, name: d.name.trim() || randomName(), tier: tierOpen ? Math.min(clampTier(d.tier), tierOpen) : 0, loadout: lo && kitOpen(cal, lo) ? lo.id : null };
+      // A guided descent shows no tier: it plays at tier 0, and the tier chosen last is kept for the next (keepTier, newRun).
+      const b = { ...d, attr: { ...d.attr }, name: d.name.trim() || randomName(), tier: tierOpen && !simple ? Math.min(clampTier(d.tier), tierOpen) : 0, loadout: lo && kitOpen(cal, lo) ? lo.id : null, ...(simple ? { keepTier: true } : {}) };
       if (validateBuild(reg, b).errors.length) return;
       (opts.begin || ((x) => this.newRun(opts.seed, x)))(b);
     };

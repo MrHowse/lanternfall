@@ -608,6 +608,29 @@ await test('seams-2: focus given back after a lamp\'s sheet never lands in anoth
   assert.equal(await page.evaluate(() => window.lanternfall.game.player.dial), dial, 'Enter turned no dial');
 });
 
+await test('seams-1 (round five): a guided descent plays at tier 0 and keeps the remembered tier for the next one from the full sheet', async () => {
+  const pg = await open();
+  try {
+    const sheet = () => pg.evaluate(() => document.querySelector('#sheet h2')?.textContent);
+    await pg.evaluate(() => {
+      const ui = window.lanternfall, c0 = ui.chronicle();
+      ui.chronicle = () => ({ ...c0, totals: { ...c0.totals, runs: 5, wins: 2 }, wardenTier: { open: 3, best: 2 } }); // a winner, tier 3 open
+      ui.meta.build = { ancestry: 'human', calling: 'sellsword', attr: { might: 12, agility: 10, wits: 10, grit: 12 }, name: 'Ilse', tier: 3 };
+      ui.wantGuide = true;
+      ui.showCreate();
+    });
+    assert.equal(await sheet(), 'Your first descent');
+    assert.equal(await pg.evaluate(() => !!document.querySelector('#sheet [data-tier]')), false, 'the guided sheet shows no tier');
+    await pg.click('#c-first');
+    const st = await pg.evaluate(() => { const ui = window.lanternfall; return { tier: ui.game.wardenTier(), guide: !!ui.game.s.guide, kept: ui.meta.build.tier }; });
+    assert.deepEqual(st, { tier: 0, guide: true, kept: 3 }, 'tier 0 with the guide on; tier 3 still remembered');
+    await pg.evaluate(() => { const ui = window.lanternfall; ui.wantGuide = false; ui.showCreate(); });
+    assert.equal(await pg.evaluate(() => document.querySelector('#sheet [data-tier="3"]')?.getAttribute('aria-pressed')), 'true', 'the full sheet starts at the remembered tier');
+    await pg.click('#c-go');
+    assert.equal(await pg.evaluate(() => window.lanternfall.game.wardenTier()), 3, 'the next descent from the full sheet is at tier 3');
+  } finally { await pg.close(); }
+});
+
 await test('no page errors', () => { assert.deepEqual(errors, []); });
 
 await browser.close();

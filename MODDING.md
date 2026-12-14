@@ -3255,7 +3255,11 @@ monster does something else with its turn. Other monsters caught in a blow take
 it from the monster, never from you: a `kind: 'fire'` blow hurts them as
 `'scald'`, and a `'burning'` it leaves on them is not your kill either
 (`m.burnNotYours`, cleared when anything else sets them alight, but kept when
-the burning monster lights the grease or oil under it and catches again). A monster you
+the burning monster lights the grease or oil under it and catches again). The
+fire such a monster lights is not yours either: the cell is marked in
+`lv.surfBy`, the mark runs with the fire across oil and grease, and whatever
+catches in a marked cell gets `m.burnNotYours` too. A cell that any fire of
+yours (or the world's) lights or relights is yours again. A monster you
 banish (`game.teleportMonster(m)`) drops its wind-up.
 
 **Worked example: a tusked boar that charges.**
@@ -3976,7 +3980,8 @@ in your legend:
 | `Θ` | great cask | `░` | chasm (a drop to the next depth) |
 | space | leave whatever was there | | |
 
-The props behave on their own: walk into a **barrel** to shove it one tile; any
+The props behave on their own: walk into a **barrel** to shove it one tile (never
+onto an item, a set-down lantern or a lit gutterlight); any
 fire next to it (a fire potion, a burning monster, burning oil) blows it up
 (radius 2, 3d6, and its neighbours catch a turn later). Walk into a **brazier**
 twice and it tips over the way you pushed, spilling burning coals in a line of 3.
@@ -4150,7 +4155,9 @@ cell: 0 bare, 1 oil, 2 fire, 3 smoke, 4 grease) and `lv.surfT` (turns left). The
 listed in `LAYERS` (`src/mapgen.js`), so `packLevel` run-length encodes them
 with the tiles, and a kept level carries them. `lv.surfTurn` remembers when they
 last ticked: come back to a level later and it has burnt out in the meantime.
-Both arrays are dropped when the last surface goes. Adding them moved
+A third, `lv.surfBy`, is made only while a fire a monster set is burning
+(1 on its cells; see [Tells](#tells)); a save without it simply has none.
+All three are dropped when the last surface goes. Adding the first two moved
 `SAVE_VERSION` to 7. A mod that adds its own per-cell layer does the same:
 `LAYERS.push('myLayer')` at load time, small integers only.
 
@@ -4197,12 +4204,13 @@ within `clear` steps of `lv.start` or either stairs. When the handlers are done,
 `enterLevel` calls `game.greaseLanded(x, y)`, which clears any grease within
 `clear` steps of where you came in (after a fall or a scroll of recall), so the
 level is laid the same however you arrive. It also listens for
-`'kill'` and calls `game.tallowDeath(m)`: a monster with `tallow: true` dying on
+`'kill'` and calls `game.tallowDeath(m, source)`: a monster with `tallow: true` dying on
 such a level, on oil or grease or right beside it, drops its torch in with
 chance `torch`. The cell under it (or the first flammable one beside it) catches;
 the log says so if you can see it, the effect `{ t: 'torch', x, y, cells }`
 sounds (`FX_SOUNDS.torch`) before the usual `'ignite'`, and the Lore of Ruin
-entry `tallow` is found.
+entry `tallow` is found. A torch dropped by a monster a monster's fire burnt to
+death (`m.burnNotYours`, and not struck down by you) is a fire that is not yours.
 
 | Name | Default | What it is |
 |---|---|---|
@@ -4592,6 +4600,8 @@ The works pack wires the foundry in through the shared hooks:
   While a level is being made (`game.onLevelStream`) no monster is placed on a
   grate at all, charged or not, so the level does not depend on the turn you arrive.
   Only grates reach the filter, so other path searches keep their fast path.
+  (If a mod's filter has no tile list, every cell reaches it; it answers for
+  grates alone, so the level is the same.)
 - You are warned once before stepping onto a grate that is due next turn. The
   step costs no time, the same as a known trap: move again to go.
 - Travel and auto-explore (`stepAlong`) wait a turn instead of stepping onto

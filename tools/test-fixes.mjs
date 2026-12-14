@@ -2510,5 +2510,137 @@ test('determinism-3: a district vault stands in the same place with the same fin
   assert.deepEqual(vaults('wanderer', 'fell'), base, 'falling in');
 });
 
+// ---------- round five: the world ----------
+
+test('monsters-1 (round five): a mod\'s walkable filter with no tile list makes the same levels, vent grates and all', () => {
+  const noop = { name: 'noop-walk', setup(api) { api.filter('walkable', (g, ok) => ok); } };
+  const regN = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, [...mods, noop]);
+  const lay = (r, seed, upTo, turn) => {
+    const g = quiet(() => new Game(r).newRun(seed, 'wanderer', { chronicle: emptyChronicle() })), out = [];
+    for (let d = 1; d <= upTo; d++) {
+      if (turn != null) g.s.turn = turn + d;
+      quiet(() => g.enterLevel(d));
+      out.push(`${d}: ${g.s.monsters.map((m) => `${m.type}@${m.x},${m.y}`).sort().join(' ')}`);
+    }
+    return { out, g };
+  };
+  const a = lay(reg, 'fix-walk-a', 5), b = lay(regN, 'fix-walk-a', 5);
+  assert.deepEqual(b.out, a.out, 'depths 1-5, the same monsters in the same places');
+  const fx = b.g.level.tiles.indexOf(T.FLOOR), who = { type: 'goblin', x: -1, y: -1 };
+  assert.equal(b.g.onLevelStream(5, 'probe', () => b.g.walkableAt(fx % b.g.level.w, (fx / b.g.level.w) | 0, who)), true, 'a floor cell is ground while a level is made');
+  // The Wickworks (determinism-2) with the filter: still the same whatever turn you arrive on.
+  const c = lay(reg, 'daily-2026-12-14', 10), d = lay(regN, 'daily-2026-12-14', 10, 1000);
+  assert.ok(d.g.level.tiles.includes(T.GRATE), 'the Wickworks, with vents');
+  assert.deepEqual(d.out, c.out);
+});
+
+test('monsters-3 (round five): Grisk\'s fire, spread across the grease from the goblin it lit to another, is not your kill either; your own fire still is', () => {
+  let burnt = 0;
+  for (let k = 0; k < 20 && burnt < 3; k++) {
+    const g = field('fix-fling-spread-' + k, 4), p = g.player;
+    const grisk = g.spawn('grisk', 27, 19, { hunting: true }); grisk.target = { x: 22, y: 19 };
+    if (!g.startTell(grisk, g.tellsOf(grisk).find((t) => t.id === 'fling'))) continue;
+    const a = g.spawn('goblin', 24, 19, {}), b = g.spawn('goblin', 24, 21, {}); // b is off the fling's line
+    for (let y = 19; y <= 21; y++) g.addSurface(24, y, 'grease');
+    const hold = () => { for (const m of [a, b]) { m.asleep = true; m.status.asleep = 50; } };
+    hold();
+    quiet(() => g.move(0, -1)); // out of the line
+    for (let t = 0; t < 3 && grisk.tell; t++) { hold(); quiet(() => g.wait()); }
+    if (!(a.hp > 0 && a.status.burning && a.burnNotYours)) continue;
+    let caught = null, saved = false;
+    for (let t = 0; t < 40 && (a.hp > 0 || b.hp > 0); t++) {
+      grisk.status.asleep = 500; grisk.asleep = true; grisk.tell = null; hold();
+      const was = !!b.status.burning;
+      quiet(() => g.wait());
+      if (!was && b.hp > 0 && b.status.burning && caught == null) caught = !!b.burnNotYours;
+      if (!saved && g.level.surfBy?.some(Boolean)) { saved = true; assert.deepEqual(reload(g).level.surfBy, g.level.surfBy, 'the mark is saved with the level'); }
+    }
+    if (b.hp > 0 || caught == null) continue;
+    burnt++;
+    assert.equal(caught, true, 'b caught from a monster\'s fire');
+    assert.equal(p.xp, 0, 'no experience');
+    assert.equal(g.s.stats.kills.goblin || 0, 0, 'neither goblin is your kill');
+  }
+  assert.ok(burnt >= 1, `the fire reached b ${burnt} times`);
+  // Fire you light on the same grease: yours.
+  const g = field('fix-fling-spread-own', 4), p = g.player;
+  const gob = g.spawn('goblin', 32, 25, {});
+  for (let x = 30; x <= 32; x++) g.addSurface(x, 25, 'grease');
+  g.addSurface(30, 25, 'fire');
+  for (let t = 0; t < 30 && gob.hp > 0; t++) { gob.asleep = true; gob.status.asleep = 50; if (gob.status.burning) assert.ok(!gob.burnNotYours); quiet(() => g.wait()); }
+  assert.ok(gob.hp <= 0 && g.s.stats.kills.goblin === 1 && p.xp > 0, 'your fire, your kill');
+  // A goblin a monster's fire burnt to death drops a torch that is not yours; one you cut down, yours.
+  const torch = GREASE.torch;
+  GREASE.torch = 1;
+  try {
+    for (const [theirs, source] of [[true, null], [false, 'you']]) {
+      const h = field('fix-torch-' + theirs, 4);
+      h.tallowLevel = () => true;
+      const m = h.spawn('goblin', 30, 22, {});
+      h.addSurface(30, 22, 'grease');
+      m.status.burning = 3; m.burnNotYours = true;
+      quiet(() => h.die(m, source === 'you' ? h.player : null, source === 'you' ? 'melee' : 'burning'));
+      assert.equal(h.surfaceAt(30, 22), 'fire', 'the torch caught');
+      assert.equal(!!h.level.surfBy?.[idx(h.level, 30, 22)], theirs, source || 'burnt');
+    }
+  } finally { GREASE.torch = torch; }
+});
+
+test('invariants-1 (round five): a shoved barrel never buries a set-down lantern or a gutterlight', () => {
+  const g = field('fix-barrel-bury', 4), lv = g.level, p = g.player;
+  lv.tiles[idx(lv, 24, 19)] = T.BARREL; lv.version++;
+  p.x = 23; p.y = 19; quiet(() => g.afterMove());
+  p.lantern = { x: 25, y: 19, depth: g.s.depth, dial: 2 };
+  quiet(() => g.move(1, 0));
+  assert.equal(tileAt(g, 25, 19), T.FLOOR, 'the lantern\'s cell stays open');
+  assert.equal(tileAt(g, 24, 19), T.BARREL, 'the barrel will not go that way');
+  p.lantern = null;
+  lv.gutters = [{ id: 'fix-gutter', x: 25, y: 19, state: 'lit', depth: g.s.depth }];
+  assert.ok(g.gutterAt(25, 19));
+  quiet(() => g.move(1, 0));
+  assert.equal(tileAt(g, 25, 19), T.FLOOR, 'nor a gutterlight\'s');
+  lv.gutters = [];
+  quiet(() => g.move(1, 0));
+  assert.equal(tileAt(g, 25, 19), T.BARREL, 'an empty cell still takes the barrel');
+});
+
+test('invariants-2 (round five): Lock-gate Three refilling moves a land-bound monster and a set-down lantern off the bed', () => {
+  const g = lockLevel(), lv = g.level, lm = lv.landmark, p = g.player;
+  quiet(() => g.lmDrain(lm));
+  const bed = lm.zones.lock, [mx, my] = bed[1], [lx, ly] = bed[0];
+  assert.ok(!bed.some(([x, y]) => x === p.x && y === p.y), 'you stand off the bed');
+  const m = g.spawn('skitter', mx, my, {});
+  assert.equal(g.canSwim(m), false);
+  p.lantern = { x: lx, y: ly, depth: g.s.depth, dial: 2 };
+  g.s.turn = lm.state.drainUntil - 1;
+  for (let t = 0; t < 2; t++) { m.asleep = true; m.status.asleep = 50; quiet(() => g.wait()); }
+  assert.equal(tileAt(g, mx, my), T.CANAL, 'refilled');
+  assert.equal(g.inCanal(m.x, m.y), false, `the skitter is out of the water (${m.x},${m.y})`);
+  assert.ok(g.walkableAt(m.x, m.y, m));
+  assert.equal(g.inCanal(p.lantern.x, p.lantern.y), false, 'the lantern lies on the quay');
+  assert.ok(g.lanternDropOk(p.lantern.x, p.lantern.y));
+});
+
+test('invariants-3 (round five): a lamp that caught while a bone cage stood keeps its whole ring when the cage falls; a loaded game is the same', () => {
+  const g = newGame('cage-0');
+  quiet(() => g.enterLevel(2));
+  const lv = g.level, l = lv.lamp, p = g.player;
+  assert.ok(l, 'cage-0 depth 2 has a lamp');
+  const spot = N4.map(([dx, dy]) => [l.x + dx, l.y + dy]).find(([x, y]) => tileAt(g, x, y) === T.FLOOR);
+  g.s.monsters = g.s.monsters.filter((m) => dist(m.x, m.y, l.x, l.y) > 8);
+  [p.x, p.y] = spot;
+  quiet(() => g.afterMove());
+  const cells = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) cells.push([p.x + dx, p.y + dy]);
+  assert.ok(g.raiseCage({ id: 999, type: 'priest' }, cells), 'caged');
+  quiet(() => g.lightLamp(l));
+  for (let k = 0; k < 4; k++) { g.s.monsters = []; quiet(() => g.wait()); }
+  assert.ok(!lv.tiles.includes(T.PILLAR) && !(g.s.tellCages || []).length, 'the cage has crumbled');
+  const before = lv.lit.slice();
+  g.markRing(l);
+  assert.deepEqual(lv.lit, before, 'no holes in the ring');
+  assert.equal(JSON.stringify(reload(g)), JSON.stringify(g), 'a save round trip changes nothing');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

@@ -396,8 +396,10 @@ export const landmarkMethods = {
 
   // ---- barrels ----
   shoveBarrel(x, y, dx, dy) {
-    const lv = this.level, fx = x + dx, fy = y + dy;
-    const ok = inside(lv, fx, fy) && lv.tiles[idx(lv, fx, fy)] === T.FLOOR && !this.monsterAt(fx, fy) && !this.itemsAt(fx, fy).length && !(this.player.x === fx && this.player.y === fy);
+    const lv = this.level, fx = x + dx, fy = y + dy, l = this.player.lantern;
+    // Nothing is buried (as with a bone cage, src/tells.js): a set-down lantern and a gutterlight keep their cell.
+    const lanternThere = l && !l.carriedBy && l.x === fx && l.y === fy && (l.depth ?? this.s.depth) === this.s.depth;
+    const ok = inside(lv, fx, fy) && lv.tiles[idx(lv, fx, fy)] === T.FLOOR && !this.monsterAt(fx, fy) && !this.itemsAt(fx, fy).length && !(this.player.x === fx && this.player.y === fy) && !lanternThere && !this.gutterAt?.(fx, fy);
     if (!ok) { this.msg(WORDS.shoveStuck, 'dim'); return false; }
     this.setTile(x, y, T.FLOOR);
     this.setTile(fx, fy, T.BARREL);
@@ -764,6 +766,20 @@ export const landmarkMethods = {
     this.msg(WORDS.refill, 'info');
     // Standing on the bed, you are in the canal now: go in as you would by walking (as the ice's thaw does).
     if (this.inCanal?.() && !this.player.swim) this.enterWater?.();
+    // So does what else stood there: a monster that cannot swim scrambles out
+    // (src/ice.js, thawCells), and a set-down lantern is washed to the quay.
+    const bed = new Set((lm.zones.lock || []).map(([x, y]) => idx(lv, x, y)));
+    for (const m of s.monsters) {
+      if (m.hp <= 0 || m.fell || !bed.has(idx(lv, m.x, m.y)) || !this.inCanal?.(m.x, m.y) || this.canSwim?.(m)) continue;
+      const at = this.iceExit?.(m);
+      if (at) this.moveMonster(m, at.x, at.y);
+      if (at && this.canSee(m)) this.msg(`${this.name(m, true)} scrambles out of the water.`, 'info');
+    }
+    const l = this.player.lantern;
+    if (l && !l.carriedBy && (l.depth ?? s.depth) === s.depth && bed.has(idx(lv, l.x, l.y)) && this.lanternDropNear) {
+      const at = this.lanternDropNear(l.x, l.y);
+      if (at.x !== l.x || at.y !== l.y) { this.player.lantern = { ...l, x: at.x, y: at.y }; this.lightDirty?.(); }
+    }
   },
 
   // The Great Kiln: the weapon in your hand and one more go in; one comes out.

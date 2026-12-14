@@ -297,6 +297,7 @@ export const tellMethods = {
   dropCage(c, say) {
     const lv = this.level;
     for (const [i, t] of c.cells) if (lv.tiles[i] === T.PILLAR) lv.tiles[i] = t;
+    if (lv.lamp?.lit) this.markRing?.(lv.lamp); // a lamp that caught while the pillars stood: only walls stop its ring
     lv.version = (lv.version || 0) + 1;
     this.lightDirty?.();
     if (say) {

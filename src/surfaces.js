@@ -7,6 +7,8 @@
 // dropped again when the last of it is gone:
 //   lv.surf[i]   the surface's code (0 bare, 1 oil, 2 fire, 3 smoke)
 //   lv.surfT[i]  turns it has left
+// and lv.surfBy[i] (1: a fire a monster set, so a burn it gives is not your
+// kill; made only when such a fire is laid),
 // plus lv.surfTurn (the turn they were last ticked, so a level you come back to
 // has burnt out while you were away) and lv.surfV (bumped on every change, for
 // caches). Both layers are saved with the level (LAYERS below).
@@ -32,8 +34,8 @@ const flammableCodes = () => new Set(FLAMMABLE.map((k) => SURFACES[k]?.code).fil
 const lastingCodes = () => new Set(Object.values(SURFACES).filter((d) => d.lasting).map((d) => d.code));
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
 
-// The two layers travel with the level when it is saved or kept.
-for (const k of ['surf', 'surfT']) if (!LAYERS.includes(k)) LAYERS.push(k);
+// The layers travel with the level when it is saved or kept.
+for (const k of ['surf', 'surfT', 'surfBy']) if (!LAYERS.includes(k)) LAYERS.push(k);
 
 const wet = new Set(), bare = new Set(), cold = new Set();
 const tileSets = () => {
@@ -79,8 +81,13 @@ export const surfaceMethods = {
   // Write one cell (code 0 clears it). Keeps lv.fireN and lv.surfV right.
   surfSet(i, code, turns) {
     const lv = this.level;
-    if (!lv.surf) { const n = lv.w * lv.h; lv.surf = new Array(n).fill(0); lv.surfT = new Array(n).fill(0); lv.fireN = 0; delete lv.surfTurn; }
+    if (!lv.surf) { const n = lv.w * lv.h; lv.surf = new Array(n).fill(0); lv.surfT = new Array(n).fill(0); lv.fireN = 0; delete lv.surfTurn; delete lv.surfBy; }
     const was = lv.surf[i];
+    // Whose fire: a monster's (this._fireTheirs while it lights it) stays not
+    // yours; any other write, or a relight by you or the world, makes it yours.
+    const theirs = code === FIRE_CODE && !!this._fireTheirs && (was !== FIRE_CODE || !!lv.surfBy?.[i]);
+    if (theirs && !lv.surfBy) lv.surfBy = new Array(lv.w * lv.h).fill(0);
+    if (lv.surfBy) lv.surfBy[i] = theirs ? 1 : 0;
     if (was === FIRE_CODE) lv.fireN = Math.max(0, (lv.fireN || 0) - 1);
     if (code === FIRE_CODE) lv.fireN = (lv.fireN || 0) + 1;
     lv.surf[i] = code;
@@ -119,6 +126,12 @@ export const surfaceMethods = {
     if (kind !== 'grease') this._ignitedOil = true;
     if (this.vis?.[idx(this.level, x, y)]) this.discover?.('ignition');
     if (!this._surfBatch) this.surfFx();
+  },
+  // Lay fire inside fn as a monster's (theirs true) or as yours.
+  fireTheirs(theirs, fn) {
+    const was = this._fireTheirs;
+    this._fireTheirs = theirs;
+    try { return fn(); } finally { this._fireTheirs = was; }
   },
   surfBatch(fn) {
     this._surfBatch = (this._surfBatch || 0) + 1;
@@ -160,7 +173,7 @@ export const surfaceMethods = {
     const sf = lv.surf;
     let any = false;
     for (let i = 0; i < sf.length && !any; i++) if (sf[i]) any = true;
-    if (!any) { delete lv.surf; delete lv.surfT; delete lv.surfTurn; lv.fireN = 0; lv.surfV = (lv.surfV || 0) + 1; }
+    if (!any) { delete lv.surf; delete lv.surfT; delete lv.surfBy; delete lv.surfTurn; lv.fireN = 0; lv.surfV = (lv.surfV || 0) + 1; }
   },
   // One turn of the layer (see the header). Returns the cells that turned to smoke.
   surfTick(lv, s) {
@@ -178,7 +191,7 @@ export const surfaceMethods = {
     lv.fireN = fires;
     // Spread: burning cells (as they were at the start of the turn) light the oil beside them.
     if (fires) {
-      const catches = [];
+      const catches = [], by = lv.surfBy, yours = new Set(); // a catch any fire of yours reaches is yours
       for (let i = 0; i < n; i++) {
         if (sf[i] !== FIRE_CODE) continue;
         const x = i % w, y = (i / w) | 0;
@@ -186,14 +199,14 @@ export const surfaceMethods = {
           const xx = x + dx, yy = y + dy;
           if (xx < 0 || yy < 0 || xx >= w || yy >= lv.h) continue;
           const j = yy * w + xx;
-          if (burns.has(sf[j]) && (FIRE.spread >= 1 || this.rng.chance(FIRE.spread))) catches.push([xx, yy]);
+          if (burns.has(sf[j]) && (FIRE.spread >= 1 || this.rng.chance(FIRE.spread))) { catches.push([xx, yy]); if (!by?.[i]) yours.add(j); }
         }
       }
-      for (const [x, y] of catches) this.addSurface(x, y, 'fire');
+      for (const [x, y] of catches) this.fireTheirs(!yours.has(y * w + x), () => this.addSurface(x, y, 'fire'));
     }
-    // Anything on fire standing in oil sets it alight.
+    // Anything on fire standing in oil sets it alight (a monster's fire stays its own).
     for (const m of [this.player, ...s.monsters]) {
-      if (m.hp > 0 && m.status?.burning && burns.has(sf[idx(lv, m.x, m.y)])) this.addSurface(m.x, m.y, 'fire');
+      if (m.hp > 0 && m.status?.burning && burns.has(sf[idx(lv, m.x, m.y)])) this.fireTheirs(m !== this.player && !!m.burnNotYours, () => this.addSurface(m.x, m.y, 'fire'));
     }
     // Count down. Fire that burns out may leave smoke.
     const smoked = [];
@@ -209,7 +222,7 @@ export const surfaceMethods = {
       if (m !== p && this.harmless(m)) continue; // townsfolk step round it, as they do a splash
       const was = !!m.status.burning, theirs = was && m.burnNotYours;
       if (!this.addStatus(m, 'burning', FIRE.burning)) continue;
-      if (theirs) m.burnNotYours = true; // a monster's fire lit the oil under it: still not your kill
+      if (theirs || (m !== p && lv.surfBy?.[idx(lv, m.x, m.y)])) m.burnNotYours = true; // a monster's fire, here or spread across the oil: not your kill
       if (m === p && !was) this.msg('The burning ground sets you alight.', 'bad');
       else if (m !== p && !was && this.canSee(m)) this.msg(`${this.name(m, true)} catches fire.`, 'info');
     }
@@ -465,8 +478,9 @@ export const surfaceMethods = {
   },
   // 'kill': a torch-carrying monster (`tallow: true`) dying on a tallow level,
   // on or beside oil or grease, drops its torch in with chance GREASE.torch.
-  // Returns the cell that caught, or null.
-  tallowDeath(m) {
+  // Returns the cell that caught, or null. One burnt to death by a monster's
+  // fire (m.burnNotYours, not struck down by you) drops a fire that is not yours.
+  tallowDeath(m, source) {
     const lv = this.level;
     if (!m || !lv?.surf || !this.mdef(m)?.tallow || !this.tallowLevel()) return null;
     let at = null;
@@ -479,7 +493,7 @@ export const surfaceMethods = {
     const what = this.surfaceAt(x, y);
     if (seen) this.msg(`${this.name(m, true)} drops its tallow torch into the ${what === 'grease' ? 'grease' : 'oil'}.`, 'warn');
     this.fx.push({ t: 'torch', x, y, cells: [[x, y]] });
-    if (this.addSurface(x, y, 'fire') !== 'fire') return null;
+    if (this.fireTheirs(!!m.burnNotYours && source !== this.player, () => this.addSurface(x, y, 'fire')) !== 'fire') return null;
     if (seen) this.discover?.('tallow');
     return at;
   },

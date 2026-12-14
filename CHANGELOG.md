@@ -614,6 +614,34 @@ What changed, newest first, written for players. Each entry ends with a short
   kept lamp's buttons put focus on the lantern dial's Blaze notch, so the next
   Enter turned the lantern up. Focus now never moves to a control in another
   block.
+- **A mod's walking rule no longer empties the levels.** A mod that added a
+  `'walkable'` filter without a tile list made every level with about a third
+  fewer monsters (Grisk Lampjaw and Old Tollan never came at all): the Wickworks'
+  rule that keeps monsters off vent grates while a level is made answered for
+  every cell. It answers for grates only now, so the levels are the same with
+  the mod or without it.
+- **A monster's fire stays its own as it spreads.** Grisk's tallow set one goblin
+  alight on a grease patch; when the fire ran across the grease to a second
+  goblin, that one's death counted as your kill (experience, kills, bounties).
+  Fire a monster lit is now marked as not yours and keeps the mark as it runs
+  across oil and grease, and so does the torch of a goblin it burns to death;
+  fire you light, or relight, is yours. *For modders:* `lv.surfBy` (see Tells).
+- **A shoved barrel buries nothing.** Shoving an oil barrel onto your set-down
+  lantern or a lit gutterlight buried it, and the lantern could not be picked up
+  again. The barrel will not go that way now, as with an item.
+- **Lock-gate Three refilling clears its bed.** A monster that cannot swim left
+  standing on the drained bed (a banishing or a wanderer can put one there) was
+  stuck in the water for good once the lock refilled, and a lantern set down
+  there lay burning in the canal. The monster scrambles out to the quay, and the
+  lantern is washed up beside it.
+- **A bone cage leaves no holes in a lamp's light.** A lamp that caught while a
+  bone priest's cage stood round you lit its ring with gaps behind the pillars,
+  and they stayed after the cage fell (until a save and load filled them). The
+  ring is whole once the cage crumbles.
+- **A guided descent is tier 0.** Choosing *Guided descent* (or *Show me* on the
+  What's new card) after a win started the recommended delver at the Warden tier
+  you chose last, though the guided sheet shows no tier. It plays at tier 0 now,
+  and the tier you chose waits on the full sheet for your next descent.
 
 ## Sound, sight and controls (December 2026)
 

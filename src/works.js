@@ -130,6 +130,7 @@ export const worksMethods = {
   // the turn: the beat comes from the turn count, and the level must not.
   worksWalkable(ok, x, y, who) {
     if (!ok || !who || who === this.player || (who.x === x && who.y === y)) return ok;
+    if (tileAt(this.level, x, y) !== T.GRATE) return ok; // a mod's mask-less filter asks about every cell
     if (this.genGear) return false;
     return !this.ventCharged(x, y);
   },
