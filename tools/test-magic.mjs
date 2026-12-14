@@ -273,6 +273,39 @@ test('Flicker: a step along the light to a lit, seen, walkable tile within 3 + F
   assert.deepEqual([p.x, p.y], lit);
 });
 
+test('leaks-3 (round six): Flicker refuses only a monster you know of; one unseen in the light, or a mimic in disguise, is met at the full price', () => {
+  const g = arena('flicker-unseen', 5, 10), p = g.player, def = g.spellDef('flicker');
+  g.setDial(2, true); g.lightDirty(); g.afterMove();
+  const spot = [24, 19];
+  assert.ok(g.isLitAt(...spot));
+  // A gloom shade 2 east, asleep in lantern light: a shadow thing is unseen off lasting light unless beside you.
+  const sh = put(g, 'shade', ...spot, { asleep: true });
+  assert.ok(!g.canSee(sh) && !g.knowsMonster(sh), 'the shade is unseen');
+  assert.equal(def.check(g, def, ...spot, g.spellPower()), null, 'the aim says nothing of it');
+  const oil = p.oil, turn = g.s.turn, cost = g.spellCost(def);
+  assert.equal(g.cast('flicker', ...spot), true, 'the cast is spent');
+  assert.ok(oil - p.oil >= cost, 'the oil is paid'); // (and the lantern's burn for the turn)
+  assert.ok(g.s.turn > turn, 'the turn is spent');
+  assert.deepEqual([p.x, p.y], [22, 19], 'you stay where you are');
+  assert.ok(g.s.log.slice(-4).some((l) => l.text === MAGIC_TEXT.flickerHeld));
+  assert.ok(sh.hp > 0, 'no harm done to it');
+  // A monster you know of is still refused for nothing.
+  g.s.monsters = [];
+  const rat = put(g, 'rat', ...spot, { asleep: true });
+  assert.ok(g.canSee(rat));
+  assert.equal(def.check(g, def, ...spot, g.spellPower()), MAGIC_TEXT.hurt);
+  // A coffer mimic in its disguise: unmasked, and the oil is paid.
+  g.s.monsters = [];
+  const mm = put(g, 'mimic', ...spot);
+  assert.ok(mm.disguised);
+  assert.equal(def.check(g, def, ...spot, g.spellPower()), null, 'a disguise is not refused by the aim');
+  const oil2 = p.oil;
+  assert.equal(g.cast('flicker', ...spot), true);
+  assert.ok(oil2 - p.oil >= cost);
+  assert.ok(!mm.disguised, 'the mimic is unmasked');
+  assert.deepEqual([p.x, p.y], [22, 19]);
+});
+
 test('the Warden that remembers a wickwright: spells deal half in its first phase, full after', () => {
   assert.equal(WARDEN_ADAPT.wickwright.line, 'It remembers a wickwright');
   const g = arena('warden');

@@ -475,13 +475,19 @@ ball bounces off a monster with `reflect` (the mirror knight); without it you ta
 
 Optional: `bolt` (the projectile glyph), `jag`, `radius`. Walls and closed doors
 stop everything except `dig`. Return `false` from `zap` when the player could not
-have seen what it did (a bolt that hit nobody); the charge is still spent.
+have seen what it did (a bolt that hit nobody, or one that struck a creature you
+cannot see, `!game.canSee(z.target)`); the charge is still spent and the wand stays
+unknown. The real path stops at every creature, seen or not. Name what it struck
+with `game.seenName(m, cap)`: its name in sight, else "something" (also for a mimic
+in its disguise).
 
 Handy game methods for wand effects: `game.provoke(m)` (wake it, make it hunt you),
 `game.teleportMonster(m)`, `game.dig(path)`, `game.lightPath(path)`,
 `game.damage(m, n, kind, game.player)`, `game.addStatus(m, 'slow' | 'confused' | 'afraid' | 'burning' | ..., turns)`.
-`game.zapPath(x, y, shape, range)` returns the same `z` object without doing anything,
-which the UI uses for its targeting preview. `game.zapWand(itemId, x, y)` zaps for real.
+`game.zapPath(x, y, shape, range, radius, known)` returns the same `z` object without doing anything;
+the UI's targeting preview passes `known` true, so only monsters the player knows are there
+(`game.knowsMonster(m)`) stop it or count in `target` and `monsters` (`throwPath(x, y, known)`,
+`shotPath(x, y, known)` and `spellPath(def, x, y, F, known)` take the same flag). `game.zapWand(itemId, x, y)` zaps for real.
 
 ### Staves
 
@@ -1766,7 +1772,7 @@ light holds on umbral ground.
 | 5 | Drink the Flame | 0 | self | every fire within 2 on a clear line goes out, 8 oil each, at most 80; puts out your own burning; works from a dry lantern |
 | 6 | Ember-strew | 35 | tile, 6 | burning oil on the tile (Wick), a plus (Open), the 3x3 (Blaze); never on a tile beside you |
 | 8 | Searing Glass | 50 | beam, 4 + 2F | 1d8 + 2F light to all on it, double for a thing of the dark (not `noDazzle`); its tiles stay lit 10 turns |
-| 10 | Flicker | 40 | tile, 3 + F | step to a lit floor tile on your map and in your line of sight, reachable on foot within 3 x the range; not onto a monster, water, a chasm, fire, umbral ground or a trap |
+| 10 | Flicker | 40 | tile, 3 + F | step to a lit floor tile on your map and in your line of sight, reachable on foot within 3 x the range; not onto a monster you know of, water, a chasm, fire, umbral ground or a trap (one you did not know of: the cost is paid and you stay) |
 
 Aimed tile spells take a floor tile on your map along a clear line from you,
 lit or not.

@@ -2981,5 +2981,128 @@ test('leaks-5 (round six): a death or a split out of your sight is not named in 
   assert.ok(seen.includes('The cave rat dies.'), `named in sight: ${seen}`);
 });
 
+// A row of ten open, unlit floor cells east of you on depth 4, the lantern shuttered:
+// you see your own step and little more.
+const darkRow = (seed) => {
+  for (let t = 0; t < 40; t++) {
+    const g = newGame(`${seed}-${t}`);
+    quiet(() => g.enterLevel(4));
+    g.s.monsters = []; g.s.items = []; g.s.wanderers = 1e9;
+    const lv = g.level, p = g.player;
+    for (let y = 2; y < lv.h - 2; y++) for (let x = 2; x < lv.w - 12; x++) {
+      let ok = true;
+      for (let k = 0; k <= 9 && ok; k++) ok = lv.tiles[idx(lv, x + k, y)] === T.FLOOR && !g.trapAt(x + k, y) && !lv.lit[idx(lv, x + k, y)];
+      if (!ok) continue;
+      p.x = x; p.y = y;
+      quiet(() => { g.setDial(0, true); g.afterMove(); });
+      return g;
+    }
+  }
+  return null;
+};
+
+test('leaks-2 (round six): the aim previews stop only at monsters you know of; the real throw, zap and cast still hit what is there', () => {
+  const g = darkRow('leaks2'), p = g.player;
+  const gob = g.spawn('goblin', p.x + 5, p.y, { asleep: true });
+  quiet(() => g.afterMove());
+  assert.ok(!g.knowsMonster(gob), 'the goblin is unseen');
+  const tx = p.x + 8, ty = p.y, east = (c) => c && c[0] - p.x;
+  assert.equal(east(g.throwPath(tx, ty).at(-1)), 5, 'the real throw stops at it');
+  assert.equal(east(g.throwPath(tx, ty, true).at(-1)), 8, 'the preview runs on');
+  const real = g.zapPath(tx, ty, 'bolt', 8, 1), seen = g.zapPath(tx, ty, 'bolt', 8, 1, true);
+  assert.equal(real.target, gob);
+  assert.equal(seen.target, null); assert.deepEqual(seen.monsters, []); assert.equal(east(seen.end), 8);
+  assert.equal(g.zapPath(tx, ty, 'ball', 8, 1, true).end[0] - p.x, 8, 'a ball is not seen to burst on it');
+  assert.equal(g.zapPath(tx, ty, 'beam', 8, 1, true).monsters.length, 0, 'a beam does not count it');
+  const ember = { aim: 'bolt', range: 8 };
+  assert.equal(g.spellPath(ember, tx, ty, 0).target, gob);
+  assert.equal(east(g.spellPath(ember, tx, ty, 0, true).end), 8);
+  const sling = g.makeItem('sling'); g.addToInventory(sling); p.equip.weapon = sling.id;
+  assert.ok(g.launcher(), 'the sling is wielded'); {
+    assert.equal(east(g.shotPath(p.x + 6, ty).at(-1)), 5);
+    assert.equal(east(g.shotPath(p.x + 6, ty, true).at(-1)), 6);
+  }
+  p.equip.weapon = null;
+  // Seen once asleep, and still asleep there: it is known, and stops the preview.
+  gob.lastSeen = g.s.turn; gob.seenAt = idx(g.level, gob.x, gob.y);
+  assert.ok(g.knowsMonster(gob));
+  assert.equal(east(g.throwPath(tx, ty, true).at(-1)), 5);
+  // A mimic in its disguise does not stop the preview (a real item never stops a throw).
+  g.s.monsters = [];
+  const mm = g.spawn('mimic', p.x + 3, p.y);
+  assert.ok(mm.disguised);
+  assert.equal(east(g.throwPath(tx, ty, true).at(-1)), 8);
+  assert.equal(east(g.throwPath(tx, ty).at(-1)), 3, 'the real throw meets it');
+  // The ui's previews (setTarget, castAim) ask for the known paths.
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), rites = readFileSync(new URL('../src/ui-rites.js', import.meta.url), 'utf8');
+  for (const call of ['g.throwPath(x, y, true)', 'g.shotPath(x, y, true)', 'd?.radius ?? 1, true)', 'g.spellPath(def, x, y, g.spellPower(), true)']) assert.ok(ui.includes(call), call);
+  assert.ok(rites.includes('g.spellPath(def, x, y, F, true).path'));
+});
+
+test('leaks-6 (round six): your own throws, shots, zaps and spells do not name what you cannot see; an unknown wand is not known by an effect you never saw', () => {
+  const lines = (g, fn) => { const n = g.s.log.length; quiet(fn); return g.s.log.slice(n).map((e) => e.text); };
+  {
+    const g = darkRow('leaks6-throw'), p = g.player;
+    const gob = g.spawn('goblin', p.x + 5, p.y, { asleep: true }); quiet(() => g.afterMove());
+    const dag = g.makeItem('dagger'); g.addToInventory(dag);
+    const said = lines(g, () => g.throwItem(dag.id, p.x + 7, p.y));
+    assert.ok(said.includes('The dagger hits something.'), `${said}`);
+    assert.ok(!said.some((t) => /goblin/.test(t)), `${said}`);
+    assert.ok(gob.hp < gob.maxHp || gob.hp <= 0, 'the real throw still struck it');
+  }
+  for (const [type, re] of [['w_slow', /slow|crawl/], ['w_confuse', /reels|bewilder/], ['w_drowse', /asleep|sags/], ['w_tele', /vanish/], ['w_fright', /flees/], ['w_gall', /[Bb]ile/]]) {
+    const g = darkRow(`leaks6-${type}`), p = g.player;
+    const gob = g.spawn('goblin', p.x + 5, p.y, { asleep: true }); quiet(() => g.afterMove());
+    const w = g.makeItem(type, { charges: 5 }); g.addToInventory(w);
+    assert.ok(!g.isKnown(w));
+    const said = lines(g, () => g.zapWand(w.id, p.x + 7, p.y));
+    assert.ok(!g.isKnown(w), `${type} stays unknown: ${said}`);
+    assert.ok(said.includes('Nothing obvious happens.'), `${type}: ${said}`);
+    assert.ok(!said.some((t) => /goblin/.test(t) || re.test(t)), `${type} tells nothing: ${said}`);
+    assert.equal(w.charges, 4, 'the charge is spent');
+  }
+  {
+    // In sight, as ever: named, and the wand known.
+    const g = darkRow('leaks6-seen'), p = g.player;
+    quiet(() => { g.setDial(4, true); g.afterMove(); });
+    const gob = g.spawn('goblin', p.x + 3, p.y, { asleep: true }); quiet(() => g.afterMove());
+    assert.ok(g.canSee(gob));
+    const w = g.makeItem('w_slow', { charges: 5 }); g.addToInventory(w);
+    const said = lines(g, () => g.zapWand(w.id, p.x + 7, p.y));
+    assert.ok(said.includes('The tunnel goblin slows to a crawl.'), `${said}`);
+    assert.ok(g.isKnown(w));
+  }
+  {
+    // Sparks light the dark: they are seen, whatever they strike, but it is not named.
+    const g = darkRow('leaks6-sparks'), p = g.player;
+    g.spawn('goblin', p.x + 5, p.y, { asleep: true }); quiet(() => g.afterMove());
+    const w = g.makeItem('w_sparks', { charges: 5 }); g.addToInventory(w);
+    const said = lines(g, () => g.zapWand(w.id, p.x + 7, p.y));
+    assert.ok(said.includes('Sparks burst over something!'), `${said}`);
+    assert.ok(g.isKnown(w));
+  }
+  {
+    // A shot into the dark.
+    const g = darkRow('leaks6-shot'), p = g.player;
+    const gob = g.spawn('goblin', p.x + 5, p.y, { asleep: true }); quiet(() => g.afterMove());
+    const sling = g.makeItem('sling'), stones = g.makeItem('stones', { qty: 10 });
+    g.addToInventory(sling); g.addToInventory(stones); p.equip.weapon = sling.id;
+    assert.ok(g.launcher(), 'the sling is wielded'); {
+      const said = lines(g, () => g.fireAt(p.x + 7, p.y));
+      assert.ok(said.some((t) => /^Your sling stones? (hits|strikes deep into|glances off|misses) something\.$/.test(t)), `${said}`);
+      assert.ok(!said.some((t) => /goblin/.test(t)), `${said}`);
+    }
+  }
+  // Ember Dart and Rebuke, and the helper itself.
+  const g = darkRow('leaks6-name'), p = g.player;
+  const gob = g.spawn('goblin', p.x + 5, p.y, { asleep: true }); quiet(() => g.afterMove());
+  assert.equal(g.seenName(gob), 'something'); assert.equal(g.seenName(gob, true), 'Something');
+  assert.equal(g.seenName(p, true), 'You');
+  const src = ['src/magic.js', 'src/faith.js'].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('\n');
+  assert.ok(src.includes('The ember strikes ${g.seenName(m)}.') && src.includes('The word strikes ${g.seenName(m)}.'));
+  const mm = g.spawn('mimic', p.x + 1, p.y);
+  assert.equal(g.seenName(mm), 'something', 'a mimic in disguise is not named');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

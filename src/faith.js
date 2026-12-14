@@ -612,7 +612,7 @@ export const PRAYER_ACTS = {
       const d = g.mdef(m), dark = g.darkThing?.(d) && !d.boss;
       let n = g.rng.roll(def.dice) + Math.floor((p.level || 1) * (def.perLevel ?? 1));
       if (dark) n *= 2;
-      g.msg(`The word strikes ${g.name(m)}.`, 'hit');
+      g.msg(`The word strikes ${g.seenName(m)}.`, 'hit');
       g.provoke(m);
       g.damage(m, n, 'light', p);
       if (dark && m.hp > 0 && !d.unique) m.status.afraid = Math.max(m.status.afraid || 0, def.afraid + 1);

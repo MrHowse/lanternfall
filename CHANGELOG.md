@@ -755,6 +755,28 @@ What changed, newest first, written for players. Each entry ends with a short
   ("The hollow hound dies."), and so was a jelly splitting where you could not
   see it. Neither is said now. A kill of your own you cannot see reads "You
   hear something die."
+- **The aim no longer shows where unseen monsters stand.** Aiming a throw,
+  a shot, a wand or a bolt spell, the line stopped at a monster you could not
+  see (one in the dark, a gloom shade off lasting light, a coffer mimic passing
+  for a potion), and a screen reader said "It stops at" its tile. The line and
+  the words now stop only at monsters you can see, or saw asleep there; the
+  throw itself still hits whatever really is in the way. *For modders:* the
+  preview paths take a `known` flag (`throwPath`, `shotPath`, `zapPath`,
+  `spellPath`).
+- **Flicker's aim no longer finds hidden monsters for free.** Moving the
+  Flicker aim over a lit tile where an unseen shade or a disguised mimic stood
+  said "Not onto a monster", at no cost. Only a monster you know of is refused
+  now. Cast onto one you did not know of, the oil and the turn are spent, you
+  stay where you are, and the log says something is standing in that light (a
+  mimic is unmasked).
+- **Your own attacks no longer name what you cannot see.** A dagger thrown, a
+  shot, a wand, Ember Dart or Rebuke that struck a monster in the dark named it
+  ("The dagger hits the tunnel goblin."). It now reads "The dagger hits
+  something." A wand you have not identified, zapped at a monster you cannot
+  see, is no longer named by an effect you never saw: a slowed, bewildered,
+  banished, frightened or sleeping creature out of sight shows nothing, so it
+  is "Nothing obvious happens." and the wand stays unknown. Sparks and fire you
+  still see. *For modders:* `game.seenName(m)`.
 
 ## Sound, sight and controls (December 2026)
 

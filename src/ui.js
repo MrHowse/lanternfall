@@ -704,13 +704,14 @@ export class UI {
     const id = m && g.canSee(m) && !m.disguised ? m.id : null;
     // Warn when a blast or splash would reach you.
     const hurtsYou = (end, r) => !!(r && end && cheb(end[0], end[1], p.x, p.y) <= r && g.blastReaches(end[0], end[1], p.x, p.y));
-    // Where the throw, zap or shot really ends, by the path the game uses (said when it is not the aim).
+    // Where the throw, zap or shot ends, by the path the game uses as far as you know it: a monster
+    // you cannot see does not cut it short (said when it is not the aim).
     let ends = null;
     const reaches = (path) => path.some(([a, b]) => a === x && b === y);
     const zapEnd = (z, stops) => (z.path.length ? (stops && z.target ? [z.target.x, z.target.y] : reaches(z.path) ? null : z.end) : []);
     if (t.mode === 'zap') {
       const it = p.inv.find((q) => q.id === t.itemId), d = it && g.idef(it);
-      const z = g.zapPath(x, y, t.shape, d?.range ?? 8, d?.radius ?? 1);
+      const z = g.zapPath(x, y, t.shape, d?.range ?? 8, d?.radius ?? 1, true); // what you know of: an unseen monster does not show (the zap still hits it)
       ends = zapEnd(z, z.shape === 'bolt' || z.shape === 'ball'); // a bolt or ball stops at the first creature; a beam goes through
       const danger = hurtsYou(z.end, z.radius);
       // Lightning into water you are standing in comes back to you (src/surfaces.js).
@@ -725,9 +726,9 @@ export class UI {
     } else if (t.mode === 'cast') {
       this.castAim(x, y, id); // src/ui-rites.js
       const def = g.spellDef(t.spellId); // where its bolt or beam ends: the path castAim draws
-      if (def?.aim === 'bolt' || def?.aim === 'beam') ends = zapEnd(g.spellPath(def, x, y, g.spellPower()), def.aim === 'bolt');
+      if (def?.aim === 'bolt' || def?.aim === 'beam') ends = zapEnd(g.spellPath(def, x, y, g.spellPower(), true), def.aim === 'bolt');
     } else if (t.mode === 'fire') {
-      const path = g.shotPath(x, y);
+      const path = g.shotPath(x, y, true);
       ends = path.length ? path[path.length - 1] : [];
       this.r.target = { path, radius: 0, id, danger: false };
       this.banner(t.label);
@@ -736,7 +737,7 @@ export class UI {
       this.r.target = { path: h.path, radius: 0, id, danger: false };
       this.banner(h.target ? t.label : `${h.why} Esc cancels`);
     } else {
-      const path = g.throwPath(x, y);
+      const path = g.throwPath(x, y, true);
       ends = path.length ? path[path.length - 1] : [];
       const danger = hurtsYou(path[path.length - 1], t.radius);
       this.r.target = { path, radius: t.radius, id, danger };

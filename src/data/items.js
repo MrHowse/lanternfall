@@ -154,14 +154,14 @@ export const ITEMS = [
   { id: 'p_confuse', kind: 'potion', foul: true, value: 25, name: 'potion of confusion', glyph: '!', freq: 4, depth: [2, 15],
     desc: 'Scrambles the senses. Thrown, it confuses everything it splashes.',
     use(g) { g.addStatus(g.player, 'confused', 8); g.msg('The walls swim around you.', 'bad'); },
-    thrown(g, x, y) { g.splash(x, y, 1, (m) => { if (m !== g.player && g.mdef(m).boss) { g.msg(`${g.name(m, true)} shakes off the spell.`, 'warn'); return; } g.addStatus(m, 'confused', 10); }, '#d48bff'); } },
+    thrown(g, x, y) { g.splash(x, y, 1, (m) => { if (m !== g.player && g.mdef(m).boss) { g.msg(`${g.seenName(m, true)} shakes off the spell.`, 'warn'); return; } g.addStatus(m, 'confused', 10); }, '#d48bff'); } },
   { id: 'p_sleep', kind: 'potion', foul: true, value: 25, name: 'potion of slumber', glyph: '!', freq: 3, depth: [3, 15],
     desc: 'Puts the drinker to sleep. Thrown, it does the same to monsters.',
     use(g) { g.addStatus(g.player, 'asleep', 6); g.msg('You collapse into a deep sleep...', 'bad'); },
     thrown(g, x, y) {
       g.splash(x, y, 1, (m) => {
         if (m === g.player) g.addStatus(m, 'asleep', 6);
-        else if (g.mdef(m).boss) { g.provoke(m); g.msg(`${g.name(m, true)} shrugs off the drowse.`, 'warn'); } // as the wand of drowsing
+        else if (g.mdef(m).boss) { g.provoke(m); g.msg(`${g.seenName(m, true)} shrugs off the drowse.`, 'warn'); } // as the wand of drowsing
         else { m.asleep = true; m.hunting = false; m.target = null; }
       }, '#8fb8ff');
     } },
@@ -277,7 +277,7 @@ export const ITEMS = [
     desc: 'A crackling bolt that strikes the first creature in its path for 2-12 damage. If that creature stands in water, the water carries half of it to everything else in it, you included.',
     zap(g, z) {
       if (!z.target) { g.msg('Sparks crackle away into the dark.', 'magic'); return; }
-      g.msg(`Sparks burst over ${g.name(z.target)}!`, 'hit');
+      g.msg(`Sparks burst over ${g.seenName(z.target)}!`, 'hit'); // sparks light the dark: seen, whatever they strike
       g.damage(z.target, g.rng.roll('2d6'), 'lightning', g.player);
     },
     reflected(g, m) { g.damage(g.player, g.rng.roll('2d6'), 'lightning', m); } },
@@ -304,8 +304,9 @@ export const ITEMS = [
     zap(g, z) {
       const m = z.target; if (!m) return false;
       g.provoke(m);
-      if (g.mdef(m).boss) { g.msg(`${g.name(m, true)} shakes off the spell.`, 'warn'); return; }
+      if (g.mdef(m).boss) { if (!g.canSee(m)) return false; g.msg(`${g.name(m, true)} shakes off the spell.`, 'warn'); return; }
       g.addStatus(m, 'slow', 25);
+      if (!g.canSee(m)) return false; // out of sight: nothing you saw (the wand stays unknown)
       g.msg(`${g.name(m, true)} slows to a crawl.`, 'magic');
     },
     reflected(g) { g.addStatus(g.player, 'slow', 10); g.msg('You slow to a crawl.', 'bad'); } },
@@ -314,8 +315,9 @@ export const ITEMS = [
     zap(g, z) {
       const m = z.target; if (!m) return false;
       g.provoke(m);
-      if (g.mdef(m).boss) { g.msg(`${g.name(m, true)} shakes off the spell.`, 'warn'); return; }
+      if (g.mdef(m).boss) { if (!g.canSee(m)) return false; g.msg(`${g.name(m, true)} shakes off the spell.`, 'warn'); return; }
       g.addStatus(m, 'confused', 12);
+      if (!g.canSee(m)) return false;
       g.msg(`${g.name(m, true)} reels, bewildered.`, 'magic');
     },
     reflected(g) { g.addStatus(g.player, 'confused', 6); g.msg('Your own spell scrambles your wits.', 'bad'); } },
@@ -323,9 +325,12 @@ export const ITEMS = [
     desc: 'Flings the first creature it hits to some far corner of the level. The best way out of a fight you cannot win.',
     zap(g, z) {
       const m = z.target; if (!m) return false;
-      if (g.mdef(m).boss) { g.provoke(m); g.msg(`${g.name(m, true)} flickers, but holds its ground.`, 'warn'); return; }
-      g.msg(`${g.name(m, true)} vanishes!`, 'magic');
+      if (m.disguised) g.revealMimic(m); // as the wand of drowsing
+      const seen = g.canSee(m);
+      if (g.mdef(m).boss) { g.provoke(m); if (!seen) return false; g.msg(`${g.name(m, true)} flickers, but holds its ground.`, 'warn'); return; }
+      if (seen) g.msg(`${g.name(m, true)} vanishes!`, 'magic');
       g.teleportMonster(m);
+      if (!seen) return false;
     },
     reflected(g) { g.teleportPlayer(); g.msg('You are flung across the level!', 'bad'); } },
   { id: 'w_dig', kind: 'wand', value: 150, name: 'wand of digging', glyph: '¦', shape: 'dig', colour: '#c9a26b', charges: [4, 8], freq: 1, depth: [2, 15],
@@ -341,7 +346,7 @@ export const ITEMS = [
       g.msg('A ray of daylight floods the passage.', 'magic');
       for (const m of z.monsters) {
         if (!g.mdef(m).shadow) continue;
-        g.msg(`${g.name(m, true)} shrieks in the light!`, 'hit');
+        g.msg(`${g.seenName(m, true)} shrieks in the light!`, 'hit');
         g.damage(m, g.rng.roll('3d6'), 'light', g.player);
       }
     } },
@@ -349,9 +354,10 @@ export const ITEMS = [
     desc: 'Puts the first creature it hits to sleep. Sleepers take double damage from the next blow.',
     zap(g, z) {
       const m = z.target; if (!m) return false;
-      if (g.mdef(m).boss) { g.provoke(m); g.msg(`${g.name(m, true)} shrugs off the drowse.`, 'warn'); return; }
+      if (g.mdef(m).boss) { g.provoke(m); if (!g.canSee(m)) return false; g.msg(`${g.name(m, true)} shrugs off the drowse.`, 'warn'); return; }
       if (m.disguised) g.revealMimic(m);
       m.asleep = true; m.hunting = false; m.target = null;
+      if (!g.canSee(m)) return false;
       g.msg(`${g.name(m, true)} sags and falls asleep.`, 'magic');
     },
     reflected(g) { g.addStatus(g.player, 'asleep', 4); g.msg('Your own spell sends you to sleep!', 'bad'); } },
@@ -366,7 +372,7 @@ export const ITEMS = [
     zap(g, z) {
       const m = z.target, [x, y] = z.end;
       if (m) {
-        g.msg(`A coal spits from the wickstaff and bursts over ${g.name(m)}!`, 'hit');
+        g.msg(`A coal spits from the wickstaff and bursts over ${g.seenName(m)}!`, 'hit');
         g.damage(m, g.rng.roll('1d6+1'), 'fire', g.player);
         if (m.hp > 0) g.addStatus(m, 'burning', 3);
       } else g.msg('A coal spits from the wickstaff and skips away into the dark.', 'magic');
@@ -409,6 +415,7 @@ export const ITEMS = [
       const m = z.target;
       if (!m) { g.msg('A scrap of dark flutters off down the passage.', 'magic'); return; }
       const r = g.hoodMonster(m, STAFF.hood);
+      if (!g.canSee(m)) return false; // a hood of dark on something you cannot see: nothing to see
       if (r === 'boss') g.msg(`${g.name(m, true)} tears the dark away.`, 'warn');
       else if (r === 'blind') g.msg(`${g.name(m, true)} never hunted by sight. The hood means nothing to it.`, 'warn');
       else g.msg(`Dark folds over ${g.name(m)}'s eyes. It has lost you.`, 'magic');

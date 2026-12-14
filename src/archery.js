@@ -46,14 +46,16 @@ export const archeryMethods = {
   shotRange(launcher = this.launcher()) { return launcher ? this.idef(launcher).range ?? 8 : 0; },
 
   // The tiles a shot towards (tx, ty) flies over; it stops at the first creature or wall.
-  shotPath(tx, ty) {
+  // `known` (the aim preview): only at a creature you know is there (as throwPath).
+  shotPath(tx, ty, known = false) {
     const p = this.player, pts = [], range = this.shotRange();
     if (!range || (tx === p.x && ty === p.y)) return pts;
     for (const [x, y] of line(p.x, p.y, tx, ty)) {
       const t = tileAt(this.level, x, y);
       if (dist(x, y, p.x, p.y) > range || !walkable(t) || t === T.DOOR || this.umbralBlocksShot?.(x, y)) break;
       pts.push([x, y]);
-      if (this.monsterAt(x, y)) break;
+      const m = this.monsterAt(x, y);
+      if (m && (!known || this.knowsMonster(m))) break;
     }
     return pts;
   },
@@ -93,13 +95,13 @@ export const archeryMethods = {
           let dmg = this.rng.roll(ad.dmg) + (wd.shotBonus || 0) + (w.ench || 0) + (p.bonus.shot || 0) + Math.trunc(((p.attr?.agility ?? 10) - 10) / 3);
           if (crit) dmg *= 2;
           dmg = Math.max(fire ? 1 : 0, dmg - this.rng.int(0, this.combatOf(target).ac));
-          this.msg(dmg ? `Your ${ad.name} ${crit ? 'strikes deep into' : 'hits'} ${this.name(target)}.` : `Your ${ad.name} glances off ${this.name(target)}.`, dmg ? 'hit' : 'dim');
+          this.msg(dmg ? `Your ${ad.name} ${crit ? 'strikes deep into' : 'hits'} ${this.seenName(target)}.` : `Your ${ad.name} glances off ${this.seenName(target)}.`, dmg ? 'hit' : 'dim');
           if (dmg > 0) this.damage(target, dmg, fire ? 'fire' : 'shot', p, crit);
           if (fire && target.hp > 0) this.addStatus(target, 'burning', 3);
           if (ad.dazzle && target.hp > 0) this.dazzleBy?.(target, ARMS_TEXT.shotDazzle); // lampglass arrows (src/arms.js)
           broke = true;
         } else {
-          this.msg(`Your ${ad.name} misses ${this.name(target)}.`, 'dim');
+          this.msg(`Your ${ad.name} misses ${this.seenName(target)}.`, 'dim');
           this.provoke(target);
         }
       } else this.msg(`Your ${ad.name} clatters away into the dark.`, 'dim');

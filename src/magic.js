@@ -67,8 +67,9 @@ export const magicMethods = {
   },
   // The bolt or beam a spell would follow towards (tx, ty) (zapPath's shapes).
   // A bolt stops where you aimed it if it meets nothing first (a wand's flies on).
-  spellPath(def, tx, ty, F = this.spellPower()) {
-    const z = this.zapPath(tx, ty, def.aim === 'beam' ? 'beam' : 'bolt', this.spellRange(def, F));
+  // `known`: the aim preview's path (zapPath's known).
+  spellPath(def, tx, ty, F = this.spellPower(), known = false) {
+    const z = this.zapPath(tx, ty, def.aim === 'beam' ? 'beam' : 'bolt', this.spellRange(def, F), 1, known);
     if (def.aim !== 'beam' && !z.target) {
       const k = z.path.findIndex(([x, y]) => x === tx && y === ty);
       if (k >= 0 && k < z.path.length - 1) { z.path = z.path.slice(0, k + 1); z.end = z.path[k]; }
@@ -244,7 +245,7 @@ export const SPELL_ACTS = {
       if (m && g.mdef(m).reflect) {
         g.reflectZap({ shape: 'bolt', bolt: def.glyph || '*', colour: def.colour, reflected: (gg, src) => gg.damage(p, roll(gg, def.dice) + def.perF * F, 'fire', src) }, z);
       } else if (m) {
-        g.msg(`The ember strikes ${g.name(m)}.`, 'hit');
+        g.msg(`The ember strikes ${g.seenName(m)}.`, 'hit');
         g.spellStrike(m, roll(g, def.dice) + def.perF * F, 'fire');
         if (F >= 3 && m.hp > 0 && def.blazeBurn) g.addStatus(m, 'burning', def.blazeBurn);
       } else g.msg(MAGIC_TEXT.emberMiss, 'dim');
@@ -395,7 +396,10 @@ export const SPELL_ACTS = {
       const no = g.spellSpot(x, y, R);
       if (no) return no;
       const t = tileAt(lv, x, y);
-      if (g.monsterAt(x, y) || t === T.WATER || t === T.CHASM || g.wetAt?.(x, y) || g.surfaceAt?.(x, y) === 'fire' || TILE[t]?.umbral || TILE[t]?.trap) return MAGIC_TEXT.hurt;
+      // Only a monster you know is there: one unseen (or a mimic in its disguise) is
+      // not told by the aim for nothing; cast() meets it, at the full price.
+      const m = g.monsterAt(x, y);
+      if ((m && g.knowsMonster(m)) || t === T.WATER || t === T.CHASM || g.wetAt?.(x, y) || g.surfaceAt?.(x, y) === 'fire' || TILE[t]?.umbral || TILE[t]?.trap) return MAGIC_TEXT.hurt;
       if (!g.walkableAt(x, y)) return MAGIC_TEXT.notFloor;
       if (!g.isLitAt(x, y)) return MAGIC_TEXT.noLight;
       if (g.roadLanding && !g.roadLanding(x, y)) return MAGIC_TEXT.hurt;
@@ -405,7 +409,9 @@ export const SPELL_ACTS = {
       return null;
     },
     cast(g, def, x, y) {
-      const p = g.player, fx0 = p.x, fy0 = p.y;
+      const p = g.player, fx0 = p.x, fy0 = p.y, m = g.monsterAt(x, y);
+      // Something you did not know of holds the tile: the oil and the turn are spent.
+      if (m) { if (m.disguised) g.revealMimic(m); g.fx.push({ t: 'flicker', x, y }); g.msg(MAGIC_TEXT.flickerHeld, 'warn'); return; }
       g.fx.push({ t: 'blink', from: [p.x, p.y], to: [x, y] });
       g.fx.push({ t: 'flicker', x, y });
       p.x = x; p.y = y;

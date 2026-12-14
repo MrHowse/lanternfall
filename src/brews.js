@@ -335,14 +335,14 @@ export const brewMethods = {
     if (!m) return false;
     const p = this.player, d = this.mdef(m);
     this.provoke(m);
-    if (d.boss || d.steady) { this.msg(`${this.cap(this.name(m, true))} holds its ground.`, 'warn'); return true; }
+    if (d.boss || d.steady) { this.msg(`${this.cap(this.seenName(m, true))} holds its ground.`, 'warn'); return true; }
     const bad = (x, y) => tileAt(this.level, x, y) === T.DOOR || tileAt(this.level, x, y) === T.CHASM || this.wetAt?.(x, y);
     if (!this.walkableAt(m.x, m.y) || !this.walkableAt(p.x, p.y, m) || bad(m.x, m.y) || bad(p.x, p.y)) {
-      this.msg(`The spell twists between you and ${this.name(m)}, but neither of you can stand where the other is.`, 'dim');
+      this.msg(`The spell twists between you and ${this.seenName(m)}, but neither of you can stand where the other is.`, 'dim');
       return true;
     }
     if (!this.roadLanding(m.x, m.y)) {
-      this.msg(BREW_TEXT.swapRoad(this.name(m)), 'dim');
+      this.msg(BREW_TEXT.swapRoad(this.seenName(m)), 'dim');
       return true;
     }
     const [px, py, mx, my] = [p.x, p.y, m.x, m.y];
@@ -352,7 +352,7 @@ export const brewMethods = {
     this.emit('moved', m, mx, my);
     this.artLanded?.(m, this.canSee(m));
     this.lightDirty?.();
-    this.msg(`You and ${this.name(m)} change places!`, 'magic');
+    this.msg(`You and ${this.seenName(m)} change places!`, 'magic');
     this.discover?.('swapped');
     return true;
   },
@@ -360,10 +360,10 @@ export const brewMethods = {
   brewBeckon(z) {
     const m = z.target;
     if (!m) return false;
-    const p = this.player, who = this.cap(this.name(m, true));
+    const p = this.player, who = () => this.cap(this.seenName(m, true));
     this.provoke(m);
     this.fx.push({ t: 'hook', x: m.x, y: m.y, from: [p.x, p.y] });
-    if (this.artSteady?.(m)) { this.msg(`${who} does not budge.`, 'warn'); return true; }
+    if (this.artSteady?.(m)) { this.msg(`${who()} does not budge.`, 'warn'); return true; }
     const k = z.path.findIndex(([x, y]) => x === m.x && y === m.y);
     let moved = 0;
     for (let j = k - 1; j >= 0 && m.hp > 0; j--) {
@@ -372,8 +372,8 @@ export const brewMethods = {
       this.moveMonster(m, x, y);
       moved++;
     }
-    if (moved) { this.artLanded?.(m, this.canSee(m)); this.msg(`${who} is hauled in to you!`, 'hit'); }
-    else this.msg(`${who} is tugged, but something is in the way.`, 'dim');
+    if (moved) { this.artLanded?.(m, this.canSee(m)); this.msg(`${who()} is hauled in to you!`, 'hit'); }
+    else this.msg(`${who()} is tugged, but something is in the way.`, 'dim');
     return true;
   },
   // Siphoning: damage, and oil for each point into your lantern.
@@ -387,7 +387,7 @@ export const brewMethods = {
     const wasDry = p.oil <= 0;
     p.oil += gain;
     this.fx.push({ t: 'drink', x: p.x, y: p.y });
-    this.msg(gain ? `Light drains out of ${this.name(m)} and runs into your lantern (+${gain} oil).` : `Light drains out of ${this.name(m)}, but your lantern is full.`, 'hit');
+    this.msg(gain ? `Light drains out of ${this.seenName(m)} and runs into your lantern (+${gain} oil).` : `Light drains out of ${this.seenName(m)}, but your lantern is full.`, 'hit');
     if (wasDry && gain) this.lightDirty?.();
     return true;
   },

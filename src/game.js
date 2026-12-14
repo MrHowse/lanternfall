@@ -941,6 +941,13 @@ export class Game {
     const s = d.boss || d.unique ? d.name : 'the ' + d.name;
     return cap ? s[0].toUpperCase() + s.slice(1) : s;
   }
+  // A monster as you know it: its name when you can see it, else "something"
+  // (one in the dark, or a mimic still in its disguise). For your own throws, shots,
+  // zaps and spells, whose real path still strikes what you cannot see.
+  seenName(a, cap = false) {
+    if (a === this.player || (this.canSee(a) && !a.disguised)) return this.name(a, cap);
+    return cap ? 'Something' : 'something';
+  }
 
   // "your lantern", but "the Lamplighters' Rosary" for a name that already has
   // its article (the holy relics, src/data/faith.js), not "your the ...".
@@ -1727,13 +1734,16 @@ export class Game {
     });
   }
 
-  // Where a thrown item would land, and what it would hit.
-  throwPath(tx, ty) {
+  // Where a thrown item would land, and what it would hit. `known` (the aim
+  // preview) stops only at a monster you know is there (knowsMonster): one unseen,
+  // or a mimic in its disguise, is not shown by the line; the real throw still hits it.
+  throwPath(tx, ty, known = false) {
     const p = this.player, pts = [];
     for (const [x, y] of line(p.x, p.y, tx, ty)) {
       if (dist(x, y, p.x, p.y) > this.throwRange() || !walkable(tileAt(this.level, x, y)) || tileAt(this.level, x, y) === T.DOOR || this.umbralBlocksShot?.(x, y)) break;
       pts.push([x, y]);
-      if (this.monsterAt(x, y)) break;
+      const m = this.monsterAt(x, y);
+      if (m && (!known || this.knowsMonster(m))) break;
     }
     return pts;
   }
@@ -1774,11 +1784,12 @@ export class Game {
       if (target) {
         const acc = this.stats().acc + 10;
         const chance = target.asleep ? 1 : Math.max(0.1, Math.min(0.95, 0.35 + (acc - this.combatOf(target).dodge) / 100));
+        if (target.disguised) this.revealMimic(target); // unmasked first, so the line can name it (it lay still: a sure hit)
         if (this.rng.chance(chance)) {
           const dmg = d.kind === 'weapon' ? Math.max(1, this.rng.roll(d.dmg) + (one.ench || 0) + (d.id === 'dagger' ? 2 : 0) + attrEffects(p.attr).throwDmg) : this.rng.int(1, 2);
-          this.msg(`The ${this.itemName(one, false)} hits ${this.name(target)}.`, 'hit');
+          this.msg(`The ${this.itemName(one, false)} hits ${this.seenName(target)}.`, 'hit');
           this.damage(target, dmg, 'thrown', p);
-        } else this.msg(`The ${this.itemName(one, false)} misses ${this.name(target)}.`, 'dim');
+        } else this.msg(`The ${this.itemName(one, false)} misses ${this.seenName(target)}.`, 'dim');
       }
       one.x = lx; one.y = ly; one.seen = true; // you know where you threw it
       this.s.items.push(one);
@@ -1793,7 +1804,9 @@ export class Game {
   //   'dig'   bores through rock;  anything else (e.g. 'unknown') previews like a beam.
   // Bolts, beams and digs carry on past the target to their full range.
   // Returns { path, end, target, monsters, radius, shape }. Changes nothing.
-  zapPath(tx, ty, kind = 'bolt', range = WAND_RANGE, radius = 1) {
+  // `known` (the aim preview): only monsters you know are there (knowsMonster)
+  // stop it or count in target and monsters, as throwPath.
+  zapPath(tx, ty, kind = 'bolt', range = WAND_RANGE, radius = 1, known = false) {
     const p = this.player, lv = this.level;
     const res = { path: [], end: null, target: null, monsters: [], radius: kind === 'ball' ? radius : 0, shape: kind };
     if (tx === p.x && ty === p.y) return res;
@@ -1813,7 +1826,7 @@ export class Game {
       } else if (!inside(lv, x, y) || !transparent(tileAt(lv, x, y))) break;
       res.path.push([x, y]);
       const m = this.monsterAt(x, y);
-      if (m) {
+      if (m && (!known || this.knowsMonster(m))) {
         res.monsters.push(m);
         res.target ||= m;
         if (kind === 'bolt' || kind === 'ball') break;

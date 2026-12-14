@@ -108,6 +108,7 @@ export const MAGIC_TEXT = {
   sear: 'You pinch the flame to a white beam that burns.',
   searHit: (n) => (n === 1 ? 'It sears one thing.' : `It sears ${n} things.`),
   flicker: 'You step along the light.',
+  flickerHeld: 'Something is standing in that light. You stay where you are.',
   learn: (name) => `Your flame has learnt a new word: ${name}.`,
   ends: { warded: 'Your wick-ward fades.' },
   // The Warden that remembers a wickwright (src/data/warden-memory.js).

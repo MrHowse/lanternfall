@@ -135,7 +135,7 @@ export function installRitesUi(UI) {
   // What the aim shows for 'cast' (called from setTarget in src/ui.js).
   P.castAim = function castAim(x, y, id) {
     const g = this.game, t = this.targeting, def = g.spellDef(t.spellId), F = g.spellPower();
-    const path = def.aim === 'bolt' || def.aim === 'beam' ? g.spellPath(def, x, y, F).path : [[x, y]];
+    const path = def.aim === 'bolt' || def.aim === 'beam' ? g.spellPath(def, x, y, F, true).path : [[x, y]];
     const no = def.check ? def.check(g, def, x, y, F) : null;
     const strew = def.id === 'strew' && F >= 2 ? 1 : 0;
     this.r.target = { path, radius: strew, id, danger: false };
@@ -153,7 +153,7 @@ export function installRitesUi(UI) {
     let at = null;
     if (def.aim === 'bolt' || def.aim === 'beam') {
       const all = g.spellTargets(def); // in reach and fair game, nearest first
-      const reaches = (m) => { const z = g.spellPath(def, m.x, m.y); return g.inSight(m) && (def.aim === 'beam' ? z.monsters.includes(m) : z.target === m); };
+      const reaches = (m) => { const z = g.spellPath(def, m.x, m.y, undefined, true); return g.inSight(m) && (def.aim === 'beam' ? z.monsters.includes(m) : z.target === m); };
       const list = all.filter(reaches);
       const m = (last.target != null && list.find((x) => x.id === last.target)) || list[0];
       if (m) at = [m.x, m.y];

@@ -172,9 +172,12 @@ export const BREW_WANDS = [
     zap(g, z) {
       const m = z.target; if (!m) return false;
       g.fx.push({ t: 'gall', x: m.x, y: m.y });
-      g.msg(`Bile splashes over ${g.name(m)}.`, 'hit');
+      if (m.disguised) g.revealMimic(m);
+      const seen = g.canSee(m); // bile in the dark shows nothing (the wand stays unknown)
+      if (seen) g.msg(`Bile splashes over ${g.name(m)}.`, 'hit');
       g.damage(m, g.rng.roll(BREWS.wandGall.dice), 'poison', g.player);
       if (m.hp > 0) g.addStatus(m, 'poison', BREWS.wandGall.poison);
+      if (!seen) return false;
     },
     reflected(g) { g.fx.push({ t: 'gall', x: g.player.x, y: g.player.y }); if (g.addStatus(g.player, 'poison', BREWS.gall.poison)) g.msg('The bile splashes back over you.', 'bad'); } },
   { id: 'w_fright', kind: 'wand', value: 130, name: 'wand of fright', glyph: '¦', shape: 'bolt', bolt: '!', colour: '#e0e0ff', charges: [3, 7], freq: 1, depth: [2, 15],
@@ -182,9 +185,10 @@ export const BREW_WANDS = [
     zap(g, z) {
       const m = z.target; if (!m) return false;
       g.fx.push({ t: 'dread', x: m.x, y: m.y });
-      if (g.mdef(m).boss) { g.provoke(m); g.msg(`${g.cap(g.name(m, true))} stares the fear down.`, 'warn'); return; }
+      if (g.mdef(m).boss) { g.provoke(m); if (!g.canSee(m)) return false; g.msg(`${g.cap(g.name(m, true))} stares the fear down.`, 'warn'); return; }
       delete m.status.rallied;
       g.addStatus(m, 'afraid', BREWS.fright.turns);
+      if (!g.canSee(m) || m.disguised) return false;
       g.msg(`${g.cap(g.name(m, true))} shrieks and flees!`, 'magic');
     },
     reflected(g) { g.fx.push({ t: 'dread', x: g.player.x, y: g.player.y }); g.addStatus(g.player, 'confused', 4); g.msg('Your own fear comes back at you. Your head swims.', 'bad'); } },
@@ -204,6 +208,7 @@ export const BREW_WANDS = [
       g.provoke(m);
       g.fx.push({ t: 'quicken', x: m.x, y: m.y });
       g.addStatus(m, 'haste', BREWS.quicken.turns);
+      if (!g.canSee(m)) return false;
       g.msg(`${g.cap(g.name(m, true))} speeds up!`, 'bad');
     },
     reflected(g) { g.fx.push({ t: 'quicken', x: g.player.x, y: g.player.y }); g.addStatus(g.player, 'haste', 10); g.msg('The spell bounces back, and everything slows around you.', 'good'); } },
@@ -213,6 +218,7 @@ export const BREW_WANDS = [
       const m = z.target; if (!m) return false;
       g.provoke(m);
       g.heal(m, g.rng.roll(BREWS.knit.dice));
+      if (!g.canSee(m)) return false;
       g.msg(`${g.cap(g.name(m, true))} looks healthier.`, 'bad');
     },
     reflected(g) { g.heal(g.player, g.rng.roll(BREWS.knit.dice)); g.msg('The spell bounces back and knits your own wounds.', 'good'); } },

@@ -158,7 +158,7 @@ export const legendMethods = {
   reflectZap(wd, z) {
     const m = z.target, p = this.player;
     this.provoke(m);
-    this.msg(`The ${wd.shape === 'ball' ? 'fireball' : 'bolt'} strikes ${this.name(m)} and rebounds at you!`, 'bad');
+    this.msg(`The ${wd.shape === 'ball' ? 'fireball' : 'bolt'} strikes ${this.seenName(m)} and rebounds at you!`, 'bad');
     this.fx.push({ t: 'proj', from: [m.x, m.y], to: [p.x, p.y], glyph: wd.bolt || '*', colour: wd.colour || '#fff', trail: true });
     this.fx.push({ t: 'mirror', x: m.x, y: m.y });
     if (wd.reflected) wd.reflected(this, m);

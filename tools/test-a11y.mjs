@@ -529,6 +529,54 @@ await test('a11y-5 (round five, review): a bolt spell aimed past a nearer monste
   await page.keyboard.press('Escape');
 });
 
+await test('leaks-2 (round six): the aim line and the spoken stop show only monsters you know of, not one in the dark or a mimic in disguise', async () => {
+  await begin(page, 'leaks2-aim');
+  const setup = await page.evaluate(() => {
+    const ui = window.lanternfall, g = ui.game, p = g.player;
+    g.enterLevel(1); g.s.monsters = []; g.s.items = []; g.s.wanderers = 1e9;
+    // Open, unlit floor round you; the lantern shuttered: you see only your own step.
+    const L = g.level;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -2; dx <= 9; dx++) { const x = p.x + dx, y = p.y + dy; if (x > 0 && y > 0 && x < L.w - 1 && y < L.h - 1) { L.tiles[y * L.w + x] = 1; L.lit[y * L.w + x] = 0; } }
+    g.setDial(0, true); g.afterMove();
+    const rat = g.spawn('rat', p.x + 3, p.y, { asleep: true });
+    const wand = g.makeItem('w_slow', { charges: 5 }); g.addToInventory(wand); g.identify('w_slow');
+    g.afterMove(); ui.after(); ui.closeModal(); ui.hideDistrictCard?.(true);
+    return { unseen: !g.canSee(rat) && !g.knowsMonster(rat), wand: wand.id, pot: 'abcdefghijklmnopqrstuvwxyz'[p.inv.indexOf(p.inv.find((it) => g.idef(it).kind === 'potion'))] };
+  });
+  assert.ok(setup.unseen, 'the rat 3 east is in the dark, never seen');
+  const drawn = () => page.evaluate(() => { const ui = window.lanternfall, p = ui.game.player, path = ui.r.target.path; return `${path.length}:${path.length ? path[path.length - 1][0] - p.x : 0}`; });
+  await page.keyboard.press('t'); await page.keyboard.press(setup.pot);
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  assert.equal(await srLog(page), 'Aim: 5 east.', 'the throw: no stop said at the unseen rat');
+  assert.equal(await drawn(), '5:5', 'the throw: the line runs on past it');
+  await page.keyboard.press('Escape');
+  await page.evaluate((id) => window.lanternfall.startZap(id), setup.wand);
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  assert.equal(await srLog(page), 'Aim: 5 east.', 'a known bolt wand: no stop said');
+  assert.equal(await drawn(), '8:8', 'a known bolt wand: the line runs on to its full reach');
+  await page.keyboard.press('Escape');
+  // A coffer mimic in its disguise 2 east, in plain lantern light: a real item never stops a throw.
+  const mimic = await page.evaluate(() => {
+    const ui = window.lanternfall, g = ui.game, p = g.player;
+    g.s.monsters = []; g.setDial(4, true); g.afterMove();
+    const m = g.spawn('mimic', p.x + 2, p.y); g.afterMove(); ui.after();
+    return m.disguised && g.guiseShown(m);
+  });
+  assert.ok(mimic, 'the mimic shows as an item');
+  await page.keyboard.press('t'); await page.keyboard.press(setup.pot);
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  assert.equal(await srLog(page), 'Aim: 5 east.', 'past the disguise: no stop said');
+  assert.equal(await drawn(), '5:5');
+  await page.keyboard.press('Escape');
+  // A monster you can see still stops the line, and the stop is said (round five's a11y-5).
+  await page.evaluate(() => { const ui = window.lanternfall, g = ui.game, p = g.player; g.s.monsters = []; g.spawn('rat', p.x + 3, p.y, { asleep: true }); g.afterMove(); ui.after(); });
+  await page.keyboard.press('t'); await page.keyboard.press(setup.pot);
+  await page.evaluate(() => { const ui = window.lanternfall, p = ui.game.player; ui.setTarget(p.x + 5, p.y); });
+  assert.match(await srLog(page), /^Aim: 5 east\. It stops at cave rat, 3 east, asleep\.$/);
+  assert.equal(await drawn(), '3:3');
+  await page.keyboard.press('Escape');
+});
+
 await test('a11y-1 (round five, review): a hover tip on a side-panel bar keeps up with the bar while a notch has focus', async () => {
   await begin(page, 'a11y5-hover');
   await page.evaluate(() => { const ui = window.lanternfall, g = ui.game; g.enterLevel(1); g.s.monsters = []; g.afterMove(); ui.after(); ui.closeModal(); ui.hideDistrictCard?.(true); });
