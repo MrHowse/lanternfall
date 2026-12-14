@@ -415,6 +415,29 @@ What changed, newest first, written for players. Each entry ends with a short
   *For modders:* `game.describeAt(x, y)`, `ui.say(text)`.
 - **The Hints and guide switches have names.** In *Text and hints* they were
   read out only as "On" or "Off"; they are now "Hints" and "The guide".
+- **Older log lines are easier to read.** Lines more than two turns old faded so
+  far that most fell below the usual 4.5:1 contrast for text (red ones to about
+  2.6:1); they fade less now and keep it. In the Chronicle's Shaft, "not yet" for
+  a depth you have not reached was barely visible; it is now in the same light
+  colour as the places you have reached, still in italics.
+- **The lantern dial shows focus on its current notch.** Tabbing to the notch
+  the lantern is already set to changed nothing on screen; every notch now gets
+  an amber ring when it has keyboard focus.
+- **A level-up no longer takes a perk on the Wait key.** The level-up sheet,
+  and an altar's gifts, the Dawnstone's endings and other one-off choices,
+  opened with focus on the first option, so Space (Wait) or Enter took it at
+  once, unread. Focus now starts on the sheet itself: the number keys pick, and
+  Tab reaches the options.
+- **Enter on the title stops at making your delver.** Enter on the title screen
+  (or in its Seed field) opened the sheet for making a delver and then pressed
+  its *Begin* button with the same key, so a descent started straight away with
+  a random name.
+- **Screen readers hear how hurt a monster is.** In sight showed a monster's
+  health only as a coloured bar. Each row now also says "unhurt", "lightly
+  hurt", "hurt" or "badly hurt" to a screen reader, and `D` adds the word for a
+  monster that is hurt. *For modders:* `game.describeHurt(m)`.
+- **The title picture is not read out.** Screen readers no longer read the
+  title screen's picture as rows of # and · before the introduction.
 
 ## Sound, sight and controls (December 2026)
 

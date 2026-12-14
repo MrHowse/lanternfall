@@ -3,7 +3,9 @@
 // round three): Tab stays inside an open sheet, closing a sheet gives focus back
 // to what opened it, what happens while a sheet is open is still read out, the
 // arrow keys' choice in the pack and shops is exposed, aiming is read out, and
-// the Text and hints switches have names. The accessibility tree is Chromium's own.
+// the Text and hints switches have names; then (part two) contrast, the dial's
+// focus ring, choice sheets that open on the dialog, Enter on the title, words
+// for a monster's health bar and the title picture hidden. The accessibility tree is Chromium's own.
 // Needs Playwright and its Chromium; without them it says so and passes.
 // Run with: node tools/test-a11y.mjs
 import assert from 'node:assert/strict';
@@ -214,6 +216,136 @@ await test('a11y-6: the Hints and The guide switches are named for their setting
   await page.click('#rd-hints');
   assert.equal((await ax(page, '#rd-hints')).name, 'Hints', 'named the same when off');
   await page.click('#rd-hints');
+  await page.evaluate(() => window.lanternfall.closeModal());
+});
+
+// WCAG contrast of an element's text over what is behind it: its colour, faded by
+// its own and its ancestors' opacity, over the first solid background up the tree.
+// `over` lightens that background first (a stripe drawn over a Shaft band).
+const contrast = (page, sel, over = 0) => page.evaluate(([sel, over]) => {
+  const rgb = (c) => { const p = c.match(/[\d.]+/g).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
+  const mix = (a, b, t) => a.map((v, i) => v * t + b[i] * (1 - t));
+  const lum = (c) => c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  return [...document.querySelectorAll(sel)].map((el) => {
+    let op = 1, bg = null;
+    for (let e = el; e; e = e.parentElement) {
+      const cs = getComputedStyle(e); op *= Number(cs.opacity);
+      const b = rgb(cs.backgroundColor); if (!bg && b[3] === 1) bg = b;
+    }
+    bg = mix([255, 255, 255], bg || [11, 14, 16], over);
+    const c = rgb(getComputedStyle(el).color), fg = mix(c, bg, c[3] * op);
+    const [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a);
+    return { text: el.textContent.trim(), ratio: (hi + 0.05) / (lo + 0.05) };
+  });
+}, [sel, over]);
+
+await test('a11y-7: older log lines of every colour, the repeat count and the Shaft\'s "not yet" keep 4.5:1', async () => {
+  await begin(page, 'a11y-contrast');
+  const kinds = await page.evaluate(() => {
+    const ks = new Set();
+    for (const sh of document.styleSheets) { let rules = []; try { rules = [...sh.cssRules]; } catch { /* another origin */ } for (const r of rules) for (const m of (r.selectorText || '').matchAll(/\.c-([a-z]+)/g)) ks.add(m[1]); }
+    const g = window.lanternfall.game;
+    for (const k of ks) g.msg(`Sample ${k} line`, k);
+    g.msg('Again', 'dim'); g.msg('Again', 'dim');
+    window.lanternfall.after();
+    return [...ks];
+  });
+  assert.ok(kinds.length >= 15, `the log's colours: ${kinds}`);
+  for (let i = 0; i < 4; i++) await page.keyboard.press('.');
+  const old = await contrast(page, '#log p.old');
+  for (const k of kinds) assert.ok(old.some((r) => r.text === `Sample ${k} line`), `the ${k} line has faded`);
+  for (const r of [...old, ...await contrast(page, '#log .n')]) assert.ok(r.ratio >= 4.5, `"${r.text}" is ${r.ratio.toFixed(2)}:1`);
+  await page.evaluate(() => window.lanternfall.showChronicle(() => window.lanternfall.closeModal(), 'shaft'));
+  const un = await contrast(page, '#sheet .shaft .st .pl.un', 6 / 255);
+  assert.ok(un.length >= 10 && un.every((r) => r.text === 'not yet'), `the depths not reached: ${un.length}`);
+  for (const r of un) assert.ok(r.ratio >= 4.5, `"not yet" is ${r.ratio.toFixed(2)}:1 on its band`);
+  await page.evaluate(() => window.lanternfall.closeModal());
+});
+
+await test('a11y-8: every notch of the lantern dial, the current one too, shows focus', async () => {
+  await begin(page, 'a11y-dial');
+  const n = await page.evaluate(() => document.querySelectorAll('.lantern-gauge .lg-n').length);
+  assert.equal(n, 4);
+  let cur = 0;
+  for (let i = 0; i < n; i++) {
+    const look = () => page.evaluate((i) => { const b = document.querySelectorAll('.lantern-gauge .lg-n')[i], cs = getComputedStyle(b); return { cur: b.classList.contains('cur'), fv: b.matches(':focus-visible'), look: `${cs.outlineStyle} ${cs.outlineColor} ${cs.borderTopColor}` }; }, i);
+    await page.evaluate(() => document.activeElement?.blur());
+    const off = await look();
+    await page.keyboard.press('Shift'); // a key, so focus shows as from the keyboard
+    await page.evaluate((i) => document.querySelectorAll('.lantern-gauge .lg-n')[i].focus(), i);
+    const on = await look();
+    assert.equal(on.fv, true);
+    assert.notEqual(on.look, off.look, `notch ${i + 1}${off.cur ? ' (current)' : ''} looks different focused`);
+    assert.match(on.look, /^solid /, `notch ${i + 1} has a focus ring`);
+    if (off.cur) cur++;
+  }
+  assert.equal(cur, 1, 'one of them is the current notch');
+});
+
+await test('a11y-9: a level-up and an altar\'s gifts open on the dialog, so Space (Wait) and Enter take nothing', async () => {
+  await begin(page, 'a11y-perks');
+  for (const key of [' ', 'Enter']) {
+    await page.evaluate(() => { const g = window.lanternfall.game; while (!g.s.pendingPerks) g.gainXp(1); window.lanternfall.after(); });
+    assert.equal(await page.evaluate(() => /^Level /.test(document.querySelector('#sheet h2')?.textContent || '')), true, 'the level-up sheet is open');
+    assert.equal(await where(page), 'in sheet', 'focus is on the dialog, not the first perk');
+    const taken = await page.evaluate(() => JSON.stringify(window.lanternfall.game.s.perksTaken));
+    await page.keyboard.press(key);
+    assert.equal(await page.evaluate((t) => !document.getElementById('modal').hidden && JSON.stringify(window.lanternfall.game.s.perksTaken) === t, taken), true, `${key === ' ' ? 'Space' : key} took no perk`);
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.classList.contains('perk')), true, 'Tab reaches the first perk');
+    await page.keyboard.press('1');
+    assert.equal(await page.evaluate(() => document.getElementById('modal').hidden), true, 'the number key picks');
+  }
+  await page.evaluate(() => {
+    const ui = window.lanternfall, g = ui.game;
+    window.__chosen = [];
+    g.choose = (i) => { window.__chosen.push(i); g.s.pendingChoice = null; };
+    g.s.pendingChoice = { kind: 'altar', title: 'The altar', text: 'Choose a gift.', options: [{ name: 'Gift A', desc: 'a' }, { name: 'Gift B', desc: 'b' }] };
+    ui.showChoice();
+  });
+  assert.equal(await where(page), 'in sheet');
+  await page.keyboard.press(' ');
+  assert.deepEqual(await page.evaluate(() => window.__chosen), [], 'Space chose nothing');
+  await page.keyboard.press('2');
+  assert.deepEqual(await page.evaluate(() => window.__chosen), [1]);
+});
+
+await test('a11y-10: Enter on the title, or in its Seed field, opens the creation sheet and does not also press Begin', async () => {
+  const fresh = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    for (const seed of ['', 'a11y-seed']) {
+      const p = await fresh.newPage();
+      p.on('pageerror', (e) => errors.push(e.message));
+      await p.goto(URL0);
+      await p.waitForFunction(() => window.lanternfall && document.querySelector('#sheet h2')?.textContent === 'Lanternfall', null, { timeout: 30000 });
+      if (seed) { await p.focus('#t-seed'); await p.keyboard.type(seed); }
+      await p.keyboard.press('Enter');
+      const s = await p.evaluate(() => ({ game: !!window.lanternfall.game, open: !document.getElementById('modal').hidden, h2: document.querySelector('#sheet h2')?.textContent, begin: !!document.querySelector('#sheet #c-first, #sheet #c-go') }));
+      assert.deepEqual(s, { game: false, open: true, h2: seed ? `Seed ${seed}` : 'Your first descent', begin: true }, `Enter${seed ? ' in the Seed field' : ''} stops on the creation sheet`);
+      await p.close();
+    }
+  } finally { await fresh.close(); }
+});
+
+await test('a11y-11: a monster\'s health in In sight has words, for a screen reader', async () => {
+  await begin(page, 'a11y-hurt');
+  await page.evaluate(() => {
+    const ui = window.lanternfall, g = ui.game, p = g.player;
+    g.enterLevel(1); g.s.monsters = [];
+    const spots = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dy]) => [p.x + dx, p.y + dy]).filter(([x, y]) => g.isFree(x, y));
+    const a = g.spawn('rat', spots[0][0], spots[0][1], { asleep: true }), b = g.spawn('rat', spots[1][0], spots[1][1], { asleep: true });
+    a.hp = 1; b.hp = b.maxHp;
+    g.afterMove(); ui.after(); ui.closeModal(); ui.hideDistrictCard?.(true);
+  });
+  const names = [];
+  for (const id of await page.evaluate(() => [...document.querySelectorAll('#sight [data-mon]')].map((b) => b.dataset.mon))) names.push((await ax(page, `#sight [data-mon="${id}"]`)).name);
+  assert.deepEqual(names.map((n) => n.match(/\((.+)\)/)?.[1]).sort(), ['badly hurt', 'unhurt'], `the rows: ${names.join(' | ')}`);
+  assert.match(names.find((n) => /badly/.test(n)), /^r cave rat \(badly hurt\) /);
+});
+
+await test('a11y-12: the title\'s picture is hidden from screen readers', async () => {
+  await page.evaluate(() => window.lanternfall.showTitle());
+  assert.equal((await ax(page, '#sheet .title-art')).ignored, true);
   await page.evaluate(() => window.lanternfall.closeModal());
 });
 

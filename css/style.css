@@ -27,7 +27,7 @@ h1,h2,h3{font-family:"IM Fell English SC",Georgia,serif;font-weight:400;margin:0
 #actions button.on{border-color:var(--amber);background:#2a2216}
 #log{grid-area:log;overflow-y:auto;padding:8px 16px;background:var(--panel);border-top:1px solid var(--line);font-size:15px;line-height:1.4}
 #log p{margin:0 0 1px}
-#log .old{opacity:.55}
+#log .old{opacity:.86}
 #log .n{color:var(--dim);font-size:13px;margin-left:4px}
 .c-hit{color:#ffe0b0}.c-hurt{color:#ff9a8a}.c-bad{color:var(--red);font-weight:700}.c-good{color:var(--green)}.c-warn{color:#ffcf6a}.c-info{color:#c8d4dc}
 .c-dim{color:var(--dim)}.c-amber{color:var(--amber)}.c-loot{color:#ffd34d}.c-kill{color:#e8c8a0}.c-level{color:#ffe9a8;font-weight:700}.c-magic{color:var(--violet)}.c-story{color:var(--amber);font-style:italic}

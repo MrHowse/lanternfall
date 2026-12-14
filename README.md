@@ -106,7 +106,7 @@ you see your files.)
 | `a` | Lance (30 oil, a turn): aim a beam that lights its line for 50 turns and marks what it touches; a marked thing is seen in the dark and easier to hit |
 | `m` | Sound on or off |
 | `M` | *Sound and motion*: volumes and reduce motion (also on the title screen) |
-| `D` | Describe what is round you (no time passes): where you are, health and oil, what is in sight with distance and direction, what is underfoot, the stairs and the city lamp once seen; it goes to the log and to screen readers |
+| `D` | Describe what is round you (no time passes): where you are, health and oil, what is in sight with distance, direction and how hurt it is, what is underfoot, the stairs and the city lamp once seen; it goes to the log and to screen readers |
 | `+` `-` | Zoom |
 | `?` `esc` | Help, menu |
 | `Ctrl+Shift+P` | Performance meter (frame and turn times), for tinkerers |

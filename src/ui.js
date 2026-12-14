@@ -819,7 +819,7 @@ export class UI {
     $('sight').innerHTML = vm.length ? vm.slice(0, 8).map((m) => {
       const d = g.describeMonster(m), f = m.hp / m.maxHp;
       return `<button class="row" data-mon="${m.id}"><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span>
-        <span class="nm">${esc(d.name)}<div class="mhp"><i style="width:${(f * 100).toFixed(0)}%;background:${f > 0.5 ? '#7ddf6a' : f > 0.25 ? '#ffc24d' : '#ff5a4a'}"></i></div></span>
+        <span class="nm">${esc(d.name)}<span class="sr-only"> (${g.describeHurt(m) || 'unhurt'})</span><div class="mhp"><i style="width:${(f * 100).toFixed(0)}%;background:${f > 0.5 ? '#7ddf6a' : f > 0.25 ? '#ffc24d' : '#ff5a4a'}"></i></div></span>
         <span class="r">${esc(d.state)}</span></button>`;
     }).join('') + (vm.length > 8 ? `<div class="empty">and ${vm.length - 8} more</div>` : '') : '<div class="empty">Nothing you can see.</div>';
 
@@ -901,7 +901,11 @@ export class UI {
     if (h) { h.id = 'sheet-title'; sheet.setAttribute('aria-labelledby', 'sheet-title'); } else sheet.removeAttribute('aria-labelledby');
   }
   focusSheet() {
-    const first = $('sheet').querySelector('.main') || $('sheet').querySelector('button:not([disabled]), input');
+    let first = $('sheet').querySelector('.main') || $('sheet').querySelector('button:not([disabled]), input');
+    // A list of choices (a level's perks, an altar's gifts, the Dawnstone's endings)
+    // does not start on its first option, or Space (Wait) or Enter would take it unread:
+    // the dialog itself has focus, the number keys pick and Tab reaches the options.
+    if (first?.classList?.contains('perk')) { first = $('sheet'); first.tabIndex = -1; }
     if (first && navigator.userActivation?.hasBeenActive !== false) first.focus({ preventScroll: true });
   }
   // Keep Tab inside the open dialog. Only what Tab can really reach counts: not a
@@ -991,7 +995,7 @@ export class UI {
     const create = (seed, label) => this.showCreate({ seed, label, begin: (b) => start(seed, b) });
     this.openModal(`
       <h2>Lanternfall</h2>
-      <div class="title-art">${art}</div>
+      <div class="title-art" aria-hidden="true">${art}</div>
       <p>The city above sank into the earth long ago, and took its light with it. Only ${TOWN_NAME}, at the top of the Undercroft, still keeps its lamps burning. Fifteen depths down, the Hollow Warden guards the Dawnstone. Your lantern has oil for now.</p>
       ${this.oldSave ? `<p class="unlock">${oldSaveNote(this.oldSave, this.oldSaveKept)}</p>` : ''}
       ${this.chronUnreadable ? ((n) => `<p class="unlock">${n.head} ${n.tail} <code>${n.key}</code>, ${n.end}</p>`)(unreadableNote(this.chronUnreadable.key)) : ''}
@@ -1015,12 +1019,13 @@ export class UI {
       ${storageWorks ? '' : '<p style="color:var(--dim);font-size:14px;margin-top:12px">This page can’t save here, so your descent lasts until you close or reload it.</p>'}`,
     (e) => {
       if (e.target.id === 't-seed') {
-        if (e.key === 'Enter') { const v = $('t-seed').value.trim() || undefined; create(v, v ? `Seed ${v}` : null); }
+        if (e.key === 'Enter') { e.preventDefault(); const v = $('t-seed').value.trim() || undefined; create(v, v ? `Seed ${v}` : null); }
         if (e.key === 'Escape') { e.target.blur(); if (live) this.closeModal(); }
         return;
       }
       if (e.key === 'Escape' && live) this.closeModal();
-      if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') (hasSave && !held ? cont() : create());
+      // preventDefault: the same Enter must not also press the creation sheet's Begin button.
+      if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); (hasSave && !held ? cont() : create()); }
       // n starts a new descent only when there is none to lose (n is also a movement key).
       if (e.key === 'n' && !hasSave) create();
     }, live);

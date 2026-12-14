@@ -3237,7 +3237,9 @@ comparison marks better and worse with ▲ and ▼ as well as green and red.
 the `D` key's text: place, health, oil (and, through `describeLantern(l)`, where
 a lantern set down or stolen is), what is in sight (the nearest
 `DESCRIBE_MONSTERS`, 5, by name, with distance, compass direction and a state:
-asleep, hunting, fleeing, awake or peaceful), what is underfoot, then the stairs
+asleep, hunting, fleeing, awake or peaceful, then, for one that is hurt,
+`describeHurt(m)`: lightly hurt, hurt or badly hurt, as its In sight health bar
+is green, yellow or red), what is underfoot, then the stairs
 and the city lamp once their tiles are seen. It only reads, so a mod can call it
 from anywhere, or wrap it to add a line:
 `const d = Game.prototype.describeSurroundings; Game.prototype.describeSurroundings = function () { return d.call(this) + ' Spores drift here.'; };`.
