@@ -60,9 +60,11 @@ export function foldOnceLines(lines = []) {
   return [...lines.filter(onceLine), ...lines.filter((l) => !onceLine(l))];
 }
 // The Night card's lines from a night's changes: folded (lamps, kept lamps,
-// stalls, lore, once-only news, and what the Warden learnt, which goes first), then capped.
+// stalls, lore, once-only news, and what the Warden learnt, which goes first), then
+// capped at NIGHT_LINES; once-only lines are never cut (they are told nowhere else).
 export function nightCardLines(changes = []) {
-  return foldWardenLines(foldOnceLines(foldNightLines(foldStallLines(foldLampLines(foldKeptLines(changes || [])))))).slice(0, NIGHT_LINES);
+  const all = foldWardenLines(foldOnceLines(foldNightLines(foldStallLines(foldLampLines(foldKeptLines(changes || []))))));
+  return all.slice(0, Math.max(NIGHT_LINES, all.filter(onceLine).length));
 }
 // The head's "N won" note: one parenthetical, e.g. " (1 at dawn, 1 kept)".
 export function wonHow(t = {}) {

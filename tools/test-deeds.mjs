@@ -21,7 +21,12 @@ import {
 import { LEDGER_TITLES, LEDGER_KINDS } from '../src/data/ledger.js';
 import { TUNING, applyTune } from '../src/data/tuning.js';
 import { tellDeeds } from '../src/deeds.js';
-import { nightCardLines, NIGHT_LINES, NIGHT_KEEP, installChronicleUi } from '../src/ui-chronicle.js';
+import { nightCardLines, NIGHT_LINES, NIGHT_KEEP, installChronicleUi, onceLine } from '../src/ui-chronicle.js';
+import { installSavesUi } from '../src/ui-saves.js';
+import { LEDGER_TEXT } from '../src/data/ledger.js';
+import { STALL_TEXT } from '../src/data/stalls.js';
+import { CARRIED_TEXT } from '../src/data/carried.js';
+import { CANDLE_TEXT } from '../src/data/candles.js';
 import { REMNANT_TEXT } from '../src/data/remnants.js';
 import { foldWardenLines, learnLine } from '../src/data/warden-memory.js';
 import { foldKeptLines } from '../src/kept.js';
@@ -296,6 +301,32 @@ test('a Night card never shown keeps its once-only news for the next one, once, 
   } finally { globalThis.document = was; }
   ui.advanceChronicle(run('skip-5', []));
   assert.ok(!ui.nightChanges.some((l) => /test \d+/.test(l)), 'never shown twice');
+});
+
+test('the Night card never cuts a once-only line, however many wait (fourth hunt review of deeds-2)', () => {
+  const once = [deedLearnLine('@vigil'), TIER_TEXT.opens(1), LEDGER_TEXT.titled('a known hand', 3),
+    STALL_TEXT.opens('the Cellarways'), CARRIED_TEXT.titled('Mott', 'the Lamp-eater', 3), ...Object.values(CANDLE_TEXT.milestone)];
+  assert.ok(once.every(onceLine), 'each is a once-only line');
+  const card = nightCardLines(['a', 'b', 'c', 'd', 'e', ...once]);
+  assert.ok(once.length > NIGHT_LINES);
+  assert.deepEqual(card, once, 'all of them, and none of the night\'s other news past the cap');
+  assert.deepEqual(nightCardLines(['a', 'b', 'c', 'd', 'e', once[1]]), [once[1], 'a', 'b', 'c'], 'the cap holds for the rest');
+});
+
+test('Import and Undo import drop a skipped Night card\'s news: it was the old Chronicle\'s (fourth hunt review of deeds-2)', () => {
+  class Fake { constructor() { this.chron = emptyChronicle(); this.reg = reg; this.meta = {}; } storeChronicle() { return true; } }
+  installChronicleUi(Fake); installSavesUi(Fake);
+  const ui = new Fake();
+  const run = (seed, events) => { const g = new Game(reg).newRun(seed, botBuild(reg, seed, { calling: 'wanderer' }), { chronicle: ui.chronicle() }); g.s.chronOut = events; return g; };
+  ui.advanceChronicle(run('drop-1', [{ t: 'lampLit', depth: 3 }]));
+  assert.ok(ui.nightChanges.includes(deedLearnLine('@vigil')));
+  ui.nightPage = { n: 1, title: 'x', text: 'y' };
+  ui.reloadFromStore(); // what importData and undoImport do with the other Chronicle
+  assert.equal(ui.nightChanges, null);
+  assert.equal(ui.nightPage, null);
+  ui.chron = emptyChronicle();
+  ui.advanceChronicle(run('drop-2', []));
+  assert.ok(!ui.nightChanges.includes(deedLearnLine('@vigil')), 'the old Chronicle\'s deed is not told as this one\'s');
 });
 
 test('api.addWardenDeed: a mod adds a deed to its registry; addWardenDeed checks its input', () => {

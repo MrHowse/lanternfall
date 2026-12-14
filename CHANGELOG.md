@@ -119,12 +119,14 @@ What changed, newest first, written for players. Each entry ends with a short
   a newly open Warden tier, a district's stall opening, a carried lantern's new
   name and Sister Ama's milestones are said only once, and on a night with a
   lot of news the card's four lines could cut them for good. They now come
-  right after what the Warden learnt, ahead of the night's other news.
+  right after what the Warden learnt, ahead of the night's other news, and a
+  card with more than four of them grows to show them all.
   *For modders:* `onceLine(line)` and `foldOnceLines` in `src/ui-chronicle.js`.
 - **A skipped Night card keeps its news.** Leaving the end screen by "Same seed
   and character again" or the Title screen showed no Night card, so a deed the
   Warden learnt that night (or a new title, a tier, a stall) was never told.
-  The next Night card shown now tells it, once. A reload still drops it.
+  The next Night card shown now tells it, once. A reload still drops it, and
+  so does importing a Chronicle (or Undo import): that news was the old one's.
 - **The Remnants' cantor names the Warden's deeds.** Its report on the Warden
   counted the deeds in the health but said "It remembers nobody" when only
   deeds held. It now names them after the callings, as the hall does.

@@ -115,6 +115,7 @@ export function installSavesUi(UI) {
     if (this.auto) this.stopAuto?.();
     this.game = null; this.r?.setGame?.(null); this.targeting = null; this.overShown = false;
     this.chron = null; this.chronUnreadable = false;
+    this.nightChanges = null; this.nightPage = null; // a skipped Night card's news was the old Chronicle's
     this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false;
     this.meta = store.get(META_KEY, null) || { sound: true, zoom: 26 };
     if (this.sfx) {

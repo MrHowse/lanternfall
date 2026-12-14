@@ -2655,11 +2655,13 @@ Other things to know:
   learnt tonight (a winner's calling, a deed: every line of the form "The Warden
   will remember ….") first as one line, then a tier opened, then the other news
   told only once (`onceLine(line)`: a new Ledger title, a stall opening, a carried
-  lantern's new name, Ama's milestones), then cuts the rest. A line told only once
-  should not count on surviving the cut unless it is one of those. A card that is
-  never shown (Same seed and character again, the Title screen) keeps those
-  once-only lines, at most `NIGHT_KEEP` (12), for the next card shown; the rest of
-  its news was that night's, and goes.
+  lantern's new name, Ama's milestones), then cuts the rest. Those once-only lines
+  are never cut: a card with more of them than four grows to show them all. A line
+  told only once should not count on surviving the cut unless it is one of those.
+  A card that is never shown (Same seed and character again, the Title screen)
+  keeps those once-only lines, at most `NIGHT_KEEP` (12), for the next card shown;
+  the rest of its news was that night's, and goes. Import and Undo import drop
+  them, as they were the replaced Chronicle's.
 - The event `'chron'` fires whenever `chronEvent` is called.
 - Daily descents (seeds starting `daily-`) still count towards totals and
   records, but give no flame memories.
