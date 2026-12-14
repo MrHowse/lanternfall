@@ -316,9 +316,11 @@ What changed, newest first, written for players. Each entry ends with a short
 - **Kills you did not make are not yours.** A monster set alight by another
   monster's fire (Grisk Lampjaw's tallow fling) and burnt to death by it gave
   you its experience and counted in your kills. Fire a monster starts is now its
-  own, as the blow itself already was; a fire you or the world start is still
-  yours. *For modders:* `m.burnNotYours` marks such a burn; any other
-  `addStatus(m, 'burning')` clears it.
+  own, as the blow itself already was, even when the burning monster lights the
+  grease or oil it stands in and catches again from it; a fire you or the world
+  start is still yours. *For modders:* `m.burnNotYours` marks such a burn; any
+  other `addStatus(m, 'burning')` clears it, except a monster already so marked
+  catching again from the ground it stands on.
 - **A cornered glimmerkin bites.** A timid thing trapped beside you with
   nowhere to run stood still forever instead of fighting back.
 - **No lost turns to a blow with nowhere to fall.** An ogre beside you while
@@ -328,7 +330,8 @@ What changed, newest first, written for players. Each entry ends with a short
 - **A falling magpie lets go of your lantern.** A soot magpie knocked into a
   chasm with your lantern left it on the chasm, out of reach for the rest of the
   run, and the magpie below went on "dropping" it far off every turn, stopping
-  your rests. It now drops the lantern at the edge, where you can pick it up.
+  your rests. It now drops the lantern at the edge, where you can pick it up,
+  and a run already hit by this finds its lantern moved to the edge too.
   A magpie's hoard of coins (and Mother Wick's stolen oil) now goes down with
   it and drops where it dies, instead of vanishing.
   *For modders:* a lantern whose carrier is gone lands on the nearest cell

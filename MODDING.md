@@ -3020,7 +3020,8 @@ on ground it cannot see across, such as hanging roots) does not start, and the
 monster does something else with its turn. Other monsters caught in a blow take
 it from the monster, never from you: a `kind: 'fire'` blow hurts them as
 `'scald'`, and a `'burning'` it leaves on them is not your kill either
-(`m.burnNotYours`, cleared when anything else sets them alight). A monster you
+(`m.burnNotYours`, cleared when anything else sets them alight, but kept when
+the burning monster lights the grease or oil under it and catches again). A monster you
 banish (`game.teleportMonster(m)`) drops its wind-up.
 
 **Worked example: a tusked boar that charges.**

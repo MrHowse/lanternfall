@@ -207,8 +207,9 @@ export const surfaceMethods = {
     for (const m of [p, ...s.monsters]) {
       if (m.hp <= 0 || sf[idx(lv, m.x, m.y)] !== FIRE_CODE) continue;
       if (m !== p && this.harmless(m)) continue; // townsfolk step round it, as they do a splash
-      const was = !!m.status.burning;
+      const was = !!m.status.burning, theirs = was && m.burnNotYours;
       if (!this.addStatus(m, 'burning', FIRE.burning)) continue;
+      if (theirs) m.burnNotYours = true; // a monster's fire lit the oil under it: still not your kill
       if (m === p && !was) this.msg('The burning ground sets you alight.', 'bad');
       else if (m !== p && !was && this.canSee(m)) this.msg(`${this.name(m, true)} catches fire.`, 'info');
     }

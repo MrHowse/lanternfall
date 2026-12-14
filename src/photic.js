@@ -300,6 +300,9 @@ export const photicMethods = {
   // Keep a carried lantern where its carrier is.
   syncCarried() {
     const p = this.player, l = p.lantern;
+    if (l && !l.carriedBy && l.depth === this.s.depth && this.level && inside(this.level, l.x, l.y) && this.level.tiles[idx(this.level, l.x, l.y)] === T.CHASM) { // an older save's lantern left on the chasm its magpie fell into
+      const at = this.lanternDropNear(l.x, l.y); p.lantern = { ...l, x: at.x, y: at.y }; this.lightDirty(); return;
+    }
     if (!l?.carriedBy || l.depth !== this.s.depth) return;
     const m = this.liveMonster(l.carriedBy);
     if (!m) { const at = this.lanternDropNear(l.x, l.y); this.dropLantern(at.x, at.y); return; } // never on the chasm it went into

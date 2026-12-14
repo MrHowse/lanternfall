@@ -2250,6 +2250,33 @@ test('ai-3: a goblin burnt to death by Grisk\'s tallow fling is not your kill; y
   assert.ok(gob.hp <= 0 && p.xp > 0 && g.s.stats.kills.goblin === 1);
 });
 
+test('ai-3: a goblin Grisk set alight on grease, which its burn lights under it, is still not your kill', () => {
+  let burnt = 0, relit = 0;
+  for (let k = 0; k < 20 && burnt < 3; k++) {
+    const g = field('fix-fling-grease-' + k, 4), p = g.player;
+    const grisk = g.spawn('grisk', 27, 19, { hunting: true }); grisk.target = { x: 22, y: 19 };
+    if (!g.startTell(grisk, g.tellsOf(grisk).find((t) => t.id === 'fling'))) continue;
+    const gob = g.spawn('goblin', 24, 19, {}); gob.asleep = true;
+    g.addSurface(24, 19, 'grease');
+    quiet(() => g.move(0, -1)); // out of the line
+    for (let t = 0; t < 3 && grisk.tell; t++) { gob.status.asleep = 50; quiet(() => g.wait()); }
+    if (!(gob.hp > 0 && gob.status.burning)) continue;
+    burnt++;
+    grisk.status.asleep = 50;
+    const xp0 = p.xp;
+    for (let t = 0; t < 12 && gob.hp > 0; t++) {
+      gob.status.asleep = 50; if (gob.hp > 1) gob.hp = Math.min(gob.hp, 3);
+      quiet(() => g.wait());
+      if (g.surfaceAt(gob.x, gob.y) === 'fire') relit++;
+      if (gob.hp > 0 && gob.status.burning) assert.ok(gob.burnNotYours, 'still marked after the grease catches');
+    }
+    assert.ok(gob.hp <= 0, 'the burn finished it');
+    assert.equal(p.xp, xp0, 'no experience');
+    assert.equal(g.s.stats.kills.goblin || 0, 0, 'not in your kills');
+  }
+  assert.ok(burnt >= 1 && relit >= 1, `burnt ${burnt}, grease alight under it ${relit}`);
+});
+
 test('ai-4: a cornered glimmerkin beside you bites', () => {
   let bites = 0;
   for (let k = 0; k < 3; k++) {
@@ -2325,6 +2352,17 @@ test('ai-5: a dead carrier\'s lantern never lies on a chasm, and a magpie that l
   for (let t = 0; t < 5; t++) quiet(() => g.wait());
   assert.equal(m.carrying, undefined);
   assert.ok(!g.s.log.slice(n0).some((l) => /drops your lantern/.test(l.text)));
+});
+
+test('ai-5: an older save\'s lantern left lying on the chasm its magpie fell into is moved to the edge', () => {
+  const { g, p } = magpieAtEdge('fix-magpie-oldsave');
+  p.lantern = { x: 30, y: 19, depth: 3, dial: 2 }; // set down on the chasm (a save made before the fix)
+  const h = quiet(() => reload(g));
+  quiet(() => h.wait());
+  const l = h.player.lantern;
+  assert.ok(l && !l.carriedBy && l.depth === 3);
+  assert.ok(h.lanternDropOk(l.x, l.y) && dist(l.x, l.y, 30, 19) <= 1, `at ${l.x},${l.y}`);
+  assert.equal(h.level.tiles[idx(h.level, l.x, l.y)] !== T.CHASM, true);
 });
 
 test('districts-2: a magpie that falls takes its hoard down with it and drops it where it dies', () => {
