@@ -241,7 +241,10 @@ export const INK_BOT_REACH = 30;
 //                 post to a lit lamp from here to the trip's home, or by recall
 //   supplyGold    gold it needs to set out for oil
 //   light         flasks it needs to relight a dead lamp it has seen (the
-//                 default bot: more than 2), for the free ride home
+//                 default bot: 3): 1, as a player who means to ride the line
+//                 would. At 3 it lights half as many lamps, can seldom fetch
+//                 oil and gains nothing; lamp lighting alone (1 with maxTrips
+//                 0) is worth +1.2 points, within chance (roadmap 15)
 export const GRIND = { from: 4, up: 2, ahead: 1, maxTrips: 8, turns: 400, oil: 700, oilStop: 300, hp: 0.85, heal: 1, supply: 1, supplyGold: 100, light: 1 };
 const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'a_might', 'nimble', 'a_agility', 'a_grit', 'crit', 'lamp', 'a_wits', 'blood', 'alch', 'fury', 'quiet'];
 // Relic charms first: the bot plays with its lantern open, so the oil ones pay every turn.

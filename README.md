@@ -533,7 +533,9 @@ and `--tune REVISIT.<name>=value` change it; `--tune REVISIT.half=1` switches
 the XP taper off). The report adds the median level on first reaching depths
 5, 9, 11, 13 and 15 (checked against `REVISIT.expect`) and a Revisits line.
 Measured over 1000 runs (roadmap group 15): 10.3% with revisits against 10.7%
-without, within chance; the grind bot 11.2%, +0.9 points on the same seeds.
+without, within chance; the grind bot 17.2%, +6.9 points on the same seeds,
+over the 5-point cap for now (lamp lighting alone is +1.2 of that, within
+chance).
 
 `--dawn` (group 7): the bot takes THE DAWN ROAD whenever it lifts the
 Dawnstone (the default bot takes END HERE) and climbs home: it walks to each

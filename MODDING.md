@@ -3474,8 +3474,11 @@ is the A/B of the whole thing on the default bot, which never rides the line.
 `--grind` is a second bot that climbs back on purpose (tools/sim.mjs, `GRIND`,
 tunable as `--tune GRIND.<name>=value`): it measures what patience is worth,
 and the taper is there to keep that in bounds (`--grind --tune REVISIT.half=1`
-shows it without; at 1000 runs the bot's own trip rules limited it more than
-the taper did, roadmap group 15). Every `--json` run record carries `arrive` (your level on
+shows it without: about 4 points on 400 runs. At 1000 runs the grind bot
+wins 6.9 points more than the default bot, over the 5-point cap, roadmap group
+15). Short of oil it rides home for more and takes the town post back down
+(`GRIND.supply`); `GRIND.light` is the flasks it wants before relighting a
+dead lamp (1; the default bot wants 3, and at 3 the grind bot gains nothing). Every `--json` run record carries `arrive` (your level on
 first reaching each depth, to check `REVISIT.expect` against) and `revisit`
 (newcomers met, XP the taper kept back, hops, and the grind bot's trips).
 
