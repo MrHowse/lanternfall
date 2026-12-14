@@ -314,6 +314,41 @@ test('a mod stall switched off reads as a plain house with no lamp posts; switch
   assert.equal(w.stallTip(e.rect.x, e.rect.y), null);
 });
 
+test('r4fix-3 (round six): a mod stall\'s lamp post blocked when the mod comes back returns once its cell is clear', () => {
+  const ferry = { name: 'ferry', setup(api) { api.addShop({
+    id: 'stall_ferry', stall: 'bellwater', plot: 6, name: 'The Ferry Stall', sign: 'Ferry', keeper: 'Old Peat', glyph: '~', colour: '#7a9aba',
+    sells: () => false, stock: 0, trade: { kinds: ['potion', 'scroll'], same: true },
+    services: [{ id: 'trade', name: 'Trade like for like', cost: (g) => g.stallTradeCost('stall_ferry'), note: (g) => g.stallTradeNote('stall_ferry'), apply: (g) => { g.offerStall('stall_ferry'); return ''; } }],
+  }); } };
+  const base = { monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS };
+  const on = buildRegistry(base, [...mods, ferry]), off = buildRegistry(base, mods);
+  const [west, east] = stallSpots(STALL_PLOTS[6]).lamps;
+  const tile = (h, l) => h.level.tiles[idx(h.level, l.x, l.y)];
+  const glows = (h) => h.level.stallLamps.filter((q) => q.district === 'bellwater' && [west, east].some((l) => l.x === q.x && l.y === q.y)).length;
+  // Saved standing on the east post's cell, or with a potion on the west one, while the mod is off.
+  for (const [what, l] of [['you', east], ['a potion', west]]) {
+    const g = run('stalls-mod-post', allChron, {}, new Game(on));
+    const b = new Game(off, JSON.parse(JSON.stringify(g)));
+    assert.equal(tile(b, l), T.PAVE);
+    if (what === 'you') { b.player.x = l.x; b.player.y = l.y; } else b.s.items.push(b.makeItem('p_heal', { x: l.x, y: l.y }));
+    const c = new Game(on, JSON.parse(JSON.stringify(b)));
+    assert.equal(tile(c, l), T.PAVE, `${what}: not over what stands there`);
+    assert.equal(glows(c), 1);
+    // The cell clears; at the next load the post is back, with its glow, and stays.
+    if (what === 'you') { c.player.x = l.x + 2; c.player.y = l.y + 1; } else c.s.items = c.s.items.filter((it) => !(it.x === l.x && it.y === l.y));
+    const d = new Game(on, JSON.parse(JSON.stringify(c)));
+    assert.equal(tile(d, l), T.LAMP, `${what}: the post comes back`);
+    assert.equal(glows(d), 2, `${what}: both glows`);
+    assert.equal(d.fitStalls(d.level), 0, 'nothing more the second time');
+    const e2 = new Game(on, JSON.parse(JSON.stringify(d)));
+    assert.equal(tile(e2, l), T.LAMP); assert.equal(glows(e2), 2);
+  }
+  // A town with nothing missing is left as it is.
+  const g = run('stalls-mod-post', allChron, {}, new Game(on)), ver = g.level.version;
+  assert.equal(g.fitStalls(g.level), 0);
+  assert.equal(g.level.version, ver, 'no change, no new version');
+});
+
 // ---------- the chalked way ----------
 
 test('the chalked way: priced by the deepest, once a trip, and the next new depth’s stairs are on your map', () => {
@@ -412,7 +447,10 @@ test('a trade: same kind, worth within bounds, a fair fee, your plus and charge 
         assert.ok(def.trade.kinds.includes(to.kind) && (!def.trade.same || to.kind === from.kind), `${id}: ${from.id} -> ${to.id} kind`);
         assert.notEqual(to.id, from.id);
         assert.ok(!to.relic && to.kind !== 'quest' && !to.clings);
-        const v = (d) => d.value, worth = from.value * (from.kind === 'wand' ? 0.4 + 0.6 * Math.min(1, (it.charges || 0) / from.charges[1]) : 1);
+        // A wand or staff for a wand or staff: both sides as they change hands (charge and all).
+        const charged = (d) => d.kind === 'wand' || d.kind === 'staff';
+        const v = (d) => (charged(from) && charged(d) ? g.itemValue({ type: d.id, qty: 1, ench: 0, ...g.stallExtras(it, d.id) }) : d.value);
+        const worth = from.value * (from.kind === 'wand' ? 0.4 + 0.6 * Math.min(1, (it.charges || 0) / from.charges[1]) : 1);
         assert.ok(v(to) >= STALL_TRADE.lo * worth && v(to) <= STALL_TRADE.hi * worth, `${from.id} ${worth} -> ${to.id} ${v(to)}`);
         assert.ok(to.depth[0] <= g.stockDepth(), 'no deeper than the shops stock');
         assert.ok(o.fee >= STALL_TRADE.feeMin);
@@ -478,6 +516,34 @@ test('the Foundry: a wand is worth its charge, a spent wand is never offered a s
     }
   }
   assert.ok(staves > 0, 'a charged wand can still be traded for a staff');
+});
+
+test('r4fix-1 (round six): at the Foundry a part-spent wand is offered things of about its worth, measured as they change hands', () => {
+  // The wand you take arrives with the same share of charge as the one you give, so
+  // it is weighed at that charge too, not at its full worth (counting the charge twice).
+  const def = reg.shop.stall_wickworks;
+  const asTraded = (g, it, id) => g.itemValue({ type: id, qty: 1, ench: 0, ...g.stallExtras(it, id) });
+  for (let k = 0; k < 10; k++) {
+    const g = run(`stalls-r4fix1-${k}`, allChron);
+    g.player.gold = 1000; g.s.stats.deepest = 10;
+    for (const [id, charges] of [['w_fire', 0], ['w_lightning', 2], ['w_tele', 1], ['st_rime', 2], ['st_beacon', 2]]) {
+      const it = give(g, id, { charges }), v = g.itemValue(it);
+      const pool = g.stallCandidates(def, it);
+      assert.ok(pool.length, `${id}(${charges}) is offered something`);
+      for (const d of pool) {
+        const w = asTraded(g, it, d.id);
+        assert.ok(w >= STALL_TRADE.lo * v - 1 && w <= STALL_TRADE.hi * v + 1, `${id}(${charges}) worth ${v} -> ${d.id} worth ${w}`);
+      }
+      if (id === 'w_fire') assert.deepEqual(pool.map((d) => d.id).sort(), ['w_lightning', 'w_tele'], 'a spent wand of fireballs: a spent wand of lightning or teleportation, never a staff');
+      if (id === 'w_lightning') assert.ok(pool.some((d) => d.id === 'w_fire'), 'a wand of lightning at 2 of 6: a wand of fireballs at 1');
+      if (id === 'st_beacon') assert.ok(pool.every((d) => d.kind === 'staff'), 'a full beacon staff: no wand worth less than half of it');
+      for (const o of g.stallOffers('stall_wickworks').filter((x) => x.give === it.id)) {
+        const w = asTraded(g, it, o.take);
+        assert.ok(w >= STALL_TRADE.lo * v - 1, `offer ${id}(${charges}) -> ${o.take} worth ${w} of ${v}`);
+      }
+      g.player.inv.splice(g.player.inv.indexOf(it), 1);
+    }
+  }
 });
 
 test('nothing unknown, untried, cursed or in use can be handed over; no trade unless offered; fee and pack checked', () => {

@@ -487,8 +487,10 @@ export const surfaceMethods = {
   },
   // 'kill': a torch-carrying monster (`tallow: true`) dying on a tallow level,
   // on or beside oil or grease, drops its torch in with chance GREASE.torch.
-  // Returns the cell that caught, or null. One burnt to death by a monster's
-  // fire (m.burnNotYours, not struck down by you) drops a fire that is not yours.
+  // Returns the cell that caught, or null. The fire is whose the death was: one
+  // struck down by another monster (source not you) drops a fire that is not
+  // yours; with no source (burning, a trap, the world) it is not yours only if a
+  // monster's fire burnt it (m.burnNotYours), so a fire you or the world start is.
   tallowDeath(m, source) {
     const lv = this.level;
     if (!m || !lv?.surf || !this.mdef(m)?.tallow || !this.tallowLevel()) return null;
@@ -502,7 +504,7 @@ export const surfaceMethods = {
     const what = this.surfaceAt(x, y);
     if (seen) this.msg(`${this.name(m, true)} drops its tallow torch into the ${what === 'grease' ? 'grease' : 'oil'}.`, 'warn');
     this.fx.push({ t: 'torch', x, y, cells: [[x, y]] });
-    if (this.fireTheirs(!!m.burnNotYours && source !== this.player, () => this.addSurface(x, y, 'fire')) !== 'fire') return null;
+    if (this.fireTheirs(source ? source !== this.player : !!m.burnNotYours, () => this.addSurface(x, y, 'fire')) !== 'fire') return null;
     if (seen) this.discover?.('tallow');
     return at;
   },

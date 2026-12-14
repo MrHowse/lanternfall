@@ -791,6 +791,25 @@ What changed, newest first, written for players. Each entry ends with a short
   changing places or oil in your lantern still name it.
 - **Armour that flings a shot back no longer names a shooter in the dark.**
   It now reads "Your armour catches the shot and flings it back at something!"
+- **A tallow goblin another monster kills drops a fire that is not yours.** When
+  Grisk Lampjaw's fling (or any monster's blow) killed a tunnel goblin outright,
+  the torch it dropped lit a fire counted as yours, so the goblins that burned in
+  it gave you their experience and counted in your kills. That fire is now the
+  monster's. A goblin you strike down, or one a trap kills, still drops yours.
+- **The Foundry weighs a part-spent wand fairly.** Since a wand became worth its
+  charge, the Foundry counted the charge twice: a spent wand of fireballs was
+  offered a spent wand of bewilderment or digging, worth under half of it. What
+  you take is now weighed as it arrives, with its share of charge, so a spent
+  wand of fireballs is offered a spent wand of lightning or teleportation again.
+  A spent wand still buys no staff, and a full one still can.
+- **The new-kit hint waits for a kit you can take.** A mod's kit open from the
+  first descent, on a calling you have not unlocked, used up the once-only "A
+  second kit is open" hint in your first visit to town, for a kit the character
+  sheet could not offer. The hint now names only a kit on a calling you can choose.
+- **A mod stall's lamp posts all come back.** A mod stall switched back on while
+  you stood on one of its lamp-post cells, or something lay there, lost that post
+  for the rest of the descent. It now comes back at the next load or trip home
+  once the cell is clear.
 
 ## Sound, sight and controls (December 2026)
 

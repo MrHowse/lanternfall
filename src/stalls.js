@@ -123,17 +123,12 @@ export const stallMethods = {
     let added = 0;
     for (const st of want) {
       const had = (lv.stalls || []).find((e) => e.id === st.id);
-      // Its mod back on: the door, the shop entry and the lamp posts come back.
+      // Its mod back on: the door and the shop entry come back (the lamp posts below).
       if (had && had.open && !(lv.shops || []).some((sh) => sh.id === st.id)) {
         const t = lv.tiles[idx(lv, had.x, had.y)];
         if (t !== T.HOUSE && t !== T.PAVE && t !== T.SHOP) continue;
         lv.tiles[idx(lv, had.x, had.y)] = T.SHOP;
         (lv.shops ||= []).push({ id: st.id, x: had.x, y: had.y, rect: had.rect, stall: true });
-        for (const l of stallSpots(STALL_PLOTS[had.plot] || {}).lamps) {
-          if (lv.tiles[idx(lv, l.x, l.y)] !== T.PAVE || blocked(l.x, l.y) || (lv.stallLamps || []).some((q) => q.x === l.x && q.y === l.y)) continue;
-          lv.tiles[idx(lv, l.x, l.y)] = T.LAMP;
-          (lv.stallLamps ||= []).push({ x: l.x, y: l.y, district: had.district });
-        }
         added++;
         continue;
       }
@@ -144,6 +139,17 @@ export const stallMethods = {
       const i = idx(lv, e.x, e.y);
       if (lv.lit) lv.lit[i] = 1;
       if (lv.seen) lv.seen[i] = 1;
+    }
+    // An open stall with its door: any lamp post missing on clear paving comes
+    // back (one blocked when its mod came back, or when the stall was stamped in).
+    for (const e of lv.stalls || []) {
+      if (!e.open || !this.shopDef(e.id) || !(lv.shops || []).some((sh) => sh.id === e.id)) continue;
+      for (const l of stallSpots(STALL_PLOTS[e.plot] || {}).lamps) {
+        if (lv.tiles[idx(lv, l.x, l.y)] !== T.PAVE || blocked(l.x, l.y) || (lv.stallLamps || []).some((q) => q.x === l.x && q.y === l.y)) continue;
+        lv.tiles[idx(lv, l.x, l.y)] = T.LAMP;
+        (lv.stallLamps ||= []).push({ x: l.x, y: l.y, district: e.district });
+        changed = true;
+      }
     }
     if (added || changed) { lv.version = (lv.version || 0) + 1; this._townLamps = null; }
     return added;
@@ -197,12 +203,16 @@ export const stallMethods = {
     // A wand is worth its share of charge, as itemValue prices it: a spent wand
     // is no match for a staff, which fills itself again.
     const v = valueOf(g) * (g.kind === 'wand' ? 0.4 + 0.6 * Math.min(1, (it.charges || 0) / (g.charges?.[1] || 6)) : 1);
+    // And a wand or staff you would take is worth it as it changes hands, with the
+    // share of charge stallExtras gives it, so both sides are measured alike.
+    const charged = (k) => k === 'wand' || k === 'staff';
+    const worth = (d) => (charged(g.kind) && charged(d.kind) ? this.itemValue({ type: d.id, qty: 1, ench: 0, ...this.stallExtras(it, d.id) }) : valueOf(d));
     return this.reg.items.filter((d) => (t.same ? d.kind === g.kind : t.kinds.includes(d.kind))
       && d.id !== g.id && !d.relic && d.kind !== 'quest' && !d.clings && !d.noShelf && d.id !== 's_summon'
       && (d.freq > 0 || [].concat(d.shop || []).length > 0) // lenses are never found, only stocked (src/data/lenses.js)
       && (d.depth?.[0] ?? 1) <= depth
       && !!d.launcher === !!g.launcher // a bow for a bow, a blade for a blade
-      && valueOf(d) >= STALL_TRADE.lo * v && valueOf(d) <= STALL_TRADE.hi * v);
+      && worth(d) >= STALL_TRADE.lo * v && worth(d) <= STALL_TRADE.hi * v);
   },
   // The extras of what you take for `it`: your plus, your share of charge.
   stallExtras(it, toId) {

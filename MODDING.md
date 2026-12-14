@@ -312,7 +312,9 @@ counts as 15) in any descent; `at: 0` opens it from the first descent. `build.lo
 does not have, with an error, and the standard kit is played); its `setup`
 replaces the calling's own, and gets the calling as its third argument (the
 Brand-bearer reads `calling.maxOil`). Whether the kit is open is the UI's
-business, as for callings.
+business, as for callings. The once-only "new-kit" hint (`game.unusedOpenKit()`)
+names only a kit whose calling is unlocked, by the same totals as the creation
+sheet, so an `at: 0` kit on a locked calling waits for its calling.
 
 A kit swaps tools, not power. `tools/test-mastery.mjs` holds every kit, a mod's
 too if you add its test, to three rules:
@@ -837,7 +839,9 @@ placed without dice after the town's own draws (`generateTown(rng, shops, stalls
 beside `fitShops`: paving only, never on anyone or anything lying there, a second
 call adds none). An open stall whose mod is removed reads as a plain house: no door,
 no tooltip, its lamp posts back to paving (a doorway someone stands in stays paving).
-Its plot stays its own, and with the mod back its door and lamp posts come back.
+Its plot stays its own, and with the mod back its door and lamp posts come back
+(a post whose cell someone stands on, or something lies on, comes back at the next
+load or trip home once the cell is clear).
 
 ```js
 // A second Bellwater stall on spare plot 6: opens with Bellwater's three lamps.
@@ -860,9 +864,11 @@ and never moves the run's dice. Each pairs one identified, tried, uncursed thing
 your pack that is not in use with one of theirs: the same kind (`same: true`) or any
 of `kinds`, a bow for a bow and a blade for a blade, never a relic, the stone, a
 ring that clings or anything kept off the shelves, no deeper than the shops stock,
-worth `STALL_TRADE.lo`-`hi` (0.6-1.25) times as much by definition value (a wand's
-scaled by its charge, as `game.itemValue` prices it, so a spent wand is no match for
-a staff, which fills itself again). The fee is
+worth `STALL_TRADE.lo`-`hi` (0.6-1.25) times as much by definition value. A wand or
+staff for a wand or staff is weighed on both sides as it changes hands, as
+`game.itemValue` prices it: a wand at its charge (so a spent wand is no match for a
+staff, which fills itself again), and the one you take at the charge it will
+arrive with (`game.stallExtras`). The fee is
 `STALL_TRADE.feeRate` (15%) of what you take, at least `feeMin` (5) gold, paid on
 choosing. What you take is identified (as shop goods are labelled); a weapon or
 armour keeps your old plus (never a minus) and loses the affix; a wand or staff
@@ -3304,7 +3310,9 @@ fire such a monster lights is not yours either: the cell is marked in
 `lv.surfBy`, the mark runs with the fire across oil and grease, and whatever
 catches in a marked cell gets `m.burnNotYours` too, and so do you when a blow
 sets you alight (or you catch in a marked cell): the fire your burn lights is not
-yours. A cell that any fire of yours (or the world's) lights or relights is
+yours. A tallow monster another monster strikes down drops a torch whose fire
+is not yours either (`game.tallowDeath`, see *Tallow grease*). A cell that any
+fire of yours (or the world's) lights or relights is
 yours again: a flask, a fire burst (`igniteArea`), a tinderstick or a vent's
 blast on a burning cell relights it (`game.fireYours(x, y)`). A monster you
 banish (`game.teleportMonster(m)`) drops its wind-up.
@@ -4257,8 +4265,10 @@ such a level, on oil or grease or right beside it, drops its torch in with
 chance `torch`. The cell under it (or the first flammable one beside it) catches;
 the log says so if you can see it, the effect `{ t: 'torch', x, y, cells }`
 sounds (`FX_SOUNDS.torch`) before the usual `'ignite'`, and the Lore of Ruin
-entry `tallow` is found. A torch dropped by a monster a monster's fire burnt to
-death (`m.burnNotYours`, and not struck down by you) is a fire that is not yours.
+entry `tallow` is found. The fire is whose the death was: a monster struck down
+by another monster (`source` set and not you) drops a fire that is not yours,
+and so does one a monster's fire burnt to death (`m.burnNotYours`, no `source`).
+One you strike down, or one a trap or the world kills unmarked, drops yours.
 
 | Name | Default | What it is |
 |---|---|---|

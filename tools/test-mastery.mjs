@@ -267,7 +267,9 @@ test('teaching: the new-kit hint, What’s new, Help, README, MODDING and the CH
   used.records = reg.callings.flatMap((c) => loadoutsOf(c).map((lo) => ({ calling: c.id, loadout: lo.id, deepest: 1 }))).concat(used.records);
   assert.equal(start('wanderer', null, 'hint-kit', { chronicle: used }).unusedOpenKit(), null);
   // Nor the kit this descent started with.
-  const one = { ...emptyChronicle(), callings: { sapper: { runs: 1, deepest: 6, wins: 0 } } };
+  // (The Sapper unlocked: eight entries in the Lore of Ruin.)
+  const lore8 = Object.fromEntries(start('wanderer').loreLiveList().slice(0, 8).map((e) => [e.id, 1]));
+  const one = { ...emptyChronicle(), lore: lore8, callings: { sapper: { runs: 1, deepest: 6, wins: 0 } } };
   assert.equal(start('sapper', 'shover', 'hint-kit', { chronicle: one }).unusedOpenKit(), null);
   assert.equal(start('sapper', null, 'hint-kit', { chronicle: one }).unusedOpenKit()?.loadout.id, 'shover');
   assert.match(WHATS_NEW_ID, /^longgame-\d+$/);
@@ -359,6 +361,32 @@ test('a kit with at: 0 is open from the start; a missing or empty at is LOADOUT_
   assert.equal(loadoutAt(lo(mk(-1))), LOADOUT_DEPTH);
   assert.ok(!loadoutOpen(fresh, mk(null).calling.wanderer, 'starter'));
   assert.match(root('MODDING.md'), /`at: 0`/);
+  makeRegistry(); // leave the Night card's names as the game's
+});
+
+test('r4fix-2 (round six): the new-kit hint is not spent on a kit whose calling you cannot choose yet', () => {
+  // A mod's at: 0 kit is open from the first descent, but on a locked calling the
+  // creation sheet does not offer it: the once-only hint keeps for a kit you can take.
+  const r = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, [{ name: 'starter-kits', setup(api) {
+    for (const c of ['shade', 'sapper', 'votary']) api.addLoadout(c, { id: 'night', name: 'Night pack', desc: 'A dagger.', at: 0, setup(g2, give) { g2.player.equip.weapon = give('dagger').id; } });
+  } }]);
+  const h = HINTS.find((x) => x.id === 'new-kit');
+  const begin = (chronicle) => new Game(r).newRun('r4fix-2', { calling: 'wanderer' }, { chronicle });
+  const fresh = emptyChronicle();
+  assert.ok(openLoadouts(r, fresh).some((o) => o.calling.id === 'shade'), 'open by depth');
+  assert.equal(begin(fresh).unusedOpenKit(), null, 'the Night walker, the Sapper and the Votary are locked');
+  assert.ok(!h.when(begin(fresh), { t: 'tick' }), 'no hint in town');
+  // Unlocked by the same totals as the creation sheet: depth 8 for the Night walker,
+  // eight Lore of Ruin entries for the Sapper (counted from chron.lore), six candles for the Votary.
+  assert.equal(begin({ ...emptyChronicle(), totals: { ...fresh.totals, deepest: 8 } }).unusedOpenKit()?.calling.id, 'shade');
+  const lore8 = Object.fromEntries(begin(fresh).loreLiveList().slice(0, 8).map((e) => [e.id, 1]));
+  assert.equal(begin({ ...emptyChronicle(), lore: lore8 }).unusedOpenKit()?.calling.id, 'sapper');
+  assert.equal(begin({ ...emptyChronicle(), totals: { ...fresh.totals, votives: 6 } }).unusedOpenKit()?.calling.id, 'votary');
+  // On the Wanderer, which needs no unlocking, the hint fires from the first trip.
+  const rw = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, [{ name: 'starter-kit', setup(api) { api.addLoadout('wanderer', { id: 'starter', name: 'Starter', desc: 'A dagger.', at: 0, setup(g2, give) { g2.player.equip.weapon = give('dagger').id; } }); } }]);
+  const gw = new Game(rw).newRun('r4fix-2', { calling: 'wanderer' }, { chronicle: emptyChronicle() });
+  assert.equal(gw.unusedOpenKit()?.loadout.id, 'starter');
+  assert.ok(h.when(gw, { t: 'tick' }), 'the hint, in town');
   makeRegistry(); // leave the Night card's names as the game's
 });
 

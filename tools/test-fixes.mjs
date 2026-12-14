@@ -2609,6 +2609,49 @@ test('monsters-3 (round five): Grisk\'s fire, spread across the grease from the 
   } finally { GREASE.torch = torch; }
 });
 
+test('r5fix-2 (round six): a tallow goblin another monster strikes down drops a fire that is theirs, and the goblin it spreads to is not your kill', () => {
+  const torch = GREASE.torch;
+  GREASE.torch = 1;
+  try {
+    // Whose the torch's fire is, by who killed the goblin: a monster's blow (Grisk's,
+    // or a confused goblin's), theirs; your blow, yours; a trap or the world (no source, no mark), yours.
+    for (const [who, theirs] of [['grisk', true], ['goblin', true], ['you', false], ['world', false]]) {
+      const h = field('fix-r5fix2-' + who, 4);
+      h.tallowLevel = () => true;
+      const m = h.spawn('goblin', 30, 22, {});
+      h.addSurface(30, 22, 'grease');
+      const src = who === 'you' ? h.player : who === 'world' ? null : h.spawn(who, 40, 22, {});
+      quiet(() => h.damage(m, 999, who === 'world' ? 'trap' : 'melee', src));
+      assert.ok(m.hp <= 0, who);
+      assert.equal(h.surfaceAt(30, 22), 'fire', `${who}: the torch caught`);
+      assert.equal(!!h.level.surfBy?.[idx(h.level, 30, 22)], theirs, `${who}: the torch's fire is ${theirs ? 'theirs' : 'yours'}`);
+    }
+    // Through Grisk's real fling: a, in the line, is killed outright; its torch lights
+    // the grease; b, off the line, burns to death. Neither is your kill.
+    let burnt = 0;
+    for (let k = 0; k < 30 && burnt < 2; k++) {
+      const g = field('fix-r5fix2-fling-' + k, 4), p = g.player;
+      g.tallowLevel = () => true;
+      const grisk = g.spawn('grisk', 27, 19, { hunting: true }); grisk.target = { x: 22, y: 19 };
+      if (!g.startTell(grisk, g.tellsOf(grisk).find((t) => t.id === 'fling'))) continue;
+      const a = g.spawn('goblin', 24, 19, {}), b = g.spawn('goblin', 24, 21, {});
+      a.hp = 1;
+      for (let y = 19; y <= 21; y++) g.addSurface(24, y, 'grease');
+      const hold = () => { for (const m of [a, b]) if (m.hp > 0) { m.asleep = true; m.status.asleep = 50; } };
+      hold();
+      quiet(() => g.move(0, -1)); // out of the line
+      for (let t = 0; t < 3 && grisk.tell; t++) { hold(); quiet(() => g.wait()); }
+      if (a.hp > 0 || a.burnNotYours) continue; // killed outright, not burnt
+      for (let t = 0; t < 60 && b.hp > 0; t++) { grisk.status.asleep = 500; grisk.asleep = true; grisk.tell = null; hold(); quiet(() => g.wait()); }
+      if (b.hp > 0) continue;
+      burnt++;
+      assert.equal(g.s.stats.kills.goblin || 0, 0, 'neither goblin is your kill');
+      assert.equal(p.xp, 0, 'no experience');
+    }
+    assert.ok(burnt >= 1, `b burnt to death ${burnt} times`);
+  } finally { GREASE.torch = torch; }
+});
+
 test('monsters-3 (round five): your fire potion on a monster\'s fire makes it yours; the fire your burn lights when Grisk set you alight is not yours', () => {
   // A goblin in a monster's fire, burst with your potion of fire, that burns to death: your kill.
   let died = 0;

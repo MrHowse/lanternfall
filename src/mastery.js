@@ -12,6 +12,7 @@
 // Identity stays with the calling: the Warden's memory, unlock totals, descent
 // rates and records are all keyed to it.
 import { registerNightEnd } from './chronicle.js';
+import { withLoreTotal } from './lore.js';
 import { CALLINGS } from './data/callings.js';
 import { LOADOUT_DEPTH, MASTERY_TEXT, addMastery, cleanCallingMastery } from './data/mastery.js';
 
@@ -92,13 +93,16 @@ export const masteryMethods = {
     return s?.loadout ? findLoadout(this.reg.calling?.[s.kit], s.loadout) : null;
   },
   // An open kit (this Chronicle) no record has ever started with, nor this
-  // descent: { calling, loadout }, or null. For the 'new-kit' hint.
+  // descent, on a calling you can choose (unlocked by the same totals as the
+  // creation sheet's): { calling, loadout }, or null. For the 'new-kit' hint.
   unusedOpenKit() {
     const s = this.s, chron = s?.chron;
     if (!chron || typeof chron !== 'object') return null;
     const used = new Set((Array.isArray(chron.records) ? chron.records : []).filter((r) => r?.loadout).map((r) => `${r.calling || r.kit}:${r.loadout}`));
     if (s.loadout) used.add(`${s.kit}:${s.loadout}`);
-    const open = openLoadouts(this.reg, chron).find((o) => !used.has(`${o.calling.id}:${o.loadout.id}`));
+    const totals = withLoreTotal(chron.totals, chron, this.reg);
+    const unlocked = (c) => !c.unlock || (Number(totals[c.unlock.stat]) || 0) >= c.unlock.n;
+    const open = openLoadouts(this.reg, chron).find((o) => unlocked(o.calling) && !used.has(`${o.calling.id}:${o.loadout.id}`));
     return open || null;
   },
 };

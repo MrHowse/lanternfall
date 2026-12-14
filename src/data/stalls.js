@@ -21,8 +21,9 @@ import { districtById } from './districts.js';
 // Today's descent and a walked road have none (the same town for everyone).
 export const STALL_W = 5, STALL_H = 2;
 
-// A trade: the candidates' worth (their definition's value) lies between lo and
-// hi times the worth of what you hand over; the fee is a share of what you take.
+// A trade: the candidates' worth (their definition's value; a wand or staff for a
+// wand or staff, as it changes hands, charge and all) lies between lo and hi times
+// the worth of what you hand over; the fee is a share of what you take.
 export const STALL_TRADE = { lo: 0.6, hi: 1.25, feeRate: 0.15, feeMin: 5, offers: 3 };
 // The Cellar Hatch's chalked way: base + perDepth x the deepest you have been.
 export const CHALK = { base: 20, perDepth: 3 };
