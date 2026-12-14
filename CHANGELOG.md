@@ -586,21 +586,22 @@ What changed, newest first, written for players. Each entry ends with a short
   control: its tooltip came back, a screen reader read it again each step, and
   Esc only hid the tooltip instead of opening the menu. A block that has not
   changed is now left alone, and one that has is brought up to date in place; a
-  tooltip shown for focus goes once you act. After a death, *New descent* no longer puts focus on a row in the new
+  tooltip shown for focus goes once you act, and one the mouse rests on keeps
+  up with the numbers. After a death, *New descent* no longer puts focus on a row in the new
   descent's pack. *For modders:* each side block is drawn in a box of its own,
   `#sb-<id>`.
 - **The numpad picks nothing in a sheet.** With NumLock on, the numpad types
   digits, so a move pressed just as the level-up sheet, an altar's gifts, a
   shop, the Ledger or the choice of ring hand opened took a perk, a gift, a
-  service or a contract. The numpad now always moves and never picks; the
-  number row still does.
+  service or a contract. In these sheets a numpad key is now ignored (it picks
+  nothing, and you do not move); the number row still picks.
 - **A shop says what is chosen.** Walking in now reads out the chosen item after
   the greeting, and a buy or sale that moves the choice to another item says
   the new one, so Enter never buys something you have not heard named.
 - **Aiming says every move, and where it will land.** Moving the aim to a tile
   described the same way as the last one said nothing; a tile off the eight
-  compass lines is now said exactly ("3 east, 1 south"). And a throw, zap, shot
-  or Lance that stops short of the aim (at a nearer monster, or a wall) says
+  compass lines is now said exactly ("3 east, 1 south"). And a throw, zap, shot,
+  Lance or bolt spell (Ember Dart, Rebuke) that stops short of the aim (at a nearer monster, or a wall) says
   where it stops, or that nothing can go that way.
 - **The Chronicle and the Ledger keep focus.** Changing the Chronicle's tab
   (number keys, arrows or a tab button) or its sort order, or taking a contract

@@ -721,6 +721,8 @@ export class UI {
       this.banner(t.label);
     } else if (t.mode === 'cast') {
       this.castAim(x, y, id); // src/ui-rites.js
+      const def = g.spellDef(t.spellId); // where its bolt or beam ends: the path castAim draws
+      if (def?.aim === 'bolt' || def?.aim === 'beam') ends = zapEnd(g.spellPath(def, x, y, g.spellPower()), def.aim === 'bolt');
     } else if (t.mode === 'fire') {
       const path = g.shotPath(x, y);
       ends = path.length ? path[path.length - 1] : [];

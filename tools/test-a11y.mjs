@@ -504,6 +504,48 @@ await test('a11y-4, a11y-5 (round five): every aimed tile is said, and what the 
   await page.keyboard.press('Escape');
 });
 
+await test('a11y-5 (round five, review): a bolt spell aimed past a nearer monster says where it stops', async () => {
+  await page.evaluate(() => {
+    const ui = window.lanternfall;
+    ui.newRun('a11y5-spell', { ancestry: 'human', calling: 'wickwright', attr: { might: 10, agility: 10, wits: 10, grit: 10 }, name: 'Wren' });
+    ui.closeModal(); ui.hideDistrictCard?.(true);
+    const g = ui.game, p = g.player;
+    g.enterLevel(1); g.s.monsters = [];
+    const L = g.level;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -2; dx <= 7; dx++) { const x = p.x + dx, y = p.y + dy; if (x > 0 && y > 0 && x < L.w - 1 && y < L.h - 1) L.tiles[y * L.w + x] = 1; }
+    g.spawn('rat', p.x + 2, p.y, { asleep: true }); g.spawn('goblin', p.x + 4, p.y, { asleep: true });
+    p.oil = Math.max(p.oil, 500); p.dial = 2;
+    g.afterMove(); ui.after(); ui.closeModal(); ui.hideDistrictCard?.(true);
+  });
+  assert.equal(await page.evaluate(() => window.lanternfall.game.castBlock(window.lanternfall.game.spellDef('ember'))), null, 'Ember Dart can be cast');
+  await page.evaluate(() => window.lanternfall.startCast('ember'));
+  assert.match(await srLog(page), /Aim: cave rat, 2 east, asleep\.$/);
+  await page.keyboard.press('Tab');
+  assert.match(await srLog(page), /^Aim: tunnel goblin, 4 east, asleep\. It stops at cave rat, 2 east, asleep\.$/, 'the dart stops at the rat');
+  // Past the goblin, on open floor short of its reach: it stops at the goblin.
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { const g = window.lanternfall.game; g.s.monsters = g.s.monsters.filter((m) => m.type !== 'rat'); window.lanternfall.after(); window.lanternfall.startCast('ember'); });
+  assert.match(await srLog(page), /Aim: tunnel goblin, 4 east, asleep\.$/, 'nothing before it: no stop is said');
+  await page.keyboard.press('Escape');
+});
+
+await test('a11y-1 (round five, review): a hover tip on a side-panel bar keeps up with the bar while a notch has focus', async () => {
+  await begin(page, 'a11y5-hover');
+  await page.evaluate(() => { const ui = window.lanternfall, g = ui.game; g.enterLevel(1); g.s.monsters = []; g.afterMove(); ui.after(); ui.closeModal(); ui.hideDistrictCard?.(true); });
+  await page.click('#side-blocks [data-dial="3"]');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('.');
+  const box = await page.locator('#side-blocks .bar.oil').boundingBox();
+  for (let i = 0; i < 3; i++) {
+    await page.mouse.move(box.x + 10 + i, box.y + box.height / 2);
+    await page.mouse.move(box.x + 12 + i, box.y + box.height / 2);
+    await page.keyboard.press('.'); await page.waitForTimeout(50);
+    const s = await page.evaluate(() => ({ tip: document.getElementById('hud-tip').hidden ? null : document.getElementById('hud-tip').textContent, bar: document.querySelector('#side-blocks .bar.oil').closest('[data-tip]')?.dataset.tip }));
+    assert.ok(s.tip, `the tip still shows after a wait (${i})`);
+    assert.equal(s.tip, s.bar, 'the tip says what the bar says now');
+  }
+  await page.mouse.move(0, 0);
+});
+
 await test('a11y-6 (round five): the Chronicle\'s tabs and sort buttons, and a Ledger offer, keep focus when the sheet is drawn again', async () => {
   await begin(page, 'a11y5-chron');
   await page.keyboard.press(';');
