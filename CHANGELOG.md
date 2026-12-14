@@ -115,6 +115,22 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Fixes (December 2026)
 
+- **The character sheet names the kit you carry.** With a second kit the
+  sheet (c) showed the calling's standard gear; it now heads the section with
+  the kit ("Wanderer (Scout)") and gives the kit's own gear, with the calling's
+  ability first where the kit's words leave it out (the Gloam-runner's "Knocks
+  softly (q)", the Brand-bearer's casting, the Pilgrim's prayers).
+  *For modders:* a calling's optional `ability`.
+- **The Scout's card says its scroll is unread.** A kit changes tools, not
+  knowledge, so the Scout's scroll of mapping is in the pack under a strange
+  title; the card said only "a scroll of mapping". It now says the scroll is not
+  yet read. The sim bot read that scroll in Emberwell on every Scout run to
+  learn what it was, and went down without it: it now counts a scroll the run
+  started with as what its kit says and reads it on arriving below. Its Scout
+  measures weaker for it (README, the bot section, has the figures).
+- **A mod kit with `at: 0` is open from the start.** It was taken as no `at` at
+  all and waited for depth 6.
+
 - **News told only once stays on a busy Night card.** A new Wick Ledger title,
   a newly open Warden tier, a district's stall opening, a carried lantern's new
   name and Sister Ama's milestones are said only once, and on a night with a

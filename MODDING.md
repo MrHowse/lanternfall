@@ -297,7 +297,9 @@ prayers paid in devotion) learns that school's workings as it levels (see
 the calling's id. The Wickwright also sets `maxOil` (1800) in its `setup`. A
 calling's **`devotion`** is the devotion it starts each descent with (the
 Votary's 6), and the trait field **`devout`** is added to every devotion it
-earns (the Votary's 1).
+earns (the Votary's 1). An optional **`ability`** is the calling's own power in
+a sentence (the Night walker's "Knocks softly (q)."): the character sheet shows
+it above an alternate kit's `desc` that leaves it out.
 
 ### Alternate kits
 
@@ -305,8 +307,8 @@ Calling mastery (long game III): every calling has a second kit, its
 **`loadouts`**: `[{ id, name, desc, at, setup(game, give, calling) }]`. Players
 see the word "kit"; the code says `loadout`, because `game.s.kit` already means the
 calling's id. A kit opens once the player has taken that calling to depth `at`
-(`LOADOUT_DEPTH`, 6, in `src/data/mastery.js`; a win counts as 15) in any
-descent. `build.loadout` picks one (`validateBuild` refuses an id the calling
+(`LOADOUT_DEPTH`, 6, in `src/data/mastery.js`, when `at` is missing; a win
+counts as 15) in any descent; `at: 0` opens it from the first descent. `build.loadout` picks one (`validateBuild` refuses an id the calling
 does not have, with an error, and the standard kit is played); its `setup`
 replaces the calling's own, and gets the calling as its third argument (the
 Brand-bearer reads `calling.maxOil`). Whether the kit is open is the UI's
@@ -317,7 +319,9 @@ too if you add its test, to three rules:
 
 - the same perks, traits, `maxOil`, bonuses, level, school and known items as the
   calling's own `setup` (copy those lines: `grantPerk`, `gainXp`, `identify`,
-  `player.bonus`, `player.maxOil`);
+  `player.bonus`, `player.maxOil`), so a kit's item its calling does not know
+  stays unread, under a strange title (the Scout's scroll of mapping): say so on
+  the card;
 - gear worth within a quarter of the standard kit's (`LOADOUT_VALUE_BAND`, by
   `game.itemValue`);
 - no more potions of healing.

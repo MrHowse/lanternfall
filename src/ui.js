@@ -1217,6 +1217,9 @@ export class UI {
     const p = g.player, st = g.stats(), A = g.attrEffects(), at = p.attr || {};
     const anc = this.reg.ancestry[g.s.ancestry], cal = this.reg.calling[g.s.kit];
     const kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit, loadout: g.s.loadout });
+    // An alternate kit's own words, with the calling's ability where the kit's leave it out.
+    const kitDef = cal ? findLoadout(cal, g.s.loadout) : null;
+    const calDesc = kitDef ? `${cal.ability && !(kitDef.desc || '').includes(cal.ability) ? `${cal.ability} ` : ''}${kitDef.desc || ''}` : cal?.desc;
     const [lo, hi] = diceRange(st.dice);
     const what = {
       might: `${signed(A.dmg)} melee damage · throws reach ${g.throwRange()}${A.throwDmg ? `, ${signed(A.throwDmg)} damage` : ''}`,
@@ -1240,7 +1243,7 @@ export class UI {
         </div>
         <div>
           ${anc ? `<h3 class="sect">${esc(anc.name)}</h3><p class="k">${esc(anc.desc || '')}</p>${anc.trait ? `<p><b>${esc(anc.trait.name)}.</b> ${esc(anc.trait.desc)}</p>` : ''}` : ''}
-          ${cal ? `<h3 class="sect">${esc(cal.name)}</h3><p class="k">${esc(cal.desc || '')}</p>` : ''}
+          ${cal ? `<h3 class="sect">${esc(kitLabel(cal.name, kitDef?.name))}</h3><p class="k">${esc(calDesc || '')}</p>` : ''}
           <h3 class="sect">Worn</h3>
           <ul class="effects">${EQUIP_SLOTS.map((slot) => { const it = g.equipped(slot); return `<li><b>${esc(SLOT_NAMES[slot] || slot)}:</b> ${it ? esc(g.itemName(it)) : '<span class="k">nothing</span>'}</li>`; }).join('')}</ul>
           <h3 class="sect">Perks</h3>

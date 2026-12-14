@@ -13,6 +13,8 @@
 // calling's id, so a mod's calling can cast or pray too.
 // `devotion` (Magic and the Chapel): devotion a calling starts each descent
 // with. `trait.devout`: devotion added to every devotion it earns.
+// `ability`: the calling's own power in a sentence, from its desc; the
+// character sheet shows it above an alternate kit's desc that leaves it out.
 // `loadouts` (Calling mastery, long game III): alternate kits, each
 // { id, name, desc, at, setup(game, give, calling) }. One opens once the calling
 // has reached depth `at` (LOADOUT_DEPTH; a win counts as 15) in any descent
@@ -30,7 +32,7 @@ export const CALLINGS = [
     desc: 'A dagger, leather armour, two potions of healing and a spare flask of oil.',
     loadouts: [{
       id: 'scout', name: 'Scout', at: LOADOUT_DEPTH,
-      desc: 'A dagger, leather armour, a sling and twenty stones, one potion of healing, two flasks of oil and a scroll of mapping.',
+      desc: 'A dagger, leather armour, a sling and twenty stones, one potion of healing, two flasks of oil and a scroll of mapping not yet read, so the pack shows it by a strange title.',
       setup(g, give) {
         g.player.equip.weapon = give('dagger').id;
         g.player.equip.armour = give('leather').id;
@@ -127,6 +129,7 @@ export const CALLINGS = [
     id: 'shade', name: 'Night walker', unlock: { stat: 'deepest', n: 8, text: 'Reach depth 8' },
     attr: { might: 9, agility: 13, wits: 9, grit: 9 }, lean: 'Agility above all.',
     desc: 'Wears a ring of shadows and has the Soft step perk. Light armour, a dagger and two flasks of oil. Knocks softly (q).',
+    ability: 'Knocks softly (q).',
     trait: { quietKnock: true },
     loadouts: [{
       id: 'gloamrunner', name: 'Gloam-runner', at: LOADOUT_DEPTH,
@@ -199,6 +202,7 @@ export const CALLINGS = [
     id: 'wickwright', name: 'Wickwright', school: 'wick', unlock: { stat: 'lampsLit', n: 4, text: 'Relight 4 city lamps (across all runs)' },
     attr: { might: 8, agility: 10, wits: 13, grit: 9 }, lean: 'Wits, for oil that goes further.',
     desc: 'A lamplighter of the Line who learnt to speak through the flame. Casts with lantern oil (s): spells land harder at a brighter dial, and are heard further off. A wick-knife, leather, a brass reservoir (1800 oil), two flasks and one potion of healing.',
+    ability: 'Casts with lantern oil (s): spells land harder at a brighter dial, and are heard further off.',
     maxOil: 1800,
     loadouts: [{
       id: 'brandbearer', name: 'Brand-bearer', at: LOADOUT_DEPTH,
@@ -224,6 +228,7 @@ export const CALLINGS = [
     id: 'votary', name: 'Votary', school: 'candle', unlock: { stat: 'votives', n: 6, text: 'Light 6 wayside candles (across all runs)' },
     attr: { might: 10, agility: 10, wits: 9, grit: 11 }, lean: 'Grit, to stand in the dark and be heard.',
     desc: 'A candle-keeper sworn to Sister Ama’s Chapel of the Last Candle. Prays with devotion (s), earned by lighting wayside candles and city lamps and tending the fallen; prayers come easier in the dark. A dagger, leather, a flask and three tindersticks, and no potions: Small Mercy is their healing. Starts with 6 devotion.',
+    ability: 'Prays with devotion (s), earned by lighting wayside candles and city lamps and tending the fallen; prayers come easier in the dark.',
     trait: { devout: 1 },
     devotion: 6,
     loadouts: [{
@@ -247,6 +252,7 @@ export const CALLINGS = [
     id: 'archivist', name: 'Archivist', unlock: { stat: 'keeperWins', n: 1, text: 'Find every page of the Codex, then set the Dawnstone back' },
     attr: { might: 9, agility: 10, wits: 12, grit: 9 }, lean: 'Wits, to read what others walk past.',
     desc: 'Tamsin Reed’s apprentice. Knows every scroll on sight, and reads echoes by Wick light as well as Open. A dagger, leather, a scroll of mapping, one potion of healing and a flask of oil.',
+    ability: 'Reads echoes by Wick light as well as Open.',
     // echoSight: the light an echo of the last night needs to show (src/echoes.js, lastNightShown; ECHO.sight otherwise).
     trait: { echoSight: 3 },
     loadouts: [{

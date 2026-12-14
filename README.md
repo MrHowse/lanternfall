@@ -593,18 +593,29 @@ only tiers 2 and 3 against tier 0 are (roadmap.md, the Warden's long memory).
 `--alt-kits` (long game III, calling mastery) is a behaviour flag: every run
 starts with its calling's alternate kit, and the same seeds are played with the
 standard kit for the A/B line. With `--unlocks` only a kit the run's Chronicle has
-opened is taken. The bot plays a kit's gear as it plays found gear, with one
-rule of its own: a launcher the run started with (the Scout's sling) is kept and
+opened is taken. The bot plays a kit's gear as it plays found gear, with two
+rules of its own. A launcher the run started with (the Scout's sling) is kept and
 shot, with its stones, though a sling is worth less than the bot's usual floor
 for a launcher; without that rule it sold the stones in town, dropped the sling
-on depth 1 and never shot. Aim for within 1 point pooled, and within chance:
+on depth 1 and never shot. Likewise an unread scroll the run started with (the
+Scout's scroll of mapping, which the kit does not teach) counts as what the kit
+says and is never read to learn it; without that the bot read it in Emberwell
+on every Scout run and went down without it. Aim for within 1 point pooled,
+and within chance:
 `node tools/sim.mjs 600 --calling all --alt-kits --jobs 2`; then
 `--calling sapper` and so on, 200 runs, for any kit that looks off.
 Measured (600 runs, default seeds): the standard kits 65 wins, the alternates
 69 (+0.7 points; 43 seeds won only by the standard kit, 47 only by the
 alternate, sign test p=0.75); that run's Scouts played without the sling, and
-the Scout re-measured with it at 200 runs is 14 -> 12 wins (-1.0 points,
-p=0.82). At 200 runs each, the three kits that looked off are within chance:
+the Scout re-measured with it at 200 runs was 14 -> 12 wins (-1.0 points,
+p=0.82). That bot also read the Scout's unread scroll of mapping in Emberwell;
+kept for below, `--calling wanderer --alt-kits`, 300 runs: 40 -> 17 wins
+(13.3%, 95% 9.9-17.6%, against 5.7%, 95% 3.6-8.9%; -7.7 points, paired 95%
+-12.0 to -3.4; 34 seeds won only by the standard kit, 11 only by the Scout,
+p=0.001), beyond chance. The same seeds before that fix: 40 -> 28 (9.3%, 95%
+6.5-13.2%; -4.0 points, p=0.13). The bot reads a map on arriving and, with the
+whole level seen, makes for the stairs, so the map costs it that level's fights
+and finds; how a player's Scout fares is unmeasured. At 200 runs each, the three kits that looked off are within chance:
 the Lampwright -0.5 points, the Old campaigner -2.5 and the Gloam-runner +0.5.
 On the veteran fixture (`--chronicle veteran`, 600 runs) the alternates are
 +1.2 points (69 -> 76, p=0.52), and the kits that looked off there are within
