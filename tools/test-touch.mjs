@@ -72,7 +72,7 @@ test('every control in the play screen is 44 px on a finger; key chips go withou
   const css = read('css/style.css').replace(/\s+/g, ' ');
   const coarse = css.slice(css.indexOf('@media (pointer:coarse){'), css.indexOf('@media (hover:none){'));
   for (const sel of ['#actions button{min-height:44px;min-width:44px}', '#top .ghost{min-height:44px;min-width:44px}', '#side .lantern-gauge .lg-n{flex:none;width:44px;height:44px', '#side .lantern-gauge .lg-set{min-height:44px', '#side .row,#side .row.half,#gear .row{min-height:44px}', '.inv .list .row,.trade .list .row{min-height:44px}', '#stage #hint-toast button{min-width:44px;min-height:44px', '#stage #guide-card h4 .x{min-width:44px;min-height:44px', '#stage #guide-card .off{min-height:44px}', '#modal #sheet .help-tabs button{min-height:44px}']) assert.ok(coarse.includes(sel), sel);
-  assert.match(css, /@media \(hover:none\)\{ \.btn kbd,\.perk kbd,#sheet \.sub \.k,\.kb-only\{display:none\} \}/);
+  assert.match(css, /@media \(hover:none\)\{ \.btn kbd,\.perk kbd,#sheet \.sub \.k,\.kb-only,#side kbd\{display:none\} \}/, 'the gauge’s [ ] f and the lamp’s g go too');
   assert.match(read('src/ui.js'), /<span class="kb-only">Press an item’s letter/, 'the pack’s keyboard footer hides on touch');
 });
 
@@ -87,7 +87,9 @@ test('the viewport covers the notch, the app can stand alone, and the controls t
   assert.match(css, /#map\{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none/);
   assert.match(css, /html\{-webkit-text-size-adjust:100%;text-size-adjust:100%\}/);
   assert.match(css, /html,body\{height:100%;margin:0;overscroll-behavior:none\}/);
-  assert.match(css, /#app\{touch-action:pan-x pan-y\}/, 'no page pinch on the play screen');
+  const phoneCss = css.slice(css.indexOf(`@media ${PHONE_MQ.replace(/: /g, ':')}{`));
+  assert.match(phoneCss.slice(0, 600), /#app\{touch-action:pan-x pan-y\}/, 'no page pinch on a phone’s play screen');
+  assert.ok(!/#app\{touch-action/.test(css.slice(0, css.indexOf(`@media ${PHONE_MQ.replace(/: /g, ':')}{`))), 'a tablet keeps the pinch');
   assert.match(read('src/ui-touch.js'), /document\.addEventListener\('gesturestart', \(e\) => \{ if \(this\.phone && !this\.modalKey\) e\.preventDefault\(\); \}\);/);
 });
 
@@ -172,6 +174,28 @@ test('the strip: health and oil, the oil’s turns at the dial, low states, the 
   assert.ok(!stripHtml(m).includes('hs-chips'), 'no chips row without statuses');
   assert.match(stripHtml(stripModel(game(1))), /~\d+<span class="u"> turns<\/span>/);
   assert.equal(whereShort(g), `Depth 1 · ${g.player.gold || 0} gold · turn ${g.s.turn}`);
+});
+
+test('in a canal a held lantern burns nothing, a set-down one still burns', () => {
+  const g = game(2);
+  g.inCanal = () => true;
+  assert.equal(oilTurns(g), Infinity, 'held up while swimming');
+  g.player.lantern = { dial: 2, x: g.player.x, y: g.player.y, depth: g.s.depth };
+  const st = g.stats(), t = oilTurns(g);
+  assert.ok(Number.isFinite(t) && t > 0, 'set down, it burns on');
+  assert.ok(Math.abs(t - g.player.oil / g.burnAt(2, st.oilSave)) < 1e-9, 'at its own dial');
+});
+
+test('Text size Large reaches the phone’s strip and where line; Help opens on Touch only on a phone', () => {
+  const guide = read('src/ui-guide.js');
+  const m = guide.match(/html\[data-fs="large"\] :is\(([^)]*)\)\{zoom:1\.12\}/);
+  for (const id of ['#hud-strip', '#where-s']) assert.ok(m[1].split(',').includes(id), id);
+  assert.match(read('src/ui-touch.js'), /if \(this\.phone && !this\.helpTab\) this\.helpTab = 'touch';/);
+  const css = read('css/style.css').replace(/\s+/g, ' ');
+  assert.match(css, /#stage:has\(> #guide-card:not\(\.open\):not\(\[hidden\]\)\) #hint-toast\{top:calc\(var\(--strip-h, 0px\) \+ 58px\)\}/, 'a hint sits below the guide chip');
+  const land = css.slice(css.indexOf('@media (max-height:500px) and (pointer:coarse) and (orientation:landscape){ #app{'));
+  assert.ok(!/#where-s\{display:none\}/.test(land), 'landscape keeps the where line');
+  assert.match(read('src/ui-saves.js'), /\['where', 'where-s', 'hud-strip',/, 'an import clears the strip too');
 });
 
 test('on a phone renderSide draws nothing into the shut drawer, and the strip comes after every action', () => {

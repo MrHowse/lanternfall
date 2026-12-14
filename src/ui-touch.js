@@ -118,8 +118,9 @@ export function installTouchUi(UI) {
   P.syncInset = function () {
     if (typeof document === 'undefined' || !this.r) return;
     const strip = $('hud-strip'), gc = $('guide-card');
-    const top = this.phone && !this.landscape && strip ? strip.offsetHeight : 0;
-    const bottom = this.phone && gc?.classList.contains('open') ? gc.offsetHeight + 8 : 0;
+    // Boxes as drawn: Text size Large zooms the strip and the card.
+    const top = this.phone && !this.landscape && strip ? Math.round(strip.getBoundingClientRect().height) : 0;
+    const bottom = this.phone && gc?.classList.contains('open') ? Math.round(gc.getBoundingClientRect().height) + 8 : 0;
     this.r.inset = { top, right: 0, bottom, left: 0 };
     $('play')?.style.setProperty('--strip-h', `${top}px`);
   };
@@ -156,8 +157,9 @@ export function installTouchUi(UI) {
     };
     for (const mq of [phoneMq, landMq]) mq.addEventListener?.('change', layout);
     layout();
-    // Help opens on the Touch tab for a finger, until another tab is chosen.
-    if (matchMedia('(pointer: coarse)').matches && !this.helpTab) this.helpTab = 'touch';
+    // Help opens on the Touch tab on a phone (a tablet keeps the side column the tab
+    // does not describe), until another tab is chosen.
+    if (this.phone && !this.helpTab) this.helpTab = 'touch';
 
     const strip = $('hud-strip'), side = $('side'), map = $('map'), stage = $('stage');
     if (typeof ResizeObserver === 'function' && strip) new ResizeObserver(() => this.syncInset()).observe(strip);

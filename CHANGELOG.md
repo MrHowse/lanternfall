@@ -38,14 +38,17 @@ What changed, newest first, written for players. Each entry ends with a short
   shut by a tap beside it or a swipe back. On its side the map takes the
   screen (13 rows on an iPhone 15 against 8) with the strip, log and actions in
   a column. The camera keeps you centred in the part of the map nothing covers.
-  A 768 px tablet keeps a 240 px side column. Every control is at least 44 px
-  under a finger, the dial's notches included, and key labels hide where there
-  is no keyboard. The desktop layout is unchanged.
+  Windows 601-900 px wide (an iPad upright) now keep a 240 px side column
+  instead of stacking the panel below and scrolling; above 900 px the layout is
+  unchanged. Every control is at least 44 px under a finger, the dial's notches
+  included, and key labels hide where there is no keyboard. Text size Large
+  also enlarges the strip and the depth line, which stays on screen on its side
+  too.
 - **No more perks picked by accident.** A sheet that opens by itself (a level
   gained, a choice, a shop) ignores clicks and taps for 450 ms; keys are never
   held back.
 - **iPhone care.** The page fills the screen past the notch, an opaque 180 px
-  Home Screen icon, no double-tap zoom or page pinch during play, no zoom when
+  Home Screen icon, no double-tap zoom, no page pinch during play on a phone (a tablet keeps it), no zoom when
   a text field takes focus at Text size Small, sheets sized to the visible
   screen, and sound that starts on the first tap and comes back after a call.
   On an iPhone the title screen says the Home Screen app keeps its own saves,

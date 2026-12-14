@@ -99,7 +99,7 @@ html[data-fs="large"] #log{font-size:18px}
 html[data-fs="large"] #side{zoom:1.12}
 html[data-fs="large"] #tip{font-size:16px}
 html[data-fs="small"] :is(#actions,#banner,#sheet,#hint-toast,#guide-card,#hud-tip){zoom:.9}
-html[data-fs="large"] :is(#actions,#banner,#sheet,#hint-toast,#guide-card,#hud-tip){zoom:1.12}
+html[data-fs="large"] :is(#actions,#banner,#sheet,#hint-toast,#guide-card,#hud-tip,#hud-strip,#where-s){zoom:1.12}
 html[data-fs="large"] #sheet{max-height:calc((100vh - 40px) / 1.12)}
 html[data-fs="large"] #sheet{max-height:calc((100dvh - 40px) / 1.12)}
 /* Large text keeps the action bar on one row on an ordinary laptop: below 1440 px the key chips go (the keys are in Help). */

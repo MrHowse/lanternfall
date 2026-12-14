@@ -46,7 +46,8 @@ export function oilTurns(g) {
   const p = g.player, st = g.stats(), set = p.lantern;
   if (st.stone || p.noLantern || p.oil <= 0 || set?.out || (g.s.depth === 0 && !set)) return Infinity;
   const dial = set ? set.dial : st.dial;
-  return dial > 0 && !g.inCanal?.() ? oilEstimate(g, st, dial) : Infinity;
+  // Swimming douses a held lantern only; one set down keeps burning.
+  return dial > 0 && (set || !g.inCanal?.()) ? oilEstimate(g, st, dial) : Infinity;
 }
 
 export function gaugeHtml(g) {

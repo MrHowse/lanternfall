@@ -142,7 +142,8 @@ export function installSavesUi(UI) {
   };
   // Empty the header, log and side panel, which showed the descent just dropped.
   P.clearPanels = function () {
-    for (const id of ['where', 'vitals', 'statuses', 'sight', 'gear', 'pack', 'pack-count', 'log', 'sr-log']) { const el = $(id); if (el) el.textContent = ''; }
+    for (const id of ['where', 'where-s', 'hud-strip', 'vitals', 'statuses', 'sight', 'gear', 'pack', 'pack-count', 'log', 'sr-log']) { const el = $(id); if (el) el.textContent = ''; }
+    this.stripHtml = null;
     $('side-blocks')?.remove();
     const mini = $('mini');
     mini?.getContext?.('2d')?.clearRect(0, 0, mini.width, mini.height);

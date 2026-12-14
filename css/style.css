@@ -16,8 +16,6 @@ button{font:inherit;color:inherit;cursor:pointer}
    callout or text selection from a held finger on the controls and the map. */
 button,.row,.btn,#actions,#top,#hud-strip{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #map{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-/* No page pinch on the play screen (the map has its own gestures; sheets, outside #app, keep it). */
-#app{touch-action:pan-x pan-y}
 .phone-only,#hud-strip{display:none}
 #drawer-scrim[hidden]{display:none}
 kbd{font:700 12px var(--glyph);background:#0006;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:var(--amber)}
@@ -293,12 +291,15 @@ table.modlist td{vertical-align:middle}
 html[data-fs="small"] #sheet :is(input,textarea):not([type=range]):not([type=file]){font-size:calc(16px / .9)}
 /* No hover, so the keys a keyboard would press are noise. */
 @media (hover:none){
-  .btn kbd,.perk kbd,#sheet .sub .k,.kb-only{display:none}
+  .btn kbd,.perk kbd,#sheet .sub .k,.kb-only,#side kbd{display:none}
 }
 /* PHONE, either way up: the page holds still at the height you can see. */
 @media (max-width:600px), (max-height:500px) and (pointer:coarse){
   html,body{height:100%;height:100dvh}
   body{overflow:hidden}
+  /* No page pinch on a phone's play screen (the map has its own gestures; sheets, outside #app,
+     keep it; a tablet or touch laptop keeps it everywhere). */
+  #app{touch-action:pan-x pan-y}
   #app{height:100%;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
   .phone-only{display:block}
   #top{height:44px;gap:6px;padding:0 0 0 10px}
@@ -345,6 +346,7 @@ html[data-fs="small"] #sheet :is(input,textarea):not([type=range]):not([type=fil
   #stage #hint-toast{top:calc(var(--strip-h, 0px) + 8px);bottom:auto;max-width:calc(100% - 16px);width:max-content;transform:translate(-50%,-8px)}
   #stage #hint-toast.on{transform:translate(-50%,0)}
   #stage:has(> #guide-card:not(.open)) #banner{top:calc(var(--strip-h, 0px) + 58px)}
+  #stage:has(> #guide-card:not(.open):not([hidden])) #hint-toast{top:calc(var(--strip-h, 0px) + 58px)}
   #banner{top:calc(var(--strip-h, 0px) + 6px);white-space:normal;width:max-content;max-width:calc(100% - 16px);text-align:center;font-size:14px;padding:6px 10px}
   #stage #guide-card{left:8px;right:auto;top:calc(var(--strip-h, 0px) + 6px);width:auto;max-width:calc(100% - 16px);padding:0 4px 0 10px}
   #stage #guide-card > :not(h4){display:none}
@@ -379,7 +381,9 @@ html[data-fs="small"] #sheet :is(input,textarea):not([type=range]):not([type=fil
   #app{grid-template-columns:minmax(0,1fr) 248px;grid-template-rows:auto auto auto minmax(0,1fr);grid-template-areas:"stage top" "stage strip" "stage log" "stage actions";padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
   #play{display:contents}
   #top{grid-area:top;padding:env(safe-area-inset-top) 0 0 6px;border-left:1px solid var(--line)}
-  #where-s{display:none}
+  /* The where line: a second line under the icons. */
+  #top{height:auto;flex-wrap:wrap;row-gap:0}
+  #where-s{order:2;flex:1 0 100%;font-size:13px;line-height:1.2;padding:0 6px 3px 0}
   #top nav{margin-left:auto}
   #hud-strip{grid-area:strip;align-self:auto;background:var(--panel);border-left:1px solid var(--line)}
   #log{grid-area:log;height:calc(4 * 1.35em + 10px);border-left:1px solid var(--line)}
