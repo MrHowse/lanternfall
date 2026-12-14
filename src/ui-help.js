@@ -1,5 +1,6 @@
-// Help (?): seven short tabs instead of one long page. Basics, The Lantern, The
-// City, Fighting, Keys, Magic and the Chapel, and Between Runs. The Keys tab is built from the UI's own
+// Help (?): eight short tabs instead of one long page. Basics, The Lantern, The
+// City, Fighting, Keys, Magic and the Chapel, Between Runs, and Emberwell. The
+// Keys tab is built from the UI's own
 // keymap, so it never goes stale: an action nobody has described yet still gets
 // a row. It shows the keys as the player has changed them (src/keys.js, the Keys
 // sheet src/ui-keys.js, reached from the footer here). Installed with one line at the bottom of src/ui.js:

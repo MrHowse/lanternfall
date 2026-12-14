@@ -719,7 +719,8 @@ export const lampMethods = {
       this.lampSay(k === 0 ? `${HALL_GREETING} ${line}.` : `${line}.`, 'warn');
     });
     // Deeds (long game III, src/deeds.js): what the long game taught it, after
-    // the callings. None on a walked road or with game.noDeeds (sim --no-deeds).
+    // the callings. None on a walked road, in Today's descent, or with
+    // game.noDeeds (sim --no-deeds).
     const deeds = this.wardenDeedDefs?.() || {};
     for (const id of this.wardenDeedList?.() || []) {
       const d = deeds[id];

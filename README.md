@@ -18,7 +18,7 @@ Wanderer, steady at everything) in one click, a lamplighter in Emberwell has thr
 things to tell you, and a small card at the top right of the map lists six things
 to try on the first two depths. After that, short hints turn up the first time you
 meet something new: a sleeping monster, a wind-up, a chasm, low oil. Each shows
-once, ever. Press `?` for help in seven short tabs, and hover over any number on the
+once, ever. Press `?` for help in eight short tabs, and hover over any number on the
 screen to see where it comes from (hold a finger on it on a phone, or Tab to it).
 A danger off the edge of a zoomed-in map gets a red arrow at that edge, and `D`
 sums up what is round you, for screen readers. *Text and hints* on the title screen sets the
@@ -131,7 +131,7 @@ In the order you meet them.
 
 **A friendly door in.** A guided first descent (a recommended delver in one
 click, a lamplighter's advice, six small objectives), three dozen one-time hints
-that teach by doing, help in seven tabs whose key list is built from the game's own
+that teach by doing, help in eight tabs whose key list is built from the game's own
 keymap, tooltips with the real numbers on every stat (for the mouse, a held
 finger or the keyboard), personal bests on the game-over screen, a text size
 setting, a red arrow at the map's edge for a danger the view can't reach,
