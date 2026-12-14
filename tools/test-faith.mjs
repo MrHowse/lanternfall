@@ -424,8 +424,8 @@ test('the Chapel’s vigil: free, once a trip, +1 (+1 devout), a votary leaves w
   assert.equal(w.player.devotion, FAITH.vigil);
 });
 
-test('save and load mid-prayer: devotion, the ring, candles, statuses and the tally come back (SAVE_VERSION 14)', () => {
-  assert.equal(SAVE_VERSION, 14);
+test('save and load mid-prayer: devotion, the ring, candles, statuses and the tally come back (SAVE_VERSION 15)', () => {
+  assert.equal(SAVE_VERSION, 15);
   const g = arena('save', 5, 8, 'votary', 20), p = g.player;
   const [x, y] = niche(g, 30, true);
   g.level.tiles[idx(g.level, x, y)] = T.VOTIVE_LIT;
@@ -486,7 +486,7 @@ test('teaching: sounds for every effect, hints, Help, What’s new, lore, tuning
   const help = tabText(HELP_TABS.find((t) => t.id === 'faith'), {});
   assert.match(help, /Votary/); assert.match(help, /devotion/i); assert.match(help, /holy ground/);
   assert.match(WHATS_NEW.find((l) => l.id === 'magic').text, /Votary/);
-  assert.match(WHATS_NEW_ID, /^(chapel-[2-9]|knowledge-\d+|access-\d+)$/); // item 3 bumped it to chapel-3
+  assert.match(WHATS_NEW_ID, /^(chapel-[2-9]|knowledge-\d+|access-\d+|longgame-[6-9])$/); // item 3 bumped it to chapel-3
   for (const id of ['votaries', 'wayside']) assert.ok(new Game(reg).loreLiveList().some((e) => e.id === id), `lore ${id}`);
   assert.ok(TUNING.PRAYERS && TUNING.FAITH && TUNING.VOTIVE);
   assert.ok(SOURCE_NAMES.votive);

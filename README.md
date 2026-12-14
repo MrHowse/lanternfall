@@ -152,7 +152,16 @@ that sets your starting gear. Then spend points on **Might** (melee, throws), **
 smith who hones and tempers, an apothecary who names your unknowns, a chapel
 that tends wounds, a salvage exchange that buys anything, your lodging with a
 24-slot chest, and the **Wick Ledger**, a bounty board with three contracts each
-trip home. A **scroll of recall** brings you back up from any depth and takes
+trip home. The Ledger remembers every contract you finish, paid or not, over every
+night: Clerk Odalys Penn gives you a title as the count grows, and trusts a
+regular with more work (a fallen delver's lantern to tend at 3, a landmark to find
+at 8, someone from your line to avenge at 15; not in today's descent or on a walked
+road, where the board is the same for everyone). And the street brightens with
+the city below: once every lamp in a district has burned again, on any nights, its
+people keep a market stall there, once a trip home: the Cellarways chalk the way to
+your next new depth's stairs, and the others trade one of your identified scrolls,
+potions, wands and staves, rings, charms and lenses, weapons or armour for one of
+theirs of the same kind and about the same worth, for a small fee. A **scroll of recall** brings you back up from any depth and takes
 you down again to the deepest.
 
 **The lantern.** It burns oil every turn below ground. It is a dial (`[` `]`):
@@ -278,7 +287,36 @@ worst of all. Set your lantern down first and you kindle it by hand instead: one
 heat a turn, and no holding it back. Then it burns for good: a ring where no wanderer comes, a free ride home on the lamp line (and back
 down from any lamp post in Emberwell, for a fare), and a thinner Warden. Light
 eight and it cannot drink its hall dark. And the Warden remembers the callings
-that beat it: the next delver meets something that has learnt.
+that beat it: the next delver meets something that has learnt. The long game
+teaches it too: once every city lamp has burned again, once the Wick Ledger
+calls you Ledger-sworn, and while a kept lamp burns, it comes to the hall with
+more health for each (its tooltip lists them).
+
+**Kept lamps.** A lamp you relight stays lit for two more nights: Emberwell's
+lamplighters keep it burning. Each night nobody tends it, it loses one, and
+after a night the Warden is not beaten it dims the deepest of them. Next
+descent it is already lit when you arrive, a safe ring and a ride home (not on
+the Dawn Road), and the line stops there once you have been that deep; but it
+thins the Warden only if you top it up (`g`, a flask or 40 oil), which makes it
+yours, spares it that night's loss and adds a night (three at most): usually
+two nights more than leaving it.
+
+**The Warden's long memory.** After your first win the character sheet offers
+tiers, each a little harder and worth 10% more score. At tier 1 the Warden
+brings two more of the delvers who beat it (patience, more health, where it
+has nobody); at tier 2 everything it remembers goes deeper (twice the oil
+drunk, two potions shrugged a phase, four shades, fireproof in every phase and
+so on); at tier 3 a lamp you relit last night does not thin it again tonight.
+A win at a tier opens the next. Today's descent and a walked road are always
+tier 0, the Warden as everyone meets it.
+
+**Calling mastery.** Take a calling to depth 6 (a win counts) and the character
+sheet opens its second kit: the same calling packed another way, tools swapped
+and not power. A Wanderer can go as a Scout with a sling, a Sapper as a Shover
+with a mace, a Votary as a Pilgrim with a ferryman's pole, and so on, one for
+every calling. The same perks, level and knowledge, gear of about the same worth
+and never more potions of healing; the Chronicle counts each calling's
+descents, deepest and wins.
 
 **Landmarks.** Each district has two hand-drawn set pieces that may turn up once
 a run: a well-shaft whose bucket hauls your things home, a vault of oil barrels
@@ -347,12 +385,18 @@ in Node too (the tests and the bot use it there).
 | `src/legends.js` | Uniques, relics and boss phases. |
 | `src/archery.js` | Slings, bows and crossbows. |
 | `src/bounties.js` | The Wick Ledger. |
+| `src/ledger.js` | The Wick Ledger remembers you: standing, titles and the contracts it opens. |
+| `src/tiers.js`, `src/data/warden-tiers.js`, `src/packs/warden-tiers.js` | The Warden's long memory: opt-in tiers after a win (more winners remembered, deep steps, last night's lamps ignored). |
+| `src/mastery.js`, `src/data/mastery.js` | Calling mastery: each calling's second kit (`loadouts` in `src/data/callings.js`), opened at depth 6, and the Chronicle's count of each calling. |
+| `src/stalls.js`, `src/data/stalls.js`, `src/packs/stalls.js`, `src/render-stalls.js` | Emberwell's district stalls: shut or open by the Relit City register, the chalked way and trades of like for like. |
 | `src/districts.js` | Districts, seeded street names and the arrival card (engine side). |
 | `src/umbral.js`, `src/echo.js` | Umbral ground, chasms, falls and gloamglass; the knock. |
 | `src/photic.js` | Photic temperaments (moths, shy things, eaters, blind hunters, kindled glow), habits and grudges. |
 | `src/tells.js`, `src/lore.js` | Telegraphed blows, stagger and callouts; the Lore of Ruin. |
 | `src/waterways.js` | Swimming, canal hunters, glass that stops shots. |
 | `src/lamps.js` | Dead city lamps, kindling, the lamp line, the starved Warden and the Warden who remembers. |
+| `src/kept.js`, `src/data/kept.js` | Kept lamps: relit lamps the lamplighters keep burning between descents (`chron.keptLamps`), topping one up, the night's-end burn-down. |
+| `src/deeds.js` | The Warden remembers more: long-game deeds (all thirteen lamps relit, Ledger-sworn, a kept lamp) that give the Warden more health, told once on the Night card (`chron.flags.wardenDeeds`). The deeds and `WARDEN_DEEDS` are in `src/data/warden-memory.js`. |
 | `src/landmarks.js` | Landmarks: stamping the hand-drawn set pieces, first sight, and the props (barrels, braziers, levers, chandeliers). |
 | `src/surfaces.js`, `src/data/surfaces.js` | Surfaces: oil, tallow grease, fire and smoke on the floor (a saved layer over the tiles), the Chandlers' Ward's grease patches and the goblins' tallow torches, the reaction table, the fire cap, smoke that blocks sight; spilling lantern oil (`p`), the flask's burning oil, the tinderstick, lightning running through water. |
 | `src/roots.js`, `src/data/roots.js`, `src/packs/roots.js` | Rootward's roots: root walls that burn (fire beside them, or your lantern held to them with `g`), hanging roots that block sight and hide what stands in them, hollows sealed on first arrival, and burnt roots that grow back while you are away. |
@@ -439,9 +483,11 @@ node tools/sim.mjs --compare before.json after.json                   # what cha
 `--tune` takes any name listed in `src/data/tuning.js` (dots reach inside
 tables: `TELLS.smash.dmg=4d8`, `WATER.spoil=0.2`). Plain constants are listed
 there too, marked as not tunable from the sim. A few go through a filter
-instead: `wanderEvery`, `oilBurnMult`, and the Warden's health,
+instead: `wanderEvery`, `oilBurnMult`, the Warden's health,
 `wardenBaseHp`, `wardenPerLamp` and `wardenMinHp` (the balance lever in
-`roadmap.md`). `--compare` says whether a change in win rate is more than chance.
+`roadmap.md`), and `wardenMemoryMax`, how many of its winners the Warden
+meets at tier 0 (3). The tiers' numbers are `TIER` (`TIER.extra=1`,
+`TIER.deepShades=1` and so on). `--compare` says whether a change in win rate is more than chance.
 With `--json` the per-seed lines (`--seed`) and `--trace` go to stderr, so the
 saved file stays JSON. An unknown `--calling`, `--ancestry` or `--bot-lens` id
 stops the sim (exit 2) with the known ids, instead of quietly playing the default.
@@ -530,12 +576,93 @@ on `--tune` (`node tools/sim.mjs 1000 --calling all --dawn --no-ab --jobs 4 --tu
 The headline win rate is the same with or without it: lifting the stone is
 the win.
 
+`--tier K` (long game III): every run is played at the Warden's tier K, with
+tier K opened on its Chronicle (as for a player who had won there), and the
+same seeds are played one tier down too, so the A/B line is what that one step
+costs (`--no-ab` plays tier K only). The bot has no rule for tiers: it plays
+the tier it is given. Everything is the same until the hall, so only runs that
+reach the Warden can change. Aim for 1 to 2 points a step on the veteran:
+`node tools/sim.mjs 400 --calling all --chronicle veteran --tier 2 --jobs 2`.
+Not every step meets it for the bot: tier 3 measured -0.5 points against tier
+2, within chance, because the bot lights about 2.6 lamps a run and the
+veteran's register shows only depths 2-5 relit last night. Played as if every
+lamp had been relit last night (a player who relights the same depths night
+after night), it is -1.25 points. Tier 1 is -1.0 points but not beyond chance;
+only tiers 2 and 3 against tier 0 are (roadmap.md, the Warden's long memory).
+
+`--alt-kits` (long game III, calling mastery) is a behaviour flag: every run
+starts with its calling's alternate kit, and the same seeds are played with the
+standard kit for the A/B line. With `--unlocks` only a kit the run's Chronicle has
+opened is taken. The bot plays a kit's gear as it plays found gear, with one
+rule of its own: a launcher the run started with (the Scout's sling) is kept and
+shot, with its stones, though a sling is worth less than the bot's usual floor
+for a launcher; without that rule it sold the stones in town, dropped the sling
+on depth 1 and never shot. Aim for within 1 point pooled, and within chance:
+`node tools/sim.mjs 600 --calling all --alt-kits --jobs 2`; then
+`--calling sapper` and so on, 200 runs, for any kit that looks off.
+Measured (600 runs, default seeds): the standard kits 65 wins, the alternates
+69 (+0.7 points; 43 seeds won only by the standard kit, 47 only by the
+alternate, sign test p=0.75); that run's Scouts played without the sling, and
+the Scout re-measured with it at 200 runs is 14 -> 12 wins (-1.0 points,
+p=0.82). At 200 runs each, the three kits that looked off are within chance:
+the Lampwright -0.5 points, the Old campaigner -2.5 and the Gloam-runner +0.5.
+On the veteran fixture (`--chronicle veteran`, 600 runs) the alternates are
++1.2 points (69 -> 76, p=0.52), and the kits that looked off there are within
+chance at 200 runs (the Old campaigner -1.0, the Pilgrim 0, the Lampwright -0.5,
+the Gloam-runner -3.5). A veteran who picks each calling's better kit gains at
+most about +0.8 points on these numbers, none of it beyond chance; the campaign
+band was not checked (roadmap.md, calling mastery).
+
+`--no-vigils` (long game III, kept lamps) is a behaviour flag for the world: no
+lamp is kept lit (`game.noVigils`), so `--chronicle veteran --no-vigils` A/Bs
+kept lamps on paired seeds (the veteran keeps depths 2-5). The default bot tops
+up a kept lamp it finds under the same conditions as a relight, and otherwise
+meets them only as the world; it never rides the line. `--ride` (also a
+behaviour flag) rides it: home from a lit lamp within 40 steps when it wants to
+go home (from depth 2, with 80 gold to spend), instead of reading recall, and
+back down from a lamp post to the deepest line depth above its own deepest. With an empty Chronicle there are no
+kept lamps, and every run plays as before. Measured (600 veteran runs,
+`--calling all --chronicle veteran --no-vigils`, paired seeds): with kept lamps
+12.5% (75/600), without 11.5% (69/600), +1.0 pts for kept lamps, within chance
+(46 seeds won only with them, 40 only without, p=0.590). With everything in
+(1000 veteran runs against the empty Chronicle, paired seeds), the veteran was
+12.8% against 10.3%, +2.5 points: over the +2 long-game budget, which the
+Warden's counterweight (`--no-deeds`, below) and the fuller veteran fixture
+brought back to +0.7. `--ride` on the
+veteran (300 runs): 12.3% to 14.3%, +2.0 pts, within chance (p=0.109).
+
+`--no-deeds` (long game III, the Warden remembers more) is a behaviour flag for
+the world: the Warden learns no deeds (`game.noDeeds`), so `--chronicle veteran
+--no-deeds` A/Bs the counterweight on paired seeds. The bot ignores deeds (they
+only make the Warden tougher in its hall), so every run plays the same until the
+hall. `--tune WARDEN_DEEDS.hp=N` sets the health each deed adds; `hp=0` plays as
+`--no-deeds`. Measured on the veteran (1000 runs, `--calling all`, default
+seeds; every run plays the same until the hall, so the 253 runs that reached it
+were replayed at each health): no deeds 12.2%, 5 a deed 12.3%, 10 a deed 11.0%,
+15 a deed 10.1%, 30 a deed 8.1%, against 10.3% from an empty Chronicle. The
+default is 10, by the design's rule: the smallest health that leaves the
+veteran at most 1 point over an empty Chronicle, never under 8%. With it the
+veteran is +0.7 points (95% -1.7 to +3.1, p=0.626, within chance), inside the
++2 budget and the 8-12% band. With no deeds it was +1.9, and at 5 a deed +2.0
+(`node tools/sim.mjs 1000 --calling all --band --jobs 2`: empty 10.3%, veteran
+12.3%, outside the band). Each 5 health is roughly a point off the veteran's
+rate (roadmap.md). Confirmed at 10, and the stalls alone on the same veteran:
+`node tools/sim.mjs 1000 --calling all --chronicle veteran --no-stalls --jobs 2`
+gives 11.0% with the stalls (the sweep's hp 10 run for run) against 10.2%
+without, +0.8 points for the stalls (45 seeds won only with them, 37 only
+without, p=0.440, within chance).
+
 **The long-game budget.** `--chronicle empty|veteran|veteran-magic|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty
 nights in: every Lore of Ruin entry you can find today (not the ones still to
-come) and every landmark found, 160 lamps lit, three
-wins (the Warden remembers three callings) and three deaths since (a line of
-the flame and gutterlights). `--band` plays the same seeds from an empty and
+come) and every landmark found, 160 lamps lit (four a night in turn round all
+thirteen, so every district stall is open and the last nights' lamps are still
+kept), a contract finished every night (Ledger-sworn), every calling past depth
+6 (every second kit open), every Codex page, three
+wins (the Warden remembers three callings, and every deed) and three deaths since (a line of
+the flame and gutterlights). Before long game III's last item the veteran lit
+the same four lamps (depths 2-5) every night and finished no contracts, so
+`--band` figures from before it are not comparable with later ones. `--band` plays the same seeds from an empty and
 from the veteran Chronicle and prints the A/B line and the budget: a veteran
 may win at most 2 points more often. The budget line gives a 95% interval for
 the gap itself (paired on the seeds) and says OVER only when all of that interval

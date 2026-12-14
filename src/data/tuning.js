@@ -16,6 +16,7 @@
 //
 // Flash and Lance (group 6) are in: FLASH and LANCE; the Inkdark (group 6): INK.
 // The Dawn Road (group 7): DAWN and HOLLOW. The Keeper ending (group 9): KEEPER.
+// The Warden's long memory (group 10): TIER; the Warden remembers more: WARDEN_DEEDS.
 // Surfaces (group 4) are in: FIRE, SURFACES, SPILL, FLASK, TINDER and CONDUCT
 // (and GREASE, group 5);
 // the weapon arts add SHOVE and HOOK; ice adds ICE; the Wickworks adds WORKS;
@@ -49,6 +50,8 @@ import * as brews from './brews.js';
 import * as secrets from './secrets.js';
 import * as keeper from './keeper.js';
 import * as remnants from './remnants.js';
+import * as wardenTiers from './warden-tiers.js';
+import * as wardenMemory from './warden-memory.js';
 import { WATER } from '../waterways.js';
 import { CELLARS } from '../gen/cellarways.js';
 import { BELLWATER } from '../gen/bellwater.js';
@@ -175,6 +178,14 @@ export const TUNING = {
   // src/data/keeper.js: the Keeper ending (group 9, item 5): scoreMult, a keeper
   // win's score as a multiple of an ordinary win's. The bot never takes it.
   KEEPER: keeper.KEEPER,
+  // src/data/warden-tiers.js: the Warden's long memory (group 10): opt-in tiers
+  // after a win. extra (tier 1's slots), padHp, scoreStep and the deep steps.
+  // A/B a tier against the one below on paired seeds: --chronicle veteran --tier 2 --tune TIER.deepShades=1
+  TIER: wardenTiers.TIER,
+  // src/data/warden-memory.js: the Warden remembers more (group 10): its deeds
+  // from the long game (src/deeds.js). hp: health each deed adds; max: deeds at
+  // most. Tuned by the long-game budget: --band --tune WARDEN_DEEDS.hp=20
+  WARDEN_DEEDS: wardenMemory.WARDEN_DEEDS,
   // Single items: --tune item.<id>.<field>=value (e.g. item.ring_regen.regen=1.5,
   // item.s_thirst.freq=1), and freqKind.<kind>=x multiplies every <kind>'s freq.
 };
@@ -229,6 +240,12 @@ export const FILTER_TUNES = {
   wardenBaseHp: (reg, v) => wardenTune(reg, 'base', v),
   wardenPerLamp: (reg, v) => wardenTune(reg, 'per', v),
   wardenMinHp: (reg, v) => wardenTune(reg, 'min', v),
+  // How many of its winners the Warden meets at tier 0 (WARDEN_MEMORY_MAX; the
+  // Chronicle keeps WARDEN_MEMORY_KEEP). It adds the difference, so tiers still add theirs.
+  wardenMemoryMax: (reg, v) => {
+    if (!Number.isInteger(v) || v < 0) throw new Error(`wardenMemoryMax wants a whole number, not ${JSON.stringify(v)}`);
+    addFilter(reg, 'wardenMemoryMax', (g, max) => max + v - wardenMemory.WARDEN_MEMORY_MAX);
+  },
 };
 
 function addFilter(reg, name, fn) { ((reg.filters ||= {})[name] ||= []).push(fn); }

@@ -3,6 +3,8 @@
 // flame side block, and drawing gutterlights, the ember trail and mire marks
 // on the map. Installed onto the UI (and the Renderer) by installChronicleUi(UI)
 // at the bottom of ui.js. The engine side is src/chronicle.js and src/flame.js.
+import { TIER_TEXT, clampTier } from './data/warden-tiers.js';
+import { findLoadout, kitLabel } from './mastery.js';
 import { Renderer } from './render.js';
 import { store, META_KEY } from './store.js';
 import { CHRONICLE_KEY, backupChronicleText, readChronicleText, advanceChronicle, chronicleFromMeta, CHRONICLE_VERSION } from './chronicle.js';
@@ -11,6 +13,10 @@ import { GUTTER_NIGHTS } from './flame.js';
 import { MAX_DEPTH } from './game.js';
 import { foldNightLines } from './lore.js';
 import { lampRegister, foldLampLines } from './lamps.js';
+import { foldStallLines, districtRegister } from './stalls.js';
+import { foldKeptLines } from './kept.js';
+import { foldWardenLines } from './data/warden-memory.js';
+import { STALL_TEXT, STALLS } from './data/stalls.js';
 import { carriedTally } from './carried.js';
 import { CARRIED_TEXT } from './data/carried.js';
 import { TOWN_NAME } from './data/shops.js';
@@ -25,6 +31,7 @@ import { PAGE_TEXT as MP } from './data/monsterpages.js';
 import { CODEX_TEXT } from './data/echoes.js';
 import { KEEPER_TEXT } from './data/keeper.js';
 import { moddedMark } from './ui-mods.js';
+import { LEDGER_TEXT, cleanLedger, ledgerTitle } from './data/ledger.js';
 
 // Later chunks add marks to the Shaft: SHAFT_MARKERS.push((game, depth, chron) => html).
 // game is the descent in progress (or the one just ended), or null on the title screen.
@@ -34,11 +41,25 @@ SHAFT_MARKERS.push(landmarkMarker); // w3-landmarks: landmarks found, by depth (
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => document.getElementById(id);
 const first = (name) => String(name || 'Someone').split(' ')[0];
-const NIGHT_LINES = 4; // change lines on the Night card
+export const NIGHT_LINES = 4; // change lines on the Night card
+// The Night card's lines from a night's changes: folded (lamps, kept lamps,
+// stalls, lore, and what the Warden learnt, which goes first), then capped.
+export function nightCardLines(changes = []) {
+  return foldWardenLines(foldNightLines(foldStallLines(foldLampLines(foldKeptLines(changes || []))))).slice(0, NIGHT_LINES);
+}
 // The head's "N won" note: one parenthetical, e.g. " (1 at dawn, 1 kept)".
 export function wonHow(t = {}) {
   const parts = [t.dawnWins ? `<b>${t.dawnWins}</b> at dawn` : '', t.keeperWins ? `<b>${t.keeperWins}</b> kept` : ''].filter(Boolean);
   return parts.length ? ` (${parts.join(', ')})` : '';
+}
+
+// The head's Wick Ledger note (long game III, src/ledger.js): contracts finished
+// and the title Odalys gives you, once there is at least one.
+export function ledgerNote(ledger) {
+  const n = cleanLedger(ledger).finished;
+  if (!n) return '';
+  const [k, title] = LEDGER_TEXT.chronHead(ledgerTitle(n), n).split(/ (?=contracts? finished)/);
+  return ` · <b>${esc(k)}</b> ${esc(title)}`;
 }
 
 // The city's strata, for when the districts module (game.districtFor) is not there.
@@ -101,6 +122,8 @@ const CSS = `
 .shaft .dag{font:700 14px var(--glyph);color:#d8cbb8;opacity:.8}
 .shaft .side{align-self:center;font-size:13px;color:var(--dim);line-height:1.2}
 .shaft .side .dist{color:#d9cdb8;font-family:"IM Fell English SC",serif;font-size:14px}
+.shaft .side .stallmk{display:block;font-size:12px;color:var(--dim)}
+.shaft .side .stallmk.open{color:#ffd27a}
 .shaft .mk{margin-left:auto;display:flex;gap:6px;align-items:center}
 .chron .legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--dim);font-size:13px;margin-top:10px}
 .chron .register{color:var(--dim);font-size:13px;margin:6px 0 0}
@@ -266,7 +289,7 @@ export function installChronicleUi(UI) {
   // ---------- the Night card ----------
   P.showNightCard = function showNightCard(then) {
     const c = this.chronicle();
-    const lines = foldNightLines(foldLampLines(this.nightChanges || [])).slice(0, NIGHT_LINES);
+    const lines = nightCardLines(this.nightChanges);
     // The Long Night (src/longnight.js): a page turned tonight is read under the news.
     const page = this.nightPage || null;
     if (!lines.length && !page) lines.push('The chapel bell counts another night. Nobody below is listening.');
@@ -308,7 +331,7 @@ export function installChronicleUi(UI) {
       const y = sheet.querySelector('.scrollbox')?.scrollTop || 0;
       sheet.innerHTML = `
         <h2>The Chronicle</h2>
-        <p class="head">Night <b>${ui.nightNow()}</b> · <b>${t.runs || 0}</b> ${t.runs === 1 ? 'descent' : 'descents'} · <b>${t.wins || 0}</b> won${wonHow(t)} · deepest <b>${t.deepest || 0}</b> · <b>${t.kills || 0}</b> slain${t.lampsLit ? ` · <b>${t.lampsLit}</b> ${t.lampsLit === 1 ? 'lamp' : 'lamps'} relit` : ''}${t.landmarks ? ` · <b>${t.landmarks}</b> ${t.landmarks === 1 ? 'landmark' : 'landmarks'} found` : ''}</p>
+        <p class="head">Night <b>${ui.nightNow()}</b> · <b>${t.runs || 0}</b> ${t.runs === 1 ? 'descent' : 'descents'} · <b>${t.wins || 0}</b> won${wonHow(t)} · deepest <b>${t.deepest || 0}</b> · <b>${t.kills || 0}</b> slain${t.lampsLit ? ` · <b>${t.lampsLit}</b> ${t.lampsLit === 1 ? 'lamp' : 'lamps'} relit` : ''}${t.landmarks ? ` · <b>${t.landmarks}</b> ${t.landmarks === 1 ? 'landmark' : 'landmarks'} found` : ''}${ledgerNote(c.ledger)}</p>
         <div class="tabs" role="tablist">${tabs.map(([id, name], i) => `<button role="tab" data-tab="${id}" aria-selected="${tab === id}"><kbd>${i + 1}</kbd>${name}</button>`).join('')}</div>
         <div role="tabpanel">${body}</div>
         <div class="btns"><button class="btn main" id="ch-back"><kbd>Esc</kbd> Back</button></div>`;
@@ -361,12 +384,22 @@ export function installChronicleUi(UI) {
       const cls = `st${firstOf ? ' first' : ''}${d === 0 ? ' town' : d === MAX_DEPTH ? ' hall' : ''}`;
       rows.push(`<div class="dn">${d === 0 ? '' : d}</div>
         <div class="${cls}" style="--band:${band.colour}">${here}<span class="pl${place || d === 0 || d === MAX_DEPTH ? '' : ' un'}">${esc(label)}</span>${marks.join('')}${extra ? `<span class="mk">${extra}</span>` : ''}</div>
-        <div class="side">${firstOf && d > 0 && d < MAX_DEPTH ? `<span class="dist">${esc(band.name)}</span>` : ''}</div>`);
+        <div class="side">${firstOf && d > 0 && d < MAX_DEPTH ? `<span class="dist">${esc(band.name)}</span>${stallMark(band, c)}` : ''}</div>`);
     }
     return `<div class="shaft"><div class="sky">· · · the sky · · ·</div>${rows.join('')}</div>
-      <div class="legend"><span><b style="color:#fff1d6">@</b> you</span><span><b style="color:#ffb347">¤</b> a gutterlight (nights of oil left)</span><span><b>†</b> where your line went out</span><span><b style="color:#ffd27a">Ψ</b> a city lamp (lit or dark${g ? ' this descent' : ''}; ×n: relit on n nights in all)</span><span><b style="color:#ffe2a0">◆</b> a landmark you found</span>${c.flags.freedLines ? `<span>Lines freed: ${c.flags.freedLines}</span>` : ''}</div>
+      <div class="legend"><span><b style="color:#fff1d6">@</b> you</span><span><b style="color:#ffb347">¤</b> a gutterlight (nights of oil left)</span><span><b>†</b> where your line went out</span><span><b style="color:#ffd27a">Ψ</b> a city lamp (lit or dark${g ? ' this descent' : ''}; ×n: relit on n nights in all)</span>${Object.keys(c.keptLamps || {}).length ? '<span><b style="color:#e8c070;text-shadow:0 0 5px #ffb86088">Ψ</b> a kept lamp (the lamplighters keep it burning; hover for its nights)</span>' : ''}<span><b style="color:#ffe2a0">◆</b> a landmark you found</span>${c.flags.freedLines ? `<span>Lines freed: ${c.flags.freedLines}</span>` : ''}</div>
       ${registerLine(c)}`;
   };
+
+  // Long game III: under a district's name, its stall in Emberwell (src/stalls.js):
+  // open once every lamp there has burned again; how far the register has come before.
+  function stallMark(band, c) {
+    if (!STALLS.some((st) => st.stall === band.id)) return '';
+    const r = districtRegister(c, band.id);
+    if (r.open) return `<span class="stallmk open" title="${esc(STALL_TEXT.shaftOpenTip(band.name))}">${esc(STALL_TEXT.shaftOpen)}</span>`;
+    if (r.shut) return `<span class="stallmk" title="${esc(STALL_TEXT.shaftShutTip(band.name, r.have, r.total))}">${esc(STALL_TEXT.shaftShut(r.have, r.total))}</span>`;
+    return '';
+  }
 
   // The Relit City register, in one line under the Shaft's legend.
   // (The Long Night tab's body is longNightTabHtml below, a plain function for the tests.)
@@ -385,12 +418,12 @@ export function installChronicleUi(UI) {
     if (sort === 'depth') recs.sort((a, b) => (b.deepest || 0) - (a.deepest || 0) || (b.night || 0) - (a.night || 0));
     else if (sort === 'score') recs.sort((a, b) => (b.score || 0) - (a.score || 0));
     else recs.sort((a, b) => (b.night || 0) - (a.night || 0));
-    const kin = (r) => [reg.ancestry?.[r.ancestry]?.name, reg.calling?.[r.calling || r.kit]?.name].filter(Boolean).join(' ');
+    const kin = (r) => { const c = reg.calling?.[r.calling || r.kit]; return [reg.ancestry?.[r.ancestry]?.name, c?.name && kitLabel(c.name, findLoadout(c, r.loadout)?.name)].filter(Boolean).join(' '); };
     // group 7: a dawn win (the stone carried to Emberwell), and a win that fell on the road home.
     // group 9: a keeper win (the stone set back, src/keeper.js).
     const cause = (r) => (r.dawn ? 'Carried the Dawnstone home at dawn' : r.keeper ? KEEPER_TEXT.cause : r.ending === 'road' ? `Lifted the Dawnstone, fell on the road home${r.road?.fell?.depth ? ` at depth ${r.road.fell.depth}` : ''}` : r.won ? 'Lifted the Dawnstone' : r.deathBy ? `Taken by ${causeName(r.deathBy)}` : 'Lost in the dark');
     const rows = recs.map((r) => `<tr class="${r.dawn ? 'won dawn' : r.keeper ? 'won keeper' : r.won ? 'won' : ''}"><td>${esc(r.name || 'Someone')}<small>${esc(kin(r))}</small></td><td class="n">${r.night ?? ''}</td>
-      <td>${esc(r.deepestName || `Depth ${r.deepest ?? r.depth ?? '?'}`)}<small>depth ${r.deepest ?? '?'} · level ${r.level ?? '?'}</small></td><td>${esc(cause(r))}${moddedMark(r)}</td><td class="n">${r.score ?? 0}</td></tr>`).join('');
+      <td>${esc(r.deepestName || `Depth ${r.deepest ?? r.depth ?? '?'}`)}<small>depth ${r.deepest ?? '?'} · level ${r.level ?? '?'}</small></td><td>${esc(cause(r))}${moddedMark(r)}${clampTier(r.tier) ? `<small>${TIER_TEXT.record(clampTier(r.tier))}</small>` : ''}</td><td class="n">${r.score ?? 0}</td></tr>`).join('');
     const b = (id, name) => `<button data-sort="${id}" aria-pressed="${sort === id}">${name}</button>`;
     return `<div class="sorts">Sort by ${b('night', 'night')}${b('depth', 'depth')}${b('score', 'score')}</div>
       ${recs.length ? `<div class="scrollbox"><table class="names"><thead><tr><th>Name</th><th>Night</th><th>Reached</th><th>How it ended</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table></div>`

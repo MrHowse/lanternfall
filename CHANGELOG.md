@@ -3,6 +3,116 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Long game III: answers (December 2026)
+
+- **The Wick Ledger remembers you.** Every contract you finish now counts, over
+  every night, paid or not: one you finished on a descent you never came home
+  from still goes in the book. Clerk Odalys Penn calls you by what you have
+  done (a stranger, a known hand, a regular, trusted, Ledger-sworn), the board
+  says how many you have finished, and each new title is told on the Night card.
+  A regular is trusted with more work: at 3 contracts finished she posts a
+  fallen delver's lantern to tend, at 8 a landmark to find in a district, and at
+  15 a kill to avenge someone from your line, on the kind that took them (not
+  in today's descent or on a walked road: that board stays the same for
+  everyone, though what you finish there still counts). Purses
+  are at today's rates; still three offers, still two held. The Chronicle shows
+  your count. Help has a new Emberwell tab (the Ledger, carried lanterns and
+  Sister Ama's blessings), and a once-only hint at the board. Your Chronicle
+  carries over (Chronicle version 6). *For modders:* `chron.ledger`, the
+  `'contract'` Chronicle event (`act: 'done'` or `'paid'`), and
+  `LEDGER_TITLES`, `LEDGER_UNLOCK` and `LEDGER_GOLD` in `src/data/ledger.js`;
+  the new kinds `'tend'`, `'landmark'` and `'avenge'` (MODDING.md, "Bounties").
+- **Emberwell brightens with the Relit City register.** Once every city lamp in
+  a district has burned again, on any nights, by anyone in your line, its people
+  keep a market stall in Emberwell's street, with two lamp posts lit in the
+  district's colour. While only some of its lamps have burned, the stall stands
+  shuttered, and hovering over it tells you how many are still dark. Each stall
+  serves once a trip home and sells breadth, never strength: the Cellarways' hatch
+  chalks the way to your next new depth's stairs (20 gold, and 3 more for every
+  depth you have reached; not once only the Warden's hall, with no stairs down,
+  is left); the Chandlers trade a scroll for a scroll, Bellwater's
+  lock-keepers a potion for a potion, the Wickworks' foundry a wand or staff for
+  either (its charge kept), the Glass Nave's choir a ring, charm or lens for one of
+  the same kind, and the Root-folk a weapon or armour for another (your plus kept,
+  never a curse). They offer up to three trades of about the same worth, for a fee
+  of 15% of what you take, and only for what you have identified and are not
+  using. The Night card says when a district's stall opens, and the Shaft marks it
+  under the district's name. Not in today's descent or on a walked road, and a new
+  player's town is exactly as it was. *For modders:* a shop with `stall: '<district>'`
+  and a short `sign` stands in the street on one of `STALL_PLOTS` (two spare);
+  `trade: { kinds, same }` makes it a trade stall (MODDING.md, "District stalls").
+- **The Warden's long memory.** Once you have won, the character sheet offers
+  tiers: opt in, and the Warden meets you harder, for 10% more score a tier.
+  Tier 1, it remembers more of you: two more of the delvers who beat it (the
+  Chronicle now keeps eight winners), or patience where it has nobody. Tier 2,
+  its lessons run deep: twice the oil drunk, two potions shrugged off a phase,
+  four shades, fireproof and spell-warded in every phase, and so on. Tier 3, it
+  remembers the lamps you lit last time: a lamp you relit last night does not
+  thin it tonight, so light other ones. A win at a tier opens the next, and the
+  Night card says so. Tier 0 is the Warden everyone meets, and today's descent
+  and a walked road are always tier 0. Records show the tier; a once-only hint
+  in the hall says what each tier adds. Your Chronicle carries over (Chronicle
+  version 6: anyone who has won starts with tier 1 open). *For modders:* the
+  `wardenMemoryMax` and `wardenMemory` filters, the `wardenWakes` event, an
+  adaptation's optional `deep(game, warden)`, `TIER` on `--tune`, and the sim's
+  `--tier K` (MODDING.md, "The Warden's long memory: tiers").
+- **Calling mastery: a second kit.** Take a calling to depth 6 (a win counts)
+  and it opens a second kit on the character sheet: the same calling, packed
+  another way. Tools change, not power: the same perks, level and knowledge,
+  gear of about the same worth, and never more potions of healing. The Wanderer
+  can go as a Scout (a sling and stones, a scroll of mapping, one potion
+  instead of two), the Lamplighter as a Lampwright (a lamphook), the Sellsword
+  as a Pike-for-hire (a good ferryman's pole), the Alchemist as a Bombardier
+  (fire, confusion and slumber to throw instead of four random potions), the
+  Night walker as a Gloam-runner (an inkweave cloak), the Veteran as an Old
+  campaigner (a war axe and studded leather), the Sapper as a Shover (a mace
+  that knocks things back), the Wickwright as a Brand-bearer (a tallow brand),
+  the Votary as a Pilgrim (a ferryman's pole) and the Archivist as a Courier (a
+  scroll of teleportation and a spare flask). The Night card says when a kit
+  opens, the end screen names it, records show "Sapper (Shover)", and a
+  once-only hint in town tells you when a kit is waiting. The Chronicle now counts
+  every calling's descents, deepest depth and wins, rebuilt from the records it
+  keeps (Chronicle version 6). *For modders:* a calling's `loadouts`,
+  `api.addLoadout(callingId, def)`, `chron.callings`, and the sim's `--alt-kits`
+  (MODDING.md, "Alternate kits").
+- **Kept lamps.** A city lamp you relight no longer goes dark when the night
+  ends: Emberwell's lamplighters keep it burning for two more nights. Each night
+  nobody tends it, it loses one, and on a night the Warden is not beaten it
+  reaches up and dims the deepest of them. Next descent a kept lamp is already
+  lit when you arrive: no wanderers turn up in its ring, ink stays out, it rides
+  you home (not on the Dawn Road), and the lamp line can set you down beside it
+  (no deeper than you have been this descent). It does not thin the Warden or
+  widen the town's glow until you top it up: press g beside it and pour in a
+  flask or 40 oil. Then it is yours for the descent, with no kindling and no
+  rousing; it is spared that night's loss and gains a night besides (three at
+  most), so it usually burns two nights longer than if you had left it. The
+  Night card says when one gutters or goes out, the Shaft marks each kept lamp
+  and its nights, the lamp post names them on the line, and there is a once-only
+  hint, a Lore of Ruin entry and a line in Help's Emberwell tab. Not in today's
+  descent or on a walked road. Saved descents from before this cannot be
+  continued (save version 15); your Chronicle carries over. *For modders:*
+  `chron.keptLamps`, the `'lampTended'` event, `level.lamp.kept`, and the sim's
+  `--no-vigils` and `--ride` (MODDING.md, "Kept lamps").
+- **The Warden remembers more.** The long game teaches the Warden too. Once
+  every one of the thirteen city lamps has burned again, once the Wick Ledger
+  calls you Ledger-sworn, and while a kept lamp is still burning, it comes to
+  its hall with 10 more health for each, after the callings it remembers
+  (never in their place). It says so as you enter ("It remembers the city
+  burning again, and holds the dark closer"), its tooltip lists them, and the
+  Night card tells you once, the night it learns each, first among the night's
+  news, so a busy night never crowds it out (several kept lamps going out on one
+  night now read as one line too). This is the long game's counterweight: what
+  the city gives a long-time player, the hall takes back. Measured over 1000
+  runs, a veteran now wins 11.0% against a new player's 10.3% (+0.7 points;
+  without deeds it was +1.9); roadmap.md, the long-game budget. Not on a walked
+  road or in today's descent, where the Warden remembers nobody. A once-only
+  hint in the hall, a line in Help's Between Runs tab and on the What's new
+  card. Your Chronicle carries over (nothing new
+  is stored but the nights each was told). *For modders:* `api.addWardenDeed(id,
+  { line, who, when(chron, game), apply? })`, `WARDEN_DEEDS` (`hp`, `max`) on
+  `--tune`, the `wardenDeeds` filter, and the sim's `--no-deeds` (MODDING.md,
+  "The Warden remembers more: deeds").
+
 ## Fixes (December 2026)
 
 - **A save with a removed mod's perk on offer loads.** A level-up offer that

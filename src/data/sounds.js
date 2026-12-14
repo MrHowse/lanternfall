@@ -196,6 +196,12 @@ export const SOUNDS = {
   // A city lamp catching all at once: a soft whump of air, then a bright, rising chord.
   firstLight: { type: 'noise', color: 'pink', filter: 'lowpass', freq: 220, to: 2600, dur: 0.6, attack: 0.03, gain: 0.08,
     also: [{ type: 'chord', wave: 'sine', freqs: [392, 494, 587, 784], step: 0.05, dur: 1.8, attack: 0.08, gain: 0.04, rev: 0.6, delay: 0.08 }] },
+  // Kept lamps (src/kept.js): a kept lamp found burning, a low warm hum and two soft notes;
+  // one topped up, oil poured and the flame lifting.
+  lampKept: { type: 'tone', wave: 'triangle', freq: 196, to: 220, dur: 1.2, attack: 0.3, gain: 0.04, lp: 1400, rev: 0.5,
+    also: [{ type: 'pluck', freqs: [392, 494], step: 0.18, dur: 1.0, gain: 0.025, bright: 2200, rev: 0.5, delay: 0.2 }] },
+  lampTend: { type: 'noise', color: 'brown', filter: 'lowpass', freq: 260, to: 1100, dur: 0.6, attack: 0.15, gain: 0.06,
+    also: [{ type: 'chord', wave: 'sine', freqs: [392, 494, 587], step: 0.06, dur: 1.2, attack: 0.05, gain: 0.03, rev: 0.5, delay: 0.12 }] },
   // The lamp line taking you: a rising hum along the wire.
   lineHum: { type: 'tone', wave: 'triangle', freq: 110, to: 440, dur: 1.4, attack: 0.4, gain: 0.05, lp: 1600, wobble: 6, depth: 0.03, rev: 0.4 },
 
@@ -420,7 +426,7 @@ export const FX_SOUNDS = {
   // The Chronicle (src/flame.js): a gutterlight choice, a dread shudder, the ember trail.
   gutter: 'gutter', shudder: 'shudder', ember: 'kindle',
   // A city lamp catching (src/lamps.js).
-  firstLight: 'firstLight',
+  firstLight: 'firstLight', lampKept: 'lampKept', lampTend: 'lampTend',
   // Every effect has a sound (tools/test-sounds.mjs checks the source for new ones).
   bump: 'bump', proj: 'proj', mirror: 'mirror', rally: 'rally', lore: 'lore',
   unique: 'unique', phase: 'phase', toll: 'toll', relic: 'relic', dawn: 'dawn',

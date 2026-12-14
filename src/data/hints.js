@@ -29,6 +29,7 @@ import { FLASH, LANCE } from './lanternarts.js';
 import { INK } from './inkdark.js';
 import { RITE_AT } from './candles.js';
 import { WORKS } from './works.js';
+import { LEDGER_UNLOCK } from './ledger.js';
 
 export const HINT_GAP = 40; // turns between two hints, at least
 export const HINT_TOAST_MS = 7000; // how long a hint stays on screen
@@ -321,6 +322,24 @@ export const HINTS = [
   // Group 8: carried lanterns, a standing grudge contract on the board (src/carried.js).
   { id: 'grudge-contract', when: (g, e) => tick(e) && !!S(g).shop && !!g.shopDef?.(S(g).shop)?.board && (g.standingBounties?.() || []).length > 0,
     text: 'A lantern from your line is still carried below. Its contract stands: no need to take it. Kill whoever carries it, then come back to be paid.' },
+  // Long game III: the Wick Ledger remembers you (src/ledger.js), at the board once your standing opens a new kind.
+  { id: 'ledger-standing', when: (g, e) => tick(e) && !!S(g).shop && !!g.shopDef?.(S(g).shop)?.board && (g.ledgerStanding?.() || 0) >= LEDGER_UNLOCK.tend && (g.ledgerKinds?.() || []).length > 0,
+    text: 'The Ledger remembers what you finished, paid or not. Finish more and Odalys posts more: lanterns to tend, landmarks to find, your line to avenge.' },
+  // Long game III: Emberwell's district stalls (src/stalls.js), in town once one stands, shut or open.
+  { id: 'district-stall', when: (g, e) => tick(e) && S(g).depth === 0 && (g.level?.stalls?.length || 0) > 0,
+    text: 'Stalls in the street: once every lamp in a district has burned again, its people trade here. Hover a shuttered one to see how many are left.' },
+  // Long game III: calling mastery (src/mastery.js), in town before the first step down, once a kit is open that no descent has started with.
+  { id: 'new-kit', when: (g, e) => tick(e) && S(g).depth === 0 && (S(g).stats?.deepest || 1) <= 1 && !!g.unusedOpenKit?.(),
+    text: 'A second kit is open: the same calling, packed another way. Choose it under Kit on the character sheet next time.' },
+  // Long game III: kept lamps (src/kept.js), the first time one is in sight unclaimed (not on the Dawn Road, where the line refuses the stone).
+  { id: 'kept-lamp', when: (g, e) => tick(e) && S(g).depth > 0 && !!g.keptUnclaimed?.() && !g.onDawnRoad?.() && !!g.vis?.[g.level.lamp.y * g.level.w + g.level.lamp.x],
+    text: 'A kept lamp, burning from an earlier night: a safe ring and a ride home. It thins the Warden only once you top it up (g).' },
+  // Long game III: the Warden's long memory (src/tiers.js), in the hall at tier 1 or more.
+  { id: 'warden-tier', when: (g, e) => tick(e) && S(g).depth === 15 && (g.wardenTier?.() || 0) >= 1 && !!g.warden?.()?.memory,
+    text: 'Tiers stack: tier 1 brings more of the Warden’s winners, tier 2 makes each one deeper, tier 3 ignores lamps relit last night. Each scores 10% more.' },
+  // Long game III: the Warden remembers more (src/deeds.js), in the hall when it has learnt a deed.
+  { id: 'warden-deed', when: (g, e) => tick(e) && S(g).depth === 15 && !!g.warden?.()?.deeds?.length,
+    text: 'The Warden learns your long game too: all thirteen lamps relit, the Ledger’s top title, a kept lamp. Each gives it more health; its tooltip lists them.' },
   { id: 'board', when: (g, e) => tick(e) && !!S(g).shop && !!g.shopDef?.(S(g).shop)?.board,
     text: 'The Wick Ledger posts jobs. Hold two at once, and come back up to be paid.' },
   { id: 'shop', when: (g, e) => tick(e) && !!S(g).shop && !g.shopDef?.(S(g).shop)?.board && !g.shopDef?.(S(g).shop)?.stash,

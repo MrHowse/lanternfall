@@ -5,7 +5,7 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
-//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-secrets] [--no-remnants] [--no-ab] [--chronicle empty|veteran|veteran-magic|veteran-v1|file.json] [--band]
+//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-secrets] [--no-remnants] [--no-stalls] [--alt-kits] [--no-vigils] [--ride] [--no-deeds] [--tier K] [--no-ab] [--chronicle empty|veteran|veteran-magic|veteran-v1|file.json] [--band]
 //                     [--unlocks] [--campaign N] [--campaigns K] [--dawn] [--census]
 //
 // --census (variety sweep item 7) adds the content census to the report
@@ -84,6 +84,59 @@
 // It prints win rate, depth distribution, causes of death, oil trouble, and a
 // list of "stuck" runs (no progress for a long time) with seed and depth, which
 // are almost always engine or map bugs worth looking at.
+//
+// Long game III: the bot ignores the Wick Ledger. It never opens the board
+// (Bot.inTown's town plan), so the Wick Ledger's standing (src/ledger.js), its titles
+// and the tend, landmark and avenge contracts it opens change nothing it does: a
+// run plays the same at any standing (tools/test-ledger.mjs checks it). A standing
+// grudge contract it finishes by chance still sends the Chronicle its 'contract' event.
+//
+// Long game III, item 2: Emberwell's district stalls (src/stalls.js). The bot
+// uses one, the Lock-keepers (Bellwater): when that stall is open and it carries
+// a known potion it does not keep for itself (STALL_BOT_KEEP), it walks there
+// right after the Salvage Exchange and, when the offer has a potion of healing
+// for one of those, takes it (Bot.stallTrade). The other stalls it ignores: no
+// chalked way, no other trade. --no-stalls (a behaviour flag) is the world, not
+// the bot: no stalls stand in town at all (game.noStalls), so
+// `--chronicle <every lamp relit> --no-stalls` A/Bs the stalls, layout and all,
+// on paired seeds.
+//
+// Long game III, item 3: the Warden's long memory (src/tiers.js). The bot has no
+// rule for it: it plays the tier it is given. --tier K plays every run at tier K
+// (the run's Chronicle is given tier K open, as a player who had opened it) and,
+// unless --no-ab, A/Bs it against tier K - 1 on the same seeds: one step at a
+// time. `--chronicle veteran --tier 1` measures tier 1 against the game as it is.
+//
+// Long game III, item 4: calling mastery (src/mastery.js). The bot plays the
+// standard kit; --alt-kits (a behaviour flag, so it A/Bs against the standard
+// kit on the same seeds) starts every run with its calling's alternate kit
+// (botBuild). With --unlocks, only a kit the run's Chronicle has opened (depth 6
+// with that calling) is taken. The bot plays a kit's gear as it plays found gear
+// (foul potions are thrown, a lamphook hooks), with one rule of its own: a
+// launcher the run started with is kept, with its ammunition, even below SHOT_MIN
+// (Bot.startLaunchers, keptLauncher), while no better one is carried. Without it
+// the Scout's sling (worth 2.0) and its stones were sold or dropped in town and
+// on depth 1, never shot. Only the Scout starts with a launcher, so the standard
+// kits play as before.
+//
+// Long game III, item 5: kept lamps (src/kept.js). One default rule, always on:
+// a kept lamp the descent has not claimed is topped up from a flask under the
+// same conditions as a relight (Bot.relight: more than 2 flasks, health at 70%,
+// nothing in sight), since an unclaimed kept lamp does not thin the Warden. The
+// rest of kept lamps (their ring, the line stop) the default bot meets only as
+// the world: it still never rides the line. --no-vigils (a behaviour flag) is the
+// world: no kept lamps (game.noVigils), so `--chronicle veteran --no-vigils` A/Bs
+// them on paired seeds. --ride (a behaviour flag) rides the line: home from a lit
+// lamp within RIDE_REACH steps when it wants home (instead of recall; from depth
+// 2 with RESERVE gold to spend), and down
+// from a town lamp post to the deepest line depth above its deepest
+// (Bot.rideHome, rideDown); with an empty Chronicle it measures the line alone.
+//
+// Long game III, item 6: the Warden remembers more (deeds, src/deeds.js). The bot
+// ignores it: deeds only make the Warden tougher in its hall, and the bot fights
+// it as it always has. --no-deeds (a behaviour flag) is the world: the Warden
+// learns no deeds (game.noDeeds), so `--chronicle veteran --no-deeds` A/Bs the
+// counterweight on paired seeds; every run plays the same up to the hall.
 import { runCountArg } from './args.mjs';
 import { Game, buildRegistry, MAX_DEPTH, INV_MAX, recommendedAttr } from '../src/game.js';
 import { hashSeed, diceRange } from '../src/rng.js';
@@ -105,6 +158,7 @@ import { SLOT_KINDS } from '../src/data/lenses.js';
 const BLOCKED = / is asleep across your path\.| is in your way\./;
 import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
 import { withLoreTotal } from '../src/lore.js';
+import { loadoutsOf, loadoutOpen } from '../src/mastery.js';
 import { chronicleFor } from './chronicle-fixtures.mjs';
 import { DISTRICTS } from '../src/data/districts.js';
 import { RELIQUARY } from '../src/data/faith.js';
@@ -123,6 +177,7 @@ export function makeRegistry(useMods = true) {
 // ancestries open at the start).
 export function botBuild(reg, seed, opts = {}) {
   if (opts.baseline) return opts.calling && opts.calling !== 'all' ? opts.calling : 'wanderer';
+  const tier = opts.tier > 0 ? { tier: opts.tier } : {}; // --tier: the Warden's long memory
   const T = opts.unlockTotals;
   const isOpen = (d) => !d.unlock || (!!T && (T[d.unlock.stat] || 0) >= d.unlock.n);
   // --calling all: spread the runs over every calling (picked from the seed).
@@ -137,7 +192,20 @@ export function botBuild(reg, seed, opts = {}) {
     const open = reg.ancestries.filter(isOpen);
     ancestry = open.length ? open[hashSeed('ancestry-' + seed) % open.length].id : undefined;
   }
-  return { calling, ancestry, attr: recommendedAttr(reg, calling, ancestry), name: 'Bot' };
+  // --alt-kits (calling mastery): the calling's first alternate kit; with --unlocks, only one the Chronicle has opened.
+  const lo = opts.altKits ? loadoutsOf(reg.calling?.[calling])[0] : null;
+  const loadout = lo && (!T || loadoutOpen(opts.chronicle, reg.calling[calling], lo)) ? { loadout: lo.id } : {};
+  return { calling, ancestry, attr: recommendedAttr(reg, calling, ancestry), name: 'Bot', ...tier, ...loadout };
+}
+
+// --tier K: the run's Chronicle with tier K open (a player who has opened it);
+// the Chronicle itself, untouched, at tier 0.
+export function chronicleAtTier(chron, tier) {
+  if (!(tier > 0)) return chron;
+  const c = structuredClone(chron || emptyChronicle());
+  const was = c.wardenTier && typeof c.wardenTier === 'object' ? c.wardenTier : {};
+  c.wardenTier = { open: Math.max(Number(was.open) || 0, tier), best: Math.max(0, Math.min(Number(was.best) || 0, tier)) };
+  return c;
 }
 
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -151,6 +219,9 @@ const avgDice = (d) => {
 // r0-merge: turns the bot waits for a hunter two steps away before it goes to it.
 export const WAIT_FOR_MAX = 8;
 const LAMP_HOLD_MAX = 8;
+// Long game III, item 5 (--ride): the most steps the bot walks to a lit lamp to
+// ride the line home instead of reading recall.
+export const RIDE_REACH = 40;
 // r8 item 8: auto-explore flip-flop guard (Bot.explore; sim-683).
 const EXPLORE_FLIP = 16, EXPLORE_COMMIT = 40;
 // group 7 (--dawn): on the stairs up, the bot rests first below this share of its health.
@@ -196,7 +267,7 @@ export const BOW_LENS = 'lens_lighthouse', BOW_LENS_RANGE = 9;
 export const LENS_PACK = 2, LENS_NEAR = 2, LANCE_BOT_OIL = 300;
 // After the sweep, item 2: launchers (src/archery.js). The bot keeps the best
 // launcher it carries whose shot is worth SHOT_MIN or more (Bot.shotScore: a sling
-// is not), with the ammunition it shoots; it draws it at a threat SHOOT_FROM or
+// is not, unless the run started with it: calling mastery), with the ammunition it shoots; it draws it at a threat SHOOT_FROM or
 // more tiles off (danger DRAW_DANGER or more), shoots while nothing is beside it,
 // and takes its hand weapon back when something is. --no-ranged: the old bot
 // (no launcher, every arrow dropped). At the Banked Forge it buys a launcher with
@@ -211,6 +282,9 @@ const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'a_might', '
 // Shopping: how many potions of healing to carry, gold kept back for them when
 // buying gear, how much gold makes a trip home worth it, gear carried to sell.
 const MAX_HEAL = 5, RESERVE = 80, HOME_GOLD = 300, SELL_CARRY = 3;
+// Long game III, item 2: potions the bot never hands over at the Lock-keepers' stall
+// (Bot.stallTrade): what heals it. Any other known potion it will trade for healing.
+export const STALL_BOT_KEEP = ['p_heal', 'p_vigor', 'p_mossmilk'];
 // Magic and the Chapel, item 3: the blessing each calling buys from Sister Ama
 // (Bot.buyBlessing), in the Chapel (visited before the smith and the general
 // store), when it has the price + RESERVE + BLESS_SPARE gold. Why each: the bot plays at Open and goes home when oil runs
@@ -291,6 +365,9 @@ export class Bot {
     this.oldLens = !!opts.oldLens;
     this.noRanged = !!opts.noRanged;
     this.botLens = opts.botLens || null;
+    // Calling mastery: the launchers the run started with (the Scout's sling), kept
+    // below SHOT_MIN while no better one is carried (keptLauncher).
+    this.startLaunchers = new Set((game.player?.inv || []).filter((it) => game.idef(it)?.launcher).map((it) => it.id));
     // Group 8: noRite (--no-rite) never pays for the rite of the chosen flame (pickRite).
     this.noRite = !!opts.noRite;
     // Magic and the Chapel, item 3: noBless (--no-bless) never buys a blessing (buyBlessing).
@@ -299,6 +376,8 @@ export class Bot {
     this.noCast = !!opts.noCast;
     // dawn (--dawn): take THE DAWN ROAD at the stone and climb home (pickEnding, climb).
     this.dawn = !!opts.dawn;
+    // Long game III, item 5: ride (--ride) rides the lamp line home and back down (rideHome, rideDown).
+    this.ride = !!opts.ride;
     this.resting = false;
     this.notes = { trips: 0, recalls: 0, bought: 0, sold: 0, spent: 0, earned: 0, oilOut: 0, oilOutTurns: 0, mapsRead: 0, thrown: 0, quaffedUnknown: 0, readUnknown: 0, rests: 0, fled: 0, forcedExplore: 0, zapped: 0, banished: 0 };
     this.lastReason = '';
@@ -374,6 +453,7 @@ export class Bot {
       if (this.resting) { g.endRest(); this.resting = false; }
       return this.fight(threats);
     }
+    if (this.ride && g.s.lampRide && cheb(p.x, p.y, g.s.lampRide.x, g.s.lampRide.y) <= 1) { this.log('hold the post'); return g.wait(); } // --ride
     if (this.resting) {
       const r = g.restStep();
       if (r !== null) { g.endRest(); this.resting = false; this.log('rest end', r); } else return true;
@@ -721,6 +801,15 @@ export class Bot {
       const sc = this.shotScore(it);
       if (sc > bs) { best = it; bs = sc; }
     }
+    // Calling mastery: with none worth SHOT_MIN, the launcher the run started
+    // with (the Scout's sling) is kept and shot, as a player would.
+    if (!best && this.startLaunchers?.size) {
+      for (const it of g.player.inv) {
+        if (!this.startLaunchers.has(it.id) || (it.cursed && !it.veiled && !g.isStuck(it))) continue;
+        const sc = this.shotScore(it);
+        if (!best || sc > this.shotScore(best)) best = it;
+      }
+    }
     return best;
   }
   // The ammunition in the pack that launcher `bow` shoots.
@@ -791,16 +880,27 @@ export class Bot {
   // --- w3-lamps: relight a dead lamp it has seen, with a flask to spare (more than 2) and nothing in sight; never rides the line ---
   lampChoice() {
     const g = this.g, c = g.s.pendingChoice;
-    if (!c || !['lamp', 'lampline', 'lamphome'].includes(c.kind)) return false;
+    if (!c || !['lamp', 'lampline', 'lamphome', 'lampkept'].includes(c.kind)) return false;
+    const at = (id) => c.options.findIndex((o) => o.id === id);
     if (c.kind === 'lamp' && ['blessed', 'flask', 'coax'].includes(c.options[0]?.id)) g.choose(0); // the Lit Path first (item 3)
+    // Long game III, item 5: a kept lamp is topped up from a flask (relight), or ridden home from (--ride).
+    else if (c.kind === 'lampkept' && this.tendWant && at('flask') >= 0) g.choose(at('flask'));
+    else if (c.kind === 'lampkept' && this.rideWant && at('home') >= 0) g.choose(at('home'));
+    else if (c.kind === 'lamphome' && this.rideWant) g.choose(0);
+    else if (c.kind === 'lampline' && this.rideTo != null && at(String(this.rideTo)) >= 0) g.choose(at(String(this.rideTo)));
     else g.declineChoice();
     return true;
   }
   relight() {
     const g = this.g, p = g.player, lv = g.level, s = g.s, l = lv.lamp;
     if (s.kindle) { if (cheb(p.x, p.y, s.kindle.x, s.kindle.y) <= 1) { this.log('coax lamp'); return g.wait(); } return false; }
-    if (!l || l.lit || this.lampSkip === s.depth || !lv.seen[idx(lv, l.x, l.y)]) return false;
-    if (!l.paid && this.countOil() <= 2 && !g.blessLampReady?.()) return false; // the Lit Path needs no flask
+    // Long game III, item 5: a kept lamp this descent has not claimed is topped up
+    // (a flask, under the same conditions as a relight), or the bot's Warden would
+    // be thicker for every lamp the lamplighters kept.
+    const kept = !!(l && l.lit && g.keptUnclaimed?.());
+    if (!l || (l.lit && !kept) || this.lampSkip === s.depth || !lv.seen[idx(lv, l.x, l.y)]) return false;
+    if (kept && this.countOil() <= 2) return false;
+    if (!kept && !l.paid && this.countOil() <= 2 && !g.blessLampReady?.()) return false; // the Lit Path needs no flask
     if (p.hp < p.maxHp * 0.7) return false;
     // Magic and the Chapel, item 5 (sim-297): something in sight stops the walk to
     // the lamp; after that, wait LAMP_BAIL_TURNS before walking there again, or a
@@ -813,12 +913,20 @@ export class Bot {
     if (this.lampBail != null && s.turn - this.lampBail < LAMP_BAIL_TURNS && cheb(p.x, p.y, l.x, l.y) > 1) return false;
     if (cheb(p.x, p.y, l.x, l.y) === 1) {
       g.interact();
+      if (g.s.pendingChoice?.kind === 'lampkept') {
+        this.tendWant = true;
+        try { this.lampChoice(); } finally { this.tendWant = false; }
+        if (s.lamps?.[s.depth]) this.notes.topUps = (this.notes.topUps || 0) + 1;
+        this.lampSkip = s.depth;
+        return true;
+      }
       if (g.s.pendingChoice?.kind === 'lamp') { this.notes.relit = (this.notes.relit || 0) + 1; this.lampChoice(); }
       if (!g.s.kindle) this.lampSkip = s.depth;
       return true;
     }
     const path = g.pathTo((x, y) => cheb(x, y, l.x, l.y) === 1, 200);
-    if (!path || !path.length) { this.lampSkip = s.depth; return false; }
+    // A kept lamp's ring is seen from afar, before the way there is known: try again later.
+    if (!path || !path.length) { if (!kept) this.lampSkip = s.depth; return false; }
     this.log('to lamp');
     return g.stepAlong(path) || ((this.lampSkip = s.depth), false);
   }
@@ -1399,6 +1507,8 @@ export class Bot {
       if (r !== null) { g.endRest(); this.resting = false; } else return true;
     }
 
+    // Long game III, item 5 (--ride): a lit lamp within RIDE_REACH steps takes us home instead.
+    if (this.ride && this.rideHome()) return true;
     // Supplies gone (or a fat purse): read a scroll of recall and go shopping.
     const rec = this.knownInv('s_recall');
     if (rec && !g.s.recall && g.s.depth >= 2 && g.s.depth < MAX_DEPTH && !g.onDawnRoad?.() && this.wantHome()) { this.notes.recalls++; this.log('recall home'); return g.useItem(rec.id); }
@@ -1522,6 +1632,54 @@ export class Bot {
     return v;
   }
   heals() { return this.knownInv('p_heal')?.qty || 0; }
+  // --- Long game III, item 5 (--ride): the lamp line. Home: when wantHome() and a
+  // lit lamp (one of ours, or a kept one) is within RIDE_REACH steps, walk there
+  // and hold its post rather than read recall (held in step(), after the fight).
+  // Down: in town, after the shops and when not about to read recall down, ride
+  // to the deepest line depth no deeper than our deepest - 1, keeping RESERVE
+  // gold after the fare. Counted: rides, rideDowns. Home only from depth 2, as
+  // recall, and with RESERVE gold to spend in town: a bot with no
+  // oil, no potions and no gold wants home on every step, and a free ride
+  // bounced it between the square and depth 2 until the turn limit (sim-33). ---
+  rideHome() {
+    const g = this.g, s = g.s, p = g.player, l = g.level.lamp;
+    if (!l?.lit || s.lampRide || s.depth < 2 || s.depth >= MAX_DEPTH || g.onDawnRoad?.() || this.rideSkip === s.turn) return false;
+    if ((p.gold || 0) < RESERVE || !this.wantHome()) return false;
+    if (cheb(p.x, p.y, l.x, l.y) === 1) {
+      g.interact();
+      this.rideWant = true;
+      try { this.lampChoice(); } finally { this.rideWant = false; }
+      if (s.lampRide) { this.notes.rides = (this.notes.rides || 0) + 1; this.log('ride home'); }
+      else this.rideSkip = s.turn; // refused: read recall this turn instead
+      return !!s.lampRide;
+    }
+    const path = g.pathTo((x, y) => cheb(x, y, l.x, l.y) === 1, RIDE_REACH);
+    if (!path || !path.length) return false;
+    this.log('to lamp, to ride');
+    return g.stepAlong(path);
+  }
+  rideDown() {
+    const g = this.g, s = g.s, p = g.player, lv = g.level;
+    if (this.rideDownTrip === s.town.trips) return false;
+    const depths = (g.lineDepths?.() || []).filter((d) => d <= s.stats.deepest - 1);
+    if (!depths.length) return false;
+    const d = depths[depths.length - 1];
+    if ((p.gold || 0) < RESERVE + g.lineCost(d)) return false;
+    const post = (x, y) => [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]].some(([dx, dy]) => tileAt(lv, x + dx, y + dy) === T.LAMP);
+    if (post(p.x, p.y)) {
+      this.rideDownTrip = s.town.trips; // once a trip: a refusal walks to the stairs
+      g.interact();
+      this.rideTo = d;
+      try { this.lampChoice(); } finally { this.rideTo = null; }
+      if (s.depth === d) { this.notes.rideDowns = (this.notes.rideDowns || 0) + 1; this.log('ride down', d); }
+      return true;
+    }
+    const path = g.pathTo((x, y) => post(x, y), 200);
+    if (!path || !path.length) { this.rideDownTrip = s.town.trips; return false; }
+    this.log('to lamp post');
+    return g.stepAlong(path);
+  }
+  // --- end item 5 ---
   wantHome() {
     const g = this.g, p = g.player, heal = this.heals();
     if (NOSHOP) return false;
@@ -1542,6 +1700,9 @@ export class Bot {
       // Group 8: a rite of the chosen flame worth paying for is bought first,
       // after selling (the Salvage Exchange), before the gold goes on oil and steel.
       if (this.wantedRite()) this.plan.todo = ['salvage', 'chapel', 'alchemist', 'smith', 'general'];
+      // Long game III, item 2: the Lock-keepers' stall (Bellwater), after selling,
+      // only when it stands open and the bot has a potion it would trade.
+      if (lv.shops?.some((x) => x.id === 'stall_bellwater') && this.stallGive().length) this.plan.todo.splice(this.plan.todo.indexOf('salvage') + 1, 0, 'stall_bellwater');
       this.notes.trips++;
     }
     const plan = this.plan;
@@ -1570,6 +1731,7 @@ export class Bot {
     if (g.s.recall) return g.wait();
     const rec = this.knownInv('s_recall');
     if (rec && rec.qty >= 2 && g.s.stats.deepest >= 3) { this.log('recall down'); return g.useItem(rec.id); }
+    if (this.ride && this.rideDown()) return true; // Long game III, item 5 (--ride)
     if (p.x === lv.stairs.x && p.y === lv.stairs.y) return g.descend();
     const r = g.travelStep(lv.stairs.x, lv.stairs.y);
     return r === null ? true : g.wait();
@@ -1608,8 +1770,28 @@ export class Bot {
     return price != null && price <= (p.gold || 0) - RESERVE - LENS_BOT_SPARE;
   }
 
+  // Long game III, item 2: known potions the bot would hand over at the Lock-keepers' stall.
+  stallGive() {
+    const g = this.g;
+    return g.player.inv.filter((it) => g.idef(it).kind === 'potion' && g.isKnown(it) && !STALL_BOT_KEEP.includes(it.type));
+  }
+  // At the Lock-keepers: a potion of healing for one it does not keep, when offered.
+  stallTrade(id) {
+    const g = this.g, p = g.player;
+    if (g.stallTradeCost?.(id) == null || !g.service(id, 'trade')) return false;
+    const c = g.s.pendingChoice;
+    if (c?.kind !== 'stall') return false;
+    const give = new Set(this.stallGive().map((it) => it.id));
+    const i = c.options.findIndex((o) => o.take === 'p_heal' && give.has(o.give) && o.fee <= (p.gold || 0));
+    if (i < 0) { g.declineChoice(); return false; }
+    const ok = g.choose(i);
+    if (ok) this.notes.stallTrades = (this.notes.stallTrades || 0) + 1;
+    return ok;
+  }
+
   trade(id) {
     const g = this.g, p = g.player;
+    if (id === 'stall_bellwater') return this.stallTrade(id);
     const pay = (it) => { const c = g.buyPrice(it, id) * (g.buyLot?.(it) || 1); if (c > (p.gold || 0)) return false; if (!g.buy(id, it.id)) return false; this.notes.bought++; this.notes.spent += c; return true; };
     const stock = () => g.shopStock(id);
     // Sell what we carried home (the smith pays better for gear).
@@ -1634,7 +1816,7 @@ export class Bot {
       // SHOT_MIN or more), whose ammunition is on the shelf or in the pack, with
       // LAUNCHER_SPARE over RESERVE left; then its ammunition up to AMMO_BUY.
       if (!this.noRanged) {
-        const kept = this.keptLauncher(), base = kept ? this.shotScore(kept) : SHOT_MIN - 1e-9;
+        const kept = this.keptLauncher(), base = Math.max(kept ? this.shotScore(kept) : 0, SHOT_MIN - 1e-9);
         const shoots = (b) => stock().some((x) => g.idef(x).kind === 'ammo' && g.idef(x).ammo === g.idef(b).launcher) || this.ammoOf(b).length;
         const bow = stock().filter((it) => g.idef(it).launcher && this.shotScore(it) > base + 0.5 && shoots(it) && g.buyPrice(it, id) <= (p.gold || 0) - RESERVE - LAUNCHER_SPARE)
           .sort((a, b) => this.shotScore(b) - this.shotScore(a))[0];
@@ -2077,9 +2259,15 @@ export function playRun(reg, seed, opts = {}) {
   g.noSecrets = !!opts.noSecrets;
   // Long game II, item 4: --no-remnants (the world): no Remnants' holds (src/remnants.js).
   g.noRemnants = !!opts.noRemnants;
+  // Long game III, item 2: --no-stalls (the world): no district stalls in Emberwell (src/stalls.js).
+  g.noStalls = !!opts.noStalls;
+  // Long game III, item 5: --no-vigils (the world): no kept lamps (src/kept.js).
+  g.noVigils = !!opts.noVigils;
+  // Long game III, item 6: --no-deeds (the world): the Warden learns no deeds (src/deeds.js).
+  g.noDeeds = !!opts.noDeeds;
   const unlockTotals = opts.unlocks ? withLoreTotal(opts.chronicle?.totals, opts.chronicle, reg) : null; // --unlocks
   // group 8: opts.walk (a death record) walks a fallen delver's road on its seed (src/walkroad.js); the CLI never does.
-  g.newRun(seed, opts.build ?? botBuild(reg, seed, { ...opts, unlockTotals }), { chronicle: opts.chronicle, ...(opts.walk ? { walk: opts.walk } : {}) }); // w1-chronicle: --campaign carries one
+  g.newRun(seed, opts.build ?? botBuild(reg, seed, { ...opts, unlockTotals }), { chronicle: chronicleAtTier(opts.chronicle, opts.tier), ...(opts.walk ? { walk: opts.walk } : {}) }); // w1-chronicle: --campaign carries one
   const bot = new Bot(g, opts);
   // r0-lamp: count lamps whose first light caught something, and what it caught.
   const emit = g.emit;
@@ -2303,7 +2491,7 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
 // Given one, the sim plays the same seeds with the default bot as well and
 // prints the A/B line (--no-ab plays the flagged bot only). Later flags
 // (--ride) join this list.
-export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets', '--no-remnants'];
+export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets', '--no-remnants', '--no-stalls', '--alt-kits', '--no-vigils', '--ride', '--no-deeds'];
 // The long-game budget (roadmap.md): a veteran may win at most this much more often.
 export const BUDGET_PTS = 2;
 export const BAND = [0.08, 0.12];
@@ -2460,7 +2648,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), logErr: !!slice || f('--json'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), noSecrets: f('--no-secrets'), noRemnants: f('--no-remnants'), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
+      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), noSecrets: f('--no-secrets'), noRemnants: f('--no-remnants'), noStalls: f('--no-stalls'), altKits: f('--alt-kits'), noVigils: f('--no-vigils'), ride: f('--ride'), noDeeds: f('--no-deeds'), tier: Math.max(0, Math.floor(Number(o('--tier', 0)) || 0)), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).
@@ -2517,10 +2705,16 @@ if (isMain) {
     let halves = null;
     if (flag('--band')) halves = [{ name: 'empty Chronicle', args: [...without(args, ['--band', '--chronicle']), '--chronicle', 'empty'] }, { name: 'veteran Chronicle', args: [...without(args, ['--band', '--chronicle']), '--chronicle', 'veteran'] }];
     else if (behaviour.length && !flag('--no-ab')) halves = [{ name: 'default bot', args: without(args, behaviour) }, { name: behaviour.join(' '), args }];
+    else if (Number(opt('--tier', 0)) > 0 && !flag('--no-ab')) {
+      // --tier K: the same seeds one tier down (tier 0 is the game as it is).
+      const k = Math.floor(Number(opt('--tier', 0))), at = args.indexOf('--tier');
+      const down = k - 1 > 0 ? args.map((a, i) => (i === at + 1 ? String(k - 1) : a)) : args.filter((a, i) => i !== at && i !== at + 1);
+      halves = [{ name: `tier ${k - 1}`, args: down }, { name: `tier ${k}`, args }];
+    }
     const A = halves ? await playAll(halves[0].args) : null;
     const results = await playAll(halves ? halves[1].args : args);
     const ab = halves ? abCompare(A, results) : null;
-    const abText = halves ? abLine(ab, halves[0].name, halves[1].name, flag('--band') ? 'band' : behaviour.join(' ').replace(/^--/, '')) : null;
+    const abText = halves ? abLine(ab, halves[0].name, halves[1].name, flag('--band') ? 'band' : behaviour.length ? behaviour.join(' ').replace(/^--/, '') : `tier ${opt('--tier')}`) : null;
     const budget = flag('--band') ? budgetLine(ab, { unlocks: flag('--unlocks') }) : null;
     if (flag('--json')) { // --- w5-polish ---
       const runsOut = (list) => list.map((r) => ({ seed: r.seed, calling: r.calling, ancestry: r.ancestry, won: !!r.won, ending: r.summary?.ending || null, depth: r.depth, deepest: r.summary?.deepest, district: r.district, turn: r.turn, level: r.level, deathBy: r.deathBy || null, oilAtEnd: Math.round(r.oilAtEnd * 10) / 10, oilOut: !!r.oilOut, oilOutDepth: r.oilOutDepth ?? null, oilOutMax: r.oilOutMax ?? null, lampsLit: r.lampsLit, stuck: r.stuck ? `${r.stuck.kind}: ${r.stuck.reason}` : null, error: r.error ? String(r.error.message) : null, ...(r.campaign != null ? { campaign: r.campaign, night: r.night } : {}) }));

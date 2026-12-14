@@ -493,8 +493,8 @@ test('every kind of help does what it says (item, rest, heal, rumour, ferry, cha
 });
 
 // ---------- saving ----------
-test('a save keeps the hold, its people, the stock and an open parley (SAVE_VERSION 14)', () => {
-  assert.equal(SAVE_VERSION, 14);
+test('a save keeps the hold, its people, the stock and an open parley (SAVE_VERSION 15)', () => {
+  assert.equal(SAVE_VERSION, 15);
   const g = holdFor('punt', 'rem-save');
   const m = members(g)[0], p = g.player;
   openParley(g, m);
@@ -588,7 +588,7 @@ test('teaching: the hints, Parley live, a Help line, the What’s new line, the 
   assert.match(city, /Remnants/);
   assert.match(city, /Wick/);
   for (const t of HELP_TABS) assert.ok(tabText(t, {}).split(' ').length < (t.id === 'keys' ? 400 : 280), t.id);
-  assert.match(WHATS_NEW_ID, /^(knowledge-5|access-\d+)$/); // the Remnants bumped it to knowledge-5; group 11 bumps it on
+  assert.match(WHATS_NEW_ID, /^(knowledge-5|access-\d+|longgame-[6-9])$/); // the Remnants bumped it to knowledge-5; groups 11 and 10 bump it on
   assert.match(whatsNewLines().find((b) => b.id === 'chronicle').text, /Remnants/);
   for (const t of ['parley', 'trade', 'angered']) assert.ok(SOUNDS[FX_SOUNDS[t]], `${t} has a sound`);
 });

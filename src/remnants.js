@@ -487,8 +487,10 @@ export const remnantsMethods = {
       case 'devotion':
         return this.addDevotion(o.n || 1, REMNANT_TEXT.tithe) > 0;
       case 'warden': {
+        // As the hall will have it (src/lamps.js): its lamps, tier, memory and deeds.
         const hp = this.wardenHpTonight ? this.wardenHpTonight() : 0;
-        const mem = this.wardenMemoryNow ? this.wardenMemoryNow() : [];
+        // The same calling remembered twice (patience, at tier 1) is named once.
+        const mem = [...new Set(this.wardenMemoryNow ? this.wardenMemoryNow() : [])];
         const who = mem.map((id) => {
           const a = WARDEN_ADAPT[id];
           if (a) return a.who;

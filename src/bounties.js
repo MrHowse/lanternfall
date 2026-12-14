@@ -7,7 +7,8 @@
 //
 // Run state (plain JSON, saved with the run; missing in older saves, which is fine):
 //   s.bounty = { offers: [contract], active: [contract], paid: n, posted: trips }
-//   contract = { id, kind: 'slay'|'unique'|'depth'|'relight', target, n, base, gold, item, done }
+//   contract = { id, kind: 'slay'|'unique'|'depth'|'relight'|'tend'|'landmark'|'avenge', target, n, base, gold, item, done }
+//   (tend, landmark and avenge open with your standing: src/ledger.js, "The Wick Ledger remembers you")
 //   s.bounty.grudgePaid / grudgeTold = { contract id: true }: the standing grudge
 //   contracts (src/carried.js grudgeContracts) paid, and told done, this descent.
 //   A standing contract is always held, takes none of the BOUNTY_ACTIVE_MAX
@@ -15,6 +16,9 @@
 //
 // Offers are drawn from their own seeded RNG (seed + trip number), so the board
 // never shifts the main dungeon RNG.
+//
+// The Chronicle hears of every contract finished (once, paid or not) and every
+// one paid: { t: 'contract', act: 'done'|'paid', kind, id } (src/ledger.js).
 import { Rng, hashSeed } from './rng.js';
 import { CARRIED_TEXT } from './data/carried.js';
 
@@ -59,7 +63,9 @@ export const bountyMethods = {
     const offers = [];
     const L = this.legend();
     for (let k = 0; k < 20 && offers.length < BOUNTY_OFFERS; k++) {
-      const kind = rng.weighted(['slay', 'slay', 'slay', 'unique', 'depth', 'relight'], () => 1); // w3-lamps: relight
+      // w3-lamps: relight. Long game III: the kinds your standing has opened go
+      // last, so with none open the draw is exactly what it always was.
+      const kind = rng.weighted(['slay', 'slay', 'slay', 'unique', 'depth', 'relight', ...(this.ledgerKinds?.() || [])], () => 1);
       let c = null;
       if (kind === 'slay') {
         // Only kinds that can still turn up on a level you have not been to yet.
@@ -76,6 +82,9 @@ export const bountyMethods = {
       } else if (kind === 'relight') { // w3-lamps: relight the lamp on depth N
         c = this.relightOffer?.(rng, deepest);
         if (!c) continue;
+      } else if (kind !== 'depth') { // tend, landmark, avenge (src/ledger.js)
+        c = this.ledgerOffer?.(kind, rng, lo, hi);
+        if (!c) continue;
       } else {
         if (deepest >= 14) continue;
         const D = Math.min(14, deepest + 2);
@@ -85,7 +94,7 @@ export const bountyMethods = {
       if (taken.has(key)) continue;
       taken.add(key);
       c.id = `b${trips}-${offers.length}`;
-      c.note = rng.pick(FLAVOUR[c.kind]);
+      c.note = FLAVOUR[c.kind] ? rng.pick(FLAVOUR[c.kind]) : this.ledgerFlavour?.(c.kind, rng) || '';
       offers.push(c);
     }
     B.offers = offers;
@@ -96,6 +105,8 @@ export const bountyMethods = {
     if (c.kind === 'relight') return `Relight the lamp on depth ${c.n}`; // w3-lamps
     if (c.kind === 'grudge') return CARRIED_TEXT.contractTitle(c.name, this.reg.monster[c.target]?.name || c.killerName || c.target); // src/carried.js
     if (c.kind === 'unique') return `Bring down ${this.reg.monster[c.target]?.name || c.target}`;
+    const own = this.ledgerTitle?.(c); // tend, landmark, avenge (src/ledger.js)
+    if (own) return own;
     return `Reach depth ${c.n}`;
   },
   bountyReward(c) { return `${c.gold} gold${c.item ? ` and ${c.item.qty} ${c.item.qty > 1 ? pluralName(this.reg.item[c.item.type]?.name || c.item.type) : this.reg.item[c.item.type]?.name}` : ''}`; },
@@ -107,6 +118,7 @@ export const bountyMethods = {
     else if (c.kind === 'relight') { need = 1; have = s.lamps?.[c.n] ? 1 : 0; } // w3-lamps
     else if (c.kind === 'grudge') { need = 1; have = this.lanternHome?.(c.gutter) ? 1 : 0; } // src/carried.js
     else if (c.kind === 'unique') { need = 1; have = this.legend().slain[c.target] != null ? 1 : 0; }
+    else if (this.ledgerProgress?.(c)) ({ have, need } = this.ledgerProgress(c)); // tend, landmark, avenge (src/ledger.js)
     else {
       // stats.deepest starts at 1, so only count it once you have actually been down.
       const been = s.depth > 0 || Object.keys(s.levels || {}).some((d) => +d > 0);
@@ -125,6 +137,7 @@ export const bountyMethods = {
     if (B.active.length >= BOUNTY_ACTIVE_MAX) { this.msg(`You can hold only ${BOUNTY_ACTIVE_MAX} contracts at a time.`, 'warn'); return false; }
     B.offers.splice(i, 1);
     if (c.kind === 'slay') c.base = this.s.stats.kills[c.target] || 0;
+    this.ledgerAccept?.(c);
     B.active.push(c);
     this.msg(`You take the contract: ${this.bountyTitle(c)}. Reward: ${this.bountyReward(c)}.`, 'info');
     this.emit('bountyTaken', c);
@@ -150,6 +163,7 @@ export const bountyMethods = {
     let n = 0;
     for (const c of [...B.active, ...this.standingBounties()]) {
       if (!this.bountyProgress(c).done) continue;
+      this.contractDone(c); // the Ledger counts it once, if it was never told done
       if (c.standing) (B.grudgePaid ||= {})[c.id] = true;
       else B.active.splice(B.active.indexOf(c), 1);
       p.gold = (p.gold || 0) + c.gold;
@@ -160,6 +174,7 @@ export const bountyMethods = {
         if (!this.addToInventory(it)) { it.x = p.x; it.y = p.y; this.s.items.push(it); }
       }
       B.paid = (B.paid || 0) + 1;
+      this.chronEvent?.({ t: 'contract', act: 'paid', kind: c.kind, id: c.id });
       n++;
       this.msg(`The clerk counts out your reward for "${this.bountyTitle(c)}": ${this.bountyReward(c)}.`, 'loot');
       this.emit('bountyPaid', c);
@@ -178,16 +193,31 @@ export const bountyMethods = {
     const B = this.s.bounty;
     for (const c of B?.active || []) {
       if (c.done || !this.bountyProgress(c).done) continue;
-      c.done = true;
+      this.contractDone(c);
       this.msg(`Contract fulfilled: ${this.bountyTitle(c)}. Claim your reward at the Wick Ledger in Emberwell.`, 'good');
     }
     // Standing grudge contracts (src/carried.js): told once each.
     for (const c of this.standingBounties()) {
       if (this.s.bounty?.grudgeTold?.[c.id] || !this.bountyProgress(c).done) continue;
-      const Bt = (this.s.bounty ||= { offers: [], active: [], paid: 0, posted: -1 });
-      (Bt.grudgeTold ||= {})[c.id] = true;
+      this.contractDone(c);
       this.msg(`Contract fulfilled: ${this.bountyTitle(c)}. Claim your reward at the Wick Ledger in Emberwell.`, 'good');
     }
+  },
+
+  // Mark a finished contract done (a standing one: told), and tell the
+  // Chronicle the first time only. Finishing is what the Ledger counts, so a
+  // contract done on a descent you never come home from still counts.
+  contractDone(c) {
+    if (c.standing) {
+      const B = (this.s.bounty ||= { offers: [], active: [], paid: 0, posted: -1 });
+      if (B.grudgeTold?.[c.id]) return false;
+      (B.grudgeTold ||= {})[c.id] = true;
+    } else {
+      if (c.done) return false;
+      c.done = true;
+    }
+    this.chronEvent?.({ t: 'contract', act: 'done', kind: c.kind, id: c.id });
+    return true;
   },
 
   // The standing contracts on the board this descent (always held): the grudge

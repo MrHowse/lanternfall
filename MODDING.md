@@ -23,6 +23,7 @@ You can change the game in two ways:
 - [Writing a mod](#writing-a-mod)
   - [Loading a mod from a file](#loading-a-mod-from-a-file)
 - [Characters](#characters)
+  - [Alternate kits](#alternate-kits)
 - [Monster fields](#monster-fields)
 - [Item fields](#item-fields)
 - [Events](#events)
@@ -69,6 +70,8 @@ You can change the game in two ways:
 - [Writing a level generator](#writing-a-level-generator)
 - [City lamps and the lamp line](#city-lamps-and-the-lamp-line)
 - [The Warden remembers](#the-warden-remembers)
+  - [The Warden's long memory: tiers](#the-wardens-long-memory-tiers)
+  - [The Warden remembers more: deeds](#the-warden-remembers-more-deeds)
 - [Landmarks: draw a room in ASCII](#landmarks-draw-a-room-in-ascii)
 - [Surfaces: oil, fire and smoke](#surfaces-oil-fire-and-smoke)
 - [Weapon arts: shove and hook](#weapon-arts-shove-and-hook)
@@ -217,6 +220,7 @@ The bot ignores all of this (UI only): `tools/sim.mjs` plays with `mods/index.js
 | `api.addPerk(def)` | Add a level-up perk. |
 | `api.addAncestry(def)` | Add an ancestry (or replace one with the same `id`). See Characters. |
 | `api.addCalling(def)` | Add a calling. `api.addKit` is the old name and still works. See Characters. |
+| `api.addLoadout(callingId, def)` | Add an alternate kit to a calling (or replace one with the same `id`). See Characters, "Alternate kits". |
 | `api.addRoom(def)` | Add a special room (or replace one with the same `id`). See Special rooms. |
 | `api.addTheme(def)` | Add a level theme. See Level themes. |
 | `api.addBoon(def)` | Add a gift that shrine altars can offer. See Shrine gifts. |
@@ -294,6 +298,53 @@ the calling's id. The Wickwright also sets `maxOil` (1800) in its `setup`. A
 calling's **`devotion`** is the devotion it starts each descent with (the
 Votary's 6), and the trait field **`devout`** is added to every devotion it
 earns (the Votary's 1).
+
+### Alternate kits
+
+Calling mastery (long game III): every calling has a second kit, its
+**`loadouts`**: `[{ id, name, desc, at, setup(game, give, calling) }]`. Players
+see the word "kit"; the code says `loadout`, because `game.s.kit` already means the
+calling's id. A kit opens once the player has taken that calling to depth `at`
+(`LOADOUT_DEPTH`, 6, in `src/data/mastery.js`; a win counts as 15) in any
+descent. `build.loadout` picks one (`validateBuild` refuses an id the calling
+does not have, with an error, and the standard kit is played); its `setup`
+replaces the calling's own, and gets the calling as its third argument (the
+Brand-bearer reads `calling.maxOil`). Whether the kit is open is the UI's
+business, as for callings.
+
+A kit swaps tools, not power. `tools/test-mastery.mjs` holds every kit, a mod's
+too if you add its test, to three rules:
+
+- the same perks, traits, `maxOil`, bonuses, level, school and known items as the
+  calling's own `setup` (copy those lines: `grantPerk`, `gainXp`, `identify`,
+  `player.bonus`, `player.maxOil`);
+- gear worth within a quarter of the standard kit's (`LOADOUT_VALUE_BAND`, by
+  `game.itemValue`);
+- no more potions of healing.
+
+Identity stays with the calling: the Warden's memory, unlocks, descent rates and
+records are keyed to it. The run keeps `game.s.loadout` (absent with the standard
+kit), `game.s.build.loadout` and `summary().loadout`; records show
+"Sapper (Shover)". `game.loadoutDef()` is this descent's kit, or null.
+
+```js
+api.addLoadout('wanderer', {
+  id: 'tinker', name: 'Tinker', at: 4,
+  desc: 'A dagger, leather and a pocketful of tinder.',
+  setup(game, give) {
+    game.player.equip.weapon = give('dagger').id;
+    game.player.equip.armour = give('leather').id;
+    give('p_heal', { qty: 2 });
+    give('tinder', { qty: 6 });
+  },
+});
+```
+
+`src/mastery.js` has the helpers the UI and the sim use: `loadoutsOf(calling)`,
+`findLoadout(calling, id)`, `masteryOf(chron, callingId)` (`{ runs, deepest,
+wins }`), `loadoutOpen(chron, calling, loadoutOrId)` and `openLoadouts(reg,
+chron)`. The Chronicle counts every descent by its calling in `chron.callings`
+(see The Chronicle); the Night card says when a kit opens.
 
 ## Monster fields
 
@@ -557,6 +608,7 @@ api.addItem({
 | `dawnRoad` | `depth`: THE DAWN ROAD was taken on this depth (see The Dawn Road home) |
 | `dawnWin` | (the stone reached Emberwell: after `win`, with `game.s.ending === 'dawn'`) |
 | `keeperWin` | (the stone was set back: after `win`, with `game.s.ending === 'keeper'`; see The Keeper ending) |
+| `wardenWakes` | `warden`: it has just woken in its hall, with what it remembers applied and said (the tiers speak their line here) |
 
 ## Monster abilities
 
@@ -616,8 +668,9 @@ an entry in the bot's `AMMO_BASE` for its worth, or counts as 1d4).
 instead of shelves. Each trip home it posts three offers from its own seeded RNG; you may hold
 two (`game.acceptBounty(i)`, `game.dropBounty(id)`), and collect at the board
 (`game.claimBounties()`). Contracts are `{ id, kind, target, n, gold, item }` with kind
-`'slay'` (kill `n` of monster `target`), `'unique'` (kill the unique `target`) or `'depth'`
-(reach depth `n`). State is in `game.s.bounty`; saves from before the board get it on their
+`'slay'` (kill `n` of monster `target`), `'unique'` (kill the unique `target`), `'depth'`
+(reach depth `n`) or `'relight'` (relight the lamp on depth `n`), and with standing the
+Ledger's own three (below). State is in `game.s.bounty`; saves from before the board get it on their
 next visit to town.
 
 **Standing contracts.** `game.standingBounties()` lists contracts that are always held and
@@ -631,6 +684,62 @@ and `game.claimBounties()` pays it with the others. `game.s.bounty.grudgePaid` a
 `grudgeTold` (`{ contract id: true }`) record what was paid and told this descent. A mod
 adds its own standing contracts by wrapping `standingBounties`, and gives their kind a
 title in `bountyTitle` and progress in `bountyProgress`.
+
+**The Wick Ledger remembers you** (long game III, `src/ledger.js`, numbers and words in
+`src/data/ledger.js`). Every contract finished sends one Chronicle event
+`{ t: 'contract', act: 'done', kind, id }`, when `checkBounties` first marks it done (a
+standing one: `grudgeTold`), or when `claimBounties` pays one that was never marked
+(`game.contractDone(c)` does both, once). Every one paid sends
+`{ t: 'contract', act: 'paid', kind, id }`. The `'contract'` reducer counts them into
+`chron.ledger = { finished, paid, kinds: { kind: n }, title }`: finishing is what counts, so a
+contract done on a descent that never comes home still counts. `game.ledgerStanding()` is
+`chron.ledger.finished` as the descent began (it never changes inside a run).
+`LEDGER_TITLES` names you as it grows (`[[0, 'a stranger'], [3, 'a known hand'], [8,
+'a regular'], [15, 'trusted'], [25, 'Ledger-sworn']]`; each new one is told once on the
+Night card, and the board's head shows it, from `game.ledgerHead()`). At `LEDGER_UNLOCK`
+(`{ tend: 3, landmark: 8, avenge: 15 }`) the board's draw gains, after its own kinds
+(`game.ledgerKinds()`; none at all in today's descent or on a walked road, so that board
+reads nothing from the Chronicle and is the same for everyone, though contracts finished
+there still count):
+
+- `'tend'`: `{ target: gutter id, name, n: depth }`, tend that gutterlight (a `'gutter'`
+  event with `act: 'tend'` and that id this descent). Not for a lantern a unique carries or
+  one already dealt with.
+- `'landmark'`: `{ target: district id, place, depths: [a, b], n: 1 }`, for a district wholly
+  within the board's reach, with a depth not yet walked this descent and a landmark of its
+  own not yet set down. Taking it keeps `base`, the `'landmark'` events at its depths so far;
+  it is done at one more. Landmarks are chance-placed, so it can come to nothing.
+- `'avenge'`: `{ target: monster id, name, n: 1 }`, one kill (like slay, from `base`) of the
+  ordinary kind that took someone in the Line of the Flame. Uniques are the standing grudge
+  contracts' business.
+
+Purses are `LEDGER_GOLD` (`[base, per depth]`: tend by the gutterlight's depth, landmark by
+the district's deepest, avenge on top of a one-kill slay's price). `game.ledgerOffer(kind,
+rng, lo, hi)` builds an offer on the board's own RNG, so below every unlock the draw is
+exactly the old one and no standing moves the dungeon's dice; `ledgerTitle`,
+`ledgerProgress` and `ledgerAccept` give the new kinds their title, progress and `base`. A
+mod changes the thresholds by editing `LEDGER_UNLOCK`. To add a kind of its own it wraps
+all of them: a kind the board does not know is otherwise titled and checked as a depth
+contract (*Reach depth n*, done once you have been that deep), so a mod kind needs its own
+`ledgerTitle` and `ledgerProgress`, and `ledgerAccept` if it counts from when it was taken. On a game (or
+on `Game.prototype` from `src/game.js`, for every game):
+
+```js
+const { ledgerKinds, ledgerOffer, ledgerTitle, ledgerProgress, ledgerAccept } = game;
+game.ledgerKinds = function () { return [...ledgerKinds.call(this), ...(this.s.daily || this.s.walk ? [] : ['fetch'])]; };
+game.ledgerOffer = function (kind, rng, lo, hi) {
+  if (kind !== 'fetch') return ledgerOffer.call(this, kind, rng, lo, hi);
+  return { kind, target: 'p_heal', n: 2, gold: 40 + 10 * lo };
+};
+game.ledgerFlavour = ((f) => function (kind, rng) { return kind === 'fetch' ? 'The Chapel is short of draughts.' : f.call(this, kind, rng); })(game.ledgerFlavour);
+game.ledgerTitle = function (c) { return c.kind === 'fetch' ? `Bring home ${c.n} healing draughts` : ledgerTitle.call(this, c); };
+game.ledgerProgress = function (c) {
+  if (c.kind !== 'fetch') return ledgerProgress.call(this, c);
+  const have = this.player.inv.filter((i) => i.type === c.target).reduce((a, i) => a + (i.qty || 1), 0);
+  return { have: Math.min(have, c.n), need: c.n };
+};
+game.ledgerAccept = function (c) { if (c.kind !== 'fetch') ledgerAccept.call(this, c); };
+```
 
 ## Town and shops
 
@@ -686,6 +795,67 @@ The shop the player stands in is `game.s.shop`; the UI opens it. Handy methods:
 `game.stashFits(it)` and `game.stashAdd(it)` (into the chest from anywhere, onto a pile
 of the same if it stacks), `game.restockShop(def)`. Spendable gold is `game.player.gold`; `game.s.stats.gold` counts all
 gold found (the score).
+
+### District stalls
+
+Long game III added a row of market **stalls** in the street, one for each
+district whose lamps have all burned again (the Relit City register below). The
+building plots are all taken, so a stall is a small 5x2 block on one of
+`STALL_PLOTS` in `src/mapgen.js`: eight plots, four above the fountain (door on
+the bottom) and four below (door on top). The game's six use plots 0-5; **6 and 7
+are spare**, for mods. A stall is an ordinary shop definition with two more fields
+(`STALLS` in `src/data/stalls.js`, registered by `src/packs/stalls.js`):
+
+| Field | Meaning |
+|---|---|
+| `stall` | The district id whose register opens it. **Absent** while none of its lamps is in `chron.flags.lamps`, **shuttered** (a block of wall, no door, a boarded sign and a tooltip that counts the lamps still dark) while some are, **open** once every lamp depth of the district is (a door, and two lamp posts lit in the district's palette colour). |
+| `sign` | The short name painted on its roof (`drawSigns` uses `def.sign \|\| def.name`; a 5-wide roof holds about 12 letters). |
+| `plot` | An index into `STALL_PLOTS`, not `TOWN_PLOTS`. Taken, it goes on the first free plot no other stall claims. |
+| `trade` | Optional: `{ kinds: [...], same }` makes it a trade stall (see below). |
+
+Keep `stock: 0` and no `always`: then restocking the town draws nothing more from
+the run's dice, and a veteran's seeds stay comparable with a new player's. The rule
+reads only the Chronicle the run began with (`game.s.chron`): lamps relit during the
+descent open nothing until the next one. There are no stalls in today's descent, on
+a walked road, or with `game.noStalls` (`sim --no-stalls`). With an empty Chronicle
+the town is the town as it was, tile for tile (`tools/test-stalls.mjs`). Stalls are
+placed without dice after the town's own draws (`generateTown(rng, shops, stalls)`,
+`placeStall`); a town kept in a save from before them gets them on load (`fitStalls`,
+beside `fitShops`: paving only, never on anyone, a second call adds none).
+
+```js
+// A second Bellwater stall on spare plot 6: opens with Bellwater's three lamps.
+api.addShop({
+  id: 'stall_ferry', stall: 'bellwater', plot: 6, name: 'The Ferry Stall', sign: 'Ferry',
+  keeper: 'Old Peat', glyph: '~', colour: '#7a9aba', greet: 'Ropes, oars and pickled eels.',
+  sells: () => false, stock: 0,
+  trade: { kinds: ['potion', 'scroll'], same: true },
+  services: [{ id: 'trade', name: 'Trade like for like',
+    cost: (g) => g.stallTradeCost('stall_ferry'), note: (g) => g.stallTradeNote('stall_ferry'),
+    apply: (g) => { g.offerStall('stall_ferry'); return ''; } }],
+});
+```
+
+**A trade** opens a choice (`s.pendingChoice` of kind `'stall'`) of up to
+`STALL_TRADE.offers` (3), drawn on the stall's own stream
+(`${seed}:stall:${id}:${trips}`), so the offer is the same however often you look
+and never moves the run's dice. Each pairs one identified, tried, uncursed thing in
+your pack that is not in use with one of theirs: the same kind (`same: true`) or any
+of `kinds`, a bow for a bow and a blade for a blade, never a relic, the stone, a
+ring that clings or anything kept off the shelves, no deeper than the shops stock,
+worth `STALL_TRADE.lo`-`hi` (0.6-1.25) times as much by definition value. The fee is
+`STALL_TRADE.feeRate` (15%) of what you take, at least `feeMin` (5) gold, paid on
+choosing. What you take is identified (as shop goods are labelled); a weapon or
+armour keeps your old plus (never a minus) and loses the affix; a wand or staff
+keeps its share of charge. Each stall serves once a trip home
+(`s.stalls.used[id] = trips`). Methods: `game.stallOffers(id)`, `game.offerStall(id)`,
+`game.stallTrade(id, invId, itemId)`, `game.townStalls()` (what this run's town holds;
+`stallsFor(chron, shops)` in `src/stalls.js` for any Chronicle), and the Cellar
+Hatch's `game.buyChalk()`: `CHALK.base` + `CHALK.perDepth` x deepest gold, and the next
+new depth you reach has its stairs down on your map (`s.chalk`, a `levelStart` handler).
+It is not sold once the deepest is 14 or more (`game.chalkSpent()`): the only new
+depth left is the Warden's hall, which has no stairs down. A stall without `trade`
+(the Cellar Hatch) says "see what they offer" in its tooltip, not "trade".
 
 ## Uniques
 
@@ -1252,7 +1422,9 @@ next one, and so on, in the order they were registered (the game's own packs in
 | `notice` | `range`, `monster` (always a real monster; the side panel shows the range before this filter) | a monster checks whether your light gives you away |
 | `oilBurn` | oil burned per turn | the lantern burns |
 | `wanderEvery` | turns between wandering monsters (on average) | each turn |
-| `wardenHp` | the Warden's starting health, `lampsLit` | the Warden wakes in its hall, before what it remembers adds to it. The sim's `--tune wardenBaseHp=...` (and `wardenPerLamp`, `wardenMinHp`) works through this filter: it adds the difference between the tuned and the shipped numbers to whatever earlier filters gave, so a mod's own change still counts. |
+| `wardenHp` | the Warden's starting health, `lampsLit` | the Warden wakes in its hall, before what it remembers adds to it. The sim's `--tune wardenBaseHp=...` (and `wardenPerLamp`, `wardenMinHp`) works through this filter: it adds the difference between the tuned and the shipped numbers to whatever earlier filters gave, so a mod's own change still counts. At tier 3 `lampsLit` is the lamps that thin it (`game.wardenLamps()`). |
+| `wardenMemoryMax` | how many of its stored winners the Warden meets (`WARDEN_MEMORY_MAX`, 3) | the Warden wakes (`game.wardenMemoryList()`). The tiers add `TIER.extra` at tier 1 and up; the sim's `--tune wardenMemoryMax=4` adds the difference to whatever earlier filters gave. |
+| `wardenMemory` | the ids it remembers, oldest first; `{ max, stored }` (the filtered max, and the Chronicle's whole kept list) | right after `wardenMemoryMax`. The tiers put patience (`'@patience'`) first in any slot nobody fills. Return a new array. |
 | `monsterAct` | `false`, `monster, { dd, seesPlayer, inLos }` | a monster's turn, after its own `act`. Return `true` if you used its turn. |
 | `playerDamage` | `n`, `target, kind, source` | the player is about to take damage |
 | `meleeDamage` | `n`, `attacker, defender, crit` | a melee hit has rolled its damage, before armour |
@@ -1280,6 +1452,7 @@ New events (the older ones are in the Events table above):
 | `lampLit` | `depth, lamp` (a city lamp caught; see City lamps) |
 | `firstLight` | `depth, lamp, monsters` (a city lamp's first light, just after `lampLit`; the monsters it caught, perhaps none) |
 | `lampLine` | `depth` (you rode the lamp line; 0 is home) |
+| `lampTended` | `depth, lamp` (a kept lamp topped up: this descent's now; not `lampLit`, see "Kept lamps") |
 
 A `walkable` filter runs for every tile of every path search, so give it a
 `tiles` list of the tile ids it cares about (`fn.tiles = [api.T.CANAL]`). While
@@ -2180,10 +2353,10 @@ What you know of the city opens its hiding places (roadmap group 9, item 3).
 Every live Lore of Ruin entry has a **home district** (`SECRET_HOMES` in
 `src/data/secrets.js`): eight in each of the Cellarways, the Chandlers' Ward,
 Bellwater and the Wickworks, seven in the Glass Nave and Rootward. The Warden's
-Hall has none. Six live entries are homed nowhere on purpose (`SECRET_UNHOMED`):
+Hall has none. Seven live entries are homed nowhere on purpose (`SECRET_UNHOMED`):
 `warden-starved` (the Hall), `dawn-road` and `refuge` (the Dawn Road, after a
 win), `wickwrights` and `votaries` (one calling each), and `parley` (the
-Remnants, live after the map was frozen). An entry is homed only
+Remnants) and `kept-lamp` (kept lamps), both live after the map was frozen. An entry is homed only
 where it can really be learnt (`tools/test-secrets.mjs` checks the depths), and
 the hard ones are spread evenly, two or three to a district. The map is frozen data:
 an id it does not list (an entry still to come, a mod's entry) belongs nowhere
@@ -2384,6 +2557,10 @@ JSON in the backup and put it back under the main key.
   mods: {},  // yours: keep anything here, under your mod's name
   legends: { met: {}, slain: {}, relics: {} },  // uniques met and slain, relics found: { id: runs }
   monsters: {},  // monster pages (version 4): { kind: { seen, fought, slain, slainBy, how } }
+  ledger: { finished, paid, kinds: {}, title },  // the Wick Ledger (version 6): contracts finished, paid, by kind (see Bounties)
+  wardenTier: { open, best },  // the Warden's long memory (version 6): the highest tier offered, the highest won at
+  callings: { sapper: { runs, deepest, wins } },  // calling mastery (version 6): each calling's descents, deepest (a win as 15) and wins
+  keptLamps: { 4: { nights, night, by } },  // kept lamps (version 6): lamps the lamplighters keep burning (see City lamps, "Kept lamps")
 }
 ```
 
@@ -2460,7 +2637,12 @@ Other things to know:
   `fn(chron, summary)` runs once a night, after every event, the gutters and the
   line have been folded, on the same private copy, and may return a Night card
   line (or a list). The same purity rules as reducers apply. The Long Night turns
-  its pages in one.
+  its pages in one. The Night card shows at most four lines (`NIGHT_LINES`,
+  `nightCardLines(changes)` in `src/ui-chronicle.js`): it folds lamps relit, kept
+  lamps gone out, stalls opened and lore into one line each, puts what the Warden
+  learnt tonight (a winner's calling, a deed: every line of the form "The Warden
+  will remember ….") first as one line, then cuts the rest. A line told only once
+  should not count on surviving the cut unless it is one of those.
 - The event `'chron'` fires whenever `chronEvent` is called.
 - Daily descents (seeds starting `daily-`) still count towards totals and
   records, but give no flame memories.
@@ -2482,11 +2664,24 @@ Other things to know:
 ### Versions and migrations
 
 The Chronicle carries its own schema version in `v` (`CHRONICLE_VERSION` in
-`src/chronicle.js`, now 5). The storage key keeps its `.v1` for good; only `v`
+`src/chronicle.js`, now 6). The storage key keeps its `.v1` for good; only `v`
 inside changes. Every way a Chronicle comes in (storage, an imported file, the
 sim's `--chronicle file.json`) goes through `migrateChronicle(c, ctx)`, which runs
 the steps in `CHRONICLE_MIGRATIONS` one version at a time: `CHRONICLE_MIGRATIONS[1]`
-turns a version 1 Chronicle into version 2, and so on. Version 5 (the Keeper
+turns a version 1 Chronicle into version 2, and so on. Version 6 (long game III,
+step 5 → 6) added `ledger`, the Wick Ledger's book (see Bounties): step 5 starts it at
+zero, since no record ever held a contract, keeping only finite counts a hand-edited
+file may have put there (`cleanLedger` in `src/data/ledger.js`), and `wardenTier`,
+the Warden's long memory: the same step opens tier 1 for anyone with a win
+(`totals.wins`), with nothing yet won at a tier (`cleanTier` in
+`src/data/warden-tiers.js`; any win keeps tier 1 open whatever a file says),
+and `callings`, calling mastery: the same step rebuilds each calling's runs,
+deepest and wins from the records kept (`masteryFromRecords` in
+`src/data/mastery.js`). Records keep only the newest 100 descents, so older play
+is not recovered: a long-time player may find a kit still shut that an older
+night had earned. The same step starts `keptLamps` empty (`cleanKept` in
+`src/data/kept.js` keeps only sound entries a hand-edited file may hold): no
+lamp was kept before. Version 5 (the Keeper
 ending) added the totals `keeperWins` and `dawnWins` (`ENDING_TOTAL_KEYS`):
 step 4 sets each to 0 unless a finite count of 0 or more is already there.
 `dawnWins` had been counted since the Dawn Road without a step; old records
@@ -2791,7 +2986,8 @@ character: the streets do not depend on who walks them). `chronStart` sets
 `s.walk = { seed, name, night, depth, x, y, place, by, at, told, seen, stood,
 passed }` (only on the record's own seed) and turns the memories off
 (`s.flame.off`, as `memories: false` does). On a road, as on the daily descent,
-no gutterlights are set down; the Warden remembers no calling; there is no rite
+no gutterlights are set down; the Warden remembers no calling; no lamp is kept
+lit (see "Kept lamps"); there is no rite
 of the chosen flame and no standing grudge contract (both need memories). That
 keeps the night as close to theirs as the city can make it. What still differs:
 the character, what play does, and the mods loaded (another set of mods, or
@@ -3395,8 +3591,8 @@ A lit lamp (`T.LAMP_LIT`) is permanent:
 
 Run state: `s.lamps = { depth: true }`, `s.kindle = { depth, x, y, heat }` while you coax, `s.lampRide`
 while you hold a lit lamp's post, and
-`level.lamp = { x, y, lit, paid, roused }`. Every number is a named constant in
-`src/data/lamps.js`.
+`level.lamp = { x, y, lit, paid, roused }` (and `kept`, `tended` on a kept lamp,
+below). Every number is a named constant in `src/data/lamps.js`.
 
 Events and filters it uses: `levelStart` (placing, the hall, arriving by the
 line), `turn` and `moved` (coaxing, holding the post, stepping away), `enterTown` (the square
@@ -3453,9 +3649,11 @@ unrecorded, allNight }`) and `lampEntry(chron, depth)` (a clean entry with `byNa
 as `[[name, n], ...]`, most first, or null). The words are `REGISTER_TEXT` in
 `src/data/lamps.js`.
 
-It is a record and nothing more: every in-run effect (the town glow, the
-Warden's health, the line, the relight contract) reads this descent's `s.lamps`,
-so every descent's lamps start dark. Where it shows: the Shaft marks every lamp
+It changes nothing below: every in-run effect (the town glow, the Warden's
+health, the line, the relight contract) reads this descent's `s.lamps`, so a
+descent's lamps start dark but for the kept ones (`chron.keptLamps`, "Kept
+lamps" below, not the register); only Emberwell's stalls read the register, at
+the start of a descent (below). Where it shows: the Shaft marks every lamp
 (gold if it has ever burned again, with `×n` for its nights, and who lit it in
 the tooltip; `lampMarker(game, depth, chron)` in `src/ui-lamps.js`) and adds one
 register line under the legend; the Night card tells of a lamp relit for the
@@ -3463,37 +3661,120 @@ first time (several on one night fold into one line, `foldLampLines`) and of the
 night all thirteen have burned; and when a lamp catches, the log says whether the
 register knew it (from `game.s.chron`, the register as the night began).
 
+One thing does read it at the start of a descent: Emberwell's district stalls
+(Town and shops, "District stalls"). A district whose every lamp is in the register
+keeps an open stall in the street; one with only some is shuttered. The Night card
+says when a district's last lamp comes in (`STALL_TEXT.opens`, folded with
+`foldStallLines` when several open on one night), and the Shaft says under each
+district's name whether its stall is open or how many of its lamps have burned
+(`districtRegister(chron, districtId)` in `src/stalls.js`).
+
+### Kept lamps
+
+A lamp relit on a night stays lit for a night or two: Emberwell's lamplighters
+keep it burning (roadmap group 10, "Lamp vigils"; in the game the word is *kept*,
+since a vigil is the Votary's). The code is `src/kept.js`, the numbers and words
+`src/data/kept.js`.
+
+```js
+chron.keptLamps = {
+  4: { nights: 2,      // nights it still burns (1..KEEP_MAX); at 0 it is gone from the list
+       night: 19,      // the last night it was relit or topped up
+       by: 'Ada Fenn' }, // who did it (the run's name), or null
+}
+```
+
+- **Writing.** A second `'lampLit'` reducer, `keepLamp(chron, event, summary)`:
+  a relight sets `nights` to at least `KEEP_NIGHTS` (2); a top-up (`{ t:
+  'lampLit', depth, tended: true }`) adds one, up to `KEEP_MAX` (3)
+  (`keptTopUp(n)`). `nights` counts the nights after the one it was last
+  touched, so a lamp found on a later night with `nights` n burns that night
+  and n - 1 more if left alone, and `keptTopUp(n)` more if topped up (spared
+  that night's loss as well): usually two nights more.
+- **Burning down.** A night's-end hook, `burnKept(chron, summary)`: every kept
+  lamp not relit or topped up that night loses a night; on a night not won, the
+  Warden dims the deepest of those still burning by one more. At none a lamp goes
+  out. The Night card says so (`KEPT_TEXT.out`, `dimmed`, `dimmedOut`; several
+  left alone going out on one night read as one line, `KEPT_TEXT.outMany`,
+  `foldKeptLines` in `src/kept.js`). There is
+  no clock and no rng: the same nights always give the same lamps.
+- **A descent.** A kept lamp is lit on first arrival (`game.keepArrive()`, from
+  the `enterLevel` wrapper in `src/lamps.js`, after the whole arrival stream, so
+  ink wells, landmarks and caches place exactly as they would with it dark). Its
+  ring is lit (`game.lightRing(lamp)`, the part of `lightLamp` that lights the
+  tile and `lv.lit`), so `lampSheltered` keeps wanderers and ink out and the
+  Dawn Road counts it as a refuge, and it offers the ride home (except on the
+  Dawn Road, where the line refuses the stone: there it offers only a top-up,
+  or the road's refusal with nothing to top it up with). It is
+  **not** in `s.lamps`: it does not thin the Warden, pool light round the hall's
+  pillars, starve it, widen Emberwell's glow or finish a relight contract
+  (`relightOffer` never offers a kept depth). Its level state is
+  `level.lamp.kept = true` (`SAVE_VERSION` 15).
+- **Topping it up.** `g` beside an unclaimed kept lamp offers a `pendingChoice`
+  of kind `'lampkept'`: a flask, `LAMP_OIL` (40) from the lantern, or the ride
+  home (not on the Dawn Road). Paid, the lamp is this descent's (`s.lamps[depth]`, `level.lamp.tended`)
+  with no kindling, no rousing and no first light. It emits **`lampTended`**
+  `(depth, lamp)`, not `lampLit` (the Votary's devotion hears it; the
+  lamplighter's amulet does not, so a top-up never pays oil back), and the
+  Chronicle event `{ t: 'lampLit', depth, tended: true }`, which the register,
+  the Long Night and `totals.lampsLit` count as a relight.
+- **The line.** `game.lineDepths()` is this descent's lamps (`game.litDepths()`)
+  plus the kept depths no deeper than `s.stats.deepest`, so a first-level
+  character cannot ride from the square to depth 9. A depth skipped on the way
+  down (a fall through a hole) can still be a stop, and the ride generates it.
+- **Not** in today's descent, on a walked road, with memories off, or with
+  `game.noVigils` (`sim --no-vigils`): `game.keptOn()`.
+
+Helpers: `game.keptEntry(depth)`, `game.keptDepths()`, `game.keptUnclaimed()`,
+`game.keptLook(x, y)` (the map tooltip's line). Teaching: the hint `kept-lamp`,
+the Lore entry `kept-lamp`, a line in Help's Emberwell tab, the What's new lamps
+line. Sounds: `lampKept` (a kept lamp found burning) and `lampTend` (topped up).
+The Shaft marks a kept lamp with its nights (and its legend names the mark when
+any lamp is kept); the lamp post's panel names kept lamps on the line.
+
 ## The Warden remembers
 
 When you win, the engine records `{ t: 'win', calling }` for the Chronicle, and
-a reducer pushes the calling onto `chron.wardenMemory`: three at most, newest
-last, the oldest forgotten (winning again with the same calling moves it to the
-end). When the Warden wakes in its hall, it applies one **adaptation** for each
-calling it remembers, and says so: "The Warden turns its empty face towards your
+a reducer pushes the calling onto `chron.wardenMemory`: eight at most
+(`WARDEN_MEMORY_KEEP`), newest last, the oldest forgotten (winning again with the
+same calling moves it to the end). The Warden meets the last three
+(`WARDEN_MEMORY_MAX`, through the `wardenMemoryMax` and `wardenMemory` filters:
+`game.wardenMemoryList()`); the older ones are for its long memory (below). When
+the Warden wakes in its hall, it applies one **adaptation** for each calling it
+remembers, and says so: "The Warden turns its empty face towards your
 lantern. It remembers a lamplighter." Its tooltip lists them under "It remembers".
 On a walked road or Today's descent it remembers nobody
 (`game.wardenMemoryNow()` is the list it uses).
 
 The adaptations live in `src/data/warden-memory.js`, in `WARDEN_ADAPT`:
 
-| calling | it says | what it does |
-|---|---|---|
-| wanderer | It has learnt patience | +15 health |
-| lamplighter | It remembers a lamplighter | its moss drain also drinks 150 lantern oil |
-| sellsword | It remembers a sellsword | +2 armour, and it strikes first when you step next to it |
-| alchemist | It remembers an alchemist | ignores the first thrown potion of each phase |
-| shade (Night walker) | It has learnt to see without light | your shutter does not hide you from it |
-| veteran | It remembers a veteran | two extra shades, at half health, when its second phase begins |
-| sapper | It remembers a sapper | no fire hurts it in its first phase |
-| `@dawn` (not a calling: a dawn win, see The Dawn Road home) | It remembers the stone carried home, and holds on harder | +`DAWN.wardenHp` (20) health |
-| anything else | It remembers a tinker | +10% health |
+| calling | it says | what it does | deep, at tier 2 (`TIER`) |
+|---|---|---|---|
+| wanderer | It has learnt patience | +15 health | +15 more (`deepHp`) |
+| lamplighter | It remembers a lamplighter | its moss drain also drinks 150 lantern oil | twice the oil (`deepDrain`) |
+| sellsword | It remembers a sellsword | +2 armour, and it strikes first when you step next to it | +2 armour more (`deepArmour`), and it strikes first once in every phase |
+| alchemist | It remembers an alchemist | ignores the first thrown potion of each phase | two potions a phase (`deepShrugs`) |
+| shade (Night walker) | It has learnt to see without light | your shutter does not hide you from it | notices you 4 tiles further (`deepNotice`) |
+| veteran | It remembers a veteran | two extra shades, at half health, when its second phase begins | two more (`deepShades`): four |
+| sapper | It remembers a sapper | no fire hurts it in its first phase | in every phase |
+| wickwright | It remembers a wickwright | spells deal half in its first phase | in every phase |
+| votary | It remembers a votary | swallows the first prayer said in its sight each phase | two prayers a phase (`deepShrugs`) |
+| archivist | It remembers an archivist, and has read its own history | +10% health | +10% more (`deepHpMult`) |
+| `@dawn` (not a calling: a dawn win, see The Dawn Road home) | It remembers the stone carried home, and holds on harder | +`DAWN.wardenHp` (20) health | +20 more |
+| `@patience` (not a calling: a tier 1 slot nobody filled) | It has had long nights to learn patience | +15 health (`padHp`) | +8 more (`padDeepHp`) |
+| anything else | It remembers a tinker | +10% health | +10% more (`deepHpMult`) |
 
-An adaptation is `{ line, who, apply(game, warden) }`. `apply` may change the
+An adaptation is `{ line, who, apply(game, warden), deep(game, warden) }`. `apply` may change the
 Warden's health directly, or set flags on `warden.memory` that src/lamps.js
 acts on (`drainOil`, `armour`, `firstStrike`, `shrugPotion`, `seesDark`,
-`callShades`, `fireproof`). `apply` also runs on a stand-in `{ hp, maxHp,
-memory }` when the Remnants' cantor tells the Warden's health tonight
-(`game.wardenHpTonight()`), so change only the warden it is given. To give your own calling an adaptation, add an
+`callShades`, `fireproof`, `spellWard`, `shrugPrayer`). `deep(` is optional: it
+runs right after `apply` at tier 2 and up, and may set the deep flags
+(`firstStrikeEvery`, `noticePlus`, `fireproofAll`, `spellWardAll`, or a number
+for `shrugPotion` and `shrugPrayer`: that many a phase). Without one, the
+adaptation is no deeper at tier 2. `apply` and `deep` also run on a stand-in
+`{ hp, maxHp, memory }` when the Remnants' cantor tells the Warden's health
+tonight (`game.wardenHpTonight()`, which counts the tier and the deeds too), so
+change only the warden they are given. To give your own calling an adaptation, add an
 entry from your mod's setup:
 
 ```js
@@ -3510,6 +3791,8 @@ export default {
       who: 'a tinker',
       // It has learnt to keep its distance: more armour, and a little less health.
       apply(game, m) { m.memory.armour = 3; m.maxHp -= 10; m.hp -= 10; },
+      // At tier 2: more armour still.
+      deep(game, m) { m.memory.armour += 2; },
     };
   },
 };
@@ -3517,7 +3800,87 @@ export default {
 
 Test it without winning by hand: make a chronicle with
 `wardenMemory: ['tinker']` and start a run with it (`newRun(seed, build, { chronicle })`),
-then `enterLevel(15)`.
+then `enterLevel(15)`. For tier 2, give the build `tier: 2` and the chronicle
+`wardenTier: { open: 2, best: 0 }`.
+
+### The Warden's long memory: tiers
+
+After a win the character sheet offers tiers (`src/tiers.js`, numbers and words
+in `src/data/warden-tiers.js`, wiring in `src/packs/warden-tiers.js`). They are
+cumulative, and each scores `TIER.scoreStep` (10%) more a tier (`summary().score`,
+before an ending's own multiplier; the record keeps `tier`):
+
+1. **It remembers more of you:** `TIER.extra` (2) more adaptations than tier 0
+   would meet: older winners from the kept list, and `'@patience'` in any slot
+   nobody fills (the pads go first, as the oldest).
+2. **Its lessons run deep:** every adaptation it applies also runs its `deep`.
+3. **It remembers the lamps you lit last time:** a lamp this descent relights on a
+   depth the register (`chron.flags.lamps[d].lastNight === chron.night`) shows
+   relit last night does not thin it: not its health, not the hall's pools, not
+   starving. Emberwell's glow and the lamp line still count every lamp.
+
+The tier is part of the build: `newRun(seed, { calling, tier }, { chronicle })`.
+`validateBuild` clamps it to 0..`TIER_MAX`; the descent then clamps it to
+`chron.wardenTier.open`, and today's descent and a walked road are always 0.
+Run state: `s.tier` and, at tier 3, `s.tierLamps` (the depths relit last night);
+both absent at tier 0, so a tier 0 descent is what it always was. The `win` event
+carries `tier`, and a reducer opens the next one (`chron.wardenTier = { open,
+best }`). Methods: `game.wardenTier()`, `game.wardenMemoryList()`,
+`game.wardenLamps()` (the lamps that thin it) and `game.wardenIgnoredLamps()`.
+A mod can change what a tier means through the two filters (`wardenMemoryMax`,
+`wardenMemory`) and the `wardenWakes` event, without touching the engine.
+
+### The Warden remembers more: deeds
+
+Long-game feats teach the Warden too (`src/deeds.js`; data and words in
+`src/data/warden-memory.js`, `WARDEN_DEED_ADAPT` and `WARDEN_DEEDS`). They are the
+long-game budget's counterweight (roadmap.md): what the long game hands a veteran
+is paid back in the hall. A deed comes after the callings it remembers, never in
+place of one, and each adds `WARDEN_DEEDS.hp` health, up to `WARDEN_DEEDS.max` (3)
+deeds:
+
+| deed | when the Chronicle holds it | it says |
+|---|---|---|
+| `@city` | every one of the thirteen city lamps relit at least once (`chron.flags.lampsAll`, the register) | It remembers the city burning again, and holds the dark closer |
+| `@ledger` | the Wick Ledger's top title, Ledger-sworn (`chron.ledger.finished` at least `LEDGER_DEED_AT`, 25) | It knows the name the Ledger gives you |
+| `@vigil` | a kept lamp still burning (`chron.keptLamps`), on a descent that keeps lamps (`game.keptOn()`) | It remembers the lamps kept burning for you |
+
+Deeds are derived, not stored: `wardenDeeds(chron, game)` reads the Chronicle as it
+stands, so there is no Chronicle version step, and an old Chronicle with every lamp
+relit meets the deed at once. The Night card tells each deed once, the first night
+it holds ("The Warden will remember the city burning again."), and keeps that night
+in `chron.flags.wardenDeeds = { id: night }` (after the kept lamps burn down, so a
+lamp that goes out tonight is no deed). On the card the deeds learnt that night
+and a winner's calling read as one line, first, so the card's four-line cap never
+drops one (`foldWardenLines`). Not on a walked road or in today's descent (the
+Warden remembers nobody there, callings or deeds: the same night for everyone) or
+with `game.noDeeds` (sim `--no-deeds`). The
+Warden gets `m.deeds` (the ids applied), the tooltip's "It remembers" lists their
+`who`, and the hall says each `line`. `WARDEN_DEEDS` is on `--tune`
+(`--tune WARDEN_DEEDS.hp=20`; `hp=0` is the health of no deeds).
+
+A deed is `{ line, who, when(chron, game), apply? }`. `when` is asked of the
+Chronicle (and the descent, which is absent on the Night card); without `apply` the
+deed adds `WARDEN_DEEDS.hp` health. The lamps pack adds the built-in three to each
+registry with `api.addWardenDeed`, and a mod adds its own the same way, after them:
+
+```js
+export default {
+  name: 'Bell ringer',
+  setup(api) {
+    api.addWardenDeed('@bells', {
+      line: 'It has heard the bells of Bellwater',
+      who: 'the bells of Bellwater',
+      when: (chron) => (chron.totals.bells || 0) >= 10,
+      apply(game, m) { m.memory.armour = (m.memory.armour || 0) + 1; },
+    });
+  },
+};
+```
+
+The Night card has no registry, so it tells only the built-in deeds (and any added
+to that list with `addWardenDeed(id, def)` from `src/data/warden-memory.js`). The
+`wardenDeeds` filter may change a descent's list (`game.wardenDeedList()`).
 
 ## Landmarks: draw a room in ASCII
 

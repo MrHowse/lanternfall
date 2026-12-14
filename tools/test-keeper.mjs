@@ -214,7 +214,7 @@ test('the Archivist\'s start: dagger, leather, mapping, one healing, one oil; ev
 });
 
 test('Chronicle version 5: step 4 fills keeperWins and dawnWins, keeps real counts, mends junk; the v1 veteran still loads', () => {
-  assert.equal(CHRONICLE_VERSION, 5);
+  assert.ok(CHRONICLE_VERSION >= 5); // long game III's step 5 takes it on
   assert.equal(typeof CHRONICLE_MIGRATIONS[4], 'function');
   assert.deepEqual(ENDING_TOTAL_KEYS, ['dawnWins', 'keeperWins']);
   assert.equal(emptyChronicle().totals.keeperWins, 0);
@@ -222,7 +222,7 @@ test('Chronicle version 5: step 4 fills keeperWins and dawnWins, keeps real coun
   const v4 = { ...emptyChronicle(), v: 4, night: 12, totals: { runs: 12, wins: 3, dawnWins: 2 } };
   const { chron, from } = migrateChronicle(v4);
   assert.equal(from, 4);
-  assert.equal(chron.v, 5);
+  assert.equal(chron.v, CHRONICLE_VERSION);
   assert.equal(chron.totals.dawnWins, 2, 'kept');
   assert.equal(chron.totals.keeperWins, 0, 'filled');
   assert.equal(chron.totals.wins, 3);
@@ -303,7 +303,7 @@ test('the teaching: a hint below the town once ready, the Codex\'s foot, What\'s
   assert.equal(wonHow({ dawnWins: 1, keeperWins: 2 }), ' (<b>1</b> at dawn, <b>2</b> kept)');
   assert.equal(wonHow({ keeperWins: 1 }), ' (<b>1</b> kept)');
   // What's new and Help.
-  assert.match(WHATS_NEW_ID, /^(knowledge|access)-\d+$/);
+  assert.match(WHATS_NEW_ID, /^((knowledge|access)-\d+|longgame-[6-9])$/); // long game III bumps it on
   assert.match(WHATS_NEW.find((b) => b.id === 'dawn').text, /set it back/);
   const between = HELP_TABS.find((t) => t.id === 'between');
   const words = tabText(between, {});

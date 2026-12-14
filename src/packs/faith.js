@@ -23,6 +23,9 @@ export default {
     // Devotion for giving light away.
     // (Not for a lamp lit by Hallow the Lamp: that prayer is spent, not repaid.)
     api.on('lampLit', (g) => { if (!g.hallowing) g.addDevotion(FAITH.lamp, FAITH_TEXT.whyLamp); });
+    // A kept lamp topped up (src/kept.js) is a lamp tended: the same devotion. The
+    // lamplighter's amulet (src/packs/charms.js) hears only 'lampLit': no oil back for it.
+    api.on('lampTended', (g) => g.addDevotion(FAITH.lamp, FAITH_TEXT.whyLamp));
     api.on('gutterTend', (g) => g.addDevotion(FAITH.gutter, FAITH_TEXT.whyGutter));
     api.on('boon', (g) => g.addDevotion(FAITH.altar, FAITH_TEXT.whyAltar));
     // Bless the Blade: light on every blow that lands.

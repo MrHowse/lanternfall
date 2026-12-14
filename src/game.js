@@ -34,6 +34,7 @@ import { districtMethods } from './districts.js';
 import { photicMethods } from './photic.js';
 import { tellMethods } from './tells.js';
 import { loreMethods, addLoreFilter } from './lore.js';
+import { addWardenDeed } from './data/warden-memory.js';
 import { addSection } from './tooltip.js';
 import { SURFACES } from './data/surfaces.js';
 import { DAZZLE_ACC, MARK_ACC } from './data/lanternarts.js';
@@ -70,7 +71,9 @@ export const MAX_DEPTH = 15;
 //     'remnant_hold' entry in lv.specials, m.peaceful and m.remnant on its
 //     people, s.remnants (per run: which people's hold went where), s.parleyWarn
 //     and s.stats.remnantsAngered.
-export const SAVE_VERSION = 14;
+// 15: Long game III: kept lamps (src/kept.js): lv.lamp.kept on a city lamp the
+//     lamplighters kept burning (lit on arrival), lv.lamp.tended once topped up.
+export const SAVE_VERSION = 15;
 export const INV_MAX = 18;
 // How far a wand reaches unless its definition says otherwise, and the most
 // charges a wand can hold after recharging.
@@ -178,7 +181,17 @@ export function validateBuild(reg, build, seed = '') {
     if (ok) base = a;
   }
   const name = cleanName(build.name) || defaultName(seed);
-  return { ancestry: anc?.id ?? null, calling: cal?.id ?? null, base, attr: applyAncestry(base, anc), name, pool, spent: buildCost(base), errors };
+  // The Warden's long memory (src/tiers.js): a whole number 0..TIER_MAX. What the
+  // Chronicle has opened is checked when the descent starts (tierStart).
+  const tier = clampTier(build.tier);
+  // Calling mastery (src/mastery.js): one of the calling's alternate kits, or null
+  // for its standard kit. Whether the Chronicle has opened it is the UI's business.
+  let loadout = null;
+  if (build.loadout != null && build.loadout !== '') {
+    loadout = findLoadout(cal, build.loadout)?.id ?? null;
+    if (!loadout) errors.push(`unknown kit "${build.loadout}" for ${cal?.id ?? 'no calling'}`);
+  }
+  return { ancestry: anc?.id ?? null, calling: cal?.id ?? null, base, attr: applyAncestry(base, anc), name, pool, spent: buildCost(base), tier, loadout, errors };
 }
 
 // Bring an older save up to date (version 1 had no attributes, name or ancestry).
@@ -214,7 +227,7 @@ export class Game {
       for (const list of [save.monsters, ...Object.values(save.levels || {}).map((k) => k.monsters)]) {
         for (const m of list || []) if (m.stolen && !m.stolenGold && this.mdef(m).steal?.gold) { m.stolenGold = m.stolen; delete m.stolen; }
       }
-      if (save.depth === 0 && save.level) this.fitShops(save.level);
+      if (save.depth === 0 && save.level) { this.fitShops(save.level); this.fitStalls?.(save.level); }
       // Loading must be a no-op: work out what you can see, but notice nothing
       // new (no "You see...", no traps spotted, no lastSeen touched). Which
       // monsters were already in view comes from the save, so the next turn
@@ -298,7 +311,7 @@ export class Game {
       inv.push(it);
       return it;
     };
-    this.chronStart(opts); // the Chronicle, flame memories (src/flame.js)
+    this.chronStart({ ...opts, tier: b.tier }); // the Chronicle, flame memories (src/flame.js), the Warden's tier (src/tiers.js)
     this.player.gold = START_GOLD;
     this.s.levels = {}; this.s.town = null; this.s.shop = null; this.s.recall = null;
     this.s.known.p_heal = true;
@@ -315,11 +328,16 @@ export class Game {
     const p = this.player, s = this.s;
     s.ancestry = b.ancestry;
     s.build = { ancestry: b.ancestry, calling: b.calling, attr: { ...b.base } };
+    if (s.tier) s.build.tier = s.tier; // the tier played at, for "Same seed and character again"
     const extra = attrEffects(p.attr).hp;
     p.maxHp += extra; p.hp = p.maxHp;
     const kit = this.reg.calling?.[b.calling] || (this.reg.callings || this.reg.kits || [])[0];
     s.kit = kit ? kit.id : null;
-    if (kit) kit.setup(this, give);
+    // Calling mastery (src/mastery.js): an alternate kit's setup replaces the calling's own.
+    const lo = kit ? findLoadout(kit, b.loadout) : null;
+    delete s.loadout;
+    if (lo) { s.loadout = lo.id; s.build.loadout = lo.id; lo.setup(this, give, kit); }
+    else if (kit) kit.setup(this, give);
     else { p.equip.weapon = give('dagger').id; p.equip.armour = give('leather').id; give('p_heal', { qty: 2 }); give('oil'); }
     const anc = this.reg.ancestry?.[b.ancestry];
     if (anc?.setup) anc.setup(this, give);
@@ -2068,6 +2086,7 @@ export class Game {
     if (c.kind === 'epitaph') { const ok = this.chooseEpitaph(i); this.afterMove(); return ok; } // Sister Ama's candle wall (src/candles.js)
     if (c.kind === 'rite') { const ok = this.chooseRite(i); this.afterMove(); return ok; }
     if (c.kind === 'blessing') { const ok = this.chooseBlessing(i); this.afterMove(); return ok; } // Sister Ama's blessings (src/faith.js)
+    if (c.kind === 'stall') { const ok = this.chooseStall(i); this.afterMove(); return ok; } // a district stall's trade (src/stalls.js)
     if (c.kind === 'parley') { const ok = this.chooseParley(i); this.afterMove(); return ok; } // the Remnants (src/remnants.js)
     if (c.kind === 'reliquary') { const ok = this.chooseReliquary(i); this.afterMove(); return ok; } // a reliquary prayed open (src/faith.js)
     if (c.kind === 'altar') {
@@ -2311,10 +2330,11 @@ export class Game {
   summary() {
     const s = this.s, p = this.player;
     const kills = Object.values(s.stats.kills).reduce((a, b) => a + b, 0);
-    const score = s.stats.gold + s.stats.deepest * 100 + p.xp * 2 + (s.won ? 3000 : 0);
+    // A descent at the Warden's tier k scores TIER.scoreStep * k more (src/tiers.js).
+    const score = tierScore(s.stats.gold + s.stats.deepest * 100 + p.xp * 2 + (s.won ? 3000 : 0), s.tier);
     const L = this.legend();
     // monsters: this run's monster pages (src/monsterpages.js), folded into the Chronicle and not kept in its records.
-    return { monsters: this.runPages(), uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', calling: s.kit || 'wanderer', ancestry: s.ancestry || null, name: p.name || '', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, deepestName: this.depthName(s.stats.deepest), place: this.placeName(s.depth), level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now(), ...(this.faithTally ? { tally: this.faithTally() } : {}), ...this.modsField() };
+    return { monsters: this.runPages(), uniques: Object.keys(L.slain), relics: Object.keys(L.relics), seed: s.seed, kit: s.kit || 'wanderer', calling: s.kit || 'wanderer', ancestry: s.ancestry || null, name: p.name || '', potions: s.stats.potions, scrolls: s.stats.scrolls, won: s.won, depth: s.depth, deepest: s.stats.deepest, deepestName: this.depthName(s.stats.deepest), place: this.placeName(s.depth), level: p.level, turn: s.turn, kills, gold: s.stats.gold, deathBy: s.deathBy, score, date: Date.now(), ...(s.tier ? { tier: s.tier } : {}), ...(s.loadout ? { loadout: s.loadout } : {}), ...(this.faithTally ? { tally: this.faithTally() } : {}), ...this.modsField() };
   }
   // The run record's `mods` (roadmap 13b): the mods from a file it was played
   // with, only when there were any. A record without it is unmodded; the
@@ -2341,6 +2361,7 @@ export function buildRegistry(base, mods = []) {
     affixes: (base.affixes || AFFIXES).map((d) => ({ ...d })), // words on single pieces of gear (src/data/affixes.js)
     spells: (base.spells || []).map((d) => ({ ...d })), // spells and prayers (src/magic.js); the magic pack adds the Wickwright's
     blessings: (base.blessings || []).map((d) => ({ ...d })), // Sister Ama's blessings (src/faith.js); the faith pack adds them
+    wardenDeeds: {}, // the Warden's deeds (src/deeds.js); the lamps pack adds the built-in ones
     hooks: {},
     filters: {},
     generators: {},
@@ -2362,6 +2383,15 @@ export function buildRegistry(base, mods = []) {
     addPerk: (def) => upsert(reg.perks, def),
     addCalling: (def) => upsert(reg.callings, def),
     addKit: (def) => upsert(reg.callings, def), // the old name for addCalling
+    // Calling mastery: an alternate kit { id, name, desc, at, setup(game, give, calling) } for a calling (src/mastery.js, MODDING.md).
+    addLoadout: (callingId, def) => {
+      const c = reg.callings.find((x) => x.id === callingId);
+      if (!c || !def?.id) return;
+      const list = Array.isArray(c.loadouts) ? [...c.loadouts] : []; // a copy: the base data is shared between registries
+      const i = list.findIndex((x) => x.id === def.id);
+      if (i >= 0) list[i] = def; else list.push(def);
+      c.loadouts = list;
+    },
     addAncestry: (def) => upsert(reg.ancestries, def),
     addRoom: (def) => upsert(reg.rooms, def),
     addTheme: (def) => upsert(reg.themes, def),
@@ -2386,6 +2416,8 @@ export function buildRegistry(base, mods = []) {
     // A Lore of Ruin entry { id, name, text, hint } (src/lore.js), for any pack or mod.
     // Registering an id the base list has (one "still to come") makes it live: see addLoreFilter.
     addLore: (entry) => { (reg.filters.lore ||= []).push(addLoreFilter(entry)); },
+    // The Warden remembers more: a deed { line, who, when(chron, game), apply? } (src/deeds.js, MODDING.md).
+    addWardenDeed: (id, def) => addWardenDeed(id, def, (reg.wardenDeeds ||= {})),
     T, TILE,
   };
   for (const pack of PACKS) {
@@ -2424,6 +2456,7 @@ export function buildRegistry(base, mods = []) {
   reg.affix = Object.fromEntries(reg.affixes.map((d) => [d.id, d]));
   reg.spell = Object.fromEntries(reg.spells.map((d) => [d.id, d]));
   reg.blessing = Object.fromEntries(reg.blessings.map((d) => [d.id, d]));
+  noteLoadouts(reg); // the Night card names a mod's kit too (src/mastery.js)
   return reg;
 }
 
@@ -2458,6 +2491,19 @@ Object.assign(Game.prototype, describeMethods);
 Object.assign(Game.prototype, candleMethods);
 // Carried lanterns: the lifetime tally, titles and the standing grudge contract (src/carried.js).
 Object.assign(Game.prototype, carriedMethods);
+// The Wick Ledger remembers you (long game III): standing and the contracts it opens (src/ledger.js).
+import { ledgerMethods } from './ledger.js';
+Object.assign(Game.prototype, ledgerMethods);
+// The Warden's long memory (long game III): opt-in tiers after a win.
+import { tierMethods, tierScore } from './tiers.js';
+import { clampTier } from './data/warden-tiers.js';
+Object.assign(Game.prototype, tierMethods);
+// Calling mastery (long game III): alternate kits, and the Chronicle's count of each calling.
+import { masteryMethods, findLoadout, noteLoadouts } from './mastery.js';
+Object.assign(Game.prototype, masteryMethods);
+// Long game III: Emberwell brightens with the Relit City register, district stalls (src/stalls.js).
+import { stallMethods } from './stalls.js';
+Object.assign(Game.prototype, stallMethods);
 // Umbral ground, chasms and falls (src/umbral.js); the knock (src/echo.js).
 import { umbralMethods } from './umbral.js';
 import { echoMethods } from './echo.js';
@@ -2472,6 +2518,12 @@ Object.assign(Game.prototype, waterwaysMethods); guardWater(Game.prototype);
 // City lamps, the lamp line and the Warden who remembers (src/lamps.js).
 import { lampMethods, guardLamps } from './lamps.js';
 Object.assign(Game.prototype, lampMethods); guardLamps(Game.prototype);
+// Kept lamps (long game III): relit lamps the lamplighters keep burning for a night or two (src/kept.js).
+import { keptMethods } from './kept.js';
+Object.assign(Game.prototype, keptMethods);
+// The Warden remembers more (long game III): deeds from the long game (src/deeds.js).
+import { deedMethods } from './deeds.js';
+Object.assign(Game.prototype, deedMethods);
 // Landmarks and their props: barrels, braziers, levers, chandeliers (src/landmarks.js).
 import { landmarkMethods, installLandmarks } from './landmarks.js';
 Object.assign(Game.prototype, landmarkMethods); installLandmarks(Game.prototype);

@@ -12,6 +12,7 @@ import { installTellsRender } from './render-tells.js';
 import { installBubbleRender } from './render-bubble.js';
 import { installLandmarksRender } from './render-landmarks.js';
 import { installLampsRender } from './render-lamps.js';
+import { installStallsRender } from './render-stalls.js';
 import { installSurfacesRender } from './render-surfaces.js';
 import { installWorksRender } from './render-works.js';
 import { installLightviewRender } from './render-lightview.js';
@@ -260,6 +261,9 @@ export class Renderer {
         case 'trap': this.flashes.push({ x: e.x, y: e.y, r: 1.5, colour: TRAP_FX[e.kind] || '#ff8a5a', t0: now, dur: 700 }); this.burst(e.x, e.y, TRAP_FX[e.kind] || '#ff8a5a', 18, now, 1.3); break;
         case 'noise': if (this.g?.vis?.[idx(this.g.level, e.x, e.y)] || Math.hypot(e.x - this.g.player.x, e.y - this.g.player.y) <= 8) (this.rings ||= []).push({ x: e.x, y: e.y, colour: '#d8cfb8', maxR: e.r, dur: 650 + e.r * 40, t0: now, width: 1.5 }); break;
         case 'kindle': this.flashes.push({ x: e.x, y: e.y, r: 2, colour: '#ffd27a', t0: now, dur: 700 }); this.burst(e.x, e.y, '#ffd27a', 10, now, 0.6); break;
+        // Kept lamps (src/kept.js): a kept lamp found burning glows warm; one topped up flares.
+        case 'lampKept': this.flashes.push({ x: e.x, y: e.y, r: 3, colour: '#ffd27a', t0: now, dur: 1100 }); break;
+        case 'lampTend': this.flashes.push({ x: e.x, y: e.y, r: 3, colour: '#ffe9a8', t0: now, dur: 900 }); this.burst(e.x, e.y, '#ffd27a', 14, now, 0.8); break;
         case 'callout': case 'tell': case 'tellHit': this.tellFx(e, now); break; // src/render-tells.js
         case 'boon': this.flashes.push({ x: e.x, y: e.y, r: 4, colour: '#ffe9a8', t0: now, dur: 1200 }); this.burst(e.x, e.y, '#ffb860', 24, now, 1.2); break;
         case 'ripple': case 'unweave': this.umbralFx(e, now); break; // w2-umbral
@@ -772,10 +776,12 @@ export class Renderer {
       const def = g.shopDef?.(at.id), r = at.rect;
       if (!def || !r || !lv.seen[idx(lv, at.x, at.y)]) continue;
       const px = X(r.x) + (r.w * cs) / 2, py = Y(r.y) + (r.h * cs) / 2;
-      const words = def.name.split(' ');
-      // Two lines when the name is wider than the roof.
-      const lines = ctx.measureText(def.name).width > r.w * cs - 8 && words.length > 1
-        ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [def.name];
+      const name = def.sign || def.name; // a district stall's roof is 5 wide: its short sign (src/data/stalls.js)
+      const words = name.split(/(?<=[ -])/).map((w) => w.trim()).filter(Boolean);
+      // Two lines when the name is wider than the roof (a hyphened word may break after its hyphen).
+      const half = Math.ceil(words.length / 2), join = (ws) => ws.join(' ').replace(/- /g, '-');
+      const lines = ctx.measureText(name).width > r.w * cs - 8 && words.length > 1
+        ? [join(words.slice(0, half)), join(words.slice(half))] : [name];
       lines.forEach((text, k) => {
         const ty = py + (k - (lines.length - 1) / 2) * cs * 0.72;
         ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillText(text, px + 1, ty + 1.5);
@@ -991,6 +997,8 @@ installBubbleRender(Renderer);
 installLandmarksRender(Renderer);
 // A lamp being kindled, and its first light (src/render-lamps.js).
 installLampsRender(Renderer);
+// District stalls in Emberwell: shuttered signs, lamp posts in their district's colour (src/render-stalls.js).
+installStallsRender(Renderer);
 // Oil, fire and smoke on the floor (src/render-surfaces.js).
 installSurfacesRender(Renderer);
 // The Wickworks' vents and kilns (src/render-works.js).

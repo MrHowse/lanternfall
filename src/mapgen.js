@@ -392,7 +392,48 @@ export const TOWN_PLOTS = [
   { x: 7, y: 5, top: true }, { x: 20, y: 5, top: true }, { x: 43, y: 5, top: true }, { x: 56, y: 5, top: true },
   { x: 7, y: 29, top: false }, { x: 20, y: 29, top: false }, { x: 43, y: 29, top: false }, { x: 56, y: 29, top: false },
 ];
-export function generateTown(rng, shops = []) {
+// Market stalls in the street (long game III: Emberwell brightens with the
+// Relit City register, src/stalls.js): 5x2 of house wall with a door in the
+// middle facing the fountain, four above the fountain and four below. They miss
+// the street's lamp posts, the fountain, the square where you start and the
+// gate's path. The game's six districts take 0-5; 6 and 7 are spare, for mods.
+export const STALL_PLOTS = [
+  { x: 8, y: 15, top: true }, { x: 20, y: 15, top: true }, { x: 46, y: 15, top: true }, { x: 58, y: 15, top: true },
+  { x: 8, y: 22, top: false }, { x: 20, y: 22, top: false }, { x: 46, y: 22, top: false }, { x: 58, y: 22, top: false },
+];
+// A stall's door, its rect and the lamp posts flanking an open one (on the door's row).
+export function stallSpots(pl) {
+  const door = { x: pl.x + 2, y: pl.top ? pl.y + 1 : pl.y };
+  return { door, rect: { x: pl.x, y: pl.y, w: 5, h: 2 }, lamps: [{ x: pl.x - 1, y: door.y }, { x: pl.x + 5, y: door.y }] };
+}
+// Stamp one stall { id, district, open, plot? } on its plot, or failing that on
+// the first free one that no other stall claims (`reserved`). Uses no randomness.
+// Only on paving, and never where `blocked(x, y)` says someone stands. Returns
+// the lv.stalls entry, or null when it did not fit.
+export function placeStall(lv, st, blocked = () => false, reserved = []) {
+  const used = (i) => (lv.stalls || []).some((e) => e.plot === i);
+  const order = [st.plot, ...[...STALL_PLOTS.keys()].filter((i) => !reserved.includes(i))].filter((i, k, a) => Number.isInteger(i) && STALL_PLOTS[i] && !used(i) && a.indexOf(i) === k);
+  for (const i of order) {
+    const pl = STALL_PLOTS[i], { door, rect, lamps } = stallSpots(pl);
+    let ok = true;
+    for (let y = rect.y; y < rect.y + rect.h && ok; y++) for (let x = rect.x; x < rect.x + rect.w; x++) if (tileAt(lv, x, y) !== T.PAVE || blocked(x, y)) { ok = false; break; }
+    if (!ok) continue;
+    for (let y = rect.y; y < rect.y + rect.h; y++) for (let x = rect.x; x < rect.x + rect.w; x++) set(lv, x, y, T.HOUSE);
+    const e = { id: st.id, district: st.district, plot: i, open: !!st.open, x: door.x, y: door.y, rect };
+    (lv.stalls ||= []).push(e);
+    if (st.open) {
+      set(lv, door.x, door.y, T.SHOP);
+      (lv.shops ||= []).push({ id: st.id, x: door.x, y: door.y, rect, stall: true });
+      for (const l of lamps) if (tileAt(lv, l.x, l.y) === T.PAVE && !blocked(l.x, l.y)) { set(lv, l.x, l.y, T.LAMP); (lv.stallLamps ||= []).push({ x: l.x, y: l.y, district: st.district }); }
+    }
+    return e;
+  }
+  return null;
+}
+// stalls: [{ id, district, open, plot? }] (src/stalls.js stallsFor); empty for a
+// new player, whose town is then exactly what it was before the stalls.
+export function generateTown(rng, shops = [], stalls = []) {
+  shops = shops.filter((s) => !s.stall); // the stalls stand in the street, not on the building plots
   const lv = blank(0, 'town');
   lv.warm = true;
   lv.shops = [];
@@ -445,6 +486,7 @@ export function generateTown(rng, shops = []) {
   const lamps = [[5, 13], [18, 13], [31, 13], [41, 13], [54, 13], [66, 13], [5, 25], [18, 25], [30, 25], [42, 25], [54, 25], [66, 25], [32, 17], [40, 17], [32, 21], [40, 21], [34, 29], [38, 29]];
   for (const [x, y] of lamps) if (tileAt(lv, x, y) !== T.WALL) set(lv, x, y, T.LAMP);
   lv.start = { x: 36, y: 23 };
+  for (const st of stalls) placeStall(lv, st, undefined, stalls.map((x) => x.plot));
   // Anything the noise cut off goes back to rock.
   const d = distanceMap(lv, lv.start.x, lv.start.y);
   for (let i = 0; i < lv.tiles.length; i++) if (WALK[lv.tiles[i]] && d[i] < 0) lv.tiles[i] = T.WALL;

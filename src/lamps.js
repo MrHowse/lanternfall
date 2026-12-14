@@ -10,18 +10,26 @@
 //   s.kindle       { depth, x, y, heat, auto, held, hand, asked } while you coax a lamp, else null
 //   s.lampRide     { depth, x, y, left, auto } while you hold a lit lamp's post to ride home
 //   s.lampBark     how many lamps the town had heard of last time you came home
-//   level.lamp     { x, y, lit, paid, roused }   the level's city lamp (or null)
+//   level.lamp     { x, y, lit, paid, roused, kept, tended }   the level's city lamp (or null);
+//                  kept: lit on arrival because the lamplighters kept it (src/kept.js),
+//                  tended: topped up, so this descent's own
 //   level.hallPool radius of the light pools kept round the hall's pillars
 // Monster fields (the Warden): m.memory { flags, see warden-memory.js },
-//   m.remembers [who], m.shrugged { phase: true }, m.struckFirst, m.calledShades
+//   m.remembers [who], m.shrugged { phase: true, or a count at tier 2 }, m.struckFirst
+//   (and m.struckPhase at tier 2), m.calledShades, m.deeds [deed ids applied] (src/deeds.js)
+// The Warden's long memory (src/tiers.js): what it remembers comes from
+// wardenMemoryList(), the lamps that thin it from wardenLamps(), and at tier 2
+// each adaptation's `deep` step follows its apply.
 import { T, TILE, transparent } from './tiles.js';
 import { idx, inside, tileAt, distanceMap, inSpecial, randomFloor } from './mapgen.js';
 import { dist, edist, line } from './fov.js';
 import { registerChronicleReducer } from './chronicle.js';
+import { districtAt } from './data/districts.js';
+import { STALLS, STALL_TEXT } from './data/stalls.js';
 import { DIAL, DIAL_DEFAULT } from './lantern.js';
 import { addSection } from './tooltip.js';
 import * as L from './data/lamps.js';
-import { WARDEN_ADAPT, DEFAULT_ADAPT, HALL_GREETING, WARDEN_MEMORY_MAX, learnLine } from './data/warden-memory.js';
+import { WARDEN_ADAPT, DEFAULT_ADAPT, HALL_GREETING, WARDEN_MEMORY_KEEP, learnLine, applyDeed } from './data/warden-memory.js';
 
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -30,7 +38,7 @@ const solidGround = (t) => !!TILE[t]?.walk && !TILE[t].umbral && t !== T.CHASM;
 // Fire, for a Warden that remembers a sapper.
 const FIRE_KINDS = new Set(['fire', 'burning', 'scald', 'oil', 'flame', 'flames']);
 const LAMP_TILES = new Set([T.LAMP_DEAD, T.LAMP_LIT]);
-const CHOICES = new Set(['lamp', 'lampline', 'lamphome']);
+const CHOICES = new Set(['lamp', 'lampline', 'lamphome', 'lampkept']);
 
 export const lampMethods = {
   // A line written while a level is arriving waits until enterLevel has told
@@ -154,6 +162,7 @@ export const lampMethods = {
     const l = this.level?.lamp, s = this.s, p = this.player;
     if (!l || !p || cheb(l.x, l.y, p.x, p.y) !== 1) return false;
     if (l.lit && s.lampRide && s.lampRide.depth === s.depth) { s.lampRide.auto = true; return true; }
+    if (l.lit && this.keptUnclaimed?.()) return this.offerKept(); // a kept lamp: top it up, or ride home (src/kept.js)
     if (l.lit) return this.offerLineHome();
     if (s.kindle && s.kindle.depth === s.depth && s.kindle.x === l.x && s.kindle.y === l.y) {
       s.kindle.auto = true;
@@ -187,6 +196,7 @@ export const lampMethods = {
     if (!o) return false;
     if (c.kind === 'lampline') return this.rideLine(Number(o.id));
     if (c.kind === 'lamphome') return this.startRide();
+    if (c.kind === 'lampkept') return this.chooseKept(c, i);
     const lv = this.level, l = lv.lamp, p = this.player;
     let heat = 0;
     this.s.pendingChoice = null;
@@ -433,15 +443,20 @@ export const lampMethods = {
     }
   },
 
-  // The lamp catches: a permanent ring of light, a way home, one less shadow for the Warden.
-  lightLamp(l = this.level.lamp) {
-    const s = this.s, lv = this.level, depth = s.depth;
-    s.kindle = null;
+  // A lamp's ring of light: the tile, and lv.lit round it. Kept lamps (src/kept.js) light only this.
+  lightRing(l = this.level.lamp) {
+    const lv = this.level;
     l.lit = true;
     lv.tiles[idx(lv, l.x, l.y)] = T.LAMP_LIT;
     this.markRing(l);
     lv.version = (lv.version || 0) + 1;
     this.lightDirty();
+  },
+  // The lamp catches: a permanent ring of light, a way home, one less shadow for the Warden.
+  lightLamp(l = this.level.lamp) {
+    const s = this.s, depth = s.depth;
+    s.kindle = null;
+    this.lightRing(l);
     (s.lamps ||= {})[depth] = true;
     this.msg(L.LAMP_TEXT.lit, 'story');
     // The register as it stood when the night began (s.chron is that copy).
@@ -517,8 +532,15 @@ export const lampMethods = {
     this.enterLevel(0, { arrive: 'recall', lampHome: true });
     return true;
   },
-  // Depths you can ride to from Emberwell, deepest last.
-  lineDepths() { return Object.keys(this.s.lamps || {}).map(Number).filter((d) => d > 0).sort((a, b) => a - b); },
+  // Depths whose lamp you have lit (or topped up) this descent, deepest last.
+  litDepths() { return Object.keys(this.s.lamps || {}).map(Number).filter((d) => d > 0).sort((a, b) => a - b); },
+  // Depths you can ride to from Emberwell, deepest last: your own lamps, and the
+  // kept ones (src/kept.js) no deeper than this descent's deepest.
+  lineDepths() {
+    const deepest = this.s.stats?.deepest || 0;
+    const kept = (this.keptDepths?.() || []).filter((d) => d <= deepest);
+    return [...new Set([...this.litDepths(), ...kept])].sort((a, b) => a - b);
+  },
   lineCost(depth) { return L.LINE_COST * depth; },
   offerLampLine() {
     const T_ = L.LAMP_TEXT, p = this.player, depths = this.lineDepths();
@@ -535,7 +557,7 @@ export const lampMethods = {
   rideLine(depth) {
     const s = this.s, p = this.player;
     s.pendingChoice = null;
-    if (s.depth !== 0 || !s.lamps?.[depth]) return false;
+    if (s.depth !== 0 || !this.lineDepths().includes(depth)) return false;
     const cost = this.lineCost(depth);
     if ((p.gold || 0) < cost) { this.msg(L.LAMP_TEXT.poor(cost), 'warn'); return false; }
     p.gold -= cost;
@@ -576,7 +598,7 @@ export const lampMethods = {
   townHearsLamps() {
     const s = this.s, n = this.lampsLit();
     if (n <= (s.lampBark || 0)) return;
-    const depths = this.lineDepths();
+    const depths = this.litDepths();
     const d = depths.find((x) => !s.lampHeard?.[x]) ?? depths[depths.length - 1];
     s.lampBark = n;
     s.lampHeard = { ...(s.lampHeard || {}), ...Object.fromEntries(depths.map((x) => [x, true])) };
@@ -593,11 +615,13 @@ export const lampMethods = {
 
   // ---------- the Wick Ledger ----------
   // A relight contract for bounties.js: a dark lamp between depth 2 and three
-  // below the deepest you have been. Drawn from the ledger's own rng.
+  // below the deepest you have been. Drawn from the ledger's own rng. Not a
+  // kept lamp's depth (src/kept.js): the contract is for a dark lamp.
   relightOffer(rng, deepest) {
     const lo = L.LAMP_DEPTHS[0], hi = Math.min(L.LAMP_DEPTHS[1], deepest + 3);
     const pool = [];
-    for (let d = lo; d <= hi; d++) if (!this.s.lamps?.[d]) pool.push(d);
+    const kept = new Set(this.keptDepths?.() || []);
+    for (let d = lo; d <= hi; d++) if (!this.s.lamps?.[d] && !kept.has(d)) pool.push(d);
     if (!pool.length) return null;
     const n = rng.pick(pool);
     return { kind: 'relight', target: String(n), n, gold: L.RELIGHT_GOLD * n };
@@ -643,49 +667,77 @@ export const lampMethods = {
   // ---------- the Warden ----------
   // The callings the Warden remembers tonight. On a walked road (src/walkroad.js)
   // or Today's descent it remembers nobody: everyone plays that night alike.
-  wardenMemoryNow() {
-    const s = this.s;
-    return s.walk || s.daily ? [] : (s.chron?.wardenMemory || []).slice(-WARDEN_MEMORY_MAX);
-  },
-  // Its health tonight, as wardenWakes sets it (an awake Warden's own, once it has woken).
-  wardenHpTonight(n = this.lampsLit()) {
+  // (The list, with its tiers and filters, is src/tiers.js wardenMemoryList.)
+  wardenMemoryNow() { return this.wardenMemoryList(); },
+  // Its health tonight, as wardenWakes sets it (an awake Warden's own, once it has
+  // woken): the lamps that thin it, what it remembers (deep at tier 2) and its deeds.
+  wardenHpTonight(n = this.wardenLamps()) {
     for (const lv of [{ monsters: this.s.monsters }, ...Object.values(this.s.levels || {})]) {
       const w = (lv.monsters || []).find((m) => m.memory && m.hp > 0 && this.mdef(m)?.boss);
       if (w) return w.maxHp;
     }
     const m = { hp: 0, maxHp: 0, memory: {} };
     m.maxHp = m.hp = Math.round(this.ask('wardenHp', this.wardenHpFor(n), n));
+    const deep = this.wardenTier() >= 2;
     for (const id of this.wardenMemoryNow()) {
-      try { (WARDEN_ADAPT[id] || DEFAULT_ADAPT).apply(this, m); } catch (e) { /* told when it wakes */ }
+      const a = WARDEN_ADAPT[id] || DEFAULT_ADAPT;
+      try { a.apply(this, m); if (deep) a.deep?.(this, m); } catch (e) { /* told when it wakes */ }
+    }
+    const deeds = this.wardenDeedDefs?.() || {};
+    for (const id of this.wardenDeedList?.() || []) {
+      try { if (deeds[id]) applyDeed(this, m, deeds[id]); } catch (e) { /* told when it wakes */ }
     }
     return m.maxHp;
   },
   // On first arrival in the hall: health for the lamps lit, then what it remembers.
   wardenWakes() {
     const m = this.warden(), lv = this.level;
-    const n = this.lampsLit();
+    const n = this.wardenLamps();
     lv.hallPool = Math.floor(n / L.HALL_POOL_EVERY);
     if (!m || m.memory) return;
     m.maxHp = m.hp = Math.round(this.ask('wardenHp', this.wardenHpFor(n), n)); // 'wardenHp' filter: --tune wardenBaseHp etc.
     m.memory = {}; m.remembers = []; m.shrugged = {};
     if (n === 1) this.lampSay('Somewhere above you, one of the city\'s lamps is burning. The Warden is a little thinner for it.', 'story');
     else if (n > 1) this.lampSay(`Somewhere above you, ${n} of the city's lamps are burning. The Warden is thinner for every one.`, 'story');
-    this.wardenMemoryNow().forEach((id, k) => {
+    // On a walked road (src/walkroad.js) or Today's descent it remembers nobody (wardenMemoryNow).
+    // At tier 1 and up the list is longer (src/tiers.js); at tier 2 every step goes deep.
+    const mem = this.wardenMemoryNow();
+    const deep = this.wardenTier() >= 2, said = new Set();
+    mem.forEach((id, k) => {
       const a = WARDEN_ADAPT[id];
       const name = this.reg.calling?.[id]?.name?.toLowerCase() || String(id);
       const who = a ? a.who : DEFAULT_ADAPT.who(/^[aeiou]/.test(name) ? `an ${name}` : `a ${name}`);
       const line = a ? a.line : DEFAULT_ADAPT.line(who);
-      try { (a || DEFAULT_ADAPT).apply(this, m); } catch (e) { console.error('Warden memory failed:', id, e); }
+      try {
+        (a || DEFAULT_ADAPT).apply(this, m);
+        if (deep) (a || DEFAULT_ADAPT).deep?.(this, m);
+      } catch (e) { console.error('Warden memory failed:', id, e); }
+      // The same thing remembered twice (patience, at tier 1) is said and listed once.
+      if (said.has(id)) return;
+      said.add(id);
       m.remembers.push(who);
       this.lampSay(k === 0 ? `${HALL_GREETING} ${line}.` : `${line}.`, 'warn');
     });
+    // Deeds (long game III, src/deeds.js): what the long game taught it, after
+    // the callings. None on a walked road or with game.noDeeds (sim --no-deeds).
+    const deeds = this.wardenDeedDefs?.() || {};
+    for (const id of this.wardenDeedList?.() || []) {
+      const d = deeds[id];
+      if (!d) continue;
+      try { applyDeed(this, m, d); } catch (e) { console.error('Warden deed failed:', id, e); }
+      const first = !m.remembers.length;
+      m.remembers.push(d.who);
+      (m.deeds ||= []).push(id);
+      this.lampSay(first ? `${HALL_GREETING} ${d.line}.` : `${d.line}.`, 'warn');
+    }
+    this.emit('wardenWakes', m);
   },
 
   // Hook at the top of legends.darkenLevel(). Returns true if it handled the darkening.
   wardenDarken() {
     const lv = this.level, m = this.warden(), p = this.player;
     if (!lv?.boss || !m) return false;
-    const starved = this.lampsLit() >= L.STARVE_AT;
+    const starved = this.wardenLamps() >= L.STARVE_AT;
     if (starved) {
       // The phase has just been told as a black-out: tell it as it happens
       // instead, and let the screen keep its light.
@@ -724,20 +776,23 @@ export const lampMethods = {
     return true;
   },
 
-  // 'moved': a Warden that remembers a sellsword strikes first.
+  // 'moved': a Warden that remembers a sellsword strikes first (at tier 2, once in each phase).
   wardenFirstStrike(who) {
     const p = this.player;
     if (who !== p || this.s.depth < 15) return;
     const m = this.warden();
-    if (!m || !m.memory?.firstStrike || m.struckFirst || m.asleep || cheb(m.x, m.y, p.x, p.y) !== 1) return;
+    if (!m || !m.memory?.firstStrike || m.asleep || cheb(m.x, m.y, p.x, p.y) !== 1) return;
+    const ph = m.phase || 0;
+    if (m.struckFirst && !(m.memory.firstStrikeEvery && m.struckPhase !== ph)) return;
     m.struckFirst = true;
+    if (m.memory.firstStrikeEvery) m.struckPhase = ph;
     this.msg('It remembers a sellsword. It strikes before you can.', 'bad');
     this.attack(m, p);
   },
-  // 'notice' filter: a Warden that has learnt to see without light.
+  // 'notice' filter: a Warden that has learnt to see without light (at tier 2, from further).
   wardenNotice(range, m) {
     if (!m?.memory?.seesDark) return range;
-    return Math.max(range, DIAL[DIAL_DEFAULT].notice);
+    return Math.max(range, DIAL[DIAL_DEFAULT].notice) + (m.memory.noticePlus || 0);
   },
   // Its second phase has begun: a Warden that remembers a veteran calls more shades.
   wardenPhaseCheck(m) {
@@ -763,7 +818,7 @@ export function rememberWin(chron, e) {
   if (!id) return null;
   const list = (Array.isArray(chron.wardenMemory) ? chron.wardenMemory : []).filter((x) => x !== id);
   list.push(id);
-  while (list.length > WARDEN_MEMORY_MAX) list.shift();
+  while (list.length > WARDEN_MEMORY_KEEP) list.shift();
   chron.wardenMemory = list;
   return learnLine(id);
 }
@@ -772,7 +827,8 @@ registerChronicleReducer('win', rememberWin);
 // ---------- wrapped engine methods ----------
 // Called once at the bottom of game.js, after every other mixin:
 //   enterLevel    lines from a level's arrival (the Warden, the line, the bark)
-//                 come after enterLevel's own; the ride home is told as the ride
+//                 come after enterLevel's own; the ride home is told as the ride;
+//                 then a kept lamp is lit (src/kept.js keepArrive)
 //   throwItem     notes what was thrown, so only a potion counts for an alchemist's Warden
 //   umbralBump    walking into a city lamp or a town lamp post touches it
 //   choose        lamp, lamp-line and line-home choices
@@ -797,6 +853,9 @@ export function guardLamps(proto) {
       }
     }
     for (const [text, cls] of said) this.msg(text, cls);
+    // A kept lamp (src/kept.js) is lit after the whole arrival stream, so nothing
+    // placed on arrival places differently for it.
+    this.keepArrive?.();
   };
   const throwIt = proto.throwItem;
   proto.throwItem = function throwItemNoted(id, ...rest) {
@@ -837,8 +896,9 @@ export function guardLamps(proto) {
     if (sh && sh.x === x && sh.y === y && sh.turn === this.s.turn) {
       const m = this.warden();
       const ph = m?.phase || 0;
-      if (m && m.memory?.shrugPotion && !m.shrugged?.[ph] && dist(m.x, m.y, x, y) <= r && this.blastReaches(x, y, m.x, m.y)) {
-        (m.shrugged ||= {})[ph] = true;
+      const cap = m?.memory?.shrugPotion === true ? 1 : Number(m?.memory?.shrugPotion) || 0; // a count at tier 2
+      if (m && cap > 0 && Number(m.shrugged?.[ph] || 0) < cap && dist(m.x, m.y, x, y) <= r && this.blastReaches(x, y, m.x, m.y)) {
+        (m.shrugged ||= {})[ph] = cap > 1 ? Number(m.shrugged[ph] || 0) + 1 : true;
         const f = fn;
         fn = (a) => (a === m ? undefined : f(a));
         this.msg('It remembers an alchemist. The potion runs off it like rain off slate.', 'warn');
@@ -849,7 +909,7 @@ export function guardLamps(proto) {
   };
   const damage = proto.damage;
   proto.damage = function damageWarden(target, n, kind, source, crit) {
-    if (target !== this.player && target.memory?.fireproof && !(target.phase > 0) && FIRE_KINDS.has(kind)) {
+    if (target !== this.player && target.memory?.fireproof && (!(target.phase > 0) || target.memory.fireproofAll) && FIRE_KINDS.has(kind)) {
       if (target._fireTurn !== this.s.turn) { target._fireTurn = this.s.turn; this.msg('It remembers a sapper. The fire finds nothing in it to burn.', 'warn'); }
       return;
     }
@@ -859,7 +919,7 @@ export function guardLamps(proto) {
   };
   const addStatus = proto.addStatus;
   proto.addStatus = function addStatusWarden(a, k, turns) {
-    if (a !== this.player && k === 'burning' && a.memory?.fireproof && !(a.phase > 0)) return false;
+    if (a !== this.player && k === 'burning' && a.memory?.fireproof && (!(a.phase > 0) || a.memory.fireproofAll)) return false;
     return addStatus.call(this, a, k, turns);
   };
   const combatOf = proto.combatOf;
@@ -947,6 +1007,14 @@ export function registerLamp(c, depth, name) {
   }
   if (!first) return null;
   const lines = [L.REGISTER_TEXT.firstOne(depth)];
+  // Long game III: the district's last lamp came in, and its people open a stall
+  // in Emberwell (src/stalls.js; folded on the Night card by foldStallLines).
+  const district = districtAt(depth);
+  if (district && STALLS.some((st) => st.stall === district.id)) {
+    const depths = [];
+    for (let d = Math.max(district.depths[0], L.LAMP_DEPTHS[0]); d <= Math.min(district.depths[1], L.LAMP_DEPTHS[1]); d++) depths.push(d);
+    if (depths.every((d) => d === depth || lampEntry(c, d))) lines.push(STALL_TEXT.opens(district.name));
+  }
   if (!c.flags.lampsAll && lampRegister(c).ever >= LAMP_COUNT) {
     c.flags.lampsAll = night;
     lines.push(L.REGISTER_TEXT.all(LAMP_COUNT));

@@ -90,13 +90,15 @@ export const townMethods = {
   // ---------- the town ----------
   makeTown() {
     const shops = this.reg.shops || [];
-    const lv = generateTown(this.rng, shops);
+    // Long game III: the district stalls the Chronicle has opened (src/stalls.js).
+    // Placed without dice, after the town's own draws: with none, the town is as it was.
+    const lv = generateTown(this.rng, shops, this.townStalls?.() || []);
     if (!this.s.town) this.initTown();
     return lv;
   },
   initTown() {
     this.s.town = { stock: {}, stash: [], trips: 0 };
-    for (const shop of this.reg.shops || []) { this.s.town.stock[shop.id] = []; this.restockShop(shop, true); }
+    for (const shop of this.reg.shops || []) { if (shop.stall) continue; this.s.town.stock[shop.id] = []; this.restockShop(shop, true); } // a district stall keeps no shelf (src/stalls.js)
   },
   // The depth whose goods the shops carry: a little deeper than you have been.
   stockDepth() { return Math.min(14, Math.max(2, this.s.stats.deepest + 1)); },
@@ -148,7 +150,7 @@ export const townMethods = {
   restockTown() {
     const t = this.s.town;
     t.trips = (t.trips || 0) + 1;
-    for (const shop of this.reg.shops || []) this.restockShop(shop);
+    for (const shop of this.reg.shops || []) if (!shop.stall) this.restockShop(shop);
   },
   // A town kept from before a shop existed (an older save, or a mod added since)
   // has no door for it. Give it one on its plot, or failing that on any plot with
@@ -163,6 +165,7 @@ export const townMethods = {
     if (orphans.length) lv.shops = lv.shops.filter((sh) => this.shopDef(sh.id));
     const used = (pl) => lv.shops.some((sh) => sh.rect && sh.rect.x === pl.x && sh.rect.y === pl.y);
     for (const shop of this.reg.shops || []) {
+      if (shop.stall) continue; // a district stall stands in the street (fitStalls), not on a plot
       if (lv.shops.some((sh) => sh.id === shop.id)) continue;
       if (this.s.town) (this.s.town.stock ||= {})[shop.id] ||= []; // filled at the next restock
       const plots = [TOWN_PLOTS[shop.plot], ...TOWN_PLOTS].filter((pl) => pl && !used(pl));
@@ -380,6 +383,7 @@ export const townMethods = {
     s.level = unpackLevel(kept.level);
     if (s.depth === 0) this.fitShops(s.level);
     s.monsters = kept.monsters; s.items = kept.items; s.wanderers = kept.wanderers || 0;
+    if (s.depth === 0) this.fitStalls?.(s.level); // after the monsters: never on a townsperson
     // (Older saves have no pop: count what is there now.)
     s.levelPop = kept.pop ?? this.hostileCount();
     for (const m of s.monsters) { m.hunting = false; m.target = null; m.lost = 0; }

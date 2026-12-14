@@ -124,7 +124,7 @@ export const LAMP_TEXT = {
   home: 'You hold on to the post. The line pulls you up through the dark in a rush of warm air, and sets you down in Emberwell.',
   postNone: 'The lamp post hums faintly. If a city lamp were burning somewhere below, you could ride the line down to it.',
   postTitle: 'Ride the lamp line',
-  postText: (gold) => `Every lamp you have lit below is on the line. Hold on to the post and pay the lamplighters' fare: ${LINE_COST} gold a depth. You have ${gold} gold.`,
+  postText: (gold) => `Every lamp you have lit below is on the line, and every kept lamp no deeper than you have been. Hold on to the post and pay the lamplighters' fare: ${LINE_COST} gold a depth. You have ${gold} gold.`,
   postLeave: 'You let go of the post.',
   poor: (cost) => `The fare is ${cost} gold. You don't have it.`,
   ride: 'The line drops you down through the dark in a rush of warm air, and sets you down beside the lamp.',

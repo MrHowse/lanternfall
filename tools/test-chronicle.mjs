@@ -7,6 +7,7 @@ import { Game } from '../src/game.js';
 import { addSection, getSection, sectionsHtml } from '../src/tooltip.js';
 import { emptyChronicle, advanceChronicle, registerChronicleReducer, normaliseChronicle, LINE_MAX, GUTTERS_MAX, readChronicleText, CHRONICLE_KEY, CHRONICLE_BACKUP_KEY, backupChronicleText, chronicleBackupKey, CHRONICLE_BACKUPS_MAX, unreadableNote, descentRates, DESCENTS_LAST, CHRONICLE_VERSION, CHRONICLE_MIGRATIONS, migrateChronicle, chronicleVersion, FAITH_TOTAL_KEYS } from '../src/chronicle.js';
 import { makeExport, readExport } from '../src/transfer.js';
+import { masteryFromRecords } from '../src/data/mastery.js';
 import { v1VeteranText, chronicleFor } from './chronicle-fixtures.mjs';
 import { installChronicleUi } from '../src/ui-chronicle.js';
 import { MEMORIES, memoryFor, memoriesFor, aName, theName, FALL_WINDOW } from '../src/data/memories.js';
@@ -63,7 +64,7 @@ const stepOn = (g, gl) => {
 
 test('chronicle: empty chronicle has the reserved keys and survives a JSON round trip', () => {
   const c = emptyChronicle();
-  for (const k of ['v', 'night', 'totals', 'records', 'line', 'gutters', 'lore', 'codex', 'wardenMemory', 'hints', 'flags', 'mods', 'legends']) assert.ok(k in c, k);
+  for (const k of ['v', 'night', 'totals', 'records', 'line', 'gutters', 'lore', 'codex', 'wardenMemory', 'hints', 'flags', 'mods', 'legends', 'monsters', 'ledger', 'wardenTier', 'callings', 'keptLamps']) assert.ok(k in c, k);
   const { chron } = advanceChronicle(c, SUM(), [death(REC())]);
   const back = normaliseChronicle(JSON.parse(JSON.stringify(chron)));
   assert.deepEqual(back, chron);
@@ -146,6 +147,23 @@ test('chronicle versions: the frozen v1 veteran loads unchanged in meaning', () 
   assert.equal(chron.totals.dawnWins, 0, 'totals.dawnWins starts at 0');
   for (const d of reg.callings) if (d.unlock) assert.equal((chron.totals[d.unlock.stat] || 0) >= d.unlock.n, (raw.totals[d.unlock.stat] || 0) >= d.unlock.n, d.id);
   assert.deepEqual(descentRates(chron.records, chron.totals), descentRates(raw.records, raw.totals));
+  // Calling mastery (group 10's step 5 -> 6): chron.callings is rebuilt from the
+  // records the v1 Chronicle kept, one entry per calling it shows, deepest and
+  // wins as those records say (a win counts as MASTERY_WIN_DEPTH).
+  assert.ok(!('callings' in raw), 'a v1 Chronicle has no callings');
+  assert.deepEqual(chron.callings, masteryFromRecords(raw.records));
+  const shown = new Set(raw.records.map((r) => r.calling || r.kit || 'wanderer'));
+  assert.ok(shown.size > 0, 'the v1 veteran kept records with callings');
+  assert.deepEqual(new Set(Object.keys(chron.callings)), shown);
+  for (const id of shown) {
+    const rs = raw.records.filter((r) => (r.calling || r.kit || 'wanderer') === id);
+    assert.equal(chron.callings[id].runs, rs.length, `callings.${id}.runs`);
+    assert.equal(chron.callings[id].wins, rs.filter((r) => r.won).length, `callings.${id}.wins`);
+    assert.ok(chron.callings[id].deepest >= Math.max(...rs.map((r) => r.deepest || 0)), `callings.${id}.deepest`);
+  }
+  // Kept lamps (group 10's step 5 -> 6): none in a v1 Chronicle, so none kept.
+  assert.ok(!('keptLamps' in raw), 'a v1 Chronicle has no kept lamps');
+  assert.deepEqual(chron.keptLamps, {});
   // Loading again changes nothing (the chain runs once), and the next night folds the same.
   assert.deepEqual(readChronicleText(JSON.stringify(chron)).chron, chron);
   assert.equal(readChronicleText(JSON.stringify(chron)).from, CHRONICLE_VERSION);
@@ -187,7 +205,8 @@ test('chronicle: reducers see events in order; a mod counts goblin kills in chro
   registerChronicleReducer('test-goblins', (c, e) => { c.mods.test = (c.mods.test || 0) + e.n; return `Goblins: ${c.mods.test}`; });
   const r = advanceChronicle(emptyChronicle(), SUM(), [{ t: 'test-goblins', n: 2 }, { t: 'test-goblins', n: 3 }]);
   assert.equal(r.chron.mods.test, 5);
-  assert.deepEqual(r.changes, ['Goblins: 2', 'Goblins: 5']);
+  // (A first night to depth 7 also opens the wanderer's second kit: calling mastery, tools/test-mastery.mjs.)
+  assert.deepEqual(r.changes.filter((l) => !/another way to pack/.test(l)), ['Goblins: 2', 'Goblins: 5']);
   assert.equal(advanceChronicle(emptyChronicle(), SUM({ tally: { pies: 2 } }), []).chron.totals.pies, 2);
 });
 
@@ -454,7 +473,7 @@ test('grudge: a unique that took a lantern carries it, is tougher, lights up, an
   g.damage(m, 9999, 'melee', g.player);
   const drops = g.s.items.slice(items).map((it) => it.type);
   assert.ok(drops.includes('mace') && drops.includes('oil'));
-  assert.equal(g.s.chronOut.at(-1).act, 'avenged');
+  assert.equal(g.s.chronOut.filter((e) => e.t === 'gutter').at(-1).act, 'avenged'); // (the Wick Ledger's 'contract' event for the standing grudge follows it)
   const r = advanceChronicle(g.s.chron, g.summary(), g.s.chronOut);
   assert.equal(r.chron.gutters.length, 0);
   assert.equal(memoriesFor(r.chron.line)[0]?.id !== 'grudge-unique', true, 'the grudge is settled');

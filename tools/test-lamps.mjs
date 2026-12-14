@@ -838,7 +838,7 @@ test('the relight contract: offered for a dark lamp, done when it burns', () => 
   assert.ok(seen > 0, 'the Wick Ledger posts relight contracts');
 });
 
-test('the Warden remembers: a win records the calling, three at most, oldest forgotten', () => {
+test('the Warden remembers: a win records the calling, the last three met, oldest forgotten', () => {
   const g = onDepth(15, 'mem-0');
   g.emit('win');
   assert.ok(g.s.chronOut.some((e) => e.t === 'win' && e.calling === 'wanderer'));
@@ -849,9 +849,13 @@ test('the Warden remembers: a win records the calling, three at most, oldest for
   assert.ok(r.changes.some((x) => /Warden will remember a sellsword/.test(x)));
   chron = r.chron;
   for (const id of ['alchemist', 'veteran', 'sapper']) chron = won(chron, id).chron;
-  assert.deepEqual(chron.wardenMemory, ['alchemist', 'veteran', 'sapper']);
+  // The Chronicle keeps more (the Warden's long memory, src/tiers.js); tier 0 meets the last three.
+  assert.deepEqual(chron.wardenMemory, ['sellsword', 'alchemist', 'veteran', 'sapper']);
+  const meets = (c) => { const h = onDepth(15, 'mem-0', { chronicle: c }); return h.warden().remembers; };
+  assert.deepEqual(meets(chron), ['an alchemist', 'a veteran', 'a sapper']);
   chron = won(chron, 'alchemist').chron;
-  assert.deepEqual(chron.wardenMemory, ['veteran', 'sapper', 'alchemist'], 'a repeat moves to newest');
+  assert.deepEqual(chron.wardenMemory, ['sellsword', 'veteran', 'sapper', 'alchemist'], 'a repeat moves to newest');
+  assert.deepEqual(meets(chron), ['a veteran', 'a sapper', 'an alchemist']);
 });
 
 // A Warden that remembers these callings, on its hall, with the player kept well away.
