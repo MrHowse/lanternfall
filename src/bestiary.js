@@ -57,10 +57,12 @@ export const bestiaryMethods = {
     }
     if (d.snuff && this.onDawnRoad?.()) this.roadSnuff?.(m); // the Dawnstone cannot be put out (src/dawnroad.js)
     else if (d.snuff && p.lanternOn && p.oil > 0 && !this.ask?.('snuffFails', false, m)) {
+      const before = p.oil;
       p.oil = Math.max(0, p.oil - d.snuff);
       p.lanternOn = false;
       p.restDim = false;
       this.msg(`${this.name(m, true)} lays a cold hand over your lantern. The flame shrinks to nothing. (Press f to open it again.)`, 'bad');
+      this.oilGone?.(before, 'It takes {n} oil with it.');
       this.fx.push({ t: 'drain', x: p.x, y: p.y });
       this.interrupt = 'oil';
     }
@@ -68,8 +70,9 @@ export const bestiaryMethods = {
 
   shotHit(m, target, r) {
     if (r.drainOil && target === this.player && target.hp > 0 && target.oil > 0) {
+      const before = target.oil;
       target.oil = Math.max(0, target.oil - r.drainOil * (1 - (this.trait('drainResist') || 0)));
-      this.msg('Soot clogs your lantern, and the flame gutters.', 'bad');
+      this.oilGone(before, 'Soot clogs your lantern, and the flame gutters ({n} oil).');
       this.fx.push({ t: 'drain', x: target.x, y: target.y });
     }
   },

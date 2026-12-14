@@ -149,6 +149,21 @@ goes back to the table above. The changes are kept with your settings in this
 browser; the action bar, Help's Keys tab and the key on each hint follow them,
 but Help's paragraphs still name the usual keys.
 
+Some keys guard you from a slip. In the pack, each item keeps its letter
+from the moment you pick it up until it leaves the pack, so using or dropping
+one thing never renumbers the rest. Dropping something you wear or wield asks
+first: press `D` (or Drop) again. `Esc` with something dangerous in view asks
+first too ("Press Esc again for the menu"), and an `Esc` just after you close
+an aim or a sheet is ignored, so a second press never drops you out of a fight.
+When `x` stops for something that is not hunting you, `x` again explores past
+it for 20 steps (only a hunter stops it then); with your lantern dry and a flask
+in the pack it stops once to say so; and before its first swim on a level while
+you carry flasks it stops once to say a stroke may cost one. What you dropped
+stays where you dropped it (`g` takes it back), and with fewer than four free
+slots, spare weapons and armour are left lying (`g` takes them). `r` will not
+rest on a bellows vent, and resting runs at the Instant pace while nothing is in
+view.
+
 
 ## A tour of the systems
 

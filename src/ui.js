@@ -2,6 +2,7 @@
 // its public commands and redraws after every one.
 import { Game, MAX_DEPTH, INV_MAX, SAVE_VERSION, xpNeed, ATTRS, ATTR_NAMES, ATTR_BASE, ATTR_MAX, attrCost, buildCost, attrPool, recommendedAttr, validateBuild, attrEffects, applyAncestry, NAMES } from './game.js';
 import { WORKS } from './data/works.js';
+import { packLetters, byLetter } from './letters.js';
 import { TOWN_NAME, STASH_MAX } from './data/shops.js';
 import { CARRIED_TEXT } from './data/carried.js';
 import { Renderer } from './render.js';
@@ -14,6 +15,10 @@ import { AMMO_NAMES } from './archery.js';
 import { EQUIP_SLOTS, SLOT_NAMES, slotsFor, lensFacts } from './data/lenses.js';
 import { INK_WORDS } from './data/inkdark.js';
 
+// The sweep's Playability batch: Escape and the menu (P7), explore again (P2), the drop question (P3).
+const ESC_SWALLOW = 400, ESC_AGAIN = 2000; // ms
+const EXPLORE_ANYWAY = 20; // steps a second x explores past things that are not hunting you
+const theName = (n) => (/^the /i.test(n) ? n : `the ${n}`);
 // Keys for commands (directions are handled separately).
 const KEYMAP = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', '<': 'upstairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', v: 'fire', f: 'lantern', c: 'char', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
 Object.assign(KEYMAP, { '[': 'dialdown', ']': 'dialup', d: 'setdown' }); // w1-lantern
@@ -68,7 +73,6 @@ const storageWorks = store.works();
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => document.getElementById(id);
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
-const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 // "a deep ogre", "an ogre", but "the Hollow Warden", "Grubnak", "poison".
 const randomName = () => NAMES[Math.floor(Math.random() * NAMES.length)];
 const signed = (n) => (n > 0 ? '+' + n : n < 0 ? '\u2212' + -n : '\u00b10');
@@ -314,6 +318,7 @@ export class UI {
     const act = keymap[e.code === 'Numpad5' ? 'Numpad5' : e.key];
     // A held key repeats only waiting and zooming.
     if (e.repeat && !['wait', 'zoomin', 'zoomout'].includes(act)) return;
+    if (act === 'menu' && !this.escapeOk()) { e.preventDefault(); return; }
     if (act) { e.preventDefault(); this.command(act); }
   }
 
@@ -325,7 +330,7 @@ export class UI {
     if (g.s.over && !['help', 'sound', 'soundsheet', 'describe', 'menu', 'char', 'lightview'].includes(act)) return;
     switch (act) {
       case 'wait': this.do(() => g.wait()); break;
-      case 'explore': this.runAuto(() => g.exploreStep(), 'Exploring'); break;
+      case 'explore': this.explore(); break;
       case 'rest': {
         const p = g.player;
         if (p.hp >= p.maxHp && !p.status.poison) { g.msg('You are already rested.', 'dim'); this.after(); break; }
@@ -386,6 +391,23 @@ export class UI {
 
   do(fn) { fn(); this.after(); }
 
+  // Auto-explore. A second x at the spot where it was just refused for things
+  // that are not hunting you explores on for EXPLORE_ANYWAY steps (only a hunter
+  // stops it then: game.braveLeft, Playability P2).
+  explore() {
+    const g = this.game, here = () => `${g.s.depth}:${g.player.x},${g.player.y}:${g.s.turn}`;
+    if (this.exploreRefused && this.exploreRefused === here()) {
+      g.braveLeft = EXPLORE_ANYWAY;
+      g.msg('You go on exploring, an eye on it.', 'dim');
+    }
+    this.exploreRefused = null;
+    this.runAuto(() => {
+      const r = g.exploreStep();
+      if (typeof r === 'string' && / Explore again to go on anyway\.$/.test(r)) this.exploreRefused = here();
+      return r;
+    }, 'Exploring', () => { g.braveLeft = 0; });
+  }
+
   goStairs() {
     const g = this.game, p = g.player, lv = g.level;
     if (g.umbralStairHere?.()) { g.takeUmbralStair(); this.after(); return; } // w2-umbral: the lightless stair
@@ -395,7 +417,7 @@ export class UI {
       this.after(); return;
     }
     const { x, y } = lv.stairs;
-    this.runAuto(() => { const r = g.travelStep(x, y); if (r === 'arrived') { g.descend(); return 'done'; } return r; }, 'Heading for the stairs');
+    this.runAuto(() => { g.autoDescend = true; const r = g.travelStep(x, y); g.autoDescend = false; if (r === 'arrived') { g.descend(); return 'done'; } return r; }, 'Heading for the stairs');
   }
 
   // '<': climb, or walk to the stairs up (every depth has them where you arrived).
@@ -437,7 +459,10 @@ export class UI {
     const tick = () => {
       if (!this.auto) return;
       g.interrupt = null;
+      g.blockAt = null;
+      const said = g.msgCount;
       const r = step();
+      if (r === 'blocked' && g.msgCount === said) g.msg(this.blockedLine(), 'dim'); // never a silent stop (P8)
       this.after();
       if (r !== null || (g.interrupt && !ignore.includes(g.interrupt)) || g.s.over || g.s.pendingPerks || g.s.pendingChoice?.kind === 'dawnstone') {
         if (typeof r === 'string' && !['arrived', 'rested', 'over', 'blocked', 'done', 'stop'].includes(r)) { g.msg(r, g.blocker && r === g.lastBlock ? 'warn' : 'info'); }
@@ -448,6 +473,14 @@ export class UI {
       this.auto.timer = setTimeout(tick, this.autoDelay ? this.autoDelay() : this.r.reduced ? 10 : 45); // pace: src/ui-pace.js
     };
     tick();
+  }
+
+  // Why a walk stopped when nothing else said: what stands on the next square.
+  blockedLine() {
+    const g = this.game, at = g.blockAt;
+    const m = at && g.monsterAt(at[0], at[1]);
+    if (m && g.canSee(m)) return `${g.name(m, true)} is in the way.`;
+    return 'Something is in the way.';
   }
 
   stopAuto() {
@@ -700,7 +733,7 @@ export class UI {
     this.after();
   }
 
-  endTarget() { this.targeting = null; this.r.target = null; this.banner(null); }
+  endTarget() { this.targeting = null; this.r.target = null; this.banner(null); this.closedAt = Date.now(); }
 
   // ---------- after every action ----------
   after() {
@@ -833,12 +866,13 @@ export class UI {
     $('gear').innerHTML = gear.join('');
     const pack = p.inv.filter((it) => !g.isEquipped(it));
     $('pack-count').textContent = `${p.inv.length} / ${INV_MAX}`;
-    // By kind, under small headings, as the pack screen lists it (PACK_GROUPS); letters unchanged.
+    // By kind, under small headings, as the pack screen lists it (PACK_GROUPS); each item keeps its letter (src/letters.js).
+    packLetters(p.inv);
     $('pack').innerHTML = pack.length ? this.groupedRows(this.inUseFirst(pack), (it) => {
       const d = g.idef(it);
       // A staff says when its next charge comes back (src/staves.js).
       const tip = d.kind === 'staff' ? ` title="${esc(g.staffFacts(it))}"` : '';
-      return `<button class="row" data-item="${it.id}" data-tip-fn="item"${tip}><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${LETTERS[p.inv.indexOf(it)]}</span></button>`;
+      return `<button class="row" data-item="${it.id}" data-tip-fn="item"${tip}><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${it.letter}</span></button>`;
     }) : '<div class="empty">Empty.</div>';
     this.r.minimap($('mini'));
   }
@@ -937,7 +971,25 @@ export class UI {
     $('modal').hidden = true;
     $('app').inert = false;
     this.modalKey = null;
+    this.closedAt = Date.now();
     if (this.game) this.after();
+  }
+
+  // Escape on the map (Playability P7): never straight out of a fight. Swallowed
+  // just after an aim or a sheet closed (ESC_SWALLOW ms: the same press, or one
+  // too many); with a danger in view, the first asks and a second within
+  // ESC_AGAIN ms opens the menu. True when the menu may open.
+  escapeOk() {
+    const g = this.game, now = Date.now();
+    if (now - (this.closedAt || -Infinity) < ESC_SWALLOW) return false;
+    if (g && !g.s.over && g.dangers().length && !(this.escArm && now - this.escArm < ESC_AGAIN)) {
+      this.escArm = now;
+      g.msg('Press Esc again for the menu.', 'dim');
+      this.after();
+      return false;
+    }
+    this.escArm = 0;
+    return true;
   }
 
   showTitle() {
@@ -1178,7 +1230,9 @@ export class UI {
       const nm = $('c-name');
       nm.oninput = () => { d.name = nm.value; const h = $('sheet').querySelector('.preview h4'); if (h) h.textContent = `${d.name.trim() || 'Your character'}, ${withArticle(this.buildLabel(d))}`; };
       $('c-rname').onclick = () => { d.name = randomName(); draw(); };
-      $('c-rec').onclick = () => { recommend(); draw(); };
+      // Recommended hands the focus to Begin, so the Enter that follows begins
+      // (it pressed Recommended again before: Playability P10).
+      $('c-rec').onclick = () => { recommend(); draw(); $('c-go')?.focus({ preventScroll: true }); };
       $('c-rand').onclick = () => {
         const pick = (list) => { const ok = list.filter((x) => this.unlocked(x)); return ok[Math.floor(Math.random() * ok.length)].id; };
         d.ancestry = pick(reg.ancestries); d.calling = pick(reg.callings); d.name = randomName();
@@ -1186,6 +1240,7 @@ export class UI {
         for (let guard = 0; guard < 100 && left() > 0; guard++) { const k = ATTRS[Math.floor(Math.random() * 4)]; if (canUp(k)) d.attr[k]++; else if (!ATTRS.some(canUp)) break; }
         touched = true;
         draw();
+        $('c-go')?.focus({ preventScroll: true }); // as Recommended does
       };
       $('c-go').onclick = begin;
       $('c-back').onclick = back;
@@ -1347,7 +1402,8 @@ export class UI {
     // Opened from the side panel: that item. Otherwise the first thing you could
     // use, not the weapon in your hand (whose button would be Remove).
     let sel = selectId != null ? Math.max(0, list.findIndex((it) => it.id === selectId)) : Math.max(0, list.findIndex((it) => !g.isEquipped(it)));
-    const letter = (it) => LETTERS[inv.indexOf(it)];
+    packLetters(inv);
+    const letter = (it) => it.letter;
     const verb = (it) => {
       const d = g.idef(it);
       if (slotsFor(d.kind).length) return g.isEquipped(it) ? 'Remove' : d.kind === 'weapon' ? 'Wield' : d.kind === 'lens' ? 'Fit' : 'Wear';
@@ -1365,11 +1421,12 @@ export class UI {
           <div class="detail">${it ? `
             <h3><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span>${esc(g.itemName(it))}</h3>
             ${facts ? `<p class="k">${facts}</p>` : ''}
+            ${dropAsk === it.id ? `<p class="drop-ask" role="alert" style="color:var(--amber,#ffb860)">Drop ${esc(theName(g.itemName(it, false)))} you are ${g.idef(it).kind === 'weapon' ? 'wielding' : 'wearing'}? Drop again to let it go.</p>` : ''}
             ${mode === 'use' ? this.compareHtml(it, known) : ''}
             <p>${esc(known ? d.desc : 'You don’t know what this does yet. Use it to find out, or throw it at something.')}</p>
             <div class="btns">
               ${mode === 'throw' ? '<button class="btn main" id="i-throw"><kbd>Enter</kbd> Throw</button>' : `<button class="btn main" id="i-use"><kbd>Enter</kbd> ${verb(it)}</button><button class="btn" id="i-throw"><kbd>T</kbd> Throw</button>`}
-              <button class="btn" id="i-drop"><kbd>D</kbd> Drop</button>
+              <button class="btn" id="i-drop"><kbd>D</kbd> ${dropAsk === it.id ? 'Yes, drop it' : 'Drop'}</button>
               <button class="btn" id="i-close"><kbd>Esc</kbd> Close</button>
             </div>` : ''}</div>
         </div>
@@ -1393,20 +1450,27 @@ export class UI {
       this.closeModal(); g.useItem(it.id); this.after();
     };
     const doThrow = () => { const it = list[sel]; this.closeModal(); this.startThrow(it.id); };
-    const doDrop = () => { const it = list[sel]; this.closeModal(); g.drop(it.id); this.after(); };
+    // Dropping what you wear or wield asks first (P3): Drop again to let it go.
+    let dropAsk = null;
+    const doDrop = () => {
+      const it = list[sel];
+      if (g.isEquipped(it) && dropAsk !== it.id && !g.isStuck?.(it)) { dropAsk = it.id; draw(); return; }
+      this.closeModal(); g.drop(it.id); this.after();
+    };
     this.openModal('', (e) => {
       // The key that opened the menu (i, z or t, or the key you chose for it) closes it,
       // unless it is also the letter of an item here.
       const own = { use: 'inv', zap: 'zap', throw: 'throw' }[mode];
-      const byLetter = e.key.length === 1 ? list.indexOf(inv[LETTERS.indexOf(e.key)]) : -1;
-      if (e.key === 'Escape' || (this.keymap[e.key] === own && byLetter < 0)) { e.preventDefault(); this.closeModal(); return; }
+      const hit = e.key.length === 1 ? byLetter(inv, e.key) : null;
+      const byLetterAt = hit ? list.indexOf(hit) : -1;
+      if (e.key === 'Escape' || (this.keymap[e.key] === own && byLetterAt < 0)) { e.preventDefault(); this.closeModal(); return; }
       if (e.key === 'Enter') { e.preventDefault(); mode === 'throw' ? doThrow() : doUse(); return; }
       if (e.key === 'T') { doThrow(); return; }
       if (e.key === 'D') { doDrop(); return; }
       if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(list.length - 1, sel + 1); draw(); return; }
       if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); draw(); return; }
-      if (byLetter >= 0) {
-        sel = byLetter;
+      if (byLetterAt >= 0) {
+        sel = byLetterAt;
         if (mode === 'throw') doThrow(); else if (mode === 'zap') doUse(); else draw();
       }
     });
@@ -1640,12 +1704,16 @@ export class UI {
     const g = this.game, shop = g.shopDef(g.s.shop);
     let note = '';
     const did = (fn) => { const n = g.s.log.length; fn(); note = g.s.log.length > n ? g.s.log[g.s.log.length - 1].text : ''; this.boardArmed.clear(); this.after(); draw(); };
+    // Each posted contract keeps the number it had when the board opened, so
+    // taking one does not renumber the rest (Playability P10: "pressed 3 and nothing happened").
+    const nums = new Map(g.bounties().offers.map((c, i) => [c, i + 1]));
+    const numOf = (c) => nums.get(c) || (nums.set(c, Math.max(0, ...nums.values()) + 1), nums.get(c));
     const draw = () => {
       const B = g.bounties(), p = g.player;
       const full = B.active.length >= 2;
       const standing = g.standingBounties?.() || [];
       const ready = [...B.active, ...standing].filter((c) => g.bountyProgress(c).done).length;
-      const offer = (c, i) => `<button class="perk" data-i="${i}"${full ? ' disabled' : ''}><kbd>${i + 1}</kbd><b>${esc(g.bountyTitle(c))}</b><span>${esc(c.note || '')}</span><span class="k">Reward: ${esc(g.bountyReward(c))}</span></button>`;
+      const offer = (c, i) => `<button class="perk" data-i="${i}"${full ? ' disabled' : ''}><kbd>${numOf(c)}</kbd><b>${esc(g.bountyTitle(c))}</b><span>${esc(c.note || '')}</span><span class="k">Reward: ${esc(g.bountyReward(c))}</span></button>`;
       // Giving up is for good, so it takes two presses: the first arms the button.
       const held = (c) => {
         const pr = g.bountyProgress(c), armed = this.boardArmed.has(c.id);
@@ -1680,8 +1748,8 @@ export class UI {
       if (e.key === 'Escape') { e.preventDefault(); this.closeModal(); return; }
       // Enter while a Give up is armed confirms that (even if focus has wandered off the button).
       if (e.key === 'Enter') { e.preventDefault(); const armed = [...this.boardArmed][0]; if (armed) { $('sheet').querySelector(`[data-drop="${CSS.escape(armed)}"]`)?.click(); return; } did(() => g.claimBounties()); return; }
-      const n = Number(e.key);
-      if (n >= 1 && n <= g.bounties().offers.length) did(() => g.acceptBounty(n - 1));
+      const n = Number(e.key), k = g.bounties().offers.findIndex((c) => numOf(c) === n);
+      if (n >= 1 && k >= 0) did(() => g.acceptBounty(k));
     });
     $('sheet').classList.add('wide');
     this.onModalClose = () => g.leaveShop();

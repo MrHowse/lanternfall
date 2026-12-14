@@ -8,6 +8,7 @@
 //      brisk    (default) 15 ms a step over ground you have already seen, slowing
 //               towards 45 ms when a step shows you a lot that is new
 //      instant  no wait at all while nothing is in view; brisk otherwise
+//    Resting always plays as instant while nothing is in view (Playability P11).
 // 2. A performance meter for anyone tuning the renderer: Ctrl+Shift+P shows
 //    frame time, frames a second, the time the last turn took and the time the
 //    screen took to catch up with it (UI.after: the panels and the log). On a
@@ -33,7 +34,10 @@ const PACE_HINT = {
 
 // The wait before the next automatic step (pure, so it can be tested).
 // newTiles: tiles first seen on the last step; anything: a monster is in view.
-export function paceDelay(mode, newTiles, anything, reduced = false) {
+// rest: resting, which plays at Instant's pace whatever the setting while
+// nothing is in view (Playability P11: a long rest is waiting, not watching).
+export function paceDelay(mode, newTiles, anything, reduced = false, rest = false) {
+  if (rest && !anything) return 0;
   if (reduced) return PACE.reduced;
   if (mode === 'calm') return PACE.calm;
   if (mode === 'instant' && !anything) return 0;
@@ -57,7 +61,7 @@ export function installPaceUi(UI) {
     const was = this._paceSeen && this._paceSeen.lv === lv ? this._paceSeen.n : seen;
     this._paceSeen = { lv, n: seen };
     const anything = g.visibleMonsters().some((m) => !g.harmless(m));
-    return paceDelay(this.autoPace(), seen - was, anything, !!this.r?.reduced);
+    return paceDelay(this.autoPace(), seen - was, anything, !!this.r?.reduced, this.auto?.label === 'Resting');
   };
 
   // Instant, with nothing in view: several steps between screen updates (the
@@ -65,10 +69,11 @@ export function installPaceUi(UI) {
   // the auto loop itself would stop for.
   const runAuto = P.runAuto;
   P.runAuto = function (step, ...rest) {
+    const resting = rest[0] === 'Resting'; // rest batches as Instant does, whatever the setting (P11)
     const batched = () => {
       const g = this.game;
       let r = step();
-      if (this.autoPace() !== 'instant') return r;
+      if (this.autoPace() !== 'instant' && !resting) return r;
       const t0 = performance.now();
       for (let k = 1; k < PACE.instantBatch && r === null && performance.now() - t0 < PACE.instantBudget; k++) {
         if (g.interrupt || g.s.over || g.s.pendingPerks || g.s.pendingChoice || g.s.shop || g.fx.some((e) => e.t === 'level' || e.t === 'card')) break;

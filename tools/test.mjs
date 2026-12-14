@@ -434,6 +434,7 @@ test('auto-explore and travel reach the stairs on fresh levels (monsters removed
     for (let i = 0; i < 5000; i++) {
       if (g.s.pendingPerks) g.choosePerk(0);
       reason = g.exploreStep();
+      if (reason && / again to swim\.$/.test(reason)) { reason = null; continue; } // the once-a-level canal ask (Playability P4): press again
       if (reason) break;
     }
     assert.ok(reason && !/blocked/.test(reason), `explore stopped with "${reason}" (seed explore-${s})`);
@@ -463,7 +464,7 @@ test('auto-explore terminates with sleeping monsters about (no flip-flopping pat
     g.player.maxHp = g.player.hp = 1e6;
     g.afterMove();
     let reason = null, i = 0;
-    for (; i < 6000 && !reason; i++) { if (g.s.pendingPerks) g.choosePerk(0); reason = g.exploreStep(); }
+    for (; i < 6000 && !reason; i++) { if (g.s.pendingPerks) g.choosePerk(0); reason = g.exploreStep(); if (reason && / again to swim\.$/.test(reason)) reason = null; } // the canal ask (P4)
     assert.ok(reason, `explore never finished (seed sleepers-${s}, depth ${depth})`);
     assert.ok(reason === 'Explored. Press > to head for the stairs.' || / is asleep across your path\. .*another way round\.$/.test(reason) || reason === 'Nothing left to explore here.', `odd reason "${reason}"`);
     if (/asleep across your path/.test(reason)) assert.ok(g.blocker && g.blocker.asleep, 'blocker is reported');

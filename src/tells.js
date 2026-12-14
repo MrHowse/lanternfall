@@ -285,6 +285,16 @@ export const tellMethods = {
     this.fx.push({ t: 'dust', cells: cage.cells.map(([i]) => [i % lv.w, (i / lv.w) | 0]) });
     return cage;
   },
+  // Walking into a cage's bone (P8): say what it is and how long it holds. True if it said.
+  cageBump(x, y) {
+    const s = this.s, lv = this.level;
+    if (!s.tellCages?.length || tileAt(lv, x, y) !== T.PILLAR) return false;
+    const i = idx(lv, x, y), c = s.tellCages.find((k) => k.depth === s.depth && k.cells.some(([j]) => j === i));
+    if (!c) return false;
+    const n = Math.max(1, c.until - s.turn);
+    this.msg(`Bone bars the way: the priest’s cage. It crumbles in ${n} turn${n === 1 ? '' : 's'}.`, 'dim');
+    return true;
+  },
   // 'turn' event: cages whose time is up crumble.
   cageTurn() {
     const s = this.s;

@@ -145,7 +145,7 @@ export const echoesMethods = {
     const shown = this.lastNightShown();
     if (shown && !e.shown) {
       e.shown = true;
-      this.msg(ECHO_TEXT.seen, 'story');
+      this.msg(e.who ? ECHO_TEXT.seen : ECHO_TEXT.seenOld, 'story');
       this.fx.push({ t: 'echoShimmer', x: e.x, y: e.y });
       this.interrupt = this.interrupt || 'echo';
     }

@@ -219,6 +219,7 @@ export const MONSTERS = [
       m.stolen = (m.stolen || 0) + n;
       m.sated = g.s.turn + 30;
       g.msg(`Mother Wick snatches ${n} oil out of your lantern and flits away, cackling!`, 'bad');
+      g.callout?.(p.x, p.y, `-${n} OIL`, '#ff7b5a', 1);
       g.fx.push({ t: 'drain', x: p.x, y: p.y });
       g.interrupt = 'oil';
     },

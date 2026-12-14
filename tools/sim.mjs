@@ -1325,6 +1325,10 @@ export class Bot {
   housekeeping() {
     const g = this.g, p = g.player;
     const inv = p.inv;
+    // The sweep, Playability P3: with the pack nearly full, auto pickup leaves
+    // spare weapons and armour lying ('gear'); take them with g, as a player
+    // would, and the rules below wear the better one or drop the rest.
+    if (g.itemsAt(p.x, p.y).some((it) => g.s.ignore[it.id] === 'gear')) { this.notes.gearTaken = (this.notes.gearTaken || 0) + 1; return g.pickup(); }
     // Equipment upgrades.
     // A growing relic blade is worth keeping while it still has room to grow.
     const wScore = (it) => this.wScore(it), aScore = (it) => this.aScore(it);

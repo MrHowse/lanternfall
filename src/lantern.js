@@ -221,11 +221,11 @@ export const lanternMethods = {
     p.oil = Math.max(0, p.oil - this.burnAt(dial, st.oilSave));
     if (st.oilHeal && !set) this.oilToHealth(before - p.oil);
     const away = set && (set.depth !== s.depth);
-    if (before > 200 && p.oil <= 200) { this.msg('Your lantern is running low on oil.', 'warn'); this.interrupt = 'oil'; }
-    if (before > 60 && p.oil <= 60) { this.msg('Your lantern flickers. It is nearly empty!', 'bad'); this.interrupt = 'oil'; }
+    if (before > 200 && p.oil <= 200) { this.msg(`Your lantern is running low on oil.${this.flaskNote()}`, 'warn'); this.interrupt = 'oil'; }
+    if (before > 60 && p.oil <= 60) { this.msg(`Your lantern flickers. It is nearly empty!${this.flaskNote()}`, 'bad'); this.interrupt = 'oil'; }
     if (p.oil <= 0) {
       if (set) set.out = true;
-      this.msg(set ? (away ? 'Somewhere far behind you, your lantern gutters out.' : 'Your lantern gutters out where you left it.') : 'Your lantern gutters out. Darkness closes in.', 'bad');
+      this.msg(set ? (away ? 'Somewhere far behind you, your lantern gutters out.' : 'Your lantern gutters out where you left it.') : `Your lantern gutters out. Darkness closes in.${this.flaskNote(true)}`, 'bad');
       this.interrupt = 'oil';
       this.lightDirty();
     } else if (dial === 3 && p.oil < BLAZE_MIN_OIL) {
@@ -234,6 +234,28 @@ export const lanternMethods = {
       this.interrupt = 'oil';
       this.lightDirty();
     }
+  },
+
+  // Playability P5: the oil warnings say what you carry. Flasks in your pack.
+  flasks() { return this.player.inv.find((it) => it.type === 'oil')?.qty || 0; },
+  // ' You carry 3 flasks of oil: fill the lantern from your pack (i).' and the like.
+  flaskNote(dry = false) {
+    const n = this.flasks();
+    if (!n) return dry ? ' You carry no oil.' : ' You carry no flask of oil.';
+    return ` You carry ${n} flask${n === 1 ? '' : 's'} of oil${dry ? ': fill the lantern from your pack (i)' : ''}.`;
+  },
+  // Auto-explore with the lantern dry and a flask in the pack refuses once (at
+  // that spot and turn) and says so; the next press goes on in the dark, and
+  // explore does not ask again until the lantern has oil (s.dryAsk).
+  dryRefusal() {
+    const p = this.player, s = this.s;
+    if (p.oil > 0) { if (s.dryAsk) delete s.dryAsk; return null; }
+    if (s.dryAsk === 'go' || p.noLantern || p.lantern || s.depth === 0 || !this.flasks()) return null;
+    const here = `${s.depth}:${p.x},${p.y}:${s.turn}`;
+    if (s.dryAsk === here) { s.dryAsk = 'go'; return null; } // asked: on in the dark until it is filled
+    s.dryAsk = here;
+    const n = this.flasks();
+    return `Your lantern is dry and you carry ${n} flask${n === 1 ? '' : 's'} of oil. Fill it from your pack (i), or explore again to go on in the dark.`;
   },
 
   // ---------- setting the lantern down ----------

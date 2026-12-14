@@ -69,6 +69,7 @@ You can change the game in two ways:
 - [Writing a level generator](#writing-a-level-generator)
 - [City lamps and the lamp line](#city-lamps-and-the-lamp-line)
 - [Going back up: restocks, the XP taper and hops](#going-back-up-restocks-the-xp-taper-and-hops)
+- [What stops explore and rest, and the pack's letters](#what-stops-explore-and-rest-and-the-packs-letters)
 - [The Warden remembers](#the-warden-remembers)
 - [Landmarks: draw a room in ASCII](#landmarks-draw-a-room-in-ascii)
 - [Surfaces: oil, fire and smoke](#surfaces-oil-fire-and-smoke)
@@ -3486,6 +3487,34 @@ first reaching each depth, to check `REVISIT.expect` against) and `revisit`
 
 Run state, all optional (no `SAVE_VERSION` step): `s.sweep { depth, pts }`,
 `s.taperSaid`, `s.lampRide.to`.
+
+## What stops explore and rest, and the pack's letters
+
+`game.dangers()` is the list explore and rest stop for (and the bot fights).
+A timid kind (`flee: 1` or more, which `isFleeing` always counts as running)
+counts only within 2 tiles, as does one with `keepAway` and no `ranged` attack.
+Past 2 tiles, one that has come no closer for `DANGER_STALL` (6) turns does not
+count if it is running away (`isFleeing`), or if it has no way to you over the
+ground (`game.playerMap`, the distance map from you) and cannot shoot you from
+where it is. Coming any closer starts the count again. Each monster remembers
+`m.near = [closest, turn, last turn counted]` for this. `dangerReason(true)` is explore's version: while `game.braveLeft > 0`
+(set by the UI on a second `x`; the bot never sets it) only hunters stop it.
+
+Auto pickup (`autoPickup(take)`) skips what you dropped (`s.ignore[id] ===
+true`) and, with fewer than `PACK_SPARE` (4) slots free, spare weapons and
+armour (`game.spareGear(it)`; marked `'gear'`); `pickup()` passes `take` and
+takes both. Explore does not walk to either. Pack letters live on the item
+(`it.letter`), given out by `packLetters(inv)` in `src/letters.js`: an item
+keeps its letter until it leaves the pack, and a save without letters gets
+them in pack order. A mod that puts items straight into `player.inv` gets
+letters on the next screen update; call `packLetters` to have them at once.
+
+Log lines that need a number the engine only knows later use
+`game.msgRef(text, cls)`, which returns the log entry to finish (the blow and
+shot lines get " (5)" from `damage()` through `game.hurtLine`); status ticks
+add up in one line with `game.tickLine(kind, n)`; oil lost to a monster goes
+through `game.oilGone(before, text)` (text with `{n}`), which also shows the
+`-N OIL` callout.
 
 ## The Warden remembers
 

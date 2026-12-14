@@ -145,8 +145,10 @@ export function installRitesUi(UI) {
     if (def.aim === 'self') { g.cast(id); this.after(); return; }
     const F = g.spellPower(), R = g.spellRange(def, F);
     const list = g.spellTargets(def, F);
+    // In sight and in range, but no clear line for the spell (P9): say so rather than aim round a corner.
+    const unreachable = !list.length && (def.aim === 'bolt' || def.aim === 'beam') && g.visibleMonsters().some((m) => !m.disguised && !m.peaceful && !g.harmless(m) && Math.max(Math.abs(m.x - g.player.x), Math.abs(m.y - g.player.y)) <= R);
     this.targeting = { mode: 'cast', spellId: id, list, i: 0, radius: 0,
-      label: `${def.name} (${costText(g, def)}, reaches ${R}): aim with mouse or arrows, Tab cycles targets, Enter or s ${def.pays === 'devotion' ? 'prays' : 'casts'}, Esc cancels` };
+      label: `${unreachable ? 'Nothing your spell can reach. ' : ''}${def.name} (${costText(g, def)}, reaches ${R}): aim with mouse or arrows, Tab cycles targets, Enter or s ${def.pays === 'devotion' ? 'prays' : 'casts'}, Esc cancels` };
     const at = list[0] || castDefaultAim(g, def, F, R, this.lastStep);
     this.setTarget(at.x, at.y);
   };
@@ -154,11 +156,15 @@ export function installRitesUi(UI) {
   // What the aim shows for 'cast' (called from setTarget in src/ui.js).
   P.castAim = function castAim(x, y, id) {
     const g = this.game, t = this.targeting, def = g.spellDef(t.spellId), F = g.spellPower();
-    const path = def.aim === 'bolt' || def.aim === 'beam' ? g.spellPath(def, x, y, F).path : [[x, y]];
+    const z = def.aim === 'bolt' || def.aim === 'beam' ? g.spellPath(def, x, y, F) : null;
+    const path = z ? z.path : [[x, y]];
     const no = def.check ? def.check(g, def, x, y, F) : null;
     const strew = def.id === 'strew' && F >= 2 ? 1 : 0;
     this.r.target = { path, radius: strew, id, danger: false };
-    this.banner(no ? `${no} Esc cancels` : t.label);
+    // A beam that runs on into a sleeper says so before it wakes it (Playability P6).
+    const sleeper = def.aim === 'beam' && z.monsters.find((m) => m.asleep && g.canSee(m) && !g.harmless(m));
+    const wakes = sleeper ? `The beam reaches ${g.name(sleeper)}, asleep. ` : '';
+    this.banner(no ? `${no} Esc cancels` : wakes + t.label);
   };
 
   // S: the last working again, at the same thing if it is still in sight (else the nearest).

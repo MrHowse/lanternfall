@@ -46,6 +46,8 @@ export const WORKS_WORDS = {
   hitYou: 'The bellows blast catches you!',
   hitMon: 'The bellows blast catches {name}.',
   warnStep: 'That vent is about to blast. Move into it again to step on anyway.',
+  noRest: 'The grate under you will blast in {n} turn{s}. Step off it to rest.',
+  warnWait: 'The grate under you is about to blast. Wait again to stay on it anyway.',
   waitVent: 'You wait for the vents ahead to blast before going on.',
   kiln: 'You fill your lantern from the kiln’s oil trough. It is warm, and smells of the foundry.',
   kilnFull: 'Your lantern is already full. The kiln’s oil can wait.',

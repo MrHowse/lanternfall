@@ -101,6 +101,9 @@ const seesFire = (g) => {
 const wields = (g) => { const id = g?.player?.equip?.weapon, it = id != null && (g.player.inv || []).find((x) => x.id === id); return it ? idef(g, it) : null; };
 const has = (g, fn) => (g?.player?.inv || []).some((it) => fn(idef(g, it), it));
 
+// Has the Votary been unlocked (6 wayside candles across your descents)? Read
+// from the run's copy of the Chronicle (src/data/callings.js has the rule).
+const votaryOpen = (g) => (g.s?.chron?.totals?.votives || 0) >= 6;
 export const HINTS = [
   // ---- urgent: things happening to you right now ----
   { id: 'tell', when: (g, e) => e?.t === 'tell',
@@ -108,9 +111,9 @@ export const HINTS = [
   // The Dawn Road (src/dawnroad.js): once you set out, the rules of the climb.
   { id: 'dawn-road', when: (g, e) => tick(e) && !!g.onDawnRoad?.(), gap: 1,
     text: 'Home is up the stairs (<), every depth, and everything hunts you. Hollows climb after you; a relit lamp keeps them off. Falling now still wins.', key: '<' },
-  { id: 'hp-half', when: (g, e) => tick(e) && below(g) && P(g).hp > 0 && P(g).hp < P(g).maxHp / 2,
+  { id: 'hp-half', when: (g, e) => tick(e) && below(g) && P(g).hp > 0 && P(g).hp < P(g).maxHp / 2 && !['wick', 'candle'].includes(g.magicSchool?.()), // a caster: hp-half-wick, hp-half-candle
     text: 'Below half. Drink a potion of healing from your pack, or rest (r) when nothing is near.', key: 'r' },
-  { id: 'oil-out', when: (g, e) => tick(e) && below(g) && P(g).oil <= 0,
+  { id: 'oil-out', when: (g, e) => tick(e) && below(g) && P(g).oil <= 0 && !P(g).inv?.some((it) => it.type === 'oil'), // with a flask: oil-out-flask
     text: 'Your lantern is dry. You can still see a step or two. Find oil, or turn back for Emberwell.' },
   { id: 'oil-low', when: (g, e) => tick(e) && below(g) && P(g).oil > 0 && P(g).oil < LOW_OIL,
     text: 'Oil runs low. Flasks fill the lantern; use them from the pack.', key: 'i' },
@@ -176,7 +179,7 @@ export const HINTS = [
     text: 'You pray with devotion (✝ on the right). Press s for your prayers. Light wayside candles and city lamps for more; prayers cost less in the dark.', key: 's' },
   { id: 'votive', when: (g, e) => tick(e) && below(g) && T.VOTIVE != null && seesTile(g, T.VOTIVE),
     text: 'A wayside candle (¡) in a wall niche. Walk into it to light it, for 5 oil or a tinderstick: it gives devotion, and the ground beside it is holy.' },
-  { id: 'devotion', when: (g, e) => !!e && e.t === 'devotion' && g.magicSchool?.() !== 'candle',
+  { id: 'devotion', when: (g, e) => !!e && e.t === 'devotion' && g.magicSchool?.() !== 'candle' && !votaryOpen(g), // open: devotion-open
     text: 'Devotion (✝) is earned by giving light away. Only a votary prays with it; light 6 wayside candles, across your descents, to unlock the Votary.', gap: 0 },
   { id: 'inTheDark', when: (g, e) => !!e && e.t === 'pray' && !!g.stats?.().lit && !g.onHolyGround?.(),
     text: 'Prayers cost 1 less devotion in the dark: shutter the lantern ([) first, or pray beside a lit candle, on an altar, or in a relit lamp’s ring.', key: '[' },
@@ -348,6 +351,15 @@ export const HINTS = [
   // UI where a finger is the only pointer, so the bot never sees this.
   { id: 'touch', when: (g, e) => tick(e) && below(g) && !!g.touchControls,
     text: 'Hold a finger on anything to read it. Pinch to zoom. The pad moves you: hold an arrow to run; its middle waits. Light holds the lantern’s dial and arts.' },
+  // ---- the sweep, batch Playability (P5, P10): texts that fit who you are ----
+  { id: 'oil-out-flask', when: (g, e) => tick(e) && below(g) && P(g).oil <= 0 && !P(g).lantern && !!P(g).inv?.some((it) => it.type === 'oil'),
+    text: 'Your lantern is dry, but you carry oil. Use a flask from your pack to fill it before you go on.', key: 'i' },
+  { id: 'devotion-open', when: (g, e) => !!e && e.t === 'devotion' && g.magicSchool?.() !== 'candle' && votaryOpen(g),
+    text: 'Devotion (✝) is earned by giving light away. Only a votary prays with it, and you have unlocked the Votary: choose one on your next descent.', gap: 0 },
+  { id: 'hp-half-wick', when: (g, e) => tick(e) && below(g) && P(g).hp > 0 && P(g).hp < P(g).maxHp / 2 && g.magicSchool?.() === 'wick',
+    text: 'Below half. Tallow-mend (a rite from level 4) knits you with oil, or rest (r) when nothing is near. A mend will not outpace a heavy hitter: step back first.', key: 'r' },
+  { id: 'hp-half-candle', when: (g, e) => tick(e) && below(g) && P(g).hp > 0 && P(g).hp < P(g).maxHp / 2 && g.magicSchool?.() === 'candle',
+    text: 'Below half. Small Mercy from your prayers heals you with devotion, or rest (r) when nothing is near.', key: 'r' },
 ];
 
 // ---------- the guided first run ----------

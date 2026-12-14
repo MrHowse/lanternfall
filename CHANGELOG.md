@@ -98,6 +98,49 @@ What changed, newest first, written for players. Each entry ends with a short
   checked by `tools/test-touch.mjs`), `TOUCH_ACTIONS`, `TOUCH_MORE`,
   `touchText`, `data-tip-fn` and `UI.tipFns`, `ui.setZoom`, `defaultAim`
   (MODDING.md, "Playing with a finger").
+- **Explore and rest wait less.** Things that will never come no longer stop
+  them: a timid thing that keeps away (a glimmerkin) counts only within two
+  steps, so does one that keeps its distance with nothing to throw; a wounded
+  goblin running off stops counting once it has come no closer in six turns,
+  and so does one with no way to you and nothing to shoot you with. Anything
+  that comes closer counts again. When explore stops for something that is not hunting you,
+  explore again goes past it for 20 steps. Asleep across the only way on, a
+  sleeper is walked up to, two steps short, before explore says so. Resting
+  now runs at the Instant pace while nothing is in view, whatever your pace
+  setting. *For modders:* `DANGER_STALL`, `game.braveLeft`, the fifth argument
+  of `paceDelay`.
+- **Your pack keeps its letters.** An item keeps the letter it got when you
+  picked it up until it leaves the pack. What you drop stays where you dropped
+  it until you take it with `g`. With fewer than four slots free, spare weapons
+  and armour are left lying ("g to take it") and explore no longer walks to
+  them; a relic or a potion of healing meeting a full pack stops you. Dropping
+  what you wear or wield asks first. *For modders:* `src/letters.js`
+  (`packLetters`, `byLetter`), `PACK_SPARE`, `game.spareGear(it)`.
+- **The log gives the numbers.** "The goblin hexer zaps a hex at you (3).",
+  "The tunnel goblin hits you (5).", "You burn (7 in all). ×3", "The lantern
+  wisp drinks 90 oil from your lantern." with a −90 OIL over you; Searing Glass
+  says what it dealt ("It sears 2 things for 14."), Ember-strew how many stand
+  in it, and a beam that runs on into a sleeper says so before you cast. Your
+  spells are offered only targets they can reach in a straight line ("Nothing
+  your spell can reach" otherwise). *For modders:* `game.msgRef`,
+  `game.tickLine`, `game.oilGone`.
+- **Fewer ways to lose a run by a slip.** `Esc` with a danger in view asks
+  ("Press Esc again for the menu"), and one just after an aim or a sheet
+  closes is ignored. You cannot rest on a bellows vent ("The grate under you
+  will blast in 4 turns"), and waiting on one about to blast asks once. A
+  walk that stops always says why ("The tunnel goblin is in the way."); a
+  click on a lamp, kiln or wall walks you beside it; townsfolk step aside for
+  travel; a bone cage says how long it holds. A lost flask in a canal stops you
+  and shows −1 FLASK, the first swim on a level while you carry flasks asks
+  once, and a crossing is one line in the log. A dry lantern names the flasks
+  you carry, and explore stops once to say so. Small fixes: "You see an
+  inkling", the echo on a first descent is "of a night long before yours", the
+  devotion and half-health hints fit your calling and what you have unlocked,
+  the Wick Ledger's contracts keep their numbers when you take one, and the
+  stairs line is not repeated on the way down with `>`. *For modders:*
+  `WORKS_WORDS.noRest`/`warnWait`, `s.swimAsked`, `game.flaskNote`,
+  `game.dryRefusal`, `game.cageBump`, hints `oil-out-flask`, `devotion-open`,
+  `hp-half-wick`, `hp-half-candle`.
 
 ## Sound, sight and controls (December 2026)
 
