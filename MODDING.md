@@ -784,7 +784,9 @@ the price in gold, `0` for free (the sheet says *free*), or `null` when it is no
 `shown(game)` (optional) hides the service from the sheet while it returns false, for a
 service that opens later (the candle wall's rites). `note(game)` (optional) is shown on
 the sheet in place of the price (Sister Ama's blessings: "30-60 gold", since each
-is paid in its own choice). `apply` may set `game.s.pendingChoice`
+is paid in its own choice). `refuse(game)` (optional) is what the sheet says when the
+service is pressed while `cost` is `null` (a stall's trade: nothing to match, or the
+fee too high), in place of "you don't need that now". `apply` may set `game.s.pendingChoice`
 instead of returning a message: the shop sheet then gives way to the choice, and comes
 back once it is made or walked away from.
 
@@ -821,7 +823,10 @@ a walked road, or with `game.noStalls` (`sim --no-stalls`). With an empty Chroni
 the town is the town as it was, tile for tile (`tools/test-stalls.mjs`). Stalls are
 placed without dice after the town's own draws (`generateTown(rng, shops, stalls)`,
 `placeStall`); a town kept in a save from before them gets them on load (`fitStalls`,
-beside `fitShops`: paving only, never on anyone, a second call adds none).
+beside `fitShops`: paving only, never on anyone or anything lying there, a second
+call adds none). An open stall whose mod is removed reads as a plain house: no door,
+no tooltip, its lamp posts back to paving (a doorway someone stands in stays paving).
+Its plot stays its own, and with the mod back its door and lamp posts come back.
 
 ```js
 // A second Bellwater stall on spare plot 6: opens with Bellwater's three lamps.
@@ -832,6 +837,7 @@ api.addShop({
   trade: { kinds: ['potion', 'scroll'], same: true },
   services: [{ id: 'trade', name: 'Trade like for like',
     cost: (g) => g.stallTradeCost('stall_ferry'), note: (g) => g.stallTradeNote('stall_ferry'),
+    refuse: (g) => g.stallTradeRefusal('stall_ferry'),
     apply: (g) => { g.offerStall('stall_ferry'); return ''; } }],
 });
 ```
@@ -843,16 +849,22 @@ and never moves the run's dice. Each pairs one identified, tried, uncursed thing
 your pack that is not in use with one of theirs: the same kind (`same: true`) or any
 of `kinds`, a bow for a bow and a blade for a blade, never a relic, the stone, a
 ring that clings or anything kept off the shelves, no deeper than the shops stock,
-worth `STALL_TRADE.lo`-`hi` (0.6-1.25) times as much by definition value. The fee is
+worth `STALL_TRADE.lo`-`hi` (0.6-1.25) times as much by definition value (a wand's
+scaled by its charge, as `game.itemValue` prices it, so a spent wand is no match for
+a staff, which fills itself again). The fee is
 `STALL_TRADE.feeRate` (15%) of what you take, at least `feeMin` (5) gold, paid on
 choosing. What you take is identified (as shop goods are labelled); a weapon or
 armour keeps your old plus (never a minus) and loses the affix; a wand or staff
-keeps its share of charge. Each stall serves once a trip home
+keeps its share of charge, rounded down, and a staff gives a wand no more charges
+than it held. With nothing to match, or every fee more than your gold, the trade's
+cost is `null` and its note says which (`game.stallTradeNote(id)`; pressed, it says
+`game.stallTradeRefusal(id)`). Each stall serves once a trip home
 (`s.stalls.used[id] = trips`). Methods: `game.stallOffers(id)`, `game.offerStall(id)`,
 `game.stallTrade(id, invId, itemId)`, `game.townStalls()` (what this run's town holds;
 `stallsFor(chron, shops)` in `src/stalls.js` for any Chronicle), and the Cellar
 Hatch's `game.buyChalk()`: `CHALK.base` + `CHALK.perDepth` x deepest gold, and the next
-new depth you reach has its stairs down on your map (`s.chalk`, a `levelStart` handler).
+new depth you reach has its stairs down on your map (`s.chalk`, a `levelStart` handler;
+a depth whose stairs are on your map already, from a Codex chapter, leaves it for the next).
 It is not sold once the deepest is 14 or more (`game.chalkSpent()`): the only new
 depth left is the Warden's hall, which has no stairs down. A stall without `trade`
 (the Cellar Hatch) says "see what they offer" in its tooltip, not "trade".

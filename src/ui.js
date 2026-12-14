@@ -573,7 +573,7 @@ export class UI {
     }
     const shop = !html && lv.tiles[i] === T.SHOP && g.shopDef((lv.shops || []).find((q) => q.x === c.x && q.y === c.y)?.id);
     // Long game III: a district stall's wall says whose it is, or what opens it (src/stalls.js).
-    const stall = !html && !shop && lv.tiles[i] === T.HOUSE && g.stallTip?.(c.x, c.y);
+    const stall = !html && (shop ? shop.stall : lv.tiles[i] === T.HOUSE) && g.stallTip?.(c.x, c.y); // its doorway too
     if (stall) {
       html = `<h4><span class="g" style="color:${stall.colour || '#ffb860'}">${esc(stall.glyph || '+')}</span> ${esc(stall.name)}</h4>
         ${stall.keeper ? `<p class="k">Kept by ${esc(stall.keeper)}</p>` : ''}<p>${esc(stall.text)}</p>`;
@@ -1565,7 +1565,7 @@ export class UI {
     const pay = (k) => {
       const svc = svcs[k]; if (!svc) return;
       const n = g.s.log.length;
-      if (!g.service(id, svc.id) && svc.cost(g) == null) g.msg(`${shop.keeper} shakes their head: you don’t need that now.`, 'dim');
+      if (!g.service(id, svc.id) && svc.cost(g) == null) g.msg(svc.refuse?.(g) || `${shop.keeper} shakes their head: you don’t need that now.`, 'dim');
       // A service that asks you to choose (the candle wall's rites): the choice
       // shows instead, and the shop comes back once it is made or walked away from.
       if (g.s.pendingChoice) { this.onModalClose = null; this.closeModal(); return; }

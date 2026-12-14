@@ -115,6 +115,33 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Fixes (December 2026)
 
+- **The Foundry no longer turns a spent wand into a staff.** A wand handed over
+  at the Foundry stall is now worth its charge, as every shop prices it, so an
+  empty wand is offered only wands, never a staff that fills itself again. A
+  staff traded for a wand gives it no more charges than the staff held, and no
+  trade hands back a larger share of charge than you gave. Trading a spent wand
+  for a staff and the refilled staff for a full wand was a cheap, endless source
+  of wand charges. *For modders:* `stallCandidates` values a wand as
+  `itemValue` does; `stallExtras` rounds a share down.
+- **A chalked way is not spent on stairs you already know.** Where a finished
+  Codex chapter puts a depth's stairs down on your map, the Cellar Hatch's chalk
+  now keeps for the next new depth, instead of being used up for nothing.
+- **A stall's doorway says what its walls say.** Hovering a district stall's
+  door now names whose it is, and the Cellar Hatch's says "see what they offer",
+  not "trade".
+- **A shut trade says why.** A stall's trade button now says "nothing of yours
+  they could match" or "fees from N gold", and pressing it gives that reason
+  instead of "you don't need that now". *For modders:* a service may give
+  `refuse(game)`, said when it is pressed while its cost is `null`;
+  `game.stallTradeRefusal(id)`.
+- **A mod stall switched off and on again keeps its door.** With its mod off, a
+  district stall from a mod now reads as a plain house, with no tooltip and no
+  glowing lamp posts, and nobody is left standing in a wall; switched back on,
+  its door and lamp posts come back. Before, it stayed a doorless block for the
+  rest of the descent.
+- **Stalls never wall in what lies in the street.** A stall stamped into a town
+  from an older save, or added by a mod, no longer goes up over an item lying
+  on its plot: it takes a free plot instead.
 - **A save with a removed mod's perk on offer loads.** A level-up offer that
   named a perk from a mod you have since removed made the save fail to load, and
   the run was deleted. The missing perk is now dropped from the offer (a fresh
