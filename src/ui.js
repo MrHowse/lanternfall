@@ -126,7 +126,7 @@ export class UI {
   constructor(reg) {
     this.reg = reg;
     this.sideBlocks = UI.sideBlocks;
-    this.meta = store.get(META_KEY, { sound: true, zoom: 26 }); // settings only; lifetime data is in the Chronicle
+    this.readSettings(); // this.meta: settings only; lifetime data is in the Chronicle (src/ui-saves.js)
     this.sfx = new Sfx(this.meta.sound !== false, this.meta);
     this.r = new Renderer($('map'));
     this.r.zoom = this.meta.zoom || 26;
@@ -160,6 +160,9 @@ export class UI {
       try {
         const g = new Game(this.reg, s);
         g.endRest(); // a save made mid-rest has the lantern shuttered for the rest
+        // The stored text this window took the descent from: if another window
+        // saves over it or removes it, this one stops saving (src/ui-saves.js).
+        this.saveText = save ? undefined : store.raw(SAVE_KEY);
         this.setGame(g); g.msg('Welcome back. Your descent continues.', 'story'); this.after(); return;
       }
       catch (e) {
@@ -235,6 +238,8 @@ export class UI {
     this.meta.build = { ancestry: build.ancestry, calling: build.calling, attr: { ...build.attr }, name: build.name };
     this.meta.kit = build.calling;
     this.persist(META_KEY, this.meta);
+    if (this.chronUnsaved) this.storeChronicle(); // a night that would not fit before: try again
+    this.saveText = undefined; // a new descent takes the save over, whatever another window left there
     this.setGame(new Game(this.reg).newRun(seed, build, { chronicle: this.chronicle(), ...(opts.walk ? { walk: opts.walk } : {}) }));
     this.save(true);
   }
@@ -268,6 +273,10 @@ export class UI {
     const persist = () => this.save(true);
     addEventListener('pagehide', persist);
     document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
+    // Another window of the game wrote the settings, Chronicle or save (src/ui-saves.js);
+    // a page back from the browser's cache may have missed those events.
+    addEventListener('storage', (e) => this.onStorage(e.key));
+    addEventListener('pageshow', (e) => { if (e.persisted) this.onStorage(null); });
   }
 
   onKey(e) {
@@ -709,8 +718,10 @@ export class UI {
     if (++this.actions % 12 === 0) this.save();
     if (g.s.over && !this.overShown) {
       this.overShown = true;
-      this.recordRun();
+      // The finished save goes first: it can never be continued, and its room
+      // may be what the night needs in the Chronicle.
       store.del(SAVE_KEY);
+      this.recordRun();
       if (this.auto) this.stopAuto();
       // (Unless a new descent has been started in the meantime.) A win gets time for the dawn.
       setTimeout(() => { if (this.game === g) this.showGameOver(); }, g.s.won ? 2800 : 1300);
@@ -723,14 +734,19 @@ export class UI {
   save(force) {
     const g = this.game;
     if (!g || g.s.over) return;
-    if (force || this.actions % 12 === 0) this.persist(SAVE_KEY, g.toJSON());
+    if (!force && this.actions % 12 !== 0) return;
+    // Another window has saved this descent since, or ended it: write nothing,
+    // and leave it once the action under way is done (src/ui-saves.js).
+    if (this.saveTaken()) { queueMicrotask(() => this.leaveDescent()); return; }
+    if (this.persist(SAVE_KEY, g.toJSON())) this.saveText = store.raw(SAVE_KEY);
   }
 
   // Write to localStorage, and say so (once) when it fails, rather than letting
   // the game quietly resume from an older save next time.
   persist(key, value) {
+    if (key === META_KEY && value === this.meta) value = this.mergeMeta(); // keeps another window's settings changes (src/ui-saves.js)
     const ok = store.set(key, value);
-    if (ok) { this.saveWarned = false; return true; }
+    if (ok) { if (key === META_KEY) this.sawMeta(); this.saveWarned = false; return true; }
     this.warnSaveFailed();
     return false;
   }
@@ -895,6 +911,7 @@ export class UI {
   }
 
   showTitle() {
+    if (this.chronUnsaved) this.storeChronicle(); // a night that would not fit before: try again
     const save = store.get(SAVE_KEY, null);
     const hasSave = this.game && !this.game.s.over ? true : !!(save && !save.over && save.v === SAVE_VERSION);
     const held = this.heldForMods(save); // no Continue under ?nomods
@@ -1643,6 +1660,7 @@ export class UI {
   }
 
   showGameOver() {
+    if (this.chronUnsaved) this.storeChronicle(); // the night would not fit: try again
     const g = this.game, s = g.summary();
     const kills = Object.entries(g.s.stats.kills).sort((a, b) => b[1] - a[1]).slice(0, 6)
       .map(([id, n]) => `<tr><td>${esc(this.reg.monster[id]?.name || id)}</td><td class="n">${n}</td></tr>`).join('');
@@ -1679,6 +1697,7 @@ export class UI {
       </div>
       ${this.flameLine(g)}
       ${this.newlyUnlocked?.length ? `<p class="unlock">Unlocked: <b>${this.newlyUnlocked.map((k) => `${esc(k.name)} (${this.reg.calling[k.id] === k ? 'calling' : 'ancestry'})`).join(', ')}</b>. Choose ${this.newlyUnlocked.length > 1 ? 'one' : 'it'} when you make your next character.</p>` : ''}
+      ${this.chronUnsaved && storageWorks ? '<p class="unlock bad" role="alert">This night would not fit in the Chronicle: the browser’s storage is full. Free some, and it is tried again when you start a new descent or go back to the title screen.</p>' : ''}
       <p style="color:var(--dim);font-size:14px">Seed: ${esc(s.seed)}</p>
       <div class="btns">
         <button class="btn main" id="o-new"><kbd>Enter</kbd> New descent</button>

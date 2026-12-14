@@ -361,6 +361,29 @@ What changed, newest first, written for players. Each entry ends with a short
   you landed (a fall, a shuttered lantern, the Lamplighter's brighter flame). It
   now keeps out of a fixed reach from the way in, as the Remnants' hold does.
   *For modders:* `SECRET.sight` (5).
+- **Two windows, one Chronicle.** With the game open in two tabs (or the
+  installed app and a tab), whichever ended a descent or changed a setting last
+  wrote its own older copy over the other's: nights, records and unlocks, and
+  settings, were lost. Each window now reads the Chronicle again whenever
+  another has stored it, takes up the other's settings at once, and keeps them
+  when it stores its own.
+- **One descent, one window.** A window left open on a descent wrote its older
+  copy back over the progress made in another when it was hidden or closed, and
+  brought back a character who had died in the other. A window whose descent
+  was saved on, or ended, elsewhere now stops, writes nothing, and says why on
+  the title screen; *Continue* takes it up from where the other left it.
+  *For modders:* `ui.saveTaken()`, `ui.onStorage(key)`.
+- **A full browser is said at the end, too.** When storage was nearly full the
+  night just ended could fail to reach the Chronicle without a word, and was
+  lost when the tab closed. The finished save is now removed first, which
+  usually makes the room; if it still does not fit, the game-over sheet says
+  so, and it is stored as soon as you go back to the title screen or start
+  again.
+- **Damaged settings no longer stop the game.** Settings stored as something
+  other than a list of settings (hand-edited, say) left a blank page or made
+  *New descent* fail; they now read as the defaults. A zoom out of range (from
+  an edited export file) is brought back into 14 to 44.
+  *For modders:* `readMeta()` in `src/store.js`.
 
 ## Sound, sight and controls (December 2026)
 

@@ -2620,6 +2620,18 @@ touches `localStorage` outside that module):
 | `lanternfall.backup` | what the last import replaced, for *Undo import* | no |
 | `lanternfall.probe` | a moment's test that storage works, removed at once | no |
 
+**More than one window.** Two tabs (or the installed app and a tab) share
+these keys, and each keeps its own copy in memory, so none is trusted over what
+is stored. `ui.chronicle()` reads the Chronicle again whenever another window
+has stored it since this one read or wrote it, so a change made through it
+(`chron.mods` too: take `ui.chronicle()`, change it, `ui.storeChronicle()` in
+one go) lands on the newest copy. Settings go through `ui.persist(META_KEY,
+ui.meta)`, which lays only what this window changed over what another stored;
+read them with `readMeta()` (always an object). The descent belongs to the
+window that last saved it: one whose stored descent was saved on, ended or
+replaced elsewhere writes nothing more (`ui.saveTaken()`) and goes back to the
+title screen. The browser's `storage` event calls `ui.onStorage(key)`.
+
 *Export* on the title screen writes one JSON file (`format: 'lanternfall-export'`,
 `version: 1`, then `chronicle`, `settings` and `save`; `src/transfer.js`). So a
 mod's lasting data travels with the player **if it lives in `chron.mods`**: that

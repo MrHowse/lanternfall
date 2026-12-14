@@ -47,6 +47,17 @@ export function isLastingKey(key) {
 
 const ls = () => globalThis.localStorage;
 
+// The settings as stored: always a plain object, the defaults when the stored
+// value is missing or not an object (hand-edited storage), and a zoom that is a
+// number in 14..44 as the + and - keys keep it.
+export const ZOOM_MIN = 14, ZOOM_MAX = 44;
+export function readMeta() {
+  const m = store.get(META_KEY, null);
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return { sound: true, zoom: 26 };
+  if (m.zoom != null) m.zoom = Number.isFinite(m.zoom) ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, m.zoom)) : 26;
+  return m;
+}
+
 export const store = {
   // Parsed JSON, or `d` when the key is empty, unreadable or storage is missing.
   get(k, d) { try { const v = ls().getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },

@@ -190,8 +190,12 @@ export function installChronicleUi(UI) {
 
   // ---------- the store ----------
   P.chronicle = function chronicle() {
+    // Another window of the game stored the Chronicle since this one read or
+    // wrote it: read it again, so what this window adds goes onto that, not over it.
+    if (this.chron && this.chronText !== undefined && store.raw(CHRONICLE_KEY) !== this.chronText) this.chron = null;
     if (!this.chron) {
       const stored = store.raw(CHRONICLE_KEY);
+      this.chronText = stored;
       // What older games kept in the settings instead (totals and runs before
       // wave 1, legends before Chronicle v2) comes across through the chain.
       const ctx = { legacyMeta: this.meta };
@@ -227,8 +231,12 @@ export function installChronicleUi(UI) {
     return this.chron;
   };
   // Store the Chronicle. Returns false when the write failed.
+  // chronUnsaved: the last write failed (storage full), so it is tried again later.
   P.storeChronicle = function storeChronicle() {
-    return store.set(CHRONICLE_KEY, this.chronicle());
+    const ok = store.set(CHRONICLE_KEY, this.chronicle());
+    if (ok) this.chronText = store.raw(CHRONICLE_KEY);
+    this.chronUnsaved = !ok;
+    return ok;
   };
   // A finished run joins the Chronicle (once).
   P.advanceChronicle = function advance(game) {
@@ -239,7 +247,7 @@ export function installChronicleUi(UI) {
     this.chronUnreadable = false; // the fresh Chronicle has a night in it now: the title-screen note has said its piece
     this.nightChanges = changes;
     this.nightPage = longNightPage(chron); // the Long Night: the page this night turned, or null
-    this.storeChronicle();
+    if (!this.storeChronicle()) this.warnSaveFailed?.(); // the game-over sheet says so too
     return changes;
   };
 
