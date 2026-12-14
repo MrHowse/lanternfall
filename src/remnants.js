@@ -35,7 +35,7 @@ import { REMNANT, REMNANT_PEOPLES, REMNANT_TEXT, TALLOW_BOMB } from './data/remn
 import { WARDEN_ADAPT, DEFAULT_ADAPT } from './data/warden-memory.js';
 import { T, TILE, transparent } from './tiles.js';
 import { computeFov } from './fov.js';
-import { idx, inside, inSpecial, distanceMap } from './mapgen.js';
+import { idx, inside, inSpecial, distanceMap, MAPPED } from './mapgen.js';
 import { Rng, hashSeed } from './rng.js';
 import { DISTRICTS } from './data/districts.js';
 import { FAITH } from './data/faith.js';
@@ -439,7 +439,8 @@ export const remnantsMethods = {
   // Hand over what was paid for. Returns false only if it could not be done.
   parleyGive(o, c) {
     const p = this.player, lv = this.level, s = this.s;
-    const seeAround = (x, y, r = 1) => { for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) if (inside(lv, xx, yy)) lv.seen[idx(lv, xx, yy)] = 1; };
+    // On your map, not in your sight (MAPPED): explore still walks it.
+    const seeAround = (x, y, r = 1) => { for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) if (inside(lv, xx, yy)) lv.seen[idx(lv, xx, yy)] ||= MAPPED; };
     switch (o.do) {
       case 'item': {
         const it = this.makeItem(o.item);
@@ -462,9 +463,9 @@ export const remnantsMethods = {
       case 'rumour': {
         if (lv.stairs) seeAround(lv.stairs.x, lv.stairs.y);
         const lm = lv.landmark;
-        if (lm) for (let y = lm.y - 1; y <= lm.y + (lm.h || 1); y++) for (let x = lm.x - 1; x <= lm.x + (lm.w || 1); x++) if (inside(lv, x, y)) lv.seen[idx(lv, x, y)] = 1;
+        if (lm) for (let y = lm.y - 1; y <= lm.y + (lm.h || 1); y++) for (let x = lm.x - 1; x <= lm.x + (lm.w || 1); x++) if (inside(lv, x, y)) lv.seen[idx(lv, x, y)] ||= MAPPED;
         const v = this.secretVault?.();
-        if (v) { for (let y = v.y - 1; y <= v.y + v.h; y++) for (let x = v.x - 1; x <= v.x + v.w; x++) if (inside(lv, x, y)) lv.seen[idx(lv, x, y)] = 1; seeAround(v.door.x, v.door.y); }
+        if (v) { for (let y = v.y - 1; y <= v.y + v.h; y++) for (let x = v.x - 1; x <= v.x + v.w; x++) if (inside(lv, x, y)) lv.seen[idx(lv, x, y)] ||= MAPPED; seeAround(v.door.x, v.door.y); }
         const pool = REMNANT_TEXT.rumours;
         this.msg(pool[hashSeed(`${s.seed}:rumour:${s.depth}`) % pool.length], 'story');
         return true;
@@ -481,7 +482,7 @@ export const remnantsMethods = {
         return true;
       }
       case 'chart':
-        for (let i = 0; i < lv.tiles.length; i++) { const t = lv.tiles[i]; if (t === T.CANAL || t === T.BRIDGE || t === T.QUAY || t === T.WATER) lv.seen[i] = 1; }
+        for (let i = 0; i < lv.tiles.length; i++) { const t = lv.tiles[i]; if (t === T.CANAL || t === T.BRIDGE || t === T.QUAY || t === T.WATER) lv.seen[i] ||= MAPPED; }
         this.msg(REMNANT_TEXT.chart, 'info');
         return true;
       case 'devotion':

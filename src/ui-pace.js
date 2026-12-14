@@ -51,7 +51,7 @@ export function installPaceUi(UI) {
     const g = this.game, lv = g?.level;
     if (!lv) return PACE.calm;
     let seen = 0;
-    for (let i = 0; i < lv.seen.length; i++) seen += lv.seen[i];
+    for (let i = 0; i < lv.seen.length; i++) if (lv.seen[i] === 1) seen++; // seen with your own eyes, not only mapped
     const was = this._paceSeen && this._paceSeen.lv === lv ? this._paceSeen.n : seen;
     this._paceSeen = { lv, n: seen };
     const anything = g.visibleMonsters().some((m) => !g.harmless(m));

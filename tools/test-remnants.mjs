@@ -401,7 +401,7 @@ test('every kind of help does what it says (item, rest, heal, rumour, ferry, cha
     // A rumour: the stairs down go on your map.
     lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)] = 0;
     assert.ok(g.choose(optIndex(g, 'rumour')));
-    assert.equal(lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)], 1);
+    assert.ok(lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)], 'on your map (mapped, or in view)');
     // Gossip with nothing new to tell (all of it on your map already) is refused, no oil taken.
     const gossip = REMNANT_PEOPLES.tallow.offers.find((o) => o.id === 'rumour');
     assert.equal(g.parleyRefusal(gossip), REMNANT_TEXT.noNeed);
@@ -463,7 +463,7 @@ test('every kind of help does what it says (item, rest, heal, rumour, ferry, cha
     if (canal >= 0) {
       lv.seen[canal] = 0;
       assert.ok(g.choose(optIndex(g, 'chart')));
-      assert.equal(lv.seen[canal], 1);
+      assert.ok(lv.seen[canal]);
     }
     assert.ok(g.choose(optIndex(g, 'ride')));
     assert.ok(cheb(p.x, p.y, lv.stairs.x, lv.stairs.y) <= 2, 'set down by the stairs');

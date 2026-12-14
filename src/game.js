@@ -3,7 +3,7 @@
 // be saved and resumed. `this.fx` is a queue of visual events for the renderer.
 import { Rng, hashSeed, diceRange } from './rng.js';
 import { T, TILE, walkable, transparent, trapKind, TRAP_TILE } from './tiles.js';
-import { generateLevel, distanceMap, randomFloor, idx, inside, tileAt, inSpecial, packLevel, unpackLevel } from './mapgen.js';
+import { generateLevel, distanceMap, randomFloor, idx, inside, tileAt, inSpecial, packLevel, unpackLevel, MAPPED } from './mapgen.js';
 import { computeFov, line, dist, edist } from './fov.js';
 import { POTION_LOOKS, SCROLL_WORDS, WAND_WOODS } from './data/items.js';
 import { BREW_TEXT } from './data/brews.js';
@@ -650,9 +650,34 @@ export class Game {
       hunting: !!opts.hunting, target: null, lost: 0, summoned: 0,
       disguised: !!d.mimic,
     };
-    if (d.mimic) m.asleep = true;
+    if (d.mimic) { m.asleep = true; m.guise = this.mimicGuise(d, x, y); }
     this.s.monsters.push(m);
     return m;
+  }
+
+  // A mimic's disguise (d.mimic): an item this depth could hold with the
+  // disguise's glyph (for the coffer mimic, a potion), named, coloured and told
+  // as that item would be, so it looks like the real thing. Picked on a stream of
+  // its own (no draw moves), from where it lies. null: nothing fits, and the
+  // fixed look (d.mimic's glyph, colour and name) is used.
+  mimicGuise(d, x, y) {
+    const dep = this.s.depth;
+    const pool = this.reg.items.filter((it) => it.freq > 0 && d.mimic && it.glyph === d.mimic.glyph && !it.relic && it.kind !== 'gold' && it.kind !== 'quest');
+    const r = new Rng(hashSeed(`${this.s.seed}:guise:${dep}:${x},${y}`));
+    return r.weighted(pool, (it) => (dep >= it.depth?.[0] && dep <= it.depth?.[1] ? it.freq : 0))?.id ?? null;
+  }
+  // The item a disguised mimic passes for ({ type, qty }), or null (the fixed look).
+  // A save from before guises picks one from where it lies.
+  guiseItem(m) {
+    if (!m?.disguised) return null;
+    const type = m.guise !== undefined ? m.guise : this.mimicGuise(this.mdef(m), m.x, m.y);
+    return type && this.reg.item[type] ? { type, qty: 1 } : null;
+  }
+  // Is a disguised mimic on your map, as an item would be: in view, or seen there before.
+  guiseShown(m) {
+    if (!m || m.hp <= 0 || !m.disguised || !this.level || !inside(this.level, m.x, m.y)) return false;
+    const i = idx(this.level, m.x, m.y);
+    return !!this.level.seen[i] && (!!this.vis?.[i] || !!m.guiseSeen);
   }
 
   // ---------- queries ----------
@@ -832,6 +857,7 @@ export class Game {
     if (seen0) for (let i = 0; i < n; i++) lv.seen[i] = seen0[i];
     if (quiet) { this.playerMap = this.playerDistances(lv, p.x, p.y, this.passable()); return; }
     for (const it of this.s.items) if (this.vis[idx(lv, it.x, it.y)]) it.seen = true;
+    for (const m of this.s.monsters) if (m.disguised && this.vis[idx(lv, m.x, m.y)]) m.guiseSeen = true; // remembered as an item is
     if (!this.holdSpot) this.spotTraps(); // held while a new level's arrival handlers run (enterLevel)
     this.noticeRooms();
     this.playerMap = this.playerDistances(lv, p.x, p.y, this.passable());
@@ -1161,7 +1187,7 @@ export class Game {
           target.hp -= half;
           const c = this.spawn(target.type, spot.x, spot.y, { hunting: true });
           c.hp = half; c.maxHp = target.maxHp;
-          if (this.hush !== target) this.msg(`${this.name(target, true)} splits in two!`, 'warn');
+          if (this.hush !== target && this.canSee(target)) this.msg(`${this.name(target, true)} splits in two!`, 'warn'); // out of sight, not named
         }
       }
       if (target.hp > 0) this.staggerCheck?.(target, n); // tells (src/tells.js)
@@ -1183,12 +1209,14 @@ export class Game {
       this.emit('death');
       return;
     }
-    const d = this.mdef(a);
-    this.fx.push({ t: 'death', x: a.x, y: a.y, colour: d.colour, hidden: !this.canSee(a) });
+    const d = this.mdef(a), seen = this.canSee(a);
+    this.fx.push({ t: 'death', x: a.x, y: a.y, colour: d.colour, hidden: !seen });
     const byPlayer = source === this.player || kind === 'fire' || kind === 'lightning' || (kind === 'burning' && !a.burnNotYours); // a fire a monster set (src/tells.js) is not yours
-    // this.hush is a monster being hurt out of your sight (first light round a
-    // corner, src/lamps.js): its death is not named in the log.
-    if (this.hush !== a) this.msg(`${this.name(a, true)} ${d.dies || (d.boss ? 'falls, and the hall shudders' : 'dies')}.`, d.boss || d.unique ? 'story' : 'kill');
+    // A death out of your sight is not named in the log (the Warden's hall shakes
+    // all the same); one your own hand dealt is heard. this.hush is a monster hurt
+    // out of your sight by first light round a corner (src/lamps.js): not a word.
+    if (this.hush !== a && (seen || d.boss)) this.msg(`${this.name(a, true)} ${d.dies || (d.boss ? 'falls, and the hall shudders' : 'dies')}.`, d.boss || d.unique ? 'story' : 'kill');
+    else if (this.hush !== a && source === this.player) this.msg('You hear something die.', 'kill');
     if (d.unique) this.legend().slain[a.type] = this.s.depth;
     this.abilityDeath(a, source);
     if (d.onDeath) d.onDeath(this, a, source);
@@ -1264,8 +1292,9 @@ export class Game {
 
   revealMimic(m) {
     if (!m.disguised) return;
+    const guise = this.guiseItem(m), said = guise ? this.itemName(guise, false) : this.mdef(m).mimic.name.replace(/^an? /, '');
     m.disguised = false; m.asleep = false; m.hunting = true;
-    if (this.hush !== m) this.msg(`The ${this.mdef(m).mimic.name.replace(/^an? /, '')} was a ${this.mdef(m).name}!`, 'bad');
+    if (this.hush !== m && (this.canSee(m) || dist(m.x, m.y, this.player.x, this.player.y) <= 1)) this.msg(`The ${said} was a ${this.mdef(m).name}!`, 'bad');
     this.interrupt = 'monster';
   }
 
@@ -1728,7 +1757,7 @@ export class Game {
           this.damage(target, dmg, 'thrown', p);
         } else this.msg(`The ${this.itemName(one, false)} misses ${this.name(target)}.`, 'dim');
       }
-      one.x = lx; one.y = ly;
+      one.x = lx; one.y = ly; one.seen = true; // you know where you threw it
       this.s.items.push(one);
       return true;
     });
@@ -1919,8 +1948,8 @@ export class Game {
     const lv = this.level;
     for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) {
       const i = idx(lv, x, y);
-      if (lv.tiles[i] !== T.WALL) { lv.seen[i] = 1; continue; }
-      for (const [dx, dy] of N8) if (inside(lv, x + dx, y + dy) && lv.tiles[idx(lv, x + dx, y + dy)] !== T.WALL) { lv.seen[i] = 1; break; }
+      if (lv.tiles[i] !== T.WALL) { lv.seen[i] ||= MAPPED; continue; }
+      for (const [dx, dy] of N8) if (inside(lv, x + dx, y + dy) && lv.tiles[idx(lv, x + dx, y + dy)] !== T.WALL) { lv.seen[i] ||= MAPPED; break; }
     }
   }
 
@@ -2218,15 +2247,21 @@ export class Game {
     const lv = this.level;
     const wanted = new Set();
     const room = this.player.inv.length < INV_MAX;
-    for (const it of this.s.items) if (!this.s.ignore[it.id] || (room && this.s.ignore[it.id] === 'full')) wanted.add(idx(lv, it.x, it.y));
+    // Only what you know lies there (seen, or shown by the magpie): a mapped level
+    // hides its items until you walk it, as the map and the tooltip do.
+    for (const it of this.s.items) if (it.seen && (!this.s.ignore[it.id] || (room && this.s.ignore[it.id] === 'full'))) wanted.add(idx(lv, it.x, it.y));
+    for (const m of this.s.monsters) if (this.guiseShown(m)) wanted.add(idx(lv, m.x, m.y)); // a mimic's disguise, as the item it passes for
     // perf: remembered per cell (0 unknown, 1 yes, 2 no), since a failed explore searches up to four times
     const w = lv.w, h = lv.h, seen = lv.seen, memo = new Uint8Array(w * h);
+    // Mapped but never in view counts as unexplored. What stands right beside you
+    // is known once you stand there, whatever your light, so explore never paces.
+    for (const [dx, dy] of N8) { const x = this.player.x + dx, y = this.player.y + dy; if (inside(lv, x, y) && seen[idx(lv, x, y)] === MAPPED) seen[idx(lv, x, y)] = 1; }
     const frontier = (x, y, i) => {
       if (memo[i]) return memo[i] === 1;
       let yes = wanted.has(i);
       for (let k = 0; k < 8 && !yes; k++) {
         const nx = x + N8[k][0], ny = y + N8[k][1];
-        if (nx >= 0 && ny >= 0 && nx < w && ny < h && !seen[ny * w + nx]) yes = true;
+        if (nx >= 0 && ny >= 0 && nx < w && ny < h && (!seen[ny * w + nx] || seen[ny * w + nx] === MAPPED)) yes = true;
       }
       memo[i] = yes ? 1 : 2;
       return yes;

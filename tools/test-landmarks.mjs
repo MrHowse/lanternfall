@@ -257,7 +257,7 @@ test('the window of first dawn shows the whole level after three turns in its li
   place(g, zx, zy);
   for (let k = 0; k < WINDOW_TURNS + 1; k++) g.wait();
   assert.ok(lm.state.dawn);
-  for (let i = 0; i < lv.tiles.length; i++) if (lv.tiles[i] !== T.WALL) assert.equal(lv.seen[i], 1);
+  for (let i = 0; i < lv.tiles.length; i++) if (lv.tiles[i] !== T.WALL) assert.ok(lv.seen[i], 'on your map (seen, or mapped for explore to walk)');
   assert.ok(g.s.log.some((e) => /lit as it was meant to be/.test(e.text)));
 });
 

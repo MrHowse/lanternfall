@@ -497,7 +497,7 @@ test('first light kills out of your sight without naming them, and keeps a mimic
     assert.ok(logHas(g, /Out of your sight, something yelps/), `${type}: heard`);
     assert.ok(!g.s.log.some((e) => e.text.includes(name)), `${type}: never named (${g.s.log.slice(-6).map((e) => e.text).join(' | ')})`);
     if (type === 'rat') assert.ok(m.hp <= 0, 'the rat died');
-    else assert.ok(!g.s.log.some((e) => /strange potion was/.test(e.text)), 'the mimic is not unmasked in the log');
+    else assert.ok(!g.s.log.some((e) => /was a coffer mimic/.test(e.text)), 'the mimic is not unmasked in the log');
     done++;
   }
   assert.equal(done, 2, 'found spots the lamp sees and you do not');
@@ -506,12 +506,13 @@ test('first light kills out of your sight without naming them, and keeps a mimic
 test('first light on a disguised mimic in plain view: seen, not heard, and its damage shown', () => {
   const { g, ms: [m] } = inSight('mimic-seen', 7, [['mimic', 2, 200]]);
   assert.ok(m.disguised && g.canSee(m));
+  const said = g.itemName(g.guiseItem(m), false); // the item it passes for
   g.fx.length = 0;
   g.wait(); g.wait(); g.wait();
   assert.ok(g.level.lamp.lit);
   assert.ok(!logHas(g, /Out of your sight/), 'not "out of your sight"');
   assert.ok(logHas(g, /the thing standing in it reels/));
-  assert.ok(logHas(g, /strange potion was a coffer mimic/), 'and it is unmasked');
+  assert.ok(logHas(g, new RegExp(`The ${said} was a coffer mimic`)), 'and it is unmasked, by the name it wore');
   assert.ok(!m.disguised);
   assert.ok(g.s.chronOut.every((e) => !(e.t === 'lore' && e.id === 'first-light')), 'a sleeping mimic was not hunting you: no first-light lore');
 });

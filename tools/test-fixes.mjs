@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { Game, INV_MAX, xpNeed, buildRegistry, MAX_DEPTH, SAVE_VERSION } from '../src/game.js';
 import { T, walkable } from '../src/tiles.js';
-import { idx } from '../src/mapgen.js';
+import { idx, MAPPED } from '../src/mapgen.js';
 import { makeRegistry, Bot } from './sim.mjs';
 import { STASH_MAX } from '../src/data/shops.js';
 import { MONSTERS } from '../src/data/monsters.js';
@@ -2734,6 +2734,182 @@ test('roundtrip-1 (round six): down the stairs onto light the arrival lit (a bra
     quiet(() => { g.exploreStep(); g2.exploreStep(); });
     assert.equal(g2.rng.s, g.rng.s, `${seed} d${depth}: and plays on the same`);
   }
+});
+
+// ---------- round six: sight ----------
+// Explore to the end (or a cap): the steps taken, the pack, and why it stopped.
+const exploreAll = (g, cap = 3000) => { let why = null, k = 0; quiet(() => { while (!why && k < cap) { why = g.exploreStep(); k++; } }); return { k, why, inv: g.player.inv.map((it) => it.type).join(',') }; };
+// A far floor cell you have never seen, for things out of your sight.
+const unseenFloor = (g, far = 15) => {
+  const lv = g.level, p = g.player;
+  for (let y = 1; y < lv.h - 1; y++) for (let x = 1; x < lv.w - 1; x++) {
+    const i = idx(lv, x, y);
+    if (lv.tiles[i] === T.FLOOR && !lv.seen[i] && !g.monsterAt(x, y) && Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) > far) return { x, y };
+  }
+  return null;
+};
+// The hover tooltip's html for a cell, with a page that is only the tooltip.
+const tipHtml = (g, x, y) => {
+  const tip = { hidden: true, innerHTML: '', offsetWidth: 10, offsetHeight: 10, style: {} }, was = globalThis.document;
+  globalThis.document = { getElementById: (id) => (id === 'tip' ? tip : { getBoundingClientRect: () => ({ left: 0, top: 0, width: 999, height: 999 }) }) };
+  try { UI.prototype.tooltip.call({ game: g }, { x, y }, { clientX: 0, clientY: 0 }); } finally { globalThis.document = was; }
+  return tip.hidden ? '' : tip.innerHTML;
+};
+
+test('leaks-1 (round six): a scroll of mapping draws the level, not its items: explore walks the mapped rooms and finds them by sight, as it would unmapped', () => {
+  for (let s = 0; s < 3; s++) {
+    const runs = [];
+    for (const mapped of [false, true]) {
+      const g = newGame('leak-explore-' + s);
+      quiet(() => g.enterLevel(3 + s));
+      g.s.monsters = []; g.s.wanderers = 1e9;
+      const lv = g.level, hidden = g.s.items.filter((it) => !it.seen);
+      if (mapped) {
+        g.revealMap(); quiet(() => g.afterMove());
+        assert.ok(lv.seen.includes(MAPPED), 'the level is on your map');
+        assert.ok(hidden.every((it) => !it.seen), 'its items are not');
+        assert.deepEqual([...reload(g).level.seen], [...lv.seen], 'a save keeps what was mapped apart from what was seen');
+        // The first step goes where it would on the unmapped level, not to an item never seen.
+        const orig = g.pathTo.bind(g);
+        let end = null;
+        g.pathTo = (...a) => { const p = orig(...a); end = p?.[p.length - 1] || end; return p; };
+        quiet(() => g.exploreStep());
+        g.pathTo = orig;
+        assert.ok(!end || !g.itemsAt(end[0], end[1]).length || g.itemsAt(end[0], end[1]).some((it) => it.seen), `seed ${s}: not off to an item you never saw`);
+      }
+      const r = exploreAll(g);
+      runs.push(mapped ? { ...r, k: r.k + 1 } : r); // the one step above
+    }
+    assert.match(runs[1].why, /Explored|Nothing left/, `seed ${s}: the mapped level is walked to the end`);
+    assert.deepEqual(runs[1], runs[0], `seed ${s}: mapping changes neither the walk nor what it finds`);
+  }
+  // Only an item you never saw is left: explore says so; once seen, it fetches it.
+  const g = newGame('leak-explore-0');
+  quiet(() => g.enterLevel(3));
+  g.s.monsters = []; g.s.wanderers = 1e9;
+  exploreAll(g);
+  const lv = g.level, p = g.player;
+  const spot = (() => { for (let y = 1; y < lv.h - 1; y++) for (let x = 1; x < lv.w - 1; x++) if (lv.seen[idx(lv, x, y)] && !g.vis[idx(lv, x, y)] && g.isFree(x, y) && !g.itemsAt(x, y).length && g.pathTo((xx, yy) => xx === x && yy === y)) return { x, y }; return null; })();
+  assert.ok(spot, 'a known cell out of view');
+  const it = g.makeItem('p_heal', { x: spot.x, y: spot.y }); g.s.items.push(it);
+  const at = [p.x, p.y];
+  assert.match(quiet(() => g.exploreStep()) || '', /Explored|Nothing left/, 'an item you never saw is not a goal');
+  assert.deepEqual([p.x, p.y], at);
+  it.seen = true;
+  assert.equal(quiet(() => g.exploreStep()), null, 'seen, explore heads for it');
+  // The scroll reads as revealMap() with nothing else; a thrown dagger is where you know it fell.
+  const h = newGame('leak-read'); quiet(() => h.enterLevel(3));
+  const sc = h.makeItem('s_map'); h.identify('s_map'); h.player.inv.push(sc);
+  let args = null; const rm = h.revealMap.bind(h); h.revealMap = (...a) => { args = a; return rm(...a); };
+  quiet(() => h.useItem(sc.id));
+  assert.deepEqual(args, []);
+  h.s.monsters = [];
+  const dg = h.makeItem('dagger'); h.player.inv.push(dg);
+  const [dx, dy] = N4.find(([dx, dy]) => h.isFree(h.player.x + dx, h.player.y + dy));
+  quiet(() => h.throwItem(dg.id, h.player.x + dx, h.player.y + dy));
+  assert.ok(h.s.items.find((x) => x.type === 'dagger').seen, 'a thrown dagger is known where it lies');
+});
+
+test('leaks-4 (round six): a coffer mimic passes for a real potion of the run, named, told and remembered as one, and explore walks up to it', () => {
+  const g = newGame('mimic-guise');
+  quiet(() => g.enterLevel(6));
+  g.s.monsters = []; g.s.items = []; g.s.wanderers = 1e9;
+  const lv = g.level, p = g.player;
+  let row = null;
+  for (let y = 2; y < lv.h - 2 && !row; y++) for (let x = 6; x < lv.w - 8 && !row; x++) {
+    let ok = true;
+    for (let k = -5; k <= 5 && ok; k++) ok = lv.tiles[idx(lv, x + k, y)] === T.FLOOR && !g.trapAt(x + k, y) && !lv.lit[idx(lv, x + k, y)];
+    if (ok) row = { x, y };
+  }
+  assert.ok(row, 'a clear row');
+  p.x = row.x; p.y = row.y;
+  const r0 = g.rng.s;
+  const m = g.spawn('mimic', row.x + 4, row.y);
+  const r1 = g.rng.s; g.rng.s = r0; g.s.monsters.push(g.spawn('rat', 1, 1)); g.s.monsters = g.s.monsters.filter((o) => o.type === 'mimic');
+  assert.equal(r1, g.rng.s, 'its disguise draws nothing from the run');
+  const it = g.guiseItem(m);
+  assert.ok(it && g.idef(it).kind === 'potion', 'it passes for a potion');
+  const real = g.makeItem(it.type, { x: row.x - 4, y: row.y }); g.s.items.push(real);
+  assert.ok(!g.isKnown(real), 'still unknown this early');
+  assert.ok(Object.values(g.s.flavour).some((f) => g.itemName(it) === `${f[0]} potion`), `one of this run's looks: ${g.itemName(it)}`);
+  assert.equal(g.itemColour(it), g.itemColour(real));
+  const same = newGame('mimic-guise'); quiet(() => same.enterLevel(6));
+  assert.equal(same.spawn('mimic', row.x + 4, row.y).guise, m.guise, 'the same disguise however you arrive');
+  g.setDial(2, true); quiet(() => g.afterMove());
+  assert.ok(g.canSee(m) && real.seen);
+  const tip = (x, y) => tipHtml(g, x, y);
+  assert.equal(tip(m.x, m.y), tip(real.x, real.y), 'the same tooltip as the real one');
+  assert.match(tip(m.x, m.y), /You don’t know what this does yet/);
+  // Out of view: remembered on the map as the real one is.
+  const far = (() => { for (let y = 1; y < lv.h - 1; y++) for (let x = 1; x < lv.w - 1; x++) if (g.isFree(x, y) && Math.max(Math.abs(x - row.x), Math.abs(y - row.y)) > 14) return { x, y }; return null; })();
+  p.x = far.x; p.y = far.y; g.setDial(0, true); quiet(() => g.afterMove());
+  assert.ok(!g.canSee(m) && !g.vis[idx(lv, real.x, real.y)], 'both out of view');
+  assert.equal(tip(m.x, m.y), tip(real.x, real.y), 'remembered the same');
+  assert.ok(tip(m.x, m.y).includes(g.itemName(it)));
+  const calls = [];
+  withCanvas(() => {
+    const r = newRenderer(g, calls);
+    r.frame(); calls.length = 0; r.frame();
+    const bangs = calls.filter((k) => k[0] === 'fillText' && k[1] === '!');
+    assert.equal(bangs.length, 2, 'both drawn on the map, remembered');
+    assert.equal(bangs[0][4], bangs[1][4], 'in the same colour');
+    assert.equal(Math.abs(bangs[1][2] - bangs[0][2]) > 0, true);
+  });
+  // A save from before disguises: it passes for the same thing.
+  const old = JSON.parse(JSON.stringify(g.toJSON()));
+  for (const o of old.monsters) { delete o.guise; delete o.guiseSeen; }
+  const g2 = new Game(reg, old), m2 = g2.s.monsters.find((o) => o.type === 'mimic');
+  assert.equal(g2.itemName(g2.guiseItem(m2)), g.itemName(it), 'an old save draws it as the potion it would have been');
+  assert.doesNotThrow(() => tipHtml(g2, m2.x, m2.y));
+  // Explore on a known level: the real potion is fetched; the disguise is walked up to, and springs.
+  g.s.items = [];
+  for (let i = 0; i < lv.seen.length; i++) if (lv.seen[i]) lv.seen[i] = 1;
+  p.x = row.x; p.y = row.y; g.setDial(2, true); quiet(() => g.afterMove());
+  const x0 = p.x;
+  assert.equal(quiet(() => g.exploreStep()), null, 'explore heads for it');
+  assert.ok(p.x > x0);
+  let why = null;
+  for (let k = 0; k < 8 && !why; k++) why = quiet(() => g.exploreStep());
+  assert.ok(!m.disguised, 'it springs as you come up to it');
+  assert.ok(g.s.log.some((e) => e.text === `The ${g.itemName(it, false)} was a coffer mimic!`), 'by the name it wore');
+  // The magpie shows it as an item; canal water forgets it as one.
+  const h = newGame('mimic-guise'); quiet(() => h.enterLevel(6));
+  h.s.monsters = []; h.s.items = [];
+  const hm = h.spawn('mimic', row.x + 4, row.y);
+  assert.ok(!hm.guiseSeen);
+  assert.equal(quiet(() => h.brewMagpie()), 1);
+  assert.ok(hm.guiseSeen && h.guiseShown(hm));
+  quiet(() => h.brewForget());
+  assert.ok(!hm.guiseSeen);
+});
+
+test('leaks-5 (round six): a death or a split out of your sight is not named in the log; one your own hand dealt is heard', () => {
+  const g = newGame('v5leak');
+  quiet(() => g.enterLevel(3));
+  g.s.monsters = []; g.s.wanderers = 1e9;
+  quiet(() => g.afterMove());
+  const spot = unseenFloor(g);
+  assert.ok(spot);
+  const lines = (fn) => { const n = g.s.log.length; quiet(fn); return g.s.log.slice(n).map((e) => e.text); };
+  const rat = g.spawn('rat', spot.x, spot.y, { asleep: true });
+  rat.hp = 1; g.addStatus(rat, 'burning', 3);
+  quiet(() => g.afterMove());
+  assert.ok(!g.canSee(rat));
+  const burnt = lines(() => { for (let k = 0; k < 4 && rat.hp > 0; k++) g.wait(); });
+  assert.ok(rat.hp <= 0, 'it burned to death');
+  assert.ok(!burnt.some((t) => /rat/.test(t)), `not named: ${burnt}`);
+  const j = g.spawn('jelly', spot.x, spot.y, { asleep: true });
+  const split = lines(() => g.damage(j, 3, 'fire', null));
+  assert.equal(g.s.monsters.filter((m) => m.type === 'jelly' && m.hp > 0).length, 2, 'it split');
+  assert.ok(!split.some((t) => /jelly|splits/.test(t)), `not named: ${split}`);
+  const r2 = g.spawn('rat', spot.x, spot.y);
+  assert.deepEqual(lines(() => g.damage(r2, 99, 'thrown', g.player)), ['You hear something die.'], 'your own kill, unseen');
+  // In sight, named as ever.
+  const p = g.player, [dx, dy] = N4.find(([dx, dy]) => g.isFree(p.x + dx, p.y + dy));
+  const r3 = g.spawn('rat', p.x + dx, p.y + dy);
+  quiet(() => g.afterMove());
+  const seen = lines(() => g.damage(r3, 99, 'thrown', p));
+  assert.ok(seen.includes('The cave rat dies.'), `named in sight: ${seen}`);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

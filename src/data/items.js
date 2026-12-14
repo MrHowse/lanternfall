@@ -190,7 +190,7 @@ export const ITEMS = [
     use(g) { g.teleportPlayer(); g.msg('Space folds and you are elsewhere.', 'magic'); } },
   { id: 's_map', kind: 'scroll', value: 45, name: 'scroll of mapping', glyph: '?', freq: 4, depth: [1, 15],
     desc: 'Maps this level, including the stairs.',
-    use(g) { g.revealMap(true); g.msg('A map of the level etches itself into your memory.', 'magic'); } },
+    use(g) { g.revealMap(); g.msg('A map of the level etches itself into your memory.', 'magic'); } },
   { id: 's_weapon', kind: 'scroll', value: 160, name: 'scroll of honing', glyph: '?', freq: 2, depth: [1, 15],
     desc: 'Permanently improves your wielded weapon by +1.',
     use(g) { const w = g.equipped('weapon'); if (!w) { g.msg('Your fists tingle briefly.', 'magic'); return; } w.ench = (w.ench || 0) + 1; g.msg(`Your ${g.itemName(w)} gleams.`, 'magic'); } },

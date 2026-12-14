@@ -731,6 +731,25 @@ What changed, newest first, written for players. Each entry ends with a short
 - **The Warden's swallowed spell is told once.** "The Warden's silence swallows
   half the spell" was said again after every reload; it is now said once a
   fight, reload or not.
+- **Auto-explore no longer knows where items are before you do.** After a scroll
+  of mapping, the Window of First Dawn or a Remnants rumour, explore (`x`) went
+  straight to every item on the level, though the map showed none of them: it
+  gave the magpie's scroll away for free. It now heads only for items you have
+  seen, and treats ground that is on your map but never in your sight as still
+  to explore, so it walks the mapped rooms and you see what lies there as you go.
+  A dagger you throw into the dark is still fetched: you know where it went.
+  *For modders:* `MAPPED` in `lv.seen`.
+- **A coffer mimic looks like the real thing.** Its disguise was "a strange
+  potion": no potion of your run looks like that, its tooltip had no "You
+  don't know what this does yet", it vanished from the map once out of sight,
+  and explore never went near it. It now passes for one of the potions of your
+  run, with the same name, colour and tooltip, stays on the map where you saw it,
+  and explore walks up to it, as it would to a potion. Then it springs.
+- **The log no longer names what dies out of your sight.** A monster killed
+  out of view (by a bellows blast, fire, poison or another monster) was named
+  ("The hollow hound dies."), and so was a jelly splitting where you could not
+  see it. Neither is said now. A kill of your own you cannot see reads "You
+  hear something die."
 
 ## Sound, sight and controls (December 2026)
 

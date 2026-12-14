@@ -97,6 +97,7 @@ export const brewMethods = {
     if (this.s.depth === 0) { this.fx.push({ t: 'forget', x: this.player.x, y: this.player.y }); this.msg(BREW_TEXT.canalTown, 'info'); return false; }
     if (lv?.seen) lv.seen.fill(0);
     for (const it of this.s.items) delete it.seen;
+    for (const m of this.s.monsters) delete m.guiseSeen; // a mimic's disguise is forgotten as an item is
     this.fx.push({ t: 'forget', x: this.player.x, y: this.player.y });
     this.msg(BREW_TEXT.canalDrunk, 'bad');
     this.discover?.('forgot');
@@ -227,6 +228,13 @@ export const brewMethods = {
       lv.seen[idx(lv, it.x, it.y)] = 1;
       if (!it.seen) n++;
       it.seen = true;
+    }
+    // A mimic's disguise shows as the item it passes for: the magpie cannot tell them apart.
+    for (const m of this.s.monsters) {
+      if (m.hp <= 0 || !m.disguised || !inside(lv, m.x, m.y)) continue;
+      lv.seen[idx(lv, m.x, m.y)] = 1;
+      if (!m.guiseSeen) n++;
+      m.guiseSeen = true;
     }
     this.fx.push({ t: 'know', x: this.player.x, y: this.player.y });
     this.msg(BREW_TEXT.magpie(n), 'magic');

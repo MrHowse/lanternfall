@@ -373,6 +373,7 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 | `drops: { items: [ids], chance }` | May drop one of these items when it dies (wands get random charges). |
 | `townsfolk` | Lives in Emberwell: wanders the town, never fights, swaps places with you. (Give it `depth: [0, 0], freq: 0`.) |
 | `drainOil`, `splits`, `regen`, `shadow`, `mimic`, `summon` | Special powers. |
+| `mimic: { glyph, colour, name }` | Lies still, disguised, until you come beside it or hurt it. It passes for an item that could lie on that depth with the same glyph (the coffer mimic, `!`, passes for a potion). It is named, coloured, described and remembered on the map as that item, and auto-explore walks up to it. The pick is `m.guise`, made by `game.mimicGuise(d, x, y)` on a stream of its own; `game.guiseItem(m)` returns `{ type, qty }`. With no item of that glyph, `glyph`, `colour` and `name` are used. |
 | `reflect` | Wand bolts and fireballs bounce off it and back at the zapper (see Uniques). |
 | `noLoot` | Never drops a random item when it dies. |
 | `tip` | One sentence of advice for its monster page, shown once it has killed you (see *Monster pages*). Without one, a tip is picked from its traits. |
@@ -566,7 +567,7 @@ Game methods a mod may call (each pushes its own fx and says what happened in th
   washes oil away; returns how many fires went out. `game.brewQuenchDrunk()` for the drunk side.
 - `game.brewPitch(x, y)`: slows what it splashes and lays oil on the 3x3.
 - `game.brewSmoke(x, y)`: smoke on the 3x3 for `BREWS.soot.turns`.
-- `game.brewForget()`: you forget this level's map (`lv.seen` and every item's `seen`);
+- `game.brewForget()`: you forget this level's map (`lv.seen`, every item's `seen` and a disguised mimic's `guiseSeen`);
   `game.brewForgetThrown(x, y)`: what it splashes stops hunting you.
 - `game.brewKnowing()`: one unknown kind you carry becomes known (returns its id).
 - `game.brewGlowThrown(x, y)`: marks what it splashes, as a Lance does.
@@ -1501,7 +1502,13 @@ level generator (see the district docs). Content packs, the game's own mods, liv
 in `src/packs/` and are listed in `src/packs/index.js`. Level layers: a module
 that keeps its own per-tile array on the level pushes its name onto `LAYERS`
 (from `src/mapgen.js`) so saves keep it. When you change what is walkable while
-the game runs, add one to `level.version` so pathing notices.
+the game runs, add one to `level.version` so pathing notices. `level.seen` holds
+`0` for unknown, `1` for seen with your own eyes, and `MAPPED` (`2`, from
+`src/mapgen.js`) for on your map but never in view. Mapped cells are drawn and
+pathed as seen, but auto-explore still walks them, so it finds what lies there by
+sight. To put cells on the map without showing them, use `lv.seen[i] ||= MAPPED`
+or `game.revealMap()` (the whole level). Auto-explore only heads for items you
+have seen (`it.seen`).
 
 ## The lantern dial
 
@@ -3151,6 +3158,8 @@ To give your own effect a sound, push it from your code with `game.fx.push({ t: 
 and add `FX_SOUNDS.myFx = 'mySound'`. Effects the renderer does not know are simply not drawn,
 so this works for sound-only effects too. A `dmg`, `miss`, `heal` or `death` effect marked
 `hidden: true` is heard but not drawn: the engine marks those that happen out of your sight.
+The log does not name them either: a death or a split out of your sight goes unsaid (a
+kill of your own reads "You hear something die."; the Warden's fall is always told).
 
 To try a recipe without playing, open the browser console on the game page and run
 `lanternfall.sfx.play('bountyBell')`. `node tools/test-sounds.mjs` checks every recipe's

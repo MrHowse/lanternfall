@@ -612,7 +612,7 @@ export class UI {
         ${sectionsHtml(d, esc)}<p>${esc(d.desc)}</p><p class="k">Your chance to hit: ${d.hit}%</p>`;
     }
     const items = g.itemsAt(c.x, c.y).filter((it) => vis || it.seen);
-    if (m && m.disguised && g.canSee(m)) items.unshift(null);
+    if (m && g.guiseShown?.(m)) items.unshift(g.guiseItem(m) || 0); // a mimic's disguise: the item it passes for (0: the fixed look)
     if (!html && items.length) {
       html = items.map((it) => {
         if (!it) { const d = g.mdef(m).mimic; return `<h4><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span> ${esc(d.name)}</h4>`; }

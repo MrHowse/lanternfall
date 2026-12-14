@@ -138,10 +138,12 @@ test('a delver played by the bot and their road walked by another: the same stre
     };
   };
   let compared = 0, walked = 0, used = 0;
-  // The first four of these that die below. (Since Magic and the Chapel the seeds are a list to pick from:
-  // wayside candles change how far a bot delver gets, and a winner leaves no road to walk.)
-  for (const seed of ['wk-0', 'wk-3', 'wk-10', 'wk-4', 'wk-1', 'wk-5', 'wk-6', 'wk-7']) {
-    if (used >= 4) break;
+  // The first four of these that die below, and more until a walker has passed a mark. (Since Magic
+  // and the Chapel the seeds are a list to pick from: wayside candles change how far a bot delver
+  // gets, and a winner leaves no road to walk. Round six: explore heads only for items seen, so the
+  // bot plays differently; wk-2's walker passes the mark.)
+  for (const seed of ['wk-0', 'wk-3', 'wk-10', 'wk-2', 'wk-4', 'wk-1', 'wk-5', 'wk-6', 'wk-7', 'wk-9', 'wk-12']) {
+    if (used >= 4 && walked >= 1) break;
     const A = {}, r = playRun(reg, seed, { onGame: watch(A) });
     if (r.won) continue;
     used++;
@@ -160,7 +162,7 @@ test('a delver played by the bot and their road walked by another: the same stre
       for (const k of ['tiles', 'monsters', 'lamp', 'landmark', 'name', 'kind']) assert.equal(B[d][k], A[d][k], `${seed} depth ${d}: ${k}`);
     }
   }
-  assert.equal(used, 4, 'four delvers died below');
+  assert.ok(used >= 4, 'four delvers died below');
   assert.ok(compared >= 10, `${compared} levels compared`);
   assert.ok(walked >= 1, 'someone walked past a mark');
 });

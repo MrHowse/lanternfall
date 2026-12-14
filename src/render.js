@@ -448,6 +448,14 @@ export class Renderer {
       ctx.fillStyle = rgb(shade(col, L.map((v) => Math.max(v, g.vis[i] ? 0.55 : 0))));
       ctx.fillText(g.idef(it).glyph, px, py + 1);
     }
+    // A mimic in its disguise is drawn as the item it passes for, and remembered as one (g.guiseShown).
+    for (const m of g.s.monsters) {
+      if (!g.guiseShown?.(m)) continue;
+      const it = g.guiseItem(m), md = g.mdef(m).mimic, i = idx(lv, m.x, m.y);
+      const L = lightAt(m.x, m.y) || MEMORY;
+      ctx.fillStyle = rgb(shade(hexRgb(it ? g.itemColour(it) : md.colour), L.map((v) => Math.max(v, g.vis[i] ? 0.55 : 0))));
+      ctx.fillText(it ? g.idef(it).glyph : md.glyph, X(m.x) + cs / 2, Y(m.y) + cs / 2 + 1);
+    }
 
     // Your lantern, if you have set it down here.
     if (SL && lv.seen[idx(lv, SL.x, SL.y)]) {
@@ -459,7 +467,7 @@ export class Renderer {
 
     // Monsters
     for (const m of g.s.monsters) {
-      if (m.hp <= 0 || !g.canSee(m)) continue;
+      if (m.hp <= 0 || m.disguised || !g.canSee(m)) continue; // a disguise is drawn with the items
       const d = g.mdef(m);
       const q = this.pos(m, dt);
       const px = X(q.x) + cs / 2, py = Y(q.y) + cs / 2;

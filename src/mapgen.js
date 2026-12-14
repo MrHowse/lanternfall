@@ -25,6 +25,10 @@ function blank(depth, kind) {
 }
 
 export const idx = (lv, x, y) => y * lv.w + x;
+// lv.seen: 0 unknown, 1 seen with your own eyes, MAPPED on your map but never
+// in view (a scroll of mapping, the Window of First Dawn, a rumour). Drawn as
+// seen; auto-explore still walks it, and sees what lies there as it goes.
+export const MAPPED = 2;
 export const inside = (lv, x, y) => x >= 0 && y >= 0 && x < lv.w && y < lv.h;
 export const tileAt = (lv, x, y) => (inside(lv, x, y) ? lv.tiles[y * lv.w + x] : T.WALL);
 const set = (lv, x, y, t) => { if (inside(lv, x, y)) lv.tiles[y * lv.w + x] = t; };
