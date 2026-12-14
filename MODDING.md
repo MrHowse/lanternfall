@@ -864,11 +864,11 @@ and never moves the run's dice. Each pairs one identified, tried, uncursed thing
 your pack that is not in use with one of theirs: the same kind (`same: true`) or any
 of `kinds`, a bow for a bow and a blade for a blade, never a relic, the stone, a
 ring that clings or anything kept off the shelves, no deeper than the shops stock,
-worth `STALL_TRADE.lo`-`hi` (0.6-1.25) times as much by definition value. A wand or
-staff for a wand or staff is weighed on both sides as it changes hands, as
-`game.itemValue` prices it: a wand at its charge (so a spent wand is no match for a
-staff, which fills itself again), and the one you take at the charge it will
-arrive with (`game.stallExtras`). The fee is
+worth `STALL_TRADE.lo`-`hi` (0.6-1.25) times as much by definition value, except
+that a wand you hand over counts at its charge, as `game.itemValue` prices it (so a
+spent wand is no match for a staff, which fills itself again), and a wand or staff
+you take for a wand or staff counts at the charge it will arrive with
+(`game.stallExtras`). The fee is
 `STALL_TRADE.feeRate` (15%) of what you take, at least `feeMin` (5) gold, paid on
 choosing. What you take is identified (as shop goods are labelled); a weapon or
 armour keeps your old plus (never a minus) and loses the affix; a wand or staff
@@ -4268,7 +4268,7 @@ sounds (`FX_SOUNDS.torch`) before the usual `'ignite'`, and the Lore of Ruin
 entry `tallow` is found. The fire is whose the death was: a monster struck down
 by another monster (`source` set and not you) drops a fire that is not yours,
 and so does one a monster's fire burnt to death (`m.burnNotYours`, no `source`).
-One you strike down, or one a trap or the world kills unmarked, drops yours.
+One you strike down, or one the world kills unmarked (a vent's blast, the cold), drops yours.
 
 | Name | Default | What it is |
 |---|---|---|

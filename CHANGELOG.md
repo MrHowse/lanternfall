@@ -795,10 +795,11 @@ What changed, newest first, written for players. Each entry ends with a short
   Grisk Lampjaw's fling (or any monster's blow) killed a tunnel goblin outright,
   the torch it dropped lit a fire counted as yours, so the goblins that burned in
   it gave you their experience and counted in your kills. That fire is now the
-  monster's. A goblin you strike down, or one a trap kills, still drops yours.
+  monster's. A goblin you strike down, or one the world kills (a vent's blast,
+  the cold), still drops yours.
 - **The Foundry weighs a part-spent wand fairly.** Since a wand became worth its
   charge, the Foundry counted the charge twice: a spent wand of fireballs was
-  offered a spent wand of bewilderment or digging, worth under half of it. What
+  offered a spent wand of bewilderment or digging, worth half of it or less. What
   you take is now weighed as it arrives, with its share of charge, so a spent
   wand of fireballs is offered a spent wand of lightning or teleportation again.
   A spent wand still buys no staff, and a full one still can.

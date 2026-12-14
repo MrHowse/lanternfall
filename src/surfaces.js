@@ -489,8 +489,9 @@ export const surfaceMethods = {
   // on or beside oil or grease, drops its torch in with chance GREASE.torch.
   // Returns the cell that caught, or null. The fire is whose the death was: one
   // struck down by another monster (source not you) drops a fire that is not
-  // yours; with no source (burning, a trap, the world) it is not yours only if a
-  // monster's fire burnt it (m.burnNotYours), so a fire you or the world start is.
+  // yours; with no source (burning, a vent's blast, the cold) it is not yours
+  // only if a monster's fire burnt it (m.burnNotYours), so a fire you or the
+  // world start is.
   tallowDeath(m, source) {
     const lv = this.level;
     if (!m || !lv?.surf || !this.mdef(m)?.tallow || !this.tallowLevel()) return null;
