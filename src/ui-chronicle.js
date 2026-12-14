@@ -263,6 +263,9 @@ export function installChronicleUi(UI) {
           unkept = !key; // no spare copy: writing now would destroy the only one
         }
       }
+      // Nights (and their legends) this window could not store yet (no room) go onto
+      // what was read, so another window's write meanwhile does not lose them.
+      for (const lay of this.chronPending || []) this.chron = lay(this.chron);
       // Legends now live in the Chronicle: once it is stored with them, the
       // settings' old copy goes (never before, so a failed write loses nothing).
       if (upgraded && !unkept && this.storeChronicle() && this.meta?.legends) {
@@ -276,7 +279,7 @@ export function installChronicleUi(UI) {
   // chronUnsaved: the last write failed (storage full), so it is tried again later.
   P.storeChronicle = function storeChronicle() {
     const ok = store.set(CHRONICLE_KEY, this.chronicle());
-    if (ok) this.chronText = store.raw(CHRONICLE_KEY);
+    if (ok) { this.chronText = store.raw(CHRONICLE_KEY); this.chronPending = null; }
     this.chronUnsaved = !ok;
     return ok;
   };
@@ -284,14 +287,17 @@ export function installChronicleUi(UI) {
   P.advanceChronicle = function advance(game) {
     if (!game || this.chronRecorded === game) return null;
     this.chronRecorded = game;
-    const { chron, changes } = advanceChronicle(this.chronicle(), game.summary(), game.s.chronOut || []);
+    const summary = game.summary(), events = game.s.chronOut || [];
+    const { chron, changes } = advanceChronicle(this.chronicle(), summary, events);
     this.chron = chron;
     this.chronUnreadable = false; // the fresh Chronicle has a night in it now: the title-screen note has said its piece
     // A Night card never shown (Same seed, the Title screen): its once-only news waits for the next one.
     const waiting = (this.nightChanges || []).filter(onceLine).slice(-NIGHT_KEEP);
     this.nightChanges = [...new Set([...waiting, ...changes])];
     this.nightPage = longNightPage(chron) || this.nightPage || null; // the Long Night: the page this night turned, or null
-    if (!this.storeChronicle()) this.warnSaveFailed?.(); // the game-over sheet says so too
+    // The game-over sheet says so too. The night is kept to be laid again onto
+    // the Chronicle if another window stores it first (chronicle()).
+    if (!this.storeChronicle()) { (this.chronPending ||= []).push((c) => advanceChronicle(c, summary, events).chron); this.warnSaveFailed?.(); }
     return changes;
   };
 
@@ -352,7 +358,9 @@ export function installChronicleUi(UI) {
     back ||= () => this.closeModal();
     const tabs = [['shaft', 'The Shaft'], ['names', 'The Wall of Names'], ['line', 'The Line of the Flame'], ['night', LN.name], ['monsters', MP.tabName], ['codex', CODEX_TEXT.tabName]];
     let sort = this.chronSort || 'night';
-    const draw = () => {
+    // focus: the tab or sort button that changed what is shown keeps focus on its
+    // new copy, so a screen reader says the tab (role tab, selected) as Help does.
+    const draw = (focus) => {
       this.chronTab = tab;
       const c = this.chronicle(), t = c.totals;
       const body = tab === 'shaft' ? this.shaftHtml() : tab === 'names' ? this.namesHtml(sort) : tab === 'night' ? this.longNightHtml() : tab === 'monsters' ? this.monsterBookHtml() : tab === 'codex' ? (this.codexHtml?.() || '') : this.lineHtml();
@@ -366,19 +374,20 @@ export function installChronicleUi(UI) {
         <div class="btns"><button class="btn main" id="ch-back"><kbd>Esc</kbd> Back</button></div>`;
       sheet.className = 'chron';
       const box = sheet.querySelector('.scrollbox'); if (box) box.scrollTop = y;
-      for (const b of sheet.querySelectorAll('[data-tab]')) b.onclick = () => { tab = b.dataset.tab; draw(); };
-      for (const b of sheet.querySelectorAll('[data-sort]')) b.onclick = () => { sort = ui.chronSort = b.dataset.sort; draw(); };
+      for (const b of sheet.querySelectorAll('[data-tab]')) b.onclick = () => { tab = b.dataset.tab; draw('tab'); };
+      for (const b of sheet.querySelectorAll('[data-sort]')) b.onclick = () => { sort = ui.chronSort = b.dataset.sort; draw('sort'); };
       // Walk their road (src/walkroad.js): Back from making the character returns here.
       for (const b of sheet.querySelectorAll('[data-walk]')) b.onclick = () => { const r = ui.chronicle().line[Number(b.dataset.walk)]; if (r) ui.walkRoad(r, () => ui.showChronicle(back, 'line')); };
       $('ch-back').onclick = back;
       this.labelSheet();
+      if (focus) sheet.querySelector(focus === 'sort' ? `[data-sort="${sort}"]` : `[data-tab="${tab}"]`)?.focus({ preventScroll: true });
     };
     this.openModal('<h2>The Chronicle</h2>', (e) => {
       if (e.key === 'Escape' || ui.keymap[e.key] === 'chronicle') { e.preventDefault(); back(); return; }
       const i = ['1', '2', '3', '4', '5', '6'].indexOf(e.key);
       const cur = tabs.findIndex(([id]) => id === tab);
-      if (i >= 0) { tab = tabs[i][0]; draw(); return; }
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); tab = tabs[(cur + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length][0]; draw(); }
+      if (i >= 0) { tab = tabs[i][0]; draw('tab'); return; }
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); tab = tabs[(cur + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length][0]; draw('tab'); }
     }, false);
     draw();
     this.focusSheet();

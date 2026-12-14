@@ -4,6 +4,7 @@
 // landmarkMarker is pushed onto SHAFT_MARKERS by src/ui-chronicle.js.
 import { PROPS } from './data/landmarks.js';
 import { T, TILE } from './tiles.js';
+import { sheetDigit } from './keys.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -65,7 +66,7 @@ export function installLandmarksUi(UI) {
       <div class="btns"><button class="btn" id="c-leave"><kbd>Esc</kbd> Walk away</button></div>`,
     (e) => {
       if (e.key === 'Escape') { e.preventDefault(); leave(); return; }
-      const n = Number(e.key); if (n >= 1 && n <= c.options.length) pick(n - 1);
+      const n = sheetDigit(e); if (n >= 1 && n <= c.options.length) pick(n - 1);
     }, false);
     for (const b of document.querySelectorAll('.perk')) b.onclick = () => pick(Number(b.dataset.i));
     document.getElementById('c-leave').onclick = leave;

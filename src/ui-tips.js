@@ -89,8 +89,9 @@ export function installHudTips(UI) {
   });
   document.addEventListener('focusin', (e) => {
     const el = tipOwner(e.target);
-    // Only for focus from the keyboard: a click that focuses a button shows nothing.
-    if (el && e.target === el && e.target.matches?.(':focus-visible')) show(el, 'focus');
+    // Only for focus from the keyboard: a click that focuses a button shows nothing,
+    // nor does focus the side panel gives to a redrawn row's new copy (UI.quietFocus).
+    if (el && e.target === el && !UI.quietFocus && e.target.matches?.(':focus-visible')) show(el, 'focus');
     else if (how === 'focus') hide();
   });
   document.addEventListener('focusout', () => { if (how === 'focus') hide(); });
@@ -120,12 +121,17 @@ export function installHudTips(UI) {
   document.addEventListener('contextmenu', eat, true);
 
   addEventListener('resize', hide);
-  document.addEventListener('scroll', () => { if (how !== 'focus') hide(); }, true);
-  // Panels redraw after every action: a tip whose element was replaced goes.
+  // Only a scroll that moves the element: the log's own auto-scroll leaves a side-panel tip be.
+  document.addEventListener('scroll', (e) => { if (how !== 'focus' && cur && (e.target === document || e.target.contains?.(cur))) hide(); }, true);
+  // Panels redraw after every action: a tip whose element was replaced goes, and so
+  // does one shown for keyboard focus (the side panel keeps focus on the same row
+  // from turn to turn), so after a move Esc opens the menu again at the first press.
+  // A hover or touch tip whose element was kept (patched in place) is brought up to date.
   const after = UI.prototype.after;
   UI.prototype.after = function (...a) {
     const r = after.apply(this, a);
-    if (cur && !cur.isConnected) hide();
+    if (cur && (!cur.isConnected || how === 'focus')) hide();
+    else if (cur) show(cur, how);
     return r;
   };
   // A sheet opening or closing covers or takes away whatever the tip was for.

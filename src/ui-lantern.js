@@ -156,10 +156,12 @@ export function installLanternUi(UI) {
     }
     const blocks = (this.sideBlocks || UI.sideBlocks).slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     let html = '';
+    // Each block in a box of its own (sb-<id>), so focus given back after a sheet never
+    // lands in another block (the kept lamp's buttons and the dial share data-dial).
     for (const b of blocks) {
-      try { html += b.html(g) || ''; } catch (e) { console.error('Side block failed:', b.id, e); }
+      try { const h = b.html(g) || ''; if (h) html += `<div id="sb-${esc(b.id)}">${h}</div>`; } catch (e) { console.error('Side block failed:', b.id, e); }
     }
-    if (box.innerHTML !== html) box.innerHTML = html;
+    if (this.putHtml) this.putHtml(box, html); else if (box.innerHTML !== html) box.innerHTML = html;
   };
 
   // A set-down lantern you hover over says what it is.

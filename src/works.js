@@ -121,7 +121,7 @@ export const worksMethods = {
       if (s.over) return;
     }
     // Oil or grease lying on the grates catches.
-    if (this.addSurface) for (const [x, y] of cells) if (this.flammable?.(this.surfaceAt(x, y))) this.addSurface(x, y, 'fire');
+    if (this.addSurface) for (const [x, y] of cells) { this.fireYours?.(x, y); if (this.flammable?.(this.surfaceAt(x, y))) this.addSurface(x, y, 'fire'); } // fire already there is the world's now
   },
 
   // ---------- monsters keep off a grate about to blast (the 'walkable' filter) ----------
@@ -130,6 +130,7 @@ export const worksMethods = {
   // the turn: the beat comes from the turn count, and the level must not.
   worksWalkable(ok, x, y, who) {
     if (!ok || !who || who === this.player || (who.x === x && who.y === y)) return ok;
+    if (tileAt(this.level, x, y) !== T.GRATE) return ok; // a mod's mask-less filter asks about every cell
     if (this.genGear) return false;
     return !this.ventCharged(x, y);
   },

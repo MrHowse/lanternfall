@@ -187,7 +187,7 @@ export const tellMethods = {
         this.callout(p.x, p.y, (tell.name || 'Hit').split(' ').pop(), tell.colour || '#ff6a3a', this.mdef(m).boss ? 3 : 2);
         m.landing = tell.id; // a death now is this wind-up's doing (monster pages, src/monsterpages.js)
         try { this.damage(p, n, tell.kind || 'melee', m); } finally { delete m.landing; }
-        if (p.hp > 0 && tell.status) { if (this.addStatus(p, tell.status, tell.turns || 3)) this.msg(this.statusMsg(tell.status), 'bad'); }
+        if (p.hp > 0 && tell.status) { if (this.addStatus(p, tell.status, tell.turns || 3)) { this.msg(this.statusMsg(tell.status), 'bad'); if (tell.status === 'burning') p.burnNotYours = true; } } // the fire your burn lights is not yours (src/surfaces.js)
       } else if (aimed && p.hp > 0) {
         this.callout(p.x, p.y, 'DODGED', '#bfe6ff', 1);
         this.discover?.('sidestep');
@@ -297,6 +297,7 @@ export const tellMethods = {
   dropCage(c, say) {
     const lv = this.level;
     for (const [i, t] of c.cells) if (lv.tiles[i] === T.PILLAR) lv.tiles[i] = t;
+    if (lv.lamp?.lit) this.markRing?.(lv.lamp); // a lamp that caught while the pillars stood: only walls stop its ring
     lv.version = (lv.version || 0) + 1;
     this.lightDirty?.();
     if (say) {

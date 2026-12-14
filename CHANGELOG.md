@@ -624,6 +624,96 @@ What changed, newest first, written for players. Each entry ends with a short
   monster that is hurt. *For modders:* `game.describeHurt(m)`.
 - **The title picture is not read out.** Screen readers no longer read the
   title screen's picture as rows of # and · before the introduction.
+- **A window that did nothing no longer stops the one you play in.** Opening
+  the game in a second tab or window took the descent up there, and hiding or
+  closing that window, with nothing done in it, wrote its older copy back: the
+  window you were playing in then stopped, said the descent was saved
+  elsewhere, and lost the turns since its last save. Taking the descent up
+  again with *Continue* could do the same. A window now writes the descent
+  only once it has changed since it took it up or last stored it.
+- **A night that would not fit is not lost to another window.** When the
+  Chronicle was too full for the night just ended, and another window stored
+  the Chronicle (turning the guide off, say) before there was room, the night
+  was dropped without a word, and so were the uniques and relics it met. It is
+  now laid onto the other window's copy, with them, and stored once there is
+  room, and closing the window tries too.
+- **The same seed and name again is a new descent.** Starting today's descent,
+  or the same seed and character again, in one window told another window that
+  the descent it was playing had been saved on elsewhere, and *Continue* there
+  gave the new one. Each descent now has its own mark in the save, so the
+  other window says that a new descent was started. Older saves load as before.
+  *For modders:* `game.s.runId`.
+- **Clearing the browser's storage blames no other window.** Deleting the
+  site's data (to make room, as the warning when a save will not fit asks) made
+  an open window drop its descent, its Chronicle and its settings, and say the
+  descent had ended in another window. The window now keeps all three, stores
+  them again and says so in the log. The Chronicle stored again is the latest
+  any window stored, and the descent is the one from the window you are
+  playing in, not an older copy in a window left alone. To start afresh, clear the data with no
+  game window open. *For modders:* `ui.storageCleared()`.
+- **Focus in the side panel stays put.** With keyboard focus on a pack or gear
+  row, a bar, a stat or a lantern notch, every turn moved it to a new copy of the
+  control: its tooltip came back, a screen reader read it again each step, and
+  Esc only hid the tooltip instead of opening the menu. A block that has not
+  changed is now left alone, and one that has is brought up to date in place; a
+  tooltip shown for focus goes once you act, and one the mouse rests on keeps
+  up with the numbers. After a death, *New descent* no longer puts focus on a row in the new
+  descent's pack. *For modders:* each side block is drawn in a box of its own,
+  `#sb-<id>`.
+- **The numpad picks nothing in a sheet.** With NumLock on, the numpad types
+  digits, so a move pressed just as the level-up sheet, an altar's gifts, a
+  shop, the Ledger or the choice of ring hand opened took a perk, a gift, a
+  service or a contract. In these sheets a numpad key is now ignored (it picks
+  nothing, and you do not move); the number row still picks.
+- **A shop says what is chosen.** Walking in now reads out the chosen item after
+  the greeting, and a buy or sale that moves the choice to another item says
+  the new one, so Enter never buys something you have not heard named.
+- **Aiming says every move, and where it will land.** Moving the aim to a tile
+  described the same way as the last one said nothing; a tile off the eight
+  compass lines is now said exactly ("3 east, 1 south"). And a throw, zap, shot,
+  Lance or bolt spell (Ember Dart, Rebuke) that stops short of the aim (at a nearer monster, or a wall) says
+  where it stops, or that nothing can go that way.
+- **The Chronicle and the Ledger keep focus.** Changing the Chronicle's tab
+  (number keys, arrows or a tab button) or its sort order, or taking a contract
+  on the Ledger, dropped focus to the page, so a screen reader said nothing. The
+  tab, sort button or offer keeps focus and is read out.
+- **Making a delver reads out the attributes.** Pressing + or - beside an
+  attribute now says its new value and the points left, and the focused button
+  is described by the value.
+- **Focus after a lamp's sheet stays in its block.** Riding the line home from a
+  kept lamp's buttons put focus on the lantern dial's Blaze notch, so the next
+  Enter turned the lantern up. Focus now never moves to a control in another
+  block.
+- **A mod's walking rule no longer empties the levels.** A mod that added a
+  `'walkable'` filter without a tile list made every level with about a third
+  fewer monsters (Grisk Lampjaw and Old Tollan never came at all): the Wickworks'
+  rule that keeps monsters off vent grates while a level is made answered for
+  every cell. It answers for grates only now, so the levels are the same with
+  the mod or without it.
+- **A monster's fire stays its own as it spreads.** Grisk's tallow set one goblin
+  alight on a grease patch; when the fire ran across the grease to a second
+  goblin, that one's death counted as your kill (experience, kills, bounties).
+  Fire a monster lit is now marked as not yours and keeps the mark as it runs
+  across oil and grease, and so does the torch of a goblin it burns to death;
+  fire you light, or relight, is yours. If Grisk sets *you* alight, the fire your
+  burn lights in the grease is his too; a fire potion or a tinderstick on his
+  fire relights it as yours. *For modders:* `lv.surfBy` (see Tells).
+- **A shoved barrel buries nothing.** Shoving an oil barrel onto your set-down
+  lantern or a lit gutterlight buried it, and the lantern could not be picked up
+  again. The barrel will not go that way now, as with an item.
+- **Lock-gate Three refilling clears its bed.** A monster that cannot swim left
+  standing on the drained bed (a banishing or a wanderer can put one there) was
+  stuck in the water for good once the lock refilled, and a lantern set down
+  there lay burning in the canal. The monster scrambles out to the quay, and the
+  lantern is washed up beside it.
+- **A bone cage leaves no holes in a lamp's light.** A lamp that caught while a
+  bone priest's cage stood round you lit its ring with gaps behind the pillars,
+  and they stayed after the cage fell (until a save and load filled them). The
+  ring is whole once the cage crumbles.
+- **A guided descent is tier 0.** Choosing *Guided descent* (or *Show me* on the
+  What's new card) after a win started the recommended delver at the Warden tier
+  you chose last, though the guided sheet shows no tier. It plays at tier 0 now,
+  and the tier you chose waits on the full sheet for your next descent.
 
 ## Sound, sight and controls (December 2026)
 

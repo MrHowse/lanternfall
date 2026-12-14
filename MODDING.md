@@ -1551,7 +1551,12 @@ api.filter('lightSources', (game, list) => {
 
 Side panel blocks: a UI installer (see `src/ui-lantern.js`) can push
 `{ id, order, html(game) }` onto `UI.sideBlocks`; they are drawn in order under
-the health bar. The lantern gauge is order 0.
+the health bar, each in a box of its own (`<div id="sb-<id>">`). The lantern gauge
+is order 0. The panel is redrawn after every action, but a block whose HTML is
+unchanged is left alone, and one that holds keyboard focus is brought up to date in
+place, so a focused button stays the same element: give a button the same tags
+from turn to turn, and a `data-lact` (a command) or `data-dial`, so focus can find
+it again after a sheet it opened closes.
 
 ## Lightview
 
@@ -2848,9 +2853,24 @@ ui.meta)`, which lays only what this window changed over what another stored;
 read them with `readMeta()` (always an object). The descent belongs to the
 window that last saved it: one whose stored descent was saved on, ended or
 replaced elsewhere writes nothing more (`ui.saveTaken()`) and goes back to the
-title screen. The browser's `storage` event calls `ui.onStorage(key)`. A
-button that starts a descent goes through `ui.startOver(go)`, which reads what
-is stored when it is pressed and asks before throwing a descent away.
+title screen. A window writes the descent only once it has changed since the
+window took it up or last stored it, so one merely opened (or taken up again
+with *Continue*) and closed again changes nothing. Each descent carries `game.s.runId`, set by `ui.newRun` (not
+by `Game.newRun`, so a seed still makes the same descent), which tells a new
+descent from the same one saved on, whatever its seed and name; a save from
+before it has none and is told apart by seed and name. A night that did not fit
+in the Chronicle, with its legend counts, is kept (`ui.chronPending`) and laid
+onto whatever another window stored meanwhile, until a store succeeds; a window
+reads the Chronicle again whenever another stores it. The browser's `storage` event
+calls `ui.onStorage(key, cleared)`. When the game's storage is cleared (the
+browser's clear-site-data, or `localStorage.clear()`), no window is blamed:
+each keeps what it has in memory and stores it again (`ui.storageCleared()`;
+the settings and Chronicle at once, the descent at once from a window in view
+that has changed it since it last stored it or took it up, and otherwise at the
+window's next action, hide or close while it is still missing), so to start afresh, clear it with no game
+window open. A button that starts a descent goes through `ui.startOver(go)`,
+which reads what is stored when it is pressed and asks before throwing a
+descent away.
 
 *Export* on the title screen writes one JSON file (`format: 'lanternfall-export'`,
 `version: 1`, then `chronicle`, `settings` and `save`; `src/transfer.js`). So a
@@ -3258,7 +3278,14 @@ monster does something else with its turn. Other monsters caught in a blow take
 it from the monster, never from you: a `kind: 'fire'` blow hurts them as
 `'scald'`, and a `'burning'` it leaves on them is not your kill either
 (`m.burnNotYours`, cleared when anything else sets them alight, but kept when
-the burning monster lights the grease or oil under it and catches again). A monster you
+the burning monster lights the grease or oil under it and catches again). The
+fire such a monster lights is not yours either: the cell is marked in
+`lv.surfBy`, the mark runs with the fire across oil and grease, and whatever
+catches in a marked cell gets `m.burnNotYours` too, and so do you when a blow
+sets you alight (or you catch in a marked cell): the fire your burn lights is not
+yours. A cell that any fire of yours (or the world's) lights or relights is
+yours again: a flask, a fire burst (`igniteArea`), a tinderstick or a vent's
+blast on a burning cell relights it (`game.fireYours(x, y)`). A monster you
 banish (`game.teleportMonster(m)`) drops its wind-up.
 
 **Worked example: a tusked boar that charges.**
@@ -3980,7 +4007,8 @@ in your legend:
 | `Θ` | great cask | `░` | chasm (a drop to the next depth) |
 | space | leave whatever was there | | |
 
-The props behave on their own: walk into a **barrel** to shove it one tile; any
+The props behave on their own: walk into a **barrel** to shove it one tile (never
+onto an item, a set-down lantern or a lit gutterlight); any
 fire next to it (a fire potion, a burning monster, burning oil) blows it up
 (radius 2, 3d6, and its neighbours catch a turn later). Walk into a **brazier**
 twice and it tips over the way you pushed, spilling burning coals in a line of 3.
@@ -4154,7 +4182,9 @@ cell: 0 bare, 1 oil, 2 fire, 3 smoke, 4 grease) and `lv.surfT` (turns left). The
 listed in `LAYERS` (`src/mapgen.js`), so `packLevel` run-length encodes them
 with the tiles, and a kept level carries them. `lv.surfTurn` remembers when they
 last ticked: come back to a level later and it has burnt out in the meantime.
-Both arrays are dropped when the last surface goes. Adding them moved
+A third, `lv.surfBy`, is made only while a fire a monster set is burning
+(1 on its cells; see [Tells](#tells)); a save without it simply has none.
+All three are dropped when the last surface goes. Adding the first two moved
 `SAVE_VERSION` to 7. A mod that adds its own per-cell layer does the same:
 `LAYERS.push('myLayer')` at load time, small integers only.
 
@@ -4201,12 +4231,13 @@ within `clear` steps of `lv.start` or either stairs. When the handlers are done,
 `enterLevel` calls `game.greaseLanded(x, y)`, which clears any grease within
 `clear` steps of where you came in (after a fall or a scroll of recall), so the
 level is laid the same however you arrive. It also listens for
-`'kill'` and calls `game.tallowDeath(m)`: a monster with `tallow: true` dying on
+`'kill'` and calls `game.tallowDeath(m, source)`: a monster with `tallow: true` dying on
 such a level, on oil or grease or right beside it, drops its torch in with
 chance `torch`. The cell under it (or the first flammable one beside it) catches;
 the log says so if you can see it, the effect `{ t: 'torch', x, y, cells }`
 sounds (`FX_SOUNDS.torch`) before the usual `'ignite'`, and the Lore of Ruin
-entry `tallow` is found.
+entry `tallow` is found. A torch dropped by a monster a monster's fire burnt to
+death (`m.burnNotYours`, and not struck down by you) is a fire that is not yours.
 
 | Name | Default | What it is |
 |---|---|---|
@@ -4596,6 +4627,8 @@ The works pack wires the foundry in through the shared hooks:
   While a level is being made (`game.onLevelStream`) no monster is placed on a
   grate at all, charged or not, so the level does not depend on the turn you arrive.
   Only grates reach the filter, so other path searches keep their fast path.
+  (If a mod's filter has no tile list, every cell reaches it; it answers for
+  grates alone, so the level is the same.)
 - You are warned once before stepping onto a grate that is due next turn. The
   step costs no time, the same as a known trap: move again to go.
 - Travel and auto-explore (`stepAlong`) wait a turn instead of stepping onto

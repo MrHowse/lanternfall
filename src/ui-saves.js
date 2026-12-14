@@ -93,6 +93,7 @@ export function installSavesUi(UI) {
       }
       return { ok: false, note: 'The browser would not hold the imported data, so what was here has been put back as it was.' };
     }
+    this.chronPending = null; // the imported Chronicle replaces this window's, unstored nights too
     this.reloadFromStore();
     const s = sideSummary(data.chronicle, data.save);
     const aside = data.aside ? ` The file’s descent was saved by ${data.asideWhich === 'newer' ? 'a newer' : 'an older'} version of Lanternfall and can’t be continued here, so it has been set aside in this browser, not deleted.` : '';
@@ -104,6 +105,7 @@ export function installSavesUi(UI) {
     const b = readBackup();
     if (!b) return { ok: false, note: 'There is no import to undo.' };
     const keys = Object.fromEntries(REPLACED_KEYS.map((k) => [k, typeof b.keys[k] === 'string' ? b.keys[k] : null]));
+    this.chronPending = null; // what goes back replaces this window's Chronicle, unstored nights too
     if (!writeKeys(keys)) {
       // Storage now holds some of each. Take it from storage, so nothing in
       // memory writes over what did go back; the copy stays for another try.
@@ -171,7 +173,9 @@ export function installSavesUi(UI) {
   P.leaveDescent = function () {
     if (!this.saveTaken()) return false;
     const now = store.raw(SAVE_KEY), s = parse(now), g = this.game;
-    const other = s && (s.seed !== g.s.seed || s.player?.name !== g.player.name); // another window started a new descent
+    // Another window started a new descent: each descent has its own runId (UI.newRun);
+    // descents saved before there was one are told apart by seed and name.
+    const other = s && (s.runId || g.s.runId ? s.runId !== g.s.runId : s.seed !== g.s.seed || s.player?.name !== g.player.name);
     this.reloadFromStore();
     this.saveText = undefined;
     this.saveNote = { bad: true, text: other
@@ -184,11 +188,41 @@ export function installSavesUi(UI) {
   };
   // A 'storage' event: another window wrote `key` (null: storage was cleared,
   // or this page came back from the browser's cache and may have missed some).
-  P.onStorage = function (key) {
+  // `cleared`: the browser's storage for the game was cleared (its clear-site-data,
+  // or localStorage.clear()); from the cache, everything gone reads as cleared.
+  P.onStorage = function (key, cleared = key == null && [SAVE_KEY, META_KEY, CHRONICLE_KEY].every((k) => store.raw(k) == null)) {
+    if (cleared) this.storageCleared();
     if ((key == null || key === META_KEY) && this.metaSeen && store.raw(META_KEY) !== this.metaSeen.raw) {
       this.readSettings(); this.applySettings();
     }
+    // Keep this window's Chronicle the latest stored, so what it stores again after a clear is not older.
+    if ((key == null || key === CHRONICLE_KEY) && this.chron) this.chronicle();
     if (key == null || key === SAVE_KEY) this.leaveDescent();
+  };
+  // The storage was cleared: no other window ended this descent or chose those
+  // settings, and the player may have cleared it to make room (as the warning
+  // when a save will not fit asks). So this window keeps what it has in memory
+  // and stores it again: the settings and Chronicle at once, unless another
+  // window already has; the descent at once if this window is in view and has
+  // changed it since it last stored it or took it up, or else at its next action,
+  // hide or close if it is still missing (so a window left on an older copy of it
+  // does not race the one being played). To start afresh, clear it with no game window open.
+  P.storageCleared = function () {
+    if (this.metaSeen && this.metaSeen.raw != null && store.raw(META_KEY) == null) {
+      this.metaSeen.raw = null; this.persist(META_KEY, this.meta);
+    }
+    if (this.chron && this.chronText != null && store.raw(CHRONICLE_KEY) == null) {
+      this.chronText = null; this.storeChronicle();
+    }
+    const g = this.game;
+    if (g && !g.s.over && this.saveText != null && store.raw(SAVE_KEY) == null) {
+      const changed = JSON.stringify(g.toJSON()) !== this.cleanText;
+      this.saveText = null; // not stored now: the next save writes it
+      g.msg('The browser’s storage for Lanternfall was cleared. This window keeps its descent, Chronicle and settings, and stores them again.', 'bad');
+      if (!changed) this.cleanText = JSON.stringify(g.toJSON()); // that line is no change of this window's own
+      if (typeof document !== 'undefined') this.renderLog?.();
+      if (changed && (typeof document === 'undefined' || !document.hidden)) this.save(true);
+    }
   };
   // Empty the header, log and side panel, which showed the descent just dropped.
   P.clearPanels = function () {

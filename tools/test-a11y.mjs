@@ -203,7 +203,7 @@ await test('a11y-5: aiming reads out the warning, how to aim and what the aim is
   let lines = [];
   for (let i = 0; i < 4; i++) { await page.keyboard.press('Shift+ArrowUp'); lines.push(await srLog(page)); }
   assert.ok(lines.some((l) => /^Throw .*Esc cancels\. Aim: /.test(l)), 'how to aim, once the warning is gone');
-  assert.match(lines[lines.length - 1], /^Aim: \d+ [a-z-]+\.$/);
+  assert.match(lines[lines.length - 1], /^Aim: \d+ [a-z-]+(, \d+ [a-z]+)?\.( It stops at .+\.| Blocked: .+)?$/);
   assert.equal((await ax(page, '#sr-log')).ignored, false);
   await page.keyboard.press('Escape');
 });
@@ -347,6 +347,288 @@ await test('a11y-12: the title\'s picture is hidden from screen readers', async 
   await page.evaluate(() => window.lanternfall.showTitle());
   assert.equal((await ax(page, '#sheet .title-art')).ignored, true);
   await page.evaluate(() => window.lanternfall.closeModal());
+});
+
+// A keypad digit with NumLock on, as Chromium reports it: key '2', code 'Numpad2' (Playwright's own Numpad2 sends ArrowDown).
+async function keypad(page, n) {
+  const cdp = await page.context().newCDPSession(page);
+  const ev = { key: String(n), code: `Numpad${n}`, text: String(n), unmodifiedText: String(n), windowsVirtualKeyCode: 0x60 + n, location: 3, isKeypad: true };
+  try { await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...ev }); await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...ev }); } finally { await cdp.detach(); }
+}
+const tipShown = (page) => page.evaluate(() => { const t = document.getElementById('hud-tip'); return t && !t.hidden ? t.textContent : null; });
+
+await test('a11y-1 (round five): a side-panel row, bar or dial notch keeps focus as the same element turn after turn: no new focus, tooltip or announcement, and Esc still opens the menu', async () => {
+  await begin(page, 'a11y5-keep');
+  await page.evaluate(() => { window.__fi = 0; document.addEventListener('focusin', () => window.__fi++); });
+  // Tab (not .focus(), so the tooltip shows as for a keyboard player) to the first worn-gear row.
+  for (let i = 0; i < 80 && !(await page.evaluate(() => !!document.activeElement.closest('#gear [data-item]'))); i++) await page.keyboard.press('Tab');
+  assert.ok(await tipShown(page), 'the row\'s tooltip shows on Tab');
+  await page.evaluate(() => { window.__fi = 0; window.__el = document.activeElement; });
+  for (let i = 0; i < 3; i++) await page.keyboard.press('.');
+  assert.deepEqual(await page.evaluate(() => ({ fi: window.__fi, same: document.activeElement === window.__el, turn: window.lanternfall.game.s.turn })), { fi: 0, same: true, turn: 3 }, 'three waits: no new focus, the same row');
+  assert.equal(await tipShown(page), null, 'the tooltip goes once you act, and does not come back each turn');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => !document.getElementById('modal').hidden), true, 'Esc opens the menu at the first press');
+  await page.keyboard.press('Escape');
+  // Below, the gauge changes every turn as the oil burns: the focused notch is brought up to date in place.
+  await page.evaluate(() => { const ui = window.lanternfall, g = ui.game; g.enterLevel(1); g.s.monsters = []; g.afterMove(); ui.after(); ui.closeModal(); ui.hideDistrictCard?.(true); });
+  await page.focus('#side-blocks [data-dial].cur');
+  await page.evaluate(() => { window.__fi = 0; window.__el = document.activeElement; });
+  for (let i = 0; i < 4; i++) await page.keyboard.press('.');
+  const n = await page.evaluate(() => ({ fi: window.__fi, same: document.activeElement === window.__el, shown: document.querySelector('#side-blocks .bar.oil b span:last-child').textContent.split(' ')[0], oil: String(Math.ceil(window.lanternfall.game.player.oil)), tip: document.activeElement.getAttribute('aria-description') }));
+  assert.deepEqual({ fi: n.fi, same: n.same }, { fi: 0, same: true }, 'the notch keeps focus as the same element');
+  assert.equal(n.shown, n.oil, 'the oil shown is up to date');
+  assert.match(n.tip, new RegExp(`About ${n.oil} turns`), 'the notch\'s description is up to date');
+  // A row that really goes: focus moves to its neighbour, without the tooltip.
+  // A new descent after this one: focus does not go back into the side panel.
+  await page.focus('#pack [data-item]');
+  await page.evaluate(() => { const ui = window.lanternfall; ui.showMenu?.() ?? ui.openModal('<h2>x</h2><button>x</button>', () => {}); ui.newRun('a11y5-next'); });
+  assert.equal(await page.evaluate(() => !!document.getElementById('side').contains(document.activeElement)), false, 'focus is not carried into the new descent\'s side panel');
+  await page.evaluate(() => { window.lanternfall.closeModal(); window.lanternfall.hideDistrictCard?.(true); });
+});
+
+await test('a11y-2 (round five): a numpad key with NumLock on picks no perk, gift, service, contract or ring hand', async () => {
+  await begin(page, 'a11y5-numpad');
+  await page.evaluate(() => { const g = window.lanternfall.game; while (!g.s.pendingPerks) g.gainXp(1); window.lanternfall.after(); });
+  const taken = await page.evaluate(() => JSON.stringify(window.lanternfall.game.s.perksTaken));
+  await keypad(page, 2);
+  assert.equal(await page.evaluate((t) => !document.getElementById('modal').hidden && JSON.stringify(window.lanternfall.game.s.perksTaken) === t, taken), true, 'numpad 2 took no perk');
+  await page.keyboard.press('2');
+  assert.equal(await page.evaluate(() => document.getElementById('modal').hidden), true, 'the digit key still picks');
+  await page.evaluate(() => {
+    const ui = window.lanternfall, g = ui.game;
+    window.__chosen = [];
+    g.choose = (i) => { window.__chosen.push(i); g.s.pendingChoice = null; };
+    g.s.pendingChoice = { kind: 'altar', title: 'The altar', text: 'Choose a gift.', options: [{ name: 'Gift A', desc: 'a' }, { name: 'Gift B', desc: 'b' }] };
+    ui.showChoice();
+  });
+  await keypad(page, 1);
+  assert.deepEqual(await page.evaluate(() => window.__chosen), [], 'numpad 1 chose no gift');
+  await page.keyboard.press('1');
+  assert.deepEqual(await page.evaluate(() => window.__chosen), [0]);
+  // A shop's service.
+  await begin(page, 'a11y5-numpad-shop');
+  const svc = await page.evaluate(() => {
+    const ui = window.lanternfall, g = ui.game;
+    const at = g.level.shops.find((s) => (g.shopDef(s.id)?.services || []).length && !g.shopDef(s.id).board);
+    g.player.gold = 5000; g.player.oil = 100; g.player.x = at.x; g.player.y = at.y; g.s.shop = at.id;
+    ui.after();
+    return { gold: g.player.gold, oil: g.player.oil, h2: document.querySelector('#sheet h2')?.textContent };
+  });
+  assert.ok(svc.h2, 'a shop with a service is open');
+  for (const k of [1, 2, 3]) await keypad(page, k);
+  assert.deepEqual(await page.evaluate(() => ({ gold: window.lanternfall.game.player.gold, oil: window.lanternfall.game.player.oil })), { gold: svc.gold, oil: svc.oil }, 'the numpad paid for nothing');
+  await page.keyboard.press('Escape');
+  // The Ledger board.
+  const offers = await page.evaluate(() => {
+    const ui = window.lanternfall, g = ui.game;
+    const at = g.level.shops.find((s) => g.shopDef(s.id)?.board);
+    g.player.x = at.x; g.player.y = at.y; g.s.shop = at.id; ui.after();
+    return g.bounties().offers.length;
+  });
+  assert.ok(offers > 0, 'the board has offers');
+  await keypad(page, 1);
+  assert.equal(await page.evaluate(() => window.lanternfall.game.bounties().active.length), 0, 'numpad 1 took no contract');
+  await page.keyboard.press('Escape');
+  // The choice of hand for a third ring.
+  const ring = await page.evaluate(() => {
+    const ui = window.lanternfall, g = ui.game, p = g.player;
+    const ids = Object.keys(ui.reg.item).filter((k) => ui.reg.item[k].kind === 'ring').slice(0, 3);
+    const made = ids.map((id) => { const it = g.makeItem(id, { cursed: false }); p.inv.push(it); g.identify(id); return it; });
+    g.toggleEquip(made[0].id); g.toggleEquip(made[1].id);
+    ui.closeModal();
+    return { asked: ui.askRingSlot(made[2]), worn: JSON.stringify(p.equip) };
+  });
+  assert.equal(ring.asked, true, 'the sheet asks which hand');
+  await keypad(page, 1);
+  assert.equal(await page.evaluate((w) => !document.getElementById('modal').hidden && JSON.stringify(window.lanternfall.game.player.equip) === w, ring.worn), true, 'numpad 1 swapped no ring');
+  await page.keyboard.press('Escape');
+});
+
+await test('a11y-3 (round five): a shop reads out the chosen item when it opens and when a buy moves the choice', async () => {
+  await begin(page, 'a11y5-shopsay');
+  await enterShop(page);
+  const chosen = () => page.evaluate(() => document.querySelector('#sheet .detail h3').textContent.slice(1));
+  const first = await chosen();
+  const said = await srLog(page);
+  assert.ok(said.includes(`${first}, Buy `), `walking in names the chosen item: ${said}`);
+  assert.ok(said.length > `${first}, Buy `.length + 12, 'after the greeting');
+  // Buy until the choice moves to another item: that one is named after the buy.
+  // (The shelf's first item is a stack: the choice stays on it until the last is bought.)
+  const chosenId = () => page.evaluate(() => { const g = window.lanternfall.game, r = document.querySelector('#sheet .trade .row.sel'); return r.dataset.side === 'left' ? g.shopStock(g.s.shop)[Number(r.dataset.i)]?.id : null; });
+  const id0 = await chosenId();
+  let moved = false;
+  for (let i = 0; i < 16 && !moved; i++) {
+    await page.keyboard.press('Enter');
+    const now = await chosen(), line = await srLog(page);
+    assert.match(line, /^You buy /, 'what happened first');
+    moved = (await chosenId()) !== id0;
+    if (moved) assert.ok(line.includes(`${now}, Buy `), `then the new choice: ${line}`);
+    else assert.ok(!line.includes(', Buy '), `the same choice is not said again: ${line}`);
+  }
+  assert.ok(moved, 'the choice moved on');
+  await page.keyboard.press('Escape');
+});
+
+await test('a11y-4, a11y-5 (round five): every aimed tile is said, and what the throw will hit or where it stops', async () => {
+  await begin(page, 'a11y5-aim');
+  const pot = await page.evaluate(() => {
+    const ui = window.lanternfall, g = ui.game, p = g.player, lv = g.level;
+    g.enterLevel(1); g.s.monsters = [];
+    // Open floor round you, a rat 2 east and a goblin 4 east in line.
+    const L = g.level;
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -2; dx <= 6; dx++) { const x = p.x + dx, y = p.y + dy; if (x > 0 && y > 0 && x < L.w - 1 && y < L.h - 1) L.tiles[y * L.w + x] = 1; }
+    g.spawn('rat', p.x + 2, p.y, { asleep: true }); g.spawn('goblin', p.x + 4, p.y, { asleep: true });
+    g.afterMove(); ui.after(); ui.closeModal(); ui.hideDistrictCard?.(true);
+    return 'abcdefghijklmnopqrstuvwxyz'[p.inv.indexOf(p.inv.find((it) => g.idef(it).kind === 'potion'))];
+  });
+  assert.equal(await page.evaluate(() => window.lanternfall.game.level.tiles[0] !== undefined), true);
+  await page.keyboard.press('t'); await page.keyboard.press(pot);
+  assert.match(await srLog(page), /Aim: cave rat, 2 east, asleep\.$/);
+  await page.keyboard.press('Tab');
+  assert.match(await srLog(page), /^Aim: tunnel goblin, 4 east, asleep\. It stops at cave rat, 2 east, asleep\.$/, 'the throw stops at the rat');
+  await page.keyboard.press('ArrowDown');
+  const a = await srLog(page);
+  assert.match(a, /^Aim: 4 east, 1 south\./, 'an aim off the compass lines is exact');
+  await page.keyboard.press('ArrowDown');
+  const b = await srLog(page);
+  assert.match(b, /^Aim: 4 east, 2 south\./);
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await srLog(page), a, 'back up: said again');
+  await page.keyboard.press('Escape');
+  // A wall beside you: the aim says nothing can go that way.
+  await page.evaluate(() => { const ui = window.lanternfall, g = ui.game, p = g.player, L = g.level; L.tiles[p.y * L.w + p.x + 1] = 0; g.s.monsters = []; g.afterMove(); ui.after(); });
+  await page.keyboard.press('t'); await page.keyboard.press(pot);
+  await page.keyboard.press('ArrowRight');
+  assert.match(await srLog(page), /^Aim: 2 east\. Blocked: nothing can go that way\.$/);
+  await page.keyboard.press('Escape');
+});
+
+await test('a11y-5 (round five, review): a bolt spell aimed past a nearer monster says where it stops', async () => {
+  await page.evaluate(() => {
+    const ui = window.lanternfall;
+    ui.newRun('a11y5-spell', { ancestry: 'human', calling: 'wickwright', attr: { might: 10, agility: 10, wits: 10, grit: 10 }, name: 'Wren' });
+    ui.closeModal(); ui.hideDistrictCard?.(true);
+    const g = ui.game, p = g.player;
+    g.enterLevel(1); g.s.monsters = [];
+    const L = g.level;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -2; dx <= 7; dx++) { const x = p.x + dx, y = p.y + dy; if (x > 0 && y > 0 && x < L.w - 1 && y < L.h - 1) L.tiles[y * L.w + x] = 1; }
+    g.spawn('rat', p.x + 2, p.y, { asleep: true }); g.spawn('goblin', p.x + 4, p.y, { asleep: true });
+    p.oil = Math.max(p.oil, 500); p.dial = 2;
+    g.afterMove(); ui.after(); ui.closeModal(); ui.hideDistrictCard?.(true);
+  });
+  assert.equal(await page.evaluate(() => window.lanternfall.game.castBlock(window.lanternfall.game.spellDef('ember'))), null, 'Ember Dart can be cast');
+  await page.evaluate(() => window.lanternfall.startCast('ember'));
+  assert.match(await srLog(page), /Aim: cave rat, 2 east, asleep\.$/);
+  await page.keyboard.press('Tab');
+  assert.match(await srLog(page), /^Aim: tunnel goblin, 4 east, asleep\. It stops at cave rat, 2 east, asleep\.$/, 'the dart stops at the rat');
+  // Past the goblin, on open floor short of its reach: it stops at the goblin.
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { const g = window.lanternfall.game; g.s.monsters = g.s.monsters.filter((m) => m.type !== 'rat'); window.lanternfall.after(); window.lanternfall.startCast('ember'); });
+  assert.match(await srLog(page), /Aim: tunnel goblin, 4 east, asleep\.$/, 'nothing before it: no stop is said');
+  await page.keyboard.press('Escape');
+});
+
+await test('a11y-1 (round five, review): a hover tip on a side-panel bar keeps up with the bar while a notch has focus', async () => {
+  await begin(page, 'a11y5-hover');
+  await page.evaluate(() => { const ui = window.lanternfall, g = ui.game; g.enterLevel(1); g.s.monsters = []; g.afterMove(); ui.after(); ui.closeModal(); ui.hideDistrictCard?.(true); });
+  await page.click('#side-blocks [data-dial="3"]');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('.');
+  const box = await page.locator('#side-blocks .bar.oil').boundingBox();
+  for (let i = 0; i < 3; i++) {
+    await page.mouse.move(box.x + 10 + i, box.y + box.height / 2);
+    await page.mouse.move(box.x + 12 + i, box.y + box.height / 2);
+    await page.keyboard.press('.'); await page.waitForTimeout(50);
+    const s = await page.evaluate(() => ({ tip: document.getElementById('hud-tip').hidden ? null : document.getElementById('hud-tip').textContent, bar: document.querySelector('#side-blocks .bar.oil').closest('[data-tip]')?.dataset.tip }));
+    assert.ok(s.tip, `the tip still shows after a wait (${i})`);
+    assert.equal(s.tip, s.bar, 'the tip says what the bar says now');
+  }
+  await page.mouse.move(0, 0);
+});
+
+await test('a11y-6 (round five): the Chronicle\'s tabs and sort buttons, and a Ledger offer, keep focus when the sheet is drawn again', async () => {
+  await begin(page, 'a11y5-chron');
+  await page.keyboard.press(';');
+  for (const [key, tab] of [['2', 'names'], ['ArrowRight', 'line'], ['5', 'monsters']]) {
+    await page.keyboard.press(key);
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.tab), tab, `${key}: focus on the shown tab`);
+    const node = await ax(page, `#sheet [data-tab="${tab}"]`);
+    assert.equal(node.role, 'tab');
+  }
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-selected')), 'true');
+  await page.keyboard.press('2');
+  const sort = await page.evaluate(() => [...document.querySelectorAll('#sheet [data-sort]')].find((b) => b.getAttribute('aria-pressed') !== 'true')?.dataset.sort);
+  if (sort) {
+    await page.focus(`#sheet [data-sort="${sort}"]`); await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => `${document.activeElement.dataset.sort}|${document.activeElement.getAttribute('aria-pressed')}`), `${sort}|true`, 'the sort button keeps focus');
+  }
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { const ui = window.lanternfall, g = ui.game; const at = g.level.shops.find((s) => g.shopDef(s.id)?.board); g.player.x = at.x; g.player.y = at.y; g.s.shop = at.id; ui.after(); });
+  await page.focus('#sheet .perk[data-i="0"]'); await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => window.lanternfall.game.bounties().active.length), 1, 'Enter took the contract');
+  assert.equal(await where(page) !== 'out BODY' && (await where(page)).startsWith('in '), true, `focus stays in the board: ${await where(page)}`);
+  await page.keyboard.press('Escape');
+});
+
+await test('a11y-7 (round five): + and - on the creation sheet say the new value; a focused button is described by it', async () => {
+  await page.evaluate(() => window.lanternfall.showCreate());
+  await page.evaluate(() => document.getElementById('c-own')?.click());
+  await page.focus('#c-dn-might'); await page.keyboard.press('Enter');
+  const v = await page.evaluate(() => document.querySelector('#c-av-might')?.textContent);
+  assert.match(await srLog(page), new RegExp(`^Might ${v}, \\d+ of \\d+ points left\\.$`));
+  const node = await ax(page, '#c-dn-might');
+  assert.equal(node.name, 'Lower Might'); assert.equal(node.description, v);
+  assert.equal(await page.evaluate(() => document.querySelector('#sheet .av[aria-live]')), null, 'no live region that is thrown away with the sheet');
+  await page.evaluate(() => window.lanternfall.closeModal());
+});
+
+await test('seams-2: focus given back after a lamp\'s sheet never lands in another side block (the dial)', async () => {
+  await begin(page, 'a11y5-lamp');
+  const ok = await page.evaluate(() => {
+    const ui = window.lanternfall, g = ui.game;
+    g.enterLevel(6); g.s.monsters = g.s.monsters.filter((m) => m.townsfolk);
+    const l = g.level.lamp; if (!l) return false;
+    l.lit = true;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (g.walkableAt(l.x + dx, l.y + dy)) { g.player.x = l.x + dx; g.player.y = l.y + dy; break; }
+    g.afterMove?.(); ui.closeModal(); ui.after(); ui.hideDistrictCard?.(true);
+    return !!document.querySelector('#side-blocks [data-lact="lamp"]');
+  });
+  assert.ok(ok, 'the lamp block has its button');
+  assert.equal(await page.evaluate(() => document.querySelector('#side-blocks [data-lact="lamp"]').parentElement.closest('[id]').id === 'side-blocks'), false, 'each block has a box of its own');
+  await page.focus('#side-blocks [data-lact="lamp"]'); await page.keyboard.press('Enter');
+  const n = await page.evaluate(() => document.querySelectorAll('#sheet .perk').length);
+  assert.ok(n > 0, 'the lamp\'s sheet is open');
+  assert.equal(await page.evaluate(() => window.lanternfall.modalReturn?.sel), '[data-lact="lamp"]', 'the opener is known by its data-lact');
+  // Ride the line home (the last option): the lamp block is gone in town.
+  await page.keyboard.press(String(n));
+  await page.waitForFunction(() => window.lanternfall.game.s.depth === 0 && !window.lanternfall.auto, null, { timeout: 20000 });
+  assert.equal(await page.evaluate(() => !!document.activeElement.closest('#side-blocks [data-dial]')), false, `focus is not on a dial notch: ${await where(page)}`);
+  const dial = await page.evaluate(() => window.lanternfall.game.player.dial);
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => window.lanternfall.game.player.dial), dial, 'Enter turned no dial');
+});
+
+await test('seams-1 (round five): a guided descent plays at tier 0 and keeps the remembered tier for the next one from the full sheet', async () => {
+  const pg = await open();
+  try {
+    const sheet = () => pg.evaluate(() => document.querySelector('#sheet h2')?.textContent);
+    await pg.evaluate(() => {
+      const ui = window.lanternfall, c0 = ui.chronicle();
+      ui.chronicle = () => ({ ...c0, totals: { ...c0.totals, runs: 5, wins: 2 }, wardenTier: { open: 3, best: 2 } }); // a winner, tier 3 open
+      ui.meta.build = { ancestry: 'human', calling: 'sellsword', attr: { might: 12, agility: 10, wits: 10, grit: 12 }, name: 'Ilse', tier: 3 };
+      ui.wantGuide = true;
+      ui.showCreate();
+    });
+    assert.equal(await sheet(), 'Your first descent');
+    assert.equal(await pg.evaluate(() => !!document.querySelector('#sheet [data-tier]')), false, 'the guided sheet shows no tier');
+    await pg.click('#c-first');
+    const st = await pg.evaluate(() => { const ui = window.lanternfall; return { tier: ui.game.wardenTier(), guide: !!ui.game.s.guide, kept: ui.meta.build.tier }; });
+    assert.deepEqual(st, { tier: 0, guide: true, kept: 3 }, 'tier 0 with the guide on; tier 3 still remembered');
+    await pg.evaluate(() => { const ui = window.lanternfall; ui.wantGuide = false; ui.showCreate(); });
+    assert.equal(await pg.evaluate(() => document.querySelector('#sheet [data-tier="3"]')?.getAttribute('aria-pressed')), 'true', 'the full sheet starts at the remembered tier');
+    await pg.click('#c-go');
+    assert.equal(await pg.evaluate(() => window.lanternfall.game.wardenTier()), 3, 'the next descent from the full sheet is at tier 3');
+  } finally { await pg.close(); }
 });
 
 await test('no page errors', () => { assert.deepEqual(errors, []); });
