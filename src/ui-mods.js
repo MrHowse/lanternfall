@@ -38,7 +38,7 @@ export function installModsUi(UI) {
   // The title screen's note about files that failed to load, as HTML, or ''.
   P.fileModsNoteHtml = function fileModsNoteHtml() {
     const st = this.fileModsState || {};
-    if (st.off) return `<p class="unlock">Mods from files are off for this page (<code>?nomods</code>). Load the page without it to switch them back on.${this.heldForMods ? ' <span id="t-held">Your descent was played with mods from files, so it waits, untouched, until they are back. Switch off the one that breaks the game on the Mods sheet, then reload without <code>?nomods</code> to continue.</span>' : ''}</p>`;
+    if (st.off) return `<p class="unlock">Mods from files are off for this page (<code>?nomods</code>). Load the page without it to switch them back on.${this.heldForMods() ? ' <span id="t-held">Your descent was played with mods from files, so it waits, untouched, until they are back. Switch off the one that breaks the game on the Mods sheet, then reload without <code>?nomods</code> to continue.</span>' : ''}</p>`;
     const note = failedNote(st.failed || []);
     return note ? `<p class="unlock bad">${note}</p>` : '';
   };

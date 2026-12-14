@@ -3,7 +3,7 @@
 // (December 2026)"). Each test names the bug it guards.
 // Run with: node tools/test-fixes.mjs
 import assert from 'node:assert/strict';
-import { Game, INV_MAX, xpNeed, buildRegistry, MAX_DEPTH } from '../src/game.js';
+import { Game, INV_MAX, xpNeed, buildRegistry, MAX_DEPTH, SAVE_VERSION } from '../src/game.js';
 import { T, walkable } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import { makeRegistry } from './sim.mjs';
@@ -36,7 +36,7 @@ import { TILE } from '../src/tiles.js';
 import { STAGGER_FRAC } from '../src/data/tells.js';
 import { GREASE } from '../src/data/surfaces.js';
 import { landmarkArena } from './landmark-kit.mjs';
-import { store, SAVE_KEY, FILEMODS_KEY } from '../src/store.js';
+import { store, SAVE_KEY, OLD_SAVE_KEY, FILEMODS_KEY } from '../src/store.js';
 import { ANCESTRIES } from '../src/data/ancestries.js';
 
 const reg = makeRegistry();
@@ -1853,23 +1853,53 @@ test('mods-2: under ?nomods a descent played with file mods waits untouched, and
       const ui = Object.create(UI.prototype);
       ui.reg = r; ui.fileModsState = { failed: [], off };
       ui.titled = 0; ui.showTitle = () => { ui.titled++; };
-      ui.setGame = (gg) => { ui.game = gg; }; ui.after = () => {};
+      ui.setGame = (gg) => { ui.game = gg; }; ui.after = () => {}; ui.r = { setGame() {} };
       quiet(() => ui.boot(null));
       return ui;
     };
     const held = page(without, true);
     assert.ok(!held.game, 'not loaded under ?nomods');
     assert.equal(held.titled, 1);
-    assert.equal(held.heldForMods, true);
+    assert.equal(held.heldForMods(), true);
     assert.match(held.fileModsNoteHtml(), /waits, untouched/);
     assert.equal(store.raw(SAVE_KEY), raw, 'the save is left as it was');
+    // An import (or Undo import) that stores a plain descent: it no longer waits.
+    const plain = quiet(() => new Game(without).newRun('fix-nomods-plain', 'wanderer')).toJSON();
+    store.set(SAVE_KEY, plain);
+    held.reloadFromStore();
+    assert.ok(!held.heldForMods(), 'Continue is back for a plain descent');
+    assert.doesNotMatch(held.fileModsNoteHtml(), /waits, untouched/);
+    store.set(SAVE_KEY, JSON.parse(raw));
+    held.reloadFromStore();
+    assert.ok(held.heldForMods(), 'an imported descent with file mods waits too');
     // Back without ?nomods: the whole run, the bell too.
     const back = page(withFiles, false);
     assert.ok(back.game?.player.inv.some((it) => it.type === 'fix_bell'));
-    assert.ok(!back.heldForMods);
+    assert.ok(!back.heldForMods());
+    // Abandoning the held descent for a new one: the note goes with it.
+    store.set(SAVE_KEY, JSON.parse(raw));
+    const gone = page(without, true);
+    gone.closeModal = () => {}; gone.meta = {}; gone.chronicle = () => emptyChronicle();
+    quiet(() => gone.newRun('fix-nomods-fresh', gone.lastBuild()));
+    assert.equal(store.get(SAVE_KEY, null).seed, 'fix-nomods-fresh');
+    assert.ok(!gone.heldForMods());
+    assert.doesNotMatch(gone.fileModsNoteHtml(), /waits, untouched/);
     // A run with no file mods still continues under ?nomods.
-    store.set(SAVE_KEY, quiet(() => new Game(without).newRun('fix-nomods-plain', 'wanderer')).toJSON());
+    store.set(SAVE_KEY, plain);
     assert.ok(page(without, true).game, 'a plain run continues under ?nomods');
+    // A descent saved by another version is set aside as ever, not held: New
+    // descent would otherwise write over it without asking.
+    const older = { ...JSON.parse(raw), v: SAVE_VERSION - 1 };
+    store.set(SAVE_KEY, older);
+    const olderRaw = store.raw(SAVE_KEY);
+    const aside = page(without, true);
+    assert.ok(!aside.game);
+    assert.equal(aside.oldSave, 'older');
+    assert.equal(aside.oldSaveKept, true);
+    assert.equal(store.raw(OLD_SAVE_KEY), olderRaw, 'kept whole under OLD_SAVE_KEY');
+    assert.equal(store.raw(SAVE_KEY), null);
+    assert.ok(!aside.heldForMods());
+    assert.doesNotMatch(aside.fileModsNoteHtml(), /waits, untouched/);
   } finally { globalThis.localStorage = was; }
 });
 

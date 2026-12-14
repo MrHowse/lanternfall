@@ -261,7 +261,9 @@ What changed, newest first, written for players. Each entry ends with a short
   went straight back into a run played with mods from files, dropped everything
   they had added (from the healthy mods too) and saved it that way. That run now
   waits, untouched, until you reload without `?nomods`; the title screen says
-  so, and New descent asks before it starts over it.
+  so, and New descent asks before it starts over it. A descent saved by
+  another version is still set aside as before, and once the waiting descent
+  is abandoned or an import replaces it, the title stops saying it waits.
 - **A mod's own level theme turns up.** A theme added with `api.addTheme` never
   appeared, because every district rolls only its own conditions. A theme no
   district names now joins the pick within its `depth`, by its `weight`.

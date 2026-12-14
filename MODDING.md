@@ -195,7 +195,8 @@ file copy of a built-in mod shows as both, with a note that both are running.
   *Reload without ?nomods*. A descent played with mods from files is not
   loaded under `?nomods` (it would lose what they added): it waits in the save,
   untouched, and continues once you reload without `?nomods`. Starting a new
-  descent there asks first, as it always does with one in progress.
+  descent there asks first, as it always does with one in progress. (A descent
+  saved by another version of the game is set aside as usual, not held.)
 - **The Chronicle.** A descent played with one (in any session) gets
   `mods: [names]` in its record, and the title screen and the Wall of Names mark
   it *modded*. It still counts towards totals and unlocks. A record without

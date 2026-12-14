@@ -151,15 +151,12 @@ export class UI {
 
   boot(save) {
     // Each boot says only what it found now, not what an earlier one did.
-    this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false; this.heldForMods = false;
+    this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false;
     const s = save || store.get(SAVE_KEY, null);
     // A save that isn't even JSON can never load: clear it out.
     if (!save && !s && store.raw(SAVE_KEY)) { store.del(SAVE_KEY); this.loadFailed = true; }
-    // Under ?nomods a descent played with mods from files waits, untouched, for
-    // them: loaded now it would lose everything they added (Game.dropUnknown),
-    // and the next save would make that for good.
-    if (s && !s.over && this.fileModsState?.off && Array.isArray(s.fileMods) && s.fileMods.length) this.heldForMods = true;
-    else if (s && !s.over) {
+    // Under ?nomods a descent played with mods from files waits, untouched (heldForMods).
+    if (s && !s.over && !this.heldForMods(s)) {
       try {
         const g = new Game(this.reg, s);
         g.endRest(); // a save made mid-rest has the lantern shuttered for the rest
@@ -185,6 +182,15 @@ export class UI {
       }
     }
     this.showTitle();
+  }
+
+  // Under ?nomods a descent played with mods from files waits, untouched, for
+  // them: loaded now it would lose everything they added (Game.dropUnknown),
+  // and the next save would make that for good. Only a save this version can
+  // play waits; one of another version is set aside by boot as ever. Read from
+  // what is stored now, so an abandoned or imported-over descent no longer waits.
+  heldForMods(s = store.get(SAVE_KEY, null)) {
+    return !!(this.fileModsState?.off && !(this.game && !this.game.s.over) && s && !s.over && s.v === SAVE_VERSION && Array.isArray(s.fileMods) && s.fileMods.length);
   }
 
   setGame(g) {
@@ -889,7 +895,7 @@ export class UI {
   showTitle() {
     const save = store.get(SAVE_KEY, null);
     const hasSave = this.game && !this.game.s.over ? true : !!(save && !save.over && save.v === SAVE_VERSION);
-    const held = hasSave && !(this.game && !this.game.s.over) && this.heldForMods; // see boot: no Continue under ?nomods
+    const held = this.heldForMods(save); // no Continue under ?nomods
     const runs = this.chronicle().records;
     const best = runs.reduce((b, r) => (r.score > (b?.score ?? -1) ? r : b), null);
     const wins = runs.filter((r) => r.won).length;
