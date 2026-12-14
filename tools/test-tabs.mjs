@@ -219,10 +219,52 @@ await test('storage cleared (the browser’s clear-site-data, or localStorage.cl
   const B = await open(ctx); // on the title screen (it took the descent up: leave it)
   await B.evaluate(() => { window.lanternfall.reloadFromStore(); localStorage.clear(); });
   await check('localStorage.clear()');
+  await play(A, 2); // played on since it stored it again: stored at once on the next clear too
   const cdp = await ctx.newCDPSession(A);
   await cdp.send('Storage.clearDataForOrigin', { origin: new URL(URL0).origin, storageTypes: 'local_storage' });
   await check('clear site data');
   await ctx.close();
+});
+
+await test('storage cleared: a tab that read the Chronicle earlier stores the latest one again, not its old copy', async () => {
+  const ctx = await browser.newContext();
+  const Stale = await open(ctx);
+  await begin(Stale, 'tabs-old', 'Old'); await die(Stale);
+  await Stale.evaluate(() => window.lanternfall.showTitle()); // then left on the title screen
+  const Dier = await open(ctx);
+  await begin(Dier, 'tabs-new', 'New'); await die(Dier);
+  assert.deepEqual((await nights(Dier)).names, ['New', 'Old']);
+  await Dier.close(); // the tab with the newer night is closed: only the stale one is left to store it again
+  const C = await ctx.newPage(); await C.goto(URL0.replace('index.html', 'version.json')); // not a game page
+  await C.evaluate(() => localStorage.clear());
+  await C.waitForFunction(() => localStorage.getItem('lanternfall.chronicle.v1'), null, { timeout: 5000 });
+  assert.deepEqual((await nights(C)).names, ['New', 'Old'], 'the newer night is kept');
+  await ctx.close();
+});
+
+await test('storage cleared: a tab opened on the descent and left untouched does not push the playing tab off it', async () => {
+  for (const bFirst of [false, true]) {
+    const ctx = await browser.newContext();
+    const early = bFirst ? await open(ctx) : null; // B's page, opened before A's (the browser tells the pages in some order)
+    const A = await open(ctx);
+    await begin(A, 'tabs-clear-race', 'Al');
+    await play(A, 14);
+    let B = early;
+    if (B) await B.evaluate(() => { const ui = window.lanternfall; ui.closeModal(); ui.boot(); }); // Continue: takes up the turn-12 save
+    else B = await open(ctx); // boots into the turn-12 save
+    await play(A, 6); // nothing is done in B
+    const turn = await live(A);
+    const C = await ctx.newPage(); await C.goto(URL0.replace('index.html', 'version.json'));
+    await C.evaluate(() => localStorage.clear());
+    await A.waitForFunction(() => localStorage.getItem('lanternfall.save.v1'), null, { timeout: 5000 });
+    await A.waitForTimeout(300);
+    const how = bFirst ? 'B opened first' : 'B opened last';
+    assert.equal(await live(A), turn, `A plays on (${how})`);
+    assert.equal((await title(A)).note, null);
+    assert.equal((await stored(A, 'lanternfall.save.v1')).turn, turn, `A’s progress is what is stored (${how})`);
+    assert.equal(await live(B), null, `B gives way (${how})`);
+    await ctx.close();
+  }
 });
 
 await test('no page errors', () => { assert.deepEqual(errors, []); });

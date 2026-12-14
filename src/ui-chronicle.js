@@ -244,9 +244,9 @@ export function installChronicleUi(UI) {
           unkept = !key; // no spare copy: writing now would destroy the only one
         }
       }
-      // Nights this window could not store yet (no room) go onto what was read,
-      // so another window's write meanwhile does not lose them.
-      for (const [summary, events] of this.chronPending || []) this.chron = advanceChronicle(this.chron, summary, events).chron;
+      // Nights (and their legends) this window could not store yet (no room) go onto
+      // what was read, so another window's write meanwhile does not lose them.
+      for (const lay of this.chronPending || []) this.chron = lay(this.chron);
       // Legends now live in the Chronicle: once it is stored with them, the
       // settings' old copy goes (never before, so a failed write loses nothing).
       if (upgraded && !unkept && this.storeChronicle() && this.meta?.legends) {
@@ -276,7 +276,7 @@ export function installChronicleUi(UI) {
     this.nightPage = longNightPage(chron); // the Long Night: the page this night turned, or null
     // The game-over sheet says so too. The night is kept to be laid again onto
     // the Chronicle if another window stores it first (chronicle()).
-    if (!this.storeChronicle()) { (this.chronPending ||= []).push([summary, events]); this.warnSaveFailed?.(); }
+    if (!this.storeChronicle()) { (this.chronPending ||= []).push((c) => advanceChronicle(c, summary, events).chron); this.warnSaveFailed?.(); }
     return changes;
   };
 

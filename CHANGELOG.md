@@ -558,13 +558,15 @@ What changed, newest first, written for players. Each entry ends with a short
   the game in a second tab or window took the descent up there, and hiding or
   closing that window, with nothing done in it, wrote its older copy back: the
   window you were playing in then stopped, said the descent was saved
-  elsewhere, and lost the turns since its last save. A window now writes the
-  descent only once it has changed since it took it up or last stored it.
+  elsewhere, and lost the turns since its last save. Taking the descent up
+  again with *Continue* could do the same. A window now writes the descent
+  only once it has changed since it took it up or last stored it.
 - **A night that would not fit is not lost to another window.** When the
   Chronicle was too full for the night just ended, and another window stored
   the Chronicle (turning the guide off, say) before there was room, the night
-  was dropped without a word. It is now laid onto the other window's copy and
-  stored once there is room, and closing the window tries too.
+  was dropped without a word, and so were the uniques and relics it met. It is
+  now laid onto the other window's copy, with them, and stored once there is
+  room, and closing the window tries too.
 - **The same seed and name again is a new descent.** Starting today's descent,
   or the same seed and character again, in one window told another window that
   the descent it was playing had been saved on elsewhere, and *Continue* there
@@ -575,7 +577,9 @@ What changed, newest first, written for players. Each entry ends with a short
   site's data (to make room, as the warning when a save will not fit asks) made
   an open window drop its descent, its Chronicle and its settings, and say the
   descent had ended in another window. The window now keeps all three, stores
-  them again and says so in the log. To start afresh, clear the data with no
+  them again and says so in the log. The Chronicle stored again is the latest
+  any window stored, and the descent is the one from the window you are
+  playing in, not an older copy in a window left alone. To start afresh, clear the data with no
   game window open. *For modders:* `ui.storageCleared()`.
 
 ## Sound, sight and controls (December 2026)

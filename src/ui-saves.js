@@ -194,15 +194,18 @@ export function installSavesUi(UI) {
     if ((key == null || key === META_KEY) && this.metaSeen && store.raw(META_KEY) !== this.metaSeen.raw) {
       this.readSettings(); this.applySettings();
     }
+    // Keep this window's Chronicle the latest stored, so what it stores again after a clear is not older.
+    if ((key == null || key === CHRONICLE_KEY) && this.chron) this.chronicle();
     if (key == null || key === SAVE_KEY) this.leaveDescent();
   };
   // The storage was cleared: no other window ended this descent or chose those
   // settings, and the player may have cleared it to make room (as the warning
   // when a save will not fit asks). So this window keeps what it has in memory
   // and stores it again: the settings and Chronicle at once, unless another
-  // window already has; the descent at once if this window is in view, or else
-  // at its next save (so a window left hidden on an older copy of it does not
-  // race the one being played). To start afresh, clear it with no game window open.
+  // window already has; the descent at once if this window is in view and has
+  // changed it since it last stored it or took it up, or else at its next action,
+  // hide or close if it is still missing (so a window left on an older copy of it
+  // does not race the one being played). To start afresh, clear it with no game window open.
   P.storageCleared = function () {
     if (this.metaSeen && this.metaSeen.raw != null && store.raw(META_KEY) == null) {
       this.metaSeen.raw = null; this.persist(META_KEY, this.meta);
@@ -212,10 +215,12 @@ export function installSavesUi(UI) {
     }
     const g = this.game;
     if (g && !g.s.over && this.saveText != null && store.raw(SAVE_KEY) == null) {
-      this.saveText = null; this.cleanText = undefined; // not stored now: the next save writes it
+      const changed = JSON.stringify(g.toJSON()) !== this.cleanText;
+      this.saveText = null; // not stored now: the next save writes it
       g.msg('The browser’s storage for Lanternfall was cleared. This window keeps its descent, Chronicle and settings, and stores them again.', 'bad');
+      if (!changed) this.cleanText = JSON.stringify(g.toJSON()); // that line is no change of this window's own
       if (typeof document !== 'undefined') this.renderLog?.();
-      if (typeof document === 'undefined' || !document.hidden) this.save(true);
+      if (changed && (typeof document === 'undefined' || !document.hidden)) this.save(true);
     }
   };
   // Empty the header, log and side panel, which showed the descent just dropped.

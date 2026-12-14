@@ -166,11 +166,13 @@ export class UI {
         // The stored text this window took the descent from: if another window
         // saves over it or removes it, this one stops saving (src/ui-saves.js).
         this.saveText = save ? undefined : store.raw(SAVE_KEY);
-        this.setGame(g); g.msg('Welcome back. Your descent continues.', 'story'); this.after();
+        g.msg('Welcome back. Your descent continues.', 'story');
         // The descent as it stood when taken up: until it changes, this window has
         // nothing of its own to write (save(), so an untouched window that is
-        // hidden or closed does not push another window off this descent).
+        // hidden or closed does not push another window off this descent). Set
+        // before after(), whose periodic save would otherwise write it now.
         this.cleanText = save ? undefined : JSON.stringify(g.toJSON());
+        this.setGame(g); this.after();
         return;
       }
       catch (e) {
@@ -753,7 +755,7 @@ export class UI {
     this.renderSide();
     this.renderLog();
     this.refreshHover();
-    if (++this.actions % 12 === 0) this.save();
+    if (++this.actions % 12 === 0 || this.saveText === null) this.save(true); // and at once while the save is gone since a clear (storageCleared)
     if (g.s.over && !this.overShown) {
       this.overShown = true;
       // The finished save goes first: it can never be continued, and its room
@@ -778,7 +780,8 @@ export class UI {
     if (this.saveTaken()) { queueMicrotask(() => this.leaveDescent()); return; }
     // Nothing has happened since this window took the descent up or last stored it: write nothing.
     const data = g.toJSON(), text = JSON.stringify(data);
-    if (text === this.cleanText) return;
+    // (Unless the save is gone since storage was cleared: then even an unchanged copy is stored.)
+    if (text === this.cleanText && !(this.saveText === null && store.raw(SAVE_KEY) == null)) return;
     if (this.persist(SAVE_KEY, data)) { this.saveText = store.raw(SAVE_KEY); this.cleanText = text; }
   }
 
@@ -1888,9 +1891,11 @@ export class UI {
     const g = this.game;
     if (g.s.over && this.legendRecorded !== g) {
       this.legendRecorded = g;
-      const L = g.legend(), rec = this.chronicle().legends; // lifetime legends live in the Chronicle (schema v2)
-      for (const [k, ids] of [['met', L.seen], ['slain', L.slain], ['relics', L.relics]]) for (const id of Object.keys(ids)) rec[k][id] = (rec[k][id] || 0) + 1;
-      if (!this.storeChronicle()) this.warnSaveFailed(); // as persist() does: say so, once
+      const L = g.legend(); // lifetime legends live in the Chronicle (schema v2)
+      const lay = (c) => { for (const [k, ids] of [['met', L.seen], ['slain', L.slain], ['relics', L.relics]]) for (const id of Object.keys(ids)) c.legends[k][id] = (c.legends[k][id] || 0) + 1; return c; };
+      lay(this.chronicle());
+      // As persist() does: say so, once. They wait with the night for a store that fits (chronPending).
+      if (!this.storeChronicle()) { (this.chronPending ||= []).push(lay); this.warnSaveFailed(); }
     }
   }
 

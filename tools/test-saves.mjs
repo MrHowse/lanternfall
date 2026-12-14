@@ -913,5 +913,95 @@ await test('windows-4: cleared storage is not blamed on another window; the live
   assert.match(B.saveNote.text, /ended or was given up in another window/);
 });
 
+await test('windows-4 review: after a clear, a window that read the Chronicle earlier stores the latest one again, not its old copy', () => {
+  mem.clear();
+  const A = windowUi(), B = windowUi();
+  A.advanceChronicle(finishedRun('w4r-first', 'First'));
+  B.chronicle(); // B on the title screen: it read night 1
+  A.advanceChronicle(finishedRun('w4r-second', 'Second'));
+  B.onStorage(CHRONICLE_KEY); // the browser tells B of A's write
+  mem.clear();
+  B.onStorage(null, true); A.onStorage(null, true); // B, holding the older copy, hears of the clear first
+  assert.deepEqual(JSON.parse(mem.get(CHRONICLE_KEY)).records.map((r) => r.name), ['Second', 'First']);
+  assert.equal(A.chronicle().night, 2);
+});
+
+await test('windows-4 review: after a clear, an untouched window on the descent writes nothing at once, so the playing one stores first', async () => {
+  mem.clear();
+  const P = windowUi();
+  P.newRun('w4r-race', { ...botBuild(reg, 'w4r-race', { calling: 'sellsword' }), name: 'Al' });
+  P.game.s.turn = 10; P.game.player.gold += 1; P.save(true);
+  const Q = windowUi(); quietly(() => Q.boot(null)); // opened, untouched
+  P.game.s.turn = 20; P.game.player.gold += 250; // P plays on, not saved yet
+  mem.clear();
+  Q.onStorage(null, true); // Q hears of the clear first
+  assert.equal(mem.get(SAVE_KEY), undefined, 'Q writes nothing at once');
+  P.onStorage(null, true);
+  await null;
+  assert.equal(JSON.parse(mem.get(SAVE_KEY)).turn, 20, 'P stores its progress');
+  Q.save(true); // Q hidden or closed
+  await null;
+  assert.equal(JSON.parse(mem.get(SAVE_KEY)).turn, 20);
+  assert.ok(P.game && P.saveNote === undefined, 'P plays on');
+  assert.equal(Q.game, null, 'Q gives way');
+  // A window alone and unchanged since it stored: stored again at its next action, hide or close.
+  mem.clear();
+  P.onStorage(null, true);
+  assert.equal(mem.get(SAVE_KEY), undefined);
+  assert.match(P.game.s.log.at(-1).text, /storage for Lanternfall was cleared/);
+  P.save(true);
+  assert.equal(JSON.parse(mem.get(SAVE_KEY)).turn, 20, 'even unchanged, it is stored while the save is gone');
+  written.clear(); P.save(true);
+  assert.ok(!written.has(SAVE_KEY), 'and then nothing more until it changes');
+});
+
+await test('windows-3 review: taking the descent up again writes nothing during boot, whatever the action count', () => {
+  mem.clear();
+  const A = windowUi();
+  A.newRun('w3r-boot', { ...botBuild(reg, 'w3r-boot', { calling: 'sellsword' }), name: 'Al' });
+  A.game.s.turn = 10; A.save(true);
+  for (const n of [0, 10, 11]) {
+    const B = windowUi();
+    B.actions = n;
+    B.after = function () { if (++this.actions % 12 === 0) this.save(); }; // after()'s periodic save
+    B.setGame = function (gg) { this.game = gg; this.after(); };
+    written.clear();
+    quietly(() => B.boot(null));
+    assert.ok(B.game, `taken up (actions ${n})`);
+    assert.ok(!written.has(SAVE_KEY), `nothing written (actions ${n})`);
+  }
+});
+
+await test('windows-1 review: a night that did not fit keeps its legend counts when another window stores the Chronicle first', () => {
+  mem.clear();
+  const A = windowUi(), W = windowUi();
+  A.advanceChronicle(finishedRun('w1r-first', 'First'));
+  W.chronicle();
+  const uniq = reg.monsters.find((d) => d.unique).id;
+  const size = () => [...mem].reduce((n, [k, v]) => n + k.length + v.length, 0);
+  const set = fakeStorage.setItem;
+  let limit = size() + 5;
+  fakeStorage.setItem = (k, v) => { const now = size() - (mem.has(k) ? k.length + mem.get(k).length : 0); if (now + k.length + String(v).length > limit) throw new Error('QuotaExceededError'); set(k, v); };
+  try {
+    A.warnSaveFailed = () => {};
+    const g = new Game(reg).newRun('w1r-second', { ...botBuild(reg, 'w1r-second', { calling: 'sellsword' }), name: 'Second' });
+    g.legend().seen[uniq] = 3; g.legend().slain[uniq] = 3;
+    g.die(g.player, null, 'fire');
+    A.game = g;
+    A.legendHook(); A.recordRun(); // as after() does at a game's end
+    assert.equal(A.chronUnsaved, true);
+    limit = size() + 40; W.setGuideOff(true); // another window's small write fits
+    limit = Infinity;
+    A.storeChronicle(); // the retry
+  } finally { fakeStorage.setItem = set; }
+  const c = JSON.parse(mem.get(CHRONICLE_KEY));
+  assert.deepEqual(c.records.map((r) => r.name), ['Second', 'First']);
+  assert.equal(c.legends.met[uniq], 1, 'met, counted once');
+  assert.equal(c.legends.slain[uniq], 1, 'slain, counted once');
+  assert.equal(c.hints.guideOff, true);
+  W.chronicle(); W.setGuideOff(false);
+  assert.equal(A.chronicle().legends.met[uniq], 1, 'stored once: rereading adds nothing more');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;
