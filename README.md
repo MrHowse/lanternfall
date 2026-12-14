@@ -526,7 +526,8 @@ measures all of it on the default bot, which keeps to its normal play and
 never rides the line. `--grind` is a second bot that goes back up on purpose:
 from depth 4, while it is below the level a delver usually has on the next
 depth, it climbs two depths (by a hop when it can), looks round each level on
-the way down and carries on. The headline bot keeps the 8-12% band; the grind
+the way down and carries on; short of oil, it rides home for more first and
+takes the town post back down, as a player would. The headline bot keeps the 8-12% band; the grind
 bot is measured apart and may win up to about 5 points more (`--tune GRIND.<name>=value`
 and `--tune REVISIT.<name>=value` change it; `--tune REVISIT.half=1` switches
 the XP taper off). The report adds the median level on first reaching depths

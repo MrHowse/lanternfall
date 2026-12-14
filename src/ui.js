@@ -97,6 +97,11 @@ export const PACK_GROUPS = [
   { name: 'Lenses', kinds: ['lens'] },
   { name: 'Other', kinds: [] },
 ];
+// A choice's key (showChoice): 1-9, then a, b, c... for a tenth option on (the
+// lamp posts list every lit lamp, up to 13). choiceIndex reads a key back, -1 if none.
+const CHOICE_KEYS = '123456789abcdefghijklmnopqrstuvwxyz';
+export const choiceKey = (i) => CHOICE_KEYS[i] ?? '';
+export const choiceIndex = (key) => (typeof key === 'string' && key.length === 1 ? CHOICE_KEYS.indexOf(key.toLowerCase()) : -1);
 export const packGroup = (kind) => { const i = PACK_GROUPS.findIndex((x) => x.kinds.includes(kind)); return i < 0 ? PACK_GROUPS.length - 1 : i; };
 
 // The side panel's numbers that differ between two stats() results, each with
@@ -1195,7 +1200,8 @@ export class UI {
   }
 
   // ---------- shrine altars and other one-off choices (game.s.pendingChoice) ----------
-  // Number keys pick an option; Esc (or the last button) walks away and leaves it for later.
+  // Number keys pick an option (1-9, then a, b, c... past nine: choiceKey); Esc
+  // (or the last button) walks away and leaves it for later.
   showChoice() {
     const g = this.game, c = g.s.pendingChoice;
     if (!c) return;
@@ -1212,11 +1218,11 @@ export class UI {
       <p>${esc(c.text || '')}</p>
       ${c.note ? `<p class="c-amber">${esc(c.note)}</p>` : ''}
       ${stone ? '<p class="stone-note">Time stands still until you choose. Whatever you pick, lifting the stone has already won the night.</p>' : ''}
-      <div class="perks${stone ? ' stone' : ''}${c.options.length > 4 ? ' list' : ''}">${c.options.map((o, i) => `<button class="perk" data-i="${i}"><kbd>${i + 1}</kbd><b>${esc(o.name)}</b><span>${esc(o.desc)}</span></button>`).join('')}</div>
+      <div class="perks${stone ? ' stone' : ''}${c.options.length > 4 ? ' list' : ''}">${c.options.map((o, i) => `<button class="perk" data-i="${i}"><kbd>${choiceKey(i)}</kbd><b>${esc(o.name)}</b><span>${esc(o.desc)}</span></button>`).join('')}</div>
       <div class="btns"><button class="btn" id="c-leave"><kbd>Esc</kbd> ${leaveLabel}</button></div>`,
     (e) => {
       if (e.key === 'Escape') { e.preventDefault(); leave(); return; }
-      const n = Number(e.key); if (n >= 1 && n <= c.options.length) pick(n - 1);
+      const n = choiceIndex(e.key); if (n >= 0 && n < c.options.length) pick(n);
     }, false);
     for (const b of document.querySelectorAll('.perk')) b.onclick = () => pick(Number(b.dataset.i));
     $('c-leave').onclick = leave;

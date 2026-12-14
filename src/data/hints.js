@@ -332,7 +332,7 @@ export const HINTS = [
   { id: 'shop', when: (g, e) => tick(e) && !!S(g).shop && !g.shopDef?.(S(g).shop)?.board && !g.shopDef?.(S(g).shop)?.stash,
     text: 'Shops buy as well as sell. Anything you won’t use is worth a little gold here.' },
   { id: 'levels-kept', when: (g, e) => tick(e) && S(g).depth >= 2,
-    text: 'Levels stay as you leave them. The stairs up (<) take you back the way you came.', key: '<' },
+    text: 'Levels stay as you leave them, but fill up again while you are away. The stairs up (<) take you back the way you came.', key: '<' },
   { id: 'memories', when: (g, e) => tick(e) && below(g) && (S(g).memories || []).length > 0,
     text: 'Your flame carries memories of whoever fell before you. Press ; to read them.', key: ';' },
   // Group 11h: Describe surroundings (src/describe.js), on arriving at a new depth

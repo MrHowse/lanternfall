@@ -24,6 +24,7 @@ import { WHATS_NEW, WHATS_NEW_ID } from '../src/ui-whatsnew.js';
 import { HELP_TABS, tabText } from '../src/ui-help.js';
 import { TUNING, applyTune } from '../src/data/tuning.js';
 import * as L from '../src/data/lamps.js';
+import { choiceKey, choiceIndex } from '../src/ui.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -312,6 +313,20 @@ test('a lit lamp lists the other lit lamps after home, at 5 gold a depth', () =>
   assert.deepEqual(off.s.pendingChoice.options.map((o) => o.id), ['home']);
 });
 
+test('a post with every lamp lit: 13 options, keys 1-9 then a-d (choiceKey), each read back', () => {
+  const depths = []; for (let d = 2; d <= 14; d++) if (d !== 8) depths.push(d);
+  const g = litLine([...depths, 8]);
+  g.interact();
+  const opts = g.s.pendingChoice.options;
+  assert.equal(opts.length, 13, 'home and twelve hops');
+  assert.deepEqual(opts.map((o, i) => choiceKey(i)), ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd']);
+  for (let i = 0; i < opts.length; i++) { assert.equal(choiceIndex(choiceKey(i)), i); assert.equal(choiceIndex(choiceKey(i).toUpperCase()), i); }
+  assert.equal(choiceIndex('0'), -1); assert.equal(choiceIndex('Escape'), -1); assert.equal(choiceIndex(undefined), -1);
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /<kbd>\$\{choiceKey\(i\)\}<\/kbd>/, 'showChoice labels its buttons with choiceKey');
+  assert.match(ui, /const n = choiceIndex\(e\.key\)/, 'and reads keys with choiceIndex');
+});
+
 test('a hop: the same hold, the fare paid at the end, out beside the other lamp', () => {
   const g = litLine([3, 6]);
   g.player.gold = 40;
@@ -439,6 +454,34 @@ test('the default bot declines the line; --grind takes the hop it walked to the 
   g.interact();
   assert.ok(gb.lampChoice());
   assert.equal(g.s.lampRide?.to, 3);
+});
+
+test('--grind short of oil goes home for it first: the lit lamp home, the shops, the town post down to the top, then the trip', () => {
+  const g = litLine([4, 6]);
+  const p = g.player, bot = new Bot(g, { grind: true });
+  const lv = g.level; p.x = lv.stairs.x; p.y = lv.stairs.y; g.afterMove();
+  p.level = 3; p.hp = p.maxHp; p.oil = 200; p.inv = p.inv.filter((it) => it.type !== 'oil' && it.type !== 's_recall'); p.gold = 400;
+  assert.equal(bot.grindStart(), true);
+  assert.equal(bot.grindTrip.phase, 'supply'); assert.equal(bot.notes.grindTrips || 0, 0, 'not a trip yet'); assert.equal(bot.notes.grindSupply, 1);
+  for (let k = 0; k < 400 && g.s.depth !== 0; k++) bot.step();
+  assert.equal(g.s.depth, 0, 'rode home');
+  assert.equal(bot.grindTrip?.phase, 'supply');
+  for (let k = 0; k < 3000 && g.s.depth === 0 && !g.s.over; k++) bot.step();
+  assert.equal(g.s.depth, 4, 'the town post down to the lamp GRIND.up above');
+  assert.ok(bot.grindOil() >= GRIND.oil, `oiled: ${bot.grindOil()}`);
+  assert.equal(bot.grindTrip?.phase, 'sweep'); assert.equal(bot.notes.grindTrips, 1); assert.equal(bot.notes.grindLine, 1);
+  // Once a depth, and not with GRIND.supply 0 or without a lamp or a scroll.
+  const h = onDepth(6, 'grind-3'); const hb = new Bot(h, { grind: true }), hp = h.player;
+  hp.x = h.level.stairs.x; hp.y = h.level.stairs.y; h.afterMove(); hp.level = 3; hp.oil = 200; hp.gold = 400;
+  hp.inv = hp.inv.filter((it) => it.type !== 'oil' && it.type !== 's_recall');
+  assert.equal(hb.grindStart(), false, 'dead lamp, no scroll');
+  hp.inv.push(h.makeItem('s_recall')); h.s.known = { ...(h.s.known || {}), s_recall: true };
+  const was = GRIND.supply; GRIND.supply = 0;
+  try { assert.equal(hb.grindStart(), false, 'GRIND.supply 0'); } finally { GRIND.supply = was; }
+  assert.equal(hb.grindStart(), true, 'a scroll of recall will do');
+  assert.equal(hb.grindTrip.phase, 'supply');
+  hb.step(); assert.ok(h.s.recall, 'read it');
+  hb.grindTrip = null; assert.equal(hb.grindStart(), false, 'once a depth');
 });
 
 test('--grind plays whole runs: trips happen, nothing stuck; the notes and arrival levels are recorded', () => {

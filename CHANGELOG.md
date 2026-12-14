@@ -24,6 +24,10 @@ What changed, newest first, written for players. Each entry ends with a short
   `--tune`), the `'xpTaper'` filter, `game.xpTaper(m)`, `game.pickMonster(depth,
   no)`, and the sim's `--grind` and `--no-revisit` (MODDING.md, "Going back
   up").
+- **Every lamp on the line has a key.** With ten or more lamps lit, a post's
+  list runs past 9: those rows now show and take the letters a, b, c and d
+  (in Emberwell's post too). *For modders:* `choiceKey(i)` and
+  `choiceIndex(key)` in `src/ui.js` are the one place a choice's keys come from.
 
 ## Sound, sight and controls (December 2026)
 
