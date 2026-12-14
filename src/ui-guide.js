@@ -404,7 +404,7 @@ export function installGuideUi(UI) {
       this.guideSpoke = s.turn;
       // A speech bubble over them (src/render-bubble.js), only in town and only
       // from a lamplighter who is there: lines called down the stairs get none.
-      if (speaker && s.depth === 0 && this.r) this.r.bubble = { id: speaker.id, text: GUIDE_LINES[i], t0: typeof performance !== 'undefined' ? performance.now() : Date.now(), dur: BUBBLE_MS };
+      if (speaker && s.depth === 0 && this.r) this.r.bubble = { id: speaker.id, text: this.touchWords ? this.touchWords(GUIDE_LINES[i]) : GUIDE_LINES[i], t0: typeof performance !== 'undefined' ? performance.now() : Date.now(), dur: BUBBLE_MS };
     };
     const m = L.id != null ? s.monsters.find((q) => q.id === L.id && q.hp > 0) : null;
     if (s.depth !== 0) {
@@ -497,7 +497,7 @@ export function installGuideUi(UI) {
     // On a phone the card folds to its heading, a chip with the count (src/ui-touch.js, css/style.css); a tap on it opens it.
     const n = OBJECTIVES.filter((o) => G.obj[o.id] != null).length;
     const html = `<h4><span>First descent</span><span class="gc-n">${n}/${OBJECTIVES.length}</span><button class="x" id="guide-x" title="Hide the card for this descent" aria-label="Hide the card for this descent">×</button></h4>
-      ${said ? `<p class="say"><b>l</b>${esc(said)}</p>` : ''}
+      ${said ? `<p class="say"><b>l</b>${esc(this.touchWords ? this.touchWords(said) : said)}</p>` : ''}
       <ol>${OBJECTIVES.map((o0) => {
         const o = this.touchObjective ? this.touchObjective(o0) : o0; // a finger's words (src/ui-touchctl.js)
         const done = G.obj[o.id] != null;

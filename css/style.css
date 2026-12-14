@@ -427,7 +427,7 @@ html.touch #actions > button{display:none}
 #lantern-tray .lt-n .fl,#lantern-tray .lt-n .tin{fill:#5a5046}#lantern-tray .lt-n .core{fill:#3a342d}#lantern-tray .lt-n .slit{fill:#1a1714}
 #lantern-tray .lt-n.cur .fl{fill:#ffb860}#lantern-tray .lt-n.cur .core{fill:#fff1c8}#lantern-tray .lt-n.cur .tin{fill:#7a6a52}#lantern-tray .lt-n.cur .slit{fill:#ffb86088}
 /* A held square's card: across the stage, above or below the square, never over it. */
-#tip.touch{left:8px;right:8px;max-width:none;overflow:hidden;font-size:15px}
+#tip.touch{left:8px;right:8px;max-width:none;overflow:hidden;font-size:15px;z-index:7} /* over the hint toast (6) and the guide chip (5) */
 /* A held panel row's card (src/ui-tips.js data-tip-fn). */
 #hud-tip.card{max-width:min(340px,calc(100vw - 16px));max-height:60vh;max-height:60svh;overflow:hidden}
 #hud-tip.card h4{margin:0 0 2px;font:700 16px "Alegreya Sans",sans-serif;display:flex;gap:8px;align-items:center;color:var(--ink)}

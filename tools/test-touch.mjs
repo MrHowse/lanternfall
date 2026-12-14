@@ -25,7 +25,7 @@ import { effectiveKeymap } from '../src/keys.js';
 import { touchGesture, gestureStart, pinchZoom, clampZoom, startZoom, padHit, padRect, padDefault, padSetting, padSide, placeInspect, defaultAim, touchText, touchContext, lightTrayModel, lightTrayHtml,
   TOUCH_ACTIONS, TOUCH_MORE, TOUCH_LIGHT, TOUCH_ROUTES, TOUCH_SKIP, TOUCH_LABELS, TOUCH_OBJECTIVES, HOLD_MS, MOVE_PX, PAD_CELL, PAD_GAP, PAD_SIZE, PHONE_ZOOM, ZOOM_MIN, ZOOM_MAX } from '../src/ui-touchctl.js';
 import { TIP_HOLD_MS } from '../src/ui-tips.js';
-import { OBJECTIVES } from '../src/data/hints.js';
+import { OBJECTIVES, GUIDE_LINES } from '../src/data/hints.js';
 import { T } from '../src/tiles.js';
 import { exportRoute, isIOS, IOS_SAVES_NOTE } from '../src/ui-saves.js';
 import { HINTS } from '../src/data/hints.js';
@@ -483,6 +483,13 @@ test('placeInspect: the card is inside the stage and never over the held square 
   }
   assert.deepEqual(placeInspect({ top: 400, bottom: 422 }, 100, 500, 44), { top: 52, maxH: 100 }, 'a low square: under the strip');
   assert.deepEqual(placeInspect({ top: 100, bottom: 122 }, 100, 500, 44), { top: 392, maxH: 100 }, 'a high square: above the bottom');
+  // The card draws over the hint toast (z-index 6) and the guide chip (5), and old facts go once a turn passes.
+  const css = read('css/style.css').replace(/\s+/g, ' ');
+  assert.match(css, /#tip\.touch\{[^}]*z-index:7\}/, 'the card is on top');
+  assert.match(read('src/ui-guide.js'), /#hint-toast\{[^}]*z-index:6;/, 'the toast is under it');
+  const tc = read('src/ui-touchctl.js');
+  assert.match(tc, /if \(this\.inspecting && \(!g\?\.player \|\| this\.inspectAtTurn !== `\$\{g\.s\.turn\}:\$\{g\.player\.x\},\$\{g\.player\.y\}`\)\) this\.endInspect\(\);/, 'after() puts away a stale card');
+  assert.match(tc.slice(tc.indexOf('P.padAct = '), tc.indexOf('P.tapAim = ')), /this\.endInspect\(\);/, 'the pad puts it away');
 });
 
 test('the aim starts away from you with nothing in reach: the way you last stepped, else the clearest (all devices, PC7)', () => {
@@ -546,6 +553,13 @@ test('touch wording: no hint that names a key keeps press, hover, click or a bar
   assert.equal(touchText('Drink a potion, or rest (r) when nothing is near.', KEYMAP), 'Drink a potion, or rest when nothing is near.');
   assert.equal(touchText('Hover over a monster to see it.', KEYMAP), 'Hold a finger on a monster to see it.');
   assert.equal(touchText('Enter Buy', KEYMAP), 'Buy');
+  // Taking a set-down lantern back is the bar's Pick up lantern, not the tray's Set down (which then reads Pick up).
+  assert.match(touchText(HINTS.find((h) => h.id === 'set-down').text, KEYMAP), /tap Pick up lantern to take it back\.$/);
+  assert.equal(touchText('Walk back to it and press d or g to pick it up.', KEYMAP), 'Walk back to it and tap Pick up lantern to pick it up.');
+  assert.equal(touchText('Press d to set it down.', KEYMAP), 'Tap Light › Set down to set it down.');
+  // The lamplighter's line on the guide card (and its town bubble) in a finger's words too.
+  for (const l of GUIDE_LINES) assert.ok(!/\((\S)\)/.test(touchText(l, KEYMAP)), l);
+  assert.match(read('src/ui-guide.js'), /esc\(this\.touchWords \? this\.touchWords\(said\) : said\)/, 'renderGuide says it for a finger');
   assert.equal(touchText('You hit it (x2). Devotion (5).', KEYMAP), 'You hit it (x2). Devotion (5).', 'not every bracket is a key');
   // Every key's action has a name to say.
   for (const a of new Set(Object.values(KEYMAP))) assert.ok(TOUCH_LABELS[a], `a label for ${a}`);

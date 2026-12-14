@@ -212,7 +212,7 @@ export const HELP_TABS = [
         <li><b>The pad</b> over the map: tap an arrow to step or attack, hold it to run. Its middle waits (never the stairs); hold it to rest. Text and hints moves it left or turns it off.</li>
         <li><b>The bar</b> puts what you can do here first: ride the lamp line, pick up, take the stairs. <b>More</b> holds the rest: describe, the Chronicle, zoom, Sound and motion.</li>
         <li><b>Light</b>, or the lantern on the strip, opens the tray: the dial’s four notches (no time passes), Flash, Lance, Spill, Set down, Lightview, Knock.</li>
-        <li><b>Throwing or zapping:</b> tap a target to see the path and any danger, then tap it again, or the verb on the banner. Next and Cancel are there too.</li>
+        <li><b>Throwing or zapping:</b> tap a target to see the path and any danger, then tap it again, or the verb at the front of the bar, beside Next and Cancel.</li>
         <li><b>The strip</b> shows health, oil and about how many turns it lasts; it pulses red when low. Tap health for your character.</li>
         <li><b>The panel:</b> ☰, or a swipe in from the right edge. <b>The log:</b> tap it to read all of it.</li>
         <li><b>Bigger text:</b> Text size, under Text and hints. A sheet that opens by itself ignores taps for a moment.</li>

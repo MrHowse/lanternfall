@@ -88,10 +88,12 @@ What changed, newest first, written for players. Each entry ends with a short
   zoom row (− and +) for anyone. A mouse keeps one click and its hover;
   nothing changes on a desktop. Tested in Chromium with iPhone sizes, not on a
   real iPhone. A new hint and Help's Touch tab teach it.
-- **The aim starts away from you.** On every device, an aim with nothing in
-  reach now starts as far as it reaches the way you last stepped (or the
-  clearest way), not on the square beside you, so the first thing you see is a
-  path and not "Careful: the splash will reach you". *For modders:*
+- **The aim starts away from you.** On every device, a throw, zap, shot or
+  rite with nothing in reach now starts as far as it reaches the way you last
+  stepped (or the clearest way; a rite takes the furthest square it can use),
+  not on the square beside you, so the first thing you see is a path and not
+  "Careful: the splash will reach you". A Lance still starts beside you, down
+  the longest clear line: its beam runs its full length anyway. *For modders:*
   `src/ui-touchctl.js`: `TOUCH_ROUTES` (every key's action needs a touch route,
   checked by `tools/test-touch.mjs`), `TOUCH_ACTIONS`, `TOUCH_MORE`,
   `touchText`, `data-tip-fn` and `UI.tipFns`, `ui.setZoom`, `defaultAim`

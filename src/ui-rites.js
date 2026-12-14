@@ -9,9 +9,28 @@ import { SPELL_DESC } from './data/magic.js';
 import { DIAL } from './lantern.js';
 import { FAITH, FAITH_TEXT, BLESS_TEXT } from './data/faith.js';
 import { Renderer } from './render.js';
+import { defaultAim } from './ui-touchctl.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+
+// With nothing in reach, where a working's aim starts: as for a throw
+// (defaultAim: R squares off the way you last stepped, or the clearest way),
+// or, if the working refuses that square (a wall, the dark, no room), the
+// furthest square at least two away that it takes, so the first thing a
+// caster sees is not a refusal from the square beside them. Reads only.
+const DIRS8 = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
+export function castDefaultAim(g, def, F, R, lastDir) {
+  const p = g.player, lv = g.level, a = defaultAim(g, R, lastDir);
+  if (!def.check || !def.check(g, def, a.x, a.y, F)) return a;
+  const dirs = lastDir && (lastDir[0] || lastDir[1]) ? [lastDir, ...DIRS8] : DIRS8;
+  for (const [dx, dy] of dirs) for (let k = R; k >= 2; k--) {
+    const x = p.x + dx * k, y = p.y + dy * k;
+    if (x < 0 || y < 0 || x >= lv.w || y >= lv.h) continue;
+    if (!def.check(g, def, x, y, F)) return { x, y };
+  }
+  return a;
+}
 
 // What a working does at power F, in one line (its own desc(F) wins, then SPELL_DESC, then its text).
 export function workingText(def, F) {
@@ -120,7 +139,7 @@ export function installRitesUi(UI) {
 
   // Cast a working: at once if it aims at yourself, else aim first. Refusals are said at once.
   P.startCast = function startCast(id) {
-    const g = this.game, p = g.player, def = g.spellDef(id);
+    const g = this.game, def = g.spellDef(id);
     const why = g.castBlock(def);
     if (why) { g.msg(why, 'dim'); this.after(); return; }
     if (def.aim === 'self') { g.cast(id); this.after(); return; }
@@ -128,8 +147,8 @@ export function installRitesUi(UI) {
     const list = g.spellTargets(def, F);
     this.targeting = { mode: 'cast', spellId: id, list, i: 0, radius: 0,
       label: `${def.name} (${costText(g, def)}, reaches ${R}): aim with mouse or arrows, Tab cycles targets, Enter or s ${def.pays === 'devotion' ? 'prays' : 'casts'}, Esc cancels` };
-    const first = list[0];
-    this.setTarget(first ? first.x : p.x + 1, first ? first.y : p.y);
+    const at = list[0] || castDefaultAim(g, def, F, R, this.lastStep);
+    this.setTarget(at.x, at.y);
   };
 
   // What the aim shows for 'cast' (called from setTarget in src/ui.js).

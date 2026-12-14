@@ -263,6 +263,8 @@ export function touchText(text, keymap = {}, labels = TOUCH_LABELS) {
   s = s.replace(/\bpress any key to stop\b/g, 'tap to stop');
   s = s.replace(/\bPress any key\b\.?/g, 'Tap Go on.');
   s = s.replace(/\bEnter (Buy|Sell|Take|Leave)\b/g, '$1');
+  // Taking a set-down lantern back: on touch that is the bar's chip, not the tray's Set down.
+  s = s.replace(/\b([Pp])ress (\S{1,2})(?: or \S)? to (take it back|pick it up)\b/g, (m, P, k, v) => (keymap[k] === 'setdown' ? `${P === 'P' ? 'T' : 't'}ap Pick up lantern to ${v}` : m));
   // "Press s", "press g beside it": the key, then a space, a comma or a stop.
   s = s.replace(/\b([Pp])ress (\S{1,2}?)(?=[,.:;)]?(?:\s|$))/g, (m, P, k) => { const l = label(k); return l ? `${P === 'P' ? 'T' : 't'}ap ${l}` : m; });
   // "(r)", "([)", "(. or space)": a key in brackets goes.
@@ -426,6 +428,7 @@ export function installTouchControls(UI, KEYMAP = {}) {
   P.padAct = function (dir, held) {
     const g = this.game; if (!g || g.s.over || this.modalKey) return;
     this.sfx?.ensure?.();
+    this.endInspect();
     if (this.auto) { this.stopAuto(); return; }
     const [dx, dy] = dir;
     if (this.targeting) {
@@ -486,6 +489,7 @@ export function installTouchControls(UI, KEYMAP = {}) {
     const where = placeInspect({ top, bottom: top + cs }, tip.offsetHeight, stage.clientHeight, inset.top || 0, 0);
     tip.style.left = '8px'; tip.style.top = `${where.top}px`; tip.style.maxHeight = `${where.maxH}px`;
     this.inspecting = true;
+    this.inspectAtTurn = `${g.s.turn}:${g.player.x},${g.player.y}`;
     return true;
   };
   P.endInspect = function () {
@@ -627,6 +631,7 @@ export function installTouchControls(UI, KEYMAP = {}) {
     // ----- the bar, the tray, the banner -----
     actions?.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b || !this.touch) return;
+      this.endInspect();
       if (b.dataset.aim) {
         e.stopImmediatePropagation();
         if (!this.targeting) return;
@@ -665,6 +670,8 @@ export function installTouchControls(UI, KEYMAP = {}) {
   P.after = function (...a) {
     const g = this.game;
     if (g) g.touchControls = !!this.touch; // the 'touch' hint (src/data/hints.js); never saved
+    // A card read before a turn passed (or a step) shows old facts: put it away.
+    if (this.inspecting && (!g?.player || this.inspectAtTurn !== `${g.s.turn}:${g.player.x},${g.player.y}`)) this.endInspect();
     const r = after.apply(this, a);
     if (this.touch && this.game) { this.renderTouchBar(); if (this.trayOpen) this.renderTray(); }
     if (this.game && this.padShownFor !== this.game.s.over + ':' + !!this.game.player) { this.padShownFor = this.game.s.over + ':' + !!this.game.player; this.placePad?.(); }

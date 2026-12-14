@@ -4574,5 +4574,9 @@ Mouse, pen and keyboard play are unchanged.
   up by itself), Pick up lantern, Pick up, Take stairs and Knock.
 - **Aiming.** On touch the first tap on the map aims (`ui.tapAim`) and a second
   on the same square lets fly; the bar leads with the verb, Next and Cancel. On
-  every device, an aim with nothing in reach starts `reach` squares off the way
-  you last stepped (`defaultAim(g, reach, ui.lastStep)`), not beside you.
+  every device, a throw, zap or shot with nothing in reach starts `reach`
+  squares off the way you last stepped (`defaultAim(g, reach, ui.lastStep)`),
+  not beside you; a rite does the same through `castDefaultAim(g, def, F, R,
+  lastDir)` (`src/ui-rites.js`), which falls back to the furthest square at
+  least two away that the working's `check` accepts. Lance keeps
+  `lanceDefaultAim` (beside you, down the longest clear beam).
