@@ -464,6 +464,10 @@ test('the Foundry: a wand is worth its charge, a spent wand is never offered a s
       }
       g.player.inv.splice(g.player.inv.indexOf(st), 1);
     }
+    // A staff for a staff keeps its share, rounded down: a full one arrives full.
+    const fullSt = give(g, 'st_snuff', { charges: g.staffMax({ type: 'st_snuff' }) });
+    for (const to of ['st_wick', 'st_tide']) assert.equal(g.stallExtras(fullSt, to).charges, g.staffMax({ type: to }), `full st_snuff -> ${to}`);
+    g.player.inv.splice(g.player.inv.indexOf(fullSt), 1);
     // Wand for wand or staff: never a larger share than was handed over.
     for (const c0 of [1, 2, 3]) {
       const w = { ...full, charges: c0 };

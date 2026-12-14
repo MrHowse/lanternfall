@@ -212,8 +212,8 @@ export const stallMethods = {
     if (d.kind === 'wand' || d.kind === 'staff') {
       const was = maxOf(g, it), now = maxOf(d, { type: toId });
       const share = was ? Math.max(0, Math.min(1, (it.charges || 0) / was)) : 1;
-      // Never more share than you handed over, and never more charges than a staff held.
-      ex.charges = Math.max(0, Math.min(now, Math.floor(share * now + 1e-9), g.kind === 'staff' ? it.charges || 0 : Infinity));
+      // Never more share than you handed over, and a staff gives a wand no more charges than it held.
+      ex.charges = Math.max(0, Math.min(now, Math.floor(share * now + 1e-9), d.kind === 'wand' && g.kind === 'staff' ? it.charges || 0 : Infinity));
     }
     return ex;
   },
