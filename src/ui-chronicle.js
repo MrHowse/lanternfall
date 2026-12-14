@@ -176,6 +176,7 @@ const CSS = `
 @keyframes chronShudder{0%{transform:translateX(0);filter:brightness(1)}25%{transform:translateX(-2px);filter:brightness(.6)}75%{transform:translateX(2px);filter:brightness(1.4)}}
 @keyframes chronIn{to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.candle::before,.shaft .st .here,.flameblock.shudder h4 i,.bar.oil.shudder i{animation:none}.nightcard .ch li,.nightcard .lnpage{animation:none;opacity:1}}
+html.reduce-motion .candle::before,html.reduce-motion .shaft .st .here,html.reduce-motion .flameblock.shudder h4 i,html.reduce-motion .bar.oil.shudder i{animation:none}html.reduce-motion .nightcard .ch li,html.reduce-motion .nightcard .lnpage{animation:none;opacity:1}
 `;
 
 export function installChronicleUi(UI) {

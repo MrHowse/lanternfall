@@ -2849,8 +2849,12 @@ Every recipe has a `type`, a `dur` (seconds, at most 3) and a `gain` (peak loudn
 |---|---|---|
 | `tone` | one oscillator, gliding | `wave` (`'sine'`, `'triangle'`, `'square'`, `'sawtooth'`), `freq` → `to` (Hz), `lp` (lowpass, Hz), `wobble` (vibrato speed, Hz) and `depth` (vibrato width, 0.05 is 5%) |
 | `noise` | a filtered burst of hiss | `color` (`'white'` bright, `'pink'` softer, `'brown'` rumbly), `filter` (`'lowpass'`, `'bandpass'`, `'highpass'`), `freq` → `to` (the filter sweeps), `q` (how narrow), `stutter` (chops it into a guttering on-off) |
-| `chord` | several notes | `freqs: [Hz, ...]`, `gains: [0..1, ...]` (one per note), `step` (seconds between notes; 0 plays them together), `wave` |
+| `chord` | several notes | `freqs: [Hz, ...]`, `gains: [0..1, ...]` (one per note), `step` (seconds between notes; 0 plays them together), `wave`, and `lp`, `wobble`, `depth` as for a tone |
 | `pluck` | plucked string notes | `freq` or `freqs`, `step`, `bright` (how bright the attack is, Hz) |
+
+A field the type does not list does nothing: a `stutter` on a tone or a `wobble` on noise is
+ignored (layer a tone with `wobble` in `also` to make noise waver). In a `chord` or `pluck`
+each note lasts `dur` from its own start, so the whole sound takes `step` × (notes − 1) + `dur`.
 
 All types also take `attack` (fade-in seconds), `delay` (seconds), `rev` (0-1, how much
 goes into the shared echo), `pan` (-1 left to 1 right) and `vary` (up to 0.5: each play

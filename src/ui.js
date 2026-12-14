@@ -272,9 +272,11 @@ export class UI {
 
   onKey(e) {
     // In a text field only Enter and Esc reach the sheet; a slider (the volumes) has no
-    // use for letters, so m and M still mute and close the Sound and motion sheet there.
+    // use for letters, so the keys for sound (m) and the Sound and motion sheet (M),
+    // whichever keys they are now, still mute and close the sheet there.
     if (e.target.tagName === 'INPUT') {
-      const pass = e.key === 'Enter' || e.key === 'Escape' || (e.target.type === 'range' && (e.key === 'm' || e.key === 'M'));
+      const act = this.keymap[e.key];
+      const pass = e.key === 'Enter' || e.key === 'Escape' || (e.target.type === 'range' && (act === 'sound' || act === 'soundsheet'));
       if (pass && this.modalKey) this.modalKey(e);
       return;
     }

@@ -86,6 +86,7 @@ export function dailyTune(date = new Date()) {
 export const scaleFreq = (root, deg) => root * 2 * 2 ** ((MINOR_PENTA[deg % 5] + 12 * Math.floor(deg / 5)) / 12);
 
 const clamp01 = (v, d) => (Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : d);
+const hidden = () => typeof document !== 'undefined' && !!document.hidden;
 const poisson = (mean, lo, hi) => Math.max(lo, Math.min(hi, -Math.log(1 - Math.random()) * mean));
 
 export class Audio {
@@ -93,7 +94,9 @@ export class Audio {
   constructor(on = true, meta = null) {
     this._on = on;
     this.ctx = null;
-    this.vol = { ...DEFAULT_VOLUME, ...(meta?.audio || {}) };
+    // Stored or imported settings are checked like the sliders: a number in 0..1.
+    this.vol = { ...DEFAULT_VOLUME };
+    for (const k of Object.keys(DEFAULT_VOLUME)) this.vol[k] = clamp01(meta?.audio?.[k], DEFAULT_VOLUME[k]);
     this.bed = null;          // the ambience bed playing now
     this.wantAmb = null;      // { key, depth, dial } the game asks for
     this.wantMusic = false;
@@ -126,7 +129,9 @@ export class Audio {
     this.syncAmbience();
     this.syncMusic();
   }
-  resume() { if (this.ctx?.state === 'suspended') this.ctx.resume().catch(() => {}); }
+  // Not while the tab is hidden: the visibilitychange listener suspended it, and
+  // resumes it when the tab comes back.
+  resume() { if (this.ctx?.state === 'suspended' && !hidden()) this.ctx.resume().catch(() => {}); }
 
   // master <- sfx bus (lowpass) <- effects; master <- ambience bus (depth lowpass) <- beds;
   // master <- music bus; one shared reverb on all three.
@@ -210,7 +215,7 @@ export class Audio {
   // Play a sound by key. opts: { gain (multiplier), pan (-1..1), rate (pitch
   // multiplier), delay (seconds) }.
   play(key, opts = {}) {
-    if (!this._on) return;
+    if (!this._on || hidden()) return;
     this.ensure(); if (!this.ctx) return;
     const r = SOUNDS[key]; if (!r) return;
     // vary: a little pitch either way and a touch softer, picked each play.
@@ -228,13 +233,17 @@ export class Audio {
     const env = c.createGain();
     env.gain.setValueAtTime(0.0001, t);
     env.gain.linearRampToValueAtTime(peak, t + attack);
-    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    // A chord or pluck starts its notes step seconds apart: hold the outer
+    // envelope until the last one starts, so it is not born half faded.
+    const span = r.type === 'chord' || r.type === 'pluck' ? (r.step || 0) * Math.max(0, (r.freqs?.length || 1) - 1) : 0;
+    if (span > attack) env.gain.setValueAtTime(peak, t + span);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + span + dur);
     let node = env;
     const pan = Math.max(-1, Math.min(1, (opts.pan || 0) + (r.pan || 0)));
     if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; env.connect(p); node = p; }
     node.connect(out);
     if (r.rev) { const s = c.createGain(); s.gain.value = r.rev; node.connect(s).connect(verbOut); }
-    const end = t + dur + 0.05;
+    const end = t + span + dur + 0.05;
     const voices = [];
     if (r.type === 'tone') voices.push(this.osc(r.wave || 'sine', r.freq * rate, (r.to ?? r.freq) * rate, t, dur, r));
     else if (r.type === 'noise') {
@@ -277,7 +286,7 @@ export class Audio {
     }
     for (const v of voices) v.connect(env);
     // Let the garbage collector have the nodes back.
-    setTimeout(() => { try { env.disconnect(); } catch { /* gone */ } }, (end - c.currentTime + 0.3 + (r.step || 0) * 6) * 1000);
+    setTimeout(() => { try { env.disconnect(); } catch { /* gone */ } }, (end - c.currentTime + 0.3) * 1000);
   }
   osc(wave, from, to, t, dur, r) {
     const c = this.ctx, o = c.createOscillator();
@@ -669,10 +678,14 @@ export function installSoundUi(UI) {
     const toggle = (id, label, on, hint) => `<div class="snd" style="${row}"><label for="snd-${id}">${label}</label>
       <span><button class="btn" id="snd-${id}" aria-pressed="${on}" style="min-width:5em">${on ? 'On' : 'Off'}</button></span><span></span>
       <small style="${hintCss}">${hint}</small></div>`;
+    // The keys as the player has them now (Change keys); a clause goes if its key is unbound.
+    const kk = (k) => { const n = this.hintKey ? this.hintKey(k) : k; return n && n.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); };
+    const km = kk('m'), kM = kk('M');
+    const keysHint = km || kM ? `During play, ${[km && `<kbd>${km}</kbd> switches it on and off`, kM && `<kbd>${kM}</kbd> opens this sheet`].filter(Boolean).join(', and ')}.` : '';
     this.openModal(`
       <h2>Sound and motion</h2>
       <p>Everything you hear is made on the spot, as you play. Nothing is recorded, so nothing needs downloading.</p>
-      ${toggle('on', 'Sound', a.on, 'During play, <kbd>m</kbd> switches it on and off, and <kbd>M</kbd> opens this sheet.')}
+      ${toggle('on', 'Sound', a.on, keysHint)}
       ${slider('master', 'Master', a.vol.master, 'All of it.')}
       ${slider('sfx', 'Effects', a.vol.sfx, 'Blows, doors, coins, your lantern.')}
       ${slider('amb', 'Ambience and music', a.vol.amb, 'Each part of the city sounds different. The title tune changes daily.')}

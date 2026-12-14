@@ -277,6 +277,32 @@ What changed, newest first, written for players. Each entry ends with a short
 - **Removing a running mod asks for the reload.** On the Mods sheet, removing a
   file that runs in this page now lists it as running until you reload and
   makes *Reload to apply* the main button, as turning it off does.
+- **Every note of a run of notes is heard.** Sounds that play notes one after
+  another (the low-oil warning, a level gained, a relic, the dawn, the Keeper,
+  pickups and coins) faded all but the first nearly to silence, so the low-oil
+  warning's second note was 43 dB down. Each note now sounds at full strength.
+  *For modders:* in a `chord` or `pluck`, each note lasts `dur` from its own
+  start.
+- **Reduce motion stops the moving page too.** Turned on under *Sound and
+  motion*, it stopped the map's motion but not the page's: the Chronicle's
+  candles, the Shaft's marker, the oil bar's shake, the swimming wave, the
+  district card and Lore slide-ins and the bars' easing still moved unless your
+  system asked for less motion. They now stop with the setting as well.
+- **A bad volume in a settings file cannot silence the game.** A volume that
+  was not a number (say `"80%"` in a hand-edited export) broke sound on the next
+  visit, and with it every key and button. Stored volumes are now checked on
+  load like the sliders' (0 to 1, the usual value if unreadable).
+- **Changed sound keys work on the volume sliders.** With *Sound on or off* or
+  *Sound and motion* moved to another key, that key did nothing while a slider
+  had focus. The sheet's line about the keys now names them as you have them.
+- **A hidden tab stays quiet.** Auto-explore or a rest running in a background
+  tab woke the sound again at its first door or pickup. Sound now waits until
+  you come back to the tab.
+- **Quickening ticks and prayers murmur.** The quickening brew's sound was meant
+  to tick and the prayer and parley murmurs to waver, but each used a setting
+  its kind of sound ignores. They now use ones that work.
+  *For modders:* a recipe field its `type` does not list does nothing; the
+  tests now refuse one in the game's own sounds.
 
 ## Sound, sight and controls (December 2026)
 

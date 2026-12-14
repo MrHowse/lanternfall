@@ -152,7 +152,7 @@ export const SOUNDS = {
   temper: { type: 'chord', wave: 'triangle', freqs: [880, 1320, 2200], gains: [1, 0.5, 0.25], step: 0, dur: 0.8, gain: 0.04, rev: 0.3,
     also: [{ type: 'noise', color: 'white', filter: 'bandpass', freq: 2500, q: 2, dur: 0.04, gain: 0.05 }] },
   dread: { type: 'tone', wave: 'sawtooth', freq: 600, to: 1400, dur: 0.4, attack: 0.05, gain: 0.03, lp: 2500, wobble: 13, depth: 0.05 },
-  quicken: { type: 'tone', wave: 'square', freq: 500, to: 1500, dur: 0.18, gain: 0.025, lp: 2500, stutter: 6 },
+  quicken: { type: 'pluck', freqs: [500, 750, 1000, 1500], step: 0.04, dur: 0.07, gain: 0.025, bright: 2500 },
   // The Inkdark (src/inkdark.js): ink drawing back from your light (a soft hiss
   // falling away), and ink burning off the floor (a dry crackle over a sigh).
   inkBack: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 1400, to: 500, q: 2, dur: 0.45, attack: 0.05, gain: 0.035 },
@@ -350,7 +350,8 @@ export const SOUNDS = {
 
   // Magic and the Chapel, item 2: prayers and devotion (src/faith.js). Under each
   // prayer a soft murmur of voices (pray); each prayer then has a bell or a chord.
-  pray: { type: 'noise', color: 'brown', filter: 'bandpass', freq: 320, to: 260, q: 3, dur: 0.7, attack: 0.15, gain: 0.04, wobble: 5, depth: 0.1 },
+  pray: { type: 'noise', color: 'brown', filter: 'bandpass', freq: 320, to: 260, q: 3, dur: 0.7, attack: 0.15, gain: 0.04,
+    also: [{ type: 'tone', wave: 'triangle', freq: 220, to: 196, dur: 0.7, attack: 0.15, gain: 0.005, lp: 900, wobble: 5, depth: 0.04 }] },
   devotion: { type: 'tone', wave: 'sine', freq: 1568, to: 1560, dur: 1.1, gain: 0.035, rev: 0.6,
     also: [{ type: 'tone', wave: 'sine', freq: 2093, to: 2090, dur: 0.8, gain: 0.015, delay: 0.02, rev: 0.6 }] },
   votive: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 1800, q: 2, dur: 0.15, gain: 0.04,
@@ -393,8 +394,8 @@ export const SOUNDS = {
   // The Remnants (src/remnants.js): a parley opening (low voices, a hummed
   // note), oil poured into their lamp for a trade, and a people turning on you
   // (a pot dropped, a sour chord).
-  parley: { type: 'noise', color: 'brown', filter: 'bandpass', freq: 260, to: 220, q: 3, dur: 0.6, attack: 0.12, gain: 0.035, wobble: 4, depth: 0.1,
-    also: [{ type: 'tone', wave: 'sine', freq: 220, to: 220, dur: 0.7, attack: 0.15, gain: 0.02, delay: 0.1, rev: 0.4 }] },
+  parley: { type: 'noise', color: 'brown', filter: 'bandpass', freq: 260, to: 220, q: 3, dur: 0.6, attack: 0.12, gain: 0.035,
+    also: [{ type: 'tone', wave: 'sine', freq: 220, to: 220, dur: 0.7, attack: 0.15, gain: 0.02, delay: 0.1, rev: 0.4, wobble: 4, depth: 0.04 }] },
   trade: { type: 'noise', color: 'pink', filter: 'lowpass', freq: 900, to: 400, dur: 0.4, attack: 0.03, gain: 0.04,
     also: [{ type: 'pluck', freqs: [659, 988], step: 0.08, dur: 0.4, gain: 0.03, bright: 2600, delay: 0.25 }] },
   angered: { type: 'noise', color: 'white', filter: 'bandpass', freq: 1400, q: 1.5, dur: 0.18, gain: 0.06,

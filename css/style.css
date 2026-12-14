@@ -236,6 +236,8 @@ table.modlist td{vertical-align:middle}
 @media (prefers-reduced-motion:reduce){
   .bar i{transition:none}
 }
+/* The in-game Reduce motion setting (Sound and motion) does the same. */
+html.reduce-motion .bar i{transition:none}
 @media (max-width:900px){
   body{overflow:auto}
   #app{height:auto;min-height:100%}

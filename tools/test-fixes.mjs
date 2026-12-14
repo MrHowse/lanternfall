@@ -19,7 +19,7 @@ import { noticeRule } from '../src/lightview.js';
 import { installRitesUi } from '../src/ui-rites.js';
 import { advanceChronicle, emptyChronicle, readChronicleText } from '../src/chronicle.js';
 import { readExport } from '../src/transfer.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import * as LAMP from '../src/data/lamps.js';
 import { UI, KEYMAP } from '../src/ui.js';
 import { cardPassKey } from '../src/ui-districts.js';
@@ -38,6 +38,8 @@ import { GREASE } from '../src/data/surfaces.js';
 import { landmarkArena } from './landmark-kit.mjs';
 import { store, SAVE_KEY, OLD_SAVE_KEY, FILEMODS_KEY } from '../src/store.js';
 import { ANCESTRIES } from '../src/data/ancestries.js';
+import { Audio } from '../src/audio.js';
+import { SOUNDS } from '../src/data/sounds.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -1964,6 +1966,204 @@ test('mods-6: removing a file mod that runs in this page asks for the reload', (
       assert.ok(!/removed; runs/.test(html));
     });
   } finally { globalThis.localStorage = was; }
+});
+
+// ---------- audio and motion batch ----------
+
+// A pretend AudioContext that records each AudioParam's automation, so an
+// envelope can be read back at any time, as the browser would compute it.
+function fakeAudioCtx() {
+  const params = [];
+  const param = (v = 0) => {
+    const p = { value: v, ev: [], setValueAtTime(x, t) { p.ev.push(['set', x, t]); }, linearRampToValueAtTime(x, t) { p.ev.push(['lin', x, t]); },
+      exponentialRampToValueAtTime(x, t) { p.ev.push(['exp', x, t]); }, setTargetAtTime() {} };
+    params.push(p); return p;
+  };
+  const node = (extra) => ({ connect: (n) => n, disconnect() {}, start() {}, stop() {}, ...extra });
+  const gains = [];
+  const ctx = {
+    currentTime: 0, sampleRate: 8000, state: 'running', resumed: 0,
+    resume() { ctx.resumed++; ctx.state = 'running'; return Promise.resolve(); }, suspend() { return Promise.resolve(); },
+    createGain: () => { const g = node({ gain: param(1) }); gains.push(g); return g; },
+    createStereoPanner: () => node({ pan: param(0) }),
+    createBiquadFilter: () => node({ frequency: param(350), Q: param(1) }),
+    createOscillator: () => node({ frequency: param(440) }),
+    createBufferSource: () => node({}),
+    createBuffer: (ch, n) => ({ getChannelData: () => new Float32Array(n) }),
+  };
+  return { ctx, gains };
+}
+// An AudioParam's value at time x from its recorded events (set, linear and exponential ramps).
+function paramAt(p, x) {
+  let v = p.value, t0 = 0;
+  for (const [kind, val, t] of p.ev) {
+    if (t <= x) { v = val; t0 = t; continue; }
+    if (kind === 'lin') return v + (val - v) * (x - t0) / (t - t0);
+    if (kind === 'exp') return v * (val / v) ** ((x - t0) / (t - t0));
+    return v;
+  }
+  return v;
+}
+const withoutTimers = (fn) => { const st = globalThis.setTimeout; globalThis.setTimeout = () => 0; try { return fn(); } finally { globalThis.setTimeout = st; } };
+
+test('audio-1: a chord or pluck holds its envelope until its last note has started', () => {
+  let checked = 0;
+  for (const [k, r0] of Object.entries(SOUNDS)) {
+    if (!((r0.type === 'chord' || r0.type === 'pluck') && r0.step && r0.freqs?.length > 1)) continue;
+    const r = { ...r0 }; delete r.also;
+    const { ctx, gains } = fakeAudioCtx();
+    const a = new Audio(true); a.ctx = ctx; a.buffers = {};
+    const out = ctx.createGain();
+    withoutTimers(() => a.voice(r, {}, out, out));
+    const env = gains[1]; // the first gain voice() makes is the outer envelope
+    const peak = r.gain, t = 0.005 + (r.delay || 0);
+    for (let i = 0; i < r.freqs.length; i++) {
+      // As each note starts (the first: once the attack is up), the outer envelope is at its peak.
+      const at = Math.max(t + r.step * i, t + Math.min(r.dur * 0.8, r.attack ?? 0.004));
+      const db = 20 * Math.log10(paramAt(env.gain, at) / peak);
+      assert.ok(db > -0.5, `${k}: note ${i + 1} starts ${db.toFixed(1)} dB under the first (was -43 dB for lowOil's second)`);
+    }
+    // And it still fades out within its time: the last ramp ends dur after the last note starts.
+    const last = env.gain.ev.at(-1);
+    assert.equal(last[0], 'exp');
+    assert.ok(Math.abs(last[2] - (t + r.step * (r.freqs.length - 1) + r.dur)) < 1e-9, `${k}: fade ends ${last[2]}`);
+    checked++;
+  }
+  assert.ok(checked >= 30, `checked ${checked} stepped sounds`);
+  // A plain tone is unchanged: one ramp up, one down, ending at dur.
+  const { ctx, gains } = fakeAudioCtx();
+  const a = new Audio(true); a.ctx = ctx; a.buffers = {};
+  withoutTimers(() => a.voice({ type: 'tone', wave: 'sine', freq: 440, dur: 0.3, gain: 0.05 }, {}, ctx.createGain(), null));
+  assert.deepEqual(gains[1].gain.ev.map((e) => e[0]), ['set', 'lin', 'exp']);
+  assert.ok(Math.abs(gains[1].gain.ev[2][2] - 0.305) < 1e-9);
+});
+
+test('audio-2: the in-game Reduce motion stops every animation the system setting stops', () => {
+  // Every rule inside a @media (prefers-reduced-motion: reduce) block has a twin
+  // under html.reduce-motion in the same file, and nothing animates on
+  // no-preference alone without leaving the class out.
+  const files = [...readdirSync(new URL('../src/', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => `../src/${f}`), '../css/style.css'];
+  const norm = (x) => x.replace(/\s+/g, ' ').trim();
+  let blocks = 0;
+  for (const f of files) {
+    const src = readFileSync(new URL(f, import.meta.url), 'utf8');
+    const flat = norm(src);
+    for (const m of src.matchAll(/@media\s*\(prefers-reduced-motion:\s*(reduce|no-preference)\)\s*\{/g)) {
+      let depth = 1, i = m.index + m[0].length; const start = i;
+      while (depth && i < src.length) { if (src[i] === '{') depth++; else if (src[i] === '}') depth--; i++; }
+      const body = src.slice(start, i - 1);
+      for (const rule of body.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const sels = rule[1].split(',').map(norm), decl = norm(rule[2]);
+        for (const sel of sels) {
+          if (m[1] === 'reduce') {
+            assert.ok(flat.includes(`html.reduce-motion ${sel}`), `${f}: "${sel}{${decl}}" has no html.reduce-motion twin`);
+          } else if (/animation|transition/.test(decl)) {
+            assert.ok(sel.startsWith('html:not(.reduce-motion)'), `${f}: "${sel}" moves on no-preference even with Reduce motion on`);
+          }
+        }
+        blocks++;
+      }
+    }
+  }
+  assert.ok(blocks >= 7, `found ${blocks} reduced-motion rules: the scan is reading the CSS`);
+  // The Night card's lines start hidden and are shown by their animation: the twin shows them.
+  const chron = norm(readFileSync(new URL('../src/ui-chronicle.js', import.meta.url), 'utf8'));
+  assert.ok(/html\.reduce-motion \.nightcard \.ch li,html\.reduce-motion \.nightcard \.lnpage\{animation:none;opacity:1\}/.test(chron));
+});
+
+test('audio-3: stored volumes are checked on load, so a bad one cannot break the sound', () => {
+  const v = (audio) => new Audio(true, { audio }).vol;
+  assert.deepEqual(v({ master: '80%', sfx: 5, amb: -1 }), { master: 0.8, sfx: 1, amb: 0 }, 'not a number: the default; out of range: clamped');
+  assert.deepEqual(v({ master: '0.5', sfx: 0.25 }), { master: 0.5, sfx: 0.25, amb: 0.7 });
+  assert.deepEqual(v('loud'), { master: 0.8, sfx: 0.9, amb: 0.7 });
+  assert.deepEqual(v(null), { master: 0.8, sfx: 0.9, amb: 0.7 });
+  assert.deepEqual(Object.keys(v({ master: 0.4, extra: 9 })), ['master', 'sfx', 'amb'], 'nothing else comes in');
+  // With a checked value the graph builds whole (it threw on the first click before).
+  const { ctx } = fakeAudioCtx();
+  const a = new Audio(true, { audio: { master: '80%' } }); a.ctx = ctx;
+  ctx.createDynamicsCompressor = () => ({ threshold: {}, knee: {}, ratio: {}, attack: {}, release: {}, connect: (n) => n });
+  ctx.createConvolver = () => ({ connect: (n) => n });
+  ctx.destination = {};
+  const gainSet = (g) => { let val = 1; Object.defineProperty(g.gain, 'value', { get: () => val, set: (x) => { if (!Number.isFinite(x)) throw new TypeError('non-finite'); val = x; } }); return g; };
+  const cg = ctx.createGain; ctx.createGain = () => gainSet(cg());
+  a.build();
+  assert.equal(a.master.gain.value, 0.8);
+  assert.ok(a.ambLp && a.sfxIn && a.musicBus, 'every bus is there');
+});
+
+test('audio-4: on a volume slider the keys for sound and its sheet work as changed', () => {
+  const ui = Object.create(UI.prototype);
+  const slider = (key) => ({ key, target: { tagName: 'INPUT', type: 'range' }, preventDefault() {} });
+  const passed = [];
+  ui.modalKey = (e) => passed.push(e.key);
+  ui.meta = {};
+  for (const k of ['m', 'M', 'Enter', 'Escape', 'q', 'x']) ui.onKey(slider(k));
+  assert.deepEqual(passed, ['m', 'M', 'Enter', 'Escape'], 'default keys');
+  passed.length = 0;
+  ui.meta = { keys: bindKey(bindKey({}, 'q', 'sound', KEYMAP).ov, 'Q', 'soundsheet', KEYMAP).ov };
+  for (const k of ['m', 'M', 'q', 'Q', 'x']) ui.onKey(slider(k));
+  assert.deepEqual(passed, ['q', 'Q'], 'moved: the new keys pass, the old ones do nothing');
+  // A text field still passes only Enter and Esc.
+  passed.length = 0;
+  ui.onKey({ key: 'q', target: { tagName: 'INPUT', type: 'text' } });
+  assert.deepEqual(passed, []);
+  // The sheet's line names the keys as they are now.
+  let html = '';
+  withPage(() => {
+    const s = Object.create(UI.prototype);
+    s.sfx = { on: true, vol: { master: 0.8, sfx: 0.9, amb: 0.7 } };
+    s.openModal = (h) => { html = h; };
+    s.meta = { keys: ui.meta.keys };
+    s.showSound();
+    assert.match(html, /<kbd>q<\/kbd> switches it on and off, and <kbd>Q<\/kbd> opens this sheet/);
+    s.meta = {};
+    s.showSound();
+    assert.match(html, /<kbd>m<\/kbd> switches it on and off, and <kbd>M<\/kbd> opens this sheet/);
+    s.meta = { keys: { act: { m: null } } };
+    s.showSound();
+    assert.match(html, /During play, <kbd>M<\/kbd> opens this sheet\./, 'an unbound key leaves its clause out');
+  });
+});
+
+test('audio-5: nothing wakes the sound while the tab is hidden', () => {
+  const was = globalThis.document;
+  try {
+    const { ctx } = fakeAudioCtx();
+    ctx.state = 'suspended';
+    const a = new Audio(true); a.ctx = ctx; a.buffers = {};
+    a.sfxIn = ctx.createGain(); a.sfxVerb = ctx.createGain();
+    a.syncAmbience = a.syncMusic = () => {};
+    let voiced = 0; const voice = a.voice; a.voice = (...x) => { voiced++; return withoutTimers(() => voice.apply(a, x)); };
+    globalThis.document = { hidden: true };
+    a.resume(); a.ensure(); a.play('door'); a.play('pickup');
+    assert.equal(ctx.resumed, 0, 'still suspended while hidden');
+    assert.equal(voiced, 0, 'no sound scheduled on the stopped clock');
+    globalThis.document = { hidden: false };
+    a.play('door');
+    assert.equal(ctx.resumed, 1, 'shown again: it wakes');
+    assert.ok(voiced > 0, 'and plays');
+  } finally { globalThis.document = was; }
+});
+
+test('audio-6: every shipped sound uses only the parameters its type reads', () => {
+  const SHARED = ['type', 'dur', 'gain', 'attack', 'delay', 'rev', 'pan', 'vary', 'also'];
+  const USED = { // what Audio.voice() and osc() read for each type
+    tone: ['freq', 'to', 'wave', 'wobble', 'depth', 'lp'],
+    noise: ['color', 'filter', 'freq', 'to', 'q', 'stutter'],
+    chord: ['freqs', 'gains', 'step', 'wave', 'wobble', 'depth', 'lp'],
+    pluck: ['freq', 'freqs', 'step', 'bright'],
+  };
+  const bad = [];
+  const walk = (r, path) => {
+    for (const p of Object.keys(r)) if (!SHARED.includes(p) && !USED[r.type].includes(p)) bad.push(`${path}: ${r.type} ignores ${p}`);
+    (r.also || []).forEach((x, i) => walk(x, `${path}.also[${i}]`));
+  };
+  for (const [k, r] of Object.entries(SOUNDS)) walk(r, k);
+  assert.deepEqual(bad, []);
+  // The three that had it wrong keep their character with parameters that work.
+  assert.equal(SOUNDS.quicken.type, 'pluck');
+  assert.ok(SOUNDS.quicken.freqs.every((f, i, a) => !i || f > a[i - 1]), 'quickening: a fast rising run of ticks');
+  for (const k of ['pray', 'parley']) assert.ok(SOUNDS[k].also.some((x) => x.type === 'tone' && x.wobble), `${k}: the murmur wavers`);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

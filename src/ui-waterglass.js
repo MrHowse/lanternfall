@@ -11,7 +11,7 @@ const STYLE = `
   .swim-note ul{margin:0;padding-left:15px}
   .swim-note li{margin:1px 0}
   .swim-note .warn{color:#ffb347}
-  @media (prefers-reduced-motion: no-preference){.swim-note b .w{display:inline-block;animation:swimbob 1.6s ease-in-out infinite}}
+  @media (prefers-reduced-motion: no-preference){html:not(.reduce-motion) .swim-note b .w{display:inline-block;animation:swimbob 1.6s ease-in-out infinite}}
   @keyframes swimbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
 `;
 
