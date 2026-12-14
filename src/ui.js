@@ -242,8 +242,9 @@ export class UI {
     this.closeModal();
     // A new descent: the title's notes about the last save are old news.
     this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false;
-    // The tier is remembered only from the character sheet (not today's descent, nor a walked road).
-    const tier = opts.walk || /^daily-/.test(String(seed ?? '')) ? clampTier(this.meta.build?.tier) : clampTier(build.tier);
+    // The tier is remembered only from the character sheet (not today's descent, nor a walked road,
+    // nor a build that names none: 'Same seed and character again' after a walk).
+    const tier = opts.walk || /^daily-/.test(String(seed ?? '')) || build.tier === undefined ? clampTier(this.meta.build?.tier) : clampTier(build.tier);
     this.meta.build = { ancestry: build.ancestry, calling: build.calling, attr: { ...build.attr }, name: build.name, ...(tier ? { tier } : {}), ...(build.loadout ? { loadout: build.loadout } : {}) };
     this.meta.kit = build.calling;
     this.persist(META_KEY, this.meta);

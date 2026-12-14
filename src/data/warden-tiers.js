@@ -71,7 +71,10 @@ export const TIER_TEXT = {
     'It has gone over every lesson, night after night.',
     'It knows the lamps you lit last night, and takes no notice of them.',
   ],
-  lamps: (n) => `${n === 1 ? 'Another lamp burns' : `${n} more lamps burn`} above you, relit last night too. The Warden takes no notice of ${n === 1 ? 'it' : 'them'}.`,
+  // thin: the lamps that do thin it, told first ('Somewhere above you, ...'); with none, plain words.
+  lamps: (n, thin = 1) => (thin
+    ? `${n === 1 ? 'Another lamp burns' : `${n} more lamps burn`} above you, relit last night too. The Warden takes no notice of ${n === 1 ? 'it' : 'them'}.`
+    : `${n === 1 ? 'A lamp burns' : `${n} lamps burn`} above you, relit last night. The Warden takes no notice of ${n === 1 ? 'it' : 'them'}.`),
   patience: 'It has had long nights to learn patience',
   patienceWho: 'patience',
   record: (k) => `Tier ${k}`,

@@ -10,7 +10,9 @@ import { readFileSync } from 'node:fs';
 import { Game, SAVE_VERSION } from '../src/game.js';
 import { emptyChronicle, advanceChronicle, migrateChronicle, readChronicleText, CHRONICLE_VERSION } from '../src/chronicle.js';
 import { KEEP_NIGHTS, KEEP_MAX, KEPT_TEXT, KEPT_LORE, cleanKept, keptTopUp } from '../src/data/kept.js';
-import { lampsHtml } from '../src/ui-lamps.js';
+import { lampsHtml, lampMarker } from '../src/ui-lamps.js';
+import { installChronicleUi } from '../src/ui-chronicle.js';
+import { TEND_NIGHTS } from '../src/flame.js';
 import { keepLamp, burnKept } from '../src/kept.js';
 import { LAMP_OIL, LAMP_RADIUS } from '../src/data/lamps.js';
 import { lampEntry } from '../src/lamps.js';
@@ -300,6 +302,40 @@ test('the lamp post names kept lamps on the line; the Shaft legend names the mar
   for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (g.walkableAt(post.x + dx, post.y + dy)) { p.x = post.x + dx; p.y = post.y + dy; break; }
   assert.match(lampsHtml(g), /every kept lamp no deeper than you have been/);
   assert.match(root('src/ui-chronicle.js'), /a kept lamp \(the lamplighters keep it burning/);
+});
+
+test('the Shaft after a descent ends reads kept lamps and gutterlights from the Chronicle as it now stands (fourth hunt kept-1)', () => {
+  class Fake { constructor() { this.chron = structuredClone(vet); this.reg = reg; this.meta = {}; } chronicle() { return this.chron; } storeChronicle() { return true; } }
+  installChronicleUi(Fake);
+  const ui = new Fake();
+  const g = ui.game = start({}, 'kept-shaft');
+  for (let d = 1; d <= 6; d++) g.enterLevel(d, {});
+  // Tend a gutterlight this descent, then die on depth 6 with nothing topped up.
+  const gu = ui.chron.gutters.find((x) => !x.holder);
+  (g.s.flame ||= {}).done = { ...(g.s.flame.done || {}), [gu.id]: 'tend' };
+  g.chronEvent({ t: 'gutter', id: gu.id, act: 'tend' });
+  const before = { ...vet.keptLamps };
+  assert.ok(before[5] && before[2], 'the veteran keeps lamps 2-5');
+  // Before the fold: this descent's kept lamps, and the tended nights to come.
+  assert.match(lampMarker(g, 5, ui.chron), /lampmk kept/);
+  const nightsOf = (html) => Number((html.match(new RegExp(`${gu.name.split(' ')[0]} · (\\d+) night`)) || [])[1]);
+  assert.equal(nightsOf(ui.shaftHtml()), gu.nights + TEND_NIGHTS);
+  g.die(g.player, null, 'test');
+  assert.ok(g.s.over);
+  ui.advanceChronicle(g);
+  const c = ui.chron;
+  for (let d = 2; d <= 14; d++) {
+    const m = lampMarker(g, d, c), k = c.keptLamps?.[d];
+    if (k) assert.ok(m.includes('lampmk ever kept') && m.includes(KEPT_TEXT.shaftNext(Number(k.nights))), `depth ${d}: ${m}`);
+    else assert.ok(!/kept|Kept/.test(m), `depth ${d} is out now: ${m}`);
+    // The same Chronicle draws the same kept marks with no game (after a reload).
+    assert.equal(/lampmk[^"]*kept/.test(m), /lampmk[^"]*kept/.test(lampMarker(null, d, c)), `depth ${d}`);
+  }
+  assert.ok(!c.keptLamps[5], 'the Warden reached up for depth 5');
+  // The tended nights are in the Chronicle now: counted once.
+  const now = c.gutters.find((x) => x.id === gu.id);
+  assert.ok(now.nights > gu.nights, 'the fold counted the tending');
+  assert.equal(nightsOf(ui.shaftHtml()), now.nights);
 });
 
 test('save and load: the kept lamp, and its claim, come back (SAVE_VERSION 15)', () => {

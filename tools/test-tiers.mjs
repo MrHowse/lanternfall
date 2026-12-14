@@ -21,6 +21,9 @@ import { WHATS_NEW, WHATS_NEW_ID } from '../src/ui-whatsnew.js';
 import { chronicleFor, v1VeteranText } from './chronicle-fixtures.mjs';
 import { makeRegistry, botBuild, chronicleAtTier } from './sim.mjs';
 import { Rng } from '../src/rng.js';
+import { nightCardLines, NIGHT_LINES } from '../src/ui-chronicle.js';
+import { CODEX } from '../src/data/echoes.js';
+import { UI } from '../src/ui.js';
 
 const reg = makeRegistry();
 const root = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -276,6 +279,21 @@ test('tier 3: lamps relit on last night\'s depths do not thin it (health, pools,
   assert.deepEqual(hall(registerChron([], [2, 3]), 3, { lamps: [2, 3] }).g.wardenLamps(), 2);
 });
 
+test('tier 3: with only last night\'s lamps lit, the hall says nothing of "another" or "more" (fourth hunt tiers-4)', () => {
+  const c = registerChron([2, 3]);
+  const one = hall(c, 3, { lamps: [2] }), two = hall(c, 3, { lamps: [2, 3] });
+  assert.equal(one.g.wardenLamps(), 0);
+  assert.ok(!logHas(one.g, /Somewhere above you/), 'no lamp was told before');
+  assert.ok(logHas(one.g, /^A lamp burns above you, relit last night\. The Warden takes no notice of it\.$/));
+  assert.ok(logHas(two.g, /^2 lamps burn above you, relit last night\. The Warden takes no notice of them\.$/));
+  for (const h of [one, two]) assert.ok(!logHas(h.g, /Another lamp|more lamps|last night too/));
+  // After a lamp it counts, the words still follow on from it.
+  const both = hall(registerChron([2], [4]), 3, { lamps: [2, 4] });
+  assert.ok(logHas(both.g, /Somewhere above you, one of the city's lamps/));
+  assert.ok(logHas(both.g, /^Another lamp burns above you, relit last night too\./));
+  assert.equal(TIER_TEXT.lamps(3), TIER_TEXT.lamps(3, 1), 'the old one-argument call reads as before');
+});
+
 // ---------- who plays at which tier ----------
 
 test('the tier is clamped to what the Chronicle opened; today\'s descent and walked roads are tier 0', () => {
@@ -316,6 +334,42 @@ test('a win at tier k opens tier k + 1 and keeps the best; the Night card says s
   // A death opens nothing.
   r = advanceChronicle(emptyChronicle(), { won: false, date: 1 }, []);
   assert.deepEqual(r.chron.wardenTier, { open: 0, best: 0 });
+});
+
+test('the Night card keeps the tier line, second after what the Warden learnt, on a busy night (fourth hunt tiers-2)', () => {
+  // A first win with three news lines ahead of it: a lamp relit for the first time and two Codex pages.
+  const c = emptyChronicle(); c.night = 3; c.totals.runs = 3;
+  const r = advanceChronicle(c, { won: true, name: 'Bo', calling: 'wanderer', deepest: 15, date: 1 },
+    [{ t: 'lampLit', depth: 4 }, { t: 'codex', id: CODEX[0].id }, { t: 'codex', id: CODEX[1].id }, { t: 'win', calling: 'wanderer' }]);
+  assert.ok(r.changes.includes(TIER_TEXT.opens(1)));
+  assert.ok(r.changes.indexOf(TIER_TEXT.opens(1)) >= NIGHT_LINES - 1, r.changes.join(' | '));
+  const card = nightCardLines(r.changes);
+  assert.equal(card.length, NIGHT_LINES);
+  assert.match(card[0], /^The Warden will remember a wanderer/);
+  assert.equal(card[1], TIER_TEXT.opens(1));
+  // With nothing for the Warden to learn (no calling named), the tier line comes first.
+  assert.equal(nightCardLines(['a', 'b', 'c', 'd', TIER_TEXT.opens(2)])[0], TIER_TEXT.opens(2));
+});
+
+test('Same seed and character again after a walked road keeps the tier you chose (fourth hunt tiers-3)', () => {
+  const ui = Object.create(UI.prototype);
+  const open = chronicleAtTier(chronicleFor('veteran', reg), 3);
+  Object.assign(ui, { reg, meta: { build: { calling: 'wanderer', tier: 2 } }, chron: open, chronicle: () => open, closeModal() {}, persist() { return true; }, save() {}, setGame(g) { this.game = g; } });
+  // The walked road's own build names no tier (a walk is played at tier 0).
+  const rec = { seed: 'walk-tier', name: 'Ada Lumen', levels: 1, depth: 4, x: 10, y: 10, night: 3 };
+  const b = { ancestry: 'human', calling: 'wanderer', attr: {}, name: 'Pell' };
+  ui.newRun(rec.seed, b, { walk: rec });
+  assert.equal(ui.meta.build.tier, 2);
+  assert.ok(!('tier' in ui.game.s.build), 'the walk was played at tier 0');
+  // Its end screen replays the seed with that build: the remembered tier stays.
+  ui.newRun(rec.seed, { ...ui.game.s.build, name: 'Pell' });
+  assert.ok(!ui.game.s.walk && !('tier' in ui.game.s), 'the replay itself is tier 0, as the walk was');
+  assert.equal(ui.meta.build.tier, 2, 'the character sheet will still offer tier 2');
+  // A build that names a tier, tier 0 included, still sets it.
+  ui.newRun('t3', { ...b, tier: 0 });
+  assert.equal(ui.meta.build.tier, undefined);
+  ui.newRun('t3', { ...b, tier: 3 });
+  assert.equal(ui.meta.build.tier, 3);
 });
 
 test('the engine: the win event carries the tier; the record and the score show it', () => {

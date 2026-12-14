@@ -2653,8 +2653,13 @@ Other things to know:
   `nightCardLines(changes)` in `src/ui-chronicle.js`): it folds lamps relit, kept
   lamps gone out, stalls opened and lore into one line each, puts what the Warden
   learnt tonight (a winner's calling, a deed: every line of the form "The Warden
-  will remember ….") first as one line, then cuts the rest. A line told only once
-  should not count on surviving the cut unless it is one of those.
+  will remember ….") first as one line, then a tier opened, then the other news
+  told only once (`onceLine(line)`: a new Ledger title, a stall opening, a carried
+  lantern's new name, Ama's milestones), then cuts the rest. A line told only once
+  should not count on surviving the cut unless it is one of those. A card that is
+  never shown (Same seed and character again, the Title screen) keeps those
+  once-only lines, at most `NIGHT_KEEP` (12), for the next card shown; the rest of
+  its news was that night's, and goes.
 - The event `'chron'` fires whenever `chronEvent` is called.
 - Daily descents (seeds starting `daily-`) still count towards totals and
   records, but give no flame memories.
@@ -3864,7 +3869,8 @@ it holds ("The Warden will remember the city burning again."), and keeps that ni
 in `chron.flags.wardenDeeds = { id: night }` (after the kept lamps burn down, so a
 lamp that goes out tonight is no deed). On the card the deeds learnt that night
 and a winner's calling read as one line, first, so the card's four-line cap never
-drops one (`foldWardenLines`). Not on a walked road or in today's descent (the
+drops one (`foldWardenLines`; a tier opened comes second). The Remnants' cantor names
+the deeds too, after the callings, as the hall will. Not on a walked road or in today's descent (the
 Warden remembers nobody there, callings or deeds: the same night for everyone) or
 with `game.noDeeds` (sim `--no-deeds`). The
 Warden gets `m.deeds` (the ids applied), the tooltip's "It remembers" lists their

@@ -14,7 +14,11 @@ import * as L from '../src/data/ledger.js';
 import { HINTS } from '../src/data/hints.js';
 import { HELP_TABS, tabText } from '../src/ui-help.js';
 import { WHATS_NEW, WHATS_NEW_ID } from '../src/ui-whatsnew.js';
-import { ledgerNote } from '../src/ui-chronicle.js';
+import { ledgerNote, nightCardLines, NIGHT_LINES, onceLine } from '../src/ui-chronicle.js';
+import { STALL_TEXT } from '../src/data/stalls.js';
+import { CARRIED_TEXT } from '../src/data/carried.js';
+import { CANDLE_TEXT } from '../src/data/candles.js';
+import { KEPT_TEXT } from '../src/data/kept.js';
 import { makeExport, readExport } from '../src/transfer.js';
 import { v1VeteranText, chronicleFor } from './chronicle-fixtures.mjs';
 import { makeRegistry, playRun } from './sim.mjs';
@@ -89,6 +93,37 @@ test('ledger reducer: done counts finished and the kind, paid counts paid; a new
   // A title already told is never told again (a hand-mended count below it).
   const again = advanceChronicle({ ...big.chron, ledger: { ...big.chron.ledger, finished: 2 } }, SUM(), [done('slay')]);
   assert.ok(!again.changes.some((l) => /Wick Ledger/.test(l)));
+});
+
+test('ledger: a new title survives the Night card\'s cap on a busy night, after what the Warden learnt (fourth hunt ledger-1)', () => {
+  // Two gutterlights from earlier nights; tonight their oil and heirloom, two first relights
+  // (the Cellarways stall opens), the third contract (a new title), and a death.
+  let c = emptyChronicle();
+  for (const [name, depth] of [['Bram Oake', 2], ['Cora Lint', 3]]) {
+    c = advanceChronicle(c, SUM({ name, depth }), [{ t: 'death', rec: { ...death(name, depth).rec, heirloom: { item: { type: 'dagger', qty: 1, ench: 0 }, label: 'dagger' } } }]).chron;
+  }
+  c.ledger = { ...L.emptyLedger(), finished: 2, paid: 2, kinds: { slay: 2 } };
+  const [g1, g2] = c.gutters;
+  const r = advanceChronicle(c, SUM({ name: 'Dell Fenn' }), [
+    { t: 'gutter', id: g1.id, act: 'oil', oil: 50 }, { t: 'gutter', id: g2.id, act: 'heir' },
+    { t: 'lampLit', depth: 2 }, { t: 'lampLit', depth: 3 }, done('slay', 'b3-0'), death('Dell Fenn', 3)]);
+  const title = L.LEDGER_TEXT.titled('a known hand', 3);
+  assert.ok(r.changes.indexOf(title) >= NIGHT_LINES, r.changes.join(' | '));
+  assert.equal(r.chron.ledger.title, 1, 'told tonight, so never again');
+  const card = nightCardLines(r.changes);
+  assert.equal(card.length, NIGHT_LINES);
+  assert.match(card[0], /^The Warden will remember /, 'what the Warden learnt stays first');
+  assert.ok(card.includes(title), card.join(' | '));
+  assert.ok(card.includes(STALL_TEXT.opens('The Cellarways')), 'the stall opening is told once too');
+  // Four Codex-like lines ahead of it: the title is still on the card, first with no Warden line.
+  assert.equal(nightCardLines(['a', 'b', 'c', 'd', title])[0], title);
+  // The other lines told only once: a stall opening (one or several), a carried lantern's new name, Ama's milestones.
+  for (const l of [STALL_TEXT.opens('The Wickworks'), STALL_TEXT.opensMany(['The Wickworks', 'Bellwater']),
+    CARRIED_TEXT.titled('Grisk', 'the Lantern-taker', 3), ...Object.values(CANDLE_TEXT.milestone)]) {
+    assert.ok(onceLine(l), l);
+    assert.equal(nightCardLines(['a', 'b', 'c', 'd', l])[0], l);
+  }
+  for (const l of ['a', KEPT_TEXT.out(4), 'Every lamp in the city.']) assert.ok(!onceLine(l), l);
 });
 
 test('ledger: a contract done on a descent you never come home from still counts; done and claimed counts once', () => {

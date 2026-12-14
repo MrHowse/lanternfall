@@ -115,6 +115,31 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Fixes (December 2026)
 
+- **News told only once stays on a busy Night card.** A new Wick Ledger title,
+  a newly open Warden tier, a district's stall opening, a carried lantern's new
+  name and Sister Ama's milestones are said only once, and on a night with a
+  lot of news the card's four lines could cut them for good. They now come
+  right after what the Warden learnt, ahead of the night's other news.
+  *For modders:* `onceLine(line)` and `foldOnceLines` in `src/ui-chronicle.js`.
+- **A skipped Night card keeps its news.** Leaving the end screen by "Same seed
+  and character again" or the Title screen showed no Night card, so a deed the
+  Warden learnt that night (or a new title, a tier, a stall) was never told.
+  The next Night card shown now tells it, once. A reload still drops it.
+- **The Remnants' cantor names the Warden's deeds.** Its report on the Warden
+  counted the deeds in the health but said "It remembers nobody" when only
+  deeds held. It now names them after the callings, as the hall does.
+- **The hall's words on last night's lamps make sense on their own.** At tier 3,
+  when every lamp you lit was relit last night, the Warden's hall said "Another
+  lamp burns above you, relit last night too" with no lamp told before it. It
+  now says "A lamp burns above you, relit last night" (or "N lamps").
+- **Same seed and character again after a walked road keeps your tier.** The
+  replay is still played at tier 0, as the walk was, but the character sheet no
+  longer forgets the tier you chose.
+- **The Shaft after a descent ends shows the Chronicle as it now stands.** From
+  the end screen, or the title screen before a new descent, the Shaft still
+  marked kept lamps that had just gone out, with "it burns tonight" words, and
+  counted a gutterlight you tended twice. It now reads both from the Chronicle,
+  the same as after a reload.
 - **The Foundry no longer turns a spent wand into a staff.** A wand handed over
   at the Foundry stall is now worth its charge, as every shop prices it, so an
   empty wand is offered only wands, never a staff that fills itself again. A
