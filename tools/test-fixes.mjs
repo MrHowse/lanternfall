@@ -2006,7 +2006,7 @@ function paramAt(p, x) {
 }
 const withoutTimers = (fn) => { const st = globalThis.setTimeout; globalThis.setTimeout = () => 0; try { return fn(); } finally { globalThis.setTimeout = st; } };
 
-test('audio-1: a chord or pluck holds its envelope until its last note has started', () => {
+test('audio-1: a chord or pluck holds its envelope until its last note has reached its peak', () => {
   let checked = 0;
   for (const [k, r0] of Object.entries(SOUNDS)) {
     if (!((r0.type === 'chord' || r0.type === 'pluck') && r0.step && r0.freqs?.length > 1)) continue;
@@ -2017,11 +2017,14 @@ test('audio-1: a chord or pluck holds its envelope until its last note has start
     withoutTimers(() => a.voice(r, {}, out, out));
     const env = gains[1]; // the first gain voice() makes is the outer envelope
     const peak = r.gain, t = 0.005 + (r.delay || 0);
+    const attack = Math.min(r.dur * 0.8, r.attack ?? 0.004);
     for (let i = 0; i < r.freqs.length; i++) {
-      // As each note starts (the first: once the attack is up), the outer envelope is at its peak.
-      const at = Math.max(t + r.step * i, t + Math.min(r.dur * 0.8, r.attack ?? 0.004));
-      const db = 20 * Math.log10(paramAt(env.gain, at) / peak);
-      assert.ok(db > -0.5, `${k}: note ${i + 1} starts ${db.toFixed(1)} dB under the first (was -43 dB for lowOil's second)`);
+      // From each note's start until it has finished its attack, the outer envelope is at its peak
+      // (it was -43 dB for lowOil's second note; holding only until the last start left echo's third -9 dB).
+      for (const at of [t + r.step * i, t + r.step * i + attack]) {
+        const db = 20 * Math.log10(paramAt(env.gain, Math.max(at, t + attack)) / peak);
+        assert.ok(db > -0.5, `${k}: note ${i + 1} at ${(at - t).toFixed(3)} s is ${db.toFixed(1)} dB under the first`);
+      }
     }
     // And it still fades out within its time: the last ramp ends dur after the last note starts.
     const last = env.gain.ev.at(-1);
@@ -2077,6 +2080,8 @@ test('audio-3: stored volumes are checked on load, so a bad one cannot break the
   assert.deepEqual(v({ master: '0.5', sfx: 0.25 }), { master: 0.5, sfx: 0.25, amb: 0.7 });
   assert.deepEqual(v('loud'), { master: 0.8, sfx: 0.9, amb: 0.7 });
   assert.deepEqual(v(null), { master: 0.8, sfx: 0.9, amb: 0.7 });
+  // null (how JSON writes NaN) reads as the import does: the usual value, not 0.
+  assert.deepEqual(v({ master: null, sfx: undefined, amb: 0 }), { master: 0.8, sfx: 0.9, amb: 0 });
   assert.deepEqual(Object.keys(v({ master: 0.4, extra: 9 })), ['master', 'sfx', 'amb'], 'nothing else comes in');
   // With a checked value the graph builds whole (it threw on the first click before).
   const { ctx } = fakeAudioCtx();

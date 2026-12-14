@@ -85,7 +85,7 @@ export function dailyTune(date = new Date()) {
 }
 export const scaleFreq = (root, deg) => root * 2 * 2 ** ((MINOR_PENTA[deg % 5] + 12 * Math.floor(deg / 5)) / 12);
 
-const clamp01 = (v, d) => (Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : d);
+const clamp01 = (v, d) => (v != null && Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : d);
 const hidden = () => typeof document !== 'undefined' && !!document.hidden;
 const poisson = (mean, lo, hi) => Math.max(lo, Math.min(hi, -Math.log(1 - Math.random()) * mean));
 
@@ -234,9 +234,10 @@ export class Audio {
     env.gain.setValueAtTime(0.0001, t);
     env.gain.linearRampToValueAtTime(peak, t + attack);
     // A chord or pluck starts its notes step seconds apart: hold the outer
-    // envelope until the last one starts, so it is not born half faded.
+    // envelope until the last one has finished its attack, so it is not born
+    // half faded (attack <= 0.8 * dur, so the hold comes before the fade ends).
     const span = r.type === 'chord' || r.type === 'pluck' ? (r.step || 0) * Math.max(0, (r.freqs?.length || 1) - 1) : 0;
-    if (span > attack) env.gain.setValueAtTime(peak, t + span);
+    if (span > 0) env.gain.setValueAtTime(peak, t + span + attack);
     env.gain.exponentialRampToValueAtTime(0.0001, t + span + dur);
     let node = env;
     const pan = Math.max(-1, Math.min(1, (opts.pan || 0) + (r.pan || 0)));

@@ -279,8 +279,9 @@ What changed, newest first, written for players. Each entry ends with a short
   makes *Reload to apply* the main button, as turning it off does.
 - **Every note of a run of notes is heard.** Sounds that play notes one after
   another (the low-oil warning, a level gained, a relic, the dawn, the Keeper,
-  pickups and coins) faded all but the first nearly to silence, so the low-oil
-  warning's second note was 43 dB down. Each note now sounds at full strength.
+  pickups and coins) faded every note after the first, some nearly to silence:
+  the low-oil warning's second note was 43 dB down, a pickup's or a coin's
+  13 dB. Each note now sounds at full strength.
   *For modders:* in a `chord` or `pluck`, each note lasts `dur` from its own
   start.
 - **Reduce motion stops the moving page too.** Turned on under *Sound and
