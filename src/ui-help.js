@@ -190,11 +190,11 @@ export const HELP_TABS = [
     html: () => `
       <p>Every descent is a night, and the city keeps count. ${k(';')} opens the Chronicle.</p>
       <ul class="help-list">
-        <li><b>The Chronicle</b> keeps your descents, the fallen, a page on each monster, and the <b>Codex</b>: know every page and the Dawnstone offers <b>Set it back</b>.</li>
+        <li><b>The Chronicle</b> keeps your descents, the fallen, monster pages and the <b>Codex</b>: know every page and the Dawnstone offers <b>Set it back</b>.</li>
         <li><b>The Long Night:</b> your nights turn its pages on the Night card; reread them in the Chronicle.</li>
-        <li><b>The Relit City register:</b> the Shaft shows every lamp ever relit, how often, by whom. Each descent’s lamps start dark.</li>
+        <li><b>The Relit City register:</b> the Shaft shows every lamp ever relit; each descent’s start dark. Relight a whole district and its <b>stall</b> opens in the square.</li>
         <li><b>The Warden</b> remembers the last three winning callings. Its <b>long memory</b>: a full register, the whole Codex, every vault, a flame of memories.</li>
-        <li><b>The flame remembers</b> up to three of the last deaths: warnings, not gifts.</li>
+        <li><b>The flame remembers</b> up to three recent deaths: warnings, not gifts.</li>
         <li><b>Gutterlights:</b> a fallen delver’s lantern burns on a few nights. Take its oil or heirloom, or tend it.</li>
         <li><b>Carried lanterns.</b> A unique that takes lanterns earns a title; the Wick Ledger pays to bring one home. <b>The Ledger</b> counts every contract you finish, paid or not: in time a title and new work.</li>
         <li><b>Sister Ama’s candle wall.</b> A burnt-down gutterlight gets a candle. At ${EPITAPH_AT} candles she tells of the fallen (free); at ${RITE_AT}, for ${RITE_COST} gold once a descent, your flame can carry a death you pick.</li>

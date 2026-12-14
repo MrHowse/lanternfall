@@ -33,6 +33,7 @@ import * as shops from './shops.js';
 import * as items from './items.js';
 import * as bounties from '../bounties.js';
 import * as lamps from './lamps.js';
+import * as streets from './streets.js';
 import * as surfaces from './surfaces.js';
 import * as arts from './arts.js';
 import * as ice from './ice.js';
@@ -181,6 +182,9 @@ export const TUNING = {
   // secretsArmour, codexHp, lineAt, lineHp; off=1 switches it all off.
   // Try: node tools/sim.mjs 1000 --calling all --band --jobs 4 --tune LONG_MEMORY.off=1
   LONG_MEMORY: wardenMemory.LONG_MEMORY,
+  // src/data/streets.js (group 10, item 3): Emberwell's market stalls: each
+  // service's price, the swap's cap, the sidegrade band. Try: --tune STREET.recast=80
+  STREET: streets.STREET,
   // Single items: --tune item.<id>.<field>=value (e.g. item.ring_regen.regen=1.5,
   // item.s_thirst.freq=1), and freqKind.<kind>=x multiplies every <kind>'s freq.
 };

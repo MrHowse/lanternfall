@@ -408,6 +408,10 @@ export const SOUNDS = {
   // and written into the Ledger. A pen's quick scratch and a small desk bell.
   ledger: { type: 'noise', color: 'white', filter: 'bandpass', freq: 3200, to: 2400, q: 4, dur: 0.25, gain: 0.03, stutter: 5,
     also: [{ type: 'pluck', freqs: [1319], dur: 0.6, gain: 0.03, bright: 3000, delay: 0.22, rev: 0.3 }] },
+  // Emberwell's market stalls (group 10, src/streets.js): a stall's service done.
+  // Coins slid over a wooden counter and two bright notes of a stallholder's bell.
+  street: { type: 'noise', color: 'pink', filter: 'bandpass', freq: 1800, to: 1200, q: 2, dur: 0.22, gain: 0.035, stutter: 3,
+    also: [{ type: 'pluck', freqs: [784, 1175], step: 0.09, dur: 0.5, gain: 0.03, bright: 2800, delay: 0.18, rev: 0.25 }] },
 };
 
 // game.fx entry type -> sound key. A few types pick a variant in src/audio.js
@@ -502,6 +506,8 @@ export const FX_SOUNDS = {
   wardenLearns: 'wardenLearns',
   // The Wick Ledger remembers you (group 10, src/ledger.js): a contract finished, written down.
   ledger: 'ledger',
+  // Emberwell brightens (group 10, src/streets.js): a market stall's service done.
+  street: 'street',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes
