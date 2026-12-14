@@ -80,6 +80,7 @@ You can change the game in two ways:
 - [Rootward: root walls, hanging roots and regrowth](#rootward-root-walls-hanging-roots-and-regrowth)
 - [Inkdark: night wells and creeping ink](#inkdark-night-wells-and-creeping-ink)
 - [The phone layout](#the-phone-layout)
+- [Playing with a finger](#playing-with-a-finger)
 
 ## Lessons
 
@@ -4531,3 +4532,47 @@ the screen should know four things.
 Large terrain caches are skipped when fewer than `DIRECT_CELLS` (700) cells are
 in view (`directTerrain(W, H, cs)`): a phone draws the terrain directly.
 `?perf` in the address turns on the performance meter.
+
+## Playing with a finger
+
+The touch controls are UI only too (`src/ui-touchctl.js`, installed last in
+`src/ui.js`); the engine and the bot never see them. They turn on where the
+main pointer is a finger and there is no mouse or trackpad (`TOUCH_MQ` and not
+`FINE_MQ`): `ui.touch` is true, `<html>` has the class `touch`, and
+`game.touchControls` mirrors it for hints (the `touch` hint's `when` reads it).
+Mouse, pen and keyboard play are unchanged.
+
+- **A new key needs a touch route.** `TOUCH_ROUTES` names, for every action in
+  `KEYMAP`, how a finger reaches it: `'bar'` (`TOUCH_ACTIONS`, the touch action
+  bar), `'light'` (the Light tray, `TOUCH_LIGHT`), `'more'` (the More sheet,
+  `TOUCH_MORE`), `'pad'`, `'map'` or `'header'`. `tools/test-touch.mjs` fails
+  when a key's action has none (or an entry in `TOUCH_SKIP` with a reason). A
+  mod with a command of its own pushes `{ act, label }` to `TOUCH_MORE` (or
+  `{ id, label, run(ui) }` for something that is not a `command()`), or to
+  `TOUCH_ACTIONS` with an optional `when(game)`.
+- **The words.** `touchText(text, keymap, labels)` says a keyboard's line for a
+  finger: "Press x" becomes "Tap Explore", "(r)" goes, "hover over" becomes
+  "hold a finger on", "click" becomes "tap". `TOUCH_LABELS` names the button for
+  each action; add yours there. Hint toasts, hint lines in the log, the aiming
+  banner and the guide's objectives (`TOUCH_OBJECTIVES`) go through it on touch.
+  Engine strings are not changed, only what is shown.
+- **Holding to read.** A finger held `HOLD_MS` (the panels' `TIP_HOLD_MS`, 450)
+  on the map shows the map's tooltip as a card (`ui.inspectAt`, placed by the
+  pure `placeInspect`), and the click after it is eaten. On the panel, an
+  element with `data-tip-fn="name"` builds its held card from
+  `UI.tipFns[name](el, ui)` (HTML; `'mon'` and `'item'` are built in); a mouse
+  keeps the `title`. The gesture itself is the pure reducer
+  `touchGesture(state, ev)`.
+- **Zoom and the pad.** `ui.setZoom(z)` is the one way to set the zoom (a pinch,
+  the keys, Text and hints); it keeps `meta.zoom` and `meta.zoomChosen`, and a
+  phone that never chose starts at `PHONE_ZOOM` (22). The move pad (`#pad`,
+  `meta.pad` `'right' | 'left' | 'off'`, `padDefault`, `padHit`) and the Light
+  tray (`#lantern-tray`, `lightTrayModel(g)`) sit on the stage and set the
+  bottom (or, on a phone on its side, the left) of `renderer.inset`.
+- **What you can do here.** `touchContext(g)` lists the chips that lead the
+  bar: the lamp's buttons (read from `lampsHtml`, so a lamp's new action shows
+  up by itself), Pick up lantern, Pick up, Take stairs and Knock.
+- **Aiming.** On touch the first tap on the map aims (`ui.tapAim`) and a second
+  on the same square lets fly; the bar leads with the verb, Next and Cancel. On
+  every device, an aim with nothing in reach starts `reach` squares off the way
+  you last stepped (`defaultAim(g, reach, ui.lastStep)`), not beside you.

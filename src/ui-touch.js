@@ -75,12 +75,12 @@ export function whereShort(g) {
 // The strip's HTML: two bars as buttons (health opens the character sheet, oil
 // the panel), the lantern as a button with its dial's flame, then the status chips.
 export function stripHtml(m, chips = '') {
-  const oilLabel = `Oil ${m.oil} of ${m.maxOil}${m.turns !== Infinity ? `, about ${Math.round(m.turns)} turns at ${m.dialName}` : ''}. Open the panel.`;
+  const oilLabel = `Oil ${m.oil} of ${m.maxOil}${m.turns !== Infinity ? `, about ${Math.round(m.turns)} turns at ${m.dialName}` : ''}. ${m.tray ? 'Open the Light tray' : 'Open the panel'}.`;
   const turns = m.oilText.startsWith('~') || m.oilText.endsWith('+') ? `${esc(m.oilText)}<span class="u"> turns</span>` : esc(m.oilText);
   return `<div class="hs-row">
     <button class="hs-bar${m.hpLow ? ' low' : ''}" id="hs-hp" aria-label="Health ${m.hp} of ${m.maxHp}. Open the character sheet."><span class="bar hp"><i style="width:${m.hpPct}%"></i><b><span class="lb">HP</span><span>${m.hp}/${m.maxHp}</span></b></span></button>
     <button class="hs-bar${m.oilLow ? ' low' : ''}" id="hs-oil" aria-label="${esc(oilLabel)}"><span class="bar oil"><i style="width:${m.oilPct}%"></i><b><span><span class="lb">Oil </span>${m.oil}</span><span>${turns}</span></b></span></button>
-    <button class="hs-lamp${m.lit ? ' lit' : ''}${m.dial === 3 ? ' blaze' : ''}" id="hs-lamp" aria-label="${esc(m.stone ? 'The Dawnstone' : `Lantern: ${m.set ? 'set down, ' : ''}${m.dialName}`)}. Open the panel.">${notchSvg(m.stone ? 2 : m.dial)}</button>
+    <button class="hs-lamp${m.lit ? ' lit' : ''}${m.dial === 3 ? ' blaze' : ''}" id="hs-lamp" aria-label="${esc(m.stone ? 'The Dawnstone' : `Lantern: ${m.set ? 'set down, ' : ''}${m.dialName}`)}. ${m.tray ? 'Open the Light tray' : 'Open the panel'}.">${notchSvg(m.stone ? 2 : m.dial)}</button>
   </div>${chips ? `<div class="hs-chips">${chips}</div>` : ''}`;
 }
 
@@ -94,6 +94,7 @@ export function installTouchUi(UI) {
     const side = $('side'); if (!side) return;
     open = !!open && !!this.phone;
     const was = !!this.drawerOpen;
+    if (open && this.trayOpen) this.setTray?.(false);
     this.drawerOpen = open;
     side.classList.toggle('open', open);
     $('drawer-scrim').hidden = !open;
@@ -107,7 +108,7 @@ export function installTouchUi(UI) {
   P.renderStrip = function () {
     const g = this.game, el = $('hud-strip');
     if (!g?.player || !el) return;
-    const html = stripHtml(stripModel(g), this.statusChips());
+    const html = stripHtml({ ...stripModel(g), tray: !!this.touch }, this.statusChips());
     if (this.stripHtml !== html) { el.innerHTML = html; this.stripHtml = html; }
     const w = $('where-s'), text = whereShort(g);
     if (w && w.textContent !== text) w.textContent = text;
@@ -122,6 +123,7 @@ export function installTouchUi(UI) {
     const top = this.phone && !this.landscape && strip ? Math.round(strip.getBoundingClientRect().height) : 0;
     const bottom = this.phone && gc?.classList.contains('open') ? Math.round(gc.getBoundingClientRect().height) + 8 : 0;
     this.r.inset = { top, right: 0, bottom, left: 0 };
+    this.guideInset = bottom; // the card's own share (the move pad adds to the bottom: src/ui-touchctl.js)
     $('play')?.style.setProperty('--strip-h', `${top}px`);
   };
 
@@ -129,7 +131,8 @@ export function installTouchUi(UI) {
   P.showLogSheet = function () {
     const g = this.game; if (!g) return;
     const t = g.s.turn;
-    const rows = mergeLog(g.s.log.slice(-LOG_SHEET_LINES)).map((l) => `<p class="c-${l.cls || 'info'}${t - l.turn > 2 ? ' old' : ''}">${esc(l.text)}${l.n > 1 ? `<span class="n">×${l.n}</span>` : ''}</p>`).join('');
+    const words = (x) => (this.touchWords ? this.touchWords(x) : x); // a finger's words (src/ui-touchctl.js)
+    const rows = mergeLog(g.s.log.slice(-LOG_SHEET_LINES)).map((l) => `<p class="c-${l.cls || 'info'}${t - l.turn > 2 ? ' old' : ''}">${esc(words(l.text))}${l.n > 1 ? `<span class="n">×${l.n}</span>` : ''}</p>`).join('');
     const close = () => this.closeModal();
     this.openModal(`<h2>The log</h2><div class="log-sheet" role="log">${rows || '<p class="c-dim">Nothing yet.</p>'}</div>
       <div class="btns"><button class="btn main" id="lg-close"><kbd>Esc</kbd> Close</button></div>`,
@@ -167,6 +170,7 @@ export function installTouchUi(UI) {
       const b = e.target.closest('button'); if (!b || !this.game) return;
       if (this.auto) this.stopAuto();
       if (b.id === 'hs-hp') this.showCharacter();
+      else if (this.touch && this.setTray) this.setTray(!this.trayOpen); // a finger: the Light tray (src/ui-touchctl.js)
       else this.setDrawer(true);
     });
     $('b-panel')?.addEventListener('click', () => this.setDrawer(!this.drawerOpen));
@@ -233,7 +237,7 @@ export function installTouchUi(UI) {
     const r = renderGuide.apply(this, a);
     // Only an open card needs measuring each turn (the strip has its ResizeObserver):
     // reading a height here forced a layout in every turn.
-    if (this.phone && (this.guideOpen || this.r?.inset?.bottom)) this.syncInset();
+    if (this.phone && (this.guideOpen || this.guideInset)) this.syncInset();
     return r;
   };
 }

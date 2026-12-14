@@ -7,6 +7,10 @@
 // is read from the source, as tools/test-polish.mjs does. The layout itself was
 // checked in Chromium with Playwright's iPhone descriptors (see roadmap.md,
 // group 14); real iOS Safari is unverified.
+// The Phone controls batch (src/ui-touchctl.js) adds: the gesture reducer, pinch
+// zoom, the move pad, the inspect card's place, the aim's first square, touch
+// wording, the Light tray and the context chips, and the reachability table (every
+// key's action has a touch route).
 // Run with: node tools/test-touch.mjs
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -16,7 +20,13 @@ import { makeRegistry } from './sim.mjs';
 import { guardDrops, swipeOpens, swipeCloses, stripModel, stripHtml, whereShort, SHEET_GUARD_MS, PHONE_MQ, LANDSCAPE_MQ, EDGE_PX } from '../src/ui-touch.js';
 import { insetBox, directTerrain, DIRECT_CELLS, Renderer } from '../src/render.js';
 import { oilTurns } from '../src/ui-lantern.js';
-import { logPatch, UI } from '../src/ui.js';
+import { logPatch, UI, KEYMAP } from '../src/ui.js';
+import { effectiveKeymap } from '../src/keys.js';
+import { touchGesture, gestureStart, pinchZoom, clampZoom, startZoom, padHit, padRect, padDefault, padSetting, padSide, placeInspect, defaultAim, touchText, touchContext, lightTrayModel, lightTrayHtml,
+  TOUCH_ACTIONS, TOUCH_MORE, TOUCH_LIGHT, TOUCH_ROUTES, TOUCH_SKIP, TOUCH_LABELS, TOUCH_OBJECTIVES, HOLD_MS, MOVE_PX, PAD_CELL, PAD_GAP, PAD_SIZE, PHONE_ZOOM, ZOOM_MIN, ZOOM_MAX } from '../src/ui-touchctl.js';
+import { TIP_HOLD_MS } from '../src/ui-tips.js';
+import { OBJECTIVES } from '../src/data/hints.js';
+import { T } from '../src/tiles.js';
 import { exportRoute, isIOS, IOS_SAVES_NOTE } from '../src/ui-saves.js';
 import { HINTS } from '../src/data/hints.js';
 import { HELP_TABS, tabText } from '../src/ui-help.js';
@@ -288,7 +298,9 @@ test('renderLog never measures the log; the scroll listener says whether to foll
 
 test('a closed guide card is not measured each turn on a phone', () => {
   const t = read('src/ui-touch.js');
-  assert.match(t, /if \(this\.phone && \(this\.guideOpen \|\| this\.r\?\.inset\?\.bottom\)\) this\.syncInset\(\);/);
+  // Its own share of the inset, not r.inset.bottom: the move pad sets that on every phone (src/ui-touchctl.js).
+  assert.match(t, /this\.guideInset = bottom/);
+  assert.match(t, /if \(this\.phone && \(this\.guideOpen \|\| this\.guideInset\)\) this\.syncInset\(\);/);
   assert.match(t, /new ResizeObserver\(\(\) => this\.syncInset\(\)\)\.observe\(strip\)/, 'the strip has its observer');
 });
 
@@ -333,6 +345,326 @@ test('teaching: the phone-panel hint (phone only), the Touch help tab, the acces
   for (const w of ['strip', 'panel', 'log', 'Text size', 'Export', 'Import']) assert.ok(words.includes(w), w);
   assert.match(WHATS_NEW.find((b) => b.id === 'access').text, /On a phone/);
 });
+
+
+// ---------- the Phone controls batch (src/ui-touchctl.js) ----------
+// Feed events to the reducer; returns the outs.
+const run = (evs) => { let st = gestureStart(); const outs = []; for (const ev of evs) { const r = touchGesture(st, ev); st = r.state; outs.push(r.out); } return { st, outs: outs.filter(Boolean) }; };
+
+test('the gesture reducer: tap, hold, a wandering finger, a pinch (PC1, PC3)', () => {
+  assert.equal(HOLD_MS, TIP_HOLD_MS, 'one hold time for the map and the panels');
+  assert.equal(HOLD_MS, 450); assert.equal(MOVE_PX, 10);
+  assert.deepEqual(run([{ type: 'down', id: 1, x: 10, y: 10, t: 0 }, { type: 'up', id: 1, x: 10, y: 10, t: 200 }]).outs, ['tap']);
+  assert.deepEqual(run([{ type: 'down', id: 1, x: 10, y: 10, t: 0 }, { type: 'tick', t: 450 }, { type: 'up', id: 1, x: 10, y: 10, t: 700 }]).outs, ['hold', 'swallow'], 'held, then the lift is eaten');
+  assert.deepEqual(run([{ type: 'down', id: 1, x: 10, y: 10, t: 0 }, { type: 'up', id: 1, x: 10, y: 10, t: 500 }]).outs, ['hold'], 'a late lift with no tick is still a hold, never a tap');
+  assert.deepEqual(run([{ type: 'down', id: 1, x: 10, y: 10, t: 0 }, { type: 'tick', t: 300 }, { type: 'up', id: 1, x: 10, y: 10, t: 320 }]).outs, ['tap'], 'an early tick does nothing');
+  assert.deepEqual(run([{ type: 'down', id: 1, x: 10, y: 10, t: 0 }, { type: 'move', id: 1, x: 22, y: 10, t: 100 }, { type: 'tick', t: 450 }, { type: 'up', id: 1, x: 22, y: 10, t: 500 }]).outs, ['cancel'], 'a 12 px move cancels the hold and is no tap');
+  assert.deepEqual(run([{ type: 'down', id: 1, x: 10, y: 10, t: 0 }, { type: 'move', id: 1, x: 18, y: 10, t: 100 }, { type: 'up', id: 1, x: 18, y: 10, t: 150 }]).outs, ['tap'], '8 px is still a tap');
+  const p = run([{ type: 'down', id: 1, x: 100, y: 100, t: 0 }, { type: 'down', id: 2, x: 200, y: 100, t: 50 }, { type: 'move', id: 2, x: 300, y: 100, t: 80 }, { type: 'tick', t: 500 }, { type: 'up', id: 2, x: 300, y: 100, t: 600 }, { type: 'up', id: 1, x: 100, y: 100, t: 610 }]);
+  assert.equal(p.outs[0], 'pinch-start');
+  assert.deepEqual(p.outs[1], { pinch: 2, mx: 200, my: 100 });
+  assert.deepEqual(p.outs.slice(2), ['pinch-end', 'swallow'], 'no hold during a pinch, no tap after it');
+  assert.equal(p.st.ph, 'idle');
+  assert.deepEqual(run([{ type: 'down', id: 1, x: 10, y: 10, t: 0 }, { type: 'cancel', id: 1, t: 100 }]).outs, ['cancel']);
+});
+
+test('the gesture reducer, 500 random sequences: one touch never both holds and taps, a pinch never taps', () => {
+  for (let k = 0; k < 500; k++) {
+    let st = gestureStart(), t = 0, session = [];
+    const down = new Set();
+    for (let i = 0; i < 30; i++) {
+      t += Math.floor(rnd() * 300);
+      const r = rnd(), id = rnd() < 0.8 ? 1 : 2;
+      let ev;
+      if (r < 0.3) { ev = { type: 'down', id, x: Math.floor(rnd() * 400), y: Math.floor(rnd() * 400), t }; down.add(id); }
+      else if (r < 0.55) ev = { type: 'move', id, x: Math.floor(rnd() * 400), y: Math.floor(rnd() * 400), t };
+      else if (r < 0.7) ev = { type: 'tick', t };
+      else { ev = { type: rnd() < 0.85 ? 'up' : 'cancel', id, x: 0, y: 0, t }; down.delete(id); }
+      const wasIdle = st.ph === 'idle';
+      const res = touchGesture(st, ev); st = res.state;
+      if (wasIdle && ev.type === 'down') session = [];
+      if (res.out) session.push(typeof res.out === 'string' ? res.out : 'pinch');
+      if (st.ph === 'idle') {
+        assert.ok(!(session.includes('hold') && session.includes('tap')), `hold and tap in one touch: ${session}`);
+        assert.ok(!(session.includes('pinch-start') && session.includes('tap')), `a tap after a pinch: ${session}`);
+        assert.ok(session.filter((o) => o === 'tap' || o === 'hold').length <= 1, `one result a touch: ${session}`);
+        session = [];
+      }
+    }
+  }
+});
+
+test('pinch zoom: even steps, 14 to 44, rising with the spread, the same at no spread; a phone starts at 22', () => {
+  assert.equal(pinchZoom(26, 100, 100), 26);
+  assert.equal(pinchZoom(26, 100, 200), 44, 'clamped high');
+  assert.equal(pinchZoom(26, 200, 50), 14, 'clamped low');
+  let prev = 0;
+  for (let d = 20; d <= 400; d += 7) {
+    const z = pinchZoom(26, 100, d);
+    assert.equal(z % 2, 0, `${z} even`); assert.ok(z >= ZOOM_MIN && z <= ZOOM_MAX); assert.ok(z >= prev, 'monotone'); prev = z;
+  }
+  assert.equal(clampZoom(27), 28); assert.equal(clampZoom(100), 44); assert.equal(clampZoom(3), 14);
+  assert.equal(PHONE_ZOOM, 22);
+  assert.equal(startZoom({ zoom: 26 }, true), 22, 'a phone you never zoomed on');
+  assert.equal(startZoom({ zoom: 30, zoomChosen: true }, true), 30, 'your own zoom wins');
+  assert.equal(startZoom({ zoom: 30 }, false), 30, 'not a phone: as before');
+  assert.equal(startZoom({}, false), 26);
+  const ui = read('src/ui.js');
+  assert.match(ui, /zoomBy\(d\) \{ this\.setZoom\(this\.r\.zoom \+ d\); \}/, 'zoomBy goes through setZoom');
+  assert.match(ui, /this\.meta\.zoom = this\.r\.zoom; this\.meta\.zoomChosen = true; this\.persist\(META_KEY, this\.meta\);/);
+  assert.match(read('src/ui-touchctl.js'), /document\.addEventListener\('gesturechange', \(e\) => \{ if \(this\.phone && !this\.modalKey\) e\.preventDefault\(\); \}\);/, 'no page pinch on the play screen (WebKit)');
+});
+
+test('the pad: nine 48 px cells, gaps and outside are nothing, Left mirrors the place (PC4)', () => {
+  assert.equal(PAD_CELL, 48); assert.equal(PAD_GAP, 4); assert.equal(PAD_SIZE, 152);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    const x0 = c * 52, y0 = r * 52;
+    for (const [x, y] of [[x0 + 1, y0 + 1], [x0 + 24, y0 + 24], [x0 + 47, y0 + 47]]) assert.deepEqual(padHit(x, y), [c - 1, r - 1], `${x},${y}`);
+  }
+  for (const [x, y] of [[49, 10], [50, 60], [10, 101], [-1, 10], [10, 153], [153, 10]]) assert.equal(padHit(x, y), null, `${x},${y}`);
+  const R = padRect(393, 480, 'right'), Lf = padRect(393, 480, 'left');
+  assert.equal(R.right, 393 - 10); assert.equal(Lf.left, 10); assert.equal(Lf.left, 393 - R.right, 'mirrored'); assert.equal(R.top, Lf.top);
+  assert.equal(padRect(393, 480, 'right', { bottom: 20 }).bottom, 480 - 10 - 20, 'clear of the home indicator');
+  assert.equal(padDefault({ coarse: true, fine: false }), 'right', 'a phone or tablet');
+  assert.equal(padDefault({ coarse: true, fine: true }), 'off', 'a touch laptop');
+  assert.equal(padDefault({ coarse: false, fine: true }), 'off', 'a desktop');
+  assert.equal(padSetting({ pad: 'left' }, { coarse: false, fine: true }), 'left', 'your choice wins');
+  assert.equal(padSetting({ pad: 'sideways' }, { coarse: true, fine: false }), 'right', 'a bad value falls back');
+  assert.equal(padSide('right', true), 'left', 'on its side the pad goes away from the column');
+  assert.equal(padSide('off', true), 'off');
+  assert.equal(padSide('left', false), 'left');
+  const css = read('css/style.css').replace(/\s+/g, ' ');
+  assert.match(css, /#pad\{position:absolute;right:10px;bottom:10px;z-index:3;display:grid;grid-template-columns:repeat\(3,48px\);grid-template-rows:repeat\(3,48px\);gap:4px;touch-action:none/);
+  assert.match(css, /#pad\[hidden\]\{display:none\}/, 'off means gone');
+});
+
+test('the pad and Text and hints: Off, Right, Left round trip into meta; map zoom − and + (PC3, PC4)', () => {
+  const was = globalThis.document;
+  const els = {}, segs = [];
+  const mk = (id) => (els[id] ||= { id, onclick: null, focus() {}, dataset: {} });
+  globalThis.document = { getElementById: mk, querySelectorAll: (q) => (q.includes('data-pad-set') ? segs : []), querySelector: () => null };
+  try {
+    const ui = Object.create(UI.prototype);
+    ui.meta = { zoom: 26 }; ui.r = { zoom: 26 }; ui.pointerEnv = { coarse: true, fine: false };
+    let saved = 0, placed = 0, drawn = 0;
+    ui.saveMeta = () => saved++; ui.placePad = () => placed++; ui.persist = () => saved++;
+    const html = ui.readingRows();
+    assert.match(html, /data-pad-set="right" aria-pressed="true"/, 'right by default on a finger');
+    assert.match(html, /Map zoom/);
+    for (const k of ['off', 'right', 'left']) segs.push({ dataset: { padSet: k }, onclick: null });
+    ui.bindReadingRows(() => drawn++);
+    segs[2].onclick();
+    assert.equal(ui.meta.pad, 'left'); assert.ok(saved && placed && drawn);
+    assert.match(ui.readingRows(), /data-pad-set="left" aria-pressed="true"/);
+    segs[0].onclick();
+    assert.equal(ui.padSetting(), 'off');
+    els['rd-zin'].onclick();
+    assert.equal(ui.r.zoom, 28); assert.equal(ui.meta.zoom, 28); assert.equal(ui.meta.zoomChosen, true);
+    els['rd-zout'].onclick(); els['rd-zout'].onclick();
+    assert.equal(ui.r.zoom, 24);
+  } finally { globalThis.document = was; }
+  const guide = read('src/ui-guide.js');
+  assert.match(guide, /\$\{this\.readingRows\?\.\(\) \|\| ''\}/, 'the rows are in Text and hints');
+  assert.match(guide, /this\.bindReadingRows\?\.\(draw\);/);
+});
+
+test('placeInspect: the card is inside the stage and never over the held square (300 cases)', () => {
+  for (let k = 0; k < 300; k++) {
+    const stageH = 200 + Math.floor(rnd() * 500), topIn = Math.floor(rnd() * 60), cs = 14 + 2 * Math.floor(rnd() * 16);
+    const top = Math.floor(rnd() * (stageH - cs)), cell = { top, bottom: top + cs };
+    const tipH = 40 + Math.floor(rnd() * 260);
+    const w = placeInspect(cell, tipH, stageH, topIn, 0);
+    assert.ok(w.top >= 0 && w.top + w.maxH <= stageH, `inside: ${JSON.stringify({ w, stageH })}`);
+    assert.ok(w.maxH <= tipH);
+    if (w.maxH > 0) assert.ok(w.top + w.maxH <= cell.top || w.top >= cell.bottom, `over the square: ${JSON.stringify({ w, cell, tipH, stageH, topIn })}`);
+    // Room on the far side for the whole card: it gets it.
+    const lower = (cell.top + cell.bottom) / 2 > (topIn + stageH) / 2;
+    if (lower && cell.top - 8 - (topIn + 8) >= tipH) assert.equal(w.maxH, tipH);
+  }
+  assert.deepEqual(placeInspect({ top: 400, bottom: 422 }, 100, 500, 44), { top: 52, maxH: 100 }, 'a low square: under the strip');
+  assert.deepEqual(placeInspect({ top: 100, bottom: 122 }, 100, 500, 44), { top: 392, maxH: 100 }, 'a high square: above the bottom');
+});
+
+test('the aim starts away from you with nothing in reach: the way you last stepped, else the clearest (all devices, PC7)', () => {
+  const g = game(1), p = g.player;
+  g.s.monsters = [];
+  for (const dir of [[1, 0], [-1, 0], [0, 1], [0, -1], null]) {
+    const a = defaultAim(g, 6, dir);
+    assert.ok(a.x !== p.x || a.y !== p.y, 'never on you');
+    const path = g.throwPath(a.x, a.y), end = path[path.length - 1];
+    assert.ok(Math.max(Math.abs(end[0] - p.x), Math.abs(end[1] - p.y)) >= 2, `the throw lands 2 or more away: ${JSON.stringify({ dir, a, end })}`);
+  }
+  // A way with room is kept.
+  for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (g.walkableAt(p.x + d[0], p.y + d[1]) && g.walkableAt(p.x + 2 * d[0], p.y + 2 * d[1]) && g.walkableAt(p.x + 3 * d[0], p.y + 3 * d[1])) {
+      const a = defaultAim(g, 6, d);
+      assert.equal(Math.sign(a.x - p.x), d[0]); assert.equal(Math.sign(a.y - p.y), d[1]);
+    }
+  }
+  const ui = read('src/ui.js');
+  assert.match(ui, /const first = list\[0\] \|\| defaultAim\(g, reach, this\.lastStep\);/, 'startTarget uses it');
+  assert.ok(!/first \? first\.x : p\.x \+ 1/.test(ui.slice(ui.indexOf('  startTarget('), ui.indexOf('  setTarget('))), 'the square east of you is gone');
+  assert.match(ui, /this\.lastStep = \[pp\.x - was\.x, pp\.y - was\.y\];/, 'after() keeps the last step');
+});
+
+test('two taps to aim on touch; a mouse keeps one click; a finger never hovers (PC1, PC7)', () => {
+  const ui = read('src/ui.js');
+  assert.match(ui, /if \(this\.targeting\) \{ if \(this\.tapAim\?\.\(c\)\) return; this\.setTarget\(c\.x, c\.y\); this\.fire\(\); return; \}/);
+  assert.match(ui, /if \(!g \|\| !g\.level \|\| e\.pointerType === 'touch'\) return;/, 'onHover ignores a finger');
+  assert.match(ui, /map\.addEventListener\('pointerleave', \(e\) => \{ if \(e\.pointerType === 'touch'\) return;/, 'lifting a finger leaves the card up');
+  // tapAim, on a stub.
+  const u = Object.create(UI.prototype);
+  let fired = 0; const set = [];
+  u.fire = () => fired++; u.setTarget = (x, y) => { set.push([x, y]); u.targeting.x = x; u.targeting.y = y; };
+  u.targeting = { x: 0, y: 0 };
+  u.lastPointer = 'mouse';
+  assert.equal(u.tapAim({ x: 3, y: 4 }), false, 'a mouse: one click, as before');
+  u.lastPointer = 'touch';
+  assert.equal(u.tapAim({ x: 3, y: 4 }), true); assert.equal(fired, 0, 'the first tap aims');
+  assert.equal(u.tapAim({ x: 5, y: 4 }), true); assert.equal(fired, 0, 'a tap elsewhere moves the aim');
+  assert.equal(u.tapAim({ x: 5, y: 4 }), true); assert.equal(fired, 1, 'a second tap on the same square lets fly');
+  assert.deepEqual(set, [[3, 4], [5, 4]]);
+});
+
+test('touch wording: no hint that names a key keeps press, hover, click or a bare key (PC8)', () => {
+  const words = /\b(press|hover|click)\b/i;
+  let n = 0;
+  for (const h of HINTS) {
+    const t = h.text;
+    if (!words.test(t)) continue;
+    n++;
+    const out = touchText(t, KEYMAP);
+    assert.ok(!words.test(out), `${h.id}: ${out}`);
+    assert.ok(!/\((\S{1,2})\)/.test(out.replace(/\(✝[^)]*\)|\(\d+[^)]*\)/g, '')), `${h.id}: a key in brackets: ${out}`);
+    assert.ok(!/\b[Tt]ap \S{1,2}\b(?! ›)/.test(out.replace(/Tap (Up|Zap|Pack|Help|Menu|Rest)\b/g, '')), `${h.id}: a bare key after Tap: ${out}`);
+  }
+  assert.ok(n >= 12, `${n} hints checked`);
+  assert.equal(touchText('Press any key.', KEYMAP), 'Tap Go on.');
+  assert.equal(touchText('Exploring... press any key to stop', KEYMAP), 'Exploring... tap to stop');
+  assert.equal(touchText('Throw a flask: aim with mouse or arrows, Tab cycles targets, Enter throws, Esc cancels', KEYMAP), 'Throw a flask: tap a square, then again');
+  assert.equal(touchText('Careful: the splash will reach you! Enter to throw anyway, Esc cancels', KEYMAP), 'Careful: the splash will reach you! Tap it again to throw anyway');
+  assert.equal(touchText('Drink a potion, or rest (r) when nothing is near.', KEYMAP), 'Drink a potion, or rest when nothing is near.');
+  assert.equal(touchText('Hover over a monster to see it.', KEYMAP), 'Hold a finger on a monster to see it.');
+  assert.equal(touchText('Enter Buy', KEYMAP), 'Buy');
+  assert.equal(touchText('You hit it (x2). Devotion (5).', KEYMAP), 'You hit it (x2). Devotion (5).', 'not every bracket is a key');
+  // Every key's action has a name to say.
+  for (const a of new Set(Object.values(KEYMAP))) assert.ok(TOUCH_LABELS[a], `a label for ${a}`);
+  // The guide's objectives on touch carry no key chip.
+  for (const id of Object.keys(TOUCH_OBJECTIVES)) assert.ok(OBJECTIVES.some((o) => o.id === id), id);
+  const u = Object.create(UI.prototype); u.touch = true;
+  for (const o of OBJECTIVES) { const t = u.touchObjective(o); assert.equal(t.key, null); assert.ok(!words.test(t.text)); }
+  u.touch = false;
+  assert.equal(u.touchObjective(OBJECTIVES[1]), OBJECTIVES[1], 'a keyboard keeps the keys');
+  const css = read('css/style.css').replace(/\s+/g, ' ');
+  assert.match(css, /@media \(hover:none\)\{#log \.hk,#sheet\.nightcard \.any\{display:none\}\}/, 'a hint line’s key chip and "Press any key" go without hover');
+});
+
+test('every key’s action has a touch route, and the route is really there (PC5, PC10)', () => {
+  const html = read('index.html');
+  const actions = new Set([...Object.values(KEYMAP), ...Object.values(effectiveKeymap(KEYMAP, {}))]);
+  const bar = new Set(TOUCH_ACTIONS.map((a) => a.act)), more = new Set(TOUCH_MORE.map((a) => a.act).filter(Boolean)), light = new Set([...TOUCH_LIGHT, 'dialdown', 'dialup', 'lantern']);
+  for (const a of actions) {
+    const r = TOUCH_ROUTES[a];
+    assert.ok(r || TOUCH_SKIP[a], `no touch route for ${a}: add it to TOUCH_ROUTES (src/ui-touchctl.js) or TOUCH_SKIP with a reason`);
+    if (!r) continue;
+    if (r === 'bar') assert.ok(bar.has(a), `${a} on the bar`);
+    if (r === 'more') assert.ok(more.has(a), `${a} in More`);
+    if (r === 'light') assert.ok(light.has(a), `${a} in the Light tray (or its notches)`);
+    if (r === 'pad') assert.equal(a, 'wait');
+    if (r === 'map') assert.ok(['zoomin', 'zoomout'].includes(a) && more.has(a), `${a}: a pinch, and More`);
+    if (r === 'header') assert.ok({ help: 'b-help', sound: 'b-sound', menu: 'b-menu' }[a] && html.includes(`id="${{ help: 'b-help', sound: 'b-sound', menu: 'b-menu' }[a]}"`), a);
+  }
+  // Wait and pick up are also in More (the pad can be off).
+  assert.ok(more.has('wait') && more.has('pickup'));
+  assert.deepEqual(TOUCH_ACTIONS.map((a) => a.label), ['Explore', 'Rest', 'Down', 'Up', 'Light', 'Throw', 'Zap', 'Shoot', 'Rites', 'Pack', 'Char', 'More']);
+  const g = game(1);
+  assert.ok(!TOUCH_ACTIONS.find((a) => a.act === 'rites').when(g), 'Rites only for a school');
+  const css = read('css/style.css').replace(/\s+/g, ' ');
+  assert.match(css, /html\.touch #tbar\{display:contents\} html\.touch #actions > button\{display:none\}/, 'the keyboard’s buttons stay in the page, hidden on touch');
+});
+
+test('the context chips: the stairs, what is underfoot, the lantern, Knock, a lit lamp’s ride (PC5)', () => {
+  const g = game(1), p = g.player;
+  g.s.monsters = [];
+  assert.deepEqual(touchContext(g), [], 'nothing here (the stairs up you arrived on have Up)');
+  const s = g.level.stairs; p.x = s.x; p.y = s.y; g.afterMove();
+  assert.deepEqual(touchContext(g).map((c) => c.label), ['Take stairs']);
+  g.s.items.push(g.makeItem('oil', { x: p.x, y: p.y }));
+  assert.deepEqual(touchContext(g).map((c) => c.act), ['pickup', 'stairs']);
+  g.setDial(0);
+  assert.ok(touchContext(g).some((c) => c.label === 'Knock'), 'shuttered below ground: Knock');
+  // A lit lamp: Ride home, first.
+  for (let d = 2; d <= 8; d++) {
+    g.enterLevel(d, { arrive: 'down' });
+    if (!g.level.lamp) continue;
+    g.s.monsters = [];
+    const l = g.level.lamp;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (g.walkableAt(l.x + dx, l.y + dy)) { p.x = l.x + dx; p.y = l.y + dy; g.afterMove(); break; }
+    assert.ok(['Kindle it', 'Coax it'].includes(touchContext(g)[0]?.label), 'a dead lamp: kindle it');
+    g.setDial(2); g.lightLamp();
+    assert.deepEqual(touchContext(g)[0], { act: 'pickup', label: 'Ride home' });
+    break;
+  }
+});
+
+test('the Light tray: four notches, the arts with their oil, Set down, Lightview, Knock below ground (PC6)', () => {
+  const town = game(0);
+  let m = lightTrayModel(town);
+  assert.equal(m.notches.length, 4);
+  assert.ok(m.items.find((x) => x.act === 'flash').off, 'no flash in town');
+  assert.ok(!m.items.some((x) => x.act === 'knock'), 'no knock in town');
+  const g = game(1);
+  g.player.oil = 500; g.player.flashAt = 0;
+  m = lightTrayModel(g, { lightview: true });
+  assert.deepEqual(m.items.map((x) => x.act), ['flash', 'lance', 'spill', 'setdown', 'lightview', 'knock']);
+  assert.ok(!m.items.find((x) => x.act === 'flash').off);
+  assert.match(m.items.find((x) => x.act === 'flash').small, /^\d+ oil$/);
+  assert.equal(m.items.find((x) => x.act === 'lightview').pressed, true);
+  assert.equal(m.notches.filter((n) => n.cur).length, 1);
+  g.flash();
+  assert.match(lightTrayModel(g).items.find((x) => x.act === 'flash').small, /^in \d+$/, 'the wick cools');
+  g.lanternKey(); // set it down
+  m = lightTrayModel(g);
+  assert.equal(m.items.find((x) => x.act === 'setdown').label, 'Pick up');
+  assert.ok(m.notches.every((n) => !n.can), 'no dial while it is set down');
+  const html = lightTrayHtml(lightTrayModel(game(1)));
+  assert.equal((html.match(/data-dial="/g) || []).length, 4);
+  for (const a of TOUCH_LIGHT) assert.ok(html.includes(`data-lt="${a}"`), a);
+  const css = read('css/style.css').replace(/\s+/g, ' ');
+  assert.match(css, /#lantern-tray button\{flex:1 0 auto;min-width:52px;min-height:44px;/, '44 px');
+  // The strip's lantern and oil open the tray on touch, the drawer without a finger.
+  assert.match(read('src/ui-touch.js'), /else if \(this\.touch && this\.setTray\) this\.setTray\(!this\.trayOpen\);/);
+});
+
+test('hold tips on panel rows: data-tip-fn, a finger only (PC2)', () => {
+  const tips = read('src/ui-tips.js'), ui = read('src/ui.js');
+  assert.match(tips, /const tipOwner = \(node, touch = false\) => \{\n\s+const el = node\?\.closest\?\.\(touch \? '\[title\],\[data-tip\],\[data-tip-fn\]' : '\[title\],\[data-tip\]'\);/);
+  assert.match(tips, /const fn = mode === 'touch' && el\.dataset\.tipFn && UI\.tipFns\?\.\[el\.dataset\.tipFn\];/, 'a mouse keeps the title');
+  assert.match(ui, /data-mon="\$\{m\.id\}" data-tip-fn="mon"/);
+  assert.match(ui, /data-item="\$\{it\.id\}" data-tip-fn="item"\$\{tip\}/);
+  assert.ok(typeof UI.tipFns.mon === 'function' && typeof UI.tipFns.item === 'function');
+  const g = game(1), u = Object.create(UI.prototype); u.game = g;
+  const it = g.player.inv[0];
+  const html = UI.tipFns.item({ dataset: { item: String(it.id) } }, u);
+  assert.ok(html.includes(g.itemName(it).replace(/&/g, '&amp;').replace(/'/g, '&#39;')) || html.includes('<h4>'), html);
+});
+
+test('teaching: the touch hint (a finger only), the Touch tab names the pad, hold and pinch (PC9)', () => {
+  const h = HINTS.find((x) => x.id === 'touch');
+  const g = game(1);
+  assert.equal(!!h.when(g, { t: 'tick' }), false, 'not without a finger (the bot never sets it)');
+  g.touchControls = true;
+  assert.equal(!!h.when(g, { t: 'tick' }), true);
+  const t = game(0); t.touchControls = true;
+  assert.equal(!!h.when(t, { t: 'tick' }), false, 'not in town');
+  assert.ok(!/\b(press|hover|click)\b/i.test(h.text));
+  const tab = HELP_TABS.find((x) => x.id === 'touch');
+  const words = tabText(tab, {});
+  assert.ok(words.split(' ').length < 280, `${words.split(' ').length} words`);
+  for (const w of ['pad', 'Hold', 'Pinch', 'Light', 'More', 'tap it again']) assert.ok(words.includes(w), w);
+  assert.match(WHATS_NEW.find((b) => b.id === 'access').text, /hold anything to read it, pinch to zoom, walk with the move pad/);
+});
+
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

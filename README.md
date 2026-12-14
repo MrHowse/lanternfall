@@ -82,7 +82,20 @@ under half a second, so a tap meant for a monster never picks for you. On an
 iPhone, **Add to Home Screen** makes it an app, but that app keeps its own saves,
 apart from Safari's: Export in one and Import in the other to carry a delver
 across (in the app, Export offers the share sheet or text to copy). `?perf` in
-the address turns on the performance meter on a phone. Only Chromium's phone
+the address turns on the performance meter on a phone.
+
+**Playing with a finger.** Hold a finger on anything (a square, a monster, a
+row in the panel) to read it, and pinch the map to zoom (a phone starts a
+little further out). A move pad sits over the map: tap an arrow to step or
+attack, hold it to run; its middle waits, and held it rests (Text and hints
+moves it to the left or turns it off). The action bar puts what you can do
+where you stand first (ride the lamp line, pick up, take the stairs, knock),
+then the rest, and **More** holds every other command. **Light**, or the
+lantern on the strip, opens a tray with the dial's four notches, Flash, Lance,
+Spill, Set down, Lightview and Knock. To throw, zap, shoot or cast, tap a
+target to see the path and any danger, then tap it again (or the verb on the
+bar). Hints and the guide say "Tap Explore" instead of "Press x". Every
+keyboard command has a touch route, and a test keeps it that way. Only Chromium's phone
 sizes have been tried; a real iPhone has not (roadmap group 14 lists what to
 check on one).
 
@@ -397,6 +410,7 @@ in Node too (the tests and the bot use it there).
 | `src/ui-lamps.js`, `src/ui-landmarks.js` | The lamp side block, kindling and riding the line, lamp marks in the Shaft; landmark choices, side line and Shaft marks. |
 | `src/ui-pace.js`, `src/ui-whatsnew.js` | Auto-explore pace and the performance meter; the What's new card. |
 | `src/ui-touch.js` | The phone layout: the pinned health and oil strip, the panel as a drawer, the log sheet, the camera's clear box, the tap guard on sheets that open by themselves. |
+| `src/ui-touchctl.js` | Playing with a finger: hold to read, pinch to zoom, the move pad, the Light tray, the touch action bar and More, two taps to aim, touch wording, and `TOUCH_ROUTES` (every key's action has a touch route). |
 | `src/ui-tips.js` | The HUD's own tooltips: shown on hover, keyboard focus or a held finger, in place of the browser's `title` tooltips. |
 | `src/keys.js`, `src/ui-keys.js` | Keys you can change: the rules (one meaning a key, swaps, fixed keys, Shift and a moving letter runs) and the Keys sheet; the action bar and hint keys follow the changes. |
 | `src/cvd.js` | For developers: `?cvd=deut`, `?cvd=prot` or `?cvd=trit` in the address shows the page as someone with that colour blindness would see it (an SVG colour-matrix filter; nothing links to it). |

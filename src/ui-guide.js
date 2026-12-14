@@ -187,6 +187,7 @@ export function installGuideUi(UI) {
           <small>A lamplighter’s advice and six things to try, on your first descent or a guided one.</small></div>
         ${this.showKeys ? `<div class="setrow"><span>Keys</span><span><button class="btn" id="rd-keys">Change keys</button></span>
           <small>Give any action, or each way of moving, a key of your own.</small></div>` : ''}
+        ${this.readingRows?.() || ''}
         <div class="setrow"><span>Start over</span><span><button class="btn" id="rd-reset"${seen ? '' : ' disabled'}>Show every hint again</button></span></div>
         <div class="btns"><button class="btn main" id="rd-done"><kbd>Esc</kbd> Done</button>${this.showSound ? '<button class="btn" id="rd-sound">Sound and motion</button>' : ''}</div>`;
       this.labelSheet?.();
@@ -197,6 +198,7 @@ export function installGuideUi(UI) {
       $('rd-done').onclick = done;
       if ($('rd-sound')) $('rd-sound').onclick = () => this.showSound(() => this.showReading(back));
       if ($('rd-keys')) $('rd-keys').onclick = () => this.showKeys(() => this.showReading(back));
+      this.bindReadingRows?.(draw); // map zoom and the move pad (src/ui-touchctl.js)
     };
     this.openModal('', (e) => { if (e.key === 'Escape') { e.preventDefault(); done(); } });
     draw();
@@ -496,9 +498,10 @@ export function installGuideUi(UI) {
     const n = OBJECTIVES.filter((o) => G.obj[o.id] != null).length;
     const html = `<h4><span>First descent</span><span class="gc-n">${n}/${OBJECTIVES.length}</span><button class="x" id="guide-x" title="Hide the card for this descent" aria-label="Hide the card for this descent">×</button></h4>
       ${said ? `<p class="say"><b>l</b>${esc(said)}</p>` : ''}
-      <ol>${OBJECTIVES.map((o) => {
+      <ol>${OBJECTIVES.map((o0) => {
+        const o = this.touchObjective ? this.touchObjective(o0) : o0; // a finger's words (src/ui-touchctl.js)
         const done = G.obj[o.id] != null;
-        return `<li class="${done ? 'done' : o === cur ? 'cur' : ''}${this.guideFresh === o.id ? ' fresh' : ''}"><span class="box" aria-hidden="true"></span><span>${esc(o.text)}${okey(o.key) ? ` ${okey(o.key).split(' ').map((k) => `<kbd>${esc(k)}</kbd>`).join(' ')}` : ''}<span class="sr-only">${done ? ' (done)' : ''}</span></span></li>`;
+        return `<li class="${done ? 'done' : o0 === cur ? 'cur' : ''}${this.guideFresh === o.id ? ' fresh' : ''}"><span class="box" aria-hidden="true"></span><span>${esc(o.text)}${okey(o.key) ? ` ${okey(o.key).split(' ').map((k) => `<kbd>${esc(k)}</kbd>`).join(' ')}` : ''}<span class="sr-only">${done ? ' (done)' : ''}</span></span></li>`;
       }).join('')}</ol>
       ${G.done != null ? `<p class="end">${esc(GUIDE_DONE)}</p>` : ''}
       <button class="off" id="guide-off">Hide the guide for good</button>`;

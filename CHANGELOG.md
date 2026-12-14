@@ -67,6 +67,35 @@ What changed, newest first, written for players. Each entry ends with a short
   it. *For modders:* `src/ui-touch.js`, `renderer.inset` and `insetBox`,
   `ui.sideHidden()` and `ui.sideStale`, `logPatch` (MODDING.md, "The phone
   layout").
+- **Every command by touch.** Where a finger is the only pointer: hold a finger
+  on a square, a monster or a panel row to read it (the lift no longer
+  travels, and the next tap only puts the card away); pinch the map to zoom (a
+  phone you have never zoomed on starts at 22, about 18 squares across on an
+  iPhone 15 instead of 15); a move pad over the map's corner (tap to step or
+  attack, hold to run, the middle waits and never takes the stairs, held it
+  rests; Text and hints moves it left or turns it off, and on its side it goes left of the
+  map). The action bar leads with what you can do where you stand (ride the
+  lamp line or ride home, kindle, pick up, take the stairs, pick up the
+  lantern, knock), then Explore, Rest, Down, Up, Light, Throw, Zap, Shoot,
+  Rites (for a caster), Pack, Char and More (describe, the Chronicle, zoom,
+  last rite again, Sound and motion, Text and hints, Help, the speed meter).
+  **Light**, or the strip's lantern, opens a tray: the dial's four notches (no
+  time passes), Flash (ready, or how long the wick needs), Lance, Spill, Set
+  down or Pick up, Lightview and Knock. To throw, zap, shoot or cast, the first
+  tap aims and shows the path and any danger, a second on the same square lets
+  fly, and the bar leads with the verb, Next and Cancel. Hints, the guide and
+  the banner say "Tap Explore", not "Press x". Text and hints also gains a map
+  zoom row (− and +) for anyone. A mouse keeps one click and its hover;
+  nothing changes on a desktop. Tested in Chromium with iPhone sizes, not on a
+  real iPhone. A new hint and Help's Touch tab teach it.
+- **The aim starts away from you.** On every device, an aim with nothing in
+  reach now starts as far as it reaches the way you last stepped (or the
+  clearest way), not on the square beside you, so the first thing you see is a
+  path and not "Careful: the splash will reach you". *For modders:*
+  `src/ui-touchctl.js`: `TOUCH_ROUTES` (every key's action needs a touch route,
+  checked by `tools/test-touch.mjs`), `TOUCH_ACTIONS`, `TOUCH_MORE`,
+  `touchText`, `data-tip-fn` and `UI.tipFns`, `ui.setZoom`, `defaultAim`
+  (MODDING.md, "Playing with a finger").
 
 ## Sound, sight and controls (December 2026)
 

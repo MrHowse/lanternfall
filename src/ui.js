@@ -49,6 +49,7 @@ import { installRitesUi } from './ui-rites.js';
 import { installHudTips } from './ui-tips.js';
 import { installModsUi, moddedMark } from './ui-mods.js';
 import { installTouchUi, SHEET_GUARD_MS } from './ui-touch.js';
+import { installTouchControls, defaultAim } from './ui-touchctl.js';
 
 // Every lasting key, and the one way to them (src/store.js).
 import { store, SAVE_KEY, OLD_SAVE_KEY, META_KEY } from './store.js';
@@ -249,7 +250,8 @@ export class UI {
     addEventListener('keydown', (e) => this.onKey(e));
     const map = $('map');
     map.addEventListener('pointermove', (e) => this.onHover(e));
-    map.addEventListener('pointerleave', () => { this.r.hover = null; this.r.hoverPath = null; $('tip').hidden = true; });
+    // A finger's hover is a hold (src/ui-touchctl.js): it reads a square, and lifting it leaves the card up.
+    map.addEventListener('pointerleave', (e) => { if (e.pointerType === 'touch') return; this.r.hover = null; this.r.hoverPath = null; $('tip').hidden = true; });
     map.addEventListener('click', (e) => this.onClick(e));
     map.addEventListener('contextmenu', (e) => e.preventDefault());
     map.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); this.zoomBy(e.deltaY < 0 ? 2 : -2); } }, { passive: false });
@@ -361,9 +363,12 @@ export class UI {
     }
   }
 
-  zoomBy(d) {
-    this.r.zoom = Math.max(14, Math.min(44, this.r.zoom + d));
-    this.meta.zoom = this.r.zoom; this.persist(META_KEY, this.meta);
+  zoomBy(d) { this.setZoom(this.r.zoom + d); }
+  // One way to set the zoom (keys, Ctrl+wheel, a pinch: src/ui-touchctl.js). chosen:
+  // keep it, and mark it chosen (a phone you never zoomed on starts closer).
+  setZoom(z, chosen = true) {
+    this.r.zoom = Math.max(14, Math.min(44, Math.round(z / 2) * 2));
+    if (chosen) { this.meta.zoom = this.r.zoom; this.meta.zoomChosen = true; this.persist(META_KEY, this.meta); }
   }
 
   soundLabel() {
@@ -464,7 +469,7 @@ export class UI {
   }
 
   onHover(e) {
-    const g = this.game; if (!g || !g.level) return;
+    const g = this.game; if (!g || !g.level || e.pointerType === 'touch') return;
     this.pointer = { clientX: e.clientX, clientY: e.clientY, px: g.player.x, py: g.player.y };
     const c = this.cellFromEvent(e); if (!c) return;
     const same = this.r.hover && this.r.hover.x === c.x && this.r.hover.y === c.y;
@@ -484,7 +489,8 @@ export class UI {
     this.sfx.ensure();
     if (this.auto) { this.stopAuto(); return; }
     const c = this.cellFromEvent(e); if (!c) return;
-    if (this.targeting) { this.setTarget(c.x, c.y); this.fire(); return; }
+    // A finger aims with the first tap and lets fly with a second on the same square (src/ui-touchctl.js).
+    if (this.targeting) { if (this.tapAim?.(c)) return; this.setTarget(c.x, c.y); this.fire(); return; }
     const p = g.player, lv = g.level;
     if (c.x === p.x && c.y === p.y) {
       if (g.itemsAt(p.x, p.y).length) this.do(() => g.pickup());
@@ -620,8 +626,9 @@ export class UI {
     const verb = mode === 'zap' ? 'Zap' : mode === 'fire' ? 'Shoot' : mode === 'hook' ? 'Hook' : 'Throw';
     this.targeting.label = `${verb} ${mode === 'fire' || mode === 'hook' ? `${mode === 'hook' ? 'with ' : ''}your ${g.itemName(it)}` : g.itemName({ ...it, qty: 1 })}: aim with mouse or arrows, Tab cycles targets, Enter ${verb.toLowerCase()}s, Esc cancels`;
     if (mode === 'hook' && !list.length) this.targeting.label = `Hook with your ${g.itemName(it)}: nothing in reach. It reaches ${g.hookReach()} tiles, over open ground. Esc cancels`;
-    const first = list[0];
-    this.setTarget(first ? first.x : p.x + 1, first ? first.y : p.y);
+    // With nothing in reach: reach squares off the way you last stepped, or the clearest way (never the square beside you).
+    const first = list[0] || defaultAim(g, reach, this.lastStep);
+    this.setTarget(first.x, first.y);
   }
 
   setTarget(x, y) {
@@ -698,6 +705,10 @@ export class UI {
   // ---------- after every action ----------
   after() {
     const g = this.game; if (!g) return;
+    // The way you last stepped (the aim's first square, defaultAim).
+    const pp = g.player, was = this.stepFrom;
+    if (was && was.g === g && was.d === g.s.depth && Math.max(Math.abs(pp.x - was.x), Math.abs(pp.y - was.y)) === 1) this.lastStep = [pp.x - was.x, pp.y - was.y];
+    this.stepFrom = { g, d: g.s.depth, x: pp.x, y: pp.y };
     this.legendHook();
     if (g.fx.some((e) => e.t === 'level')) this.save(true);
     this.sfx.forward(g); // sounds for this action's effects (src/audio.js)
@@ -792,7 +803,7 @@ export class UI {
     const vm = g.visibleMonsters().sort((a, b) => cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
     $('sight').innerHTML = vm.length ? vm.slice(0, 8).map((m) => {
       const d = g.describeMonster(m), f = m.hp / m.maxHp;
-      return `<button class="row" data-mon="${m.id}"><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span>
+      return `<button class="row" data-mon="${m.id}" data-tip-fn="mon"><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span>
         <span class="nm">${esc(d.name)}<div class="mhp"><i style="width:${(f * 100).toFixed(0)}%;background:${f > 0.5 ? '#7ddf6a' : f > 0.25 ? '#ffc24d' : '#ff5a4a'}"></i></div></span>
         <span class="r">${esc(d.state)}</span></button>`;
     }).join('') + (vm.length > 8 ? `<div class="empty">and ${vm.length - 8} more</div>` : '') : '<div class="empty">Nothing you can see.</div>';
@@ -811,11 +822,11 @@ export class UI {
       const d = g.idef(it);
       const glyph = `<span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span>`;
       if (it.cursed && !it.veiled) {
-        cursedGear.push(`<button class="row cur" data-item="${it.id}" title="${esc(g.itemName(it))}">${glyph}<span class="nm">${esc(g.curseName(it))}</span><span class="r"><b style="color:#b07aff">cursed</b></span></button>`);
+        cursedGear.push(`<button class="row cur" data-item="${it.id}" data-tip-fn="item" title="${esc(g.itemName(it))}">${glyph}<span class="nm">${esc(g.curseName(it))}</span><span class="r"><b style="color:#b07aff">cursed</b></span></button>`);
         continue;
       }
       const info = d.kind === 'weapon' ? `damage ${diceRange(d.dmg).join('-')}` : d.kind === 'armour' ? `armour ${d.ac + (it.ench || 0)}` : d.kind === 'lens' ? 'on the glass' : SLOT_NAMES[slot] || d.kind;
-      gear.push(`<button class="row half" data-item="${it.id}" title="${esc(g.itemName(it))} (${esc(info)})">${glyph}<span class="nm">${esc(g.itemName(it))}</span></button>`);
+      gear.push(`<button class="row half" data-item="${it.id}" data-tip-fn="item" title="${esc(g.itemName(it))} (${esc(info)})">${glyph}<span class="nm">${esc(g.itemName(it))}</span></button>`);
     }
     gear.unshift(...cursedGear); // cursed pieces first, so the pairs below keep slot order with no gaps
     if (free.length) gear.push(`<div class="row free" title="Empty slots"><span class="g" style="color:#555">-</span><span class="nm" style="color:var(--dim)">free: ${esc(free.join(', '))}</span><span></span></div>`);
@@ -827,7 +838,7 @@ export class UI {
       const d = g.idef(it);
       // A staff says when its next charge comes back (src/staves.js).
       const tip = d.kind === 'staff' ? ` title="${esc(g.staffFacts(it))}"` : '';
-      return `<button class="row" data-item="${it.id}"${tip}><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${LETTERS[p.inv.indexOf(it)]}</span></button>`;
+      return `<button class="row" data-item="${it.id}" data-tip-fn="item"${tip}><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${LETTERS[p.inv.indexOf(it)]}</span></button>`;
     }) : '<div class="empty">Empty.</div>';
     this.r.minimap($('mini'));
   }
@@ -1861,3 +1872,6 @@ installModsUi(UI);
 // tap guard on sheets that open by themselves, camera insets (src/ui-touch.js). Last,
 // so its wrappers see everything the others drew.
 installTouchUi(UI);
+// Playing with a finger: hold to read, pinch to zoom, the move pad, the Light tray,
+// the touch action bar and More, two taps to aim, touch wording (src/ui-touchctl.js). Last of all.
+installTouchControls(UI, KEYMAP);

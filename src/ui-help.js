@@ -208,14 +208,15 @@ export const HELP_TABS = [
     html: () => `
       <p>On a phone the screen holds still: the map, two lines of the log, and the actions along the bottom (swipe them sideways for more).</p>
       <ul class="help-list">
-        <li><b>Tap</b> a square to walk there, a monster to fight it, yourself to wait (or to take the stairs or pick up what is underfoot).</li>
-        <li><b>The strip</b> over the map shows your health and oil, and about how many turns the oil lasts at your dial. It pulses red when either runs low. Tap health for your character; tap the oil or the lantern for the panel.</li>
-        <li><b>The panel:</b> ☰ at the top, or a swipe in from the map’s right edge, opens what is in sight, the lantern’s dial, your gear and your pack. Tap beside it, swipe it right or tap × to close it.</li>
-        <li><b>The log:</b> tap it to read all of it.</li>
-        <li><b>Turned sideways,</b> the map fills the left and the rest stands in a column on the right.</li>
-        <li><b>Bigger text:</b> Text size, under Text and hints. The page does not zoom.</li>
-        <li><b>A sheet that opens by itself</b> (a perk, a shop) ignores taps for a moment, so a tap meant for a monster never chooses for you.</li>
-        <li><b>On an iPhone</b> an app added to the Home Screen keeps its own saves, apart from Safari’s. Export on the title screen before you switch, then Import there.</li>
+        <li><b>Tap</b> a square to walk there, a monster to fight it, yourself to wait or take what is underfoot. <b>Hold</b> a finger on anything (a square, a monster, a panel row) to read it; the next tap puts the card away. <b>Pinch</b> the map to zoom.</li>
+        <li><b>The pad</b> over the map: tap an arrow to step or attack, hold it to run. Its middle waits (never the stairs); hold it to rest. Text and hints moves it left or turns it off.</li>
+        <li><b>The bar</b> puts what you can do here first: ride the lamp line, pick up, take the stairs. <b>More</b> holds the rest: describe, the Chronicle, zoom, Sound and motion.</li>
+        <li><b>Light</b>, or the lantern on the strip, opens the tray: the dial’s four notches (no time passes), Flash, Lance, Spill, Set down, Lightview, Knock.</li>
+        <li><b>Throwing or zapping:</b> tap a target to see the path and any danger, then tap it again, or the verb on the banner. Next and Cancel are there too.</li>
+        <li><b>The strip</b> shows health, oil and about how many turns it lasts; it pulses red when low. Tap health for your character.</li>
+        <li><b>The panel:</b> ☰, or a swipe in from the right edge. <b>The log:</b> tap it to read all of it.</li>
+        <li><b>Bigger text:</b> Text size, under Text and hints. A sheet that opens by itself ignores taps for a moment.</li>
+        <li><b>On an iPhone</b> a Home Screen app keeps its own saves: Export on the title screen first, then Import there.</li>
       </ul>`,
   },
 ];

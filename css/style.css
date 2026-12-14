@@ -397,3 +397,52 @@ html[data-fs="small"] #sheet :is(input,textarea):not([type=range]):not([type=fil
 @media (prefers-reduced-motion:reduce){#hud-strip .hs-bar.low .bar{animation:none}#side{transition:none}}
 html.reduce-motion #hud-strip .hs-bar.low .bar{animation:none}
 html.reduce-motion #side{transition:none}
+
+/* ---------- Playing with a finger (group 14; src/ui-touchctl.js) ---------- */
+/* The touch action bar (#tbar) replaces the keyboard's buttons where a finger is the pointer (html.touch). */
+#tbar{display:none}
+html.touch #tbar{display:contents}
+html.touch #actions > button{display:none}
+#actions .ctx{border-color:#ffb86099;color:#ffe0b0;background:#2a2216}
+#actions [data-act="light"][aria-expanded="true"]{border-color:var(--amber);background:#2a2216}
+/* The move pad, over the map's bottom right (bottom left when set to Left, and on a phone on its side). */
+#pad{position:absolute;right:10px;bottom:10px;z-index:3;display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px);gap:4px;touch-action:none;opacity:.6;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#pad.left{right:auto;left:10px}
+#pad[hidden]{display:none}
+#pad:has(.on){opacity:1}
+#pad button{width:48px;height:48px;padding:0;border:1px solid #ffb86040;border-radius:10px;background:#0d1012b0;color:var(--ink);font:20px/1 var(--glyph);touch-action:none}
+#pad button[data-pad="0,0"]{color:var(--amber)}
+#pad button.on{border-color:var(--amber);background:#2a2216e8}
+/* The Light tray: the dial's notches, then the lantern's arts, along the map's foot. */
+#lantern-tray{position:absolute;left:0;right:0;bottom:0;z-index:5;display:flex;flex-direction:column;gap:4px;padding:5px 6px;background:#0d1012f2;border-top:1px solid var(--line)}
+#lantern-tray[hidden]{display:none}
+#lantern-tray .lt-row{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+#lantern-tray .lt-row::-webkit-scrollbar{display:none}
+#lantern-tray button{flex:1 0 auto;min-width:52px;min-height:44px;padding:2px 6px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1;font-size:14px;color:var(--ink)}
+#lantern-tray button small{font-size:11.5px;color:var(--dim)}
+#lantern-tray button[disabled]{opacity:.45;cursor:default}
+#lantern-tray button[aria-pressed="true"]{border-color:var(--amber);background:#2a2216}
+#lantern-tray .lt-x{flex:0 0 44px;font-size:22px;color:var(--dim)}
+#lantern-tray .lt-n svg{height:18px;width:auto}
+#lantern-tray .lt-n .fl,#lantern-tray .lt-n .tin{fill:#5a5046}#lantern-tray .lt-n .core{fill:#3a342d}#lantern-tray .lt-n .slit{fill:#1a1714}
+#lantern-tray .lt-n.cur .fl{fill:#ffb860}#lantern-tray .lt-n.cur .core{fill:#fff1c8}#lantern-tray .lt-n.cur .tin{fill:#7a6a52}#lantern-tray .lt-n.cur .slit{fill:#ffb86088}
+/* A held square's card: across the stage, above or below the square, never over it. */
+#tip.touch{left:8px;right:8px;max-width:none;overflow:hidden;font-size:15px}
+/* A held panel row's card (src/ui-tips.js data-tip-fn). */
+#hud-tip.card{max-width:min(340px,calc(100vw - 16px));max-height:60vh;max-height:60svh;overflow:hidden}
+#hud-tip.card h4{margin:0 0 2px;font:700 16px "Alegreya Sans",sans-serif;display:flex;gap:8px;align-items:center;color:var(--ink)}
+#hud-tip.card h4 .g{font:800 18px var(--glyph)}
+#hud-tip.card p{margin:2px 0}
+#hud-tip.card .k{color:var(--dim);font-size:13px}
+#hud-tip.card .tipsec{color:#ffcf8a;font-size:13px}
+/* Aiming by touch: the banner's words wrap (the verb, Next and Cancel lead the action bar). */
+#banner.aiming{white-space:normal;max-width:calc(100% - 16px);width:max-content;text-align:center}
+/* A hint showing while you aim waits behind the banner (it is in the log too). */
+#stage:has(> #banner.aiming:not([hidden])) #hint-toast{visibility:hidden}
+/* The More sheet, and the zoom in Text and hints. */
+#sheet.more .more-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0 14px}
+#sheet.more .more-grid .btn{min-height:44px;text-align:left}
+#sheet .seg .zv{min-width:2.5em;text-align:center;align-self:center}
+/* No hover: a hint line's key chip and "Press any key" go too. */
+@media (hover:none){#log .hk,#sheet.nightcard .any{display:none}}
+@media (max-height:500px) and (pointer:coarse) and (orientation:landscape){#pad{bottom:max(10px,env(safe-area-inset-bottom))}}

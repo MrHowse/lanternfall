@@ -344,6 +344,10 @@ export const HINTS = [
   // drawer. game.phoneLayout is set by the UI on a phone only, so the bot never sees this.
   { id: 'phone-panel', when: (g, e) => tick(e) && below(g) && !!g.phoneLayout,
     text: 'On a phone, ☰ at the top opens the panel: what is in sight, your gear, your pack and the lantern’s dial. Tap the log to read all of it.' },
+  // Group 14, the touch controls (src/ui-touchctl.js): game.touchControls is set by the
+  // UI where a finger is the only pointer, so the bot never sees this.
+  { id: 'touch', when: (g, e) => tick(e) && below(g) && !!g.touchControls,
+    text: 'Hold a finger on anything to read it. Pinch to zoom. The pad moves you: hold an arrow to run; its middle waits. Light holds the lantern’s dial and arts.' },
 ];
 
 // ---------- the guided first run ----------
