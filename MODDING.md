@@ -676,7 +676,8 @@ The shop the player stands in is `game.s.shop`; the UI opens it. Handy methods:
 `game.itemValue(it)`, `game.buyPrice(it, shopId)`, `game.sellPrice(it, shopId)`,
 `game.shopStock(shopId)` (the item list, which you may change), `game.buy(shopId, stockId)`,
 `game.sell(shopId, invId)`, `game.service(shopId, serviceId)`, `game.stash()`,
-`game.restockShop(def)`. Spendable gold is `game.player.gold`; `game.s.stats.gold` counts all
+`game.stashFits(it)` and `game.stashAdd(it)` (into the chest from anywhere, onto a pile
+of the same if it stacks), `game.restockShop(def)`. Spendable gold is `game.player.gold`; `game.s.stats.gold` counts all
 gold found (the score).
 
 ## Uniques
@@ -926,8 +927,12 @@ whoever plays and whatever the Chronicle holds: the daily descent and *Walk
 their road* rely on it. Use the `rng` you are handed (or `game.rng` in a
 handler) and the rule holds for your mod too; `Math.random()` breaks it. What
 play does on arrival (a lucky coin doubling the gold, an item that fell from
-above) is play, and differs. Revisits and everything after the arrival roll on
-the run's own stream, as before.
+above) is play, and differs. How you came in is not: on a first arrival the
+handlers see the player standing at `lv.start` whether they took the stairs,
+climbed, fell or read a scroll of recall (they are put where they landed
+afterwards, on new floor if a handler built there), and no trap is spotted until
+the handlers are done. Revisits and everything after the arrival roll on the
+run's own stream, as before.
 
 Your level must set `lv.start` (where you arrive; it becomes the stairs up) and
 `lv.rooms` (a list of `{ x, y, w, h, cx, cy }`, used for special rooms; the first
@@ -2262,7 +2267,8 @@ uses is out of sight of the level's start by a fixed reach, `REMNANT.sight` (8,
 plus lit ground in line of sight), not by the arriving lantern. Nothing the
 Chronicle adds moves it: the pack comes before the secrets pack, so a district
 vault is dug after the hold and keeps clear of it, and gutterlights are not
-avoided (one the hold lands on is set down again afterwards). A new player and
+avoided (one the hold, the city lamp or a night well lands on is set down again
+afterwards, by its own seed: `game.settleGutters()` in `src/flame.js`). A new player and
 a veteran on the same seed meet the same hold in the same spot. The depth is
 fixed by the seed alone. The spot is fixed by the seed and the streets, with
 one exception from play: the hold keeps clear of whatever lies on the level

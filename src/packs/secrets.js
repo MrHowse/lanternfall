@@ -17,7 +17,8 @@ export default {
     });
     // Dug on a first arrival only, on its own seed stream, after every earlier
     // pack's levelStart has had its say (the Remnants' hold among them,
-    // src/packs/remnants.js: the vault keeps clear of it).
-    api.on('levelStart', (g, info) => { if (!info?.revisit) g.placeSecretVault(); });
+    // src/packs/remnants.js: the vault keeps clear of it). A gutterlight one of
+    // them built over is set down again first (settleGutters, src/flame.js).
+    api.on('levelStart', (g, info) => { if (!info?.revisit) { g.settleGutters?.(); g.placeSecretVault(); } });
   },
 };

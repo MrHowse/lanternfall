@@ -18,7 +18,6 @@
 import { T, TILE } from './tiles.js';
 import { idx, inside, tileAt } from './mapgen.js';
 import { line, dist } from './fov.js';
-import { STASH_MAX } from './data/shops.js';
 import { Rng, hashSeed } from './rng.js';
 import { registerChronicleReducer } from './chronicle.js';
 import {
@@ -669,9 +668,9 @@ export const landmarkMethods = {
     const it = p.inv.find((x) => x.id === id);
     if (!it) { s.pendingChoice = null; return false; }
     s.town ||= { stock: {}, stash: [], trips: 0 };
-    if (s.town.stash.length >= STASH_MAX) { this.msg('Your chest at home is full. The bucket would only bring it back.', 'warn'); s.pendingChoice = null; return false; }
+    if (!this.stashFits(it)) { this.msg('Your chest at home is full. The bucket would only bring it back.', 'warn'); s.pendingChoice = null; return false; }
     p.inv.splice(p.inv.indexOf(it), 1);
-    s.town.stash.push(it);
+    this.stashAdd(it);
     lm.state.loaded = (lm.state.loaded || 0) + 1;
     (lm.state.sent ||= []).push(this.itemName(it));
     this.msg(`You put ${this.aName(it)} in the bucket.`, 'info');

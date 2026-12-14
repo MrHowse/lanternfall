@@ -221,6 +221,8 @@ export class Game {
       // announces exactly what it would have without the save and load.
       this.seenMonsters = new Set(Array.isArray(save.seen) ? save.seen : []);
       delete save.seen;
+      // A lamp lit in an older save left holes in its ring (doors, smoke, dug stone): fill them. Only sets light.
+      if (save.level?.lamp?.lit) this.markRing?.(save.level.lamp);
       this.afterMove({ quiet: true });
     }
   }
@@ -413,7 +415,7 @@ export class Game {
     const kept = from !== depth ? s.levels[depth] : null;
     delete s.levels[depth];
     const p = this.player;
-    if (kept) this.restoreLevel(kept);
+    if (kept) { this.restoreLevel(kept); if (s.level.lamp?.lit) this.markRing?.(s.level.lamp); } // (holes from an older save: see the constructor)
     else this.onLevelStream(depth, 'level', () => {
       s.level = depth === 0 ? this.makeTown() : generateLevel(this.rng, depth, MAX_DEPTH, this.reg, this.districtFor(depth));
       this.nameLevel(s.level, depth);
@@ -427,21 +429,41 @@ export class Game {
     const lv = s.level;
     const at = arrive === 'up' && lv.stairs ? lv.stairs : lv.start;
     p.x = at.x; p.y = at.y;
-    if (arrive === 'fell' || (arrive === 'recall' && depth > 0)) {
-      const spot = randomFloor(lv, this.rng, (x, y) => this.walkableAt(x, y) && !inSpecial(lv, x, y) && !this.trapAt(x, y) && !this.s.monsters.some((m) => m.hp > 0 && dist(m.x, m.y, x, y) <= 5));
+    const fall = arrive === 'fell' || (arrive === 'recall' && depth > 0);
+    const landing = () => randomFloor(lv, this.rng, (x, y) => this.walkableAt(x, y) && !inSpecial(lv, x, y) && !this.trapAt(x, y) && !this.s.monsters.some((m) => m.hp > 0 && dist(m.x, m.y, x, y) <= 5));
+    if (fall) {
+      const spot = landing();
       if (spot) { p.x = spot.x; p.y = spot.y; }
     }
     // Something standing on the stairs steps aside.
-    const blocker = this.monsterAt(p.x, p.y);
-    if (blocker) { const spot = this.freeNear(p.x, p.y, 3, blocker); if (spot) { blocker.x = spot.x; blocker.y = spot.y; } else blocker.hp = 0; }
+    const stepAside = () => {
+      const blocker = this.monsterAt(p.x, p.y);
+      if (blocker) { const spot = this.freeNear(p.x, p.y, 3, blocker); if (spot) { blocker.x = spot.x; blocker.y = spot.y; } else blocker.hp = 0; }
+    };
+    if (kept) stepAside();
     const movedIn = kept ? this.moveIn(s.turn - (kept.left ?? s.turn)) : 0;
     this.seenMonsters = new Set();
+    // On a new level, traps are spotted only after its arrival handlers (below):
+    // what you spot depends on where you land and on your light.
+    this.holdSpot = !kept;
     this.afterMove();
     if (depth === 0 && from != null && from > 0) this.restockTown();
     if (depth === 0) this.bounties(); else this.checkBounties();
     // A new level's arrival (its lamp, landmark, wells, caches) rolls on a stream of its own too.
     if (kept) this.emit('levelStart', { revisit: !!kept, from, arrive });
-    else this.onLevelStream(depth, 'arrive', () => this.emit('levelStart', { revisit: false, from, arrive }));
+    else {
+      // And it is made the same however you arrive (stairs, a fall, a scroll): its
+      // handlers see you at the level's start, then you are put where you came in.
+      const land = { x: p.x, y: p.y };
+      p.x = lv.start.x; p.y = lv.start.y;
+      try { this.onLevelStream(depth, 'arrive', () => this.emit('levelStart', { revisit: false, from, arrive })); } finally { this.holdSpot = false; }
+      if (p.x === lv.start.x && p.y === lv.start.y) { p.x = land.x; p.y = land.y; } // a handler that moved you (the Lamp Line) has its way
+      // Something they built may stand where you fell (a lamp, a well, a hold).
+      const moved = fall && (!this.walkableAt(p.x, p.y) || inSpecial(lv, p.x, p.y)) && landing();
+      if (moved) { p.x = moved.x; p.y = moved.y; }
+      stepAside();
+      if (moved) this.afterMove(); else this.spotTraps();
+    }
     // levelStart handlers may change tiles (a city lamp, a landmark): rebuild the chase map so it is not one move stale.
     this.playerMap = this.playerDistances(this.level, this.player.x, this.player.y, this.passable());
     if (depth === 0) this.emit('enterTown', { from });
@@ -782,7 +804,7 @@ export class Game {
     this.lanternSight(); // the pool of light round a set-down lantern
     if (quiet) { this.playerMap = this.playerDistances(lv, p.x, p.y, this.passable()); return; }
     for (const it of this.s.items) if (this.vis[idx(lv, it.x, it.y)]) it.seen = true;
-    this.spotTraps();
+    if (!this.holdSpot) this.spotTraps(); // held while a new level's arrival handlers run (enterLevel)
     this.noticeRooms();
     this.playerMap = this.playerDistances(lv, p.x, p.y, this.passable());
     // Notice monsters that have just come into view.
@@ -1796,6 +1818,8 @@ export class Game {
       else if (!TILE[lv.tiles[i]]?.walk) break; // w2-waterglass: glass, shelves and casks stop the ray (no sealed pockets beyond)
     }
     if (dug.length) this.fx.push({ t: 'dust', cells: dug });
+    // A lit lamp's ring now reaches past the stone that hid part of it (as burnRoot, src/roots.js).
+    if (dug.length && lv.lamp?.lit) { this.markRing?.(lv.lamp); lv.version = (lv.version || 0) + 1; this.lightDirty?.(); }
     return dug.length;
   }
 

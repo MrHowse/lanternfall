@@ -86,10 +86,7 @@ export const remnantsMethods = {
     if (room) {
       // A gutterlight (Chronicle content, set down first) the hold landed on is
       // set down again, by its own seed, now that the hold is there to avoid.
-      if ((lv.gutters || []).some((q) => inSpecial(lv, q.x, q.y) || lv.tiles[idx(lv, q.x, q.y)] !== T.FLOOR || this.monsterAt?.(q.x, q.y))) {
-        lv.gutters = null;
-        this.placeGutters?.();
-      }
+      this.settleGutters?.();
       this.emit('remnantHold', room);
     }
     return room;

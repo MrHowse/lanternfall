@@ -221,6 +221,33 @@ What changed, newest first, written for players. Each entry ends with a short
   over, the Line of the Flame still said the flame keeps its memories to itself
   because today's descent is the same for everyone. The next descent is not a
   daily, so it now gives the usual words.
+- **A depth is the same however you come into it.** Falling in (a collapse,
+  Saint Ivo's Steps), being set down by a scroll of recall or climbing up into it
+  could move its city lamp, night wells, wayside candles, Remnants' hold, echo
+  and even its monsters, because the arrival worked around where you landed and
+  around the traps you had just spotted. Today's descent and a walked road are
+  now the same for everyone whichever way they arrive. *For modders:* on a first
+  arrival the `levelStart` handlers see the player at `lv.start`, and traps are
+  spotted once they are done.
+- **A gutterlight is never buried.** A city lamp or a night well could be set
+  down on a fallen delver's gutterlight, so you could not stand on it and its
+  oil and heirloom were lost. It is now set down again beside them. *For
+  modders:* `game.settleGutters()` (src/flame.js) runs before the district vault.
+- **The well bucket stacks.** Sending something that stacks (potions, arrows)
+  up the Well-shaft made a second pile in your chest, and a full chest refused
+  it even with a pile of the same there. It now goes on the pile, as at home.
+  *For modders:* `game.stashAdd(it)` (src/town.js).
+- **A shop's own potions are labelled.** After you sold a shop a potion you had
+  not identified, the shop's own new ones of that kind could be added to your
+  unlabelled stack and sold cheap, unnamed. They now never join your stack.
+- **Cast again (S) does not waste the spell on stone.** S cast at a monster you
+  only sensed (clarity) through a wall, or past a corner the spell's line
+  clips, spending oil and a turn on the stone. It now casts only at one in sight
+  that the line reaches, and otherwise opens the aim.
+- **Digging opens a lamp's ring.** Stone dug out with a wand of digging inside a
+  lit lamp's ring stayed dark for good, so a shade there stayed hidden in the
+  lamp's own light. The ring now reaches there, and holes kept in an older save
+  are filled when it loads.
 
 ## Sound, sight and controls (December 2026)
 

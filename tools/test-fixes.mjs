@@ -34,6 +34,7 @@ import { HINTS } from '../src/data/hints.js';
 import { WORKS, WORKS_WORDS } from '../src/data/works.js';
 import { TILE } from '../src/tiles.js';
 import { STAGGER_FRAC } from '../src/data/tells.js';
+import { landmarkArena } from './landmark-kit.mjs';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -816,6 +817,58 @@ test('faith-3: S casts at the last target only while it is in reach, else at the
   }
 });
 
+test('fixes-2: S opens the aim when its line cannot reach the target, and casts when it can', () => {
+  class Fake {} installRitesUi(Fake);
+  const run = (g) => { const ui = new Fake(); ui.game = g; ui.after = () => {}; let aimed = false; ui.startCast = () => { aimed = true; }; quiet(() => ui.castAgain()); return aimed; };
+  const g = arena('fix-again-wall', 'wickwright'), p = g.player, lv = g.level;
+  g.s.magic = { n: {}, last: { id: 'ember', x: p.x - 3, y: p.y, target: 9999 } }; // an earlier cast at something now gone
+  for (let y = 14; y <= 24; y++) lv.tiles[idx(lv, p.x + 2, y)] = T.WALL;
+  lv.version++; g.lightDirty();
+  const rat = put(g, 'rat', p.x + 4, p.y); rat.hp = rat.maxHp = 50;
+  p.status.mind = 50; quiet(() => g.afterMove()); // clarity: sensed through the wall, not in sight
+  assert.ok(g.canSee(rat) && !g.inSight(rat) && g.spellTargets(g.spellDef('ember')).includes(rat));
+  const oil = p.oil, turn = g.s.turn;
+  assert.ok(run(g), 'the aim opens');
+  assert.equal(p.oil, oil, 'no oil spent'); assert.equal(g.s.turn, turn, 'no turn spent'); assert.equal(rat.hp, 50);
+  // A pillar the line clips: in sight, but the ember would hit stone.
+  for (let y = 14; y <= 24; y++) lv.tiles[idx(lv, p.x + 2, y)] = T.FLOOR;
+  rat.x = p.x + 3; rat.y = p.y - 2; lv.tiles[idx(lv, p.x + 2, p.y - 1)] = T.PILLAR;
+  delete p.status.mind; lv.version++; g.lightDirty(); quiet(() => g.afterMove());
+  const def = g.spellDef('ember');
+  assert.ok(g.inSight(rat) && g.spellPath(def, rat.x, rat.y).target !== rat, 'in sight, out of the line');
+  assert.ok(run(g), 'the aim opens past a corner'); assert.equal(p.oil, oil); assert.equal(rat.hp, 50);
+  // One the line does reach is struck at once.
+  lv.tiles[idx(lv, p.x + 2, p.y - 1)] = T.FLOOR; lv.version++; g.lightDirty(); quiet(() => g.afterMove());
+  assert.equal(run(g), false, 'no aim');
+  assert.ok(rat.hp < 50 && p.oil < oil, 'the ember strikes');
+});
+
+test('fixes-3: stone dug out of a lit lamp\'s ring, or a hole an older save kept, is lit for good', () => {
+  const g = arena('fix-dig-ring', 'wanderer'), lv = g.level, p = g.player;
+  lv.lit.fill(0);
+  for (let y = 14; y <= 24; y++) lv.tiles[idx(lv, 33, y)] = T.WALL;
+  lv.tiles[idx(lv, 30, 19)] = T.LAMP_DEAD; lv.lamp = { x: 30, y: 19, lit: false };
+  p.x = 28; p.y = 19;
+  quiet(() => g.lightLamp(lv.lamp));
+  const i = idx(lv, 35, 19);
+  assert.equal(lv.lit[i], 0, 'behind the wall when it caught');
+  assert.equal(g.dig([[33, 19]]), 1);
+  assert.equal(lv.lit[i], 1, 'dug open: the ring reaches it');
+  // A shade there shows in the lamp's light.
+  p.x = 37; p.y = 19;
+  const m = g.spawn('shade', 35, 19, {}); m.asleep = true;
+  quiet(() => g.afterMove({ quiet: true }));
+  assert.ok(g.canSee(m), 'the shade is seen');
+  m.hp = 0; quiet(() => g.afterMove({ quiet: true }));
+  // An older save's hole is filled on load, and on coming back to the level.
+  lv.lit[i] = 0;
+  const h = reload(g);
+  assert.equal(h.level.lit[i], 1, 'filled on load');
+  h.level.lit[i] = 0;
+  quiet(() => { h.enterLevel(5); h.enterLevel(4, { arrive: 'up' }); });
+  assert.equal(h.level.lit[i], 1, 'filled on coming back');
+});
+
 test('faith-4: a fall does not move the wayside candles or the reliquary', () => {
   let diff = 0, n = 0;
   for (let i = 0; i < 8; i++) for (const depth of [3, 6, 9]) {
@@ -824,15 +877,130 @@ test('faith-4: a fall does not move the wayside candles or the reliquary', () =>
     quiet(() => a.enterLevel(depth));
     const b = quiet(() => new Game(reg).newRun(seed, 'wanderer'));
     quiet(() => { b.enterLevel(depth - 1); b.enterLevel(depth, { fell: true }); });
-    // On a level otherwise drawn the same (other levelStart handlers may differ
-    // with play), the candles' niches must not depend on where you land.
-    const bare = (g) => JSON.stringify(Array.from(g.level.tiles, (t) => (t === T.VOTIVE || t === T.RELIQUARY ? T.WALL : t)));
-    if (bare(a) !== bare(b)) continue;
+    // The candles' niches must not depend on where you land (mapgen-1: nor may
+    // anything else the arrival handlers place; no level is skipped).
     n++;
     if (JSON.stringify([a.level.votives, a.level.reliquary]) !== JSON.stringify([b.level.votives, b.level.reliquary])) diff++;
   }
   assert.ok(n >= 12, `levels compared: ${n}`);
   assert.equal(diff, 0);
+});
+
+test('mapgen-1: a new depth is made the same by the stairs, a fall, a recall or a climb', () => {
+  // Spotted traps show as trap tiles, and what you spot depends on where you
+  // stand: the lists of traps must match, not which of them you have seen.
+  const snap = (g) => {
+    const lv = g.level, trap = new Set((lv.traps || []).map((t) => idx(lv, t.x, t.y)));
+    const o = {
+      tiles: Array.from(lv.tiles, (t, i) => (trap.has(i) ? -1 : t)), traps: (lv.traps || []).map((t) => [t.x, t.y, t.kind]),
+      lamp: lv.lamp && [lv.lamp.x, lv.lamp.y], wells: lv.inkWells || null, votives: [lv.votives || null, lv.reliquary || null],
+      echo: lv.lastNight ? [lv.lastNight.x, lv.lastNight.y] : null, specials: (lv.specials || []).map((r) => [r.id, r.x, r.y]),
+      monsters: g.s.monsters.filter((m) => m.hp > 0).map((m) => `${m.type}@${m.x},${m.y}`).sort(),
+      items: g.s.items.map((it) => `${it.type}@${it.x},${it.y}`).sort(),
+    };
+    for (const k in o) o[k] = JSON.stringify(o[k]);
+    return o;
+  };
+  const same = (a, b, what) => { for (const k in a) assert.ok(a[k] === b[k], `${what}: ${k} differs`); };
+  let n = 0, landed = 0;
+  for (let i = 0; i < 5; i++) for (const depth of [3, 5, 8, 11, 14]) {
+    const seed = `mg1-${i}`;
+    const go = (opts) => quiet(() => { const g = new Game(reg).newRun(seed, 'wanderer'); g.enterLevel(depth - 1); g.enterLevel(depth, opts); return g; });
+    const base = snap(go({}));
+    for (const opts of [{ fell: true }, { arrive: 'recall' }]) {
+      const g = go(opts), p = g.player;
+      same(snap(g), base, `${seed} depth ${depth} ${JSON.stringify(opts)}`);
+      assert.ok(g.walkableAt(p.x, p.y) && !g.monsterAt(p.x, p.y), 'you land on open floor');
+      if (p.x !== g.level.start.x || p.y !== g.level.start.y) landed++;
+      n++;
+    }
+    // Climbing into a depth first seen from below: the same as walking down into it from below.
+    const deep = () => { const g = new Game(reg).newRun(seed, 'wanderer'); g.enterLevel(depth + 1); return g; };
+    if (depth < 14) same(snap(quiet(() => { const g = deep(); g.enterLevel(depth, { arrive: 'up' }); return g; })), snap(quiet(() => { const g = deep(); g.enterLevel(depth); return g; })), `${seed} depth ${depth} up`);
+  }
+  assert.ok(n >= 50 && landed >= 40, `arrivals ${n}, away from the start ${landed}`);
+  // Traps in your light are still spotted on arrival, once the handlers are done.
+  let lit = 0;
+  for (let i = 0; i < 40 && lit < 2; i++) {
+    const g = quiet(() => { const g = new Game(reg).newRun(`mg1-spot-${i}`, 'wanderer'); g.enterLevel(2); g.enterLevel(3, { fell: true }); return g; }), lv = g.level;
+    for (const t of lv.traps) if (g.vis[idx(lv, t.x, t.y)]) { lit++; assert.ok(t.found && lv.tiles[idx(lv, t.x, t.y)] !== T.FLOOR, 'a trap in your light is spotted'); }
+  }
+  assert.ok(lit >= 2, `traps in the light on arrival: ${lit}`);
+});
+
+test('mapgen-2: a city lamp or a night well never buries a gutterlight', () => {
+  for (const [seed, depth, id] of [['gu32', 11, 'gl-11-5'], ['gu20', 9, 'gl-9-0'], ['gu45', 9, 'gl-9-5']]) {
+    const chronicle = { ...emptyChronicle(), night: 5, gutters: [{ id, depth, name: 'Mara Vell', night: 4, nights: 3, oil: 300, calling: 'wanderer' }] };
+    const go = (opts) => quiet(() => { const g = new Game(reg).newRun(seed, 'wanderer', opts); g.enterLevel(depth - 1); g.enterLevel(depth); return g; });
+    const g = go({ chronicle }), lv = g.level, q = lv.gutters[0];
+    assert.ok(q, `${seed}: the gutterlight is set down`);
+    assert.equal(lv.tiles[idx(lv, q.x, q.y)], T.FLOOR, `${seed}: on bare floor`);
+    assert.ok(g.walkableAt(q.x, q.y), `${seed}: you can stand on it`);
+    // The lamp and the wells stand where they would with no Chronicle at all.
+    const bare = go({}).level;
+    assert.deepEqual([lv.lamp && [lv.lamp.x, lv.lamp.y], lv.inkWells || null], [bare.lamp && [bare.lamp.x, bare.lamp.y], bare.inkWells || null], `${seed}: same lamp and wells`);
+  }
+});
+
+test('mapgen-3: the Well-shaft bucket stacks onto a pile in the chest, as the chest does', () => {
+  const send = (g, it) => { g.lmBucket(g.level.landmark); return quiet(() => g.choose(g.s.pendingChoice.options.findIndex((o) => o.id === it.id))); };
+  const piles = (g, type) => g.s.town.stash.filter((x) => x.type === type).map((x) => x.qty);
+  {
+    const g = quiet(() => landmarkArena(reg, 'well_shaft', 'fix-bucket-a'));
+    g.s.town ||= { stock: {}, stash: [], trips: 0 };
+    g.s.town.stash.push(g.makeItem('p_heal', { qty: 2 }));
+    const it = g.makeItem('p_heal', { qty: 3 }); g.player.inv.push(it);
+    assert.ok(send(g, it));
+    assert.deepEqual(piles(g, 'p_heal'), [5], 'one pile');
+  }
+  {
+    const g = quiet(() => landmarkArena(reg, 'well_shaft', 'fix-bucket-b'));
+    g.s.town ||= { stock: {}, stash: [], trips: 0 };
+    g.s.town.stash.push(g.makeItem('p_heal', { qty: 2 }));
+    while (g.s.town.stash.length < STASH_MAX) g.s.town.stash.push(g.makeItem('dagger'));
+    const it = g.makeItem('p_heal', { qty: 1 }); g.player.inv.push(it);
+    assert.ok(send(g, it), 'a full chest still takes what stacks');
+    assert.ok(!g.player.inv.includes(it));
+    assert.deepEqual(piles(g, 'p_heal'), [3]);
+    assert.equal(g.s.town.stash.length, STASH_MAX);
+  }
+  {
+    const g = quiet(() => landmarkArena(reg, 'well_shaft', 'fix-bucket-c'));
+    g.s.town ||= { stock: {}, stash: [], trips: 0 };
+    while (g.s.town.stash.length < STASH_MAX) g.s.town.stash.push(g.makeItem('dagger'));
+    const blade = g.makeItem('dagger'); g.player.inv.push(blade);
+    const n0 = g.s.log.length;
+    assert.equal(send(g, blade), false, 'a full chest takes no new pile');
+    assert.ok(g.player.inv.includes(blade));
+    assert.match(g.s.log.slice(n0).map((l) => l.text).join(' '), /chest at home is full/);
+  }
+});
+
+test('fixes-1: the restock\'s random fill never adds to a stack you sold unidentified', () => {
+  const g = newGame('fix-restock-fill');
+  const shop = reg.shops.find((x) => x.id === 'alchemist');
+  const door = g.level.shops.find((x) => x.id === 'alchemist');
+  g.player.x = door.x; g.player.y = door.y; quiet(() => g.openShop(door.x, door.y));
+  const d = reg.items.find((x) => x.kind === 'potion' && x.freq > 0 && shop.sells(x) && !g.isKnown({ type: x.id }) && x.depth[0] <= g.stockDepth());
+  const type = d.id, st = () => g.s.town.stock.alchemist;
+  g.s.town.stock.alchemist = st().filter((x) => x.type !== type);
+  const it = g.makeItem(type, { qty: 1 }); g.player.inv.push(it);
+  quiet(() => g.sell('alchemist', it.id));
+  const standing = new Set([...(shop.always || []).map((a) => a.id), ...reg.items.filter((x) => [].concat(x.shop || []).includes('alchemist')).map((x) => x.id)]);
+  g.s.town.stock.alchemist = st().filter((x) => standing.has(x.type) || x.type === type);
+  // The fill's first pick is the type you sold; nothing is retired.
+  const pick = g.rng.weighted.bind(g.rng); let first = true;
+  g.rng.weighted = (pool, f) => (first ? ((first = false), pool.find((x) => x.id === type)) : pick(pool, f));
+  g.rng.chance = () => false;
+  g.restockShop(shop);
+  const mine = st().filter((x) => x.type === type && x.fromYou);
+  assert.deepEqual(mine.map((x) => x.qty), [1], 'your stack is as you left it');
+  // The shop's own stack of it, once it has one, still grows.
+  g.s.town.stock.alchemist = st().filter((x) => standing.has(x.type) || x.type === type);
+  const own = g.makeItem(type, { qty: 1 }); st().push(own);
+  first = true; g.restockShop(shop);
+  assert.equal(own.qty, 2);
+  assert.deepEqual(st().filter((x) => x.type === type && x.fromYou).map((x) => x.qty), [1]);
 });
 
 test('faith-5: Ember Dart on one at peace strikes nothing and does not stir it', () => {

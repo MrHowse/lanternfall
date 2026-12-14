@@ -129,7 +129,9 @@ export const townMethods = {
       const d = this.rng.weighted(pool, (x) => x.freq);
       if (!d) break;
       const same = stock.find((x) => x.type === d.id);
-      if (same && stacks(d)) { same.qty++; continue; }
+      // Only the shop's own stack grows: one you sold it unidentified stays yours, unlabelled.
+      const own = stacks(d) && stock.find((x) => x.type === d.id && !x.fromYou);
+      if (own) { own.qty++; continue; }
       if (same && k < 30) continue; // a varied shelf: one of each, mostly
       stock.push(this.makeItem(d.id, this.shopExtras(d, depth)));
     }
@@ -321,12 +323,17 @@ export const townMethods = {
     const p = this.player, it = p.inv.find((x) => x.id === invId), st = this.s.town.stash;
     if (!it) return false;
     if (this.isStuck?.(it)) return this.refuseStuck(it);
-    const same = stacks(this.idef(it)) && st.find((x) => x.type === it.type);
     if (!this.stashFits(it)) { this.msg('Your chest is full.', 'warn'); return false; }
     for (const k of Object.keys(p.equip)) if (p.equip[k] === it.id) p.equip[k] = null;
     p.inv.splice(p.inv.indexOf(it), 1);
-    if (same) same.qty += it.qty; else st.push(it);
+    this.stashAdd(it);
     return true;
+  },
+  // Into the chest, onto a pile of the same thing if it stacks (also the Well-shaft's bucket, src/landmarks.js).
+  stashAdd(it) {
+    const st = (this.s.town ||= { stock: {}, stash: [], trips: 0 }).stash;
+    const same = stacks(this.idef(it)) && st.find((x) => x.type === it.type);
+    if (same) same.qty += it.qty; else st.push(it);
   },
   stashTake(stashId) {
     const home = (this.reg.shops || []).find((s) => s.stash);
