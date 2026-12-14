@@ -153,15 +153,18 @@ export const deedLearnLine = (id, defs = WARDEN_DEED_ADAPT) => `The Warden will 
 // The Night card: what the Warden learnt tonight (the winner's calling, deeds)
 // reads as one line, and that line goes first, so the card's line cap never
 // drops it (a deed is told only once). The tier line ('... more of you: tier 2
-// ...') is not one of these.
+// ...') is not folded into it, but is told once too, so it comes second.
 export function foldWardenLines(lines = []) {
   const one = /^The Warden will remember ([^:]+)\.$/;
-  const whos = [], rest = [];
+  const whos = [], tiers = [], rest = [];
+  const tierHead = TIER_TEXT.opens('\0').split('\0')[0];
   for (const l of lines) {
     const m = typeof l === 'string' && l.match(one);
-    if (m) whos.push(m[1]); else rest.push(l);
+    if (m) whos.push(m[1]);
+    else if (typeof l === 'string' && l.startsWith(tierHead)) tiers.push(l);
+    else rest.push(l);
   }
-  if (!whos.length) return rest;
+  if (!whos.length) return [...tiers, ...rest];
   const list = whos.length < 2 ? whos[0] : `${whos.slice(0, -1).join(', ')} and ${whos[whos.length - 1]}`;
-  return [`The Warden will remember ${list}.`, ...rest];
+  return [`The Warden will remember ${list}.`, ...tiers, ...rest];
 }

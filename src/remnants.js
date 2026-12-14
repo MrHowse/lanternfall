@@ -497,6 +497,9 @@ export const remnantsMethods = {
           const name = this.reg.calling?.[id]?.name?.toLowerCase() || String(id);
           return DEFAULT_ADAPT.who(/^[aeiou]/.test(name) ? `an ${name}` : `a ${name}`);
         });
+        // Then its deeds, in the order the hall tells them (wardenWakes).
+        const defs = this.wardenDeedDefs?.() || {};
+        for (const id of this.wardenDeedList?.() || []) if (defs[id]?.who) who.push(defs[id].who);
         this.msg(REMNANT_TEXT.warden(hp, who), 'story');
         return true;
       }

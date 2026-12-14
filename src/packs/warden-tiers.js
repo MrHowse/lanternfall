@@ -26,7 +26,7 @@ export default {
       if (!k) return;
       g.lampSay(TIER_TEXT.hall[k], 'warn');
       const ignored = k >= 3 ? g.wardenIgnoredLamps() : 0;
-      if (ignored > 0) g.lampSay(TIER_TEXT.lamps(ignored), 'warn');
+      if (ignored > 0) g.lampSay(TIER_TEXT.lamps(ignored, g.wardenLamps()), 'warn');
     });
   },
 };

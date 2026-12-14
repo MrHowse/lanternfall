@@ -9,16 +9,17 @@ import { Renderer } from './render.js';
 import { store, META_KEY } from './store.js';
 import { CHRONICLE_KEY, backupChronicleText, readChronicleText, advanceChronicle, chronicleFromMeta, CHRONICLE_VERSION } from './chronicle.js';
 import { memoryFor, memoriesFor, aName, causeName } from './data/memories.js';
-import { GUTTER_NIGHTS } from './flame.js';
+import { GUTTER_NIGHTS, TEND_NIGHTS } from './flame.js';
 import { MAX_DEPTH } from './game.js';
 import { foldNightLines } from './lore.js';
 import { lampRegister, foldLampLines } from './lamps.js';
 import { foldStallLines, districtRegister } from './stalls.js';
 import { foldKeptLines } from './kept.js';
-import { foldWardenLines } from './data/warden-memory.js';
+import { foldWardenLines, deedLearnLine } from './data/warden-memory.js';
 import { STALL_TEXT, STALLS } from './data/stalls.js';
 import { carriedTally } from './carried.js';
 import { CARRIED_TEXT } from './data/carried.js';
+import { CANDLE_TEXT } from './data/candles.js';
 import { TOWN_NAME } from './data/shops.js';
 import { idx, inside } from './mapgen.js';
 import { landmarkMarker } from './ui-landmarks.js';
@@ -42,10 +43,28 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const $ = (id) => document.getElementById(id);
 const first = (name) => String(name || 'Someone').split(' ')[0];
 export const NIGHT_LINES = 4; // change lines on the Night card
+export const NIGHT_KEEP = 12; // at most this many once-only lines kept from Night cards never shown
+// News the Night card tells only once (the Chronicle marks it told): what the
+// Warden learnt and a tier opened, a new Ledger title, a stall opening, a
+// carried lantern's new name, Ama's milestones.
+const headOf = (t) => t.split('\0')[0], tailOf = (t) => t.split('\0').pop();
+export function onceLine(l) {
+  if (typeof l !== 'string') return false;
+  return l.startsWith(headOf(deedLearnLine('\0'))) || l.startsWith(headOf(LEDGER_TEXT.titled('\0', 0)))
+    || l.startsWith(headOf(CARRIED_TEXT.titled('\0', '', 0)))
+    || (l.startsWith(headOf(STALL_TEXT.opens('\0'))) && (l.endsWith(tailOf(STALL_TEXT.opens('\0'))) || l.endsWith(tailOf(STALL_TEXT.opensMany(['\0', '\0'])))))
+    || Object.values(CANDLE_TEXT.milestone).includes(l);
+}
+// Once-only lines go ahead of the night's other news, so the cap never drops them.
+export function foldOnceLines(lines = []) {
+  return [...lines.filter(onceLine), ...lines.filter((l) => !onceLine(l))];
+}
 // The Night card's lines from a night's changes: folded (lamps, kept lamps,
-// stalls, lore, and what the Warden learnt, which goes first), then capped.
+// stalls, lore, once-only news, and what the Warden learnt, which goes first), then
+// capped at NIGHT_LINES; once-only lines are never cut (they are told nowhere else).
 export function nightCardLines(changes = []) {
-  return foldWardenLines(foldNightLines(foldStallLines(foldLampLines(foldKeptLines(changes || []))))).slice(0, NIGHT_LINES);
+  const all = foldWardenLines(foldOnceLines(foldNightLines(foldStallLines(foldLampLines(foldKeptLines(changes || []))))));
+  return all.slice(0, Math.max(NIGHT_LINES, all.filter(onceLine).length));
 }
 // The head's "N won" note: one parenthetical, e.g. " (1 at dawn, 1 kept)".
 export function wonHow(t = {}) {
@@ -268,8 +287,10 @@ export function installChronicleUi(UI) {
     const { chron, changes } = advanceChronicle(this.chronicle(), game.summary(), game.s.chronOut || []);
     this.chron = chron;
     this.chronUnreadable = false; // the fresh Chronicle has a night in it now: the title-screen note has said its piece
-    this.nightChanges = changes;
-    this.nightPage = longNightPage(chron); // the Long Night: the page this night turned, or null
+    // A Night card never shown (Same seed, the Title screen): its once-only news waits for the next one.
+    const waiting = (this.nightChanges || []).filter(onceLine).slice(-NIGHT_KEEP);
+    this.nightChanges = [...new Set([...waiting, ...changes])];
+    this.nightPage = longNightPage(chron) || this.nightPage || null; // the Long Night: the page this night turned, or null
     if (!this.storeChronicle()) this.warnSaveFailed?.(); // the game-over sheet says so too
     return changes;
   };
@@ -379,7 +400,8 @@ export function installChronicleUi(UI) {
         if (gu.holder) marks.push(`<span class="gut held" title="${esc(gu.killerName)} carries it. Kill them to bring it home."><b>¤</b> ${esc(first(gu.name))}, carried</span>`);
         else if (g?.s.flame?.done?.[gu.id] === 'oil') marks.push(`<span class="gut dark" title="You took the last of its oil this descent."><b>¤</b> ${esc(first(gu.name))} · dark</span>`);
         else {
-          const n = gu.nights + (g?.s.flame?.done?.[gu.id] === 'tend' ? 4 : 0);
+          // Tended this descent: its nights, until the descent is in the Chronicle (which counts them).
+          const n = gu.nights + (g && this.chronRecorded !== g && g.s.flame?.done?.[gu.id] === 'tend' ? TEND_NIGHTS : 0);
           marks.push(`<span class="gut" title="${esc(gu.name)}, night ${gu.night}. Taken by ${esc(gu.cause || 'the dark')}. ${n} night${n === 1 ? '' : 's'} of oil left."><b>¤</b> ${esc(first(gu.name))} · ${n} night${n === 1 ? '' : 's'}</span>`);
         }
       }

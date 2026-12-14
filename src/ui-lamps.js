@@ -136,8 +136,13 @@ export function lampMarker(g, d, chron = null) {
     return `<span class="lampmk ${e ? 'ever' : 'dark'}" title="${escq(registerTip(e))}">Ψ</span>${reg}`;
   }
   const lit = !!g.s?.lamps?.[d];
+  // A descent that has ended is in the Chronicle already: its kept lamps are the Chronicle's now.
+  if (g.s?.over) {
+    const k = chron?.keptLamps?.[d];
+    if (!lit && k && Number(k.nights) >= 1) return `<span class="lampmk ever kept" title="${escq(`${KEPT_TEXT.shaftNext(Number(k.nights))} ${registerTip(e)}`)}">Ψ</span>${reg}`;
+  }
   // Kept lamps (src/kept.js): burning for this descent, but not yours until topped up.
-  const kept = !lit && g.keptEntry?.(d);
+  const kept = !lit && !g.s?.over && g.keptEntry?.(d);
   if (kept && d <= (g.s?.stats?.deepest || 0)) return `<span class="lampmk kept" title="${escq(`${KEPT_TEXT.shaft(Number(kept.nights))} Top it up to make it yours. ${registerTip(e)}`)}">Ψ</span>${reg}`;
   // Only depths you have reached this descent: a mark on 'not yet' only reads as noise.
   // Not reached yet: only the register's count, as a small, plain mark.

@@ -22,7 +22,8 @@
 // Level fields (plain JSON, no new layer, so no save version step):
 //   lv.stalls = [{ id, district, plot, open, x, y, rect }], lv.stallLamps = [{ x, y, district }]
 // Old saves: fitStalls(lv) stamps the stalls in a town kept from before them
-// (rng-free, on paving only, never on anyone), beside fitShops.
+// (rng-free, on paving only, never on anyone or anything), beside fitShops. An
+// open stall whose mod is off is a plain house until the mod is back.
 //
 // A trade is a choice (s.pendingChoice of kind 'stall', chooseStall) of up to
 // STALL_TRADE.offers: each pairs one identified, unworn, uncursed thing in your
@@ -33,9 +34,11 @@
 // you take (at least feeMin), paid on choosing. What you take is identified, as
 // shop goods are labelled; nothing unknown can be handed over, so a trade is
 // never a free identify. A weapon or armour keeps your old plus (never a minus),
-// loses its affix, and is never cursed; a wand or staff keeps its share of charge.
+// loses its affix, and is never cursed; a wand or staff keeps its share of charge
+// (never more), and a wand is worth its charge, so a spent one buys no staff.
 import { Rng, hashSeed } from './rng.js';
-import { idx, placeStall } from './mapgen.js';
+import { idx, placeStall, stallSpots, STALL_PLOTS } from './mapgen.js';
+import { T } from './tiles.js';
 import { lampEntry } from './lamps.js';
 import { LAMP_DEPTHS } from './data/lamps.js';
 import { districtById } from './data/districts.js';
@@ -86,7 +89,7 @@ export const stallMethods = {
   // The tooltip for a stall's wall: { name, colour, glyph, text } or null.
   stallTip(x, y) {
     const e = this.s?.depth === 0 && this.stallAt(x, y);
-    if (!e) return null;
+    if (!e || !this.shopDef(e.id)) return null; // its mod is off: a plain house (fitStalls)
     const def = this.shopDef(e.id), name = stallDistrictName(e.district);
     if (e.open) return { name: def?.name || name, colour: def?.colour, glyph: def?.glyph, keeper: def?.keeper, text: `${STALL_TEXT.openTip(name)} ${def?.trade ? STALL_TEXT.stepTrade : STALL_TEXT.stepOffer}` };
     const r = districtRegister(this.s.chron, e.district);
@@ -97,13 +100,44 @@ export const stallMethods = {
   // Returns how many it added; a second call adds none.
   fitStalls(lv) {
     if (!lv || lv.depth !== 0 || lv.kind !== 'town') return 0;
-    const want = this.townStalls();
-    if (!want.length) return 0;
     const p = this.player;
-    const blocked = (x, y) => (p && p.x === x && p.y === y) || (this.s.monsters || []).some((m) => m.hp > 0 && m.x === x && m.y === y);
+    // Never on anyone, and never over anything lying in the street (it would be walled in).
+    const blocked = (x, y) => (p && p.x === x && p.y === y) || (this.s.monsters || []).some((m) => m.hp > 0 && m.x === x && m.y === y)
+      || (this.s.items || []).some((it) => it.x === x && it.y === y);
+    // An open stall whose mod is off (fitShops has walled up its door): a plain house,
+    // its lamp posts back to paving. Its entry stays, so the plot is its own again
+    // when the mod comes back. A doorway someone stands in is left as paving.
+    let changed = false;
+    for (const e of lv.stalls || []) {
+      if (!e.open || this.shopDef(e.id)) continue;
+      for (const l of stallSpots(STALL_PLOTS[e.plot] || {}).lamps) {
+        const k = (lv.stallLamps || []).findIndex((q) => q.x === l.x && q.y === l.y);
+        if (k < 0) continue;
+        lv.stallLamps.splice(k, 1);
+        if (lv.tiles[idx(lv, l.x, l.y)] === T.LAMP) lv.tiles[idx(lv, l.x, l.y)] = T.PAVE;
+        changed = true;
+      }
+      if (blocked(e.x, e.y) && lv.tiles[idx(lv, e.x, e.y)] === T.HOUSE) { lv.tiles[idx(lv, e.x, e.y)] = T.PAVE; changed = true; }
+    }
+    const want = this.townStalls();
     let added = 0;
     for (const st of want) {
-      if ((lv.stalls || []).some((e) => e.id === st.id)) continue;
+      const had = (lv.stalls || []).find((e) => e.id === st.id);
+      // Its mod back on: the door, the shop entry and the lamp posts come back.
+      if (had && had.open && !(lv.shops || []).some((sh) => sh.id === st.id)) {
+        const t = lv.tiles[idx(lv, had.x, had.y)];
+        if (t !== T.HOUSE && t !== T.PAVE && t !== T.SHOP) continue;
+        lv.tiles[idx(lv, had.x, had.y)] = T.SHOP;
+        (lv.shops ||= []).push({ id: st.id, x: had.x, y: had.y, rect: had.rect, stall: true });
+        for (const l of stallSpots(STALL_PLOTS[had.plot] || {}).lamps) {
+          if (lv.tiles[idx(lv, l.x, l.y)] !== T.PAVE || blocked(l.x, l.y) || (lv.stallLamps || []).some((q) => q.x === l.x && q.y === l.y)) continue;
+          lv.tiles[idx(lv, l.x, l.y)] = T.LAMP;
+          (lv.stallLamps ||= []).push({ x: l.x, y: l.y, district: had.district });
+        }
+        added++;
+        continue;
+      }
+      if (had) continue;
       const e = placeStall(lv, st, blocked, want.map((x) => x.plot));
       if (!e) continue;
       added++;
@@ -111,7 +145,7 @@ export const stallMethods = {
       if (lv.lit) lv.lit[i] = 1;
       if (lv.seen) lv.seen[i] = 1;
     }
-    if (added) { lv.version = (lv.version || 0) + 1; this._townLamps = null; }
+    if (added || changed) { lv.version = (lv.version || 0) + 1; this._townLamps = null; }
     return added;
   },
 
@@ -139,9 +173,11 @@ export const stallMethods = {
   chalkArrive(info) {
     const s = this.s, lv = this.level;
     if (!s.chalk || info?.revisit || !s.depth || !lv?.stairs) return false;
-    s.chalk = false;
     const i = idx(lv, lv.stairs.x, lv.stairs.y);
-    if (!lv.seen[i]) { lv.seen[i] = 1; lv.version = (lv.version || 0) + 1; }
+    // Stairs already on your map (a Codex chapter you know): the chalk keeps for the next new depth.
+    if (lv.seen[i]) return false;
+    s.chalk = false;
+    lv.seen[i] = 1; lv.version = (lv.version || 0) + 1;
     this.msg(STALL_TEXT.chalkFound, 'info');
     return true;
   },
@@ -157,7 +193,10 @@ export const stallMethods = {
   },
   // What they could give for `it`: item definitions, by the trade's rule.
   stallCandidates(def, it) {
-    const t = def.trade, g = this.idef(it), v = valueOf(g), depth = this.stockDepth();
+    const t = def.trade, g = this.idef(it), depth = this.stockDepth();
+    // A wand is worth its share of charge, as itemValue prices it: a spent wand
+    // is no match for a staff, which fills itself again.
+    const v = valueOf(g) * (g.kind === 'wand' ? 0.4 + 0.6 * Math.min(1, (it.charges || 0) / (g.charges?.[1] || 6)) : 1);
     return this.reg.items.filter((d) => (t.same ? d.kind === g.kind : t.kinds.includes(d.kind))
       && d.id !== g.id && !d.relic && d.kind !== 'quest' && !d.clings && !d.noShelf && d.id !== 's_summon'
       && (d.freq > 0 || [].concat(d.shop || []).length > 0) // lenses are never found, only stocked (src/data/lenses.js)
@@ -173,7 +212,8 @@ export const stallMethods = {
     if (d.kind === 'wand' || d.kind === 'staff') {
       const was = maxOf(g, it), now = maxOf(d, { type: toId });
       const share = was ? Math.max(0, Math.min(1, (it.charges || 0) / was)) : 1;
-      ex.charges = Math.max(0, Math.min(now, Math.round(share * now)));
+      // Never more share than you handed over, and a staff gives a wand no more charges than it held.
+      ex.charges = Math.max(0, Math.min(now, Math.floor(share * now + 1e-9), d.kind === 'wand' && g.kind === 'staff' ? it.charges || 0 : Infinity));
     }
     return ex;
   },
@@ -203,7 +243,20 @@ export const stallMethods = {
     const gold = this.player.gold || 0;
     return this.stallOffers(shopId).some((o) => o.fee <= gold) ? 0 : null;
   },
-  stallTradeNote(shopId) { return STALL_TEXT.tradeNote(this.stallUsed(shopId)); },
+  // The note on the trade button says why it is shut: nothing to match, or the fees too high.
+  stallTradeNote(shopId) {
+    if (this.stallUsed(shopId) || this.s.depth !== 0) return STALL_TEXT.tradeNote(this.stallUsed(shopId));
+    const offers = this.stallOffers(shopId);
+    if (!offers.length) return STALL_TEXT.noteNone;
+    const fee = Math.min(...offers.map((o) => o.fee));
+    return fee > (this.player.gold || 0) ? STALL_TEXT.notePoor(fee) : STALL_TEXT.tradeNote(false);
+  },
+  // What the keeper says when the trade is pressed but shut (the shop sheet's refuse).
+  stallTradeRefusal(shopId) {
+    if (this.stallUsed(shopId)) return STALL_TEXT.used;
+    const offers = this.stallOffers(shopId);
+    return offers.length ? STALL_TEXT.poor(Math.min(...offers.map((o) => o.fee))) : STALL_TEXT.none;
+  },
   // The service: open the choice. False (with a word why) when there is nothing to offer.
   offerStall(shopId) {
     const def = this.shopDef(shopId);

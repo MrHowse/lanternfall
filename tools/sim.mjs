@@ -112,12 +112,16 @@
 // kit on the same seeds) starts every run with its calling's alternate kit
 // (botBuild). With --unlocks, only a kit the run's Chronicle has opened (depth 6
 // with that calling) is taken. The bot plays a kit's gear as it plays found gear
-// (foul potions are thrown, a lamphook hooks), with one rule of its own: a
+// (foul potions are thrown, a lamphook hooks), with two rules of its own: a
 // launcher the run started with is kept, with its ammunition, even below SHOT_MIN
 // (Bot.startLaunchers, keptLauncher), while no better one is carried. Without it
 // the Scout's sling (worth 2.0) and its stones were sold or dropped in town and
 // on depth 1, never shot. Only the Scout starts with a launcher, so the standard
-// kits play as before.
+// kits play as before. Likewise an unread scroll the run started with that its
+// kit's card names (the Scout's scroll of mapping, whose title a kit does not
+// teach) counts as its type and is never read to learn it (Bot.startScrolls,
+// knownInv): before, the bot read it in Emberwell on every Scout run and went
+// down without it.
 //
 // Long game III, item 5: kept lamps (src/kept.js). One default rule, always on:
 // a kept lamp the descent has not claimed is topped up from a flask under the
@@ -367,6 +371,14 @@ export class Bot {
     // Calling mastery: the launchers the run started with (the Scout's sling), kept
     // below SHOT_MIN while no better one is carried (keptLauncher).
     this.startLaunchers = new Set((game.player?.inv || []).filter((it) => game.idef(it)?.launcher).map((it) => it.id));
+    // ...and the unread scrolls it started with that the kit's card names (the
+    // Scout's scroll of mapping): they count as their type (knownInv) and are never
+    // read to learn what they are; a scroll the card does not name (a mod's) stays
+    // unknown. Only on a fresh descent (turn 0), so a bot made for a game already
+    // under way never takes a found scroll for one.
+    const startCal = game.reg?.calling?.[game.s?.kit];
+    const startDesc = loadoutsOf(startCal).find((l) => l.id === game.s?.loadout)?.desc || startCal?.desc || '';
+    this.startScrolls = new Set(game.s && !game.s.turn ? (game.player?.inv || []).filter((it) => game.idef(it)?.kind === 'scroll' && !game.isKnown(it) && startDesc.includes(game.idef(it).name)).map((it) => it.id) : []);
     // Group 8: noRite (--no-rite) never pays for the rite of the chosen flame (pickRite).
     this.noRite = !!opts.noRite;
     // Magic and the Chapel, item 3: noBless (--no-bless) never buys a blessing (buyBlessing).
@@ -392,7 +404,7 @@ export class Bot {
   log(...a) { if (this.trace) (this.logErr ? console.error : console.log)(`[t${this.g.s.turn} d${this.g.s.depth} hp${this.g.player.hp}/${this.g.player.maxHp} oil${Math.round(this.g.player.oil)}]`, ...a); }
 
   inv(type) { return this.g.player.inv.find((it) => it.type === type); }
-  knownInv(type) { const it = this.inv(type); return it && this.g.isKnown(it) ? it : null; }
+  knownInv(type) { const it = this.inv(type); return it && (this.g.isKnown(it) || this.startScrolls?.has(it.id)) ? it : null; }
   countOil() { const it = this.inv('oil'); return it ? it.qty : 0; }
 
   // One decision. Returns false when the game is over.
@@ -1194,7 +1206,7 @@ export class Bot {
       // Gamble on an unknown potion: healing is the most common.
       const unk = p.inv.find((it) => g.idef(it).kind === 'potion' && !g.isKnown(it));
       if (unk) { this.notes.quaffedUnknown++; this.log('gamble potion'); return g.useItem(unk.id); }
-      const unks = p.inv.find((it) => g.idef(it).kind === 'scroll' && !g.isKnown(it));
+      const unks = p.inv.find((it) => g.idef(it).kind === 'scroll' && !g.isKnown(it) && !this.startScrolls.has(it.id));
       if (unks && adjacent.length) { this.notes.readUnknown++; return g.useItem(unks.id); }
     }
 
@@ -1527,7 +1539,7 @@ export class Bot {
       const hasHeal = !!this.knownInv('p_heal');
       const unkP = inv.filter((it) => g.idef(it).kind === 'potion' && !g.isKnown(it));
       if (unkP.length && (hasHeal || unkP.length > 1 || unkP[0].qty > 1)) { this.notes.quaffedUnknown++; this.log('id potion'); return g.useItem(unkP[0].id); }
-      const unkS = inv.find((it) => g.idef(it).kind === 'scroll' && !g.isKnown(it));
+      const unkS = inv.find((it) => g.idef(it).kind === 'scroll' && !g.isKnown(it) && !this.startScrolls.has(it.id));
       if (unkS) { this.notes.readUnknown++; this.log('id scroll'); return g.useItem(unkS.id); }
     }
     return false;

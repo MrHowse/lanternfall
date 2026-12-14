@@ -42,6 +42,8 @@ export const STALL_TEXT = {
   // The trade.
   tradeName: 'Trade like for like',
   tradeNote: (used) => (used ? 'once a trip: done' : `fee ${Math.round(STALL_TRADE.feeRate * 100)}% of what you take`),
+  noteNone: 'nothing of yours they could match',
+  notePoor: (fee) => `fees from ${fee} gold`,
   tradeTitle: (name) => `${name}: a trade`,
   tradeText: 'One of yours for one of theirs, of the same worth near enough. They name what they will take, and the fee.',
   tradeLeave: 'You keep what you have.',
@@ -73,6 +75,7 @@ const tradeService = (shopId) => ({
   id: 'trade', name: STALL_TEXT.tradeName,
   desc: 'Hand over one of yours, identified and not in use, for one of theirs of about the same worth. Once a trip.',
   note: (g) => g.stallTradeNote?.(shopId) || '',
+  refuse: (g) => g.stallTradeRefusal?.(shopId) || '',
   cost(g) { return g.stallTradeCost?.(shopId) ?? null; },
   apply(g) { g.offerStall(shopId); return ''; },
 });

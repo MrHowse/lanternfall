@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { Game, validateBuild, buildRegistry } from '../src/game.js';
 import { emptyChronicle, advanceChronicle, migrateChronicle, readChronicleText, CHRONICLE_VERSION, RECORDS_MAX } from '../src/chronicle.js';
 import { LOADOUT_DEPTH, LOADOUT_VALUE_BAND, MASTERY_WIN_DEPTH, MASTERY_TEXT, cleanMastery, masteryFromRecords, addMastery } from '../src/data/mastery.js';
-import { loadoutsOf, findLoadout, masteryOf, loadoutOpen, openLoadouts, kitLabel, masteryNightEnd } from '../src/mastery.js';
+import { loadoutsOf, findLoadout, masteryOf, loadoutOpen, openLoadouts, kitLabel, masteryNightEnd, loadoutAt } from '../src/mastery.js';
 import { HINTS } from '../src/data/hints.js';
 import { HELP_TABS, tabText } from '../src/ui-help.js';
 import { WHATS_NEW, WHATS_NEW_ID } from '../src/ui-whatsnew.js';
@@ -310,6 +310,56 @@ test('the sim: the bot keeps and shoots the launcher it started with (the Scoutâ
   plain.player.inv.push({ ...sling, id: 'found-sling' });
   assert.equal(pb.keptLauncher(), null, 'a found sling is not kept');
   for (const c of reg.callings) assert.ok(!new Game(reg).newRun('mastery-std', c.id).player.inv.some((it) => g.idef(it).launcher), `${c.id}: no launcher in the standard kit`);
+});
+
+test('the sim: the Scout\u2019s unread scroll of mapping counts as mapping, is not read in town, and maps below (Bot.startScrolls)', () => {
+  const g = start('wanderer', 'scout', 'mastery-map');
+  const map = g.player.inv.find((it) => it.type === 's_map');
+  assert.ok(map && !g.isKnown(map), 'the kit teaches no title: the pack shows it unread (knowledge parity)');
+  assert.match(findLoadout(reg.calling.wanderer, 'scout').desc, /mapping not yet read/, 'and the card says so');
+  const bot = new Bot(g);
+  assert.ok(bot.startScrolls.has(map.id));
+  assert.equal(bot.knownInv('s_map'), map, 'the bot takes it for what the card says');
+  for (let i = 0; i < 40 && bot.housekeeping(); i++);
+  assert.ok(g.player.inv.includes(map) && !g.isKnown(map), 'not read in Emberwell to learn what it is');
+  g.enterLevel(1);
+  assert.ok(bot.housekeeping());
+  assert.ok(!g.player.inv.includes(map) && g.isKnown(map), 'read on arrival at depth 1');
+  // A bot made for a descent under way takes no found scroll for a starting one.
+  const h = start('wanderer', null, 'mastery-map');
+  h.s.turn = 50;
+  h.player.inv.push(h.makeItem('s_map'));
+  const late = new Bot(h);
+  assert.equal(late.startScrolls.size, 0);
+  assert.equal(late.knownInv('s_map'), null);
+  // Only the scrolls the card names: a mod calling's unread scrolls its card does
+  // not name stay unknown to the bot, as to the player (review of the Kits batch).
+  const sreg = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, [{ name: 'scribe', setup(api) {
+    api.addCalling({ id: 'scribe', name: 'Scribe', unlock: null, attr: { might: 10, agility: 10, wits: 10, grit: 10 }, desc: 'A dagger, leather and two scrolls nobody has read.',
+      setup(g2, give) { g2.player.equip.weapon = give('dagger').id; g2.player.equip.armour = give('leather').id; give('s_teleport'); give('s_summon'); } });
+  } }]);
+  const sg = new Game(sreg).newRun('mastery-scribe', { calling: 'scribe' }), sb = new Bot(sg);
+  for (const t of ['s_teleport', 's_summon']) {
+    assert.ok(!sg.isKnown(sg.player.inv.find((x) => x.type === t)), `${t} starts unread`);
+    assert.equal(sb.knownInv(t), null, `${t}: the card does not name it, so the bot does not know it`);
+  }
+  assert.equal(sb.startScrolls.size, 0);
+});
+
+test('a kit with at: 0 is open from the start; a missing or empty at is LOADOUT_DEPTH', () => {
+  const mk = (at) => buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, [{ name: 'starter-kit', setup(api) { api.addLoadout('wanderer', { id: 'starter', name: 'Starter', desc: 'A dagger.', ...(at === undefined ? {} : { at }), setup(g2, give) { g2.player.equip.weapon = give('dagger').id; } }); } }]);
+  const lo = (r) => findLoadout(r.calling.wanderer, 'starter');
+  const fresh = emptyChronicle();
+  const r0 = mk(0);
+  assert.equal(loadoutAt(lo(r0)), 0);
+  assert.ok(loadoutOpen(fresh, r0.calling.wanderer, 'starter'), 'open with a fresh Chronicle');
+  assert.ok(openLoadouts(r0, fresh).some((o) => o.loadout.id === 'starter'));
+  for (const at of [undefined, null, '']) assert.equal(loadoutAt(lo(mk(at))), LOADOUT_DEPTH, `at ${JSON.stringify(at)}`);
+  assert.equal(loadoutAt(lo(mk(3))), 3);
+  assert.equal(loadoutAt(lo(mk(-1))), LOADOUT_DEPTH);
+  assert.ok(!loadoutOpen(fresh, mk(null).calling.wanderer, 'starter'));
+  assert.match(root('MODDING.md'), /`at: 0`/);
+  makeRegistry(); // leave the Night card's names as the game's
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

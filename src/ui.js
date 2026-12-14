@@ -245,8 +245,9 @@ export class UI {
     this.closeModal();
     // A new descent: the title's notes about the last save are old news.
     this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false;
-    // The tier is remembered only from the character sheet (not today's descent, nor a walked road).
-    const tier = opts.walk || /^daily-/.test(String(seed ?? '')) ? clampTier(this.meta.build?.tier) : clampTier(build.tier);
+    // The tier is remembered only from the character sheet (not today's descent, nor a walked road,
+    // nor a build that names none: 'Same seed and character again' after a walk).
+    const tier = opts.walk || /^daily-/.test(String(seed ?? '')) || build.tier === undefined ? clampTier(this.meta.build?.tier) : clampTier(build.tier);
     this.meta.build = { ancestry: build.ancestry, calling: build.calling, attr: { ...build.attr }, name: build.name, ...(tier ? { tier } : {}), ...(build.loadout ? { loadout: build.loadout } : {}) };
     this.meta.kit = build.calling;
     this.persist(META_KEY, this.meta);
@@ -587,7 +588,7 @@ export class UI {
     }
     const shop = !html && lv.tiles[i] === T.SHOP && g.shopDef((lv.shops || []).find((q) => q.x === c.x && q.y === c.y)?.id);
     // Long game III: a district stall's wall says whose it is, or what opens it (src/stalls.js).
-    const stall = !html && !shop && lv.tiles[i] === T.HOUSE && g.stallTip?.(c.x, c.y);
+    const stall = !html && (shop ? shop.stall : lv.tiles[i] === T.HOUSE) && g.stallTip?.(c.x, c.y); // its doorway too
     if (stall) {
       html = `<h4><span class="g" style="color:${stall.colour || '#ffb860'}">${esc(stall.glyph || '+')}</span> ${esc(stall.name)}</h4>
         ${stall.keeper ? `<p class="k">Kept by ${esc(stall.keeper)}</p>` : ''}<p>${esc(stall.text)}</p>`;
@@ -1287,6 +1288,9 @@ export class UI {
     const p = g.player, st = g.stats(), A = g.attrEffects(), at = p.attr || {};
     const anc = this.reg.ancestry[g.s.ancestry], cal = this.reg.calling[g.s.kit];
     const kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit, loadout: g.s.loadout });
+    // An alternate kit's own words, with the calling's ability where the kit's leave it out.
+    const kitDef = cal ? findLoadout(cal, g.s.loadout) : null;
+    const calDesc = kitDef ? `${cal.ability && !(kitDef.desc || '').includes(cal.ability) ? `${cal.ability} ` : ''}${kitDef.desc || ''}` : cal?.desc;
     const [lo, hi] = diceRange(st.dice);
     const what = {
       might: `${signed(A.dmg)} melee damage · throws reach ${g.throwRange()}${A.throwDmg ? `, ${signed(A.throwDmg)} damage` : ''}`,
@@ -1310,7 +1314,7 @@ export class UI {
         </div>
         <div>
           ${anc ? `<h3 class="sect">${esc(anc.name)}</h3><p class="k">${esc(anc.desc || '')}</p>${anc.trait ? `<p><b>${esc(anc.trait.name)}.</b> ${esc(anc.trait.desc)}</p>` : ''}` : ''}
-          ${cal ? `<h3 class="sect">${esc(cal.name)}</h3><p class="k">${esc(cal.desc || '')}</p>` : ''}
+          ${cal ? `<h3 class="sect">${esc(kitLabel(cal.name, kitDef?.name))}</h3><p class="k">${esc(calDesc || '')}</p>` : ''}
           <h3 class="sect">Worn</h3>
           <ul class="effects">${EQUIP_SLOTS.map((slot) => { const it = g.equipped(slot); return `<li><b>${esc(SLOT_NAMES[slot] || slot)}:</b> ${it ? esc(g.itemName(it)) : '<span class="k">nothing</span>'}</li>`; }).join('')}</ul>
           <h3 class="sect">Perks</h3>
@@ -1636,7 +1640,7 @@ export class UI {
     const pay = (k) => {
       const svc = svcs[k]; if (!svc) return;
       const n = g.s.log.length;
-      if (!g.service(id, svc.id) && svc.cost(g) == null) g.msg(`${shop.keeper} shakes their head: you don’t need that now.`, 'dim');
+      if (!g.service(id, svc.id) && svc.cost(g) == null) g.msg(svc.refuse?.(g) || `${shop.keeper} shakes their head: you don’t need that now.`, 'dim');
       // A service that asks you to choose (the candle wall's rites): the choice
       // shows instead, and the shop comes back once it is made or walked away from.
       if (g.s.pendingChoice) { this.onModalClose = null; this.closeModal(); return; }

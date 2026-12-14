@@ -32,8 +32,9 @@ export function masteryOf(chron, callingId) {
   return cleanCallingMastery(m);
 }
 
-// The depth a kit asks for (LOADOUT_DEPTH unless it says otherwise).
-export const loadoutAt = (lo) => (Number.isFinite(Number(lo?.at)) && Number(lo.at) > 0 ? Number(lo.at) : LOADOUT_DEPTH);
+// The depth a kit asks for (LOADOUT_DEPTH unless it says otherwise; `at: 0`
+// opens it from the start, and a missing or empty `at` is LOADOUT_DEPTH).
+export const loadoutAt = (lo) => { const a = lo?.at; return a != null && a !== '' && Number.isFinite(Number(a)) && Number(a) >= 0 ? Number(a) : LOADOUT_DEPTH; };
 
 // Is `lo` (one of `calling`'s kits, or its id) open in this Chronicle?
 export function loadoutOpen(chron, calling, lo) {

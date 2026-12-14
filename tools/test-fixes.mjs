@@ -1337,6 +1337,28 @@ test('ui-7: the character sheet keeps an aim, as Help does', () => {
   });
 });
 
+test('mastery-1: the character sheet tells the kit carried, keeping the calling\'s ability where the kit\'s words leave it out', () => {
+  withPage(() => {
+    const sheet = (calling, loadout) => {
+      const g = quiet(() => new Game(reg).newRun('mastery1', { calling, ...(loadout ? { loadout } : {}) })), ui = bareUi(g);
+      let html = '';
+      ui.openModal = (h) => { html = h; };
+      ui.showCharacter();
+      return html.replace(/&#39;|&rsquo;|&amp;/g, (m) => ({ '&#39;': "'", '&rsquo;': '\u2019', '&amp;': '&' })[m]);
+    };
+    const scout = sheet('wanderer', 'scout'), lo = (c, id) => reg.calling[c].loadouts.find((x) => x.id === id);
+    assert.ok(scout.includes('Wanderer (Scout)</h3>'), 'the kit by name');
+    assert.ok(scout.includes(lo('wanderer', 'scout').desc), 'the Scout\'s own gear');
+    assert.ok(!scout.includes(reg.calling.wanderer.desc), 'not the standard kit\'s');
+    const runner = sheet('shade', 'gloamrunner');
+    assert.ok(runner.includes(`${reg.calling.shade.ability} ${lo('shade', 'gloamrunner').desc}`), 'Knocks softly (q), then the kit');
+    for (const [c, k] of [['wickwright', 'brandbearer'], ['votary', 'pilgrim']]) assert.ok(sheet(c, k).includes(reg.calling[c].ability), `${c}: its ability`);
+    assert.ok(!sheet('archivist', 'courier').includes('Knows every scroll on sight. Knows'), 'said once');
+    const std = sheet('shade', null);
+    assert.ok(std.includes(`Night walker</h3><p class="k">${reg.calling.shade.desc}`), 'the standard kit as before');
+  });
+});
+
 test('ui-8: the pack sheet marks the relic\'s own row, not the row at its place in the pack', () => {
   const g = newGame('ui8'), p = g.player;
   const blade = g.makeItem('r_blade'), potion = g.makeItem('p_heal');

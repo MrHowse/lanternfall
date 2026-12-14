@@ -297,7 +297,9 @@ prayers paid in devotion) learns that school's workings as it levels (see
 the calling's id. The Wickwright also sets `maxOil` (1800) in its `setup`. A
 calling's **`devotion`** is the devotion it starts each descent with (the
 Votary's 6), and the trait field **`devout`** is added to every devotion it
-earns (the Votary's 1).
+earns (the Votary's 1). An optional **`ability`** is the calling's own power in
+a sentence (the Night walker's "Knocks softly (q)."): the character sheet shows
+it above an alternate kit's `desc` that leaves it out.
 
 ### Alternate kits
 
@@ -305,8 +307,8 @@ Calling mastery (long game III): every calling has a second kit, its
 **`loadouts`**: `[{ id, name, desc, at, setup(game, give, calling) }]`. Players
 see the word "kit"; the code says `loadout`, because `game.s.kit` already means the
 calling's id. A kit opens once the player has taken that calling to depth `at`
-(`LOADOUT_DEPTH`, 6, in `src/data/mastery.js`; a win counts as 15) in any
-descent. `build.loadout` picks one (`validateBuild` refuses an id the calling
+(`LOADOUT_DEPTH`, 6, in `src/data/mastery.js`, when `at` is missing; a win
+counts as 15) in any descent; `at: 0` opens it from the first descent. `build.loadout` picks one (`validateBuild` refuses an id the calling
 does not have, with an error, and the standard kit is played); its `setup`
 replaces the calling's own, and gets the calling as its third argument (the
 Brand-bearer reads `calling.maxOil`). Whether the kit is open is the UI's
@@ -317,7 +319,9 @@ too if you add its test, to three rules:
 
 - the same perks, traits, `maxOil`, bonuses, level, school and known items as the
   calling's own `setup` (copy those lines: `grantPerk`, `gainXp`, `identify`,
-  `player.bonus`, `player.maxOil`);
+  `player.bonus`, `player.maxOil`), so a kit's item its calling does not know
+  stays unread, under a strange title (the Scout's scroll of mapping): say so on
+  the card;
 - gear worth within a quarter of the standard kit's (`LOADOUT_VALUE_BAND`, by
   `game.itemValue`);
 - no more potions of healing.
@@ -784,7 +788,9 @@ the price in gold, `0` for free (the sheet says *free*), or `null` when it is no
 `shown(game)` (optional) hides the service from the sheet while it returns false, for a
 service that opens later (the candle wall's rites). `note(game)` (optional) is shown on
 the sheet in place of the price (Sister Ama's blessings: "30-60 gold", since each
-is paid in its own choice). `apply` may set `game.s.pendingChoice`
+is paid in its own choice). `refuse(game)` (optional) is what the sheet says when the
+service is pressed while `cost` is `null` (a stall's trade: nothing to match, or the
+fee too high), in place of "you don't need that now". `apply` may set `game.s.pendingChoice`
 instead of returning a message: the shop sheet then gives way to the choice, and comes
 back once it is made or walked away from.
 
@@ -821,7 +827,10 @@ a walked road, or with `game.noStalls` (`sim --no-stalls`). With an empty Chroni
 the town is the town as it was, tile for tile (`tools/test-stalls.mjs`). Stalls are
 placed without dice after the town's own draws (`generateTown(rng, shops, stalls)`,
 `placeStall`); a town kept in a save from before them gets them on load (`fitStalls`,
-beside `fitShops`: paving only, never on anyone, a second call adds none).
+beside `fitShops`: paving only, never on anyone or anything lying there, a second
+call adds none). An open stall whose mod is removed reads as a plain house: no door,
+no tooltip, its lamp posts back to paving (a doorway someone stands in stays paving).
+Its plot stays its own, and with the mod back its door and lamp posts come back.
 
 ```js
 // A second Bellwater stall on spare plot 6: opens with Bellwater's three lamps.
@@ -832,6 +841,7 @@ api.addShop({
   trade: { kinds: ['potion', 'scroll'], same: true },
   services: [{ id: 'trade', name: 'Trade like for like',
     cost: (g) => g.stallTradeCost('stall_ferry'), note: (g) => g.stallTradeNote('stall_ferry'),
+    refuse: (g) => g.stallTradeRefusal('stall_ferry'),
     apply: (g) => { g.offerStall('stall_ferry'); return ''; } }],
 });
 ```
@@ -843,16 +853,22 @@ and never moves the run's dice. Each pairs one identified, tried, uncursed thing
 your pack that is not in use with one of theirs: the same kind (`same: true`) or any
 of `kinds`, a bow for a bow and a blade for a blade, never a relic, the stone, a
 ring that clings or anything kept off the shelves, no deeper than the shops stock,
-worth `STALL_TRADE.lo`-`hi` (0.6-1.25) times as much by definition value. The fee is
+worth `STALL_TRADE.lo`-`hi` (0.6-1.25) times as much by definition value (a wand's
+scaled by its charge, as `game.itemValue` prices it, so a spent wand is no match for
+a staff, which fills itself again). The fee is
 `STALL_TRADE.feeRate` (15%) of what you take, at least `feeMin` (5) gold, paid on
 choosing. What you take is identified (as shop goods are labelled); a weapon or
 armour keeps your old plus (never a minus) and loses the affix; a wand or staff
-keeps its share of charge. Each stall serves once a trip home
+keeps its share of charge, rounded down, and a staff gives a wand no more charges
+than it held. With nothing to match, or every fee more than your gold, the trade's
+cost is `null` and its note says which (`game.stallTradeNote(id)`; pressed, it says
+`game.stallTradeRefusal(id)`). Each stall serves once a trip home
 (`s.stalls.used[id] = trips`). Methods: `game.stallOffers(id)`, `game.offerStall(id)`,
 `game.stallTrade(id, invId, itemId)`, `game.townStalls()` (what this run's town holds;
 `stallsFor(chron, shops)` in `src/stalls.js` for any Chronicle), and the Cellar
 Hatch's `game.buyChalk()`: `CHALK.base` + `CHALK.perDepth` x deepest gold, and the next
-new depth you reach has its stairs down on your map (`s.chalk`, a `levelStart` handler).
+new depth you reach has its stairs down on your map (`s.chalk`, a `levelStart` handler;
+a depth whose stairs are on your map already, from a Codex chapter, leaves it for the next).
 It is not sold once the deepest is 14 or more (`game.chalkSpent()`): the only new
 depth left is the Warden's hall, which has no stairs down. A stall without `trade`
 (the Cellar Hatch) says "see what they offer" in its tooltip, not "trade".
@@ -2646,8 +2662,15 @@ Other things to know:
   `nightCardLines(changes)` in `src/ui-chronicle.js`): it folds lamps relit, kept
   lamps gone out, stalls opened and lore into one line each, puts what the Warden
   learnt tonight (a winner's calling, a deed: every line of the form "The Warden
-  will remember ….") first as one line, then cuts the rest. A line told only once
-  should not count on surviving the cut unless it is one of those.
+  will remember ….") first as one line, then a tier opened, then the other news
+  told only once (`onceLine(line)`: a new Ledger title, a stall opening, a carried
+  lantern's new name, Ama's milestones), then cuts the rest. Those once-only lines
+  are never cut: a card with more of them than four grows to show them all. A line
+  told only once should not count on surviving the cut unless it is one of those.
+  A card that is never shown (Same seed and character again, the Title screen)
+  keeps those once-only lines, at most `NIGHT_KEEP` (12), for the next card shown;
+  the rest of its news was that night's, and goes. Import and Undo import drop
+  them, as they were the replaced Chronicle's.
 - The event `'chron'` fires whenever `chronEvent` is called.
 - Daily descents (seeds starting `daily-`) still count towards totals and
   records, but give no flame memories.
@@ -3885,7 +3908,8 @@ it holds ("The Warden will remember the city burning again."), and keeps that ni
 in `chron.flags.wardenDeeds = { id: night }` (after the kept lamps burn down, so a
 lamp that goes out tonight is no deed). On the card the deeds learnt that night
 and a winner's calling read as one line, first, so the card's four-line cap never
-drops one (`foldWardenLines`). Not on a walked road or in today's descent (the
+drops one (`foldWardenLines`; a tier opened comes second). The Remnants' cantor names
+the deeds too, after the callings, as the hall will. Not on a walked road or in today's descent (the
 Warden remembers nobody there, callings or deeds: the same night for everyone) or
 with `game.noDeeds` (sim `--no-deeds`). The
 Warden gets `m.deeds` (the ids applied), the tooltip's "It remembers" lists their

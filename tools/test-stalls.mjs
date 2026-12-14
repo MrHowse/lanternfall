@@ -7,7 +7,13 @@
 // Run with: node tools/test-stalls.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Game } from '../src/game.js';
+import { Game, buildRegistry } from '../src/game.js';
+import { MONSTERS } from '../src/data/monsters.js';
+import { ITEMS } from '../src/data/items.js';
+import { PERKS } from '../src/data/perks.js';
+import { CALLINGS } from '../src/data/callings.js';
+import mods from '../mods/index.js';
+import { chapterPages } from '../src/echoes.js';
 import { T } from '../src/tiles.js';
 import { idx, distanceMap, generateTown, STALL_PLOTS, TOWN_PLOTS, stallSpots } from '../src/mapgen.js';
 import { emptyChronicle, advanceChronicle } from '../src/chronicle.js';
@@ -253,6 +259,61 @@ test('save and load in town with an open stall, a pending trade and a chalk: the
   assert.equal(b.level.tiles[idx(b.level, b.level.shops.find((s) => s.id === 'stall_nave').x, b.level.shops.find((s) => s.id === 'stall_nave').y)], T.SHOP);
 });
 
+test('fitStalls never walls in what lies in the street', () => {
+  // A town kept from before the stalls, with a mace dropped on the Lock-keepers' plot (the hunt's stalls-4).
+  const g = run('stalls-fit-items', allChron, { noStalls: true });
+  g.noStalls = false;
+  const r = stallSpots(STALL_PLOTS[2]).rect, lamp = stallSpots(STALL_PLOTS[3]).lamps[0];
+  g.s.items.push({ ...g.makeItem('mace'), x: r.x + 2, y: r.y + 1 }, { ...g.makeItem('p_heal'), x: lamp.x, y: lamp.y });
+  const loaded = new Game(reg, JSON.parse(JSON.stringify(g)));
+  assert.equal(loaded.level.stalls.length, 6);
+  for (const it of loaded.s.items) assert.equal(loaded.level.tiles[idx(loaded.level, it.x, it.y)], T.PAVE, `${it.type} still in the street`);
+  assert.notEqual(loaded.level.stalls.find((e) => e.id === 'stall_bellwater').plot, 2, 'the Lock-keepers took a spare plot');
+});
+
+test('a mod stall switched off reads as a plain house with no lamp posts; switched on again, its door comes back', () => {
+  // MODDING's own example, the Ferry Stall on spare plot 6 (the hunt's stalls-3 and seams-3).
+  const ferry = { name: 'ferry', setup(api) { api.addShop({
+    id: 'stall_ferry', stall: 'bellwater', plot: 6, name: 'The Ferry Stall', sign: 'Ferry', keeper: 'Old Peat', glyph: '~', colour: '#7a9aba',
+    sells: () => false, stock: 0, trade: { kinds: ['potion', 'scroll'], same: true },
+    services: [{ id: 'trade', name: 'Trade like for like', cost: (g) => g.stallTradeCost('stall_ferry'), note: (g) => g.stallTradeNote('stall_ferry'), apply: (g) => { g.offerStall('stall_ferry'); return ''; } }],
+  }); } };
+  const base = { monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS };
+  const on = buildRegistry(base, [...mods, ferry]), off = buildRegistry(base, mods);
+  const g = run('stalls-mod-off', allChron, {}, new Game(on));
+  const e = g.level.stalls.find((x) => x.id === 'stall_ferry'), posts = stallSpots(STALL_PLOTS[6]).lamps;
+  assert.equal(e.plot, 6);
+  const tile = (h, x, y) => h.level.tiles[idx(h.level, x, y)];
+  const check = (h, open, label) => {
+    assert.equal(tile(h, e.x, e.y), open ? T.SHOP : T.HOUSE, `${label}: the door`);
+    assert.equal(h.level.shops.some((sh) => sh.id === 'stall_ferry'), open, `${label}: the shop entry`);
+    for (const l of posts) {
+      assert.equal(tile(h, l.x, l.y), open ? T.LAMP : T.PAVE, `${label}: a lamp post`);
+      assert.equal(h.level.stallLamps.some((q) => q.x === l.x && q.y === l.y), open, `${label}: its glow`);
+    }
+    assert.equal(!!h.stallTip(e.rect.x, e.rect.y), open, `${label}: the tooltip`);
+  };
+  check(g, true, 'on');
+  const b = new Game(off, JSON.parse(JSON.stringify(g)));
+  check(b, false, 'off');
+  const c = new Game(on, JSON.parse(JSON.stringify(b)));
+  check(c, true, 'on again');
+  assert.equal(c.fitStalls(c.level), 0, 'nothing more the second time');
+  c.player.x = e.x; c.player.y = e.y;
+  assert.ok(c.interact() || c.s.shop === 'stall_ferry', 'its doorway works');
+  // The same through a town kept below and restored on the way home.
+  const d = new Game(on).newRun('stalls-mod-off', 'wanderer', { chronicle: allChron });
+  d.enterLevel(1);
+  const d2 = new Game(off, JSON.parse(JSON.stringify(d))); d2.enterLevel(0); check(d2, false, 'off, home again');
+  d2.enterLevel(1);
+  const d3 = new Game(on, JSON.parse(JSON.stringify(d2))); d3.enterLevel(0); check(d3, true, 'on, home again');
+  // Saved standing in its doorway, loaded without the mod: not walled in.
+  g.player.x = e.x; g.player.y = e.y;
+  const w = new Game(off, JSON.parse(JSON.stringify(g)));
+  assert.equal(tile(w, e.x, e.y), T.PAVE, 'the doorway someone stands in stays paving');
+  assert.equal(w.stallTip(e.rect.x, e.rect.y), null);
+});
+
 // ---------- the chalked way ----------
 
 test('the chalked way: priced by the deepest, once a trip, and the next new depth’s stairs are on your map', () => {
@@ -313,6 +374,26 @@ test('the chalked way is not sold once no new depth with stairs down is left (th
   assert.equal(h.level.stairs, null);
 });
 
+test('the chalked way keeps for the next new depth when a Codex chapter already shows the stairs', () => {
+  // A finished chapter puts its district's first stairs on the map (src/echoes.js):
+  // the chalk is not spent there for nothing (the hunt's stalls-2).
+  const c = structuredClone(allChron);
+  c.codex = {}; for (const p of chapterPages('chandlers')) c.codex[p.id] = { night: 1 };
+  const g = run('stalls-chalk-codex', c);
+  g.player.gold = 300;
+  g.enterLevel(1); g.enterLevel(2); g.enterLevel(1); g.enterLevel(0);
+  at(g, 'stall_cellarways');
+  assert.ok(g.service('stall_cellarways', 'chalk'));
+  const n = g.s.log.length;
+  g.enterLevel(1); g.enterLevel(2); g.enterLevel(3);
+  assert.equal(g.level.seen[idx(g.level, g.level.stairs.x, g.level.stairs.y)], 1, 'the Codex shows them');
+  assert.equal(g.s.chalk, true, 'the chalk is kept');
+  assert.ok(!g.s.log.slice(n).some((l) => l.text === STALL_TEXT.chalkFound), 'no arrow where none was needed');
+  g.enterLevel(4);
+  assert.equal(g.level.seen[idx(g.level, g.level.stairs.x, g.level.stairs.y)], 1, 'the next new depth gets it');
+  assert.equal(g.s.chalk, false);
+});
+
 // ---------- trades ----------
 
 test('a trade: same kind, worth within bounds, a fair fee, your plus and charge kept, once a trip, identified', () => {
@@ -331,8 +412,8 @@ test('a trade: same kind, worth within bounds, a fair fee, your plus and charge 
         assert.ok(def.trade.kinds.includes(to.kind) && (!def.trade.same || to.kind === from.kind), `${id}: ${from.id} -> ${to.id} kind`);
         assert.notEqual(to.id, from.id);
         assert.ok(!to.relic && to.kind !== 'quest' && !to.clings);
-        const v = (d) => d.value;
-        assert.ok(v(to) >= STALL_TRADE.lo * v(from) && v(to) <= STALL_TRADE.hi * v(from), `${from.id} ${v(from)} -> ${to.id} ${v(to)}`);
+        const v = (d) => d.value, worth = from.value * (from.kind === 'wand' ? 0.4 + 0.6 * Math.min(1, (it.charges || 0) / from.charges[1]) : 1);
+        assert.ok(v(to) >= STALL_TRADE.lo * worth && v(to) <= STALL_TRADE.hi * worth, `${from.id} ${worth} -> ${to.id} ${v(to)}`);
         assert.ok(to.depth[0] <= g.stockDepth(), 'no deeper than the shops stock');
         assert.ok(o.fee >= STALL_TRADE.feeMin);
       }
@@ -351,7 +432,7 @@ test('a trade: same kind, worth within bounds, a fair fee, your plus and charge 
       assert.ok(g.isKnown(got), 'identified, as shop goods are labelled');
       assert.ok(!got.veiled && !got.cursed && !got.affix, 'never untried, cursed or with an affix');
       if (['weapon', 'armour'].includes(reg.item[o.take].kind)) assert.equal(got.ench || 0, Math.max(0, was.ench || 0), 'your plus, no more');
-      if (reg.item[o.take].kind === 'wand') assert.equal(got.charges, Math.round((was.charges / g.idef(was).charges[1]) * reg.item[o.take].charges[1]), 'its share of charge');
+      if (reg.item[o.take].kind === 'wand' && g.idef(was).kind === 'wand') assert.equal(got.charges, Math.floor((was.charges / g.idef(was).charges[1]) * reg.item[o.take].charges[1] + 1e-9), 'its share of charge, never more');
       assert.equal(g.stallTradeCost(id), null, 'once a trip');
       assert.ok(!g.stallTrade(id, g.player.inv[0].id, o.take), 'no second trade this trip');
       assert.equal(g.stallTradeNote(id), STALL_TEXT.tradeNote(true));
@@ -361,6 +442,42 @@ test('a trade: same kind, worth within bounds, a fair fee, your plus and charge 
     assert.equal(g.stallUsed('stall_rootward'), false);
   }
   assert.ok(traded >= 20, `${traded} trades made`);
+});
+
+test('the Foundry: a wand is worth its charge, a spent wand is never offered a staff, and no trade hands back more charge', () => {
+  // A spent wand for a staff that fills itself again, then the full staff for a full
+  // wand, was a loop of wand charges bought with gold (the hunt's stalls-1).
+  let staves = 0;
+  for (let k = 0; k < 30; k++) {
+    const g = run(`stalls-foundry-${k}`, allChron);
+    g.player.gold = 1000; g.s.stats.deepest = 8;
+    const spent = give(g, 'w_fire', { charges: 0 }), full = give(g, 'w_lightning', { charges: 6 });
+    const def = reg.shop.stall_wickworks;
+    assert.ok(!g.stallCandidates(def, spent).some((d) => d.kind === 'staff'), 'a spent wand is no match for a staff');
+    if (g.stallCandidates(def, full).some((d) => d.kind === 'staff')) staves++;
+    // A staff gives a wand no more charges than it held, and no larger share.
+    for (const n of [0, 1, 2]) {
+      const st = give(g, 'st_snuff', { charges: n });
+      for (const w of reg.items.filter((d) => d.kind === 'wand')) {
+        const c = g.stallExtras(st, w.id).charges;
+        assert.ok(c <= n && c / w.charges[1] <= n / 2 + 1e-9, `st_snuff ${n}/2 -> ${w.id} ${c}`);
+      }
+      g.player.inv.splice(g.player.inv.indexOf(st), 1);
+    }
+    // A staff for a staff keeps its share, rounded down: a full one arrives full.
+    const fullSt = give(g, 'st_snuff', { charges: g.staffMax({ type: 'st_snuff' }) });
+    for (const to of ['st_wick', 'st_tide']) assert.equal(g.stallExtras(fullSt, to).charges, g.staffMax({ type: to }), `full st_snuff -> ${to}`);
+    g.player.inv.splice(g.player.inv.indexOf(fullSt), 1);
+    // Wand for wand or staff: never a larger share than was handed over.
+    for (const c0 of [1, 2, 3]) {
+      const w = { ...full, charges: c0 };
+      for (const d of reg.items.filter((x) => x.kind === 'wand' || x.kind === 'staff')) {
+        const max = d.kind === 'wand' ? d.charges[1] : g.staffMax({ type: d.id });
+        assert.ok(g.stallExtras(w, d.id).charges / max <= c0 / 6 + 1e-9, `w_lightning ${c0}/6 -> ${d.id}`);
+      }
+    }
+  }
+  assert.ok(staves > 0, 'a charged wand can still be traded for a staff');
 });
 
 test('nothing unknown, untried, cursed or in use can be handed over; no trade unless offered; fee and pack checked', () => {
@@ -390,10 +507,21 @@ test('nothing unknown, untried, cursed or in use can be handed over; no trade un
   assert.equal(g.stallTradeCost('stall_rootward'), null);
   assert.equal(g.stallTrade('stall_rootward', offer.give, offer.take), false);
   assert.ok(g.player.inv.includes(mace), 'kept');
-  // Nothing to offer: the service is not needed.
+  // Too poor: the button says the lowest fee, and pressing it says you can't afford it
+  // (the hunt's stalls-6: it said "you don't need that now").
+  const low = Math.min(...g.stallOffers('stall_rootward').map((o) => o.fee));
+  assert.equal(g.stallTradeNote('stall_rootward'), STALL_TEXT.notePoor(low));
+  const svc = reg.shop.stall_rootward.services[0];
+  assert.equal(svc.refuse(g), STALL_TEXT.poor(low));
+  g.player.gold = 1000;
+  assert.equal(g.stallTradeNote('stall_rootward'), STALL_TEXT.tradeNote(false));
+  // Nothing to offer: the service is not needed, and says so.
   const h = run('stalls-refuse-2', allChron);
   assert.equal(h.stallOffers('stall_wickworks').length, 0);
   assert.equal(h.stallTradeCost('stall_wickworks'), null);
+  assert.equal(h.stallTradeNote('stall_wickworks'), STALL_TEXT.noteNone);
+  assert.equal(reg.shop.stall_wickworks.services[0].refuse(h), STALL_TEXT.none);
+  assert.match(root('src/ui.js'), /g\.msg\(svc\.refuse\?\.\(g\) \|\|/, 'the shop sheet says the service’s own refusal');
 });
 
 test('the offer is drawn on the stall’s own stream: the same however often you look, new each trip', () => {
@@ -483,6 +611,7 @@ test('teaching: What’s new, a once-only hint in town, the Emberwell help tab, 
   assert.ok(words < 280, `${words} words`);
   assert.match(root('src/ui-chronicle.js'), /stallMark\(band, c\)/, 'the Shaft marks a district’s stall');
   assert.match(root('src/ui.js'), /g\.stallTip\?\.\(c\.x, c\.y\)/, 'the tooltip on a stall’s wall');
+  assert.match(root('src/ui.js'), /\(shop \? shop\.stall : lv\.tiles\[i\] === T\.HOUSE\) && g\.stallTip/, 'and on its doorway (the hunt’s stalls-5)');
   assert.match(root('src/render.js'), /def\.sign \|\| def\.name/, 'signs use the short sign');
   assert.match(root('src/render.js'), /installStallsRender\(Renderer\)/);
 });

@@ -115,6 +115,76 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## Fixes (December 2026)
 
+- **The character sheet names the kit you carry.** With a second kit the
+  sheet (c) showed the calling's standard gear; it now heads the section with
+  the kit ("Wanderer (Scout)") and gives the kit's own gear, with the calling's
+  ability first where the kit's words leave it out (the Gloam-runner's "Knocks
+  softly (q)", the Brand-bearer's casting, the Pilgrim's prayers).
+  *For modders:* a calling's optional `ability`.
+- **The Scout's card says its scroll is unread.** A kit changes tools, not
+  knowledge, so the Scout's scroll of mapping is in the pack under a strange
+  title; the card said only "a scroll of mapping". It now says the scroll is not
+  yet read. The sim bot read that scroll in Emberwell on every Scout run to
+  learn what it was, and went down without it: it now counts a scroll the run
+  started with that the kit's card names as what the card says, and reads it on
+  arriving below. Its Scout measures weaker for it (README, the bot section, has
+  the figures).
+- **A mod kit with `at: 0` is open from the start.** It was taken as no `at` at
+  all and waited for depth 6.
+- **News told only once stays on a busy Night card.** A new Wick Ledger title,
+  a newly open Warden tier, a district's stall opening, a carried lantern's new
+  name and Sister Ama's milestones are said only once, and on a night with a
+  lot of news the card's four lines could cut them for good. They now come
+  right after what the Warden learnt, ahead of the night's other news, and a
+  card with more than four of them grows to show them all.
+  *For modders:* `onceLine(line)` and `foldOnceLines` in `src/ui-chronicle.js`.
+- **A skipped Night card keeps its news.** Leaving the end screen by "Same seed
+  and character again" or the Title screen showed no Night card, so a deed the
+  Warden learnt that night (or a new title, a tier, a stall) was never told.
+  The next Night card shown now tells it, once. A reload still drops it, and
+  so does importing a Chronicle (or Undo import): that news was the old one's.
+- **The Remnants' cantor names the Warden's deeds.** Its report on the Warden
+  counted the deeds in the health but said "It remembers nobody" when only
+  deeds held. It now names them after the callings, as the hall does.
+- **The hall's words on last night's lamps make sense on their own.** At tier 3,
+  when every lamp you lit was relit last night, the Warden's hall said "Another
+  lamp burns above you, relit last night too" with no lamp told before it. It
+  now says "A lamp burns above you, relit last night" (or "N lamps").
+- **Same seed and character again after a walked road keeps your tier.** The
+  replay is still played at tier 0, as the walk was, but the character sheet no
+  longer forgets the tier you chose.
+- **The Shaft after a descent ends shows the Chronicle as it now stands.** From
+  the end screen, or the title screen before a new descent, the Shaft still
+  marked kept lamps that had just gone out, with "it burns tonight" words, and
+  counted a gutterlight you tended twice. It now reads both from the Chronicle,
+  the same as after a reload.
+- **The Foundry no longer turns a spent wand into a staff.** A wand handed over
+  at the Foundry stall is now worth its charge, as every shop prices it, so an
+  empty wand is offered only wands, never a staff that fills itself again. A
+  staff traded for a wand gives it no more charges than the staff held, and no
+  trade hands back a larger share of charge than you gave. Trading a spent wand
+  for a staff and the refilled staff for a full wand was a cheap, endless source
+  of wand charges. *For modders:* `stallCandidates` values a wand as
+  `itemValue` does; `stallExtras` rounds a share down.
+- **A chalked way is not spent on stairs you already know.** Where a finished
+  Codex chapter puts a depth's stairs down on your map, the Cellar Hatch's chalk
+  now keeps for the next new depth, instead of being used up for nothing.
+- **A stall's doorway says what its walls say.** Hovering a district stall's
+  door now names whose it is, and the Cellar Hatch's says "see what they offer",
+  not "trade".
+- **A shut trade says why.** A stall's trade button now says "nothing of yours
+  they could match" or "fees from N gold", and pressing it gives that reason
+  instead of "you don't need that now". *For modders:* a service may give
+  `refuse(game)`, said when it is pressed while its cost is `null`;
+  `game.stallTradeRefusal(id)`.
+- **A mod stall switched off and on again keeps its door.** With its mod off, a
+  district stall from a mod now reads as a plain house, with no tooltip and no
+  glowing lamp posts, and nobody is left standing in a wall; switched back on,
+  its door and lamp posts come back. Before, it stayed a doorless block for the
+  rest of the descent.
+- **Stalls never wall in what lies in the street.** A stall stamped into a town
+  from an older save, or added by a mod, no longer goes up over an item lying
+  on its plot: it takes a free plot instead.
 - **A save with a removed mod's perk on offer loads.** A level-up offer that
   named a perk from a mod you have since removed made the save fail to load, and
   the run was deleted. The missing perk is now dropped from the offer (a fresh
