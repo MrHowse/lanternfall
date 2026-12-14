@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Game, INV_MAX, xpNeed, buildRegistry, MAX_DEPTH, SAVE_VERSION } from '../src/game.js';
 import { T, walkable } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
-import { makeRegistry } from './sim.mjs';
+import { makeRegistry, Bot } from './sim.mjs';
 import { STASH_MAX } from '../src/data/shops.js';
 import { MONSTERS } from '../src/data/monsters.js';
 import { ITEMS } from '../src/data/items.js';
@@ -2337,6 +2337,18 @@ test('districts-2: a magpie that falls takes its hoard down with it and drops it
   quiet(() => g.damage(mm, 999, 'melee', g.player));
   const gold = g.s.items.filter((it) => it.type === 'gold' && it.x === mm.x && it.y === mm.y).map((it) => it.qty).sort((a, b) => b - a);
   assert.deepEqual(gold, [40, 25]);
+});
+
+test('ai-4 (the bot): dry, with a flask in the pack and a kiting slinger it has given up chasing, the bot refills first', () => {
+  const g = field('fix-bot-dry', 3), p = g.player;
+  const m = g.spawn('slinger', 26, 19, { hunting: true }); m.target = { x: 22, y: 19 };
+  p.oil = 0; p.inv = p.inv.filter((it) => it.type !== 'oil'); p.inv.push(g.makeItem('oil'));
+  quiet(() => g.afterMove());
+  const bot = new Bot(g, {});
+  bot.chase = 40;
+  quiet(() => bot.step());
+  assert.ok(p.oil > 0, 'refilled');
+  assert.ok(!p.inv.some((it) => it.type === 'oil'));
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -368,6 +368,8 @@ export class Bot {
     if (threats.length && this.chase > 30 && p.hp > p.maxHp * 0.5) {
       if (this.chase > 80) this.chase = 0;
       this.notes.gaveUpChase = (this.notes.gaveUpChase || 0) + 1;
+      const flask = p.oil <= 0 && this.inv('oil'); // dark with a flask in the pack (a slinger kiting us): refill first
+      if (flask) { this.log('refuel'); return g.useItem(flask.id); }
       return this.explore(true);
     }
     if (threats.length) {
