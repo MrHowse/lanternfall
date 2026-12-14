@@ -15,6 +15,19 @@ What changed, newest first, written for players. Each entry ends with a short
   *For modders:* `WARDEN_LONG` and `LONG_MEMORY` in
   `src/data/warden-memory.js`, `game.wardenLongNow()`, the `wardenLearns` fx;
   `--tune LONG_MEMORY.off=1`.
+- **The Wick Ledger remembers you.** Clerk Odalys Penn writes down every
+  contract you finish, paid or not: one finished on the night you died still
+  counts. That standing earns titles (Lamp-runner at 3, Chalk-hand at 8,
+  Wick-sworn at 15, Friend of the Ledger at 30, Written in Red at 50), told on
+  the Night card, and opens new work on the board from the next descent: tend a
+  fallen delver's lantern, find a landmark in a district ahead of you, avenge the
+  lanterns a unique has taken (never while its grudge contract stands). Payouts
+  stay per run, at the board's usual rates. The board and the Line of the Flame
+  show your standing; a pen and a small bell as a contract is written down; a
+  once-only hint and a Help line. None of it on Today's descent or a walked road.
+  *For modders:* `chron.ledger` (Chronicle version 6, with a migration step),
+  `LEDGER_RANKS` in `src/data/ledger.js`, the `'contract'` event and reducer,
+  `game.ledgerKinds()`, `game.tellBounty(c)`, the `ledger` fx.
 
 ## Fixes (December 2026)
 

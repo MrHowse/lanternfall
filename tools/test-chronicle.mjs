@@ -454,7 +454,7 @@ test('grudge: a unique that took a lantern carries it, is tougher, lights up, an
   g.damage(m, 9999, 'melee', g.player);
   const drops = g.s.items.slice(items).map((it) => it.type);
   assert.ok(drops.includes('mace') && drops.includes('oil'));
-  assert.equal(g.s.chronOut.at(-1).act, 'avenged');
+  assert.equal(g.s.chronOut.filter((e) => e.t === 'gutter').at(-1).act, 'avenged'); // (group 10: the grudge contract's 'contract' event follows it)
   const r = advanceChronicle(g.s.chron, g.summary(), g.s.chronOut);
   assert.equal(r.chron.gutters.length, 0);
   assert.equal(memoriesFor(r.chron.line)[0]?.id !== 'grudge-unique', true, 'the grudge is settled');

@@ -326,7 +326,7 @@ export const HINTS = [
     text: 'A lantern from your line is still carried below. Its contract stands: no need to take it. Kill whoever carries it, then come back to be paid.' },
   // Group 10: the Wick Ledger remembers you (src/ledger.js), the first time a contract is finished in the dark.
   { id: 'ledger-standing', when: (g, e) => tick(e) && !S(g).daily && !S(g).walk && (S(g).chronOut || []).some((x) => x?.t === 'contract' && !x.act),
-    text: 'The Wick Ledger writes down every contract you finish, even if you never come back to be paid. Enough of them and it trusts you with new kinds of work, and a title.' },
+    text: 'The Wick Ledger writes down every contract you finish, paid or not. Enough of them and it trusts you with new kinds of work, and a title.' },
   { id: 'board', when: (g, e) => tick(e) && !!S(g).shop && !!g.shopDef?.(S(g).shop)?.board,
     text: 'The Wick Ledger posts jobs. Hold two at once, and come back up to be paid.' },
   { id: 'shop', when: (g, e) => tick(e) && !!S(g).shop && !g.shopDef?.(S(g).shop)?.board && !g.shopDef?.(S(g).shop)?.stash,

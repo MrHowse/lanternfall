@@ -632,6 +632,37 @@ and `game.claimBounties()` pays it with the others. `game.s.bounty.grudgePaid` a
 adds its own standing contracts by wrapping `standingBounties`, and gives their kind a
 title in `bountyTitle` and progress in `bountyProgress`.
 
+**The Ledger remembers you (group 10).** Every contract finished is told once
+(`game.tellBounty(c)`: the "Contract fulfilled" line, or quietly at the board for one
+done since the last check) and written into this descent's events as
+`{ t: 'contract', kind, id }`; paying it at the board adds `{ t: 'contract', act: 'paid',
+kind, id }`. The `'contract'` reducer (`src/ledger.js`) folds them into `chron.ledger =
+{ finished, paid, kinds: { kind: n } }` (Chronicle version 6). `finished` is your
+**standing**: it counts contracts finished on a night you died too, because the work was
+done. A contract pushes a `'ledger'` fx as it is written down (a pen and a desk bell).
+
+Standing gives ranks, `LEDGER_RANKS` in `src/data/ledger.js`, `{ at, title, opens }`:
+reaching one is told on the Night card, and `opens` names a contract kind the board
+adds to its draw from the next descent (`game.ledgerKinds()`, read from `game.s.chron`
+as the night began; none on Today's descent or a walked road). An empty Chronicle's board
+is drawn exactly as before.
+
+| At | Title | Opens |
+|---|---|---|
+| 3 | Lamp-runner | `'tend'`: tend a named gutterlight still burning below (`{ gutter, name, n: depth }`); done when this descent's flame has tended it. Gold as the grudge contract: 40 + 15 a depth. |
+| 8 | Chalk-hand | `'landmark'`: find any landmark of a district still ahead of you (`target`: the district id, `n`: its first depth, `base`: landmarks this run had found when you took it); only one found after taking it counts. Gold as reach-a-depth: 40 + 22 a depth. |
+| 15 | Wick-sworn | `'avenge'`: bring down a unique that has taken lanterns from your line (the lifetime tally, `chron.flags.carried`), never one whose grudge contract stands this descent nor one already brought down. Gold as bring-down-a-unique: 120 + 30 a depth, and two healing potions. |
+| 30 | Friend of the Ledger | (a title) |
+| 50 | Written in Red | (a title) |
+
+A unique is one thing to the board: a `'unique'` and an `'avenge'` contract on the same
+monster are never posted together. The engine side is `game.ledgerOffer(kind, rng,
+deepest, hi)`, `ledgerTitle(c)`, `ledgerProgress(c)` and `ledgerAccept(c)`; a mod can
+push its own rank (`LEDGER_RANKS.push({ at: 75, title: 'Ink in the Margins' })`, keep
+them in order) or wrap these to add a kind. The board shows your standing and the next
+rank (`game.ledgerLine()`), and the Chronicle's Line of the Flame shows it too. The bot
+(`tools/sim.mjs`) never takes contracts, so none of this moves the sim's win rate.
+
 ## Town and shops
 
 A run starts in **Emberwell**, the town at depth 0. It is lit everywhere, nothing hostile
@@ -2384,6 +2415,7 @@ JSON in the backup and put it back under the main key.
   mods: {},  // yours: keep anything here, under your mod's name
   legends: { met: {}, slain: {}, relics: {} },  // uniques met and slain, relics found: { id: runs }
   monsters: {},  // monster pages (version 4): { kind: { seen, fought, slain, slainBy, how } }
+  ledger: { finished: 0, paid: 0, kinds: {} },  // the Wick Ledger (version 6): contracts finished (paid or not), paid, by kind
 }
 ```
 
@@ -2482,11 +2514,15 @@ Other things to know:
 ### Versions and migrations
 
 The Chronicle carries its own schema version in `v` (`CHRONICLE_VERSION` in
-`src/chronicle.js`, now 5). The storage key keeps its `.v1` for good; only `v`
+`src/chronicle.js`, now 6). The storage key keeps its `.v1` for good; only `v`
 inside changes. Every way a Chronicle comes in (storage, an imported file, the
 sim's `--chronicle file.json`) goes through `migrateChronicle(c, ctx)`, which runs
 the steps in `CHRONICLE_MIGRATIONS` one version at a time: `CHRONICLE_MIGRATIONS[1]`
-turns a version 1 Chronicle into version 2, and so on. Version 5 (the Keeper
+turns a version 1 Chronicle into version 2, and so on. Version 6 (group 10, the
+Wick Ledger remembers you) added `chron.ledger` (`{ finished, paid, kinds }`): step 5
+starts it empty (`normaliseLedger`), keeping only the counts in a stray `ledger` key a
+hand-edited file may have; no older record kept the contracts a night finished, so
+nothing is guessed. Version 5 (the Keeper
 ending) added the totals `keeperWins` and `dawnWins` (`ENDING_TOTAL_KEYS`):
 step 4 sets each to 0 unless a finite count of 0 or more is already there.
 `dawnWins` had been counted since the Dawn Road without a step; old records
