@@ -553,6 +553,10 @@ test('touch wording: no hint that names a key keeps press, hover, click or a bar
   assert.equal(touchText('Drink a potion, or rest (r) when nothing is near.', KEYMAP), 'Drink a potion, or rest when nothing is near.');
   assert.equal(touchText('Hover over a monster to see it.', KEYMAP), 'Hold a finger on a monster to see it.');
   assert.equal(touchText('Enter Buy', KEYMAP), 'Buy');
+  // Sweep log lines: spare gear left lying names Pick up; the canal ask names no key or button.
+  assert.equal(touchText('You leave a dagger: your pack is nearly full. Press g to take it.', KEYMAP), 'You leave a dagger: your pack is nearly full. Tap Pick up to take it.');
+  const swim = 'The way on is through the canal. Each stroke may cost one of your 2 flasks of oil. Do the same again to swim.';
+  assert.equal(touchText(swim, KEYMAP), swim);
   // Taking a set-down lantern back is the bar's Pick up lantern, not the tray's Set down (which then reads Pick up).
   assert.match(touchText(HINTS.find((h) => h.id === 'set-down').text, KEYMAP), /tap Pick up lantern to take it back\.$/);
   assert.equal(touchText('Walk back to it and press d or g to pick it up.', KEYMAP), 'Walk back to it and tap Pick up lantern to pick it up.');

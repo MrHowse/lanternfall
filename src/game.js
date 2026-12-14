@@ -1533,14 +1533,14 @@ export class Game {
       // with the pack nearly full, spare weapons and armour are left lying.
       if (!take && this.s.ignore[it.id] === true) continue;
       if (!take && this.spareGear(it)) {
-        if (this.s.ignore[it.id] !== 'gear') this.msg(`You leave ${this.aName(it)}: your pack is nearly full (g to take it).`, 'dim');
+        if (this.s.ignore[it.id] !== 'gear') this.msg(`You leave ${this.aName(it)}: your pack is nearly full. Press g to take it.`, 'dim');
         this.s.ignore[it.id] = 'gear';
         continue;
       }
       if (!this.addToInventory(it)) {
         if (d.relic || d.id === 'p_heal') {
-          if (this.s.ignore[it.id] !== 'full') this.msg(`Pack full: drop something to take ${this.aName(it)}.`, 'warn');
-          this.interrupt = 'pack';
+          // Stops auto only on the first sighting, the one that says why (later trips pass over it).
+          if (this.s.ignore[it.id] !== 'full') { this.msg(`Pack full: drop something to take ${this.aName(it)}.`, 'warn'); this.interrupt = 'pack'; }
         } else if (!this.s.ignore[it.id]) this.msg(`You see ${this.aName(it)} here, but your pack is full.`, 'warn');
         this.s.ignore[it.id] = 'full'; // explore comes back for it once there is room
         continue;

@@ -419,7 +419,7 @@ export function guardWater(proto) {
   // - exploreStep and travelStep (auto-explore and travel, not the bot's own
   //   steps): once a level, before a path first takes you into a canal while
   //   you carry oil flasks, stop and say what a swim may cost (Playability P4).
-  for (const [name, how] of [['exploreStep', 'Explore'], ['travelStep', 'Go']]) {
+  for (const [name, how] of [['exploreStep', 'Explore'], ['travelStep', 'Do the same']]) {
     const base = proto[name];
     proto[name] = function swimAsking(...args) {
       this._swimAsk = how;

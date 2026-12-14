@@ -251,7 +251,7 @@ await test('P3: a nearly full pack leaves spare gear (g takes it); explore does 
   g.move(1, 0);
   assert.ok(g.s.items.includes(sword), 'left lying');
   assert.equal(g.s.ignore[sword.id], 'gear');
-  assert.match(g.s.log.map((e) => e.text).join('\n'), /You leave a dagger: your pack is nearly full \(g to take it\)\./);
+  assert.match(g.s.log.map((e) => e.text).join('\n'), /You leave a dagger: your pack is nearly full\. Press g to take it\./);
   const potion = g.makeItem('p_heal', { x: 6, y: 7 });
   g.s.items.push(potion);
   assert.ok(g.pickup());
@@ -270,6 +270,12 @@ await test('P3: a nearly full pack leaves spare gear (g takes it); explore does 
   g3.move(1, 0);
   assert.equal(g3.interrupt, 'pack');
   assert.match(lastLog(g3), /^Pack full: drop something to take /);
+  // A second trip over it does not stop auto in silence: it passes (the first stop said why).
+  const nMsg = g3.s.log.length;
+  g3.move(-1, 0); g3.interrupt = null; g3.move(1, 0);
+  assert.equal(g3.interrupt, null, 'no silent stop on the second visit');
+  assert.equal(g3.s.log.length, nMsg, 'and no new line');
+  assert.equal(g3.player.x, 6, 'standing on the relic again');
 });
 
 // ---------- P4 ----------
@@ -299,6 +305,13 @@ await test('P4: explore with flasks asks once a level before its first stroke, t
   let r2 = null;
   for (let k = 0; k < 40 && !r2 && !g2.inCanal(); k++) r2 = g2.exploreStep();
   assert.equal(g2.inCanal(), true);
+  // Travel asks in words that fit a click, a tap or a stairs key alike.
+  const g3 = canalGame();
+  g3.player.inv = g3.player.inv.filter((it) => it.type !== 'oil');
+  assert.ok(g3.addToInventory(g3.makeItem('oil', { qty: 1 })));
+  let r3 = null;
+  for (let k = 0; k < 40 && !r3; k++) r3 = g3.travelStep(20, 7);
+  assert.match(r3, /flask of oil\. Do the same again to swim\.$/);
 });
 
 await test('P4: a lost flask stops auto and is a bad line with a callout; a crossing is one line', () => {
@@ -351,6 +364,15 @@ await test('P5: a dry lantern with a flask: explore refuses once and names it; t
   assert.ok(flaskHint.when(g, { t: 'tick' }) && !out.when(g, { t: 'tick' }));
   p.inv = p.inv.filter((it) => it.type !== 'oil');
   assert.ok(!flaskHint.when(g, { t: 'tick' }) && out.when(g, { t: 'tick' }));
+  // On the Dawn road the stone lights the way: no refusal, no dry-lantern hint.
+  assert.ok(g.addToInventory(g.makeItem('oil', { qty: 4 })));
+  delete g.s.dryAsk;
+  g.onDawnRoad = () => true;
+  assert.equal(g.dryRefusal(), null, 'no refusal on the Dawn road');
+  assert.ok(!flaskHint.when(g, { t: 'tick' }), 'no oil-out-flask hint on the road');
+  p.inv = p.inv.filter((it) => it.type !== 'oil');
+  assert.ok(!out.when(g, { t: 'tick' }), 'no oil-out hint on the road');
+  delete g.onDawnRoad;
 });
 
 // ---------- P6 ----------
@@ -476,6 +498,9 @@ await test('P10: an, not a; the echo of a night before yours; the stairs line ke
   foe(g, 'inkling', 9, 7);
   if (g.reg.monster.inkling) assert.ok(g.s.log.some((e) => e.text === 'You see an inkling.'), g.s.log.map((e) => e.text).slice(-3).join(' | '));
   assert.equal(ECHO_TEXT.seenOld, 'A pale shimmer hangs in your light: an echo of a night long before yours.');
+  // The once-only echo hint fits both kinds of echo (it follows either line).
+  const echoHint = HINTS.find((h) => h.id === 'echo').text;
+  assert.ok(!/last night|before yours/.test(echoHint), echoHint);
   const p = g.player;
   p.x = 37; p.y = 10; g.afterMove();
   g.autoDescend = true; g.move(1, 0); g.autoDescend = false;

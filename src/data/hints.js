@@ -113,7 +113,7 @@ export const HINTS = [
     text: 'Home is up the stairs (<), every depth, and everything hunts you. Hollows climb after you; a relit lamp keeps them off. Falling now still wins.', key: '<' },
   { id: 'hp-half', when: (g, e) => tick(e) && below(g) && P(g).hp > 0 && P(g).hp < P(g).maxHp / 2 && !['wick', 'candle'].includes(g.magicSchool?.()), // a caster: hp-half-wick, hp-half-candle
     text: 'Below half. Drink a potion of healing from your pack, or rest (r) when nothing is near.', key: 'r' },
-  { id: 'oil-out', when: (g, e) => tick(e) && below(g) && P(g).oil <= 0 && !P(g).inv?.some((it) => it.type === 'oil'), // with a flask: oil-out-flask
+  { id: 'oil-out', when: (g, e) => tick(e) && below(g) && P(g).oil <= 0 && !g.onDawnRoad?.() && !P(g).inv?.some((it) => it.type === 'oil'), // with a flask: oil-out-flask
     text: 'Your lantern is dry. You can still see a step or two. Find oil, or turn back for Emberwell.' },
   { id: 'oil-low', when: (g, e) => tick(e) && below(g) && P(g).oil > 0 && P(g).oil < LOW_OIL,
     text: 'Oil runs low. Flasks fill the lantern; use them from the pack.', key: 'i' },
@@ -249,7 +249,7 @@ export const HINTS = [
     text: 'That one has a name. Uniques hit harder and carry relics. Nobody says you must fight it now.' },
   // Echoes of the last night and the Codex (src/echoes.js).
   { id: 'echo', when: (g, e) => tick(e) && typeof g.lastNightShown === 'function' && g.lastNightShown(),
-    text: 'That shimmer is an echo of the last night. Step into it while your light is up and watch what it remembers.' },
+    text: 'That shimmer is an echo of a night in this city. Step into it while your light is up and watch what it remembers.' },
   { id: 'codex', when: (g, e) => tick(e) && (S(g).chronOut || []).some((x) => x?.t === 'codex'),
     text: 'The Drowned Archive in Emberwell keeps that page. Read it there, or in the Chronicle under Codex.', key: ';' },
   // The Keeper ending (src/keeper.js): every Codex page known, below the town.
@@ -352,7 +352,7 @@ export const HINTS = [
   { id: 'touch', when: (g, e) => tick(e) && below(g) && !!g.touchControls,
     text: 'Hold a finger on anything to read it. Pinch to zoom. The pad moves you: hold an arrow to run; its middle waits. Light holds the lantern’s dial and arts.' },
   // ---- the sweep, batch Playability (P5, P10): texts that fit who you are ----
-  { id: 'oil-out-flask', when: (g, e) => tick(e) && below(g) && P(g).oil <= 0 && !P(g).lantern && !!P(g).inv?.some((it) => it.type === 'oil'),
+  { id: 'oil-out-flask', when: (g, e) => tick(e) && below(g) && P(g).oil <= 0 && !P(g).lantern && !g.onDawnRoad?.() && !!P(g).inv?.some((it) => it.type === 'oil'),
     text: 'Your lantern is dry, but you carry oil. Use a flask from your pack to fill it before you go on.', key: 'i' },
   { id: 'devotion-open', when: (g, e) => !!e && e.t === 'devotion' && g.magicSchool?.() !== 'candle' && votaryOpen(g),
     text: 'Devotion (✝) is earned by giving light away. Only a votary prays with it, and you have unlocked the Votary: choose one on your next descent.', gap: 0 },

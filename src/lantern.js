@@ -250,7 +250,7 @@ export const lanternMethods = {
   dryRefusal() {
     const p = this.player, s = this.s;
     if (p.oil > 0) { if (s.dryAsk) delete s.dryAsk; return null; }
-    if (s.dryAsk === 'go' || p.noLantern || p.lantern || s.depth === 0 || !this.flasks()) return null;
+    if (s.dryAsk === 'go' || p.noLantern || p.lantern || s.depth === 0 || this.onDawnRoad?.() || !this.flasks()) return null; // the Dawnstone lights the road
     const here = `${s.depth}:${p.x},${p.y}:${s.turn}`;
     if (s.dryAsk === here) { s.dryAsk = 'go'; return null; } // asked: on in the dark until it is filled
     s.dryAsk = here;

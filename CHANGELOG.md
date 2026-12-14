@@ -112,8 +112,9 @@ What changed, newest first, written for players. Each entry ends with a short
 - **Your pack keeps its letters.** An item keeps the letter it got when you
   picked it up until it leaves the pack. What you drop stays where you dropped
   it until you take it with `g`. With fewer than four slots free, spare weapons
-  and armour are left lying ("g to take it") and explore no longer walks to
-  them; a relic or a potion of healing meeting a full pack stops you. Dropping
+  and armour are left lying ("Press g to take it.") and explore no longer walks
+  to them; a relic or a potion of healing meeting a full pack stops you once,
+  with a line that says why. Dropping
   what you wear or wield asks first. *For modders:* `src/letters.js`
   (`packLetters`, `byLetter`), `PACK_SPARE`, `game.spareGear(it)`.
 - **The log gives the numbers.** "The goblin hexer zaps a hex at you (3).",
