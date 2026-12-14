@@ -3,12 +3,22 @@
 //   empty     a first night: nothing found, nothing unlocked
 //   veteran   forty nights in: every Lore of Ruin entry a player can find (none
 //             still to come) and every landmark
-//             found, lamps lit night after night, every page of the Codex (one a
+//             found, lamps lit night after night (four a night, in turn round
+//             all thirteen, so every lamp has burned by night 4 and every
+//             district stall is open; the last nights' lamps are still kept),
+//             a contract finished every night (Ledger-sworn, every kind of
+//             contract open), every calling taken past depth 6 (every second
+//             kit open), every page of the Codex (one a
 //             night, nights 1-18, so every chapter's stairs are known), three
 //             wins (so the Warden remembers three callings), the last of them a
 //             keeper win (the Dawnstone set back, so every calling is open, the
 //             Archivist too), and three deaths since the last win (a line of the
-//             flame, flame memories and gutterlights below)
+//             flame, flame memories and gutterlights below). So the Warden
+//             also remembers every deed (src/deeds.js): the city relit, the
+//             Ledger's name, a lamp kept. Changed in long game III ("The Warden
+//             remembers more"): before it, the same four lamps (depths 2-5)
+//             every night and no contracts, so earlier --band figures are not
+//             comparable with later ones.
 //   veteran-magic  the veteran, but its last two wins were a wickwright and a
 //             votary, so the Warden remembers both (Magic and the Chapel: the
 //             spellWard and shrugPrayer memories; the plain veteran never meets
@@ -31,6 +41,8 @@ import { Game } from '../src/game.js';
 import { advanceChronicle, emptyChronicle, normaliseChronicle } from '../src/chronicle.js';
 import { WARDEN_MEMORY_MAX } from '../src/data/warden-memory.js';
 import { CODEX } from '../src/data/echoes.js';
+import { LEDGER_KINDS, LEDGER_UNLOCK } from '../src/data/ledger.js';
+import { LAMP_DEPTHS } from '../src/data/lamps.js';
 
 export const VETERAN_NIGHTS = 40;
 // The wins, by night and calling. The last three wins are what the Warden remembers.
@@ -46,6 +58,18 @@ const LAST_DEATHS = [
   { night: 40, name: 'Piers Mallow', calling: 'shade', depth: 11, killer: 'knight', oil: 340 },
 ];
 const LAMPS_A_NIGHT = 4;
+// The lamps relit on a night: four, in turn round all thirteen (night 1 lights
+// depths 2-5, night 2 6-9, ...), so all have burned by night 4.
+const LAMP_SPAN = LAMP_DEPTHS[1] - LAMP_DEPTHS[0] + 1;
+export const veteranLamps = (night) => Array.from({ length: LAMPS_A_NIGHT }, (_, i) => LAMP_DEPTHS[0] + ((LAMPS_A_NIGHT * (night - 1) + i) % LAMP_SPAN));
+// The Wick Ledger: one contract finished a night, the kinds in turn (a new kind
+// joins the turn once the standing before that night opens it), paid on the
+// nights won (a death never comes home to be paid).
+const BASE_CONTRACTS = ['slay', 'unique', 'depth', 'relight'];
+export function veteranContract(night) {
+  const open = [...BASE_CONTRACTS, ...LEDGER_KINDS.filter((k) => night - 1 >= LEDGER_UNLOCK[k])];
+  return open[(night - 1) % open.length];
+}
 // Magic and the Chapel: wayside candles lit a night (so the Votary is open), and devotion earned.
 export const VOTIVES_A_NIGHT = 3;
 
@@ -83,7 +107,10 @@ export function veteranChronicle(reg, wins = VETERAN_WINS) {
     // Lore and landmarks come in a few a night, all found by night 20.
     for (let i = night - 1; i < lore.length; i += 20) events.push({ t: 'lore', id: lore[i] });
     for (let i = night - 1; i < landmarks.length; i += 20) events.push({ t: 'landmark', id: landmarks[i], depth: 3 });
-    for (let i = 0; i < LAMPS_A_NIGHT; i++) events.push({ t: 'lampLit', depth: 2 + i });
+    for (const depth of veteranLamps(night)) events.push({ t: 'lampLit', depth });
+    const kind = veteranContract(night);
+    events.push({ t: 'contract', act: 'done', kind, id: `veteran-${night}` });
+    if (won) events.push({ t: 'contract', act: 'paid', kind, id: `veteran-${night}` });
     // The Codex: one page a night, every page by night 18.
     if (CODEX[night - 1]) events.push({ t: 'codex', id: CODEX[night - 1].id });
     if (won) events.push({ t: 'win', calling: won });

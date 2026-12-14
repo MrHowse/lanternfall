@@ -13,7 +13,7 @@ import { makeExport, readExport } from '../src/transfer.js';
 import { SAVE_VERSION } from '../src/game.js';
 import * as L from '../src/data/lamps.js';
 import { STALL_TEXT } from '../src/data/stalls.js';
-import { veteranChronicle, v1VeteranText } from './chronicle-fixtures.mjs';
+import { veteranChronicle, veteranLamps, v1VeteranText } from './chronicle-fixtures.mjs';
 import { makeRegistry } from './sim.mjs';
 import { HINTS } from '../src/data/hints.js';
 import { WHATS_NEW } from '../src/ui-whatsnew.js';
@@ -70,12 +70,14 @@ test('register: a name list stays short; the first lighter and tonight\'s never 
 test('register: the Night card tells of a lamp relit for the first time, once per night, folded; and when all thirteen have burned', () => {
   let c = emptyChronicle();
   let r = night(c, 'A', [2, 3, 4]);
+  // Kept lamps burning down (src/kept.js) and the Warden's deeds (src/deeds.js) have their own lines.
+  const noKept = (ls) => ls.filter((l) => !/has gone out|gutters\.$|^The Warden will remember/.test(l));
+  r.changes = noKept(r.changes);
   // Long game III: a district's last lamp also opens its stall in Emberwell (src/stalls.js);
   // the Cellarways have one lamp, the Chandlers' Ward three.
   assert.deepEqual(r.changes, [L.REGISTER_TEXT.firstOne(2), STALL_TEXT.opens('The Cellarways'), L.REGISTER_TEXT.firstOne(3), L.REGISTER_TEXT.firstOne(4)]);
   assert.deepEqual(foldLampLines(['x', ...r.changes, 'y']), ['x', L.REGISTER_TEXT.firstMany([2, 3, 4]), STALL_TEXT.opens('The Cellarways'), 'y']);
   r = night(r.chron, 'B', [2, 5]);
-  const noKept = (ls) => ls.filter((l) => !/has gone out|gutters\.$/.test(l)); // kept lamps burning down (src/kept.js)
   r.changes = noKept(r.changes);
   assert.deepEqual(r.changes, [L.REGISTER_TEXT.firstOne(5), STALL_TEXT.opens('The Chandlers’ Ward')], 'an old lamp says nothing');
   assert.deepEqual(foldLampLines(r.changes), r.changes);
@@ -181,7 +183,7 @@ test('register: the Shaft marks every lamp on the title screen, and adds the cou
 test('register: export and import carry it whole (round trip)', () => {
   const vet = veteranChronicle(reg);
   const c = night(vet, 'Odile Marsh', [9, 12]).chron;
-  assert.equal(lampRegister(c).ever, 6);
+  assert.equal(lampRegister(c).ever, 13, 'the veteran has relit every lamp (long game III: the fixture turns round all thirteen)');
   const text = JSON.stringify(makeExport({ chronicle: c, settings: { zoom: 30 } }));
   const r = readExport(text, { saveVersion: SAVE_VERSION });
   assert.ok(r.ok, r.error);
@@ -195,10 +197,14 @@ test('register: export and import carry it whole (round trip)', () => {
 test('register: the veteran fixture has its lamps in the register', () => {
   const vet = veteranChronicle(reg);
   const R = lampRegister(vet);
-  assert.equal(R.ever, 4);
+  assert.equal(R.ever, 13);
   assert.equal(R.unrecorded, 0);
-  assert.equal(lampEntry(vet, 2).relit, 40);
+  // Four a night in turn round all thirteen (veteranLamps): count the nights each was relit.
+  const relit = (d) => Array.from({ length: vet.night }, (_, i) => veteranLamps(i + 1)).filter((l) => l.includes(d)).length;
+  for (let d = 2; d <= 14; d++) assert.equal(lampEntry(vet, d).relit, relit(d), `depth ${d}`);
   assert.equal(lampEntry(vet, 2).firstBy, 'Night 1');
+  assert.equal(lampEntry(vet, 14).firstBy, 'Night 4');
+  assert.equal(R.allNight, 4);
 });
 
 test('register: registerLamp is usable on its own (mods)', () => {

@@ -33,6 +33,7 @@ import { districtMethods } from './districts.js';
 import { photicMethods } from './photic.js';
 import { tellMethods } from './tells.js';
 import { loreMethods, addLoreFilter } from './lore.js';
+import { addWardenDeed } from './data/warden-memory.js';
 import { addSection } from './tooltip.js';
 import { SURFACES } from './data/surfaces.js';
 import { DAZZLE_ACC, MARK_ACC } from './data/lanternarts.js';
@@ -2263,6 +2264,7 @@ export function buildRegistry(base, mods = []) {
     affixes: (base.affixes || AFFIXES).map((d) => ({ ...d })), // words on single pieces of gear (src/data/affixes.js)
     spells: (base.spells || []).map((d) => ({ ...d })), // spells and prayers (src/magic.js); the magic pack adds the Wickwright's
     blessings: (base.blessings || []).map((d) => ({ ...d })), // Sister Ama's blessings (src/faith.js); the faith pack adds them
+    wardenDeeds: {}, // the Warden's deeds (src/deeds.js); the lamps pack adds the built-in ones
     hooks: {},
     filters: {},
     generators: {},
@@ -2311,6 +2313,8 @@ export function buildRegistry(base, mods = []) {
     // A Lore of Ruin entry { id, name, text, hint } (src/lore.js), for any pack or mod.
     // Registering an id the base list has (one "still to come") makes it live: see addLoreFilter.
     addLore: (entry) => { (reg.filters.lore ||= []).push(addLoreFilter(entry)); },
+    // The Warden remembers more: a deed { line, who, when(chron, game), apply? } (src/deeds.js, MODDING.md).
+    addWardenDeed: (id, def) => addWardenDeed(id, def, (reg.wardenDeeds ||= {})),
     T, TILE,
   };
   for (const pack of PACKS) {
@@ -2395,6 +2399,9 @@ Object.assign(Game.prototype, lampMethods); guardLamps(Game.prototype);
 // Kept lamps (long game III): relit lamps the lamplighters keep burning for a night or two (src/kept.js).
 import { keptMethods } from './kept.js';
 Object.assign(Game.prototype, keptMethods);
+// The Warden remembers more (long game III): deeds from the long game (src/deeds.js).
+import { deedMethods } from './deeds.js';
+Object.assign(Game.prototype, deedMethods);
 // Landmarks and their props: barrels, braziers, levers, chandeliers (src/landmarks.js).
 import { landmarkMethods, installLandmarks } from './landmarks.js';
 Object.assign(Game.prototype, landmarkMethods); installLandmarks(Game.prototype);

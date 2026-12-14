@@ -107,9 +107,13 @@ test('the step to version 6 starts kept lamps empty; junk is mended; a load keep
   assert.deepEqual(readChronicleText(JSON.stringify(kept)).chron.keptLamps, kept.keptLamps);
 });
 
-test('the veteran fixture keeps depths 2-5 at KEEP_NIGHTS, none dimmed', () => {
-  assert.deepEqual(Object.keys(vet.keptLamps).map(Number), [2, 3, 4, 5]);
+test('the veteran fixture keeps last night’s four lamps at KEEP_NIGHTS, and the night before’s at one less, the deepest dimmed out', () => {
+  // Long game III: the veteran's lamps go round all thirteen (tools/chronicle-fixtures.mjs veteranLamps):
+  // night 40 relit 2-5; night 39 relit 11-14, which lost a night, and night 40 was
+  // a death, so the Warden dimmed the deepest (14) out.
+  assert.deepEqual(Object.keys(vet.keptLamps).map(Number), [2, 3, 4, 5, 11, 12, 13]);
   for (const d of [2, 3, 4, 5]) assert.equal(vet.keptLamps[d].nights, KEEP_NIGHTS);
+  for (const d of [11, 12, 13]) assert.equal(vet.keptLamps[d].nights, KEEP_NIGHTS - 1);
   assert.deepEqual(chronicleFor('empty', reg).keptLamps, {});
 });
 

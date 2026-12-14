@@ -69,9 +69,12 @@ function deathAt(seed, depth, opts = {}) {
 test('the same seed makes the same levels: other Chronicles, other characters, other play above', () => {
   const vet = veteranChronicle(reg);
   const base = descend(new Game(reg).newRun('same-1', 'wanderer', { chronicle: emptyChronicle(), memories: false }), 15);
+  // The Warden's deeds (src/deeds.js) give the veteran's Warden more health: a Chronicle
+  // effect, not the level, so they are off here (tools/test-deeds.mjs has them).
+  const noDeeds = () => Object.assign(new Game(reg), { noDeeds: true });
   const others = [
-    descend(new Game(reg).newRun('same-1', 'sapper', { chronicle: vet, memories: false }), 15, 7),
-    descend(new Game(reg).newRun('same-1', botBuild(reg, 'someone else'), { chronicle: vet, memories: false }), 15, 31),
+    descend(noDeeds().newRun('same-1', 'sapper', { chronicle: vet, memories: false }), 15, 7),
+    descend(noDeeds().newRun('same-1', botBuild(reg, 'someone else'), { chronicle: vet, memories: false }), 15, 31),
     descend(new Game(reg).newRun('same-1', 'shade', { chronicle: emptyChronicle(), daily: false, memories: false }), 15, 1),
   ];
   for (const o of others) {

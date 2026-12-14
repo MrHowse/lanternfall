@@ -336,6 +336,9 @@ export const HINTS = [
   // Long game III: the Warden's long memory (src/tiers.js), in the hall at tier 1 or more.
   { id: 'warden-tier', when: (g, e) => tick(e) && S(g).depth === 15 && (g.wardenTier?.() || 0) >= 1 && !!g.warden?.()?.memory,
     text: 'Tiers stack: tier 1 brings more of the Warden’s winners, tier 2 makes each one deeper, tier 3 ignores lamps relit last night. Each scores 10% more.' },
+  // Long game III: the Warden remembers more (src/deeds.js), in the hall when it has learnt a deed.
+  { id: 'warden-deed', when: (g, e) => tick(e) && S(g).depth === 15 && !!g.warden?.()?.deeds?.length,
+    text: 'The Warden learns your long game too: every lamp relit, the Ledger’s top title, a kept lamp. Each gives it more health; its tooltip lists them.' },
   { id: 'board', when: (g, e) => tick(e) && !!S(g).shop && !!g.shopDef?.(S(g).shop)?.board,
     text: 'The Wick Ledger posts jobs. Hold two at once, and come back up to be paid.' },
   { id: 'shop', when: (g, e) => tick(e) && !!S(g).shop && !g.shopDef?.(S(g).shop)?.board && !g.shopDef?.(S(g).shop)?.stash,

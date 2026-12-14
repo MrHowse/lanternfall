@@ -16,7 +16,7 @@
 //
 // Flash and Lance (group 6) are in: FLASH and LANCE; the Inkdark (group 6): INK.
 // The Dawn Road (group 7): DAWN and HOLLOW. The Keeper ending (group 9): KEEPER.
-// The Warden's long memory (group 10): TIER.
+// The Warden's long memory (group 10): TIER; the Warden remembers more: WARDEN_DEEDS.
 // Surfaces (group 4) are in: FIRE, SURFACES, SPILL, FLASK, TINDER and CONDUCT
 // (and GREASE, group 5);
 // the weapon arts add SHOVE and HOOK; ice adds ICE; the Wickworks adds WORKS;
@@ -182,6 +182,10 @@ export const TUNING = {
   // after a win. extra (tier 1's slots), padHp, scoreStep and the deep steps.
   // A/B a tier against the one below on paired seeds: --chronicle veteran --tier 2 --tune TIER.deepShades=1
   TIER: wardenTiers.TIER,
+  // src/data/warden-memory.js: the Warden remembers more (group 10): its deeds
+  // from the long game (src/deeds.js). hp: health each deed adds; max: deeds at
+  // most. Tuned by the long-game budget: --band --tune WARDEN_DEEDS.hp=20
+  WARDEN_DEEDS: wardenMemory.WARDEN_DEEDS,
   // Single items: --tune item.<id>.<field>=value (e.g. item.ring_regen.regen=1.5,
   // item.s_thirst.freq=1), and freqKind.<kind>=x multiplies every <kind>'s freq.
 };

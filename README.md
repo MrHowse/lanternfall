@@ -256,7 +256,10 @@ worst of all. Set your lantern down first and you kindle it by hand instead: one
 heat a turn, and no holding it back. Then it burns for good: a ring where no wanderer comes, a free ride home on the lamp line (and back
 down from any lamp post in Emberwell, for a fare), and a thinner Warden. Light
 eight and it cannot drink its hall dark. And the Warden remembers the callings
-that beat it: the next delver meets something that has learnt.
+that beat it: the next delver meets something that has learnt. The long game
+teaches it too: once every city lamp has burned again, once the Wick Ledger
+calls you Ledger-sworn, and while a kept lamp burns, it comes to the hall with
+more health for each (its tooltip lists them).
 
 **Kept lamps.** A lamp you relight stays lit for two more nights: Emberwell's
 lamplighters keep it burning. Each night nobody tends it, it loses one, and
@@ -359,6 +362,7 @@ in Node too (the tests and the bot use it there).
 | `src/waterways.js` | Swimming, canal hunters, glass that stops shots. |
 | `src/lamps.js` | Dead city lamps, kindling, the lamp line, the starved Warden and the Warden who remembers. |
 | `src/kept.js`, `src/data/kept.js` | Kept lamps: relit lamps the lamplighters keep burning between descents (`chron.keptLamps`), topping one up, the night's-end burn-down. |
+| `src/deeds.js` | The Warden remembers more: long-game deeds (every lamp relit, Ledger-sworn, a kept lamp) that give the Warden more health, told once on the Night card (`chron.flags.wardenDeeds`). The deeds and `WARDEN_DEEDS` are in `src/data/warden-memory.js`. |
 | `src/landmarks.js` | Landmarks: stamping the hand-drawn set pieces, first sight, and the props (barrels, braziers, levers, chandeliers). |
 | `src/surfaces.js`, `src/data/surfaces.js` | Surfaces: oil, tallow grease, fire and smoke on the floor (a saved layer over the tiles), the Chandlers' Ward's grease patches and the goblins' tallow torches, the reaction table, the fire cap, smoke that blocks sight; spilling lantern oil (`p`), the flask's burning oil, the tinderstick, lightning running through water. |
 | `src/roots.js`, `src/data/roots.js`, `src/packs/roots.js` | Rootward's roots: root walls that burn (fire beside them, or your lantern held to them with `g`), hanging roots that block sight and hide what stands in them, hollows sealed on first arrival, and burnt roots that grow back while you are away. |
@@ -566,17 +570,40 @@ kept lamps, and every run plays as before. Measured (600 veteran runs,
 `--calling all --chronicle veteran --no-vigils`, paired seeds): with kept lamps
 12.5% (75/600), without 11.5% (69/600), +1.0 pts for kept lamps, within chance
 (46 seeds won only with them, 40 only without, p=0.590). With everything in
-(1000 veteran runs against the empty Chronicle, paired seeds), the veteran is
+(1000 veteran runs against the empty Chronicle, paired seeds), the veteran was
 12.8% against 10.3%, +2.5 points: over the +2 long-game budget, which the
-Warden's counterweight (roadmap group 10) has to bring back. `--ride` on the
+Warden's counterweight (`--no-deeds`, below) and the fuller veteran fixture
+brought back to +2.0. `--ride` on the
 veteran (300 runs): 12.3% to 14.3%, +2.0 pts, within chance (p=0.109).
+
+`--no-deeds` (long game III, the Warden remembers more) is a behaviour flag for
+the world: the Warden learns no deeds (`game.noDeeds`), so `--chronicle veteran
+--no-deeds` A/Bs the counterweight on paired seeds. The bot ignores deeds (they
+only make the Warden tougher in its hall), so every run plays the same until the
+hall. `--tune WARDEN_DEEDS.hp=N` sets the health each deed adds; `hp=0` plays as
+`--no-deeds`. Measured on the veteran (1000 runs, `--calling all`, default
+seeds; every run plays the same until the hall, so the 253 runs that reached it
+were replayed at each health): no deeds 12.2%, 5 a deed 12.3%, 10 a deed 11.0%,
+15 a deed 10.1%, 30 a deed 8.1%, against 10.3% from an empty Chronicle. The
+default is 5: with no deeds the veteran is already +1.9 points, inside the +2
+budget, and the design's rule then ships 5 so the deeds are there to be told.
+`node tools/sim.mjs 1000 --calling all --band --jobs 2` with it: empty 10.3%,
+veteran 12.3%, +2.0 points (95% -0.4 to +4.4, not a verdict; 68 seeds won only
+from the empty Chronicle, 88 only by the veteran, p=0.128). Each 5 health is
+roughly a point off the veteran's rate, so `WARDEN_DEEDS.hp` 10 (+0.7) is the
+next step if a later item pushes the veteran over (roadmap.md).
 
 **The long-game budget.** `--chronicle empty|veteran|veteran-magic|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty
 nights in: every Lore of Ruin entry you can find today (not the ones still to
-come) and every landmark found, 160 lamps lit, three
-wins (the Warden remembers three callings) and three deaths since (a line of
-the flame and gutterlights). `--band` plays the same seeds from an empty and
+come) and every landmark found, 160 lamps lit (four a night in turn round all
+thirteen, so every district stall is open and the last nights' lamps are still
+kept), a contract finished every night (Ledger-sworn), every calling past depth
+6 (every second kit open), every Codex page, three
+wins (the Warden remembers three callings, and every deed) and three deaths since (a line of
+the flame and gutterlights). Before long game III's last item the veteran lit
+the same four lamps (depths 2-5) every night and finished no contracts, so
+`--band` figures from before it are not comparable with later ones. `--band` plays the same seeds from an empty and
 from the veteran Chronicle and prints the A/B line and the budget: a veteran
 may win at most 2 points more often. The budget line gives a 95% interval for
 the gap itself (paired on the seeds) and says OVER only when all of that interval

@@ -69,6 +69,7 @@ You can change the game in two ways:
 - [City lamps and the lamp line](#city-lamps-and-the-lamp-line)
 - [The Warden remembers](#the-warden-remembers)
   - [The Warden's long memory: tiers](#the-wardens-long-memory-tiers)
+  - [The Warden remembers more: deeds](#the-warden-remembers-more-deeds)
 - [Landmarks: draw a room in ASCII](#landmarks-draw-a-room-in-ascii)
 - [Surfaces: oil, fire and smoke](#surfaces-oil-fire-and-smoke)
 - [Weapon arts: shove and hook](#weapon-arts-shove-and-hook)
@@ -3623,6 +3624,56 @@ best }`). Methods: `game.wardenTier()`, `game.wardenMemoryList()`,
 `game.wardenLamps()` (the lamps that thin it) and `game.wardenIgnoredLamps()`.
 A mod can change what a tier means through the two filters (`wardenMemoryMax`,
 `wardenMemory`) and the `wardenWakes` event, without touching the engine.
+
+### The Warden remembers more: deeds
+
+Long-game feats teach the Warden too (`src/deeds.js`; data and words in
+`src/data/warden-memory.js`, `WARDEN_DEED_ADAPT` and `WARDEN_DEEDS`). They are the
+long-game budget's counterweight (roadmap.md): what the long game hands a veteran
+is paid back in the hall. A deed comes after the callings it remembers, never in
+place of one, and each adds `WARDEN_DEEDS.hp` health, up to `WARDEN_DEEDS.max` (3)
+deeds:
+
+| deed | when the Chronicle holds it | it says |
+|---|---|---|
+| `@city` | every one of the thirteen city lamps relit at least once (`chron.flags.lampsAll`, the register) | It remembers the city burning again, and holds the dark closer |
+| `@ledger` | the Wick Ledger's top title, Ledger-sworn (`chron.ledger.finished` at least `LEDGER_DEED_AT`, 25) | It knows the name the Ledger gives you |
+| `@vigil` | a kept lamp still burning (`chron.keptLamps`), on a descent that keeps lamps (`game.keptOn()`) | It remembers the lamps kept burning for you |
+
+Deeds are derived, not stored: `wardenDeeds(chron, game)` reads the Chronicle as it
+stands, so there is no Chronicle version step, and an old Chronicle with every lamp
+relit meets the deed at once. The Night card tells each deed once, the first night
+it holds ("The Warden will remember the city burning again."), and keeps that night
+in `chron.flags.wardenDeeds = { id: night }` (after the kept lamps burn down, so a
+lamp that goes out tonight is no deed). Not on a walked road (the Warden remembers
+nobody there) or with `game.noDeeds` (sim `--no-deeds`); today's descent meets them
+as it meets the callings, except the kept lamp's, since it keeps no lamps. The
+Warden gets `m.deeds` (the ids applied), the tooltip's "It remembers" lists their
+`who`, and the hall says each `line`. `WARDEN_DEEDS` is on `--tune`
+(`--tune WARDEN_DEEDS.hp=20`; `hp=0` is the health of no deeds).
+
+A deed is `{ line, who, when(chron, game), apply? }`. `when` is asked of the
+Chronicle (and the descent, which is absent on the Night card); without `apply` the
+deed adds `WARDEN_DEEDS.hp` health. The lamps pack adds the built-in three to each
+registry with `api.addWardenDeed`, and a mod adds its own the same way, after them:
+
+```js
+export default {
+  name: 'Bell ringer',
+  setup(api) {
+    api.addWardenDeed('@bells', {
+      line: 'It has heard the bells of Bellwater',
+      who: 'the bells of Bellwater',
+      when: (chron) => (chron.totals.bells || 0) >= 10,
+      apply(game, m) { m.memory.armour = (m.memory.armour || 0) + 1; },
+    });
+  },
+};
+```
+
+The Night card has no registry, so it tells only the built-in deeds (and any added
+to that list with `addWardenDeed(id, def)` from `src/data/warden-memory.js`). The
+`wardenDeeds` filter may change a descent's list (`game.wardenDeedList()`).
 
 ## Landmarks: draw a room in ASCII
 

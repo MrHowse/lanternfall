@@ -16,7 +16,7 @@
 //   level.hallPool radius of the light pools kept round the hall's pillars
 // Monster fields (the Warden): m.memory { flags, see warden-memory.js },
 //   m.remembers [who], m.shrugged { phase: true, or a count at tier 2 }, m.struckFirst
-//   (and m.struckPhase at tier 2), m.calledShades
+//   (and m.struckPhase at tier 2), m.calledShades, m.deeds [deed ids applied] (src/deeds.js)
 // The Warden's long memory (src/tiers.js): what it remembers comes from
 // wardenMemoryList(), the lamps that thin it from wardenLamps(), and at tier 2
 // each adaptation's `deep` step follows its apply.
@@ -29,7 +29,7 @@ import { STALLS, STALL_TEXT } from './data/stalls.js';
 import { DIAL, DIAL_DEFAULT } from './lantern.js';
 import { addSection } from './tooltip.js';
 import * as L from './data/lamps.js';
-import { WARDEN_ADAPT, DEFAULT_ADAPT, HALL_GREETING, WARDEN_MEMORY_KEEP, learnLine } from './data/warden-memory.js';
+import { WARDEN_ADAPT, DEFAULT_ADAPT, HALL_GREETING, WARDEN_MEMORY_KEEP, learnLine, applyDeed } from './data/warden-memory.js';
 
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -673,6 +673,18 @@ export const lampMethods = {
       m.remembers.push(who);
       this.lampSay(k === 0 ? `${HALL_GREETING} ${line}.` : `${line}.`, 'warn');
     });
+    // Deeds (long game III, src/deeds.js): what the long game taught it, after
+    // the callings. None on a walked road or with game.noDeeds (sim --no-deeds).
+    const deeds = this.wardenDeedDefs?.() || {};
+    for (const id of this.wardenDeedList?.() || []) {
+      const d = deeds[id];
+      if (!d) continue;
+      try { applyDeed(this, m, d); } catch (e) { console.error('Warden deed failed:', id, e); }
+      const first = !m.remembers.length;
+      m.remembers.push(d.who);
+      (m.deeds ||= []).push(id);
+      this.lampSay(first ? `${HALL_GREETING} ${d.line}.` : `${d.line}.`, 'warn');
+    }
     this.emit('wardenWakes', m);
   },
 

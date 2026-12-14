@@ -9,6 +9,7 @@ import { WARDEN_BASE_HP, WARDEN_PER_LAMP, WARDEN_MIN_HP } from '../src/data/lamp
 import { makeRegistry, botBuild, playRun, headline, Bot, WAIT_FOR_MAX, signTest, abCompare, abLine, budgetLine, budgetVerdict, campaignWindows, BEHAVIOUR_FLAGS } from './sim.mjs';
 import { judge } from './balance-guard.mjs';
 import { veteranChronicle, chronicleFor, VETERAN_NIGHTS } from './chronicle-fixtures.mjs';
+import { wardenDeeds } from '../src/data/warden-memory.js';
 import { emptyChronicle } from '../src/chronicle.js';
 import { withLoreTotal } from '../src/lore.js';
 import { T } from '../src/tiles.js';
@@ -161,7 +162,7 @@ test('A/B: same seeds are paired, and the line says which side won the seeds the
   const unpaired = abCompare(A, runsOf([0], 100, 'other'));
   assert.equal(unpaired.paired, 0);
   assert.match(abLine(unpaired, 'a', 'b', 'x'), /no shared seeds/);
-  assert.deepEqual(BEHAVIOUR_FLAGS, ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets', '--no-remnants', '--no-stalls', '--alt-kits', '--no-vigils', '--ride']);
+  assert.deepEqual(BEHAVIOUR_FLAGS, ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets', '--no-remnants', '--no-stalls', '--alt-kits', '--no-vigils', '--ride', '--no-deeds']);
 });
 test('long-game budget line: the verdict comes from an interval for the gap, not a test against zero', () => {
   const seq = (from, to) => Array.from({ length: to - from }, (_, i) => from + i);
@@ -220,6 +221,10 @@ test('the veteran Chronicle: lore, landmarks, lamps, three callings remembered, 
   assert.ok(v.totals.lampsLit >= 100);
   assert.equal(v.totals.wins, 3);
   assert.deepEqual(v.wardenMemory, ['alchemist', 'veteran', 'sapper']);
+  // Long game III: every lamp relit (lamps in turn), Ledger-sworn, so every deed (tools/test-deeds.mjs).
+  assert.equal(v.flags.lampsAll, 4);
+  assert.ok(v.ledger.finished >= 25);
+  assert.deepEqual(wardenDeeds(v), ['@city', '@ledger', '@vigil']);
   assert.equal(v.line.length, 3, 'three deaths since the last win');
   assert.ok(v.gutters.length >= 1);
   assert.deepEqual(veteranChronicle(reg), v, 'the same every time');

@@ -369,7 +369,10 @@ test('Chronicle version 6: step 5 starts the Ledger at zero, keeps real counts, 
   assert.equal(f1, 1);
   assert.equal(vet.v, CHRONICLE_VERSION);
   assert.deepEqual(vet.ledger, L.emptyLedger(), 'nothing to backfill: records never held contracts');
-  assert.deepEqual(chronicleFor('veteran', reg).ledger, L.emptyLedger());
+  // The veteran fixture finishes a contract a night (long game III: the Warden remembers more).
+  const vl = chronicleFor('veteran', reg).ledger;
+  assert.equal(vl.finished, 40);
+  assert.equal(vl.title, L.LEDGER_TITLES.length - 1);
 });
 
 test('ledger: the book travels through export and import', () => {

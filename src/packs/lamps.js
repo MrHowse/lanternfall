@@ -3,6 +3,7 @@
 // would. Numbers and words live in src/data/lamps.js and src/data/warden-memory.js.
 import { LAMP_LORE } from '../data/lamps.js';
 import { KEPT_LORE } from '../data/kept.js';
+import { WARDEN_DEED_ADAPT } from '../data/warden-memory.js';
 
 export default {
   name: 'lamps',
@@ -29,6 +30,10 @@ export default {
     api.filter('lightSources', (g, list) => (g.s.depth === 0 ? g.townLampLights(list) : g.cityLampLights(list)));
     // A Warden that has learnt to see without light.
     api.filter('notice', (g, range, m) => g.wardenNotice(range, m));
+
+    // The Warden remembers more (src/deeds.js): the long game's deeds, in order
+    // (every lamp relit, the Ledger's top title, a kept lamp). A mod adds its own the same way.
+    for (const [id, d] of Object.entries(WARDEN_DEED_ADAPT)) api.addWardenDeed?.(id, d);
 
     for (const e of LAMP_LORE) api.addLore?.(e);
     // Kept lamps (src/kept.js): the lamplighters keep a relit lamp burning a night or two.

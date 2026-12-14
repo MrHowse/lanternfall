@@ -33,9 +33,26 @@
 // last WARDEN_MEMORY_MAX of them (the 'wardenMemoryMax' and 'wardenMemory'
 // filters, src/tiers.js wardenMemoryList). The last three of a list that drops
 // repeats and keeps the newest last are the same however long it is kept.
+//
+// Deeds (long game III, "The Warden remembers more"): long-game feats the
+// Warden learns as well as the callings that beat it, so a veteran's hall is
+// harder by what the long game gave them. They never push a calling out: they
+// come after the callings, up to WARDEN_DEEDS.max of them, each WARDEN_DEEDS.hp
+// more health. Derived, not stored: wardenDeeds(chron) reads the Chronicle as it
+// stands, so an old Chronicle with every lamp relit meets the deed at once (the
+// Night card tells a deed once, in chron.flags.wardenDeeds; src/deeds.js).
+// A deed: { line, who, when(chron, game), apply?(game, warden) }
+//   line   said in the hall, after the callings ('It remembers the city burning again')
+//   who    for the Warden's tooltip and the Night card ('the city burning again')
+//   when   does this Chronicle hold the deed? `game` is the descent (absent on the
+//          Night card); a deed that needs something switched on can ask it
+//   apply  optional; without it the deed adds WARDEN_DEEDS.hp health
+// addWardenDeed(id, def) (and api.addWardenDeed in a pack) adds one, in order.
 
 import { DAWN, DAWN_MEMORY } from './dawnroad.js';
 import { TIER, PATIENCE, TIER_TEXT } from './warden-tiers.js';
+import { LEDGER_TITLES } from './ledger.js';
+import { cleanKept } from './kept.js';
 
 export const WARDEN_MEMORY_MAX = 3;
 export const WARDEN_MEMORY_KEEP = 8;
@@ -80,3 +97,51 @@ export const HALL_GREETING = 'The Warden turns its empty face towards your lante
 
 // The Chronicle side: what the Night card says when the Warden learns a calling.
 export const learnLine = (calling) => `The Warden will remember ${WARDEN_ADAPT[calling]?.who || `the ${calling}`}.`;
+
+// ---------- deeds ----------
+// hp: health a deed adds (tuned last, by the long-game budget: roadmap.md);
+// max: how many deeds it applies at most. Mutable: --tune WARDEN_DEEDS.hp=20.
+export const WARDEN_DEEDS = { hp: 5, max: 3 };
+// The Ledger's top title (Ledger-sworn) is the deed's mark.
+export const LEDGER_DEED_AT = LEDGER_TITLES[LEDGER_TITLES.length - 1][0];
+
+const anyKept = (chron) => Object.keys(cleanKept(chron?.keptLamps)).length > 0;
+
+export const WARDEN_DEED_ADAPT = {
+  // Every one of the thirteen city lamps relit at least once (the register's
+  // flags.lampsAll: also when every district stall is open).
+  '@city': { line: 'It remembers the city burning again, and holds the dark closer', who: 'the city burning again', when: (c) => !!c?.flags?.lampsAll },
+  // The Wick Ledger's top title.
+  '@ledger': { line: 'It knows the name the Ledger gives you', who: 'the name the Ledger gives you', when: (c) => (Number(c?.ledger?.finished) || 0) >= LEDGER_DEED_AT },
+  // A kept lamp still burning (src/kept.js), on a descent that has kept lamps.
+  '@vigil': { line: 'It remembers the lamps kept burning for you', who: 'the lamps kept burning for you', when: (c, g) => anyKept(c) && (!g || !g.keptOn || g.keptOn()) },
+};
+
+// Add (or replace) a deed in `into` (the built-in list unless told otherwise;
+// a pack's api.addWardenDeed adds to its registry's list). Returns the deed.
+export function addWardenDeed(id, def, into = WARDEN_DEED_ADAPT) {
+  if (typeof id !== 'string' || !id || !def || typeof def.when !== 'function') throw new Error('addWardenDeed(id, { line, who, when(chron, game), apply? })');
+  into[id] = { line: String(def.line || `It remembers ${def.who || id}`), who: String(def.who || id), when: def.when, ...(typeof def.apply === 'function' ? { apply: def.apply } : {}) };
+  return into[id];
+}
+
+// The deeds this Chronicle holds, in the order they are listed (all of them:
+// the engine applies the first WARDEN_DEEDS.max). Pure; `game` is optional.
+export function wardenDeeds(chron, game = null, defs = WARDEN_DEED_ADAPT) {
+  const out = [];
+  for (const [id, d] of Object.entries(defs || {})) {
+    let ok = false;
+    try { ok = !!d?.when?.(chron, game); } catch { ok = false; }
+    if (ok) out.push(id);
+  }
+  return out;
+}
+
+// What a deed does: its own apply, or WARDEN_DEEDS.hp more health.
+export const applyDeed = (g, m, d) => {
+  if (d?.apply) d.apply(g, m);
+  else addHp(m, WARDEN_DEEDS.hp);
+};
+
+// The Night card, once a deed: the night it was first told is kept in chron.flags.wardenDeeds.
+export const deedLearnLine = (id, defs = WARDEN_DEED_ADAPT) => `The Warden will remember ${defs[id]?.who || id}.`;

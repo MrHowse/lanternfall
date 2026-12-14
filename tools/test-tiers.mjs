@@ -73,7 +73,10 @@ test('tier 0: the Warden is what it was for the empty, veteran and veteran-magic
   for (const [name, want] of Object.entries(BEFORE)) {
     const chron = chronicleFor(name, reg);
     for (const tier of [undefined, 0]) {
-      const g = new Game(reg).newRun('tier-zero', { calling: 'sellsword', ...(tier != null ? { tier } : {}) }, { chronicle: chron });
+      // Long game III's deeds (src/deeds.js, tools/test-deeds.mjs) come after the
+      // callings and are not tiers: switched off here so the calling memory is compared alone.
+      const g = new Game(reg); g.noDeeds = true;
+      g.newRun('tier-zero', { calling: 'sellsword', ...(tier != null ? { tier } : {}) }, { chronicle: chron });
       assert.ok(!('tier' in g.s) && !('tierLamps' in g.s) && !('tier' in g.s.build), `${name}: no tier keys at tier 0`);
       g.s.lamps = { 2: true, 3: true, 4: true, 6: true };
       g.enterLevel(15);
