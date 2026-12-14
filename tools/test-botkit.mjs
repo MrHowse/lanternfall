@@ -266,6 +266,22 @@ test('a full pack drops nothing onto a tile where something else lies (sim-802: 
   assert.ok(!g.player.inv.includes(junk), 'dropped where nothing lies');
 });
 
+test('a launcher with a good plus is never equipped as the hand weapon (sim-814: an equip and hand-weapon loop in Emberwell)', () => {
+  const g = arena('nobowhand', 6, 'sellsword');
+  for (const it of [...g.player.inv]) if (g.idef(it).kind === 'weapon') g.player.inv.splice(g.player.inv.indexOf(it), 1);
+  const dagger = give(g, 'dagger', { ench: -1 });
+  g.toggleEquip(dagger.id);
+  const bow = give(g, 'crossbow', { ench: 3 });
+  bow.veiled = false;
+  const bot = new Bot(g);
+  assert.ok(bot.wScore(bow) > bot.wScore(dagger), 'the crossbow outscores the dagger');
+  bot.housekeeping();
+  assert.equal(g.equipped('weapon'), dagger, 'the dagger stays in hand');
+  // The real run that swapped for 2000 turns in Emberwell now goes on.
+  const r = playRun(reg, 'sim-814', { calling: 'all' });
+  assert.equal(r.stuck, null, JSON.stringify(r.stuck));
+});
+
 test('auto-explore flipping between two tiles: the bot follows its own frontier path instead (sim-683)', () => {
   const g = arena('flipflop', 6, 'sellsword');
   const lv = g.level;

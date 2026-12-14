@@ -1307,7 +1307,11 @@ export class Bot {
       const cur = g.equipped(kind);
       if (stuck(cur)) continue;
       let best = cur, bs = cur ? score(cur) : -1;
-      for (const it of inv) if (g.idef(it).kind === kind && !shun(it) && score(it) > bs + 0.01) { best = it; bs = score(it); }
+      // A launcher is never taken up here as the hand weapon: drawing one is the
+      // shooting code's (shoot, tryBow). A crossbow with a good plus outscored a
+      // poor dagger, so in Emberwell this put it in hand and tryBow took the
+      // dagger back, every turn for ever (sim-814, the balance guard of 14 December).
+      for (const it of inv) if (g.idef(it).kind === kind && !(kind === 'weapon' && g.idef(it).launcher) && !shun(it) && score(it) > bs + 0.01) { best = it; bs = score(it); }
       if (best && best !== cur) { this.log('equip', best.type); return g.toggleEquip(best.id); }
     }
     const charm = g.equipped('charm');

@@ -179,6 +179,12 @@ What changed, newest first, written for players. Each entry ends with a short
   had mapped before a trip home. It now reads one only on a level below that it
   has not mapped yet. On 200 runs `--calling all` the Archivist won 3 of 22
   against 0 before; the other callings won the same 18 of 178.
+- **The test bot keeps its launcher out of its hand in Emberwell.** Nothing
+  changes in the game. The weekly balance guard of 14 December failed on one
+  stuck run of 1000 (sim-814): a gloamling alchemist's crossbow with a good plus
+  outscored its poor dagger, so the bot equipped the crossbow and its Emberwell
+  routine took the dagger back, every turn for 2000 turns. Choosing a hand
+  weapon now passes over launchers; drawing one stays with the shooting code.
 - **Sim output stays readable.** `--trace` with `--jobs` no longer stops the sim
   with "job failed", and `--seed x --json > a.json` gives a file `--compare` can
   read: trace and per-seed lines go to stderr when the output is JSON.
