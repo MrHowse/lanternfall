@@ -3258,8 +3258,11 @@ it from the monster, never from you: a `kind: 'fire'` blow hurts them as
 the burning monster lights the grease or oil under it and catches again). The
 fire such a monster lights is not yours either: the cell is marked in
 `lv.surfBy`, the mark runs with the fire across oil and grease, and whatever
-catches in a marked cell gets `m.burnNotYours` too. A cell that any fire of
-yours (or the world's) lights or relights is yours again. A monster you
+catches in a marked cell gets `m.burnNotYours` too, and so do you when a blow
+sets you alight (or you catch in a marked cell): the fire your burn lights is not
+yours. A cell that any fire of yours (or the world's) lights or relights is
+yours again: a flask, a fire burst (`igniteArea`), a tinderstick or a vent's
+blast on a burning cell relights it (`game.fireYours(x, y)`). A monster you
 banish (`game.teleportMonster(m)`) drops its wind-up.
 
 **Worked example: a tusked boar that charges.**

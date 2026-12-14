@@ -2586,6 +2586,62 @@ test('monsters-3 (round five): Grisk\'s fire, spread across the grease from the 
   } finally { GREASE.torch = torch; }
 });
 
+test('monsters-3 (round five): your fire potion on a monster\'s fire makes it yours; the fire your burn lights when Grisk set you alight is not yours', () => {
+  // A goblin in a monster's fire, burst with your potion of fire, that burns to death: your kill.
+  let died = 0;
+  for (let k = 0; k < 30 && died < 2; k++) {
+    const g = field('fix-relight-' + k, 4), p = g.player, lv = g.level;
+    const gob = g.spawn('goblin', 26, 19, {}); gob.hp = gob.maxHp = 22;
+    for (let x = 25; x <= 27; x++) g.addSurface(x, 19, 'grease');
+    g.fireTheirs(true, () => g.addSurface(26, 19, 'fire'));
+    g.addStatus(gob, 'burning', 3); gob.burnNotYours = true;
+    const hold = () => { gob.asleep = true; gob.status.asleep = 50; };
+    hold();
+    quiet(() => g.reg.item.p_fire.thrown(g, 26, 19));
+    if (gob.hp <= 0) continue;
+    assert.ok(!lv.surfBy?.[idx(lv, 26, 19)], 'your burst relit the cell');
+    for (let t = 0; t < 40 && gob.hp > 0; t++) { hold(); quiet(() => g.wait()); if (gob.hp > 0) assert.ok(!gob.burnNotYours, 'still your burn'); }
+    if (gob.hp > 0) continue;
+    died++;
+    assert.equal(g.s.stats.kills.goblin, 1, 'your kill');
+    assert.ok(p.xp > 0, 'your experience');
+  }
+  assert.ok(died >= 1, `burnt to death ${died} times`);
+  // A tinderstick dropped into a monster's flames relights them too.
+  const h = field('fix-relight-tinder', 4);
+  h.fireTheirs(true, () => h.addSurface(30, 22, 'fire'));
+  assert.ok(h.level.surfBy[idx(h.level, 30, 22)]);
+  quiet(() => h.lightTile(30, 22));
+  assert.equal(h.level.surfBy[idx(h.level, 30, 22)], 0);
+  // Grisk's fling sets you alight on grease; the fire you light runs to goblin b: not your kill.
+  let burnt = 0;
+  for (let k = 0; k < 30 && burnt < 2; k++) {
+    const g = field('fix-fling-you-' + k, 4), p = g.player;
+    const grisk = g.spawn('grisk', 27, 19, { hunting: true }); grisk.target = { x: 22, y: 19 };
+    if (!g.startTell(grisk, g.tellsOf(grisk).find((t) => t.id === 'fling'))) continue;
+    const b = g.spawn('goblin', 22, 21, {});
+    for (let y = 19; y <= 21; y++) g.addSurface(22, y, 'grease');
+    const hold = () => { b.asleep = true; b.status.asleep = 50; };
+    hold();
+    for (let t = 0; t < 4 && grisk.tell; t++) { hold(); quiet(() => g.wait()); }
+    if (!p.status.burning) continue;
+    assert.ok(p.burnNotYours, 'your burn is Grisk\'s');
+    let caught = null;
+    for (let t = 0; t < 40 && b.hp > 0; t++) {
+      grisk.status.asleep = 500; grisk.asleep = true; grisk.tell = null; hold();
+      const was = !!b.status.burning;
+      quiet(() => g.wait());
+      if (!was && b.hp > 0 && b.status.burning && caught == null) caught = !!b.burnNotYours;
+    }
+    if (b.hp > 0 || caught == null) continue;
+    burnt++;
+    assert.equal(caught, true, 'b caught from Grisk\'s fire');
+    assert.equal(g.s.stats.kills.goblin || 0, 0, 'not your kill');
+    assert.equal(p.xp, 0, 'no experience');
+  }
+  assert.ok(burnt >= 1, `the fire reached b ${burnt} times`);
+});
+
 test('invariants-1 (round five): a shoved barrel never buries a set-down lantern or a gutterlight', () => {
   const g = field('fix-barrel-bury', 4), lv = g.level, p = g.player;
   lv.tiles[idx(lv, 24, 19)] = T.BARREL; lv.version++;

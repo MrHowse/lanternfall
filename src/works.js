@@ -121,7 +121,7 @@ export const worksMethods = {
       if (s.over) return;
     }
     // Oil or grease lying on the grates catches.
-    if (this.addSurface) for (const [x, y] of cells) if (this.flammable?.(this.surfaceAt(x, y))) this.addSurface(x, y, 'fire');
+    if (this.addSurface) for (const [x, y] of cells) { this.fireYours?.(x, y); if (this.flammable?.(this.surfaceAt(x, y))) this.addSurface(x, y, 'fire'); } // fire already there is the world's now
   },
 
   // ---------- monsters keep off a grate about to blast (the 'walkable' filter) ----------

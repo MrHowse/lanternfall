@@ -625,7 +625,9 @@ What changed, newest first, written for players. Each entry ends with a short
   goblin, that one's death counted as your kill (experience, kills, bounties).
   Fire a monster lit is now marked as not yours and keeps the mark as it runs
   across oil and grease, and so does the torch of a goblin it burns to death;
-  fire you light, or relight, is yours. *For modders:* `lv.surfBy` (see Tells).
+  fire you light, or relight, is yours. If Grisk sets *you* alight, the fire your
+  burn lights in the grease is his too; a fire potion or a tinderstick on his
+  fire relights it as yours. *For modders:* `lv.surfBy` (see Tells).
 - **A shoved barrel buries nothing.** Shoving an oil barrel onto your set-down
   lantern or a lit gutterlight buried it, and the lantern could not be picked up
   again. The barrel will not go that way now, as with an item.

@@ -133,6 +133,12 @@ export const surfaceMethods = {
     this._fireTheirs = theirs;
     try { return fn(); } finally { this._fireTheirs = was; }
   },
+  // Your fire or the world's reaching a cell already burning (a fire potion's
+  // burst, a tinderstick, a vent's blast) relights it: a monster's fire there is yours now.
+  fireYours(x, y) {
+    const lv = this.level;
+    if (lv?.surfBy && inside(lv, x, y) && lv.surf?.[idx(lv, x, y)] === FIRE_CODE) lv.surfBy[idx(lv, x, y)] = 0;
+  },
   surfBatch(fn) {
     this._surfBatch = (this._surfBatch || 0) + 1;
     try { return fn(); } finally { this._surfBatch--; }
@@ -153,9 +159,12 @@ export const surfaceMethods = {
     let n = 0;
     this.surfBatch(() => {
       for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) {
-        if (!inside(lv, xx, yy) || !this.flammable(SURFACE_BY_CODE[lv.surf[idx(lv, xx, yy)]])) continue;
+        if (!inside(lv, xx, yy)) continue;
+        const lit = lv.surf[idx(lv, xx, yy)] === FIRE_CODE; // already burning: relit, so yours
+        if (!lit && !this.flammable(SURFACE_BY_CODE[lv.surf[idx(lv, xx, yy)]])) continue;
         if (dist(xx, yy, x, y) > r || !this.blastReaches(x, y, xx, yy)) continue;
-        if (this.addSurface(xx, yy, 'fire') === 'fire') n++;
+        if (lit) this.fireYours(xx, yy);
+        else if (this.addSurface(xx, yy, 'fire') === 'fire') n++;
       }
     });
     this.surfFx();
@@ -206,7 +215,7 @@ export const surfaceMethods = {
     }
     // Anything on fire standing in oil sets it alight (a monster's fire stays its own).
     for (const m of [this.player, ...s.monsters]) {
-      if (m.hp > 0 && m.status?.burning && burns.has(sf[idx(lv, m.x, m.y)])) this.fireTheirs(m !== this.player && !!m.burnNotYours, () => this.addSurface(m.x, m.y, 'fire'));
+      if (m.hp > 0 && m.status?.burning && burns.has(sf[idx(lv, m.x, m.y)])) this.fireTheirs(!!m.burnNotYours, () => this.addSurface(m.x, m.y, 'fire'));
     }
     // Count down. Fire that burns out may leave smoke.
     const smoked = [];
@@ -222,7 +231,7 @@ export const surfaceMethods = {
       if (m !== p && this.harmless(m)) continue; // townsfolk step round it, as they do a splash
       const was = !!m.status.burning, theirs = was && m.burnNotYours;
       if (!this.addStatus(m, 'burning', FIRE.burning)) continue;
-      if (theirs || (m !== p && lv.surfBy?.[idx(lv, m.x, m.y)])) m.burnNotYours = true; // a monster's fire, here or spread across the oil: not your kill
+      if (theirs || lv.surfBy?.[idx(lv, m.x, m.y)]) m.burnNotYours = true; // a monster's fire, here or spread across the oil: not your kill (nor the fire your burn lights)
       if (m === p && !was) this.msg('The burning ground sets you alight.', 'bad');
       else if (m !== p && !was && this.canSee(m)) this.msg(`${this.name(m, true)} catches fire.`, 'info');
     }
@@ -348,7 +357,7 @@ export const surfaceMethods = {
     const lv = this.level;
     if (!lv || !inside(lv, x, y)) return null;
     const was = this.surfaceAt(x, y), seen = !!this.vis?.[idx(lv, x, y)];
-    if (was === 'fire') { if (seen) this.msg('The tinderstick drops into the flames.', 'dim'); this.fx.push({ t: 'ignite', x, y, cells: [[x, y]] }); return 'fire'; }
+    if (was === 'fire') { this.fireYours(x, y); if (seen) this.msg('The tinderstick drops into the flames.', 'dim'); this.fx.push({ t: 'ignite', x, y, cells: [[x, y]] }); return 'fire'; }
     const got = this.addSurface(x, y, 'fire', this.flammable(was) ? undefined : TINDER.bare);
     if (got === 'fire') {
       if (!this.flammable(was)) { this.fx.push({ t: 'ignite', x, y, cells: [[x, y]] }); if (seen) this.msg('The floor under it catches and burns.', 'info'); }
