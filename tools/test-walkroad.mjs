@@ -37,7 +37,9 @@ function snap(g) {
   const item = (i) => { const c = { ...i }; delete c.id; return JSON.stringify(c); };
   return {
     tiles: Array.from(lv.tiles).join(','),
-    monsters: g.s.monsters.map((m) => `${m.type}@${m.x},${m.y}:${m.hp}:${m.asleep ? 'z' : ''}:${m.energy}`).sort().join(' '),
+    // The Warden's health is left out: what it remembers (the callings, and its
+    // long memory of the Chronicle, group 10) is what a Chronicle adds, tested below.
+    monsters: g.s.monsters.map((m) => `${m.type}@${m.x},${m.y}:${m.memory ? '' : m.hp}:${m.asleep ? 'z' : ''}:${m.energy}`).sort().join(' '),
     items: g.s.items.map(item).sort().join(' '),
     lamp: JSON.stringify(lv.lamp || null), landmark: JSON.stringify(lv.landmark || null), name: lv.name, kind: lv.kind,
   };
@@ -106,6 +108,8 @@ test('the same seed: what the Chronicle does add (gutterlights, grudge uniques, 
   const hall = (opts) => { const g = new Game(reg).newRun('same-3', 'wanderer', opts); g.enterLevel(MAX_DEPTH); return g.warden(); };
   assert.ok(hall({ chronicle: vet, memories: false }).remembers.length >= 1, 'an ordinary descent: the Warden remembers');
   assert.equal(hall({ chronicle: vet, walk: rec }).remembers.length, 0, 'their road: it remembers nobody');
+  assert.equal(hall({ chronicle: vet, walk: rec }).maxHp, hall({ chronicle: emptyChronicle(), memories: false }).maxHp, 'nor its long memory (group 10): the health a new player meets');
+  assert.ok(hall({ chronicle: vet, memories: false }).longMemory?.length >= 1, 'an ordinary descent: a long memory too');
   // No rite of the chosen flame and no standing grudge contract on a road.
   assert.equal(road.candleRites?.().rite ?? false, false);
   assert.deepEqual(road.standingBounties?.() || [], []);
