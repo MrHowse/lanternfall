@@ -541,14 +541,17 @@ test('town-7: buying back something you sold unidentified does not name it', () 
 });
 
 test('town-9: a door whose mod shop is gone goes back to the Archive, or to a house', () => {
-  const withMod = regWith({ id: 'bazaar' });
+  // Three mod shops: since group 10 two of them take the square's spare stalls,
+  // so the Archive has nowhere to go and bazaar takes its plot.
+  const withMod = regWith({ id: 'bazaar' }, { id: 'bazaar2' }, { id: 'bazaar3' });
   const g = quiet(() => new Game(withMod).newRun('fix-orphan'));
   assert.ok(doors(g).includes('bazaar'));
+  assert.ok(doors(g).includes('bazaar2') && doors(g).includes('bazaar3'), 'the spare stalls');
   assert.ok(!doors(g).includes('archive'));
   const at = g.level.shops.find((sh) => sh.id === 'bazaar');
   const save = JSON.parse(JSON.stringify(g.toJSON()));
   const h = quiet(() => new Game(reg, save));
-  assert.ok(!doors(h).includes('bazaar'), doors(h).join());
+  assert.ok(!doors(h).some((d) => d.startsWith('bazaar')), doors(h).join());
   const arch = h.level.shops.find((sh) => sh.id === 'archive');
   assert.ok(arch);
   assert.deepEqual([arch.x, arch.y], [at.x, at.y]);
@@ -560,7 +563,7 @@ test('town-9: a door whose mod shop is gone goes back to the Archive, or to a ho
   quiet(() => g.enterLevel(1));
   const k = quiet(() => new Game(reg, JSON.parse(JSON.stringify(g.toJSON()))));
   quiet(() => k.enterLevel(0, { arrive: 'up' }));
-  assert.ok(doors(k).includes('archive') && !doors(k).includes('bazaar'), doors(k).join());
+  assert.ok(doors(k).includes('archive') && !doors(k).some((d) => d.startsWith('bazaar')), doors(k).join());
   // With no shop left to take it, the doorway turns back into a house.
   const lv = h.level, d = { ...arch };
   lv.shops.find((sh) => sh.id === 'archive').id = 'gone_mod_shop';

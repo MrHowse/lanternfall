@@ -25,6 +25,7 @@ function test(name, fn) {
   catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.stack.split('\n').slice(0, 6).join('\n     ')}`); }
 }
 const night = (c, name, depths, extra = {}) => advanceChronicle(c, { name, ...extra }, depths.map((depth) => ({ t: 'lampLit', depth })));
+const nightAll = night;
 
 test('register: each lamp keeps how many nights it was relit, the first night and lighter, the last night and who', () => {
   let c = emptyChronicle();
@@ -67,6 +68,10 @@ test('register: a name list stays short; the first lighter and tonight\'s never 
 });
 
 test('register: the Night card tells of a lamp relit for the first time, once per night, folded; and when all thirteen have burned', () => {
+  // Group 10, item 3: a district relit end to end adds its own line (src/streets.js),
+  // tested in test-streets; here only the register's lines.
+  const night = (c, who, depths) => { const r = nightAll(c, who, depths); return { ...r, changes: r.changes.filter((l) => !/^Every lamp in /.test(l)) }; };
+  assert.ok(nightAll(emptyChronicle(), 'A', [2]).changes.some((l) => /^Every lamp in The Cellarways/.test(l)), 'the Cellarways: one lamp');
   let c = emptyChronicle();
   let r = night(c, 'A', [2, 3, 4]);
   assert.equal(r.changes.length, 3);

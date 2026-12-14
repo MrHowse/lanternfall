@@ -152,8 +152,10 @@ that sets your starting gear. Then spend points on **Might** (melee, throws), **
 smith who hones and tempers, an apothecary who names your unknowns, a chapel
 that tends wounds, a salvage exchange that buys anything, your lodging with a
 24-slot chest, and the **Wick Ledger**, a bounty board with three contracts each
-trip home. A **scroll of recall** brings you back up from any depth and takes
-you down again to the deepest.
+trip home. Relight every city lamp in a district and its people open a
+**market stall** in the square from then on: a swap, a recast or a chart for
+gold, once a trip home, never more strength. A **scroll of recall** brings you
+back up from any depth and takes you down again to the deepest.
 
 **The lantern.** It burns oil every turn below ground. It is a dial (`[` `]`):
 Shuttered, a thrifty Wick, Open, and a Blaze everything can see. Brighter shows
@@ -347,6 +349,7 @@ in Node too (the tests and the bot use it there).
 | `src/legends.js` | Uniques, relics and boss phases. |
 | `src/archery.js` | Slings, bows and crossbows. |
 | `src/bounties.js` | The Wick Ledger. |
+| `src/streets.js` | Emberwell's market stalls, opened by the Relit City register (data: `src/data/streets.js`). |
 | `src/districts.js` | Districts, seeded street names and the arrival card (engine side). |
 | `src/umbral.js`, `src/echo.js` | Umbral ground, chasms, falls and gloamglass; the knock. |
 | `src/photic.js` | Photic temperaments (moths, shy things, eaters, blind hunters, kindled glow), habits and grudges. |
@@ -539,7 +542,9 @@ wins (the Warden remembers three callings) and three deaths since (a line of
 the flame and gutterlights). So its Warden's memory is full: three callings and
 all four entries of its long memory (MODDING.md, The long memory). It has
 finished 80 contracts on the Wick Ledger, so every rank and contract kind is
-open (the bot never takes contracts, so this changes nothing it plays). `--band` plays the same seeds from an empty and
+open (the bot never takes contracts, so this changes nothing it plays). Its
+full register opens all six of Emberwell's market stalls; the bot never visits
+them either, so for the bot only the square's layout changes. `--band` plays the same seeds from an empty and
 from the veteran Chronicle and prints the A/B line and the budget: a veteran
 may win at most 2 points more often. The budget line gives a 95% interval for
 the gap itself (paired on the seeds) and says OVER only when all of that interval

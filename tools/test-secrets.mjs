@@ -427,7 +427,7 @@ test('first sight says the district’s words, once; a revisit does not dig agai
 });
 
 test('a save keeps the vault and where each went (SAVE_VERSION 13; 14: the Remnants)', () => {
-  assert.equal(SAVE_VERSION, 14);
+  assert.ok(SAVE_VERSION >= 14); // 15: Emberwell's stalls (group 10)
   const g = withVault('nave', 'sec-save') || withVault('nave', 'sec-save-2');
   const r = g.secretVault();
   const g2 = new Game(reg, JSON.parse(JSON.stringify(g)));

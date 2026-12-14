@@ -329,7 +329,7 @@ export const HINTS = [
     text: 'The Wick Ledger writes down every contract you finish, paid or not. Enough of them and it trusts you with new kinds of work, and a title.' },
   // Group 10, item 3: Emberwell's market stalls (src/streets.js), in town once one is open.
   { id: 'street-stall', when: (g, e) => tick(e) && S(g).depth === 0 && (S(g).level?.stalls || []).some((st) => !st.shut),
-    text: 'A district you relit has sent its people up: their stall is open in the square. One service each, once a trip home. It swaps what you carry for something different, never something stronger.' },
+    text: 'A district you relit has sent its people up: their stall is open in the square. One service, once a trip home: different, never stronger.' },
   { id: 'board', when: (g, e) => tick(e) && !!S(g).shop && !!g.shopDef?.(S(g).shop)?.board,
     text: 'The Wick Ledger posts jobs. Hold two at once, and come back up to be paid.' },
   { id: 'shop', when: (g, e) => tick(e) && !!S(g).shop && !g.shopDef?.(S(g).shop)?.board && !g.shopDef?.(S(g).shop)?.stash,

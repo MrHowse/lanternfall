@@ -28,6 +28,25 @@ What changed, newest first, written for players. Each entry ends with a short
   *For modders:* `chron.ledger` (Chronicle version 6, with a migration step),
   `LEDGER_RANKS` in `src/data/ledger.js`, the `'contract'` event and reducer,
   `game.ledgerKinds()`, `game.tellBounty(c)`, the `ledger` fx.
+- **Emberwell brightens with the Relit City register.** Relight every city lamp
+  in a district, on any nights, and its people come up to Emberwell: from the next
+  descent their stall stands open in the square, its lamp post lit. Six stalls,
+  one service each, once a trip home, paid in gold, and none of them makes you
+  stronger: the Cask Hatch swaps a potion or scroll for a different one, the
+  Widows' Vats render two flasks of oil into a tallow bomb, the Ferry Steps sell
+  canal charts for your next trip down, the Annealing Shed recasts your weapon as
+  another of the same worth, the Choir Loft regrinds a lens, and the Graft-House
+  reworks a ring or charm. Until then each stall stands shuttered, and its
+  tooltip says what opens it. The Night card tells you when a district is
+  relit; a stallholder's bell as a service is done; a once-only hint, a Help
+  line and a What's new line. Not on Today's descent, a walked road or with
+  memories off. The square was planned for eight stalls, so the Drowned Archive
+  keeps its plot: a mod's shop with nowhere to stand now takes a spare stall.
+  Saves from before this change cannot be loaded. *For modders:* `TOWN_STALLS`
+  and `STALL_SPARE` in `src/mapgen.js`, the shop fields `stall`, `sign` and
+  `opens(game)`, `lv.stalls` (`SAVE_VERSION` 15), `game.stallOpen(def)`,
+  `districtRelit(chron, district)`, `STREET` (on `--tune`), the `street` fx and
+  the `streetService` event; the sim's `--no-streets`.
 
 ## Fixes (December 2026)
 

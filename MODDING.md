@@ -30,6 +30,7 @@ You can change the game in two ways:
 - [Launchers and ammunition](#launchers-and-ammunition)
 - [Bounties](#bounties)
 - [Town and shops](#town-and-shops)
+  - [Market stalls (group 10)](#market-stalls-group-10)
 - [Uniques](#uniques)
 - [Boss phases](#boss-phases)
 - [Relics](#relics)
@@ -543,6 +544,7 @@ api.addItem({
 | `enterTown` | `{ from }` (the depth you came from, or null at the start of a run) |
 | `buy`, `sell` | `item, price, shopId` |
 | `service` | `service, cost, shopId` |
+| `streetService` | `shopId`: a market stall's service was done (after any choice; see Market stalls) |
 | `turn` | (once per player turn) |
 | `hit` | `attacker, defender, damage, crit`: a melee blow landed (by you or a monster; damage may be 0 when armour took it all). The weapon arts hang on it. |
 | `miss` | `attacker, defender` |
@@ -693,8 +695,11 @@ api.editItem('w_sparks', { shop: 'tinker', shopQty: 1 }); // an item can ask to 
 
 | Field | Meaning |
 |---|---|
-| `plot` | Which of the town's eight building plots it takes (0-7). The base shops use 0-6 and the Drowned Archive 7; a new shop (or one whose plot is already taken) takes the first free plot. Shops beyond eight don't appear. A town kept in a save from before the shop existed gets a door for it on load; a door whose shop is gone (its mod removed) goes to a shop without one, or turns back into a house. |
-| `yields` | `true`: the shop gives up its plot to a shop without one when the town is full, or to a shop that asks for the same plot. The Drowned Archive yields (its Codex is also in the Chronicle), so a mod's shop always finds a plot. |
+| `plot` | Which of the town's eight building plots it takes (0-7). The base shops use 0-6 and the Drowned Archive 7; a new shop (or one whose plot is already taken) takes the first free plot. A shop left with no plot takes a spare **market stall** in the square (`stall` 6 or 7, see Market stalls below); shops beyond that don't appear. A town kept in a save from before the shop existed gets a door for it on load; a door whose shop is gone (its mod removed) goes to a shop without one, or turns back into a house. |
+| `yields` | `true`: the shop gives up its plot to a shop without one when the town is full, or to a shop that asks for the same plot, and moves to a spare stall if one is free. The Drowned Archive yields (its Codex is also in the Chronicle), so a mod's shop always finds a plot. |
+| `stall` | A market stall in the square instead of a building plot (0-7, `TOWN_STALLS` in `src/mapgen.js`): see Market stalls. |
+| `sign` | A short name for the awning (a stall's roof is 5 tiles wide); the full `name` is used everywhere else. |
+| `opens(game)` | A stall shop only: false keeps its stall shuttered on this descent. Read once, when the town is built. |
 | `enter` | The log line when you walk in (default `You step into <name>.`). |
 | `pool(def)` | Narrows the random stock further than `sells`. |
 | `buysAll` | Buys anything (the Salvage Exchange). |
@@ -717,6 +722,65 @@ The shop the player stands in is `game.s.shop`; the UI opens it. Handy methods:
 `game.stashFits(it)` and `game.stashAdd(it)` (into the chest from anywhere, onto a pile
 of the same if it stacks), `game.restockShop(def)`. Spendable gold is `game.player.gold`; `game.s.stats.gold` counts all
 gold found (the score).
+
+### Market stalls (group 10)
+
+Emberwell's square has room for eight small stalls, `TOWN_STALLS` in `src/mapgen.js`:
+5 tiles wide, 3 deep, in two lanes either side of the fountain, each with its
+`door` on the lane and a lamp `post` at the lane end beside it. Stalls 0-5 belong to
+the six districts with city lamps; 6 and 7 (`STALL_SPARE`) are for mods, and for a
+shop left with no building plot. A stall nobody asks for is not built.
+
+A shop with `stall: n` takes that stall and never a building plot. When the town is
+built, `game.stallOpen(def)` decides: open, the stall gets its door (a `T.SHOP` tile)
+and its lamp post (`T.LAMP`); shut, it stands with its shutters down (house tiles, its
+sign painted dim, a tooltip that says why). The town level keeps
+`lv.stalls = [{ id, stall, rect, shut }]` (`SAVE_VERSION` 15); `game.stallAt(x, y)` and
+`game.stallLook(st)` read it. A stall shop is never fitted into a kept town later.
+
+```js
+api.addShop({
+  id: 'tent', name: 'The Fortune Tent', sign: 'Fortunes', keeper: 'Madame Oss',
+  glyph: '?', colour: '#c9f', greet: 'Hush. Cross my palm.', stock: 0,
+  stall: 7,                                   // a spare stall in the square
+  opens: (g) => (g.s.chron?.totals?.wins || 0) > 0,   // shuttered until your line has won
+  services: [{ id: 'read', name: 'Have your palm read', desc: 'She tells you nothing useful.',
+    cost: () => 5, apply: () => 'She says you will go down some stairs.' }],
+});
+```
+
+**Emberwell brightens with the Relit City register.** The six district stalls are
+the streets pack (`src/packs/streets.js`; engine `src/streets.js`; words and numbers
+`src/data/streets.js`). A district's stall has `district: id` and opens when
+`districtRelit(chron, district)` is true: every city lamp in it (`districtLampDepths`,
+the district's depths inside `LAMP_DEPTHS`) has an entry in the Relit City register.
+It reads `game.s.chron`, the Chronicle as the night began, so a district relit tonight
+opens from the next descent; the Night card says so the night its last lamp is first
+relit (a second `'lampLit'` reducer, `streetLines`). No new Chronicle key. Never on
+Today's descent, a walked road, a descent with memories off, or with
+`game.noStreets` (`game.streetsOn()`; the sim's `--no-streets`).
+
+Each stall sells breadth for run gold, never strength, and serves you once a trip home
+(`s.street.used`, cleared when `s.town.trips` moves on). Numbers in `STREET` (on `--tune`):
+
+| Stall (district, people) | Service | Price | What it does |
+|---|---|---|---|
+| The Cask Hatch (Cellarways, the cellar-keepers) | `swap` | 15 | One potion or scroll for a different one of its kind, worth no more than yours or `swapCap` (90) |
+| The Widows' Vats (Chandlers' Ward, the Tallow-Widows) | `bomb` | 20 | `bombOil` (2) flasks of oil into one tallow bomb |
+| The Ferry Steps (Bellwater, the Punt-folk) | `charts` | 40 | Until you next come home, each new depth's canals, bridges, quays and water are drawn on your map |
+| The Annealing Shed (Wickworks, the kiln-hands) | `recast` | 40 | The weapon you wield becomes another (hand weapon or launcher, as it was) worth `band` (0.75-1.34) times as much; plus and gift stay |
+| The Choir Loft (Glass Nave, the Dimmed Choir) | `regrind` | 30 | A lens you carry becomes another lens within `band` |
+| The Graft-House (Rootward, the root-tenders) | `graft` | 40 | A ring or charm you carry becomes another of its kind within `band`; its plus stays |
+
+`swap`, `recast`, `regrind` and `graft` open a choice (`pendingChoice.kind === 'street'`,
+`game.chooseStreet(i)`), and are paid only when you choose (the sheet's `note` shows the
+price); walking away costs nothing. The in-place swaps keep the item (its id, plus,
+affix and the hand it is in) and change only `it.type`; never for a relic, a ring that
+clings, untried gear, a cursed piece you wear, or a kind you have not identified (the
+options would name it). Each service done pushes the `'street'` fx (a sound) and emits
+`'streetService'` (shopId). To add a district stall of your own, add a district with
+lamps, a `STALLS`-shaped shop with `district` and a free `stall`, and services built on
+`game.streetCost` / `streetApply` or your own.
 
 ## Uniques
 
