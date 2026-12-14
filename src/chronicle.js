@@ -20,6 +20,9 @@
 //   monsters     monster pages (from v4): { kind: { seen, fought, slain, slainBy, how } },
 //                descents seen and fought in, kills, deaths to it, and how the last
 //                death happened (src/monsterpages.js). `codex` stays for Echoes.
+//   ledger       the Wick Ledger's memory of you (from v6): { finished, paid, kinds:
+//                { kind: n } }, contracts finished (paid or not: your standing),
+//                contracts paid, and finished by kind (src/ledger.js)
 //
 // Versions: 1 the first Chronicle (wave 1); 2 adds `legends`, carried over
 // from lanternfall.meta.v1 so nobody loses the uniques and relics they found;
@@ -30,7 +33,10 @@
 // Keeper ending) adds the totals `keeperWins` (the Archivist's unlock) and
 // `dawnWins` (counted since the Dawn Road, but never filled in by a step), both
 // 0 when missing. Old records cannot say whether a win was a keeper's, so
-// nothing is guessed. `flags.keeperFirst` needs no step (flags is free-form).
+// nothing is guessed. `flags.keeperFirst` needs no step (flags is free-form);
+// 6 (group 10, the Wick Ledger remembers you) adds `ledger`, which starts at
+// nothing: no older record kept the contracts a night finished, so nothing is
+// guessed.
 
 // The storage key keeps its '.v1' for good: the schema version lives inside the
 // Chronicle, in `v`, so an upgrade never has to move it to a new key.
@@ -41,7 +47,7 @@ export const CHRONICLE_KEY = 'lanternfall.chronicle.v1';
 // The schema version this game writes. Raise it by one whenever a new Chronicle
 // key needs filling in or an old one changes shape, and add the step that gets
 // there to CHRONICLE_MIGRATIONS.
-export const CHRONICLE_VERSION = 5;
+export const CHRONICLE_VERSION = 6;
 export const RECORDS_MAX = 100;
 export const LINE_MAX = 12;
 export const GUTTERS_MAX = 6;
@@ -54,7 +60,21 @@ export function emptyChronicle() {
     lore: {}, codex: {}, wardenMemory: [], hints: {}, flags: {}, mods: {},
     legends: emptyLegends(),
     monsters: {},
+    ledger: emptyLedger(),
   };
+}
+
+// The Wick Ledger's memory (version 6): contracts finished (your standing), paid,
+// and finished by kind.
+export const emptyLedger = () => ({ finished: 0, paid: 0, kinds: {} });
+// A ledger read safely: counts kept where they are finite numbers 0 or more
+// (whole), anything else dropped. Returns a new object.
+export function normaliseLedger(l) {
+  const n = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+  const src = l && typeof l === 'object' && !Array.isArray(l) ? l : {};
+  const kinds = {};
+  if (src.kinds && typeof src.kinds === 'object' && !Array.isArray(src.kinds)) for (const [k, v] of Object.entries(src.kinds)) if (n(v)) kinds[k] = n(v);
+  return { ...src, finished: n(src.finished), paid: n(src.paid), kinds };
 }
 
 // Lifetime legends: how many runs met and slew each unique, and found each relic.
@@ -173,6 +193,11 @@ export const CHRONICLE_MIGRATIONS = {
     c.totals = c.totals && typeof c.totals === 'object' && !Array.isArray(c.totals) ? c.totals : {};
     for (const k of ENDING_TOTAL_KEYS) c.totals[k] = count(c.totals[k]);
   },
+  // 5 -> 6: the Wick Ledger's memory starts empty. Counts already under a stray
+  // `ledger` key (a hand-edited file's) are kept where they are counts.
+  5(c) {
+    c.ledger = normaliseLedger(c.ledger);
+  },
 };
 
 // The schema version a stored Chronicle says it has. Chronicles from before
@@ -219,6 +244,7 @@ function fillChronicle(c) {
   out.legends = { ...L };
   for (const k of ['met', 'slain', 'relics']) if (!L[k] || typeof L[k] !== 'object' || Array.isArray(L[k])) out.legends[k] = {};
   out.monsters = addPages({}, out.monsters);
+  out.ledger = normaliseLedger(out.ledger);
   out.v = Math.max(CHRONICLE_VERSION, chronicleVersion(c));
   out.night = Number(out.night) || 0;
   return out;

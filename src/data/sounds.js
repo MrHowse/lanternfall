@@ -404,6 +404,10 @@ export const SOUNDS = {
   // Chronicle taught it, as it wakes. A slow low fall and a dry breath of dust.
   wardenLearns: { type: 'tone', wave: 'sine', freq: 110, to: 82, dur: 1.4, attack: 0.2, gain: 0.06, rev: 0.4,
     also: [{ type: 'noise', color: 'brown', filter: 'lowpass', freq: 500, to: 180, dur: 1, attack: 0.3, gain: 0.03, delay: 0.2 }] },
+  // The Wick Ledger remembers you (group 10, src/ledger.js): a contract finished
+  // and written into the Ledger. A pen's quick scratch and a small desk bell.
+  ledger: { type: 'noise', color: 'white', filter: 'bandpass', freq: 3200, to: 2400, q: 4, dur: 0.25, gain: 0.03, stutter: 5,
+    also: [{ type: 'pluck', freqs: [1319], dur: 0.6, gain: 0.03, bright: 3000, delay: 0.22, rev: 0.3 }] },
 };
 
 // game.fx entry type -> sound key. A few types pick a variant in src/audio.js
@@ -496,6 +500,8 @@ export const FX_SOUNDS = {
   parley: 'parley', trade: 'trade', angered: 'angered',
   // The Warden's long memory (group 10, src/lamps.js): what your long Chronicle taught it.
   wardenLearns: 'wardenLearns',
+  // The Wick Ledger remembers you (group 10, src/ledger.js): a contract finished, written down.
+  ledger: 'ledger',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes

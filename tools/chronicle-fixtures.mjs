@@ -12,7 +12,9 @@
 //             flame, flame memories and gutterlights below). So the Warden's
 //             memory is full: three callings, and every entry of its long memory
 //             (WARDEN_LONG, group 10: the relit city, the opened vaults, the
-//             Codex read, the lanterns before yours)
+//             Codex read, the lanterns before yours), and two contracts
+//             finished a night on the Wick Ledger (80: every rank, every
+//             contract kind open; group 10)
 //   veteran-magic  the veteran, but its last two wins were a wickwright and a
 //             votary, so the Warden remembers both (Magic and the Chapel: the
 //             spellWard and shrugPrayer memories; the plain veteran never meets
@@ -54,6 +56,8 @@ const LAMPS_A_NIGHT = 4;
 const LAMP_LAST = LAMP_DEPTHS[1]; // the deepest city lamp
 // Magic and the Chapel: wayside candles lit a night (so the Votary is open), and devotion earned.
 export const VOTIVES_A_NIGHT = 3;
+// Group 10: contracts finished on the Wick Ledger a night (standing).
+export const LEDGER_A_NIGHT = 2;
 
 function deathRec(reg, d) {
   const k = reg.monster?.[d.killer];
@@ -95,6 +99,10 @@ export function veteranChronicle(reg, wins = VETERAN_WINS) {
     if (2 + LAMPS_A_NIGHT - 1 + night <= LAMP_LAST) events.push({ t: 'lampLit', depth: 2 + LAMPS_A_NIGHT - 1 + night });
     // The Codex: one page a night, every page by night 18.
     if (CODEX[night - 1]) events.push({ t: 'codex', id: CODEX[night - 1].id });
+    // The Wick Ledger (group 10): two contracts finished a night, one of them
+    // paid, so by night 40 the Ledger has 80 against the line: every rank, every kind open.
+    for (let i = 0; i < LEDGER_A_NIGHT; i++) events.push({ t: 'contract', kind: i ? 'depth' : 'slay', id: `b${night}-${i}` });
+    events.push({ t: 'contract', act: 'paid', kind: 'slay', id: `b${night}-0` });
     if (won) events.push({ t: 'win', calling: won });
     if (won && night === VETERAN_KEEPER_NIGHT) events.push({ t: 'keeperWin', calling: won, name: summary.name });
     else if (death) events.push({ t: 'death', rec: deathRec(reg, death) });

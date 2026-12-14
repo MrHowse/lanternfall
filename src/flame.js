@@ -213,6 +213,7 @@ export const flameMethods = {
       this.fx.push({ t: 'gutter', x: g.x, y: g.y, act: 'tend' });
       this.chronEvent({ t: 'gutter', id: g.id, act: 'tend' });
       this.emit('gutterTend', g); // Magic and the Chapel: tending the fallen gives devotion (src/faith.js)
+      this.checkBounties?.(); // group 10: a 'tend' contract (src/ledger.js)
     }
     this.lightDirty?.();
     this.afterMove();
