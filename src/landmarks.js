@@ -761,6 +761,8 @@ export const landmarkMethods = {
     for (const [x, y] of lm.zones.lock || []) if (lv.tiles[idx(lv, x, y)] === T.FLOOR) this.setTile(x, y, T.CANAL);
     this.lmChanged();
     this.msg(WORDS.refill, 'info');
+    // Standing on the bed, you are in the canal now: go in as you would by walking (as the ice's thaw does).
+    if (this.inCanal?.() && !this.player.swim) this.enterWater?.();
   },
 
   // The Great Kiln: the weapon in your hand and one more go in; one comes out.

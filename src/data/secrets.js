@@ -40,6 +40,7 @@ export const SECRET = {
   // with open ground all round them ('raise'). Each is tried `attempts` times.
   ways: ['dig', 'room', 'raise'],
   attempts: 3,
+  sight: 5, // out of sight of the way in this far (a fixed reach from the start, not the arriving lantern's)
   ground: ['FLOOR', 'RUBBLE', 'QUAY'], // tiles (names in T) a dug vault's door may open onto
   plain: ['FLOOR', 'RUBBLE'], // tiles a vault may take over or be raised on
   asleep: 0.6, // each guard's chance to be asleep (the first always is)

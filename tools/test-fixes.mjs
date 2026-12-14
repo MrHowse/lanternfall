@@ -40,6 +40,8 @@ import { store, SAVE_KEY, OLD_SAVE_KEY, FILEMODS_KEY } from '../src/store.js';
 import { ANCESTRIES } from '../src/data/ancestries.js';
 import { Audio } from '../src/audio.js';
 import { SOUNDS } from '../src/data/sounds.js';
+import { veteranChronicle } from './chronicle-fixtures.mjs';
+import { distanceMap } from '../src/mapgen.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -2387,6 +2389,125 @@ test('ai-4 (the bot): dry, with a flask in the pack and a kiting slinger it has 
   quiet(() => bot.step());
   assert.ok(p.oil > 0, 'refilled');
   assert.ok(!p.inv.some((it) => it.type === 'oil'));
+});
+
+// ---------- districts and determinism batch (round three) ----------
+
+// vd3-7 depth 8: a rooms-kind Bellwater level with Lock-gate Three (no lv.canals).
+function lockLevel() {
+  const g = newGame('vd3-7');
+  quiet(() => g.enterLevel(8));
+  const lv = g.level, p = g.player;
+  g.s.monsters = []; g.s.wanderers = 1e9; lv.seen.fill(1);
+  p.hp = p.maxHp = 999; p.oil = p.maxOil = 3000; p.status = {};
+  return g;
+}
+
+test('districts-3: on a rooms level with a landmark\'s canal, travel keeps to a dry way and a land-bound hunter goes round', () => {
+  const g = lockLevel(), lv = g.level, lm = lv.landmark, p = g.player;
+  assert.equal(lm?.id, 'lock_gate');
+  assert.ok(!lv.canals, 'not a canals-kind level');
+  assert.ok(g.hasCanal());
+  const wet = (path) => path.filter(([x, y]) => lv.tiles[idx(lv, x, y)] === T.CANAL).length;
+  let pairs = 0, swamFree = 0;
+  const doors = [];
+  for (let y = lm.y; y < lm.y + lm.h; y++) for (let x = lm.x; x < lm.x + lm.w; x++) if (lv.tiles[idx(lv, x, y)] === T.DOOR || lv.tiles[idx(lv, x, y)] === T.OPEN) doors.push([x, y]);
+  for (const [ax, ay] of doors) {
+    const dry = distanceMap(lv, ax, ay, (t) => t !== T.CANAL && !!TILE[t]?.walk);
+    for (let i = 0; i < lv.tiles.length; i += 3) {
+      if (lv.tiles[i] !== T.FLOOR || dry[i] < 0) continue;
+      const bx = i % lv.w, by = (i / lv.w) | 0, goal = (x, y) => x === bx && y === by;
+      p.x = ax; p.y = ay;
+      const path = g.pathTo(goal);
+      if (!path) continue;
+      pairs++;
+      assert.equal(wet(path), 0, `${ax},${ay} -> ${bx},${by} keeps dry`);
+      g.swimFree = true; const free = g.pathTo(goal); g.swimFree = false; // the --swim bot's opt-out still swims
+      if (free && wet(free)) swamFree++;
+    }
+  }
+  assert.ok(pairs > 50 && swamFree > 0, `${pairs} pairs, ${swamFree} shorter wet ways for swimFree`);
+  // A hunter that cannot swim, across the lock from you, walks round instead of standing on the bank.
+  p.x = lm.x + 7; p.y = lm.y + 6; quiet(() => g.afterMove());
+  const type = MONSTERS.find((d) => !d.swim && d.depth[0] <= 8 && d.depth[1] >= 8 && !d.ranged && !d.flee && !d.unique && !d.boss && d.freq > 0).id;
+  const m = g.spawn(type, lm.x + 7, lm.y + 1, { hunting: true });
+  m.target = { x: p.x, y: p.y };
+  const from = [m.x, m.y];
+  for (let t = 0; t < 12; t++) { quiet(() => g.wait()); p.hp = p.maxHp; }
+  assert.notDeepEqual([m.x, m.y], from, 'it does not stand at the bank');
+  assert.equal(g.inCanal(m.x, m.y), false);
+});
+
+test('districts-4: Lock-gate Three refilling round you puts you in the water properly, and climbing out opens the shutter again', () => {
+  const g = lockLevel(), lv = g.level, lm = lv.landmark, p = g.player;
+  quiet(() => g.lmDrain(lm));
+  const [x, y] = lm.zones.lock[0];
+  assert.equal(lv.tiles[idx(lv, x, y)], T.FLOOR, 'drained');
+  p.x = x; p.y = y; quiet(() => g.afterMove());
+  quiet(() => g.setDial(2, true));
+  assert.equal(p.dial, 2);
+  const noises = [], noise = g.noise;
+  g.noise = function (...a) { noises.push(a[3]); return noise.apply(this, a); };
+  g.s.turn = lm.state.drainUntil - 1;
+  quiet(() => { g.wait(); g.wait(); });
+  assert.equal(g.inCanal(), true);
+  assert.deepEqual(p.swim, { dial: 2 }, 'the dial you had is kept');
+  assert.equal(p.dial, 0, 'shuttered in the water');
+  assert.ok(noises.includes('water'), 'a splash');
+  for (let t = 0; t < 6 && g.inCanal(); t++) quiet(() => g.move(0, -1));
+  assert.equal(g.inCanal(), false, 'climbed out');
+  assert.equal(p.dial, 2, 'the shutter is open again');
+});
+
+test('determinism-1: the echo of the last night shows the same scene and cache with or without a line in the Chronicle', () => {
+  let echoes = 0;
+  const a = quiet(() => new Game(reg).newRun('dA', 'wanderer', { chronicle: emptyChronicle() }));
+  const b = quiet(() => new Game(reg).newRun('dA', 'wanderer', { chronicle: veteranChronicle(reg), memories: false }));
+  for (let d = 1; d <= 6; d++) {
+    quiet(() => { a.enterLevel(d); b.enterLevel(d); });
+    const ea = a.level.lastNight, eb = b.level.lastNight;
+    if (!ea || !eb) continue;
+    echoes++;
+    assert.equal(ea.who, null);
+    assert.ok(eb.who, 'the veteran\'s echo names one of the line');
+    const strip = ({ who, ...rest }) => rest;
+    assert.deepEqual(strip(eb), strip(ea), `depth ${d}`);
+  }
+  assert.ok(echoes >= 2, `${echoes} echoes`);
+});
+
+test('determinism-2: a Wickworks level is the same whatever turn you arrive on (vent grates while it is made)', () => {
+  const g0 = quiet(() => new Game(reg).newRun('daily-2026-12-14', 'wanderer', { chronicle: emptyChronicle() }));
+  quiet(() => { for (let d = 1; d <= 9; d++) g0.enterLevel(d); });
+  const at9 = JSON.stringify(g0.toJSON());
+  const seen = new Set();
+  for (let t = 1000; t < 1006; t++) {
+    const g = new Game(reg, JSON.parse(at9));
+    g.s.turn = t;
+    quiet(() => g.enterLevel(10));
+    assert.ok(g.level.tiles.includes(T.GRATE), 'the Wickworks, with vents');
+    seen.add(JSON.stringify([g.s.monsters.map((m) => `${m.type}@${m.x},${m.y}`).sort(), g.s.items.map((i) => `${i.type}@${i.x},${i.y}`).sort(), [...g.level.tiles]]));
+  }
+  assert.equal(seen.size, 1, 'one depth 10 for arrival turns 1000-1005');
+});
+
+test('determinism-3: a district vault stands in the same place with the same finds however you come in', () => {
+  const vet = veteranChronicle(reg);
+  const vaults = (build, how) => {
+    const g = quiet(() => new Game(reg).newRun('va0', build, { chronicle: vet })), out = {};
+    for (let d = 1; d <= 9; d++) {
+      if (how === 'dark') { g.player.oil = 1500; g.setDial(0, true); }
+      quiet(() => g.enterLevel(d, how === 'fell' ? { fell: true } : {}));
+      const v = g.secretVault();
+      if (v) out[d] = `${v.way}@${v.x},${v.y} ${v.w}x${v.h} [${g.s.items.filter((i) => i.x >= v.x && i.x < v.x + v.w && i.y >= v.y && i.y < v.y + v.h).map((i) => i.type).sort()}]`;
+    }
+    return out;
+  };
+  const base = vaults('wanderer', 'stairs');
+  assert.ok(base[9], 'va0 depth 9 has a vault');
+  assert.deepEqual(vaults('lamplighter', 'stairs'), base, 'a brighter lantern');
+  assert.deepEqual(vaults('wanderer', 'dark'), base, 'a shuttered lantern');
+  assert.deepEqual(vaults('wanderer', 'fell'), base, 'falling in');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

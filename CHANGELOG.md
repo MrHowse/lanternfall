@@ -337,6 +337,30 @@ What changed, newest first, written for players. Each entry ends with a short
   *For modders:* a lantern whose carrier is gone lands on the nearest cell
   `game.lanternDropOk` allows (`game.lanternDropNear(x, y)`); a fall no longer
   carries `carrying`, but does carry `hoard`, `hoardRec` and `stolen`.
+- **A dry way past every canal.** Travel and auto-explore took the shortest
+  way through the Drowned Belfry's and Lock-gate Three's water when there was a
+  dry way round, shuttering your lantern and risking your oil, and hunters that
+  cannot swim stood on the bank, unless the level was one of Bellwater's canal
+  levels. Every level with canal water now keeps you dry, and they go round.
+  *For modders:* `game.hasCanal()`; `game.swimFree` lets a search swim.
+- **Caught on the lock bed.** When Lock-gate Three refilled round you, you were
+  in the water without going in: no splash, the lantern shut without a word,
+  and it stayed shut when you climbed out. You now go in as you would by
+  walking, and the shutter opens again when you climb out.
+- **An echo is the same for everyone.** The echo of the last night showed a
+  different scene, and left a different cache, depending on whether your
+  Chronicle held fallen delvers, so a walked road did not show the night as it
+  was. Only the name in the scene changes now.
+- **The Wickworks do not hang on the clock.** Depths 9 and 10 could be made
+  with other monsters and other finds depending on the turn you arrived, when a
+  monster being placed came to a vent grate that was about to blast. While a
+  level is made, no monster stands on a grate at all, so today's descent and a
+  walked road are the same for everyone there.
+- **A district vault stands where it stands.** Where a district's vault was dug,
+  and which finds it gathered, moved with your lantern's reach and with where
+  you landed (a fall, a shuttered lantern, the Lamplighter's brighter flame). It
+  now keeps out of a fixed reach from the way in, as the Remnants' hold does.
+  *For modders:* `SECRET.sight` (5).
 
 ## Sound, sight and controls (December 2026)
 

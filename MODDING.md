@@ -2140,7 +2140,8 @@ the scene ends in a **cache** (one or two items from `ECHO.cache` where it
 stopped), a **warning** (the traps within `ECHO.warnRadius` of the end are
 shown; with none, it looks towards the strongest monster on the level) or a
 **page** of the Codex. When your Line of the Flame has fallen delvers, the scene
-names one of them; in today's descent and a walked road it is "a delver". The
+names one of them; in today's descent and a walked road it is "a delver". That
+name is drawn last, so the scene and what it leaves are the same either way. The
 engine is `src/echoes.js` (not `src/echo.js`, which is the knock), the numbers
 and words `src/data/echoes.js`, the wiring `src/packs/echoes.js` and the screens
 `src/ui-codex.js`.
@@ -2218,8 +2219,11 @@ depth or a deeper one of the district, `game.placeSecretVault()` tries
 room of the level with one door and nothing in it (`'room'`), or raise walls
 round it on open ground with open ground all round them (`'raise'`, for caves).
 Every try is checked: everything reachable before stays reachable, the stairs
-are no further, the vault is reached only through its door, and nothing in your
-sight changes; a try that fails is undone. When nothing fits, the district's
+are no further, the vault is reached only through its door, and nothing in sight
+of the way in changes (a fixed reach, `SECRET.sight`, from `lv.start`, and lit
+ground in its line of sight: not your lantern's or where you landed, so the vault
+and the finds it gathers are the same however you come in); a try that fails is
+undone. When nothing fits, the district's
 next depth tries; past its last, `s.secrets[id]` says `'none'`.
 
 **Not in today's descent, a walked road or a descent with memories off.** The
@@ -3345,14 +3349,16 @@ export default {
 All the swimming numbers live in `WATER` in `src/waterways.js` (step cost, oil
 lost, how long oil floats, lurkers in the canals, and the Nave's `hush` and
 `sealed`: how much of its population starts at rest, and how much never got in).
-Auto-explore and travel take a dry way when there is one.
+Auto-explore and travel take a dry way when there is one, and land-bound hunters
+go round, on any level with canal water: a canals level, or a landmark's canal (the
+Drowned Belfry, Lock-gate Three) on any other (`game.hasCanal()`).
 
 Anything that would rather not swim can set `game.avoidWater = true`: the player
 then treats canals as walls unless already in the water (the sim bot does this
 while it carries spare oil; `node tools/sim.mjs --swim` plays the same seeds with a
 bot that never does, and prints the A/B line). Auto-explore and travel keep dry
 whatever `avoidWater` says, so the `--swim` bot also gives its game a `pathTo`
-that hides `level.canals` from that rule for the length of a search (`Bot`
+that sets `game.swimFree`, that rule's opt-out, for the length of a search (`Bot`
 constructor in `tools/sim.mjs`); the game itself is unchanged.
 
 ## City lamps and the lamp line
@@ -4181,6 +4187,8 @@ The works pack wires the foundry in through the shared hooks:
     The first draw and the first blast each explain themselves once.
 - A `'walkable'` filter with `tiles = [T.GRATE]` makes monsters refuse a
   charged grate. A monster may still stand on the grate it already occupies.
+  While a level is being made (`game.onLevelStream`) no monster is placed on a
+  grate at all, charged or not, so the level does not depend on the turn you arrive.
   Only grates reach the filter, so other path searches keep their fast path.
 - You are warned once before stepping onto a grate that is due next turn. The
   step costs no time, the same as a known trap: move again to go.
