@@ -19,7 +19,7 @@ const $ = (id) => document.getElementById(id);
 const NOTCH_H = [11, 13, 16, 19];
 const FLAME = 'M6 0C7 3 11 5.5 11 10.2A5 5 0 0 1 1 10.2C1 7.8 2.6 6.5 3.4 4.6C4.3 6 5.2 6.2 5.4 5.2C5.8 3.6 5.8 1.8 6 0Z';
 const CORE = 'M6 7.2C6.7 8.6 8 9.4 8 11A2 2 0 0 1 4 11C4 9.6 5.4 8.8 6 7.2Z';
-const notchSvg = (n) => n === 0
+export const notchSvg = (n) => n === 0
   ? `<svg viewBox="0 0 12 16" width="${(NOTCH_H[0] * 0.75).toFixed(1)}" height="${NOTCH_H[0]}" aria-hidden="true"><rect x="1.5" y="3" width="9" height="12" rx="2" class="tin"/><rect x="3.5" y="8.3" width="5" height="1.6" rx=".8" class="slit"/></svg>`
   : `<svg viewBox="0 0 12 16" width="${(NOTCH_H[n] * 0.75).toFixed(1)}" height="${NOTCH_H[n]}" aria-hidden="true"><path d="${FLAME}" class="fl"/><path d="${CORE}" class="core"/></svg>`;
 
@@ -30,18 +30,32 @@ const FEEL = ['Dark. Burns nothing.', 'A bead of flame.', 'Everyday light.', 'Ev
 const lensNote = (g) => { const l = g.equipped?.('lens'); return l ? ` Your ${g.itemName(l)} is fitted over the glass.` : ''; };
 const fmtTurns = (n) => (n >= 10000 ? '10000+' : String(Math.round(n)));
 
+// How many turns the oil lasts at dial setting n (Infinity if it burns nothing).
+// Held up in a canal the 'oilBurn' filter makes every setting burn nothing; the
+// estimate is about after you climb out, so it uses the plain rate there.
+function oilEstimate(g, st, n) {
+  const p = g.player, swim = !p.lantern && !!g.inCanal?.();
+  const b = swim ? DIAL[n].burn * (1 - st.oilSave) : g.burnAt(n, st.oilSave);
+  return b > 0 ? p.oil / b : Infinity;
+}
+
+// The phone's HP strip (src/ui-touch.js): turns of oil left as the lantern
+// burns now, or Infinity when nothing burns (town, shuttered, dry, the stone).
+// A set-down lantern burns at its own dial.
+export function oilTurns(g) {
+  const p = g.player, st = g.stats(), set = p.lantern;
+  if (st.stone || p.noLantern || p.oil <= 0 || set?.out || (g.s.depth === 0 && !set)) return Infinity;
+  const dial = set ? set.dial : st.dial;
+  return dial > 0 && !g.inCanal?.() ? oilEstimate(g, st, dial) : Infinity;
+}
+
 export function gaugeHtml(g) {
   const p = g.player, st = g.stats();
   const set = p.lantern, here = g.setLanternHere();
   const dial = set ? set.dial : st.dial;
   const dry = p.oil <= 0 || !!set?.out, town = g.s.depth === 0 && !set;
-  // Held up in a canal the 'oilBurn' filter makes every setting burn nothing; the
-  // estimate is about after you climb out, so it uses the plain rate there.
   const swim = !set && !!g.inCanal?.();
-  const est = (n) => {
-    const b = swim ? DIAL[n].burn * (1 - st.oilSave) : g.burnAt(n, st.oilSave);
-    return b > 0 ? p.oil / b : Infinity;
-  };
+  const est = (n) => oilEstimate(g, st, n);
   const title = st.stone ? `The Dawnstone lights you: no oil burns and the dial does nothing. Flash and Lance still spend your ${Math.ceil(p.oil)} oil.` : `How long your ${Math.ceil(p.oil)} oil lasts: ${[1, 2, 3].map((n) => `${DIAL[n].name} ~${fmtTurns(est(n))} turns`).join(', ')}. Shuttered burns nothing.`;
   const notches = DIAL.map((d, n) => {
     const cur = n === dial, lit = cur && !dry && n > 0;

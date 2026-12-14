@@ -340,6 +340,10 @@ export const HINTS = [
   // screen-reader setting to wait for. Last in the list, so anything more pressing goes first.
   { id: 'describe', when: (g, e) => e?.t === 'level' && below(g) && (!S(g).guide || S(g).guide.done != null),
     text: 'Press D to hear what is round you: what is in sight and where, what is underfoot, the stairs and your oil. No time passes.', key: 'D' },
+  // Group 14, the phone layout (src/ui-touch.js): on a phone the side panel is a
+  // drawer. game.phoneLayout is set by the UI on a phone only, so the bot never sees this.
+  { id: 'phone-panel', when: (g, e) => tick(e) && below(g) && !!g.phoneLayout,
+    text: 'On a phone, ☰ at the top opens the panel: what is in sight, your gear, your pack and the lantern’s dial. Tap the log to read all of it.' },
 ];
 
 // ---------- the guided first run ----------

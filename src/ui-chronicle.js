@@ -120,7 +120,7 @@ const CSS = `
 .chron .sorts{display:flex;gap:6px;align-items:center;color:var(--dim);font-size:14px;margin-bottom:8px}
 .chron .sorts button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:2px 10px}
 .chron .sorts button[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
-.chron .scrollbox{max-height:min(56vh,520px);overflow:auto;padding-right:4px}
+.chron .scrollbox{max-height:min(56vh,520px);max-height:min(56svh,520px);overflow:auto;padding-right:4px}
 .line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
 .chain{position:relative;padding-left:34px}
 .chain::before{content:"";position:absolute;left:13px;top:10px;bottom:10px;width:2px;background:linear-gradient(#ffb86088,#ffb86011)}

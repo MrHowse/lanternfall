@@ -19,7 +19,7 @@ const CSS = `
 #sheet .lore-tabs button:focus-visible{outline:1px solid var(--amber)}
 #sheet .lore-tabs .n{font-size:13px;color:var(--dim);margin-left:6px}
 #sheet .ruin-title{font:400 18px "IM Fell English SC",Georgia,serif;color:var(--teal);margin:-2px 0 4px}
-#sheet .lore{max-height:min(56vh,520px);overflow-y:auto;padding-right:6px}
+#sheet .lore{max-height:min(56vh,520px);max-height:min(56svh,520px);overflow-y:auto;padding-right:6px}
 #sheet .lore .lead{color:var(--dim);margin:0 0 10px}
 #sheet .lore .hint{border-left:2px solid var(--amber);padding:4px 10px;margin:0 0 12px;color:#e8dcc4;font-style:italic;background:#ffb8600a}
 #sheet .lore ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}

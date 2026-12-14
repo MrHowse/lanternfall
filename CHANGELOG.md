@@ -28,6 +28,42 @@ What changed, newest first, written for players. Each entry ends with a short
   list runs past 9: those rows now show and take the letters a, b, c and d
   (in Emberwell's post too). *For modders:* `choiceKey(i)` and
   `choiceIndex(key)` in `src/ui.js` are the one place a choice's keys come from.
+- **A play screen made for a phone.** Under 600 px wide, or a phone on its
+  side, the play screen fits and no longer scrolls (before: 1600 px of page on
+  an iPhone 15, the health bar below the screen). Health, oil with its turns
+  left at the dial, and the lantern sit in a strip pinned over the map (a tap
+  on health opens the character sheet); the log shows two lines and a tap opens
+  all of it; the actions are one row of 44 px buttons that scrolls sideways.
+  The side panel is a drawer, opened by ☰ or a swipe in from the right edge,
+  shut by a tap beside it or a swipe back. On its side the map takes the
+  screen (13 rows on an iPhone 15 against 8) with the strip, log and actions in
+  a column. The camera keeps you centred in the part of the map nothing covers.
+  A 768 px tablet keeps a 240 px side column. Every control is at least 44 px
+  under a finger, the dial's notches included, and key labels hide where there
+  is no keyboard. The desktop layout is unchanged.
+- **No more perks picked by accident.** A sheet that opens by itself (a level
+  gained, a choice, a shop) ignores clicks and taps for 450 ms; keys are never
+  held back.
+- **iPhone care.** The page fills the screen past the notch, an opaque 180 px
+  Home Screen icon, no double-tap zoom or page pinch during play, no zoom when
+  a text field takes focus at Text size Small, sheets sized to the visible
+  screen, and sound that starts on the first tap and comes back after a call.
+  On an iPhone the title screen says the Home Screen app keeps its own saves,
+  asks the browser once to keep the Chronicle, and Export in the app offers the
+  share sheet or text to copy. Putting on or taking off gear saves at once.
+  Real iOS Safari is not yet checked: Chromium's iPhone sizes stand in.
+- **Lighter turns.** The log now writes only its new lines and scrolls on the
+  next frame, the panel is not drawn while its drawer is shut, a phone draws
+  the terrain without the large cache, and no sounds are built while the sound
+  is waiting for a first tap. In Chromium at iPhone 15 size with the CPU slowed
+  4 times, the screen's share of a turn went from 31-47 ms to 7-10 ms (95th
+  percentile, exploring) and a busy fight turn from 62-120 ms to 28-37 ms.
+  `?perf` in the address turns on the performance meter, which now also times
+  the screen. The Pack opens on the first thing to use, not the weapon in hand.
+  A Touch tab in Help, a once-only hint about ☰ and a line in What's new teach
+  it. *For modders:* `src/ui-touch.js`, `renderer.inset` and `insetBox`,
+  `ui.sideHidden()` and `ui.sideStale`, `logPatch` (MODDING.md, "The phone
+  layout").
 
 ## Sound, sight and controls (December 2026)
 

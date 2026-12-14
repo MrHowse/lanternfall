@@ -70,6 +70,22 @@ old one. Either way the whole cache swaps at once, so a page never mixes files
 from two versions. Saves and the
 Chronicle live in the browser's storage, which the service worker never touches.
 
+**On a phone.** The play screen fits the screen and never scrolls: the map, a
+strip pinned over its top with your health, your oil (with about how many turns
+it has left at the dial) and the lantern, the last two lines of the log (tap
+them for all of it) and one row of actions that scrolls sideways. ☰ at the top,
+or a swipe in from the right edge of the map, opens the panel as a drawer: what
+is in sight, your gear and pack, and the lantern's dial. Turned sideways, the
+map takes the screen and the strip, log and actions stand in a column beside
+it. A sheet that opens by itself (a level gained, a choice) ignores taps for
+under half a second, so a tap meant for a monster never picks for you. On an
+iPhone, **Add to Home Screen** makes it an app, but that app keeps its own saves,
+apart from Safari's: Export in one and Import in the other to carry a delver
+across (in the app, Export offers the share sheet or text to copy). `?perf` in
+the address turns on the performance meter on a phone. Only Chromium's phone
+sizes have been tried; a real iPhone has not (roadmap group 14 lists what to
+check on one).
+
 To run it locally, open `index.html` through any static web server (ES modules
 don't load from `file://`). For example, from this folder:
 
@@ -380,6 +396,7 @@ in Node too (the tests and the bot use it there).
 | `src/ui-umbral.js`, `src/ui-waterglass.js`, `src/ui-lore.js` | Side blocks for umbral ground and swimming; the Lore of Ruin tab, its toast and tell tooltips. |
 | `src/ui-lamps.js`, `src/ui-landmarks.js` | The lamp side block, kindling and riding the line, lamp marks in the Shaft; landmark choices, side line and Shaft marks. |
 | `src/ui-pace.js`, `src/ui-whatsnew.js` | Auto-explore pace and the performance meter; the What's new card. |
+| `src/ui-touch.js` | The phone layout: the pinned health and oil strip, the panel as a drawer, the log sheet, the camera's clear box, the tap guard on sheets that open by themselves. |
 | `src/ui-tips.js` | The HUD's own tooltips: shown on hover, keyboard focus or a held finger, in place of the browser's `title` tooltips. |
 | `src/keys.js`, `src/ui-keys.js` | Keys you can change: the rules (one meaning a key, swaps, fixed keys, Shift and a moving letter runs) and the Keys sheet; the action bar and hint keys follow the changes. |
 | `src/cvd.js` | For developers: `?cvd=deut`, `?cvd=prot` or `?cvd=trit` in the address shows the page as someone with that colour blindness would see it (an SVG colour-matrix filter; nothing links to it). |
@@ -585,7 +602,7 @@ ten nights, each with its interval, then compares the first window with the last
 node tools/bench.mjs             # ms per turn at depths 3, 8 and 13
 ```
 
-In the browser, `Ctrl+Shift+P` shows frame time, frames a second and turn time.
+In the browser, `Ctrl+Shift+P` (or `?perf` in the address, for a phone) shows frame time, frames a second, turn time and the screen's share of it.
 See [CHANGELOG.md](CHANGELOG.md) for what changed and when.
 
 ## Modding

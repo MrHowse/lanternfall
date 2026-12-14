@@ -88,6 +88,7 @@ const CSS = `
 #guide-card .off{display:block;margin-top:7px;background:none;border:none;padding:0;color:var(--dim);font-size:12px;text-decoration:underline;cursor:pointer;min-height:0}
 #guide-card .off:hover{color:var(--ink)}
 #guide-card .end{color:var(--teal);margin:6px 0 0}
+#guide-card .gc-n{display:none}
 @keyframes guideTick{0%{background:#7ddf6a40}100%{background:transparent}}
 @media (prefers-reduced-motion: reduce){#hint-toast,#guide-card{transition:none}#guide-card li.fresh{animation:none}}
 html.reduce-motion #hint-toast,html.reduce-motion #guide-card{transition:none}
@@ -100,6 +101,7 @@ html[data-fs="large"] #tip{font-size:16px}
 html[data-fs="small"] :is(#actions,#banner,#sheet,#hint-toast,#guide-card,#hud-tip){zoom:.9}
 html[data-fs="large"] :is(#actions,#banner,#sheet,#hint-toast,#guide-card,#hud-tip){zoom:1.12}
 html[data-fs="large"] #sheet{max-height:calc((100vh - 40px) / 1.12)}
+html[data-fs="large"] #sheet{max-height:calc((100dvh - 40px) / 1.12)}
 /* Large text keeps the action bar on one row on an ordinary laptop: below 1440 px the key chips go (the keys are in Help). */
 @media (min-width:901px) and (max-width:1439px){html[data-fs="large"] #actions kbd{display:none}}
 @media (min-width:901px){html[data-fs="large"] #play{grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr) auto 180px}
@@ -490,7 +492,9 @@ export function installGuideUi(UI) {
     const cur = OBJECTIVES.find((o) => G.obj[o.id] == null);
     const okey = (key) => (key && this.hintKey ? this.hintKey(key) : key); // as the player has the keys now
     const said = G.lamp && G.lamp.said > 0 && G.lamp.said <= GUIDE_LINES.length && g.s.turn - G.lamp.at < GUIDE_LINE_GAP + 4 ? GUIDE_LINES[G.lamp.said - 1] : null;
-    const html = `<h4><span>First descent</span><button class="x" id="guide-x" title="Hide the card for this descent" aria-label="Hide the card for this descent">×</button></h4>
+    // On a phone the card folds to its heading, a chip with the count (src/ui-touch.js, css/style.css); a tap on it opens it.
+    const n = OBJECTIVES.filter((o) => G.obj[o.id] != null).length;
+    const html = `<h4><span>First descent</span><span class="gc-n">${n}/${OBJECTIVES.length}</span><button class="x" id="guide-x" title="Hide the card for this descent" aria-label="Hide the card for this descent">×</button></h4>
       ${said ? `<p class="say"><b>l</b>${esc(said)}</p>` : ''}
       <ol>${OBJECTIVES.map((o) => {
         const done = G.obj[o.id] != null;
@@ -500,9 +504,11 @@ export function installGuideUi(UI) {
       <button class="off" id="guide-off">Hide the guide for good</button>`;
     if (el.dataset.html !== html) {
       el.innerHTML = html; el.dataset.html = html;
-      $('guide-x').onclick = () => { G.hidden = true; el.remove(); };
+      $('guide-x').onclick = () => { G.hidden = true; el.remove(); this.guideOpen = false; this.syncInset?.(); };
+      el.querySelector('h4').onclick = (e) => { if (e.target.closest('.x')) return; this.guideOpen = !this.guideOpen; el.classList.toggle('open', this.guideOpen); this.syncInset?.(); };
       $('guide-off').onclick = () => { this.setGuideOff(true); G.hidden = true; el.remove(); this.game?.msg('The guide packs up. You know where the help is (?).', 'dim'); this.renderLog(); };
     }
+    el.classList.toggle('open', !!this.guideOpen);
     this.guideFresh = null;
   };
 
@@ -520,7 +526,7 @@ export function installGuideUi(UI) {
   const renderSide = P.renderSide;
   P.renderSide = function (...a) {
     const r = renderSide.apply(this, a);
-    try { this.hudTips(); } catch (e) { console.warn('HUD tips', e); }
+    if (!this.sideStale) try { this.hudTips(); } catch (e) { console.warn('HUD tips', e); } // not into a shut drawer (src/ui-touch.js)
     return r;
   };
   P.hudTips = function () {

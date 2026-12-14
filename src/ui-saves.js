@@ -4,7 +4,9 @@
 // three here, but only after a confirm that shows both sides, and only once what is
 // here has been copied to lanternfall.backup, which Undo import puts back.
 // Everything goes through the one store (src/store.js). No network: the file
-// is downloaded from a Blob link and read from an <input type=file>.
+// is downloaded from a Blob link and read from an <input type=file>. On an
+// iPhone's Home Screen app, where a Blob download is unreliable, Export hands
+// the file to the share sheet instead, or shows its text to copy (group 14).
 import { Game, SAVE_VERSION } from './game.js';
 import { store, SAVE_KEY, META_KEY, OLD_SAVE_KEY, BACKUP_KEY } from './store.js';
 import { CHRONICLE_KEY, CHRONICLE_VERSION, readChronicleText } from './chronicle.js';
@@ -35,6 +37,19 @@ export function readBackup() {
   if (!b || b.format !== EXPORT_FORMAT || b.kind !== 'backup' || !b.keys || typeof b.keys !== 'object') return null;
   return b;
 }
+
+// Is this an iPhone or iPad (an iPad says it is a Mac, but has a touchscreen)?
+export const isIOS = (nav = globalThis.navigator) => !!nav && (/iP(hone|ad|od)/.test(nav.userAgent || '') || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1));
+// Opened from the Home Screen, not in a browser tab?
+export const isStandalone = (nav = globalThis.navigator, mm = globalThis.matchMedia) => nav?.standalone === true || (typeof mm === 'function' && mm('(display-mode: standalone)').matches);
+// How Export hands over the file: 'download' (a Blob link, as ever), 'share'
+// (the share sheet, on an iOS Home Screen app that can share files) or 'copy'
+// (the text in a sheet to copy, when it can do neither). Pure; tools/test-touch.mjs.
+export function exportRoute({ ios, standalone, canShareFiles }) {
+  if (!(ios && standalone)) return 'download';
+  return canShareFiles ? 'share' : 'copy';
+}
+export const IOS_SAVES_NOTE = 'On an iPhone, the Home Screen app keeps its own saves, apart from Safari’s: Export here, then Import there.';
 
 export function installSavesUi(UI) {
   const P = UI.prototype;
@@ -138,6 +153,16 @@ export function installSavesUi(UI) {
     const now = new Date();
     const data = this.exportData(now.getTime());
     const name = exportFileName(now);
+    const text = JSON.stringify(data), nav = navigator;
+    let file = null;
+    try { file = new File([text], name, { type: 'application/json' }); } catch { file = null; }
+    const route = exportRoute({ ios: isIOS(nav), standalone: isStandalone(nav), canShareFiles: !!(file && nav.canShare?.({ files: [file] })) });
+    if (route === 'share') {
+      nav.share({ files: [file], title: name }).then(() => { this.saveNote = { bad: false, text: `Exported ${name}: keep it somewhere you can open it from (Files, say), then Import it.` }; this.showTitle(); },
+        (e) => { if (e?.name !== 'AbortError') this.showExportText(text, name); });
+      return;
+    }
+    if (route === 'copy') { this.showExportText(text, name); return; }
     const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url; a.download = name; a.hidden = true;
@@ -150,6 +175,23 @@ export function installSavesUi(UI) {
     this.saveNote = { bad: !!damaged, text: `Exported to ${name} (look in your downloads): the Chronicle (${s.nights} ${s.nights === 1 ? 'night' : 'nights'}), your settings${s.run ? ' and the descent in progress' : ''}.${damaged} If no file appeared, this page may not be allowed to download.` };
     this.showTitle();
   };
+  // The export as text, to copy and keep (a Home Screen app that can neither
+  // download nor share a file). Import reads a file, so paste it into one.
+  P.showExportText = function (text, name) {
+    const back = () => this.showTitle();
+    this.openModal(`<h2>Export</h2>
+      <p>This app cannot save a file here. Copy the text below into a note or a file named <b>${esc(name)}</b>, and Import that file where you want your Chronicle.</p>
+      <textarea id="x-text" readonly rows="8" style="width:100%;font:16px var(--glyph);background:#0008;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px">${esc(text)}</textarea>
+      <div class="btns"><button class="btn main" id="x-copy">Copy</button><button class="btn" id="x-back"><kbd>Esc</kbd> Back</button></div>`,
+    (e) => { if (e.key === 'Escape') { e.preventDefault(); back(); } });
+    $('x-back').onclick = back;
+    $('x-copy').onclick = () => {
+      const ta = $('x-text'), done = () => { $('x-copy').textContent = 'Copied'; };
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, () => { ta.select(); });
+      else { ta.select(); try { if (document.execCommand('copy')) done(); } catch { /* select it, at least */ } }
+    };
+  };
+
   P.pickImport = function () {
     let input = $('t-file');
     if (!input) {
@@ -246,6 +288,17 @@ export function installSavesUi(UI) {
     add('t-export', 'Export', 'Save your Chronicle, settings and any descent in progress to one file', () => this.downloadExport());
     add('t-import', 'Import', 'Load a Lanternfall export file in place of everything here (you are asked first)', () => this.pickImport());
     if (readBackup()) add('t-undo', 'Undo import', 'Put back what was here before the last import', () => this.offerUndo());
+    // An iPhone: Safari and the Home Screen app keep apart, and Safari may clear
+    // storage it thinks unused; ask once for it to be kept (no prompt on iOS).
+    if (isIOS()) {
+      const p = document.createElement('p');
+      p.className = 'hint'; p.id = 't-ios'; p.textContent = IOS_SAVES_NOTE;
+      btns.after(p);
+      if (!this.persistAsked && this.chronicle?.().records?.length && navigator.storage?.persist) {
+        this.persistAsked = true;
+        navigator.storage.persisted?.().then((kept) => kept || navigator.storage.persist()).catch(() => {});
+      }
+    }
     if (this.saveNote) {
       const p = document.createElement('p');
       p.className = this.saveNote.bad ? 'unlock bad' : 'unlock'; p.id = 't-savenote';

@@ -48,6 +48,7 @@ import { installLanternArtsUi } from './ui-lanternarts.js';
 import { installRitesUi } from './ui-rites.js';
 import { installHudTips } from './ui-tips.js';
 import { installModsUi, moddedMark } from './ui-mods.js';
+import { installTouchUi, SHEET_GUARD_MS } from './ui-touch.js';
 
 // Every lasting key, and the one way to them (src/store.js).
 import { store, SAVE_KEY, OLD_SAVE_KEY, META_KEY } from './store.js';
@@ -81,6 +82,21 @@ import { DIRS, DIR_VECS, effectiveKeymap, effectiveDirs, cleanOverrides } from '
 import { installKeysUi } from './ui-keys.js';
 // ?cvd=deut|prot|trit: see the page as a colour-blind player would (developers only; src/cvd.js).
 import { installCvd } from './cvd.js';
+
+// What renderLog must do to turn the rows it wrote last time (old) into rows:
+// drop that many from the front (the log's window moved on), keep that many
+// after them, and write the rest of rows after those. Pure; tools/test-touch.mjs.
+export function logPatch(old, rows) {
+  let best = { drop: old.length, keep: 0 };
+  // The window slides by a few lines a turn; a merged repeat (×2) changes the last line only.
+  for (let drop = 0; drop <= Math.min(old.length, 40); drop++) {
+    let k = 0;
+    while (k < rows.length && drop + k < old.length && old[drop + k] === rows[k]) k++;
+    if (k > best.keep) best = { drop, keep: k };
+    if (drop + k === old.length) break; // every old row after the dropped ones was kept: the best there is
+  }
+  return best;
+}
 
 // The pack screen's and the shop's kinds, in order: what is not in use is listed
 // under these headings. A kind not named here (a mod's own) goes under Other.
@@ -252,6 +268,10 @@ export class UI {
     });
     $('side').addEventListener('pointerover', (e) => { const m = e.target.closest('[data-mon]'); this.r.highlight = m ? Number(m.dataset.mon) : null; });
     $('side').addEventListener('pointerleave', () => { this.r.highlight = null; });
+    // Whether the log is scrolled to its newest line, kept as you scroll it, so
+    // renderLog need not measure the log (a forced layout) on every turn.
+    const log = $('log');
+    log.addEventListener('scroll', () => { this.logAtBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 30; }, { passive: true });
     const persist = () => this.save(true);
     addEventListener('pagehide', persist);
     document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
@@ -686,6 +706,9 @@ export class UI {
     this.renderLog();
     this.refreshHover();
     if (++this.actions % 12 === 0) this.save();
+    // Putting on or taking off gear can take no turn: save it now, as iOS may close a hidden tab unasked.
+    const eq = JSON.stringify(g.player.equip || null);
+    if (eq !== this.equipSeen) { if (this.equipSeen != null && this.equipGame === g) this.save(true); this.equipSeen = eq; this.equipGame = g; }
     if (g.s.over && !this.overShown) {
       this.overShown = true;
       this.recordRun();
@@ -694,9 +717,14 @@ export class UI {
       // (Unless a new descent has been started in the meantime.) A win gets time for the dawn.
       setTimeout(() => { if (this.game === g) this.showGameOver(); }, g.s.won ? 2800 : 1300);
     } else if (!g.s.over) this.overShown = false;
-    if (g.s.pendingPerks && !g.s.over && !this.modalKey && !this.auto) this.showPerks();
-    else if (g.s.pendingChoice && !g.s.over && !this.modalKey && !this.auto) this.showChoice();
-    else if (g.s.shop && !g.s.over && !this.modalKey && !this.auto) this.showShop();
+    // A sheet that opens by itself lands where you were tapping: the next
+    // SHEET_GUARD_MS of clicks on it are dropped (src/ui-touch.js), so a tap
+    // meant for a monster never picks a perk unseen.
+    const opens = !g.s.over && !this.modalKey && !this.auto;
+    if (opens && (g.s.pendingPerks || g.s.pendingChoice || g.s.shop)) this.sheetGuardUntil = performance.now() + SHEET_GUARD_MS;
+    if (g.s.pendingPerks && opens) this.showPerks();
+    else if (g.s.pendingChoice && opens) this.showChoice();
+    else if (g.s.shop && opens) this.showShop();
   }
 
   save(force) {
@@ -738,6 +766,12 @@ export class UI {
     const prevNeed = p.level > 1 ? xpNeed(p.level - 1) : 0, need = xpNeed(p.level);
     const place = g.s.depth === 0 ? TOWN_NAME : `${g.depthName()} · ${g.s.depth}`;
     $('where').textContent = `${p.name ? p.name + ' · ' : ''}${place} · turn ${g.s.turn} · ${p.gold || 0} gold`;
+    // On the Dawn Road the stone cannot be shuttered, so the button does not offer to.
+    $('lantern-label').textContent = st.stone ? 'Stone: no shutter' : st.lantern === 'set' ? (g.player.lantern.x === g.player.x && g.player.lantern.y === g.player.y && g.player.lantern.depth === g.s.depth ? 'Pick up lantern' : 'Lantern set down') : st.lantern === 'none' ? 'No lantern' : st.dial > 0 ? 'Shutter lantern' : 'Open lantern';
+    // A phone's side panel is a drawer: while it is shut, nothing in it is drawn
+    // (src/ui-touch.js draws it when it opens). The HP strip shows the vitals.
+    if (this.sideHidden?.()) { this.sideStale = true; return; }
+    this.sideStale = false;
     const kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit });
     const at = p.attr || {};
     $('vitals').innerHTML = `
@@ -752,17 +786,7 @@ export class UI {
         <div tabindex="0"><b>${st.ac}</b><small>armour</small></div>
       </div>
       <button class="attrs-mini" id="v-attrs" title="Character sheet (c)" aria-label="Attributes: ${ATTRS.map((k) => `${ATTR_NAMES[k]} ${at[k] ?? 10}`).join(', ')}. Open the character sheet.">${ATTRS.map((k) => `<span><b>${at[k] ?? 10}</b><small>${ATTR_NAMES[k]}</small></span>`).join('')}</button>`;
-    const chips = [];
-    const S = p.status;
-    const lab = { haste: ['Hasted', 'good'], mind: ['Sensing life', 'good'], confused: ['Confused', 'bad'], poison: ['Poisoned', 'bad'], burning: ['Burning', 'bad'], asleep: ['Asleep', 'bad'], slow: ['Slowed', 'bad'], invisible: ['Unseen', 'good'], ...BREW_TEXT.chips };
-    for (const k of Object.keys(S)) if (lab[k]) chips.push(`<span class="chip ${lab[k][1]}">${lab[k][0]} ${S[k]}</span>`);
-    if (st.fury) chips.push('<span class="chip good">Last stand</span>');
-    if (g.s.recall) chips.push(`<span class="chip magic">Recall in ${g.s.recall}</span>`);
-    if (p.oil <= 0) chips.push('<span class="chip bad">No light</span>');
-    else if (p.oil < 200) chips.push('<span class="chip bad">Oil low</span>');
-    $('statuses').innerHTML = chips.join('');
-    // On the Dawn Road the stone cannot be shuttered, so the button does not offer to.
-    $('lantern-label').textContent = st.stone ? 'Stone: no shutter' : st.lantern === 'set' ? (g.player.lantern.x === g.player.x && g.player.lantern.y === g.player.y && g.player.lantern.depth === g.s.depth ? 'Pick up lantern' : 'Lantern set down') : st.lantern === 'none' ? 'No lantern' : st.dial > 0 ? 'Shutter lantern' : 'Open lantern';
+    $('statuses').innerHTML = this.statusChips(st);
     this.renderSideBlocks(); // the lantern gauge and other side-panel extras
 
     const vm = g.visibleMonsters().sort((a, b) => cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
@@ -808,14 +832,46 @@ export class UI {
     this.r.minimap($('mini'));
   }
 
+  // The status chips (the side panel's, and the phone's HP strip's).
+  statusChips(st = this.game.stats()) {
+    const g = this.game, p = g.player, chips = [];
+    const S = p.status;
+    const lab = { haste: ['Hasted', 'good'], mind: ['Sensing life', 'good'], confused: ['Confused', 'bad'], poison: ['Poisoned', 'bad'], burning: ['Burning', 'bad'], asleep: ['Asleep', 'bad'], slow: ['Slowed', 'bad'], invisible: ['Unseen', 'good'], ...BREW_TEXT.chips };
+    for (const k of Object.keys(S)) if (lab[k]) chips.push(`<span class="chip ${lab[k][1]}">${lab[k][0]} ${S[k]}</span>`);
+    if (st.fury) chips.push('<span class="chip good">Last stand</span>');
+    if (g.s.recall) chips.push(`<span class="chip magic">Recall in ${g.s.recall}</span>`);
+    if (p.oil <= 0) chips.push('<span class="chip bad">No light</span>');
+    else if (p.oil < 200) chips.push('<span class="chip bad">Oil low</span>');
+    return chips.join('');
+  }
+
+  // The last 80 lines, merged. Only what changed is written (logPatch): most
+  // turns add a line or two at the end, and rewriting all 80 cost a phone more
+  // than the game itself did (group 14's frame-time check). Whether to follow
+  // the newest line comes from the scroll listener in bind(), not a measurement.
   renderLog() {
     const g = this.game, el = $('log'), log = g.s.log;
     const lines = log.slice(-80);
     const t = g.s.turn;
+    const rows = mergeLog(lines).map((l) => `<p class="c-${l.cls || 'info'}${t - l.turn > 2 ? ' old' : ''}">${esc(l.text)}${l.n > 1 ? `<span class="n">×${l.n}</span>` : ''}</p>`);
     // Stay at the newest message, unless you have scrolled up to read older ones.
-    const stick = this.logStick || el.scrollHeight - el.scrollTop - el.clientHeight < 30;
-    el.innerHTML = mergeLog(lines).map((l) => `<p class="c-${l.cls || 'info'}${t - l.turn > 2 ? ' old' : ''}">${esc(l.text)}${l.n > 1 ? `<span class="n">×${l.n}</span>` : ''}</p>`).join('');
-    if (stick) el.scrollTop = el.scrollHeight;
+    const stick = this.logStick || this.logAtBottom !== false;
+    const old = this.logRows && el.children.length === this.logRows.length ? this.logRows : null;
+    const patch = old ? logPatch(old, rows) : { drop: 0, keep: 0 };
+    if (!old) el.innerHTML = rows.join('');
+    else if (patch.drop || patch.keep < rows.length || patch.keep < old.length - patch.drop) {
+      for (let i = 0; i < patch.drop; i++) el.firstElementChild.remove();
+      while (el.children.length > patch.keep) el.lastElementChild.remove();
+      if (patch.keep < rows.length) el.insertAdjacentHTML('beforeend', rows.slice(patch.keep).join(''));
+    }
+    this.logRows = rows;
+    // The scroll waits for the next frame: setting scrollTop now would force a
+    // layout in the middle of the turn, and the frame lays out anyway.
+    if (stick && (!old || patch.keep < rows.length || patch.drop) && !this.logScrollQueued) {
+      this.logScrollQueued = true;
+      const go = () => { this.logScrollQueued = false; $('log').scrollTop = 1e9; }; // the browser stops it at the end
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(go); else go();
+    }
     this.logStick = false;
     // Screen readers hear only what is new since last time.
     const last = log[log.length - 1];
@@ -1277,7 +1333,9 @@ export class UI {
       if (!list.length) { g.msg('You have no wand or staff to zap.', 'dim'); this.after(); return; }
       if (list.length === 1) { this.startZap(list[0].id); return; }
     }
-    let sel = Math.max(0, list.findIndex((it) => it.id === selectId));
+    // Opened from the side panel: that item. Otherwise the first thing you could
+    // use, not the weapon in your hand (whose button would be Remove).
+    let sel = selectId != null ? Math.max(0, list.findIndex((it) => it.id === selectId)) : Math.max(0, list.findIndex((it) => !g.isEquipped(it)));
     const letter = (it) => LETTERS[inv.indexOf(it)];
     const verb = (it) => {
       const d = g.idef(it);
@@ -1304,7 +1362,7 @@ export class UI {
               <button class="btn" id="i-close"><kbd>Esc</kbd> Close</button>
             </div>` : ''}</div>
         </div>
-        <p style="color:var(--dim);font-size:14px">Press an item’s letter (or use the arrow keys) to choose it. Esc closes. ${inv.length} of ${INV_MAX} slots used.</p>`;
+        <p style="color:var(--dim);font-size:14px"><span class="kb-only">Press an item’s letter (or use the arrow keys) to choose it. Esc closes. </span>${inv.length} of ${INV_MAX} slots used.</p>`;
       for (const b of document.querySelectorAll('.inv .row')) b.onclick = () => { sel = Number(b.dataset.i); draw(); };
       const use = $('i-use'), thr = $('i-throw'), drop = $('i-drop');
       if (use) use.onclick = () => doUse();
@@ -1799,3 +1857,7 @@ installCodexUi(UI);
 installHudTips(UI);
 // The title screen's Mods sheet: load a mod from a file (src/ui-mods.js, src/filemods.js).
 installModsUi(UI);
+// The phone layout: the HP strip, the side panel as a drawer, the log sheet, the
+// tap guard on sheets that open by themselves, camera insets (src/ui-touch.js). Last,
+// so its wrappers see everything the others drew.
+installTouchUi(UI);

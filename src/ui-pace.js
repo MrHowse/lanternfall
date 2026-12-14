@@ -9,7 +9,9 @@
 //               towards 45 ms when a step shows you a lot that is new
 //      instant  no wait at all while nothing is in view; brisk otherwise
 // 2. A performance meter for anyone tuning the renderer: Ctrl+Shift+P shows
-//    frame time, frames a second and the time the last turn took.
+//    frame time, frames a second, the time the last turn took and the time the
+//    screen took to catch up with it (UI.after: the panels and the log). On a
+//    phone, with no keyboard, ?perf in the address turns it on (group 14).
 
 import { Game } from './game.js';
 
@@ -111,6 +113,7 @@ export function installPaceUi(UI) {
       this.perf.el.remove();
       if (this.perf.frame) this.r.frame = this.perf.frame;
       if (this.perf.act) Game.prototype.act = this.perf.act;
+      delete this.after; // the instance's timing wrapper; the class's after shows through again
       this.perf = null;
       return false;
     }
@@ -146,6 +149,15 @@ export function installPaceUi(UI) {
       if (r) { perf.turnMs = performance.now() - t0; perf.turns.push(perf.turnMs); if (perf.turns.length > 60) perf.turns.shift(); }
       return r;
     };
+    // The screen's part of a turn: everything UI.after redraws.
+    perf.ui = [];
+    const after = Object.getPrototypeOf(this).after;
+    this.after = function (...a) {
+      const t0 = performance.now();
+      const r = after.apply(this, a);
+      perf.ui.push(performance.now() - t0); if (perf.ui.length > 60) perf.ui.shift();
+      return r;
+    };
     const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
     const peak = (a) => (a.length ? Math.max(...a) : 0);
     const show = () => {
@@ -155,6 +167,7 @@ export function installPaceUi(UI) {
       el.innerHTML = `frame  ${ft.toFixed(2)} ms  (worst ${peak(perf.frames).toFixed(1)})\n`
         + `<span class="${fps && fps < 50 ? 'bad' : ''}">fps    ${fps.toFixed(0)}</span>\n`
         + `turn   ${perf.turnMs == null ? '-' : perf.turnMs.toFixed(2) + ' ms'}  (avg ${turn.toFixed(2)})\n`
+        + `screen ${avg(perf.ui).toFixed(2)} ms  (worst ${peak(perf.ui).toFixed(1)})\n`
         + `zoom   ${this.r.zoom}${g ? `   depth ${g.s.depth}   monsters ${g.s.monsters.length}` : ''}`;
       perf.raf = setTimeout(show, 250);
     };
@@ -171,6 +184,8 @@ export function installPaceUi(UI) {
         this.togglePerfMeter();
       };
       addEventListener('keydown', this._perfKey, { capture: true });
+      // ?perf in the address: the meter from the start, for a phone with no keyboard.
+      if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('perf') && !this.perf) this.togglePerfMeter();
     }
     return boot.apply(this, a);
   };

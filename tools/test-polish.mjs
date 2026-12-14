@@ -436,8 +436,9 @@ test('off-screen dangers: edgePoint puts the arrow on the view’s edge towards 
   const src = readFileSync(new URL('../src/render.js', import.meta.url), 'utf8');
   assert.match(src, /this\.dangerList = list;/);
   assert.match(src, /this\.drawEdgeDangers\(g, X, Y, cs\);/);
-  assert.match(src, /const view = \[this\.W \/ 2 \/ cs - 0\.5, this\.H \/ 2 \/ cs - 0\.5\];/, 'on screen means the whole cell is on the canvas');
-  assert.match(src, /edgePoint\(this\.cam, half, m, view\)/);
+  // On a phone the box is the part of the canvas the HP strip leaves clear (insetBox, group 14; tools/test-touch.mjs).
+  assert.match(src, /const view = \[box\.hw - 0\.5, box\.hh - 0\.5\];/, 'on screen means the whole cell is in the clear box (the canvas, on a laptop)');
+  assert.match(src, /edgePoint\(mid, half, m, view\)/);
   const draw = src.slice(src.indexOf('  drawEdgeDangers(g, X, Y, cs) {'));
   assert.ok(!/\bnow\b|performance\.now|Date\.now/.test(draw.slice(0, draw.indexOf('\n  }\n'))), 'no pulse or animation');
 });

@@ -79,6 +79,7 @@ You can change the game in two ways:
 - [The Wickworks: bellows vents and lamp kilns](#the-wickworks-bellows-vents-and-lamp-kilns)
 - [Rootward: root walls, hanging roots and regrowth](#rootward-root-walls-hanging-roots-and-regrowth)
 - [Inkdark: night wells and creeping ink](#inkdark-night-wells-and-creeping-ink)
+- [The phone layout](#the-phone-layout)
 
 ## Lessons
 
@@ -4494,3 +4495,39 @@ it, it steps to the nearest cell with no ink within `INK_BOT_REACH`
 (`Bot.leaveInk`). It plays at Open, so it pushes ink back as it walks.
 `--no-ink` switches the Inkdark off for the run and plays the paired A/B
 against the default.
+
+## The phone layout
+
+The phone layout is UI only (`src/ui-touch.js`, the `@media` blocks at the end
+of `css/style.css`); the engine and the bot never see it. A mod that adds to
+the screen should know four things.
+
+- **When it is on.** `PHONE_MQ` (600 px wide or less, or a coarse pointer with
+  500 px of height or less) sets `ui.phone` and the class `phone` on `<html>`;
+  `LANDSCAPE_MQ` sets `ui.landscape`. `game.phoneLayout` mirrors `ui.phone` for
+  hints (the `phone-panel` hint's `when` reads it). Both are exported.
+- **The panel can be shut.** On a phone `#side` is a drawer. `ui.sideHidden()`
+  is true while it is shut, and `renderSide` then writes only `#where` and the
+  lantern's label and sets `ui.sideStale`; opening the drawer
+  (`ui.setDrawer(true)`) draws it. A side block of your own, added by wrapping
+  `renderSide`, should also skip its work while `ui.sideStale` is true. The
+  phone's own HUD is `ui.renderStrip()` (`stripModel(g)` and `stripHtml(m,
+  chips)`, both pure), with the oil's turns from `oilTurns(g)` in
+  `src/ui-lantern.js` and the status chips from `ui.statusChips()`.
+- **The camera's clear box.** `renderer.inset = { top, right, bottom, left }` (CSS
+  px) is the part of the canvas something covers; `ui.syncInset()` sets it from
+  the strip and an open guide card. `insetBox(W, H, cs, inset)` in
+  `src/render.js` gives the box's centre offset and half size in cells, and
+  `camAim` and the edge arrows use it. Something new that covers the map should
+  set its edge here.
+- **The log is patched, not rewritten.** `renderLog` writes only what changed
+  (`logPatch(old, rows)` in `src/ui.js` returns `{ drop, keep }`), follows the
+  newest line from a scroll listener (`ui.logAtBottom`) and scrolls on the next
+  frame. A wrapper that adds to log lines (as `src/ui-guide.js` adds hint keys)
+  should change the DOM it finds, not the rows. Sheets that open by themselves
+  from `after()` set `ui.sheetGuardUntil`; clicks on `#modal` before then are
+  dropped (`guardDrops`, `SHEET_GUARD_MS`), keys never.
+
+Large terrain caches are skipped when fewer than `DIRECT_CELLS` (700) cells are
+in view (`directTerrain(W, H, cs)`): a phone draws the terrain directly.
+`?perf` in the address turns on the performance meter.

@@ -202,6 +202,22 @@ export const HELP_TABS = [
         <li><b>Unlocks</b> open over many descents. <b>Today’s descent</b> is the same for everyone, with no memories, fallen lanterns or vaults.</li>
       </ul>`,
   },
+  // Group 14 (src/ui-touch.js): playing with a finger. Last, so the other tabs keep their numbers.
+  {
+    id: 'touch', name: 'Touch',
+    html: () => `
+      <p>On a phone the screen holds still: the map, two lines of the log, and the actions along the bottom (swipe them sideways for more).</p>
+      <ul class="help-list">
+        <li><b>Tap</b> a square to walk there, a monster to fight it, yourself to wait (or to take the stairs or pick up what is underfoot).</li>
+        <li><b>The strip</b> over the map shows your health and oil, and about how many turns the oil lasts at your dial. It pulses red when either runs low. Tap health for your character; tap the oil or the lantern for the panel.</li>
+        <li><b>The panel:</b> ☰ at the top, or a swipe in from the map’s right edge, opens what is in sight, the lantern’s dial, your gear and your pack. Tap beside it, swipe it right or tap × to close it.</li>
+        <li><b>The log:</b> tap it to read all of it.</li>
+        <li><b>Turned sideways,</b> the map fills the left and the rest stands in a column on the right.</li>
+        <li><b>Bigger text:</b> Text size, under Text and hints. The page does not zoom.</li>
+        <li><b>A sheet that opens by itself</b> (a perk, a shop) ignores taps for a moment, so a tap meant for a monster never chooses for you.</li>
+        <li><b>On an iPhone</b> an app added to the Home Screen keeps its own saves, apart from Safari’s. Export on the title screen before you switch, then Import there.</li>
+      </ul>`,
+  },
 ];
 
 // Plain words of a tab (for the tests: length and spelling).
@@ -215,7 +231,7 @@ const CSS = `
 #sheet .help-tabs button[aria-selected="true"]{color:var(--amber);border-color:var(--line);background:var(--panel2)}
 #sheet .help-tabs button:focus-visible{outline:1px solid var(--amber)}
 #sheet .help-tabs kbd{margin-right:5px;font-size:11px;opacity:.75}
-#sheet .help-pane{height:min(56vh,470px);overflow-y:auto;padding-right:6px;font-size:16px;line-height:1.45}
+#sheet .help-pane{height:min(56vh,470px);height:min(56svh,470px);overflow-y:auto;padding-right:6px;font-size:16px;line-height:1.45}
 #sheet .help-pane p{margin:0 0 10px}
 #sheet .help-list{margin:0 0 10px;padding-left:18px}
 #sheet .help-list li{margin:0 0 6px}

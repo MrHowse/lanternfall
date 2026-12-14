@@ -3,12 +3,23 @@
    PICTURE the live dungeon map itself, lit cell by cell, fills most of the screen
    COLOUR slate #0b0e10 ground, stone panels #15191c, lantern amber #ffb860 (light, oil), moss teal #6fe0c0 (magic), blood #ff5d5d (danger)
    TYPE IM Fell English SC for names and headings (old print), Alegreya Sans for text, JetBrains Mono for glyphs
-   LAYOUT laptop: map left with action bar and log under it, sidebar right; under 900px the sidebar drops below the log */
+   LAYOUT laptop: map left with action bar and log under it, sidebar right; 601-900px a narrower sidebar;
+     a phone (PHONE: under 600px wide, or under 500px tall with a finger) holds still: map, two log lines,
+     one scrolling row of actions, an HP strip over the map and the sidebar as a drawer (src/ui-touch.js) */
 :root{color-scheme:dark;--bg:#0b0e10;--panel:#14181b;--panel2:#1b2024;--line:#2a3136;--ink:#e9e2d4;--dim:#9a9488;--amber:#ffb860;--teal:#6fe0c0;--red:#ff5d5d;--green:#7ddf6a;--violet:#b9a8ff;--glyph:"JetBrains Mono","DejaVu Sans Mono",Menlo,monospace}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0;overscroll-behavior:none}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 "Alegreya Sans",system-ui,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer}
+/* Touch hygiene (group 14): no double-tap zoom on a quick second tap, no grey flash, no
+   callout or text selection from a held finger on the controls and the map. */
+button,.row,.btn,#actions,#top,#hud-strip{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#map{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+/* No page pinch on the play screen (the map has its own gestures; sheets, outside #app, keep it). */
+#app{touch-action:pan-x pan-y}
+.phone-only,#hud-strip{display:none}
+#drawer-scrim[hidden]{display:none}
 kbd{font:700 12px var(--glyph);background:#0006;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:var(--amber)}
 h1,h2,h3{font-family:"IM Fell English SC",Georgia,serif;font-weight:400;margin:0}
 #app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
@@ -128,7 +139,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .perks.stone .perk{border-color:#8a7a40;background:#211d12}
 .perks.stone .perk b{color:#fff1a8}
 .inv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:8px}
-.inv .list{display:flex;flex-direction:column;gap:2px;max-height:52vh;overflow-y:auto}
+.inv .list{display:flex;flex-direction:column;gap:2px;max-height:52vh;max-height:52svh;overflow-y:auto}
 .inv .row.sel{background:#2a2216;border-color:var(--amber)}
 .detail h3{font-size:24px;display:flex;gap:10px;align-items:center}
 .detail h3 .g{font:800 26px var(--glyph)}
@@ -223,7 +234,7 @@ table.modlist td{vertical-align:middle}
 .trade{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:10px}
 .trade h3{font-size:20px;color:var(--dim);border-bottom:1px solid var(--line);padding-bottom:2px;margin-bottom:4px}
 .trade h3 small{font:13px "Alegreya Sans",sans-serif}
-.trade .list{display:flex;flex-direction:column;gap:2px;max-height:34vh;overflow-y:auto}
+.trade .list{display:flex;flex-direction:column;gap:2px;max-height:34vh;max-height:34svh;overflow-y:auto}
 .trade .row.sel{background:#2a2216;border-color:var(--amber)}
 .trade .r{font:700 13px var(--glyph);color:#ffd34d}
 .trade .r .dear{color:#ff9a8a}
@@ -242,19 +253,143 @@ table.modlist td{vertical-align:middle}
   .bar i{transition:none}
 }
 @media (max-width:900px){
-  body{overflow:auto}
-  #app{height:auto;min-height:100%}
-  #play{grid-template-columns:minmax(0,1fr);grid-template-rows:62vh auto 140px auto;grid-template-areas:"stage" "actions" "log" "side"}
-  #side{border-left:0;border-top:1px solid var(--line)}
   .perks{grid-template-columns:minmax(0,1fr)}
   .create-attrs{grid-template-columns:minmax(0,1fr)}
 }
+/* TABLET (iPad portrait, a narrow window): keep a narrower side column, so health and oil stay on screen. */
+@media (min-width:601px) and (max-width:900px){
+  #play{grid-template-columns:minmax(0,1fr) 240px}
+  #side{padding:10px 10px 14px}
+}
 @media (max-width:600px){
-  #top h1{font-size:22px}#where{display:none}
   .cols,.inv,.trade{grid-template-columns:minmax(0,1fr)}
-  #actions button{font-size:14px;padding:4px 8px}
-  #actions kbd{display:none}
 }
 /* The version line at the foot of the title screen (src/ui-version.js) */
 #t-version{color:var(--dim);font-size:13px;margin-top:10px}
 #t-version b{color:#ffcf8a}
+
+/* ---------- Phone and touch (group 14; src/ui-touch.js) ---------- */
+/* A finger, at any width: every control at least 44 px, no key chips. (Higher-specificity
+   selectors where a module's own injected style would otherwise win.) */
+@media (pointer:coarse){
+  #actions kbd{display:none}
+  #actions button{min-height:44px;min-width:44px}
+  #top .ghost{min-height:44px;min-width:44px}
+  #side .lantern-gauge .lg-top{flex-wrap:wrap}
+  #side .lantern-gauge .lg-n{flex:none;width:44px;height:44px;padding-bottom:8px}
+  #side .lantern-gauge .lg-set{min-height:44px;padding:0 12px;font-size:13px}
+  #side .row,#side .row.half,#gear .row{min-height:44px}
+  #side .attrs-mini span{padding:6px 0}
+  .inv .list .row,.trade .list .row{min-height:44px}
+  .pm{width:44px;height:44px}
+  .attr{grid-template-columns:minmax(0,1fr) 44px 34px 44px 64px}
+  #stage #hint-toast button{min-width:44px;min-height:44px;margin:-8px -8px -8px 0}
+  #stage #guide-card h4 .x{min-width:44px;min-height:44px;margin:-8px -8px -8px auto}
+  #stage #guide-card .off{min-height:44px}
+  #modal #sheet .help-tabs button{min-height:44px}
+  #sheet .snd input[type=range]{min-height:44px}
+}
+/* Text size Small zooms sheets to .9: their text fields stay at 16 px, or iOS zooms the page on focus. */
+html[data-fs="small"] #sheet :is(input,textarea):not([type=range]):not([type=file]){font-size:calc(16px / .9)}
+/* No hover, so the keys a keyboard would press are noise. */
+@media (hover:none){
+  .btn kbd,.perk kbd,#sheet .sub .k,.kb-only{display:none}
+}
+/* PHONE, either way up: the page holds still at the height you can see. */
+@media (max-width:600px), (max-height:500px) and (pointer:coarse){
+  html,body{height:100%;height:100dvh}
+  body{overflow:hidden}
+  #app{height:100%;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+  .phone-only{display:block}
+  #top{height:44px;gap:6px;padding:0 0 0 10px}
+  #top h1,#where{display:none}
+  #where-s{flex:1;color:var(--dim);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #top nav{gap:0}
+  #top nav .ghost{display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;font-size:0;border-radius:8px;color:var(--ink)}
+  #top nav .ghost::before{content:attr(data-icon);font:20px/1 var(--glyph)}
+  #top nav #b-sound[aria-pressed="false"]::before{opacity:.45;text-decoration:line-through}
+  #top nav #b-panel[aria-expanded="true"]{border-color:var(--amber)}
+  #play{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;grid-template-areas:"stage" "log" "actions"}
+  /* The HP strip shares the map's cell, over its top edge; the camera keeps you clear of it. */
+  #hud-strip{display:block;grid-area:stage;align-self:start;position:relative;z-index:4;background:#0b0e10d9;border-bottom:1px solid var(--line);padding:0 2px 0 6px}
+  #hud-strip .hs-row{display:flex;gap:4px;align-items:center;height:44px}
+  #hud-strip .hs-bar{flex:1 1 0;min-width:0;height:44px;padding:0;background:none;border:0;display:flex;align-items:center}
+  #hud-strip .bar{width:100%;height:26px;margin:0;border-radius:6px}
+  #hud-strip .bar b{font-size:13px;line-height:24px;padding:0 6px;gap:4px}
+  #hud-strip .bar b span{white-space:nowrap;overflow:hidden;text-overflow:clip}
+  #hud-strip .hs-bar.low .bar{border-color:var(--red);animation:hsPulse 1.1s ease-in-out infinite alternate}
+  #hud-strip .hs-lamp{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;background:#0005;border:1px solid var(--line);border-radius:8px}
+  #hud-strip .hs-lamp svg{height:26px;width:auto}
+  #hud-strip .hs-lamp .fl,#hud-strip .hs-lamp .tin{fill:#5a5046}#hud-strip .hs-lamp .core{fill:#3a342d}#hud-strip .hs-lamp .slit{fill:#ffb86088}
+  #hud-strip .hs-lamp.lit .fl{fill:#ffb860;filter:drop-shadow(0 0 4px #ff9d3acc)}#hud-strip .hs-lamp.lit .core{fill:#fff1c8}
+  #hud-strip .hs-lamp.lit.blaze .fl{fill:#ffd27a}
+  #hud-strip .hs-chips{display:flex;gap:4px;overflow-x:auto;padding:0 0 5px;scrollbar-width:none}
+  #hud-strip .hs-chips::-webkit-scrollbar{display:none}
+  #hud-strip .chip{flex:none;white-space:nowrap}
+  /* Two lines of the log; a tap opens the whole of it (src/ui-touch.js showLogSheet). */
+  #log{height:calc(2 * 1.35em + 10px);overflow:hidden;padding:5px 12px;font-size:14px;line-height:1.35;cursor:pointer}
+  #log p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* The actions: one row that scrolls sideways, last, where the thumb is, clear of the home indicator. */
+  #actions{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:6px;padding:6px 8px max(6px,env(safe-area-inset-bottom));overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none}
+  #actions::-webkit-scrollbar{display:none}
+  #actions button{flex:none;min-height:44px;min-width:44px;font-size:15px;padding:4px 12px;scroll-snap-align:start;white-space:nowrap}
+  #actions kbd{display:none}
+  /* The side panel is a drawer from the right (☰, or a swipe in from the map's right edge). */
+  #side{position:fixed;top:0;right:0;bottom:0;width:min(88vw,360px);z-index:9;transform:translateX(100%);visibility:hidden;transition:transform .2s ease,visibility 0s linear .2s;
+    border-left:1px solid var(--line);padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) 12px;overscroll-behavior:contain;touch-action:pan-y;box-shadow:-12px 0 32px #000a}
+  #side.open{transform:none;visibility:visible;transition:transform .2s ease}
+  #side-close{align-self:flex-end;display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;font-size:0;flex:none;margin-bottom:-8px}
+  #side-close::before{content:attr(data-icon);font:26px/1 var(--glyph);color:var(--ink)}
+  #drawer-scrim{position:fixed;inset:0;z-index:8;background:#000a;touch-action:none}
+  /* Over the map, below the strip: the hint, the aiming banner, the guide as a chip. */
+  #stage #hint-toast{top:calc(var(--strip-h, 0px) + 8px);bottom:auto;max-width:calc(100% - 16px);width:max-content;transform:translate(-50%,-8px)}
+  #stage #hint-toast.on{transform:translate(-50%,0)}
+  #stage:has(> #guide-card:not(.open)) #banner{top:calc(var(--strip-h, 0px) + 58px)}
+  #banner{top:calc(var(--strip-h, 0px) + 6px);white-space:normal;width:max-content;max-width:calc(100% - 16px);text-align:center;font-size:14px;padding:6px 10px}
+  #stage #guide-card{left:8px;right:auto;top:calc(var(--strip-h, 0px) + 6px);width:auto;max-width:calc(100% - 16px);padding:0 4px 0 10px}
+  #stage #guide-card > :not(h4){display:none}
+  #stage #guide-card h4{margin:0;min-height:44px;font-size:16px;cursor:pointer;gap:8px}
+  #stage #guide-card h4 .x{display:none}
+  #stage #guide-card .gc-n{display:inline;font:700 13px var(--glyph);color:var(--ink)}
+  #stage #guide-card.open{left:8px;right:8px;top:auto;bottom:8px;max-width:none;padding:0 10px 6px;max-height:calc(100% - var(--strip-h, 0px) - 16px);overflow-y:auto}
+  #stage #guide-card.open > :not(h4){display:revert}
+  #stage #guide-card.open ol{display:block}
+  #stage #guide-card.open h4 .x{display:grid;place-items:center}
+  #stage #guide-card li{padding:5px 0}
+  /* Sheets: the safe areas, less padding, no bounce through to the page. */
+  #modal{padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+  #sheet{padding:16px;overscroll-behavior:contain}
+  .btns.sticky{bottom:-16px;margin-bottom:-16px}
+  #sheet h2{font-size:28px}
+  .shop-head{flex-wrap:wrap}
+  /* Sound and motion: label, then the slider across the sheet. */
+  #sheet .snd{grid-template-columns:minmax(0,1fr) 3.5em !important}
+  #sheet .snd label{grid-column:1 / -1}
+  #sheet .snd small{grid-column:1 / -1 !important}
+  #sheet .log-sheet{max-height:60vh;max-height:60svh;overflow-y:auto;font-size:15px;line-height:1.4}
+  #sheet .log-sheet p{margin:0 0 2px}
+  #sheet .log-sheet .old{opacity:.6}
+  #sheet .log-sheet .n{color:var(--dim);font-size:13px;margin-left:4px}
+}
+@media (max-width:360px){#hud-strip .bar .u{display:none}}
+@media (max-height:500px) and (pointer:coarse) and (orientation:landscape){#hud-strip .bar :is(.u,.lb){display:none}}
+/* PHONE on its side: the map on the left, a 248 px column on the right holding the header,
+   the strip, four lines of the log and the actions in two columns that scroll. */
+@media (max-height:500px) and (pointer:coarse) and (orientation:landscape){
+  #app{grid-template-columns:minmax(0,1fr) 248px;grid-template-rows:auto auto auto minmax(0,1fr);grid-template-areas:"stage top" "stage strip" "stage log" "stage actions";padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+  #play{display:contents}
+  #top{grid-area:top;padding:env(safe-area-inset-top) 0 0 6px;border-left:1px solid var(--line)}
+  #where-s{display:none}
+  #top nav{margin-left:auto}
+  #hud-strip{grid-area:strip;align-self:auto;background:var(--panel);border-left:1px solid var(--line)}
+  #log{grid-area:log;height:calc(4 * 1.35em + 10px);border-left:1px solid var(--line)}
+  #actions{grid-area:actions;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-rows:min-content;align-content:start;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:none;border-left:1px solid var(--line);padding:6px 6px max(6px,env(safe-area-inset-bottom))}
+  #actions button{min-width:0;padding:4px 8px;font-size:14px;white-space:normal;text-align:left;line-height:1.15}
+  .perks{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .perk{min-height:0;padding:10px}
+  .perks.list{grid-template-columns:minmax(0,1fr)}
+}
+@keyframes hsPulse{from{box-shadow:0 0 0 0 #ff5d5d00}to{box-shadow:0 0 0 2px #ff5d5d99}}
+@media (prefers-reduced-motion:reduce){#hud-strip .hs-bar.low .bar{animation:none}#side{transition:none}}
+html.reduce-motion #hud-strip .hs-bar.low .bar{animation:none}
+html.reduce-motion #side{transition:none}
