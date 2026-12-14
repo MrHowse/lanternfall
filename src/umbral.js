@@ -169,12 +169,13 @@ export const umbralMethods = {
       if (d.boss) return false;
       const seen = this.canSee(who);
       if (seen) this.msg(`${this.cap(this.name(who, true))} drops into the dark${why === 'bridge' ? ' as the bridge forgets itself' : ''}.`, 'info');
+      this.magpieLetGo?.(who); // your lantern stays up here, on the edge (src/photic.js)
       this.fx.push({ t: 'unweave', x: who.x, y: who.y });
       if (!tooDeep) {
         const fall = { kind: 'monster', type: who.type, hp: who.hp, maxHp: who.maxHp };
         if (who.status && Object.keys(who.status).length) fall.status = { ...who.status };
         if (who.stolenGold) fall.stolenGold = who.stolenGold;
-        if (who.carrying) fall.carrying = who.carrying;
+        for (const k of ['hoard', 'hoardRec', 'stolen']) if (who[k]) fall[k] = who[k]; // a magpie's nest, Mother Wick's oil
         (s.pendingFalls ||= {})[depth + 1] ||= [];
         s.pendingFalls[depth + 1].push(fall);
       }
@@ -347,7 +348,7 @@ export const umbralMethods = {
         if (f.maxHp) m.maxHp = f.maxHp;
         if (f.status) m.status = { ...f.status };
         if (f.stolenGold) m.stolenGold = f.stolenGold;
-        if (f.carrying) m.carrying = f.carrying;
+        for (const k of ['hoard', 'hoardRec', 'stolen']) if (f[k]) m[k] = f[k];
         m.fellIn = true;
         monsters++;
       }

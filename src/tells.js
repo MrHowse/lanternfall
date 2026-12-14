@@ -129,8 +129,7 @@ export const tellMethods = {
     for (const tell of this.tellsOf(m)) {
       if (!this.tellReady(m, tell, info)) continue;
       if (!this.rng.chance(tell.chance ?? 0.25)) continue;
-      this.startTell(m, tell);
-      return true;
+      if (this.startTell(m, tell)) return true; // no cells (you in hanging roots): try the next, or the plain blow
     }
     return false;
   },
@@ -198,7 +197,7 @@ export const tellMethods = {
         const n = rng.roll(tell.dmg);
         const kind = tell.kind === 'fire' ? 'scald' : tell.kind || 'melee'; // monster-set fires don't count as yours
         this.damage(o, n, kind, m);
-        if (o.hp > 0 && tell.status) this.addStatus(o, tell.status, tell.turns || 3);
+        if (o.hp > 0 && tell.status && this.addStatus(o, tell.status, tell.turns || 3) && tell.status === 'burning') o.burnNotYours = true; // its burn is not your kill (die)
         if (o.hp > 0 && !o.foe) o.foe = { id: m.id, t: 8 };
         if (this.canSee(o) && this.canSee(m)) { this.msg(`${this.name(o, true)} is caught in it.`, 'info'); this.discover?.('grudge'); }
       }

@@ -1021,6 +1021,7 @@ export class Game {
     for (const k of Object.keys(st)) {
       if (--st[k] <= 0) {
         delete st[k];
+        if (k === 'burning') delete a.burnNotYours;
         if (a === this.player) {
           const end = { haste: 'You slow back down.', confused: 'Your head clears.', asleep: 'You wake up.', mind: 'Your sense of the other creatures fades.', poison: 'The poison wears off.', slow: 'You speed back up.', invisible: 'You can be seen again.', ...BREW_TEXT.ends, ...MAGIC_TEXT.ends, ...FAITH_TEXT.ends }[k];
           if (end) this.msg(end, 'info');
@@ -1035,6 +1036,7 @@ export class Game {
     if (a === this.player && k === 'poison' && this.stats().poisonImmune) return false;
     if (a === this.player) turns = this.statusTurns(k, turns);
     else if (k === 'burning') turns += (this.player?.bonus?.fireTurns || 0) + Math.max(0, this.wornSum?.('fireTurns') || 0); // the Sapper's Kindler; a tinderbox talisman (src/charms.js)
+    if (k === 'burning') delete a.burnNotYours; // lit again, by your fire or the world's: the burn is yours again (a monster's tell sets it back, src/tells.js)
     a.status[k] = Math.max(a.status[k] || 0, turns);
     if (a === this.player) this.interrupt = 'status';
     return true;
@@ -1162,7 +1164,7 @@ export class Game {
     }
     const d = this.mdef(a);
     this.fx.push({ t: 'death', x: a.x, y: a.y, colour: d.colour, hidden: !this.canSee(a) });
-    const byPlayer = source === this.player || kind === 'fire' || kind === 'lightning' || kind === 'burning';
+    const byPlayer = source === this.player || kind === 'fire' || kind === 'lightning' || (kind === 'burning' && !a.burnNotYours); // a fire a monster set (src/tells.js) is not yours
     // this.hush is a monster being hurt out of your sight (first light round a
     // corner, src/lamps.js): its death is not named in the log.
     if (this.hush !== a) this.msg(`${this.name(a, true)} ${d.dies || (d.boss ? 'falls, and the hall shudders' : 'dies')}.`, d.boss || d.unique ? 'story' : 'kill');
@@ -1808,6 +1810,7 @@ export class Game {
     const at = randomFloor(this.level, this.rng, free(14)) || randomFloor(this.level, this.rng, free(6));
     if (!at) return false;
     this.fx.push({ t: 'blink', id: m.id, from: [m.x, m.y], to: [at.x, at.y] });
+    this.cancelTell?.(m); // a wind-up's cells were marked beside you: the blow goes with it
     m.x = at.x; m.y = at.y;
     m.asleep = false; m.hunting = false; m.target = null; m.lost = 0;
     return true;

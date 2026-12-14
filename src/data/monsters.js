@@ -147,7 +147,7 @@ export const MONSTERS = [
     ],
     // Last phase: lashes you with chains from range, binding (slowing) you.
     act(g, m, c) {
-      if (!m.lashing || !c.seesPlayer || c.dd < 2 || c.dd > CHAIN_LASH.range || !g.rng.chance(0.45) || !g.clearShot(m, g.player)) return false;
+      if (!m.lashing || m.status.dazzled || !c.seesPlayer || c.dd < 2 || c.dd > CHAIN_LASH.range || !g.rng.chance(0.45) || !g.clearShot(m, g.player)) return false;
       g.shoot(m, g.player, CHAIN_LASH);
       return true;
     },

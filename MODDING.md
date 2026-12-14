@@ -1427,7 +1427,8 @@ with less oil than it costs; a refusal costs no turn.
 **Statuses** (counters in `m.status`, saved with the monster):
 
 - `dazzled`: accuracy down `DAZZLE_ACC` (30), no ranged attacks, and no new
-  tell (wind-up). A tell already winding up is broken.
+  tell (wind-up). A tell already winding up is broken. A def's own `act()` that
+  shoots checks it too (the Warden's chain lash does).
 - `marked`: `canSee(m)` is true anywhere in your line of sight (`game.los`),
   lit or not, shadows too; your accuracy against it is up `MARK_ACC` (15).
 
@@ -2917,13 +2918,13 @@ named constants, so you can tune them), and the wiring in `src/packs/photic.js`.
 | `'blind'` | Ignores light: it notices you from 5 tiles, whatever the dial. But any `noise()` it hears sends it hunting straight to the sound, not to you. |
 | `'kindled'` | Carries its own glow (radius 2, through the `lightSources` filter), so you see it in the dark. When it dies it leaves a little light behind (or its own `deathLight`). |
 
-`flee: 1` (or more) means the monster always keeps away from you, not only when hurt.
+`flee: 1` (or more) means the monster always keeps away from you, not only when hurt. Cornered beside you, with no step away, it bites.
 
 **Habits** go in `habits`:
 
 - `eats: ['rat', 'leech']`. If it sees one of these closer than you, it goes for that instead, then spends 3 turns feeding after the kill. That is your window.
 - `fears: ['fire']`. It will not step onto or beside fire: a burning tile (any tile where `game.surfaceAt(x, y)` says `'fire'`; see [Surfaces](#surfaces-oil-fire-and-smoke)) or a standing brazier (`T.BRAZIER`). `game.burningAt(x, y)` is that test and `game.nearFire(x, y)` checks a tile and its eight neighbours. With fire within `FIRE_FEAR_RANGE` (3) tiles it picks its own steps. A hunter walks round the fire to a cell beside you that is clear of it (`game.fireRoute(m)` finds the first step, searching up to `FIRE_ROUTE_MAX` cells); only when there is no such way does it hold back and wait, so a brazier at your side keeps it off that side, not off you; caught in the middle of a fire with no clean step, it walks out through the least of it, and where nowhere nearby is cooler (a hall lined with braziers) it acts as usual rather than freezing in place. A hunter whose way to you the fire really blocks or turns aside says so once while you can see it (a monster merely passing a brazier does not): a log line, a `BALKS` callout (heard as a callout) and the Lore entry *At bay* (`m.fireBalk` remembers that it balked until it is clear of fire again). Its Habits line reads `FEARS_FIRE_TEXT`. Barrel blasts, thrown flasks, tipped braziers and the Bellows Gallery all leave burning ground. The hollow hound and the deep ogre fear fire; the once-only hint `fears-fire` names it when one hunts you and you carry a flask or a tinderstick. The bot does nothing special about it: it fights them as before, and they keep off the fire it makes with its flasks.
-- `hoards: ['gold', 'lantern']`. It picks up loose coins before it bothers with you, and drops the pile where it dies. With `'lantern'`, it steals your **set-down** lantern if it stands beside it while you cannot see it (40% a turn). The light then moves with it (`player.lantern.carriedBy` is its id) and it runs. Kill it and the lantern drops on its tile. After 200 turns, or if you leave the level, it drops the lantern somewhere far away.
+- `hoards: ['gold', 'lantern']`. It picks up loose coins before it bothers with you, and drops the pile where it dies. With `'lantern'`, it steals your **set-down** lantern if it stands beside it while you cannot see it (40% a turn). The light then moves with it (`player.lantern.carriedBy` is its id) and it runs. Kill it and the lantern drops on its tile. If it falls a depth (a shove into a chasm), it lets go of the lantern at the edge, on the nearest cell a lantern may lie on, and takes its pile down with it. After 200 turns, or if you leave the level, it drops the lantern somewhere far away.
 
 **Grudges.** Any monster hurt by another monster (a burst, a confused swing, a
 blow meant for something else) turns on it for 5 turns: `m.foe = { id, t }`.
@@ -3014,7 +3015,13 @@ monster winding up has `m.tell = { id, cells, due }`; `game.activeTells()` lists
 the ones you can see, `game.tellCellSet()` gives their cells as a Set of indexes
 (the sim bot steps out of them), and `game.tellPreview(m)` is the tooltip line.
 It hooks in through the `'monsterAct'` filter (src/packs/tells.js), and the
-stagger check is one line in `damage()`.
+stagger check is one line in `damage()`. A tell with no cells to mark (you stand
+on ground it cannot see across, such as hanging roots) does not start, and the
+monster does something else with its turn. Other monsters caught in a blow take
+it from the monster, never from you: a `kind: 'fire'` blow hurts them as
+`'scald'`, and a `'burning'` it leaves on them is not your kill either
+(`m.burnNotYours`, cleared when anything else sets them alight). A monster you
+banish (`game.teleportMonster(m)`) drops its wind-up.
 
 **Worked example: a tusked boar that charges.**
 

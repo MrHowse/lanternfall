@@ -304,6 +304,36 @@ What changed, newest first, written for players. Each entry ends with a short
   its kind of sound ignores. They now use ones that work.
   *For modders:* a recipe field its `type` does not list does nothing; the
   tests now refuse one in the game's own sounds.
+- **A banished monster takes its blow with it.** A monster you sent away with
+  the wand of banishing while it wound up a blow still landed it on the cells it
+  had marked beside you, and a hollow hound banished mid-Lunge leapt straight
+  back to bite. Banishing now breaks the wind-up.
+- **Dazzled means no shots.** A soot spitter waiting in the dark and the Hollow
+  Warden's chain lash still fired while dazzled by a Flash, the Censer or Turn
+  the Dark. They now hold their fire like everything else.
+  *For modders:* a def's own `act()` that shoots should check
+  `m.status.dazzled` too.
+- **Kills you did not make are not yours.** A monster set alight by another
+  monster's fire (Grisk Lampjaw's tallow fling) and burnt to death by it gave
+  you its experience and counted in your kills. Fire a monster starts is now its
+  own, as the blow itself already was; a fire you or the world start is still
+  yours. *For modders:* `m.burnNotYours` marks such a burn; any other
+  `addStatus(m, 'burning')` clears it.
+- **A cornered glimmerkin bites.** A timid thing trapped beside you with
+  nowhere to run stood still forever instead of fighting back.
+- **No lost turns to a blow with nowhere to fall.** An ogre beside you while
+  you stood in hanging roots tried to wind up a blow that could not mark any
+  cells, and lost about a quarter of its turns doing nothing. It now swings
+  instead.
+- **A falling magpie lets go of your lantern.** A soot magpie knocked into a
+  chasm with your lantern left it on the chasm, out of reach for the rest of the
+  run, and the magpie below went on "dropping" it far off every turn, stopping
+  your rests. It now drops the lantern at the edge, where you can pick it up.
+  A magpie's hoard of coins (and Mother Wick's stolen oil) now goes down with
+  it and drops where it dies, instead of vanishing.
+  *For modders:* a lantern whose carrier is gone lands on the nearest cell
+  `game.lanternDropOk` allows (`game.lanternDropNear(x, y)`); a fall no longer
+  carries `carrying`, but does carry `hoard`, `hoardRec` and `stolen`.
 
 ## Sound, sight and controls (December 2026)
 
