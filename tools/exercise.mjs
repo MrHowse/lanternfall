@@ -60,8 +60,10 @@ export async function loadMod(file) {
 
 // The registry the game builds: base data, the built-in mods (mods/index.js) unless
 // told otherwise, then `extra`. Errors in a mod's setup are thrown, not logged.
-export async function registry(extra = [], { builtIn = true } = {}) {
-  const builtins = builtIn ? (await import('../mods/index.js')).default : [];
+// without: names of built-in mods to leave out (runExercise passes the mod under
+// test, which MODDING's lesson also lists in mods/index.js).
+export async function registry(extra = [], { builtIn = true, without = [] } = {}) {
+  const builtins = builtIn ? (await import('../mods/index.js')).default.filter((m) => !without.includes(m.name)) : [];
   const strict = extra.map((m) => ({ ...m, setup(api) { m.setup.call(m, api); } }));
   let thrown = null;
   const was = console.error;
@@ -78,8 +80,16 @@ export async function runExercise(n, target) {
   const ex = exercises().find((e) => e.n === Number(n));
   if (!ex) throw new Error(`No exercise ${n}. There are ${exercises().map((e) => e.n).join(', ')}.`);
   const check = (await import(pathToFileURL(join(ex.dir, 'check.mjs')).href)).default;
+  // The mods the check loads stand in for any built-in copy of themselves, so a
+  // mod also listed in mods/index.js is still new next to the registry without it.
+  const loaded = [];
+  const kit = {
+    loadMod: async (file) => { const def = await loadMod(file); loaded.push(def.name); return def; },
+    registry: (extra = [], opts = {}) => registry(extra, { ...opts, without: [...(opts.without || []), ...loaded] }),
+    ROOT,
+  };
   let steps;
-  try { steps = await check(resolve(target || ex.target), { loadMod, registry, ROOT }); }
+  try { steps = await check(resolve(target || ex.target), kit); }
   catch (e) { steps = [{ ok: false, what: 'the check ran', hint: String(e?.message || e) }]; }
   return { ex, steps, ok: steps.length > 0 && steps.every((s) => s.ok) };
 }

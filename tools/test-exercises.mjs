@@ -51,6 +51,19 @@ for (const ex of list) {
   });
 }
 
+await test('mods-4: a solution also listed in mods/index.js (as MODDING\'s lesson says) still passes', async () => {
+  // The built-in list as the lesson leaves it: the student's mod imported there too.
+  const builtins = (await import('../mods/index.js')).default;
+  for (const ex of list.filter((e) => e.n <= 3)) {
+    const own = await loadMod(file(ex, 'solution'));
+    builtins.push(own);
+    try {
+      const r = await runExercise(ex.n, file(ex, 'solution'));
+      assert.equal(r.ok, true, report(r));
+    } finally { builtins.splice(builtins.indexOf(own), 1); }
+  }
+});
+
 await test('a missing file or a broken one fails with a plain reason, not a crash', async () => {
   const none = await runExercise(1, join(ROOT, 'mods', 'no-such-exercise-file.js'));
   assert.equal(none.ok, false);

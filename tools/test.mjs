@@ -12,6 +12,7 @@ import { PERKS } from '../src/data/perks.js';
 import { KITS } from '../src/data/kits.js';
 import mods from '../mods/index.js';
 import { SLOT_KINDS } from '../src/data/lenses.js';
+import { districtAt } from '../src/data/districts.js';
 
 const base = { monsters: MONSTERS, items: ITEMS, perks: PERKS, kits: KITS };
 const reg = buildRegistry(base, mods);
@@ -358,7 +359,8 @@ test('mods can add rooms, themes and boons; a broken room is skipped', () => {
     for (let s = 0; s < 20; s++) {
       const lv = generateLevel(new Rng(hashSeed(`mod-${s}`)), 5, MAX_DEPTH, r2);
       if (lv.specials.some((r) => r.id === 'well')) wells++;
-      if (lv.theme === 'dusty') dusty++;
+      // Themes as the game rolls them: with the depth's district (a theme no district names joins its pick).
+      if (generateLevel(new Rng(hashSeed(`mod-${s}`)), 5, MAX_DEPTH, r2, districtAt(5)).theme === 'dusty') dusty++;
       assert.ok(!lv.specials.some((r) => r.id === 'bad' || r.id === 'wall'), 'broken rooms dropped');
       const d = distanceMap(lv, lv.start.x, lv.start.y);
       for (let i = 0; i < lv.tiles.length; i++) if (walkable(lv.tiles[i])) assert.ok(d[i] >= 0, 'still connected');

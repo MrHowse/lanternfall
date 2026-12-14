@@ -156,6 +156,9 @@ export default {
 ```
 
 If a mod throws an error, the game skips it and logs the error to the browser console.
+Anything its `setup` added before the error is left out too (the registry is built
+again without it), and the title screen's *Mods loaded* line does not list it.
+Changes it made to shared data directly (pushing onto `DISTRICTS`, say) stay.
 
 ### Loading a mod from a file
 
@@ -189,7 +192,10 @@ file copy of a built-in mod shows as both, with a note that both are running.
   that file, so none of it is live. If a mod breaks the game
   later, during play, add `?nomods` to the address: the page then loads none of
   them, and you can switch the culprit off; the sheet's button then reads
-  *Reload without ?nomods*.
+  *Reload without ?nomods*. A descent played with mods from files is not
+  loaded under `?nomods` (it would lose what they added): it waits in the save,
+  untouched, and continues once you reload without `?nomods`. Starting a new
+  descent there asks first, as it always does with one in progress.
 - **The Chronicle.** A descent played with one (in any session) gets
   `mods: [names]` in its record, and the title screen and the Wall of Names mark
   it *modded*. It still counts towards totals and unlocks. A record without
@@ -834,7 +840,10 @@ store plain data on it (the shrine stores `altar: { x, y }`).
 
 A room-and-corridor level from depth 2 to 14 sometimes gets a theme (`THEMES` in
 `src/data/rooms.js`): flooded depths, fungal depths, a ruined district. The theme's
-`msg` is shown on arrival.
+`msg` is shown on arrival. A district rolls one of its own `conditions` (see
+Districts). A theme that no district names, like this one, joins every
+district's pick within its `depth`, by its `weight` (the built-in themes weigh 2).
+To keep one to a district instead, push its id onto that district's `conditions`.
 
 ```js
 api.addTheme({
@@ -872,7 +881,7 @@ All of it is plain data in `DISTRICTS` in `src/data/districts.js`:
 | `gen` | The id of a level generator (see below), or `null` for rooms and corridors. |
 | `cavesChance` | When there is no generator, the chance a level is natural caves. A generator may read it too: the Chandlers' Ward's, the Wickworks' and Rootward's do (`ctx.district.cavesChance`). |
 | `ecology` | `{ monsterId: multiplier }`. Multiplies how often a monster turns up here. It only works inside the monster's own `depth` range. |
-| `conditions` | Theme ids. When a level rolls a theme (about a third of levels from depth 2), it is one of these. |
+| `conditions` | Theme ids. When a level rolls a theme (about a third of levels from depth 2), it is one of these, or a theme no district names (see Level themes). |
 | `lore` | The line on the card and in the log. |
 | `names` | `{ words, places }`: the street-name tables. Leave it out and set `fixedName` for a place with one name. |
 | `cardTitle` | Optional. The small-caps line on the arrival card, instead of the district's name in capitals. The Warden's Hall uses it so the card doesn't say its name twice. |

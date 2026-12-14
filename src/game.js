@@ -540,6 +540,7 @@ export class Game {
     this.spawnUniques();
     if (lv.boss) {
       for (const id of ['knight', 'shade', 'knight']) {
+        if (!this.reg.monster[id]) continue; // a mod removed it (api.removeMonster)
         const spot = this.freeNear(lv.boss.x - 4, lv.boss.y, 5, { type: id });
         if (spot) this.spawn(id, spot.x, spot.y, { asleep: true });
       }
@@ -1292,7 +1293,7 @@ export class Game {
     if (d.act && d.act(this, m, { dd, seesPlayer, inLos }) === true) return;
     if (this.ask('monsterAct', false, m, { dd, seesPlayer, inLos })) return;
 
-    if (d.summon && m.hunting && seesPlayer && m.summoned < d.summon.max && rng.chance(d.summon.chance)) {
+    if (d.summon && this.reg.monster[d.summon.id] && m.hunting && seesPlayer && m.summoned < d.summon.max && rng.chance(d.summon.chance)) {
       const spot = this.freeNear(m.x, m.y, 2, { type: d.summon.id });
       if (spot) {
         this.spawn(d.summon.id, spot.x, spot.y, { hunting: true });
@@ -2390,21 +2391,23 @@ export function buildRegistry(base, mods = []) {
   for (const pack of PACKS) {
     try { pack.setup(api); } catch (e) { console.error('Pack failed:', pack.name, e); }
   }
-  const brokeFiles = [];
+  const broke = [];
   for (const mod of mods) {
     try {
       mod.setup(api); reg.modNames.push(mod.name);
       if (mod.fileMod) { reg.fileMods.push(mod.name); reg.fileModFiles.push(mod.file || mod.name); } else reg.builtInModNames.push(mod.name);
     } catch (e) {
       console.error('Mod failed:', mod.name, e);
-      if (mod.fileMod) { brokeFiles.push(mod); reg.fileModsFailed.push({ name: mod.file || mod.name, error: String(e?.message || e).split('\n')[0] }); }
+      broke.push(mod);
+      if (mod.fileMod) reg.fileModsFailed.push({ name: mod.file || mod.name, error: String(e?.message || e).split('\n')[0] });
     }
   }
-  // A file mod's setup may add content before it throws. Build again without
-  // those files, so what the title screen calls switched off is really gone
-  // and nothing from them is live in a run that is not marked modded.
-  if (brokeFiles.length) {
-    const again = buildRegistry(base, mods.filter((m) => !brokeFiles.includes(m)));
+  // A mod's setup may add content before it throws. Build again without those
+  // mods, so a mod the game skips (one the title screen does not list, or
+  // calls switched off) is really gone, and nothing from a file is live in a
+  // run that is not marked modded.
+  if (broke.length) {
+    const again = buildRegistry(base, mods.filter((m) => !broke.includes(m)));
     again.fileModsFailed = [...reg.fileModsFailed, ...again.fileModsFailed];
     return again;
   }

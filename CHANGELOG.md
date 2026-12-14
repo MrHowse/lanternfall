@@ -253,6 +253,28 @@ What changed, newest first, written for players. Each entry ends with a short
   lit lamp's ring stayed dark for good, so a shade there stayed hidden in the
   lamp's own light. The ring now reaches there, and holes kept in an older save
   are filled when it loads.
+- **Removing a monster is safe.** A mod that removed the knight or the shade
+  (`api.removeMonster`) crashed the game on reaching the Warden's Hall, and one
+  that removed the skitter crashed it when a priest called for help. The hall now
+  goes without the missing guard, and a monster whose summon is gone fights on.
+- **`?nomods` never costs you your descent.** Opening the page with `?nomods`
+  went straight back into a run played with mods from files, dropped everything
+  they had added (from the healthy mods too) and saved it that way. That run now
+  waits, untouched, until you reload without `?nomods`; the title screen says
+  so, and New descent asks before it starts over it.
+- **A mod's own level theme turns up.** A theme added with `api.addTheme` never
+  appeared, because every district rolls only its own conditions. A theme no
+  district names now joins the pick within its `depth`, by its `weight`.
+  *For modders:* MODDING's Level themes example works as written; push a theme's
+  id onto a district's `conditions` to keep it to that district.
+- **The exercises pass when your mod is also in mods/index.js.** As the first
+  lesson says to do; before, the checker failed a correct solution.
+- **A broken mod is wholly skipped.** A mod in `mods/index.js` whose `setup`
+  threw partway was left out of *Mods loaded* but kept what it added before the
+  error. Now none of it is live, as with a mod from a file.
+- **Removing a running mod asks for the reload.** On the Mods sheet, removing a
+  file that runs in this page now lists it as running until you reload and
+  makes *Reload to apply* the main button, as turning it off does.
 
 ## Sound, sight and controls (December 2026)
 

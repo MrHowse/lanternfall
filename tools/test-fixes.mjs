@@ -3,7 +3,7 @@
 // (December 2026)"). Each test names the bug it guards.
 // Run with: node tools/test-fixes.mjs
 import assert from 'node:assert/strict';
-import { Game, INV_MAX, xpNeed, buildRegistry } from '../src/game.js';
+import { Game, INV_MAX, xpNeed, buildRegistry, MAX_DEPTH } from '../src/game.js';
 import { T, walkable } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import { makeRegistry } from './sim.mjs';
@@ -36,6 +36,8 @@ import { TILE } from '../src/tiles.js';
 import { STAGGER_FRAC } from '../src/data/tells.js';
 import { GREASE } from '../src/data/surfaces.js';
 import { landmarkArena } from './landmark-kit.mjs';
+import { store, SAVE_KEY, FILEMODS_KEY } from '../src/store.js';
+import { ANCESTRIES } from '../src/data/ancestries.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -1803,6 +1805,135 @@ test('endings-3: after Today\'s descent the Line does not blame the daily for an
   const html = new Fake(emptyChronicle(), g).lineHtml();
   assert.ok(!daily.test(html), 'a finished daily');
   assert.match(html, /Nothing yet/);
+});
+
+// ---------- mods batch ----------
+
+const modBase = { monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES };
+const modReg = (...extra) => quiet(() => buildRegistry(modBase, [...mods, ...extra]));
+
+test('mods-1: a mod that removes the knight, the shade or the skitter never breaks the Warden\'s hall or a summon', () => {
+  for (const gone of ['knight', 'shade', 'skitter']) {
+    const r = modReg({ name: `no ${gone}`, setup(api) { api.removeMonster(gone); } });
+    assert.ok(!r.monster[gone]);
+    const g = quiet(() => new Game(r).newRun(`fix-rm-${gone}`, 'wanderer'));
+    quiet(() => g.enterLevel(MAX_DEPTH));
+    assert.ok(g.level.boss, 'the Warden\'s hall');
+    assert.ok(!g.s.monsters.some((m) => m.type === gone), `no ${gone} in the hall`);
+    // A hunting caller next to the player, its summon roll forced: it fights on instead.
+    for (const caller of ['priest', 'warden']) {
+      const d = r.monster[caller];
+      g.s.monsters = [];
+      const p = g.player;
+      const spot = N4.map(([dx, dy]) => ({ x: p.x + 2 * dx, y: p.y + 2 * dy })).find((c) => g.isFree(c.x, c.y)) || N4.map(([dx, dy]) => ({ x: p.x + dx, y: p.y + dy })).find((c) => g.isFree(c.x, c.y));
+      const m = g.spawn(caller, spot.x, spot.y, { hunting: true });
+      m.target = { x: p.x, y: p.y };
+      quiet(() => g.afterMove());
+      const chance = g.rng.chance.bind(g.rng);
+      g.rng.chance = (c) => (c === d.summon?.chance ? true : chance(c));
+      try { for (let k = 0; k < 8 && !g.s.over; k++) quiet(() => g.monsterTurn(m)); } finally { g.rng.chance = chance; }
+      assert.ok(g.s.monsters.every((x) => r.monster[x.type]), `${caller}: nothing unregistered spawned`);
+      if (d.summon && d.summon.id !== gone) assert.ok(g.s.monsters.some((x) => x.type === d.summon.id), `${caller} still summons its ${d.summon.id}`);
+    }
+  }
+});
+
+test('mods-2: under ?nomods a descent played with file mods waits untouched, and loads whole without it', () => {
+  const was = globalThis.localStorage, mem = new Map();
+  globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  try {
+    const bell = { name: 'Bell mod', fileMod: true, file: 'bell.js', setup(api) { api.addItem({ id: 'fix_bell', kind: 'charm', name: 'fix bell', glyph: '"', colour: '#c87', depth: [1, 15], freq: 0, value: 10, desc: 'x' }); } };
+    const withFiles = modReg(bell), without = modReg();
+    const g = quiet(() => new Game(withFiles).newRun('fix-nomods', 'wanderer'));
+    g.player.inv.push(g.makeItem('fix_bell'));
+    store.set(SAVE_KEY, g.toJSON());
+    const raw = store.raw(SAVE_KEY);
+    assert.deepEqual(JSON.parse(raw).fileMods, ['Bell mod']);
+    const page = (r, off) => {
+      const ui = Object.create(UI.prototype);
+      ui.reg = r; ui.fileModsState = { failed: [], off };
+      ui.titled = 0; ui.showTitle = () => { ui.titled++; };
+      ui.setGame = (gg) => { ui.game = gg; }; ui.after = () => {};
+      quiet(() => ui.boot(null));
+      return ui;
+    };
+    const held = page(without, true);
+    assert.ok(!held.game, 'not loaded under ?nomods');
+    assert.equal(held.titled, 1);
+    assert.equal(held.heldForMods, true);
+    assert.match(held.fileModsNoteHtml(), /waits, untouched/);
+    assert.equal(store.raw(SAVE_KEY), raw, 'the save is left as it was');
+    // Back without ?nomods: the whole run, the bell too.
+    const back = page(withFiles, false);
+    assert.ok(back.game?.player.inv.some((it) => it.type === 'fix_bell'));
+    assert.ok(!back.heldForMods);
+    // A run with no file mods still continues under ?nomods.
+    store.set(SAVE_KEY, quiet(() => new Game(without).newRun('fix-nomods-plain', 'wanderer')).toJSON());
+    assert.ok(page(without, true).game, 'a plain run continues under ?nomods');
+  } finally { globalThis.localStorage = was; }
+});
+
+test('mods-3: a mod theme no district names turns up in real levels by its depth and weight', () => {
+  const theme = { id: 'fix_bonepit', name: 'bone pits', depth: [6, 14], weight: 2, msg: 'Bones crunch underfoot.', rubble: 2 };
+  const r = modReg({ name: 'bone pits', setup(api) { api.addTheme(theme); } });
+  const seen = {};
+  quiet(() => {
+    for (let i = 0; i < 6; i++) {
+      const g = new Game(r).newRun(`fix-theme-${i}`, 'wanderer');
+      for (let d = 2; d <= 14; d++) { g.enterLevel(d); const t = g.level.theme || '-'; (seen[t] ||= []).push(d); }
+    }
+  });
+  assert.ok((seen.fix_bonepit || []).length >= 3, JSON.stringify(seen));
+  assert.ok(seen.fix_bonepit.every((d) => d >= 6 && d <= 14), 'only within its depth');
+  // Without it, the same seeds give the same themes as ever: the district's own conditions.
+  const plain = modReg();
+  for (let i = 0; i < 3; i++) {
+    const a = quiet(() => new Game(plain).newRun(`fix-theme-${i}`, 'wanderer')), b = quiet(() => new Game(reg).newRun(`fix-theme-${i}`, 'wanderer'));
+    for (let d = 2; d <= 14; d++) {
+      quiet(() => { a.enterLevel(d); b.enterLevel(d); });
+      assert.equal(a.level.theme, b.level.theme);
+      if (a.level.theme) assert.ok(a.districtFor(d).conditions.includes(a.level.theme));
+    }
+  }
+});
+
+test('mods-5: a built-in mod whose setup throws leaves nothing of itself live', () => {
+  const half = { name: 'Half a mod', setup(api) {
+    api.addMonster({ id: 'fix_toad', name: 'fix toad', glyph: 't', colour: '#575', hp: 8, atk: '1d4', acc: 55, dodge: 5, armour: 0, speed: 100, xp: 4, depth: [1, 3], freq: 40, desc: 'x' });
+    api.editMonster('rat', { name: 'TYPO RAT' });
+    api.on('afterMove', () => {});
+    api.addItem({ id: 'fix_x', kind: 'charm', name: 'x' }).oops();
+  } };
+  const plain = modReg(), r = modReg(half);
+  assert.ok(!r.modNames.includes('Half a mod') && !r.builtInModNames.includes('Half a mod'));
+  assert.ok(!r.monster.fix_toad && !r.item.fix_x);
+  assert.equal(r.monster.rat.name, plain.monster.rat.name);
+  assert.equal((r.hooks.afterMove || []).length, (plain.hooks.afterMove || []).length);
+  assert.deepEqual(r.modNames, plain.modNames, 'the other mods still load');
+  assert.deepEqual(r.fileModsFailed, [], 'a built-in mod is not a file to switch off');
+});
+
+test('mods-6: removing a file mod that runs in this page asks for the reload', () => {
+  const was = globalThis.localStorage, mem = new Map();
+  globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  try {
+    store.set(FILEMODS_KEY, []); // glow.js was removed from the list; it still runs here
+    withPage((els) => {
+      const ui = Object.create(UI.prototype);
+      ui.reg = { ...reg, fileMods: ['Glow'], fileModFiles: ['glow.js'], builtInModNames: [] };
+      ui.fileModsState = { failed: [], off: false };
+      let html = '';
+      ui.openModal = (h) => { html = h; };
+      ui.showMods();
+      assert.match(html, /glow\.js<\/td><td>removed; runs until you reload/);
+      assert.match(html, /class="btn main" id="m-reload"/, 'Reload is the main button');
+      // Nothing removed: Back stays the main one.
+      ui.reg = { ...ui.reg, fileMods: [], fileModFiles: [] };
+      ui.showMods();
+      assert.match(html, /class="btn main" id="m-back"/);
+      assert.ok(!/removed; runs/.test(html));
+    });
+  } finally { globalThis.localStorage = was; }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

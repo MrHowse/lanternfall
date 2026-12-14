@@ -151,11 +151,15 @@ export class UI {
 
   boot(save) {
     // Each boot says only what it found now, not what an earlier one did.
-    this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false;
+    this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false; this.heldForMods = false;
     const s = save || store.get(SAVE_KEY, null);
     // A save that isn't even JSON can never load: clear it out.
     if (!save && !s && store.raw(SAVE_KEY)) { store.del(SAVE_KEY); this.loadFailed = true; }
-    if (s && !s.over) {
+    // Under ?nomods a descent played with mods from files waits, untouched, for
+    // them: loaded now it would lose everything they added (Game.dropUnknown),
+    // and the next save would make that for good.
+    if (s && !s.over && this.fileModsState?.off && Array.isArray(s.fileMods) && s.fileMods.length) this.heldForMods = true;
+    else if (s && !s.over) {
       try {
         const g = new Game(this.reg, s);
         g.endRest(); // a save made mid-rest has the lantern shuttered for the rest
@@ -885,6 +889,7 @@ export class UI {
   showTitle() {
     const save = store.get(SAVE_KEY, null);
     const hasSave = this.game && !this.game.s.over ? true : !!(save && !save.over && save.v === SAVE_VERSION);
+    const held = hasSave && !(this.game && !this.game.s.over) && this.heldForMods; // see boot: no Continue under ?nomods
     const runs = this.chronicle().records;
     const best = runs.reduce((b, r) => (r.score > (b?.score ?? -1) ? r : b), null);
     const wins = runs.filter((r) => r.won).length;
@@ -925,8 +930,8 @@ export class UI {
       ${this.loadFailed ? '<p class="unlock">Your last descent could not be loaded. Something in the save was broken beyond mending. Start a new one.</p>' : ''}
       ${this.fileModsNoteHtml()}
       <div class="btns">
-        ${hasSave ? '<button class="btn main" id="t-cont">Continue descent</button>' : ''}
-        <button class="btn ${hasSave ? '' : 'main'}" id="t-new">New descent</button>
+        ${hasSave && !held ? '<button class="btn main" id="t-cont">Continue descent</button>' : ''}
+        <button class="btn ${hasSave && !held ? '' : 'main'}" id="t-new">New descent</button>
         ${last ? `<button class="btn" id="t-again" title="Start at once with the character you made last time">Again as ${esc(last.name)}</button>` : ''}
         <button class="btn" id="t-daily">Today’s descent</button>
         ${walkableRoads(this.chronicle()).length ? '<button class="btn" id="t-walk" title="Start a descent on the seed of a recent death, with a mark where they fell">Walk their road</button>' : ''}
@@ -947,7 +952,7 @@ export class UI {
         return;
       }
       if (e.key === 'Escape' && live) this.closeModal();
-      if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') (hasSave ? cont() : create());
+      if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') (hasSave && !held ? cont() : create());
       // n starts a new descent only when there is none to lose (n is also a movement key).
       if (e.key === 'n' && !hasSave) create();
     }, live);
