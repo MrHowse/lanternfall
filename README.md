@@ -597,9 +597,10 @@ opened is taken. The bot plays a kit's gear as it plays found gear, with two
 rules of its own. A launcher the run started with (the Scout's sling) is kept and
 shot, with its stones, though a sling is worth less than the bot's usual floor
 for a launcher; without that rule it sold the stones in town, dropped the sling
-on depth 1 and never shot. Likewise an unread scroll the run started with (the
-Scout's scroll of mapping, which the kit does not teach) counts as what the kit
-says and is never read to learn it; without that the bot read it in Emberwell
+on depth 1 and never shot. Likewise an unread scroll the run started with that
+the kit's card names (the Scout's scroll of mapping, which the kit does not
+teach) counts as what the card says and is never read to learn it; a scroll the
+card does not name stays unknown. Without that the bot read it in Emberwell
 on every Scout run and went down without it. Aim for within 1 point pooled,
 and within chance:
 `node tools/sim.mjs 600 --calling all --alt-kits --jobs 2`; then
@@ -613,9 +614,11 @@ kept for below, `--calling wanderer --alt-kits`, 300 runs: 40 -> 17 wins
 (13.3%, 95% 9.9-17.6%, against 5.7%, 95% 3.6-8.9%; -7.7 points, paired 95%
 -12.0 to -3.4; 34 seeds won only by the standard kit, 11 only by the Scout,
 p=0.001), beyond chance. The same seeds before that fix: 40 -> 28 (9.3%, 95%
-6.5-13.2%; -4.0 points, p=0.13). The bot reads a map on arriving and, with the
-whole level seen, makes for the stairs, so the map costs it that level's fights
-and finds; how a player's Scout fares is unmeasured. At 200 runs each, the three kits that looked off are within chance:
+6.5-13.2%; -4.0 points, p=0.13). The Scout before the fix against after is 25
+seeds to 14 (p=0.11), within chance. The bot reads a map on arriving; the level
+then takes it about a quarter fewer turns and about one kill fewer (50 seeds,
+depth 1), and it still picks up the level's items. How a player's Scout fares
+is unmeasured. At 200 runs each, the three kits that looked off are within chance:
 the Lampwright -0.5 points, the Old campaigner -2.5 and the Gloam-runner +0.5.
 On the veteran fixture (`--chronicle veteran`, 600 runs) the alternates are
 +1.2 points (69 -> 76, p=0.52), and the kits that looked off there are within

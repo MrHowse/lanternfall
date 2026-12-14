@@ -332,6 +332,18 @@ test('the sim: the Scout\u2019s unread scroll of mapping counts as mapping, is n
   const late = new Bot(h);
   assert.equal(late.startScrolls.size, 0);
   assert.equal(late.knownInv('s_map'), null);
+  // Only the scrolls the card names: a mod calling's unread scrolls its card does
+  // not name stay unknown to the bot, as to the player (review of the Kits batch).
+  const sreg = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS }, [{ name: 'scribe', setup(api) {
+    api.addCalling({ id: 'scribe', name: 'Scribe', unlock: null, attr: { might: 10, agility: 10, wits: 10, grit: 10 }, desc: 'A dagger, leather and two scrolls nobody has read.',
+      setup(g2, give) { g2.player.equip.weapon = give('dagger').id; g2.player.equip.armour = give('leather').id; give('s_teleport'); give('s_summon'); } });
+  } }]);
+  const sg = new Game(sreg).newRun('mastery-scribe', { calling: 'scribe' }), sb = new Bot(sg);
+  for (const t of ['s_teleport', 's_summon']) {
+    assert.ok(!sg.isKnown(sg.player.inv.find((x) => x.type === t)), `${t} starts unread`);
+    assert.equal(sb.knownInv(t), null, `${t}: the card does not name it, so the bot does not know it`);
+  }
+  assert.equal(sb.startScrolls.size, 0);
 });
 
 test('a kit with at: 0 is open from the start; a missing or empty at is LOADOUT_DEPTH', () => {

@@ -126,11 +126,11 @@ What changed, newest first, written for players. Each entry ends with a short
   title; the card said only "a scroll of mapping". It now says the scroll is not
   yet read. The sim bot read that scroll in Emberwell on every Scout run to
   learn what it was, and went down without it: it now counts a scroll the run
-  started with as what its kit says and reads it on arriving below. Its Scout
-  measures weaker for it (README, the bot section, has the figures).
+  started with that the kit's card names as what the card says, and reads it on
+  arriving below. Its Scout measures weaker for it (README, the bot section, has
+  the figures).
 - **A mod kit with `at: 0` is open from the start.** It was taken as no `at` at
   all and waited for depth 6.
-
 - **News told only once stays on a busy Night card.** A new Wick Ledger title,
   a newly open Warden tier, a district's stall opening, a carried lantern's new
   name and Sister Ama's milestones are said only once, and on a night with a
