@@ -41,7 +41,7 @@ import { DAZZLE_ACC, MARK_ACC } from './data/lanternarts.js';
 import { EQUIP_SLOTS, LENS_TEXT, slotsFor } from './data/lenses.js';
 import { INK_WORDS } from './data/inkdark.js';
 import { ENDINGS, STONE_TEXT } from './data/endings.js';
-import { AFFIXES, CURSE_TEXT } from './data/affixes.js';
+import { AFFIXES, CURSE_TEXT, VEIL_KINDS } from './data/affixes.js';
 import { curseMethods } from './curses.js';
 import { staffMethods } from './staves.js';
 import { armsMethods } from './arms.js';
@@ -667,17 +667,37 @@ export class Game {
     return r.weighted(pool, (it) => (dep >= it.depth?.[0] && dep <= it.depth?.[1] ? it.freq : 0))?.id ?? null;
   }
   // The item a disguised mimic passes for ({ type, qty }), or null (the fixed look).
-  // A save from before guises picks one from where it lies.
+  // A save from before guises picks one from where it lies. It carries what such
+  // an item found below always shows (gear untried, ammunition a bundle), with no draw.
   guiseItem(m) {
     if (!m?.disguised) return null;
-    const type = m.guise !== undefined ? m.guise : this.mimicGuise(this.mdef(m), m.x, m.y);
-    return type && this.reg.item[type] ? { type, qty: 1 } : null;
+    return this.guiseLook(m.guise !== undefined ? m.guise : this.mimicGuise(this.mdef(m), m.x, m.y));
+  }
+  guiseLook(type) {
+    const d = type && this.reg.item[type];
+    if (!d) return null;
+    const it = { type, qty: d.kind === 'ammo' || (d.stack && d.bundle) ? (d.bundle?.[0] ?? 5) : 1 };
+    if (VEIL_KINDS.includes(d.kind) && !d.relic) it.veiled = true;
+    return it;
   }
   // Is a disguised mimic on your map, as an item would be: in view, or seen there before.
   guiseShown(m) {
     if (!m || m.hp <= 0 || !m.disguised || !this.level || !inside(this.level, m.x, m.y)) return false;
     const i = idx(this.level, m.x, m.y);
     return !!this.level.seen[i] && (!!this.vis?.[i] || !!m.guiseSeen);
+  }
+  // The disguises on your map, as items: each mimic still in one (guiseShown), and
+  // each remembered where one was unmasked out of sight (lv.guiseLeft) until you
+  // see that cell again. [{ x, y, it: the item it passes for, or null, look: d.mimic }]
+  guisesShown() {
+    const lv = this.level, out = [];
+    if (!lv) return out;
+    for (const m of this.s.monsters) if (this.guiseShown(m)) out.push({ x: m.x, y: m.y, it: this.guiseItem(m), look: this.mdef(m).mimic });
+    for (const q of lv.guiseLeft || []) {
+      const look = this.reg.monster[q.mon]?.mimic;
+      if (look && inside(lv, q.x, q.y) && lv.seen[idx(lv, q.x, q.y)] && !this.vis?.[idx(lv, q.x, q.y)]) out.push({ x: q.x, y: q.y, it: this.guiseLook(q.guise), look });
+    }
+    return out;
   }
 
   // ---------- queries ----------
@@ -858,6 +878,7 @@ export class Game {
     if (quiet) { this.playerMap = this.playerDistances(lv, p.x, p.y, this.passable()); return; }
     for (const it of this.s.items) if (this.vis[idx(lv, it.x, it.y)]) it.seen = true;
     for (const m of this.s.monsters) if (m.disguised && this.vis[idx(lv, m.x, m.y)]) m.guiseSeen = true; // remembered as an item is
+    if (lv.guiseLeft && !(lv.guiseLeft = lv.guiseLeft.filter((q) => !this.vis[idx(lv, q.x, q.y)])).length) delete lv.guiseLeft; // seen again: gone
     if (!this.holdSpot) this.spotTraps(); // held while a new level's arrival handlers run (enterLevel)
     this.noticeRooms();
     this.playerMap = this.playerDistances(lv, p.x, p.y, this.passable());
@@ -1292,10 +1313,12 @@ export class Game {
 
   revealMimic(m) {
     if (!m.disguised) return;
-    const guise = this.guiseItem(m), said = guise ? this.itemName(guise, false) : this.mdef(m).mimic.name.replace(/^an? /, '');
+    const guise = this.guiseItem(m), said = guise ? this.itemName(guise, false) : this.mdef(m).mimic.name.replace(/^an? /, ''), shown = this.guiseShown(m);
     m.disguised = false; m.asleep = false; m.hunting = true;
-    if (this.hush !== m && (this.canSee(m) || dist(m.x, m.y, this.player.x, this.player.y) <= 1)) this.msg(`The ${said} was a ${this.mdef(m).name}!`, 'bad');
-    this.interrupt = 'monster';
+    if (this.hush !== m && (this.canSee(m) || dist(m.x, m.y, this.player.x, this.player.y) <= 1)) { this.msg(`The ${said} was a ${this.mdef(m).name}!`, 'bad'); this.interrupt = 'monster'; }
+    // Unmasked out of sight (fire, a blast): nothing is told and nothing stops you,
+    // and your map still shows the item, as it would a real one, till you look again.
+    else if (shown) (this.level.guiseLeft ||= []).push({ x: m.x, y: m.y, guise: guise?.type ?? null, mon: m.type });
   }
 
   // ---------- monsters ----------
@@ -2250,7 +2273,7 @@ export class Game {
     // Only what you know lies there (seen, or shown by the magpie): a mapped level
     // hides its items until you walk it, as the map and the tooltip do.
     for (const it of this.s.items) if (it.seen && (!this.s.ignore[it.id] || (room && this.s.ignore[it.id] === 'full'))) wanted.add(idx(lv, it.x, it.y));
-    for (const m of this.s.monsters) if (this.guiseShown(m)) wanted.add(idx(lv, m.x, m.y)); // a mimic's disguise, as the item it passes for
+    for (const q of this.guisesShown()) wanted.add(idx(lv, q.x, q.y)); // a mimic's disguise, as the item it passes for
     // perf: remembered per cell (0 unknown, 1 yes, 2 no), since a failed explore searches up to four times
     const w = lv.w, h = lv.h, seen = lv.seen, memo = new Uint8Array(w * h);
     // Mapped but never in view counts as unexplored. What stands right beside you

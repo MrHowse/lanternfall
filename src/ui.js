@@ -558,7 +558,7 @@ export class UI {
       return;
     }
     const m = g.monsterAt(c.x, c.y);
-    if (m && g.canSee(m)) { this.clickMonster(m.id); return; }
+    if (m && g.canSee(m) && !m.disguised) { this.clickMonster(m.id); return; } // a disguise is walked to as the item it passes for
     if (cheb(c.x, c.y, p.x, p.y) === 1) { this.do(() => g.move(c.x - p.x, c.y - p.y)); return; }
     if (!inside(lv, c.x, c.y) || !lv.seen[idx(lv, c.x, c.y)]) return;
     this.runAuto(() => g.travelStep(c.x, c.y), 'Travelling');
@@ -612,10 +612,10 @@ export class UI {
         ${sectionsHtml(d, esc)}<p>${esc(d.desc)}</p><p class="k">Your chance to hit: ${d.hit}%</p>`;
     }
     const items = g.itemsAt(c.x, c.y).filter((it) => vis || it.seen);
-    if (m && g.guiseShown?.(m)) items.unshift(g.guiseItem(m) || 0); // a mimic's disguise: the item it passes for (0: the fixed look)
+    for (const q of g.guisesShown?.() || []) if (q.x === c.x && q.y === c.y) items.unshift(q.it || { look: q.look }); // a mimic's disguise: the item it passes for (or the fixed look)
     if (!html && items.length) {
       html = items.map((it) => {
-        if (!it) { const d = g.mdef(m).mimic; return `<h4><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span> ${esc(d.name)}</h4>`; }
+        if (it.look) { const d = it.look; return `<h4><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span> ${esc(d.name)}</h4>`; }
         const d = g.idef(it);
         const art = d.art && g.artText?.(d); // a weapon's art (src/arts.js)
         const notes = d.kind === 'staff' ? g.staffFacts(it) : g.gearNotes?.(it); // a staff's charges (src/staves.js); an affix, a downside, untried (src/curses.js)

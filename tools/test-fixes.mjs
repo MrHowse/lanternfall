@@ -2883,6 +2883,75 @@ test('leaks-4 (round six): a coffer mimic passes for a real potion of the run, n
   assert.ok(!hm.guiseSeen);
 });
 
+test('leaks-4 review (round six): a disguise is clicked, burnt out of sight, sensed and modded as the real item would be', () => {
+  const g = newGame('mimic-guise');
+  quiet(() => g.enterLevel(6));
+  g.s.monsters = []; g.s.items = []; g.s.wanderers = 1e9;
+  const lv = g.level, p = g.player;
+  let row = null;
+  for (let y = 2; y < lv.h - 2 && !row; y++) for (let x = 6; x < lv.w - 8 && !row; x++) {
+    let ok = true;
+    for (let k = -5; k <= 5 && ok; k++) ok = lv.tiles[idx(lv, x + k, y)] === T.FLOOR && !g.trapAt(x + k, y) && !lv.lit[idx(lv, x + k, y)];
+    if (ok) row = { x, y };
+  }
+  assert.ok(row, 'a clear row');
+  p.x = row.x; p.y = row.y;
+  const m = g.spawn('mimic', row.x + 4, row.y), it = g.guiseItem(m);
+  const real = g.makeItem(it.type, { x: row.x - 4, y: row.y }); g.s.items.push(real);
+  g.setDial(2, true); quiet(() => g.afterMove());
+  assert.ok(g.canSee(m) && real.seen);
+  // Clicked or tapped in view: travelled to, as the real potion is, not chased as a monster.
+  const ui = bareUi(g), did = [];
+  ui.sfx = { ensure() {} };
+  ui.clickMonster = () => did.push('monster');
+  ui.runAuto = (fn, label) => did.push(label);
+  for (const c of [real, m]) { ui.cellFromEvent = () => ({ x: c.x, y: c.y }); ui.onClick({}); }
+  assert.deepEqual(did, ['Travelling', 'Travelling'], 'the same as the real potion');
+  // Unmasked out of sight by fire: nothing stops you, nothing is said, and the map still shows it.
+  const far = (() => { for (let y = 1; y < lv.h - 1; y++) for (let x = 1; x < lv.w - 1; x++) if (g.isFree(x, y) && Math.max(Math.abs(x - row.x), Math.abs(y - row.y)) > 14) return { x, y }; return null; })();
+  p.x = far.x; p.y = far.y; g.setDial(0, true); quiet(() => g.afterMove());
+  assert.ok(!g.canSee(m) && g.guiseShown(m));
+  const before = tipHtml(g, m.x, m.y), n0 = g.s.log.length, at = { x: m.x, y: m.y };
+  g.interrupt = null;
+  quiet(() => g.damage(m, 2, 'fire', null));
+  assert.ok(!m.disguised && m.hp > 0);
+  assert.equal(g.interrupt, null, 'nothing stops explore or rest');
+  assert.equal(g.s.log.length, n0, 'nothing is said');
+  assert.ok(g.guisesShown().some((q) => q.x === at.x && q.y === at.y && q.it?.type === it.type), 'still on your map');
+  assert.equal(tipHtml(g, at.x, at.y), before, 'and told as before');
+  const calls = [];
+  withCanvas(() => {
+    const r = newRenderer(g, calls);
+    r.frame(); calls.length = 0; r.frame();
+    assert.equal(calls.filter((k) => k[0] === 'fillText' && k[1] === '!').length, 2, 'both still drawn');
+  });
+  m.x = far.x + 1; // it has moved off; a save keeps what you remember
+  const g2 = new Game(reg, JSON.parse(JSON.stringify(g.toJSON())));
+  assert.equal(g2.guisesShown().length, 1, 'kept in a save');
+  p.x = row.x; p.y = row.y; g.setDial(2, true); quiet(() => g.afterMove());
+  assert.equal(g.guisesShown().length, 0, 'gone once you look there again');
+  assert.equal(g.level.guiseLeft, undefined);
+  // Clarity: a mimic in its disguise is not sensed, and the potion says so.
+  const h = newGame('mimic-guise'); quiet(() => h.enterLevel(6));
+  h.s.monsters = []; h.s.items = [];
+  const hm = h.spawn('mimic', row.x + 4, row.y), rat = h.spawn('rat', row.x - 4, row.y);
+  h.player.x = far.x; h.player.y = far.y; h.player.status.mind = 40; h.setDial(0, true); quiet(() => h.afterMove());
+  assert.ok(h.canSee(hm) && h.canSee(rat) && !h.inSight(hm) && !h.vis[idx(h.level, hm.x, hm.y)]);
+  const hc = [];
+  withCanvas(() => { const r = newRenderer(h, hc); r.frame(); hc.length = 0; r.frame(); });
+  assert.ok(hc.some((k) => k[0] === 'fillText' && k[1] === h.mdef(rat).glyph), 'the rat is sensed');
+  assert.ok(!hc.some((k) => k[0] === 'fillText' && (k[1] === 'm' || k[1] === '!')), 'the mimic is drawn neither as a creature nor as an item');
+  assert.match(reg.item.p_clarity.desc, /not a mimic lying still in its disguise/);
+  // A mod mimic posing as gear passes for untried gear, as every piece found below is.
+  const rack = { name: 'rackmimic', setup(api) { api.addMonster({ id: 'rackmimic', name: 'rack mimic', glyph: 'm', colour: '#a08060', hp: 20, atk: '1d6', acc: 60, dodge: 5, armour: 1, speed: 100, xp: 10, depth: [3, 10], freq: 0, mimic: { glyph: ')', colour: '#cccccc', name: 'a sword' } }); } };
+  const mreg = buildRegistry(modBase, [...mods, rack]);
+  const k = quiet(() => new Game(mreg).newRun('modmimic')); quiet(() => k.enterLevel(5));
+  const gi = k.guiseItem(k.spawn('rackmimic', 1, 1));
+  assert.equal(mreg.item[gi.type].kind, 'weapon');
+  assert.match(k.itemName(gi), /^untried /);
+  assert.match(k.gearNotes(gi) || '', /Untried/);
+});
+
 test('leaks-5 (round six): a death or a split out of your sight is not named in the log; one your own hand dealt is heard', () => {
   const g = newGame('v5leak');
   quiet(() => g.enterLevel(3));

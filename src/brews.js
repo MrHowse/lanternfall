@@ -98,6 +98,7 @@ export const brewMethods = {
     if (lv?.seen) lv.seen.fill(0);
     for (const it of this.s.items) delete it.seen;
     for (const m of this.s.monsters) delete m.guiseSeen; // a mimic's disguise is forgotten as an item is
+    if (lv) delete lv.guiseLeft;
     this.fx.push({ t: 'forget', x: this.player.x, y: this.player.y });
     this.msg(BREW_TEXT.canalDrunk, 'bad');
     this.discover?.('forgot');

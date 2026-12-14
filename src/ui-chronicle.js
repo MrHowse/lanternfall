@@ -559,7 +559,7 @@ export function installChronicleUi(UI) {
     const g = this.game, lv = g?.level, tip = $('tip');
     if (!lv || !inside(lv, c.x, c.y) || !lv.seen[idx(lv, c.x, c.y)]) return;
     const mk = g.walkMark?.(), w = g.s.walk;
-    if (mk && mk.x === c.x && mk.y === c.y && !(c.x === g.player.x && c.y === g.player.y) && !(g.monsterAt(c.x, c.y) && g.canSee(g.monsterAt(c.x, c.y)))) {
+    if (mk && mk.x === c.x && mk.y === c.y && !(c.x === g.player.x && c.y === g.player.y) && !(g.monsterAt(c.x, c.y) && g.canSee(g.monsterAt(c.x, c.y)) && !g.monsterAt(c.x, c.y).disguised)) {
       tip.innerHTML = `<h4><span class="g" style="color:${WALK_COLOUR}">${WALK_GLYPH}</span> ${esc(w.name)}’s mark</h4><p>${esc(w.passed != null ? WALK_TEXT.tipPassed(w) : WALK_TEXT.tip(w))}</p>`;
       tip.hidden = false;
       placeTip(tip, e);
@@ -568,7 +568,7 @@ export function installChronicleUi(UI) {
     const gu = (lv.gutters || []).find((q) => q.x === c.x && q.y === c.y);
     if (!gu || (c.x === g.player.x && c.y === g.player.y)) return;
     const m = g.monsterAt(c.x, c.y);
-    if (m && g.canSee(m)) return;
+    if (m && g.canSee(m) && !m.disguised) return;
     const d = g.gutterDef(gu.id), done = g.flameState().done[gu.id];
     if (!d) return;
     tip.innerHTML = gu.state === 'dark'

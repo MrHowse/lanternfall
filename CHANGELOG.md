@@ -745,6 +745,11 @@ What changed, newest first, written for players. Each entry ends with a short
   and explore never went near it. It now passes for one of the potions of your
   run, with the same name, colour and tooltip, stays on the map where you saw it,
   and explore walks up to it, as it would to a potion. Then it springs.
+  Clicking or tapping it travels to it as to a potion. Unmasked out of your
+  sight (by fire, say), it stops nothing and its potion stays on your map until
+  you look there again. A potion of clarity does not sense a mimic in its
+  disguise, and now says so. A modded mimic posing as gear passes for "untried"
+  gear, as every piece found below is.
 - **The log no longer names what dies out of your sight.** A monster killed
   out of view (by a bellows blast, fire, poison or another monster) was named
   ("The hollow hound dies."), and so was a jelly splitting where you could not

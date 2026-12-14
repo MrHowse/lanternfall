@@ -620,9 +620,10 @@ kept for below, `--calling wanderer --alt-kits`, 300 runs: 40 -> 17 wins
 -12.0 to -3.4; 34 seeds won only by the standard kit, 11 only by the Scout,
 p=0.001), beyond chance. The same seeds before that fix: 40 -> 28 (9.3%, 95%
 6.5-13.2%; -4.0 points, p=0.13). The Scout before the fix against after is 25
-seeds to 14 (p=0.11), within chance. The bot reads a map on arriving; the level
-then takes it about a quarter fewer turns and about one kill fewer (50 seeds,
-depth 1), and it still picks up the level's items. How a player's Scout fares
+seeds to 14 (p=0.11), within chance. The bot reads a map on arriving. Since the sixth bug
+hunt auto-explore walks mapped ground as it would unmapped ground, so a map no
+longer shortens the bot's level (49 seeds, depth 1: 382 turns and 10.0 kills
+without it, 407 turns and 10.2 kills with it; before, a quarter fewer turns). How a player's Scout fares
 is unmeasured. At 200 runs each, the three kits that looked off are within chance:
 the Lampwright -0.5 points, the Old campaigner -2.5 and the Gloam-runner +0.5.
 On the veteran fixture (`--chronicle veteran`, 600 runs) the alternates are

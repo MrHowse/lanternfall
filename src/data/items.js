@@ -145,7 +145,7 @@ export const ITEMS = [
     use(g) { g.addStatus(g.player, 'haste', 20); g.msg('Everything around you slows down.', 'good'); },
     thrown(g, x, y) { g.splash(x, y, 1, (m) => g.addStatus(m, 'haste', 10)); } },
   { id: 'p_clarity', kind: 'potion', value: 40, name: 'potion of clarity', glyph: '!', freq: 4, depth: [1, 15],
-    desc: 'Lets you sense every creature on this level for a while.',
+    desc: 'Lets you sense every creature on this level for a while, but not a mimic lying still in its disguise.',
     use(g) { g.addStatus(g.player, 'mind', 40); g.msg('You feel every heartbeat on this level.', 'good'); } },
   { id: 'p_fire', kind: 'potion', foul: true, value: 45, name: 'potion of fire', glyph: '!', freq: 4, depth: [2, 15],
     desc: 'Liquid flame. Far better thrown than drunk.',
