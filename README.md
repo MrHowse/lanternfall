@@ -533,9 +533,11 @@ the win.
 **The long-game budget.** `--chronicle empty|veteran|veteran-magic|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty
 nights in: every Lore of Ruin entry you can find today (not the ones still to
-come) and every landmark found, 160 lamps lit, three
+come) and every landmark found, 169 lamps lit (every one of the thirteen at
+least once, so the Relit City register is full), every Codex page, three
 wins (the Warden remembers three callings) and three deaths since (a line of
-the flame and gutterlights). `--band` plays the same seeds from an empty and
+the flame and gutterlights). So its Warden's memory is full: three callings and
+all four entries of its long memory (MODDING.md, The long memory). `--band` plays the same seeds from an empty and
 from the veteran Chronicle and prints the A/B line and the budget: a veteran
 may win at most 2 points more often. The budget line gives a 95% interval for
 the gap itself (paired on the seeds) and says OVER only when all of that interval

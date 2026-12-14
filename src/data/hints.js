@@ -219,6 +219,9 @@ export const HINTS = [
   // Group 8: the Relit City register, once a lamp has caught and the moment has passed.
   { id: 'lamp-register', when: (g, e) => tick(e) && Object.keys(S(g).lamps || {}).length > 0 && !S(g).kindle && !S(g).lampRide,
     text: 'Emberwell’s lamplighters register every lamp ever relit. The Shaft (;) shows which have burned again, how often, and who lit them.', key: ';' },
+  // Group 10: the Warden's long memory, once it has woken remembering something of your long nights.
+  { id: 'warden-long', when: (g, e) => tick(e) && !!g.warden?.()?.longMemory?.length,
+    text: 'The Warden learns from your long nights too: a city relit, the Codex read, vaults opened, a flame full of memories. Hover over it to see what it remembers.' },
   { id: 'landmark', when: (g, e) => tick(e) && (g.level?.landmarks || []).some((l) => l && facts(g).at(l.x, l.y)),
     text: 'A landmark. Every district has a few. Hover over it to learn what it was.' },
   { id: 'canal', when: (g, e) => tick(e) && seesTile(g, T.CANAL),

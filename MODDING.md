@@ -3492,6 +3492,51 @@ Test it without winning by hand: make a chronicle with
 `wardenMemory: ['tinker']` and start a run with it (`newRun(seed, build, { chronicle })`),
 then `enterLevel(15)`.
 
+### The long memory (group 10)
+
+Long-game power teaches the Warden too. On top of the callings, it has a
+**long memory**: `WARDEN_LONG` in `src/data/warden-memory.js`, a list of
+entries `{ id, line, who, when(game), apply(game, warden) }`. When the Warden
+wakes, every entry whose `when(game)` holds applies, after the callings, with
+its own log line, a place in the tooltip's "It remembers" list and one
+`wardenLearns` fx (its own sound) for the lot; the wakened Warden keeps the ids
+in `warden.longMemory`. The Remnants' cantor names them and counts them in the
+health it tells (`game.wardenHpTonight()`), so `apply` runs on a stand-in too:
+change only the warden it is given. They take no place in the list of three
+(`WARDEN_MEMORY_MAX`), nothing is stored (each `when` reads records the
+Chronicle already keeps, from `game.s.chron` as the night began, so there is
+no Chronicle key and no migration step), and as with the callings there is
+none on a walked road or Today's descent (`game.wardenLongNow()` is the list it
+uses). A `when` that throws counts as false.
+
+| id | when | it says | what it does |
+|---|---|---|---|
+| `@register` | the Relit City register is full (`chron.flags.lampsAll`: all 13 lamps have burned again at some point) | It remembers a city relit, every lamp of it, and has learnt to stand in their light | the lamps lit tonight take only half (`registerShare` 0.5) of what they would from its health |
+| `@secrets` | every district's secrets are open, and secrets are on tonight (not with memories off) | It knows its hidden rooms were opened, and has grown a harder skin | +1 armour (`secretsArmour`), added to a sellsword's |
+| `@codex` | every page of the Codex is in `chron.codex` | It has read the Codex over the Archive's shoulder, and knows the end of every page | +15 health (`codexHp`) |
+| `@line` | your flame carries at least 3 memories tonight (`lineAt`; `s.memories`, so none with memories off) | It remembers the lanterns it put out before yours, and feels them in your flame | +8 health for each memory (`lineHp`) |
+
+The numbers are in `LONG_MEMORY`, on `--tune` (`--tune LONG_MEMORY.codexHp=0`;
+`LONG_MEMORY.off=1` turns the whole long memory off, for an A/B with
+`--band`). The veteran fixture (`tools/chronicle-fixtures.mjs`) meets all four,
+so `--band` measures it. A mod adds its own entry from `setup`:
+
+```js
+// mods/hoard.js: a Warden that has heard of your hoard.
+import { WARDEN_LONG } from '../src/data/warden-memory.js';
+
+export default {
+  name: 'Hoard',
+  setup() {
+    WARDEN_LONG.push({
+      id: '@hoard', who: 'your hoard', line: 'It has heard of your hoard, and wants it',
+      when: (game) => (game.s.chron.totals.gold || 0) >= 50000,
+      apply(game, m) { m.maxHp += 20; m.hp += 20; },
+    });
+  },
+};
+```
+
 ## Landmarks: draw a room in ASCII
 
 A landmark is a set piece you draw by hand: a little map in plain text, a legend

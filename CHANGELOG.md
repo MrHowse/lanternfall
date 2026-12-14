@@ -3,6 +3,19 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Long game III: the city answers back (December 2026)
+
+- **The Warden keeps a long memory.** Your long nights teach it too, on top of
+  the last three callings to beat it: a Relit City register with all thirteen
+  lamps (tonight's lamps take only half as much from it), every district's
+  vault opened (more armour), the whole Codex read (more health), and a flame
+  that carries three memories (more health for each). It says what it
+  remembers as it wakes, with a low new sound, and its tooltip and the
+  Remnants' cantor name them. None of it on Today's descent or a walked road.
+  *For modders:* `WARDEN_LONG` and `LONG_MEMORY` in
+  `src/data/warden-memory.js`, `game.wardenLongNow()`, the `wardenLearns` fx;
+  `--tune LONG_MEMORY.off=1`.
+
 ## Fixes (December 2026)
 
 - **A save with a removed mod's perk on offer loads.** A level-up offer that
