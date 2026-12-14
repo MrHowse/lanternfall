@@ -214,7 +214,7 @@ test('the Archivist\'s start: dagger, leather, mapping, one healing, one oil; ev
 });
 
 test('Chronicle version 5: step 4 fills keeperWins and dawnWins, keeps real counts, mends junk; the v1 veteran still loads', () => {
-  assert.equal(CHRONICLE_VERSION, 5);
+  assert.ok(CHRONICLE_VERSION >= 5); // 6 since group 10 (the Wick Ledger)
   assert.equal(typeof CHRONICLE_MIGRATIONS[4], 'function');
   assert.deepEqual(ENDING_TOTAL_KEYS, ['dawnWins', 'keeperWins']);
   assert.equal(emptyChronicle().totals.keeperWins, 0);
@@ -222,7 +222,7 @@ test('Chronicle version 5: step 4 fills keeperWins and dawnWins, keeps real coun
   const v4 = { ...emptyChronicle(), v: 4, night: 12, totals: { runs: 12, wins: 3, dawnWins: 2 } };
   const { chron, from } = migrateChronicle(v4);
   assert.equal(from, 4);
-  assert.equal(chron.v, 5);
+  assert.equal(chron.v, CHRONICLE_VERSION);
   assert.equal(chron.totals.dawnWins, 2, 'kept');
   assert.equal(chron.totals.keeperWins, 0, 'filled');
   assert.equal(chron.totals.wins, 3);
