@@ -171,7 +171,16 @@ test('fixes7 mods-4: a mod tell with no range reads as range 1 in its tooltip, a
   g.startTell(m, g.tellDef(m, 'snip'));
   assert.equal(g.tellPreview(m), 'Next turn: Snip (1-tile cone, about 7).');
   assert.deepEqual(m.tell.cells, g.tellCells(m, { ...g.tellDef(m, 'snip'), range: 1 }, m.tell.x, m.tell.y), 'the cells it marks are range 1\'s');
-  assert.match(readFileSync(new URL('../MODDING.md', import.meta.url), 'utf8'), /`range`, `minRange`, `maxRange` \| how far it reaches \(`range` default 1\)/);
+  const doc = readFileSync(new URL('../MODDING.md', import.meta.url), 'utf8');
+  assert.match(doc, /`range`, `minRange`, `maxRange` \| how far it reaches \(`range` default 1\)/);
+  // The table's maxRange default is what tellReady reads: `reach` comes before `range`.
+  assert.match(doc, /to `maxRange` \(default `reach`, else `range`\)/);
+  assert.match(doc, /^\| `reach` \|/m, 'the table lists `reach`');
+  const pr = hunter(g, 'priest', g.player.x - 6, g.player.y); // on the far side from the ogre
+  const cage = g.tellDef(pr, 'cage');
+  assert.ok(cage.reach > cage.range && cage.maxRange === undefined, 'the shipped cage has a reach past its range');
+  assert.equal(g.tellReady(pr, cage, { dd: 6, seesPlayer: true }), true, 'the cage starts from 6 tiles off, its reach, not its range');
+  assert.equal(g.tellReady(pr, cage, { dd: 7, seesPlayer: true }), false);
 });
 
 test('the bone cage walls you in, then gives the floor back', () => {

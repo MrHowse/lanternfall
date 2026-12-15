@@ -3297,7 +3297,8 @@ monster's def lists its tells, as ids from `TELLS` or as whole objects:
 | `chance` | each turn it could (you are hunted, seen and in reach), the chance it starts this instead of attacking |
 | `windup` | turns between warning and blow (default 1) |
 | `shape` | `'cone'` (a wedge at you), `'line'` (straight at you), `'ring'` (all tiles within `range`; 0 is the monster itself), `'leap'` (a line it jumps along) |
-| `range`, `minRange`, `maxRange` | how far it reaches (`range` default 1); it only starts when you are inside, from `minRange` (default 1) to `maxRange` (default `range`) |
+| `range`, `minRange`, `maxRange` | how far it reaches (`range` default 1); it only starts when you are inside, from `minRange` (default 1) to `maxRange` (default `reach`, else `range`) |
+| `reach` | how far off it will start a tell whose cells are centred on you, such as the Bone cage (`at: 'target'`, `range: 1`, `reach: 6`); `maxRange` overrides it |
 | `at` | `'target'` centres a ring on you instead of the monster |
 | `dmg`, `kind` | dice for everyone in the cells, and the damage kind (colours the numbers: `fire`, `cold`, `poison`, `shove`, `light`) |
 | `status`, `turns` | a status everyone hit also gets |

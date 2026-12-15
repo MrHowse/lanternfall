@@ -11,6 +11,8 @@
 //                 'leap' (the first `range` tiles of a line towards you; the monster jumps along it)
 //   range         how far the shape reaches; the monster only starts it when you are inside
 //   minRange      (optional) only start it when you are at least this far away
+//   maxRange      (optional) only start it when you are at most this far away (default `reach`, else `range`)
+//   reach         (optional) how far off an `at: 'target'` tell starts, its cells centred on you
 //   at            'self' (default) or 'target': a ring centred on you instead of the monster
 //   dmg           dice for everyone in the cells, friend or foe ('' or absent: no damage)
 //   kind          damage kind ('melee', 'fire', 'cold', 'shove', 'light' ...): colours the numbers
