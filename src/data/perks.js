@@ -2,6 +2,7 @@
 // times a perk can be taken. Perks only change numbers on the player, which
 // the game reads through game.stats(). The last four raise an attribute
 // (see game.raiseAttr); that is how attributes grow after the character is made.
+// `school` ('wick' or 'candle'): offered only to a calling of that school.
 export const PERKS = [
   { id: 'tough', name: 'Tough', desc: '+7 maximum health.', max: 5, apply(p) { p.maxHp += 7; p.hp += 7; } },
   { id: 'brawler', name: 'Brawler', desc: '+1 damage on every hit.', max: 3, apply(p) { p.bonus.dmg += 1; } },
@@ -19,4 +20,10 @@ export const PERKS = [
   { id: 'a_agility', attr: 'agility', name: 'Light feet', desc: '+2 Agility: +4 accuracy and +4 dodge.', max: 2, apply(p, g) { g.raiseAttr('agility', 2); } },
   { id: 'a_wits', attr: 'wits', name: 'Sharp mind', desc: '+2 Wits: thriftier lantern, sharper eye for traps, more from wands and experience.', max: 2, apply(p, g) { g.raiseAttr('wits', 2); } },
   { id: 'a_grit', attr: 'grit', name: 'Hard bones', desc: '+2 Grit: +4 maximum health, faster healing, shorter poisonings.', max: 2, apply(p, g) { g.raiseAttr('grit', 2); } },
+  // The sweep (B5): perks for the two schools. `school` offers a perk only to a
+  // calling of that school (game.offerPerks); Wickwrights cast with oil, Votaries pray.
+  { id: 'w_steady', school: 'wick', name: 'Steady wick', desc: 'Your spells cost 15% less oil.', max: 2, apply(p) { p.bonus.spellSave = (p.bonus.spellSave || 0) + 0.15; } },
+  { id: 'w_bright', school: 'wick', name: 'Bright working', desc: 'Your aimed spells reach 1 tile further.', max: 1, apply(p) { p.bonus.reach = (p.bonus.reach || 0) + 1; } },
+  { id: 'c_deep', school: 'candle', name: 'Deep devotion', desc: '+1 devotion every time you earn some.', max: 1, apply(p) { p.bonus.devout = (p.bonus.devout || 0) + 1; } },
+  { id: 'c_quiet', school: 'candle', name: 'Quiet prayer', desc: 'Your prayers make half the noise.', max: 1, apply(p) { p.bonus.quietPrayer = 1; } },
 ];

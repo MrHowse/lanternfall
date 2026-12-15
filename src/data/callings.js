@@ -27,12 +27,12 @@ export const CALLINGS = [
   },
   {
     id: 'lamplighter', name: 'Lamplighter', unlock: { stat: 'deepest', n: 4, text: 'Reach depth 4' },
-    attr: { might: 9, agility: 10, wits: 12, grit: 9 }, lean: 'Wits, for a lantern that lasts.',
-    desc: 'Starts with the Lamplighter perk, three flasks of oil and one potion of healing.',
+    attr: { might: 9, agility: 10, wits: 11, grit: 10 }, lean: 'Wits, for a lantern that lasts.',
+    desc: 'Starts with the Lamplighter perk, three flasks of oil and two potions of healing.',
     setup(g, give) {
       g.player.equip.weapon = give('dagger').id;
       g.player.equip.armour = give('leather').id;
-      give('p_heal');
+      give('p_heal', { qty: 2 }); // the sweep (B1): was one
       give('oil', { qty: 3 });
       g.grantPerk('lamp');
     },
@@ -79,13 +79,13 @@ export const CALLINGS = [
   {
     id: 'veteran', name: 'Veteran', unlock: { stat: 'wins', n: 1, text: 'Win once' },
     attr: { might: 11, agility: 10, wits: 8, grit: 11 }, lean: 'Might and grit.',
-    desc: 'Has been down before. Starts at level 3 with two perks to choose, a mace and chain mail.',
+    desc: 'Has been down before. Starts at level 2 with a perk to choose, a mace and chain mail.',
     setup(g, give) {
       g.player.equip.weapon = give('mace').id;
       g.player.equip.armour = give('chain').id;
       give('p_heal', { qty: 2 });
       give('oil');
-      g.gainXp(require3(g));
+      g.gainXp(g.xpForLevel(2)); // the sweep (B2): was level 3 with two perks
     },
   },
   {
@@ -128,7 +128,7 @@ export const CALLINGS = [
   {
     // The Keeper ending (group 9): the first keeper win opens it (src/keeper.js).
     id: 'archivist', name: 'Archivist', unlock: { stat: 'keeperWins', n: 1, text: 'Find every page of the Codex, then set the Dawnstone back' },
-    attr: { might: 9, agility: 10, wits: 12, grit: 9 }, lean: 'Wits, to read what others walk past.',
+    attr: { might: 9, agility: 10, wits: 11, grit: 10 }, lean: 'Wits, to read what others walk past.',
     desc: 'Tamsin Reed’s apprentice. Knows every scroll on sight, and reads echoes by Wick light as well as Open. A dagger, leather, a scroll of mapping, one potion of healing and a flask of oil.',
     // echoSight: the light an echo of the last night needs to show (src/echoes.js, lastNightShown; ECHO.sight otherwise).
     trait: { echoSight: 3 },
@@ -148,5 +148,3 @@ export const CALLINGS = [
 
 export const KITS = CALLINGS;
 
-// XP that takes a new character to level 3.
-function require3(g) { return g.xpForLevel(3); }

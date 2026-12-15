@@ -246,7 +246,10 @@ export const INK_BOT_REACH = 30;
 //                 oil and gains nothing; lamp lighting alone (1 with maxTrips
 //                 0) is worth +1.2 points, within chance (roadmap 15)
 export const GRIND = { from: 4, up: 2, ahead: 1, maxTrips: 8, turns: 400, oil: 700, oilStop: 300, hp: 0.85, heal: 1, supply: 1, supplyGold: 100, light: 1 };
-const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'a_might', 'nimble', 'a_agility', 'a_grit', 'crit', 'lamp', 'a_wits', 'blood', 'alch', 'fury', 'quiet'];
+// The sweep (B5): the school perks (w_ wick, c_ candle) are only offered to their own casters.
+const PERK_PRIORITY = ['tough', 'w_steady', 'c_deep', 'brawler', 'keen', 'mend', 'w_bright', 'thick', 'a_might', 'nimble', 'a_agility', 'a_grit', 'crit', 'lamp', 'a_wits', 'blood', 'alch', 'fury', 'c_quiet', 'quiet'];
+// The sweep (B4): low with no healing, take stairs this close (steps) when they are nearer than any hunter.
+const STAIR_ESCAPE = { hp: 0.3, steps: 6 };
 // Relic charms first: the bot plays with its lantern open, so the oil ones pay every turn.
 // Shopping: how many potions of healing to carry, gold kept back for them when
 // buying gear, how much gold makes a trip home worth it, gear carried to sell.
@@ -328,7 +331,7 @@ export class Bot {
     this.notes = { trips: 0, recalls: 0, bought: 0, sold: 0, spent: 0, earned: 0, oilOut: 0, oilOutTurns: 0, mapsRead: 0, thrown: 0, quaffedUnknown: 0, readUnknown: 0, rests: 0, fled: 0, forcedExplore: 0, zapped: 0, banished: 0 };
     this.lastReason = '';
     this.chase = 0; this.calm = 0;
-    this.mapped = -1;
+    this.mapped = new Set(); // depths we read a scroll of mapping on (the sweep, B1)
     // The chase map (playerMap) reads that flag: work it out again now, or a game
     // just loaded (made before its bot) keeps a map from before the flag, and the
     // first turn plays differently from the same game never saved (test-smoke,
@@ -1088,6 +1091,7 @@ export class Bot {
     if (hpFrac < 0.35 || (p.hp < 10 && adjacent.length) || lethal) {
       const heal = this.knownInv('p_heal');
       if (heal) { this.log('quaff heal'); return g.useItem(heal.id); }
+      if (hpFrac < STAIR_ESCAPE.hp && this.stairEscape(near)) return true; // the sweep (B4)
       if (hpFrac < 0.2 && adjacent.length && this.umbralEscape()) return true; // w2-umbral
       // Banish the worst thing next to us before running away ourselves.
       if (adjacent.length) {
@@ -1095,8 +1099,9 @@ export class Bot {
         if (!g.mdef(worst).boss && this.zapWith('w_tele', worst)) { this.notes.banished++; return true; }
       }
       if (adjacent.length && adjacent.some(({ m }) => !g.mdef(m).boss) && this.ringBell()) return true;
+      // The sweep (B1): a known teleport only when it pays, below 30% (the stairs, a bell or a wand come first).
       const tele = this.knownInv('s_teleport');
-      if (tele && adjacent.length) { this.log('teleport'); this.notes.fled++; return g.useItem(tele.id); }
+      if (tele && adjacent.length && hpFrac < 0.3) { this.log('teleport'); this.notes.fled++; return g.useItem(tele.id); }
       const fear = this.knownInv('s_fear');
       if (fear && adjacent.length) return g.useItem(fear.id);
       // Variety sweep item 3: the spell scrolls. The undertow throws back what is beside us,
@@ -1193,7 +1198,51 @@ export class Bot {
       if (path && g.surfaceAt(path[0][0], path[0][1]) === 'fire' && g.surfaceAt(p.x, p.y) !== 'fire') return g.wait(); // group 4: let it come through the fire
       if (path && g.stepAlong(path)) return true;
     }
+    if (this.boxedIn()) return true; // the sweep (B9): stuck seed sim-277
     return this.explore(true);
+  }
+
+  // The sweep (B9; stuck seed sim-277, --calling veteran): boxed into a dead end by
+  // the Remnants at peace, with hunters held behind them, nobody could reach anybody
+  // and the bot waited for ever in the dark. With one of them beside us and no way to
+  // either stairs, read a known scroll of recall (else teleport) instead of waiting.
+  boxedIn() {
+    const g = this.g, p = g.player, lv = g.level;
+    if (g.s.depth <= 0 || g.onDawnRoad?.()) return false;
+    if (!g.s.monsters.some((m) => m.peaceful && m.hp > 0 && cheb(m.x, m.y, p.x, p.y) <= 1)) return false;
+    if ([lv.stairs, lv.start].some((st) => st && g.pathTo((x, y) => x === st.x && y === st.y))) return false;
+    if (g.s.recall) return g.wait(); // already read: wait for it
+    const esc = this.knownInv('s_recall') || this.knownInv('s_teleport');
+    if (!esc) return false;
+    this.notes.boxedIn = (this.notes.boxedIn || 0) + 1; this.log(`boxed in: ${esc.type}`);
+    return g.useItem(esc.id);
+  }
+
+  // The sweep (B4): low, no healing potion, and stairs (either way) within
+  // STAIR_ESCAPE.steps that are nearer than the nearest hunter: take them. What
+  // is beside us when we go follows (src/stairs.js); the rest forgets us, so we
+  // rest on the other side, and the usual rules bring us back down. Not on the
+  // Dawn Road (its own rules) or the last level.
+  stairEscape(near) {
+    const g = this.g, p = g.player, lv = g.level;
+    if (g.onDawnRoad?.() || g.s.depth <= 0 || g.s.depth >= MAX_DEPTH) return false;
+    const hunters = near.filter(({ m }) => m.hunting);
+    const closest = hunters.length ? Math.min(...hunters.map(({ d }) => d)) : 99;
+    if (closest <= 1) return false;
+    const ups = lv.start && tileAt(lv, lv.start.x, lv.start.y) === T.UPSTAIRS ? [lv.start] : [];
+    const goals = [...(lv.stairs ? [lv.stairs] : []), ...ups].filter((st) => g.level.seen[idx(lv, st.x, st.y)]);
+    for (const st of goals) {
+      if (p.x === st.x && p.y === st.y) {
+        this.notes.stairEscape = (this.notes.stairEscape || 0) + 1; this.log('stair escape');
+        return tileAt(lv, st.x, st.y) === T.UPSTAIRS ? g.ascend() : g.descend();
+      }
+    }
+    let best = null;
+    for (const st of goals) {
+      const path = g.pathTo((x, y) => x === st.x && y === st.y, STAIR_ESCAPE.steps + 2);
+      if (path && path.length <= STAIR_ESCAPE.steps && path.length < closest && (!best || path.length < best.length)) best = path;
+    }
+    return !!best && g.stepAlong(best);
   }
 
   // The Drowned Bell (a relic): everything near flees. Returns true if rung.
@@ -1414,7 +1463,8 @@ export class Bot {
     if (rc && inv.some((it) => g.idef(it).kind === 'wand' && g.isKnown(it) && it.charges <= 1)) return g.useItem(rc.id);
     // Read mapping on arrival on a level.
     const map = this.knownInv('s_map');
-    if (map && this.mapped !== g.s.depth && g.s.depth < MAX_DEPTH) { this.mapped = g.s.depth; this.notes.mapsRead++; return g.useItem(map.id); }
+    // The sweep (B1): only on a level we have not mapped before (a trip back up no longer spends a second scroll).
+    if (map && !(this.mapped ||= new Set()).has(g.s.depth) && g.s.depth < MAX_DEPTH) { this.mapped.add(g.s.depth); this.notes.mapsRead++; return g.useItem(map.id); }
     // Variety sweep item 6: the wary step shows the traps, the magpie the loot, once a level.
     for (const id of ['s_wary', 's_magpie']) {
       const it = this.knownInv(id);
@@ -2435,7 +2485,7 @@ const sortDesc = (t) => Object.entries(t).sort((a, b) => b[1] - a[1]);
 // --- end w5-polish ---
 
 // The sweep, batch "Revisit": the notes the restock, the taper and --grind leave, for --json.
-const REVISIT_NOTES = ['restocked', 'xpTapered', 'hops', 'grindTrips', 'grindTurns', 'grindKills', 'grindXp', 'grindHops', 'grindDeaths', 'grindSupply', 'grindLine'];
+const REVISIT_NOTES = ['restocked', 'xpTapered', 'hops', 'grindTrips', 'grindTurns', 'grindKills', 'grindXp', 'grindHops', 'grindDeaths', 'grindSupply', 'grindLine', 'stairEscape', 'fled', 'boxedIn']; // the sweep (B4, B9): stair escapes, flights and boxed-in escapes too
 export function revisitNotes(notes = {}) { const o = {}; for (const k of REVISIT_NOTES) if (notes[k]) o[k] = notes[k]; return o; }
 // Median character level on first reaching each depth (r.arrive), for the REVISIT.expect check.
 export function arriveMedians(results, depths = [5, 9, 11, 13, 15]) {

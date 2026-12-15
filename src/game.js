@@ -87,6 +87,15 @@ export const DANGER_STALL = 6;
 // A wandering monster turns up about once every WANDER_EVERY turns, at most WANDER_MAX per level.
 export const WANDER_EVERY = 260;
 export const WANDER_MAX = 8;
+// The sweep (B7): before this depth the out-of-depth roll brings no `shadow` monster above its band.
+export const OOD_SHADOW_FROM = 6;
+// A monster's group size at band depth `dep`: `pack`, or the last `packDeep`
+// step ({ from, pack }, or a list of them in depth order) whose `from` is reached.
+export function packFor(d, dep) {
+  let pack = d.pack;
+  for (const step of [].concat(d.packDeep || [])) if (dep >= step.from) pack = step.pack;
+  return pack;
+}
 
 export const xpNeed = (level) => Math.round(20 * level ** 2.2);
 
@@ -495,13 +504,15 @@ export class Game {
     const count = lv.boss ? 8 + rng.int(0, 2) : 6 + depth + rng.int(0, 3) + (theme.extraMonsters || 0);
     for (let i = 0; i < count; i++) {
       const dep = rng.chance(0.12) ? Math.min(MAX_DEPTH - 1, depth + 2) : depth;
-      const d = pickMonster(dep);
+      // The sweep (B7): the out-of-depth roll never brings a thing of the
+      // shadows (`shadow`, unseen until lit) above its own first depth before
+      // depth OOD_SHADOW_FROM: a lightless gaunt on depth 5 killed from the dark in one turn.
+      const d = dep > depth && depth < OOD_SHADOW_FROM ? this.pickMonster(dep, (x) => x.shadow && x.depth[0] > depth) : pickMonster(dep);
       const at = randomFloor(lv, rng, farOk);
       if (!d || !at) continue;
       const asleep = rng.chance(d.sleep ?? 0.6);
       const lead = this.spawn(d.id, at.x, at.y, { asleep });
-      // packDeep: { from, pack } gives bigger packs from depth `from` on.
-      const pack = d.packDeep && dep >= d.packDeep.from ? d.packDeep.pack : d.pack;
+      const pack = packFor(d, dep);
       if (pack) {
         const n = rng.int(pack[0], pack[1]) - 1;
         for (let k = 0; k < n; k++) {
@@ -1085,7 +1096,9 @@ export class Game {
       return;
     }
     const a = this.combatOf(att), d = this.combatOf(def);
-    let dmg = rng.roll(a.dice) + a.bonus;
+    // The sweep (B3): a blow that lands does at least 1 before armour, so a
+    // weak arm (Might 8, a dagger) still out-hurts a leech's bite.
+    let dmg = Math.max(1, rng.roll(a.dice) + a.bonus);
     let crit = sleeping || rng.chance(a.crit);
     dmg = this.ask('meleeDamage', dmg, att, def, crit);
     const ambush = !sleeping && this.ambushes(att, def); // striking from the dark (src/lantern.js)
@@ -1232,7 +1245,8 @@ export class Game {
 
   offerPerks() {
     const taken = this.s.perksTaken;
-    const ok = this.reg.perks.filter((k) => (taken[k.id] || 0) < (k.max ?? 1));
+    const school = this.magicSchool?.() || null; // the sweep (B5): a school's perks only for its own casters
+    const ok = this.reg.perks.filter((k) => (taken[k.id] || 0) < (k.max ?? 1) && (!k.school || k.school === school));
     this.s.pendingPerks = this.rng.shuffle(ok.slice()).slice(0, 3).map((k) => k.id);
     if (!this.s.pendingPerks.length) { this.s.pendingPerks = null; this.s.perkQueue = 0; }
   }
@@ -2563,3 +2577,6 @@ Object.assign(Game.prototype, keeperMethods); installKeeper(Game.prototype);
 // The sweep, batch "Revisit": kept levels refill, the XP taper, the line between lit lamps (wraps last).
 import { revisitMethods, installRevisit } from './revisit.js';
 Object.assign(Game.prototype, revisitMethods); installRevisit(Game.prototype);
+// The sweep, batch "Balance" (B4): the stairs cost a turn, and what is beside you and hunting you follows.
+import { stairsMethods, installStairs } from './stairs.js';
+Object.assign(Game.prototype, stairsMethods); installStairs(Game.prototype);

@@ -226,7 +226,9 @@ and keeping vigil in Sister Ama's Chapel of the Last Candle, never by killing.
 Prayers cost less in the dark and on holy ground. Anyone can buy one of Sister
 Ama's seven **blessings** (30-60 gold) for the descent ahead, and pray open the
 sealed **reliquaries** (†) below for three holy relics that work only while you
-keep enough devotion. Help's *Magic and the Chapel* tab has the rules.
+keep enough devotion. Each of the two finds perks of its own when it goes up a
+level (Steady wick and Bright working; Deep devotion and Quiet prayer). Help's
+*Magic and the Chapel* tab has the rules.
 
 **What you wear and carry.** Six slots: a weapon, armour, a ring on each hand,
 a charm (an amulet, talisman or token, some with strange gifts: the ferryman's
@@ -263,7 +265,9 @@ hanging roots you cannot see through, hollows the roots have sealed, and what
 you burn grows back while you are away. Every depth has stairs up as well as down, and levels stay as you left them,
 but fill up again with sleeping newcomers while you are away, so a trip back up
 makes you stronger. Not for ever: things far beneath your level teach you less,
-and in the end nothing.
+and in the end nothing. Taking the stairs costs a turn, and up to two things
+beside you that are hunting you follow you through, a turn behind; the rest of
+the level forgets you.
 
 **Monsters that read the light.** Moths circle your lantern instead of biting
 you. Shy things wait at the edge of your light until you dim it. Light-eaters go

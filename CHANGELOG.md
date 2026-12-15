@@ -142,6 +142,45 @@ What changed, newest first, written for players. Each entry ends with a short
   `WORKS_WORDS.noRest`/`warnWait`, `s.swimAsked`, `game.flaskNote`,
   `game.dryRefusal`, `game.cageBump`, hints `oil-out-flask`, `devotion-open`,
   `hp-half-wick`, `hp-half-candle`.
+- **The stairs are a real escape, not a free one.** Taking the stairs now
+  costs a turn, and up to two things beside you that are hunting you follow you
+  through and step out a turn later; the rest of the level forgets you, as
+  before. Nothing follows you into Emberwell, no unique follows, and the Dawn
+  Road keeps its own rule. A hint and a line in Help teach it, and the bot now
+  takes near stairs to get away when it is low with no potion of healing.
+  *For modders:* `src/stairs.js`, the `STAIRS` table on `--tune`
+  (`STAIRS.follow`, `STAIRS.delay`, `STAIRS.turn`), `game.stairFollowers`,
+  `s.stairFollow`, hint `stairs-follow`.
+- **Perks for the two schools.** Wickwrights can now take Steady wick (spells
+  cost 15% less oil, twice) and Bright working (aimed spells reach a tile
+  further); Votaries Deep devotion (+1 every time devotion is earned) and Quiet
+  prayer (prayers make half the noise). Nobody else is offered them. The
+  Wickworks' lamp kilns now hold 190 oil each (was 150). *For modders:* a
+  perk's `school` field; `WORKS.kilnOil`.
+- **A gentler start, and fairer callings.** Tunnel goblins come one or two at
+  a time on depth 2 and two or three on depth 3 (two to four from depth 4, as
+  before), and Grisk Lampjaw brings two or three goblins and one slinger on
+  depth 3. A blow that lands always does at least 1 before armour, so a weak
+  arm with a dagger still hurts a leech. The out-of-depth roll no longer brings
+  a lightless gaunt (or any thing of the shadows) above its depths before depth
+  6. The Lamplighter and the Archivist start with Grit 10 and Wits 11 (was 9
+  and 12), and the Lamplighter with two potions of healing; the Veteran starts
+  at level 2 with one perk to choose (was level 3 and two). Help's Stagger line
+  now gives the right share of health (30%, not "a fifth"). *For modders:*
+  `packDeep` takes a list of steps (`packFor(def, depth)`), a unique's
+  `escortAt: { depth: [...] }`, `OOD_SHADOW_FROM`.
+- **Velvetcap can no longer seal you in.** The glowcaps that sprout round the
+  rot matron lit any shadow arch beside her for good, and a room whose only
+  way out was that arch became a cell. Umbral ground is now never lit by
+  them, as with a scroll of radiance. *For modders:* the bot also reads a
+  scroll of recall when the Remnants at peace box it into a dead end
+  (`Bot.boxedIn`); both stuck seeds are in `tools/test-balance.mjs`.
+- **Where the balance stands.** Over 1000 bot runs a new character now wins
+  9.0% of the time (8.2% before these changes), and a quarter fewer runs end by
+  depth 5. A bot that climbs back up to grind and fetch oil wins 18.0%: more
+  than the +5 points we aimed for, mostly from the extra lamps it lights, so
+  that is still open. *For modders:* the numbers and commands are in
+  roadmap.md, section 15.
 
 ## Sound, sight and controls (December 2026)
 

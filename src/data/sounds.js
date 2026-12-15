@@ -491,6 +491,8 @@ export const FX_SOUNDS = {
   parley: 'parley', trade: 'trade', angered: 'angered',
   // Going back up (src/revisit.js): a kept level filled up again (heard as far-off stirring), and a kill that taught little.
   restock: 'noise', xpTaper: 'dust',
+  // The stairs (src/stairs.js): something came up or down the stairs after you (heard as a stirring).
+  stairFollow: 'noise',
 };
 
 // Effects that are meant to make no sound. Empty: every effect the game makes

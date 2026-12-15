@@ -505,7 +505,9 @@ test('every starting kit starts a playable run', () => {
     assert.equal(back.s.kit, kit.id);
   }
   const vet = dive(new Game(reg).newRun('vet', 'veteran'));
-  assert.ok(vet.player.level >= 3, 'veteran starts at level 3');
+  assert.equal(vet.player.level, 2, 'veteran starts at level 2 (the sweep, B2)');
+  assert.equal(vet.s.pendingPerks?.length, 3, 'one perk to choose');
+  assert.equal(vet.s.perkQueue, 1, 'only one');
 });
 
 test('wands: unidentified names, zapping identifies and spends a charge', () => {
@@ -1501,7 +1503,7 @@ test('characters: ancestry traits work', () => {
 test('characters: newRun(seed, callingId) still works; saves keep the character', () => {
   const vet = new Game(reg).newRun('compat', 'veteran');
   assert.equal(vet.s.kit, 'veteran');
-  assert.ok(vet.player.level >= 3);
+  assert.equal(vet.player.level, 2); // the sweep (B2): level 2 with one perk
   assert.deepEqual(vet.player.attr, TENS);
   assert.equal(new Game(reg).newRun('compat', 'no-such-calling').s.kit, 'wanderer');
   assert.equal(new Game(reg).newRun('compat').player.name, defaultName('compat'));

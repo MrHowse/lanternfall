@@ -58,12 +58,14 @@ export const magicMethods = {
     const base = def.cost || 0;
     if (base <= 0) return 0;
     const save = Math.max(0, this.attrEffects().oilSave || 0);
-    return Math.max(0, Math.round(this.ask('spellCost', Math.max(MAGIC.minCost, Math.ceil(base * (1 - save))), def)));
+    const steady = Math.min(0.9, Math.max(0, this.player?.bonus?.spellSave || 0)); // the Steady wick perk (src/data/perks.js)
+    return Math.max(0, Math.round(this.ask('spellCost', Math.max(MAGIC.minCost, Math.ceil(base * (1 - save) * (1 - steady))), def)));
   },
   // How far an aimed spell reaches at power F.
   spellRange(def, F = this.spellPower()) {
     if (!def) return 0;
-    return def.rangeBase != null ? def.rangeBase + (def.rangePerF || 0) * F : def.range ?? 0;
+    const R = def.rangeBase != null ? def.rangeBase + (def.rangePerF || 0) * F : def.range ?? 0;
+    return R > 0 && def.pays === 'oil' ? R + (this.player?.bonus?.reach || 0) : R; // the Bright working perk
   },
   // The bolt or beam a spell would follow towards (tx, ty) (zapPath's shapes).
   // A bolt stops where you aimed it if it meets nothing first (a wand's flies on).

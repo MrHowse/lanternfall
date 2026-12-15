@@ -141,6 +141,11 @@ export const HINTS = [
     text: 'This level filled up again while you were away. Climbing back up is a way to grow stronger before going deeper; a lit lamp can carry you between depths.', key: '<' },
   { id: 'xp-taper', when: (g, e) => e?.t === 'xpTaper',
     text: 'Little to learn from that one. Things far beneath your level give less experience, down to none. Deeper foes teach you more.', key: '>' },
+  // The sweep, batch "Balance" (B4): the first time something follows you through the stairs.
+  // Here with the other event hints: an event hint further down can lose its moment to
+  // a once-only tick hint that fires on the same turn.
+  { id: 'stairs-follow', when: (g, e) => e?.t === 'stairFollow',
+    text: 'It followed you. The stairs cost a turn, and up to two hunters beside you come through after you. Get clear first: the rest of the level forgets you.' },
 
   // ---- the lantern ----
   // Only when it is quiet: a monster put to sleep by a status effect can still be
@@ -360,6 +365,9 @@ export const HINTS = [
     text: 'Below half. Tallow-mend (a rite from level 4) knits you with oil, or rest (r) when nothing is near. A mend will not outpace a heavy hitter: step back first.', key: 'r' },
   { id: 'hp-half-candle', when: (g, e) => tick(e) && below(g) && P(g).hp > 0 && P(g).hp < P(g).maxHp / 2 && g.magicSchool?.() === 'candle',
     text: 'Below half. Small Mercy from your prayers heals you with devotion, or rest (r) when nothing is near.', key: 'r' },
+  // The sweep, batch "Balance" (B5): the first time a perk of your own school is offered.
+  { id: 'school-perk', when: (g, e) => tick(e) && !!S(g).pendingPerks?.some((id) => g.reg.perks.find((k) => k.id === id)?.school),
+    text: 'A perk only casters of your school are offered. Wickwrights and Votaries each have perks of their own to choose as they go up in level.' },
 ];
 
 // ---------- the guided first run ----------

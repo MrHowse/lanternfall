@@ -70,6 +70,7 @@ You can change the game in two ways:
 - [City lamps and the lamp line](#city-lamps-and-the-lamp-line)
 - [Going back up: restocks, the XP taper and hops](#going-back-up-restocks-the-xp-taper-and-hops)
 - [What stops explore and rest, and the pack's letters](#what-stops-explore-and-rest-and-the-packs-letters)
+- [The stairs: a turn, and what follows](#the-stairs-a-turn-and-what-follows)
 - [The Warden remembers](#the-warden-remembers)
 - [Landmarks: draw a room in ASCII](#landmarks-draw-a-room-in-ascii)
 - [Surfaces: oil, fire and smoke](#surfaces-oil-fire-and-smoke)
@@ -253,6 +254,14 @@ from the seed) for anything unknown or impossible.
 `game.raiseAttr(name, n)` changes an attribute mid-run (Grit's health follows). The
 perks with an `attr` field (Heavy hand, Light feet, Sharp mind, Hard bones) use it.
 
+A perk with a `school` field (`'wick'` or `'candle'`) is offered only to a calling
+of that school (`game.magicSchool()`): Steady wick (`w_steady`, spells 15% less
+oil, `p.bonus.spellSave`), Bright working (`w_bright`, aimed spells +1 reach,
+`p.bonus.reach`), Deep devotion (`c_deep`, +1 to every devotion gain,
+`p.bonus.devout`) and Quiet prayer (`c_quiet`, prayers half as loud,
+`p.bonus.quietPrayer`). `api.addPerk({ id, school: 'wick', ... })` does the same
+for a mod's perk.
+
 **Ancestries** (`src/data/ancestries.js`):
 
 ```js
@@ -306,7 +315,7 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 | `xp` | Experience for killing it. |
 | `depth: [min, max]`, `freq` | Where it appears and how common it is. `freq: 0` = never spawns by itself. |
 | `pack: [min, max]` | Appears in groups. |
-| `packDeep: { from, pack }` | Bigger (or smaller) groups from depth `from` on (hollow hounds come 2-3 at first, 3-5 from depth 8). |
+| `packDeep: { from, pack }` | Bigger (or smaller) groups from depth `from` on (hollow hounds come 2-3 at first, 3-5 from depth 8). A list of steps in depth order works too: the last one reached counts (tunnel goblins come 1-2 on depth 2, `[{ from: 3, pack: [2, 3] }, { from: 4, pack: [2, 4] }]`). `packFor(def, depth)` in `src/game.js` reads it. |
 | `sleep` | Chance it starts asleep (0 to 1). |
 | `erratic`, `flee`, `keepAway` | Movement habits. |
 | `ranged: { dmg, range, chance, verb, glyph, colour, element }` | A ranged attack. |
@@ -707,6 +716,7 @@ api.addMonster({
   dies: 'squeals its last',      // "The Rat King squeals its last."
   traits: ['commands rats'],     // extra words for the info panel
   escort: [{ id: 'rat', n: [3, 5] }],           // followers placed around it
+  escortAt: { 2: [{ id: 'rat', n: [1, 2] }] },  // optional: a different escort on that depth (Grisk's is smaller on depth 3)
   carries: 'r_tooth',            // its guaranteed drop (usually a relic)
   act(game, m, info) {           // each turn it is awake; info = { dd, seesPlayer, inLos }
     if (!info.seesPlayer || game.rng.chance(0.8)) return false; // false: act normally
@@ -3515,6 +3525,27 @@ shot lines get " (5)" from `damage()` through `game.hurtLine`); status ticks
 add up in one line with `game.tickLine(kind, n)`; oil lost to a monster goes
 through `game.oilGone(before, text)` (text with `{n}`), which also shows the
 `-N OIL` callout.
+
+## The stairs: a turn, and what follows
+
+`descend()` and `ascend()` are actions (`src/stairs.js` wraps them in
+`game.act`): taking the stairs costs a turn. Up to `STAIRS.follow` (2) monsters
+beside you that are awake and hunting you come too (`game.stairFollowers(toDepth)`):
+never into Emberwell, never on the Dawn Road (its hollows have their own rule),
+never a unique, the boss, a mimic, townsfolk, the Remnants or a kind with
+`noFollow: true`. They wait in `s.stairFollow` and step out within `STAIRS.near`
+(2) tiles of the stairs you arrived by after `STAIRS.delay` (1) of your turns
+(`game.stairArrive()`, from `playerTurnStart`), hunting you, with an fx
+`{ t: 'stairFollow' }` (the `stairs-follow` hint). Leave again before they come
+out and they step out beside you first, so they may follow again. The rest of the
+level forgets you, as before. The numbers are on `--tune` (`STAIRS.follow=0` plays
+with nothing following, `STAIRS.turn=0` with the old free stairs). The bot takes near stairs to get away when it is below
+30% health with no potion of healing and the stairs are nearer than any hunter
+(`Bot.stairEscape`).
+
+Two smaller rules from the same batch: a blow that lands does at least 1 damage
+before armour (`game.attack`), and the out-of-depth roll in `populate` never
+brings a `shadow` monster above its band before depth `OOD_SHADOW_FROM` (6).
 
 ## The Warden remembers
 

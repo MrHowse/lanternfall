@@ -28,7 +28,7 @@ export const WORKS = {
   warn: 2, // turns the grates glow (and the bellows wheeze) before a blast
   blast: { dice: '3d6', burning: 3 }, // what a blast does to whatever stands on its grates
   kilns: [2, 4], // lamp kilns set into the hall's walls
-  kilnOil: 150, // oil a kiln's trough holds (once each); oilGain charms count
+  kilnOil: 190, // oil a kiln's trough holds (once each); oilGain charms count. The sweep (B6): was 150
   kilnLight: 2, // the glow round a kiln (cells lit at generation)
   shop: { w: [5, 9], h: [3, 6] }, // the workshops along the hall
   shopGap: 0.15, // chance a stretch of wall has no workshop behind it (solid rock)

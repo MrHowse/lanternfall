@@ -50,6 +50,7 @@ import * as secrets from './secrets.js';
 import * as keeper from './keeper.js';
 import * as remnants from './remnants.js';
 import * as revisit from './revisit.js';
+import * as stairs from './stairs.js';
 import { WATER } from '../waterways.js';
 import { CELLARS } from '../gen/cellarways.js';
 import { BELLWATER } from '../gen/bellwater.js';
@@ -181,6 +182,8 @@ export const TUNING = {
   // (expect, full, half, floor) and the hop between lit lamps (lineHop).
   // Try: --tune REVISIT.half=0.4 (the sim's --grind bot shows what grinding gains)
   REVISIT: revisit.REVISIT,
+  // src/data/stairs.js (the sweep, B4): how many follow you on the stairs, and how soon. Try: --tune STAIRS.follow=0
+  STAIRS: stairs.STAIRS,
   // Single items: --tune item.<id>.<field>=value (e.g. item.ring_regen.regen=1.5,
   // item.s_thirst.freq=1), and freqKind.<kind>=x multiplies every <kind>'s freq.
 };
