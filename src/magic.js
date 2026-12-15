@@ -15,7 +15,8 @@
 // p.ward (what a wick-ward still soaks up, with the status p.status.warded).
 // Per-level state (plain JSON, saved with the level): lv.motes [[x, y, until]]
 // (Moth-lure's lights, radius 1) and lv.sear [[x, y, until]] (Searing Glass's
-// lit line, radius 0). Neither lights umbral ground (the sim-296 rule).
+// lit line, radius 0). Neither lights umbral ground you have found (the sim-296 rule;
+// ground you have not found takes the sear like the chasm it looks like, magic-2).
 import { MAGIC, MAGIC_TEXT } from './data/magic.js';
 import { T, TILE } from './tiles.js';
 import { idx, inside, tileAt, distanceMap } from './mapgen.js';
@@ -221,7 +222,8 @@ export const magicMethods = {
     if (!inside(lv, x, y)) return MAGIC_TEXT.notFloor;
     if (cheb(x, y, p.x, p.y) > r) return MAGIC_TEXT.tooFar(r);
     if (!lv.seen[idx(lv, x, y)] || !this.clearLine(p.x, p.y, x, y)) return MAGIC_TEXT.unseen;
-    if (!this.walkableAt(x, y)) return MAGIC_TEXT.notFloor;
+    // Umbral ground you have not found is the rock or chasm it looks like (tileLook).
+    if (!this.walkableAt(x, y) || (TILE[tileAt(lv, x, y)]?.umbral && !this.hollowKnown?.(idx(lv, x, y)))) return MAGIC_TEXT.notFloor;
     return null;
   },
 };
@@ -268,10 +270,12 @@ export const SPELL_ACTS = {
       const p = g.player, turns = def.hoodBase + def.hoodPerF * F;
       const near = g.s.monsters.filter((m) => m.hp > 0 && !m.asleep && !m.disguised && !m.peaceful && !g.mdef(m).townsfolk
         && edist(m.x, m.y, p.x, p.y) <= def.reach + 0.5 && g.clearLine(m.x, m.y, p.x, p.y));
+      // Every hunter in reach is hooded; only those you saw as the shutter closed are counted (as the Flash).
+      const seen = new Set(near.filter((m) => g.canSee(m)));
       g.setDial(0, true);
-      let n = 0, shrug = 0;
-      for (const m of near) { const r = g.hoodMonster(m, turns); if (r === true) n++; else if (r === 'boss') shrug++; }
-      g.msg(MAGIC_TEXT.veil(n), n ? 'good' : 'info');
+      let n = 0, shrug = 0, unseen = 0;
+      for (const m of near) { const r = g.hoodMonster(m, turns); if (r === true) { if (seen.has(m)) n++; else unseen++; } else if (r === 'boss') shrug++; }
+      g.msg(MAGIC_TEXT.veil(n, unseen), n ? 'good' : 'info');
       if (shrug) g.msg(MAGIC_TEXT.veilShrug, 'warn');
       g.fx.push({ t: 'veil', x: p.x, y: p.y, r: def.reach });
     },
@@ -281,11 +285,13 @@ export const SPELL_ACTS = {
       const no = g.spellSpot(x, y, def.range);
       if (no) return no;
       const lv = g.level;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inside(lv, x + dx, y + dy) && !g.spellLightHolds(x + dx, y + dy)) return MAGIC_TEXT.umbral;
+      // Refused for umbral ground you have found; ground you have not is judged in cast(), at full price (as Flicker).
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inside(lv, x + dx, y + dy) && !g.spellLightHolds(x + dx, y + dy) && g.hollowKnown?.(idx(lv, x + dx, y + dy)) !== false) return MAGIC_TEXT.umbral;
       return null;
     },
     cast(g, def, x, y, F) {
       const lv = g.level, until = g.s.turn + def.turnsBase + def.turnsPerF * F;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inside(lv, x + dx, y + dy) && !g.spellLightHolds(x + dx, y + dy)) { g.msg(MAGIC_TEXT.lureGutter, 'warn'); return; }
       lv.motes = [...(lv.motes || []).filter((e) => e[0] !== x || e[1] !== y), [x, y, until]];
       g.msg(MAGIC_TEXT.lure, 'magic');
       g.fx.push({ t: 'mote', x, y });
@@ -377,10 +383,14 @@ export const SPELL_ACTS = {
       g.fx.push({ t: 'sear', from: [p.x, p.y], path: z.path.map(([a, b]) => [a, b]), colour: def.colour });
       const until = s.turn + def.lightTurns;
       const keep = (lv.sear || []).filter(([a, b, t]) => t > s.turn && !z.path.some(([c, d]) => c === a && d === b));
-      const lit = z.path.filter(([a, b]) => g.spellLightHolds(a, b)).map(([a, b]) => [a, b, until]);
+      // Umbral ground you have not found takes the light like the chasm it looks like (and unweaves, as under
+      // your lantern): a dark gap in the beam would give it away. The light lasts lightTurns, so it seals nothing for good.
+      const lit = z.path.filter(([a, b]) => g.spellLightHolds(a, b) || g.hollowKnown?.(idx(lv, a, b)) === false).map(([a, b]) => [a, b, until]);
       if (keep.length || lit.length) lv.sear = [...keep, ...lit];
       const hit = z.monsters.filter((m) => m.hp > 0 && !g.harmless(m));
-      if (hit.length) g.msg(MAGIC_TEXT.searHit(hit.length), 'hit');
+      // Counted only if you see it, or will in the beam's light (a shadow is seen only on lasting light or beside you).
+      const shown = hit.filter((m) => g.canSee(m) || (!g.mdef(m).shadow && lit.some(([a, b]) => a === m.x && b === m.y))).length;
+      if (hit.length) g.msg(MAGIC_TEXT.searHit(shown, hit.length - shown), 'hit');
       for (const m of hit) {
         const d = g.mdef(m);
         let n = roll(g, def.dice) + def.perF * F;

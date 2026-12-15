@@ -549,7 +549,9 @@ game methods in `src/brews.js`, and `src/packs/brews.js` registers them with
 `api.addItem`, as a mod would. They start unknown like every potion, scroll and
 wand: there are now 23 potion looks, 37 scroll titles and 20 wand woods
 (`POTION_LOOKS`, `SCROLL_WORDS`, `WAND_WOODS` in `src/data/items.js`), so every kind
-keeps its own disguise. A mod that adds more potions than looks shares a look
+keeps its own disguise. An unknown wand zaps as a plain bolt (`*`) in its wood's
+colour, and is refused at a wall by the shape you believe it has (`zapShape`),
+as the aim preview shows it; its own `bolt`, `colour` and `shape` show once known. A mod that adds more potions than looks shares a look
 between two kinds (the list wraps round); add looks to the arrays if you add many.
 
 Two new item fields:
@@ -1782,15 +1784,17 @@ light holds on umbral ground.
 | 1 | Ember Dart | 9 | bolt, 6 | 1d6 + 2F fire to the first thing hit; at Blaze it burns 3; oil or grease where it lands catches; a `reflect` monster sends it back |
 | 1 | Wick-ward | 25 | self | for 20 turns the next 4 + 3F damage is soaked up |
 | 2 | Soot Veil | 25 | self | the dial drops to Shuttered; whatever awake sees you within 5 is hooded 4 + 2F turns (bosses and the blind shrug it off) |
-| 3 | Moth-lure | 20 | tile, 8 | a mote of light (radius 1) for 10 + 5F turns, and a noise of 6 + 2F there; an eater beside it drinks it; never beside umbral ground |
+| 3 | Moth-lure | 20 | tile, 8 | a mote of light (radius 1) for 10 + 5F turns, and a noise of 6 + 2F there; an eater beside it drinks it; never beside umbral ground (refused beside ground you have found; beside ground you have not, the mote gutters out and the oil is spent) |
 | 4 | Tallow-mend | 60 | self | heal 4 + 4F |
 | 5 | Drink the Flame | 0 | self | every fire within 2 on a clear line goes out, 8 oil each, at most 80; puts out your own burning; works from a dry lantern |
 | 6 | Ember-strew | 35 | tile, 6 | burning oil on the tile (Wick), a plus (Open), the 3x3 (Blaze); never on a tile beside you |
-| 8 | Searing Glass | 50 | beam, 4 + 2F | 1d8 + 2F light to all on it, double for a thing of the dark (not `noDazzle`); its tiles stay lit 10 turns |
+| 8 | Searing Glass | 50 | beam, 4 + 2F | 1d8 + 2F light to all on it, double for a thing of the dark (not `noDazzle`); its tiles stay lit 10 turns (not umbral ground you have found; ground you have not takes the light and unweaves) |
 | 10 | Flicker | 40 | tile, 3 + F | step to a lit floor tile on your map and in your line of sight, reachable on foot within 3 x the range; not onto a monster you know of, water, a chasm, fire, umbral ground or a trap (one you did not know of: the cost is paid and you stay) |
 
 Aimed tile spells take a floor tile on your map along a clear line from you,
-lit or not.
+lit or not. Umbral ground you have not found (`hollowKnown`) is the rock or chasm
+it looks like (`tileLook`) to every aim. The log counts only what you can see
+(`canSee`): Soot Veil and Searing Glass tell of the rest without a number.
 
 **The Warden remembers a wickwright** (`WARDEN_ADAPT.wickwright`): its
 `m.memory.spellWard` (`SPELL_WARD`, 0.5) is the share of a spell's damage it
@@ -1873,13 +1877,13 @@ to the Chronicle's lifetime totals (version 3). The Votary unlocks on
 
 | Lv | Prayer | Devotion | Aim | What it does |
 |---|---|---|---|---|
-| 1 | Turn the Dark | 2 | self | every thing of the dark (`darkThing`) within 6 on a clear line drops its tell and is afraid 8 turns (a unique 2; a boss is dazzled 1; `noDazzle` shrugs); refused, at no cost, with none in reach |
+| 1 | Turn the Dark | 2 | self | every thing of the dark (`darkThing`) you can see (`canSee`) within 6 on a clear line drops its tell and is afraid 8 turns (a unique 2; a boss is dazzled 1; `noDazzle` shrugs); refused, at no cost, with none you can see in reach |
 | 1 | Small Mercy | 2 | self | heal 4 + three quarters of your level, rounded down (`healBase` + level x `perLevel`, 0.75), cure poison; refused when whole and well |
 | 2 | Bless the Blade | 3 | self | status `hallowed` 25 turns: each melee blow that lands adds 2 light damage, 4 to a thing of the dark (the `'hit'` event) |
 | 3 | Rebuke | 3 | bolt, 7 | 2d6 + half your level light at the first thing hit; double, and afraid 4, for a thing of the dark that is not a boss (uniques are not frightened) |
 | 4 | Hallowed Ring | 4 | self | `level.hallow`, radius 3, 40 turns, one a level: a thing of the dark outside cannot step in (`canStep`), ink cannot spread in, no wanderer turns up while you stand in it, you heal twice as fast (`hallowRegen`), holy ground |
 | 5 | Still Flame | 2 | self | status `stillflame` 50 turns: the `'oilBurn'` filter makes Wick and Open burn nothing (it now gets the setting as a third argument) |
-| 6 | Candle's Way | 2 | self | the flame leans `tiles` (40) steps to the stairs down (`leanCells`, drawn as the flame memory's trail, 60 turns); the stairs, the lamp, the wayside candles and any reliquary become seen |
+| 6 | Candle's Way | 2 | self | the flame leans `tiles` (40) steps to the stairs down (`leanCells`, over ground you know: never through umbral ground you have not found; drawn as the flame memory's trail, 60 turns); the stairs, the lamp, the wayside candles and any reliquary become seen |
 | 8 | Vigil | 6 | self | status `vigil` 80 turns: a killing blow leaves you on 30% health and ends it (`vigilRescue`, checked after the ferryman's token) |
 | 10 | Hallow the Lamp | 4 | self | a dead city lamp beside you catches at once (`lightLamp` and `firstLight`), no lamp oil; the `'lampLit'` devotion is not paid for it (`game.hallowing`) |
 
@@ -2008,7 +2012,7 @@ one, and `holyRelic` when you carry a holy relic.
 
 | Relic | Kind | Needs (votary) | What it does |
 |---|---|---|---|
-| the Censer of Saint Ivo (`r_censer`) | tool, kept | a use: 4 (3) | `game.swingCenser`: a turn, noise 3; every thing of the dark within 4 on a clear line takes 2d4 light and is afraid 6 (a boss only burns); anything else within 2 is dazzled; fx `censer`; counts `s.faith.relicUse`. Not in town. |
+| the Censer of Saint Ivo (`r_censer`) | tool, kept | a use: 4 (3) | `game.swingCenser`: a turn, noise 3; every thing of the dark within 4 on a clear line, seen or not, takes 2d4 light and is afraid 6 (a boss only burns); anything else within 2 is dazzled; the log counts only those you can see (`canSee`); fx `censer`; counts `s.faith.relicUse`. Not in town. |
 | the Lamplighters' Rosary (`r_rosary`) | charm | hold 10 (6) | the `'oilBurn'` filter x0.8 (`oilMult`), and the `'devotionGain'` filter +1 (`each`) |
 | the Finger of the Tallow Saint (`r_finger`) | charm | hold 6 (4) | the `'hit'` event: a blow that lands on a thing of the dark adds 3 light (`biteLight`, fx `fingerBite`); the `'playerDamage'` filter: a thing of the dark's blows deal 2 less (`ward`), never below 1 |
 

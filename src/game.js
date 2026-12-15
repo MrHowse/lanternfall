@@ -1282,7 +1282,16 @@ export class Game {
     this.emit('kill', a, source);
     // What a death out of sight sets off (a burst's splash, a glow, a dropped
     // torch and the grease it lights, a lantern back in the line) is not drawn where you cannot see it.
-    if (!seen) for (const e of this.fx.slice(fx0)) if (DEATH_FX.has(e.t) && !(e.cells || [[e.x, e.y]]).some(([x, y]) => this.vis?.[idx(this.level, x, y)])) e.hidden = true;
+    // A splash or a glow has a radius: it is hidden only when none of the cells it reaches is in view.
+    const cover = (e) => {
+      if (e.cells || !(e.r > 0)) return e.cells || [[e.x, e.y]];
+      const out = [];
+      for (let y = e.y - e.r; y <= e.y + e.r; y++) for (let x = e.x - e.r; x <= e.x + e.r; x++) {
+        if (inside(this.level, x, y) && (e.t === 'splash' ? this.blastReaches(e.x, e.y, x, y) : edist(x, y, e.x, e.y) <= e.r)) out.push([x, y]);
+      }
+      return out;
+    };
+    if (!seen) for (const e of this.fx.slice(fx0)) if (DEATH_FX.has(e.t) && !cover(e).some(([x, y]) => this.vis?.[idx(this.level, x, y)])) e.hidden = true;
   }
 
   gainXp(n) {
@@ -1872,7 +1881,8 @@ export class Game {
     const known = this.isKnown(it);
     if (known && !(it.charges > 0)) { this.msg(staff ? this.staffEmptyText(it) : `Your ${this.itemName(it, false)} is out of charges.`, 'dim'); return false; }
     const z = this.zapPath(tx, ty, d.shape || 'bolt', d.range ?? WAND_RANGE, d.radius ?? 1);
-    if (!z.path.length) { this.msg('There is no room to zap that way.', 'dim'); return false; }
+    // An unknown wand is refused by the shape you believe it has (zapShape, as the aim preview): a wand of digging is not told by a free refusal.
+    if (!(known ? z : this.zapPath(tx, ty, 'unknown', d.range ?? WAND_RANGE)).path.length) { this.msg('There is no room to zap that way.', 'dim'); return false; }
     if (z.monsters.some((m) => this.spareFolk(m, `You lower the ${staff ? 'staff' : 'wand'}.`))) return false;
     return this.act(() => {
       if (!(it.charges > 0)) { this.msg(`You wave the ${this.itemName(it, false)}. Nothing happens.`, 'dim'); return true; }
@@ -1881,7 +1891,8 @@ export class Game {
       if (save > 0 && this.rng.chance(save)) { if (known) this.msg('You coax the zap out without spending a charge.', 'magic'); } else it.charges--;
       this.s.stats.zaps = (this.s.stats.zaps || 0) + 1;
       this.msg(`You zap ${known ? 'your ' + d.name : 'the ' + this.itemName(it, false)}.`, 'info');
-      this.zapFx(d, z);
+      // An unknown wand looks like any other of its wood: a plain bolt in the wood's colour (as a thrown potion).
+      this.zapFx(known ? d : { shape: 'bolt', bolt: '*', colour: this.itemColour(it) }, z);
       const shape = d.shape || 'bolt';
       const reflected = (shape === 'bolt' || shape === 'ball') && z.target && this.mdef(z.target).reflect;
       const seen = reflected ? this.reflectZap(d, z) : d.zap(this, z) !== false;

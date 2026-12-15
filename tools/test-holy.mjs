@@ -167,6 +167,25 @@ test('holy ground: the tile before a reliquary, sealed or open; a votary prays t
   assert.equal(g.spellCost(g.spellDef('mercy')), 1);
 });
 
+test('magic-5: the censer burns every thing of the dark in reach, but the log counts only those you can see', () => {
+  const g = arena('censer-seen', 6, 'votary', 10), p = g.player;
+  const it = give(g, 'r_censer');
+  // A gloom shade 3 east in lantern light: a shadow thing is unseen off lasting light unless beside you.
+  const far = put(g, 'shade', 25, 19);
+  assert.ok(!g.canSee(far));
+  const hp = far.hp;
+  assert.equal(g.swingCenser(it), true);
+  assert.ok(far.hp < hp || far.hp <= 0, 'it burns all the same, as the censer says');
+  assert.ok(logHas(g, RELIC_TEXT.censer(0, 1)) && !logHas(g, 'one thing of the dark burns'), 'not counted: only told');
+  // With one beside you as well: one counted, the other only told.
+  g.s.log.length = 0; p.devotion = 10; far.hp = far.maxHp;
+  const near = put(g, 'shade', 23, 19);
+  assert.ok(g.canSee(near));
+  assert.equal(g.swingCenser(it), true);
+  assert.ok(logHas(g, RELIC_TEXT.censer(1, 1)), g.s.log.map((l) => l.text).join(' | '));
+  assert.match(reg.item.r_censer.desc, /within 4 on a clear line/);
+});
+
 test('the censer: a use costs 4 devotion (votary 3) and a turn; refused cold with no turn; dark things burn and flee', () => {
   const g = arena('censer', 6, 'wanderer', 3), p = g.player;
   const it = give(g, 'r_censer');

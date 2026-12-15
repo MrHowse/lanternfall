@@ -583,6 +583,49 @@ test('Turn the Dark is refused, at no cost, with nothing of the dark in reach', 
   assert.equal(last(g), FAITH_TEXT.noDark);
 });
 
+test('magic-1: Turn the Dark finds, turns and counts only things of the dark you can see', () => {
+  // A gloom shade in your light but unseen (a shadow is seen only beside you or on lasting light).
+  const g = arena('turn-unseen', 9), p = g.player;
+  const m = put(g, 'shade', 26, 19);
+  assert.ok(!g.canSee(m) && g.vis[idx(g.level, m.x, m.y)]);
+  const t = g.s.turn;
+  assert.equal(g.cast('turn'), false, 'no free answer about an unseen thing in reach');
+  assert.equal(p.devotion, 10);
+  assert.equal(g.s.turn, t);
+  assert.equal(last(g), FAITH_TEXT.noDark);
+  assert.ok(!m.status.afraid);
+  // With a seen shade beside you as well: only that one is turned and counted.
+  const near = put(g, 'shade', 23, 19);
+  assert.ok(g.canSee(near));
+  assert.equal(g.cast('turn'), true);
+  assert.ok(near.status.afraid && !m.status.afraid, 'the unseen shade is not turned');
+  assert.ok(g.s.log.some((l) => l.text === FAITH_TEXT.turn(1)), 'one thing of the dark turns');
+});
+
+test('magic-3: Candle’s Way plans by what you know: never through an umbral arch you have not found, shuttered or not', () => {
+  // The stairs behind the hall's north wall: the short way through an arch you have not found
+  // (it looks like rock), the long way round by a corridor at x = 8.
+  const trail = (dial, found) => {
+    const g = arena('way-umbral', 6, 6), lv = g.level, p = g.player;
+    for (let y = 3; y <= 13; y++) for (let x = 6; x <= 52; x++) lv.tiles[idx(lv, x, y)] = T.WALL;
+    for (let y = 5; y <= 8; y++) for (let x = 18; x <= 26; x++) lv.tiles[idx(lv, x, y)] = T.FLOOR;
+    for (let y = 9; y <= 12; y++) lv.tiles[idx(lv, 22, y)] = T.FLOOR;
+    lv.tiles[idx(lv, 22, 13)] = T.UMBRAL_DOOR;
+    for (let x = 8; x <= 18; x++) lv.tiles[idx(lv, x, 6)] = T.FLOOR;
+    for (let y = 6; y <= 14; y++) lv.tiles[idx(lv, 8, y)] = T.FLOOR;
+    lv.stairs = { x: 22, y: 6 }; lv.tiles[idx(lv, 22, 6)] = T.STAIRS;
+    delete lv.umbral; lv.hollow = found ? [idx(lv, 22, 13)] : []; lv.seen.fill(0);
+    p.devotion = 10; lv.version++; g.lightDirty(); g.afterMove();
+    g.setDial(dial, true); g.afterMove();
+    assert.equal(g.hollowKnown(idx(lv, 22, 13)), found);
+    assert.equal(g.cast('way'), true);
+    return (g.s.flame?.trail?.cells || []).some(([x, y]) => x === 22 && y === 13);
+  };
+  assert.equal(trail(2, false), false, 'lit: the long way');
+  assert.equal(trail(0, false), false, 'shuttered: still the long way, the arch is rock to you');
+  assert.equal(trail(0, true), true, 'an arch you have found is a way in the dark');
+});
+
 test('Candle’s Way also shows a reliquary', () => {
   const g = new Game(reg).newRun('way-rel', botBuild(reg, 'way-rel', { calling: 'votary' }));
   g.enterLevel(6);

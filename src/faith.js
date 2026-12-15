@@ -454,13 +454,13 @@ export const faithMethods = {
     const n = this.faithNeed(d, 'faith');
     if (this.devotion() < n) { this.msg(RELIC_TEXT.censerCold(n, this.devotion()), 'dim'); return false; }
     p.devotion -= n;
-    let k = 0;
+    let k = 0, u = 0;
     for (const m of this.s.monsters.slice()) {
       if (m.hp <= 0 || m.disguised || m.peaceful) continue;
       const md = this.mdef(m), r = edist(m.x, m.y, p.x, p.y);
       if (md.townsfolk || !this.clearLine(p.x, p.y, m.x, m.y)) continue;
       if (this.darkThing?.(md) && r <= d.reach + 0.5) {
-        k++;
+        if (this.canSee(m)) k++; else u++; // counted only if you can see it
         this.provoke?.(m);
         this.damage(m, this.rng.roll(d.dark), 'light', p);
         if (m.hp > 0 && !md.boss) { m.status.afraid = Math.max(m.status.afraid || 0, d.afraid + 1); m.asleep = false; }
@@ -469,7 +469,7 @@ export const faithMethods = {
         m.status.dazzled = Math.max(m.status.dazzled || 0, 2);
       }
     }
-    this.msg(RELIC_TEXT.censer(k), k ? 'good' : 'info');
+    this.msg(RELIC_TEXT.censer(k, u), k ? 'good' : 'info');
     this.fx.push({ t: 'censer', x: p.x, y: p.y, r: d.reach });
     this.noise?.(p.x, p.y, FAITH.noise, 'prayer');
     const F = this.faithState();
@@ -559,14 +559,16 @@ const foes = (g, reach) => {
 };
 export const PRAYER_ACTS = {
   turn: {
-    // Refused, at no cost, with nothing of the dark in reach to hear it.
-    check(g, def) { return foes(g, def.reach).some((m) => g.darkThing?.(g.mdef(m))) ? null : FAITH_TEXT.noDark; },
+    // Refused, at no cost, with nothing of the dark you can see in reach to hear it.
+    // Only things you can see are turned (as its description says): neither the
+    // refusal nor the count tells you of one out of your sight.
+    check(g, def) { return foes(g, def.reach).some((m) => g.canSee(m) && g.darkThing?.(g.mdef(m))) ? null : FAITH_TEXT.noDark; },
     cast(g, def) {
       const p = g.player;
       let n = 0, great = 0;
       for (const m of foes(g, def.reach)) {
         const d = g.mdef(m);
-        if (!g.darkThing?.(d)) continue;
+        if (!g.canSee(m) || !g.darkThing?.(d)) continue;
         g.cancelTell?.(m);
         if (d.boss || d.noDazzle) { if (!d.noDazzle) m.status.dazzled = Math.max(m.status.dazzled || 0, def.bossDazzle + 1); great++; continue; }
         m.status.afraid = Math.max(m.status.afraid || 0, (d.unique ? def.uniqueAfraid : def.afraid) + 1);

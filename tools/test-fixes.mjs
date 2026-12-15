@@ -3348,6 +3348,63 @@ test('r6sight-3: what a death out of your sight sets off (a splash, a glow, a to
     r.consume(g.fx);
     assert.ok(r.flashes.length >= 1, 'a burst in sight flashes');
   });
+  // r7fix-1: a bloat out of view bursting beside a goblin you can see: the cloud over the goblin is drawn.
+  g.s.monsters = [];
+  quiet(() => { g.setDial(1, true); g.afterMove(); });
+  const gob = g.spawn('goblin', p.x + 3, p.y, { asleep: true }), b2 = g.spawn('bloat', p.x + 4, p.y, { asleep: true }), k2 = g.spawn('rat', p.x + 5, p.y, { asleep: true });
+  quiet(() => g.afterMove());
+  assert.ok(g.canSee(gob) && !g.canSee(b2), 'the goblin is seen, the bloat is not');
+  withCanvas(() => {
+    const r = newRenderer(g);
+    r.parts = []; r.flashes = [];
+    quiet(() => g.damage(b2, 999, 'melee', k2));
+    assert.ok(gob.hp < gob.maxHp, 'the burst reaches the goblin');
+    const fx = JSON.stringify(g.fx.map((e) => [e.t, !!e.hidden]));
+    r.consume(g.fx);
+    assert.ok(r.flashes.length === 1, `the burst over a cell in view is drawn: ${fx}`);
+  });
+  quiet(() => g.setDial(0, true));
+});
+
+test('items-1: an unknown wand zaps as a plain bolt in its wood’s colour, and is refused at a wall by the shape you believe it has', () => {
+  const g = newGame('items1-wand'), p = g.player;
+  quiet(() => g.enterLevel(3));
+  g.s.monsters = []; g.s.wanderers = 1e9;
+  const lv = g.level;
+  let at = null;
+  for (let y = 2; y < lv.h - 2 && !at; y++) for (let x = 2; x < lv.w - 5 && !at; x++) {
+    if ([0, 1, 2, 3].every((k) => lv.tiles[idx(lv, x + k, y)] === T.FLOOR) && lv.tiles[idx(lv, x - 1, y)] === T.WALL && !g.itemsAt(x, y).length) at = [x, y];
+  }
+  assert.ok(at);
+  p.x = at[0]; p.y = at[1]; quiet(() => g.afterMove());
+  // Zapped at empty floor: nothing obvious happens, and the bolt shows only the wood.
+  for (const type of ['w_slow', 'w_swap', 'w_beckon']) {
+    const w = g.makeItem(type, { charges: 5 }); p.inv.push(w);
+    assert.ok(!g.isKnown(w));
+    g.fx = [];
+    assert.equal(quiet(() => g.zapWand(w.id, p.x + 3, p.y)), true);
+    assert.ok(!g.isKnown(w), `${type} stays unknown`);
+    const shot = g.fx.filter((e) => e.t === 'proj' || e.t === 'beam');
+    assert.deepEqual(shot.map((e) => [e.t, e.glyph, e.colour]), [['proj', '*', g.itemColour(w)]], `${type}: ${JSON.stringify(shot)}`);
+    p.inv.splice(p.inv.indexOf(w), 1);
+  }
+  // At the wall beside you: every unknown wand is refused, digging too, at no cost (the preview says Blocked).
+  for (const type of ['w_dig', 'w_slow']) {
+    const w = g.makeItem(type, { charges: 5 }); p.inv.push(w);
+    const t = g.s.turn;
+    assert.equal(quiet(() => g.zapWand(w.id, p.x - 1, p.y)), false, type);
+    assert.equal(g.s.turn, t); assert.equal(w.charges, 5); assert.ok(!g.isKnown(w));
+    assert.equal(g.s.log.at(-1).text, 'There is no room to zap that way.');
+    p.inv.splice(p.inv.indexOf(w), 1);
+  }
+  // Known, a wand of digging bores into the rock, and a known wand draws its own bolt.
+  g.identify('w_dig'); g.identify('w_swap');
+  const dig = g.makeItem('w_dig', { charges: 5 }); p.inv.push(dig);
+  assert.equal(quiet(() => g.zapWand(dig.id, p.x - 1, p.y)), true);
+  const sw = g.makeItem('w_swap', { charges: 5 }); p.inv.push(sw);
+  g.fx = [];
+  quiet(() => g.zapWand(sw.id, p.x + 3, p.y));
+  assert.ok(g.fx.some((e) => e.t === 'proj' && e.glyph === reg.item.w_swap.bolt && e.colour === reg.item.w_swap.colour));
 });
 
 test('r6sight-4: a mod mimic posing as a wand or staff shows the charges one found below always has; a bundle is unmasked by its count', () => {

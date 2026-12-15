@@ -428,7 +428,7 @@ export const ITEMS = [
       g.lightArea(x, y, STAFF.beaconLight);
       g.afterMove({ quiet: true }); // sight again by the new light, as the wand of dawn
       const hit = g.s.monsters.filter((m) => m.hp > 0 && !m.disguised && !g.harmless(m) && Math.max(Math.abs(m.x - x), Math.abs(m.y - y)) <= STAFF.beaconLight && g.blastReaches(x, y, m.x, m.y));
-      const reel = hit.filter((m) => g.flashDaze?.(g.mdef(m))).length;
+      const reel = hit.filter((m) => g.canSee(m) && g.flashDaze?.(g.mdef(m))).length; // counted only if seen in the new light
       g.msg(`The beacon bursts, and lamplight floods the ground${reel ? `. ${reel === 1 ? 'Something reels' : `${reel} creatures reel`} in the glare` : ''}.`, 'magic');
       for (const m of hit) {
         const d = g.mdef(m), daze = g.flashDaze?.(d) || 0;

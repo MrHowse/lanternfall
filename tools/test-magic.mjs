@@ -192,6 +192,37 @@ test('Soot Veil: the shutter closes and what sees you within 5 is hooded; the gr
   assert.ok(!far.status.hooded, 'out of reach');
 });
 
+test('magic-5: Soot Veil, Searing Glass and the beaconstaff count only what you can see', () => {
+  // Soot Veil: a hunting goblin out in the dark beyond your Wick is hooded, but not counted.
+  const g = arena('veil-unseen', 5, 8), p = g.player;
+  g.setDial(1, true); g.lightDirty(); g.afterMove();
+  const gob = put(g, 'goblin', 26, 19, { hunting: true });
+  assert.ok(!g.canSee(gob));
+  assert.equal(g.cast('veil'), true);
+  assert.ok(gob.status.hooded > 0, 'hooded all the same');
+  assert.ok(g.s.log.some((l) => l.text === MAGIC_TEXT.veil(0, 1)), g.s.log.map((l) => l.text).join(' | '));
+  assert.ok(!g.s.log.some((l) => /One thing loses sight/.test(l.text)));
+  // Searing Glass: a gloom shade on the beam is not seen in its light (a shadow wants lasting light).
+  const s = arena('sear-unseen', 5, 8);
+  s.setDial(2, true);
+  const sh = put(s, 'shade', 26, 19);
+  assert.ok(!s.canSee(sh));
+  const hp = sh.hp;
+  assert.equal(s.cast('sear', 28, 19), true);
+  assert.ok(sh.hp < hp, 'seared all the same');
+  assert.ok(s.s.log.some((l) => l.text === MAGIC_TEXT.searHit(0, 1)), s.s.log.map((l) => l.text).join(' | '));
+  // The beaconstaff: a goblin behind a corner the burst reaches reels, but is not counted.
+  const b = arena('beacon-unseen', 7), lv = b.level;
+  for (const [x, y] of [[26, 16], [26, 17], [26, 18], [27, 16], [27, 17], [27, 18]]) lv.tiles[idx(lv, x, y)] = T.WALL;
+  lv.version++; b.lightDirty(); b.afterMove();
+  const hid = put(b, 'goblin', 28, 17, { asleep: true });
+  assert.ok(!b.canSee(hid));
+  const st = b.makeItem('st_beacon', { charges: 2 }); b.addToInventory(st);
+  assert.equal(b.zapWand(st.id, 28, 19), true);
+  assert.ok(hid.status.dazzled > 0 && !b.canSee(hid), 'dazzled out of your sight');
+  assert.equal(last(b), 'The beacon bursts, and lamplight floods the ground.');
+});
+
 test('Moth-lure: a mote of light (radius 1) for 10 + 5F turns and a noise there; never by umbral ground; an eater drinks it', () => {
   const g = arena('lure', 5, 3), lv = g.level;
   g.setDial(2, true);
@@ -200,14 +231,42 @@ test('Moth-lure: a mote of light (radius 1) for 10 + 5F turns and a noise there;
   assert.ok(g.lightSources().some((q) => q.kind === 'mote' && q.x === 28 && q.r === 1));
   assert.ok(g.isLitAt(29, 19));
   assert.equal(SOURCE_NAMES.mote.length > 0, true);
-  // Umbral ground beside the spot: refused.
+  // Umbral ground you have found beside the spot: refused.
   lv.tiles[idx(lv, 31, 20)] = T.UMBRAL_BRIDGE ?? T.FLOOR;
-  if (T.UMBRAL_BRIDGE != null) { assert.equal(g.cast('lure', 30, 19), false); assert.equal(last(g), MAGIC_TEXT.umbral); }
+  if (T.UMBRAL_BRIDGE != null) { g.knowHollow(idx(lv, 31, 20)); assert.equal(g.cast('lure', 30, 19), false); assert.equal(last(g), MAGIC_TEXT.umbral); }
   // Too far, or unseen.
   assert.equal(g.cast('lure', 40, 19), false); assert.match(last(g), /too far/);
   // It goes out on time.
   for (let i = 0; i < 25; i++) g.wait();
   assert.equal(lv.motes, undefined);
+});
+
+test('magic-2: spell aims judge umbral ground by what you have found: an unfound arch is rock, an unfound bridge chasm', () => {
+  const g = arena('umbral-aim', 9, 8), lv = g.level, p = g.player;
+  g.setDial(2, true);
+  // An arch you have not found in the hall's north wall (it looks like rock), a plain wall further along.
+  lv.tiles[idx(lv, 26, 13)] = T.UMBRAL_DOOR; lv.tiles[idx(lv, 18, 13)] = T.WALL;
+  delete lv.umbral; lv.hollow = []; lv.version++; g.lightDirty(); g.afterMove();
+  assert.equal(g.tileLook(26, 13)?.name, TILE[T.WALL].name);
+  const lure = g.spellDef('lure'), F = g.spellPower();
+  assert.equal(lure.check(g, lure, 26, 14, F), lure.check(g, lure, 18, 14, F), 'beside the hidden arch as beside a plain wall');
+  assert.equal(lure.check(g, lure, 26, 14, F), null);
+  // Aimed at the arch itself: not floor, as rock is (not the umbral refusal).
+  assert.equal(g.spellSpot(26, 13, 8), g.spellSpot(18, 13, 8));
+  // Cast there, the mote gutters out at full price; found, the aim refuses for free.
+  const oil = p.oil, t = g.s.turn;
+  assert.equal(g.cast('lure', 26, 14), true);
+  assert.ok(g.s.log.some((l) => l.text === MAGIC_TEXT.lureGutter));
+  assert.ok(p.oil < oil && g.s.turn > t && !lv.motes, 'paid, and no mote');
+  g.knowHollow(idx(lv, 26, 13));
+  assert.equal(lure.check(g, lure, 26, 14, F), MAGIC_TEXT.umbral);
+  // Searing Glass over a chasm with a bridge you have not found: no dark gap on the bridge.
+  for (let y = 14; y <= 24; y++) { lv.tiles[idx(lv, 26, y)] = T.CHASM; lv.tiles[idx(lv, 27, y)] = T.CHASM; }
+  lv.tiles[idx(lv, 26, 19)] = T.UMBRAL_BRIDGE;
+  delete lv.umbral; lv.hollow = []; lv.version++; g.lightDirty(); g.afterMove();
+  assert.equal(g.tileLook(26, 19)?.name, TILE[T.CHASM].name);
+  assert.equal(g.cast('sear', 30, 19), true);
+  assert.ok([25, 26, 27].every((x) => lv.sear.some(([a, b]) => a === x && b === 19)), `the beam lights the bridge as the chasm beside it: ${JSON.stringify(lv.sear)}`);
 });
 
 test('Tallow-mend heals 4 + 4F; refused at full health', () => {
@@ -249,7 +308,7 @@ test('Searing Glass: 1d8 + 2F light down a beam of 4 + 2F, double on things of t
   const a = put(g, 'ogre', 25, 19), b = put(g, 'ogre', 27, 19);
   const ha = a.hp, hb = b.hp;
   g.setDial(2, true);
-  if (T.UMBRAL_BRIDGE != null) lv.tiles[idx(lv, 28, 19)] = T.UMBRAL_BRIDGE;
+  if (T.UMBRAL_BRIDGE != null) { lv.tiles[idx(lv, 28, 19)] = T.UMBRAL_BRIDGE; g.knowHollow(idx(lv, 28, 19)); }
   assert.equal(g.cast('sear', 30, 19), true);
   assert.ok(ha - a.hp >= 5 && ha - a.hp <= 12 && hb - b.hp >= 5, 'both on the beam');
   assert.ok(lv.sear.length >= 5);

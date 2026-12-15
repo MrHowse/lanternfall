@@ -13,7 +13,7 @@
 //
 // Wiring (events and filters) lives in src/packs/flame.js; the store itself in src/chronicle.js.
 import { Rng, hashSeed } from './rng.js';
-import { T, trapKind } from './tiles.js';
+import { T, TILE, trapKind } from './tiles.js';
 import { randomFloor, distanceMap, idx, inSpecial } from './mapgen.js';
 import { dist } from './fov.js';
 import { emptyChronicle, normaliseChronicle, registerChronicleReducer, burnOut, LINE_MAX, GUTTERS_MAX } from './chronicle.js';
@@ -288,7 +288,9 @@ export const flameMethods = {
   leanCells(n) {
     const lv = this.level, p = this.player;
     if (!lv.stairs) return [];
-    const pass = this.walkableAt ? (t, j) => this.walkableAt(j % lv.w, (j - (j % lv.w)) / lv.w) : null;
+    // Planned over what you know: never through umbral ground you have not found (it is rock or chasm to you),
+    // however dark your lantern (shuttered, umbral ground is walkable).
+    const pass = this.walkableAt ? (t, j) => this.walkableAt(j % lv.w, (j - (j % lv.w)) / lv.w) && (!TILE[t]?.umbral || this.hollowKnown?.(j) !== false) : null;
     const dm = distanceMap(lv, lv.stairs.x, lv.stairs.y, pass);
     const out = [];
     let x = p.x, y = p.y, d = dm[idx(lv, x, y)];

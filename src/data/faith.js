@@ -47,7 +47,7 @@ export const VOTIVE = {
 };
 
 export const PRAYERS = {
-  // Every thing of the dark within reach, on a clear line, is turned: it stops
+  // Every thing of the dark you can see within reach, on a clear line, is turned: it stops
   // what it was winding up and is afraid. Uniques only briefly; the great ones are only dazzled.
   turn: { id: 'turn', name: 'Turn the Dark', level: 1, school: 'candle', pays: 'devotion', cost: 2, aim: 'self', colour: '#fff1a8',
     reach: 6, afraid: 8, uniqueAfraid: 2, bossDazzle: 1 },
@@ -101,7 +101,7 @@ export const FAITH_TEXT = {
   // A line for each prayer.
   turn: (n) => (n ? `You speak the old words. ${n === 1 ? 'One thing of the dark turns' : `${n} things of the dark turn`} from you.` : 'You speak the old words. Nothing of the dark is near enough to hear them.'),
   turnGreat: 'Something great only blinks at the words.',
-  noDark: 'Nothing of the dark is near enough to hear the old words.',
+  noDark: 'Nothing of the dark that you can see is near enough to hear the old words.',
   mercy: (n) => `A small mercy: you heal ${n}.`,
   mercyPoison: 'The poison leaves you.',
   notHurt: 'You are not hurt, and nothing ails you.',
@@ -220,7 +220,7 @@ export const FAITH_ITEMS = [
     name: 'the Censer of Saint Ivo', glyph: '¤', colour: '#fff1a8',
     faith: { cost: 4, votary: 3 }, reach: 4, dark: '2d4', afraid: 6, dazzleReach: 2,
     found: 'Brass gone green, and the smoke still comes, from nothing.',
-    desc: 'Swing it (use it) for 4 devotion (a votary 3): every thing of the dark within 4 that you can see takes 2d4 light and flees for 6 turns; anything else beside you or a step further is dazzled. The great ones are not frightened.' },
+    desc: 'Swing it (use it) for 4 devotion (a votary 3): every thing of the dark within 4 on a clear line takes 2d4 light and flees for 6 turns; anything else beside you or a step further is dazzled. The great ones are not frightened.' },
   { id: 'r_rosary', kind: 'charm', value: 500, relic: true, holy: true, vault: 0, freq: 0, depth: [4, 14],
     name: 'the Lamplighters’ Rosary', glyph: '=', colour: '#ffe08a',
     faithAt: { hold: 10, votary: 6 }, oilMult: 0.8, each: 1,
@@ -251,7 +251,8 @@ export const RELIC_TEXT = {
   label: (n) => `(cold: ${n} devotion)`,
   // The censer.
   censerCold: (n, have) => `The censer is cold in your hands. It wants ${n} devotion; you have ${have}.`,
-  censer: (n) => (n ? `You swing the censer. Holy smoke rolls out, and ${n === 1 ? 'one thing of the dark burns' : `${n} things of the dark burn`} in it.` : 'You swing the censer. Holy smoke rolls out, and nothing of the dark is near enough to feel it.'),
+  // n: things of the dark you can see that burn; unseen: those out of your sight (told, never counted).
+  censer: (n, unseen = 0) => (n ? `You swing the censer. Holy smoke rolls out, and ${n === 1 ? 'one thing of the dark burns' : `${n} things of the dark burn`} in it.${unseen ? ' Something more, out of your sight, burns too.' : ''}` : unseen ? 'You swing the censer. Holy smoke rolls out, and something out of your sight burns in it.' : 'You swing the censer. Holy smoke rolls out, and nothing of the dark is near enough to feel it.'),
   fingerBite: (n) => `The saint’s finger burns it: +${n}.`,
   town: 'The censer smokes, but there is nothing to turn here. Keep it for below.',
 };

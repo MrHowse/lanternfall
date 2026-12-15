@@ -83,6 +83,7 @@ export const MAGIC_TEXT = {
   tooFar: (n) => `That is too far: it reaches ${n}.`,
   notFloor: 'There is nothing to stand a light on there.',
   umbral: 'Light will not hold there: the ground is only shadow.',
+  lureGutter: 'The mote gutters out: light will not hold there.', // umbral ground you had not found, within 1 of the aim (paid)
   nearYou: 'That would burn beside you. Pick a spot further off.',
   noFire: 'There is no fire within reach to drink.',
   fullOil: 'Your lantern is full.',
@@ -95,7 +96,8 @@ export const MAGIC_TEXT = {
   ward: (n) => `The flame wraps round you: it will soak up ${n} damage.`,
   wardBreak: 'Your wick-ward gutters out under the blow.',
   wardSoak: (n) => `Your wick-ward takes ${n} of it.`,
-  veil: (n) => (n ? `Soot pours out of the shutter as it closes. ${n === 1 ? 'One thing loses' : `${n} things lose`} sight of you.` : 'Soot pours out of the shutter as it closes. Nothing was watching.'),
+  // n: hooded things you can see; unseen: hooded out of your sight (told, never counted).
+  veil: (n, unseen = 0) => `Soot pours out of the shutter as it closes. ${n ? `${n === 1 ? 'One thing loses' : `${n} things lose`} sight of you.${unseen ? ' Something more, out of your sight, loses you too.' : ''}` : unseen ? 'Something out of your sight loses you.' : 'Nothing was watching.'}`,
   veilShrug: 'Something great shakes off the soot.',
   lure: 'A mote of light drifts from the lantern and settles, humming.',
   moteGone: 'The mote of light goes out.',
@@ -106,7 +108,8 @@ export const MAGIC_TEXT = {
   strew: 'Burning oil spills from the air.',
   strewFizzle: 'The oil hisses out: it would not catch there.',
   sear: 'You pinch the flame to a white beam that burns.',
-  searHit: (n) => (n === 1 ? 'It sears one thing.' : `It sears ${n} things.`),
+  // n: seared things you see; unseen: seared out of your sight (told, never counted).
+  searHit: (n, unseen = 0) => (n ? `${n === 1 ? 'It sears one thing.' : `It sears ${n} things.`}${unseen ? ' Something more, out of your sight, burns too.' : ''}` : 'It sears something out of your sight.'),
   flicker: 'You step along the light.',
   flickerHeld: 'Something is standing in that light. You stay where you are.',
   learn: (name) => `Your flame has learnt a new word: ${name}.`,

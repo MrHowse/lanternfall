@@ -924,6 +924,35 @@ What changed, newest first, written for players. Each entry ends with a short
   title went back to Continue descent, from Change keys in Help to Help's
   Close button, and from Sound and motion or Change keys in Text and hints to
   Done. Focus now goes back to the button you pressed.
+- **A burst you can see part of is drawn again.** A bloat bursting just out of
+  sight, beside a goblin you could see, poisoned the goblin with no cloud drawn
+  over it. A splash or a glow from a death out of sight is now hidden only when
+  none of the ground it covers is in view.
+- **Turn the Dark turns only what you can see, as it says.** Said with nothing
+  in view, it took your devotion and turned a gloom shade you could not see, or
+  was refused for free, which told you no shade was near. It now finds, turns
+  and counts only things of the dark you can see.
+- **Spells no longer feel out umbral ground you have not found.** Moth-lure's
+  aim refused the floor beside a hidden arch or bridge ("the ground is only
+  shadow"), so sweeping it along a wall found night caches for nothing, and
+  Searing Glass left a dark gap on a hidden bridge. To your aims an arch or
+  bridge you have not found is the rock or chasm it looks like: a mote there
+  gutters out with its oil spent, and the beam lights the bridge as it would
+  the chasm (it fades from under your light, as under the lantern).
+- **Candle's Way never leads through rock.** Said shuttered, its ember trail
+  could run through an umbral arch you had not found, straight through what
+  your map shows as a wall. It now plans only over ground you know of.
+- **Workings count only what you see.** Saint Ivo's Censer, Soot Veil,
+  Searing Glass and the beaconstaff counted monsters out of your sight in the
+  log ("one thing of the dark burns in it" with nothing in view). They still
+  reach whatever is there, and now say so without a number: "something out of
+  your sight". The Censer's description no longer says "that you can see".
+- **An unknown wand no longer gives itself away when zapped.** Each wand drew
+  its own bolt and colour even when nothing obvious happened, so one charge
+  named it whatever its wood. An unknown wand now zaps as a plain bolt in its
+  wood's colour. And at a wall beside you every unknown wand is refused, as the
+  aim shows; before, only a wand of digging went through, which told you what
+  it was.
 
 ## Sound, sight and controls (December 2026)
 
