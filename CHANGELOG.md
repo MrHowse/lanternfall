@@ -145,12 +145,14 @@ What changed, newest first, written for players. Each entry ends with a short
 - **The stairs are a real escape, not a free one.** Taking the stairs now
   costs a turn, and up to two things beside you that are hunting you follow you
   through and step out a turn later; the rest of the level forgets you, as
-  before. Nothing follows you into Emberwell, no unique follows, and the Dawn
-  Road keeps its own rule. A hint and a line in Help teach it, and the bot now
+  before. The shadow steps count as stairs too. Take the stairs straight back
+  and whatever was following gets a swing at you first; a blow it was winding up
+  is lost on the way. Nothing follows you into Emberwell, no unique or Remnant
+  follows, and the Dawn Road keeps its own rule (free stairs, its hollows). A hint and a line in Help teach it, and the bot now
   takes near stairs to get away when it is low with no potion of healing.
   *For modders:* `src/stairs.js`, the `STAIRS` table on `--tune`
   (`STAIRS.follow`, `STAIRS.delay`, `STAIRS.turn`), `game.stairFollowers`,
-  `s.stairFollow`, hint `stairs-follow`.
+  `game.stairDepart`, `game.stairStrand`, `s.stairFollow`, hint `stairs-follow`.
 - **Perks for the two schools.** Wickwrights can now take Steady wick (spells
   cost 15% less oil, twice) and Bright working (aimed spells reach a tile
   further); Votaries Deep devotion (+1 every time devotion is earned) and Quiet

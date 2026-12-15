@@ -118,6 +118,7 @@ import { line, dist } from '../src/fov.js';
 import mods from '../mods/index.js';
 import { SLOT_KINDS } from '../src/data/lenses.js';
 import { REVISIT } from '../src/data/revisit.js';
+import { STAIRS } from '../src/data/stairs.js';
 // What blockedBy() says when a known monster stands in the way (asleep or awake).
 const BLOCKED = / is asleep across your path\.| is in your way\./;
 import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
@@ -1225,7 +1226,8 @@ export class Bot {
   // Dawn Road (its own rules) or the last level.
   stairEscape(near) {
     const g = this.g, p = g.player, lv = g.level;
-    if (g.onDawnRoad?.() || g.s.depth <= 0 || g.s.depth >= MAX_DEPTH) return false;
+    // Not with the old free stairs (--tune STAIRS.turn=0): it would hop back and forth for ever.
+    if (!STAIRS.turn || g.onDawnRoad?.() || g.s.depth <= 0 || g.s.depth >= MAX_DEPTH) return false;
     const hunters = near.filter(({ m }) => m.hunting);
     const closest = hunters.length ? Math.min(...hunters.map(({ d }) => d)) : 99;
     if (closest <= 1) return false;

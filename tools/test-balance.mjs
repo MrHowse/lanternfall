@@ -193,6 +193,78 @@ await test('B4: leave again before they arrive and they step out where you stood
   assert.ok(f && f.list.length === 1 && f.list[0].type === 'rat', 'it followed again');
 });
 
+// The review of the Balance batch: the stairs' loose ends.
+await test('B4: followers forced out as you take the stairs back get their turn first; a blow being wound up is lost', () => {
+  const g = arena('bal-st7', 3);
+  const p = g.player; p.x = 38; p.y = 10; g.afterMove();
+  const a = foe(g, 'rat', 37, 10, { hunting: true }); a.hunting = true; a.target = { x: p.x, y: p.y };
+  a.tell = { id: 'smash', cells: [[37, 10]], due: g.s.turn + 1, x: 37, y: 10 };
+  assert.equal(g.descend(), true);
+  assert.equal(g.s.stairFollow?.list?.[0], a);
+  assert.equal(a.tell, undefined, 'the wind-up stays behind');
+  let acted = 0;
+  const turn = g.monsterTurn;
+  g.monsterTurn = function (m) { if (m === a && this.s.depth === 4) acted++; return turn.call(this, m); };
+  assert.equal(g.ascend(), true);
+  g.monsterTurn = turn;
+  assert.ok(acted >= 1, 'it acted on depth 4 before you left');
+});
+
+await test('B4: the Remnants never follow, even angered', () => {
+  const g = arena('bal-st8', 4);
+  g.player.x = 38; g.player.y = 10; g.afterMove();
+  const r = foe(g, 'rat', 37, 10, { hunting: true }); r.hunting = true;
+  r.remnant = 'widows'; r.peaceful = false;
+  assert.deepEqual(g.stairFollowers(5), []);
+});
+
+await test('B4: leave another way while they are on the stairs and they step out there, forgetting you', () => {
+  const g = arena('bal-st9', 3);
+  const p = g.player; p.x = 38; p.y = 10; g.afterMove();
+  const a = foe(g, 'rat', 37, 10, { hunting: true }); a.hunting = true;
+  g.descend();
+  assert.ok(g.s.stairFollow);
+  g.enterLevel(0, { arrive: 'recall' });
+  assert.equal(g.s.stairFollow, null, 'not carried along');
+  const kept = g.s.levels[4]?.monsters || [];
+  const m = kept.find((x) => x.id === a.id);
+  assert.ok(m, 'left on depth 4');
+  assert.equal(m.hunting, false);
+});
+
+await test('B4: a save with a follower whose kind is gone loads and plays on', () => {
+  const g = arena('bal-st10', 3);
+  const p = g.player; p.x = 38; p.y = 10; g.afterMove();
+  const a = foe(g, 'rat', 37, 10, { hunting: true }); a.hunting = true;
+  g.descend();
+  const save = JSON.parse(JSON.stringify(g.toJSON()));
+  save.stairFollow.list[0].type = 'no_such_monster';
+  const back = new Game(reg, save);
+  assert.equal(back.s.stairFollow, null);
+  for (let k = 0; k < 3; k++) back.wait();
+  assert.ok(back.s.monsters.every((m) => reg.monster[m.type]));
+});
+
+await test('B4: the shadow steps are stairs too (a turn, and followers); the Dawn Road keeps free stairs', () => {
+  const g = arena('bal-st11', 4);
+  const p = g.player, lv = g.level; p.x = 20; p.y = 7;
+  lv.tiles[idx(lv, 20, 7)] = T.UMBRAL_STAIR; lv.version++; g.afterMove();
+  const a = foe(g, 'rat', 21, 7, { hunting: true }); a.hunting = true;
+  const t = g.s.turn;
+  assert.equal(g.takeUmbralStair(), true);
+  assert.equal(g.s.depth, 5);
+  assert.ok(g.s.turn > t, 'a turn');
+  assert.equal(g.s.stairFollow?.list?.length, 1, 'it follows');
+  const d = arena('bal-st12', 5);
+  d.player.x = 3; d.player.y = 3; d.afterMove();
+  const t2 = d.s.turn;
+  d.onDawnRoad = () => true;
+  d.s.dawn = { road: { from: 5, depths: 0 } };
+  d.roadLeave = d.roadArrive = () => {};
+  assert.equal(d.ascend(), true);
+  assert.equal(d.s.turn, t2, 'no turn on the road');
+});
+
 // ---------- B5: the school perks ----------
 await test('B5: school perks are offered only to their own casters', () => {
   const school = Object.fromEntries(PERKS.filter((k) => k.school).map((k) => [k.id, k.school]));

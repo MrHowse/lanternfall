@@ -255,6 +255,7 @@ export class Game {
     s.items = items(s.items || []);
     s.monsters = mons(s.monsters || []);
     for (const kept of Object.values(s.levels || {})) { kept.items = items(kept.items || []); kept.monsters = mons(kept.monsters || []); }
+    if (s.stairFollow) { s.stairFollow.list = mons(s.stairFollow.list || []); if (!s.stairFollow.list.length) s.stairFollow = null; } // on the stairs (src/stairs.js)
     if (s.town) {
       s.town.stash = items(s.town.stash || []);
       for (const id of Object.keys(s.town.stock || {})) s.town.stock[id] = items(s.town.stock[id]);

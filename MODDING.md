@@ -3528,17 +3528,23 @@ through `game.oilGone(before, text)` (text with `{n}`), which also shows the
 
 ## The stairs: a turn, and what follows
 
-`descend()` and `ascend()` are actions (`src/stairs.js` wraps them in
-`game.act`): taking the stairs costs a turn. Up to `STAIRS.follow` (2) monsters
-beside you that are awake and hunting you come too (`game.stairFollowers(toDepth)`):
-never into Emberwell, never on the Dawn Road (its hollows have their own rule),
-never a unique, the boss, a mimic, townsfolk, the Remnants or a kind with
-`noFollow: true`. They wait in `s.stairFollow` and step out within `STAIRS.near`
+`descend()`, `ascend()` and the shadow steps' `takeUmbralStair()` are actions
+(`src/stairs.js` wraps them in `game.act`): taking the stairs costs a turn. On
+the Dawn Road the stairs stay free (its hollows have their own rule). Up to
+`STAIRS.follow` (2) monsters beside you that are awake and hunting you come too
+(`game.stairFollowers(toDepth)`): never into Emberwell, never on the Dawn Road,
+never a unique, the boss, a mimic, townsfolk, the Remnants (at peace or angered)
+or a kind with `noFollow: true`. A blow they were winding up stays behind
+(`game.stairDepart`). They wait in `s.stairFollow` and step out within `STAIRS.near`
 (2) tiles of the stairs you arrived by after `STAIRS.delay` (1) of your turns
 (`game.stairArrive()`, from `playerTurnStart`), hunting you, with an fx
-`{ t: 'stairFollow' }` (the `stairs-follow` hint). Leave again before they come
-out and they step out beside you first, so they may follow again. The rest of the
-level forgets you, as before. The numbers are on `--tune` (`STAIRS.follow=0` plays
+`{ t: 'stairFollow' }` (the `stairs-follow` hint). Take the stairs again before
+they come out and they step out beside you first and each gets its turn (a blow,
+if it can), then may follow again. Leave the level any other way (recall, a fall,
+a lamp's line) and they step out on the level you left and forget you
+(`game.stairStrand`, from `enterLevel`). A save that names a follower whose kind
+is gone drops it, like any unknown monster. The rest of the level forgets you,
+as before. The numbers are on `--tune` (`STAIRS.follow=0` plays
 with nothing following, `STAIRS.turn=0` with the old free stairs). The bot takes near stairs to get away when it is below
 30% health with no potion of healing and the stairs are nearer than any hunter
 (`Bot.stairEscape`).
@@ -4217,7 +4223,7 @@ never need to jump to get anywhere.
 | `WORKS.period` | `[7, 10]` | Turns between one vent line's blasts (rolled per line). |
 | `WORKS.warn` | `2` | Turns a line glows (and wheezes) before it blasts. |
 | `WORKS.blast` | `{ dice: '3d6', burning: 3 }` | Fire damage to whatever stands on the line, and turns of burning after. |
-| `WORKS.kilnOil` | `150` | Oil a kiln gives (times the `oilGain` trait, and never more than your lantern holds). |
+| `WORKS.kilnOil` | `190` | Oil a kiln gives (times the `oilGain` trait, and never more than your lantern holds). |
 | `WORKS.runs`, `chasms`, `catwalks`, `kilns` | ranges | How many of each a level gets. |
 | `WORKS.baffle` | `{ every: [8, 12], gap: 3, block: 0.5 }` | Baffles: tiles from one to the next, rows left open at the far wall, and the chance of a pillar block between two. A first `every` of 0 means none. |
 
