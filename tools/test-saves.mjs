@@ -1052,5 +1052,128 @@ await test('fixes7 sheets-5: Import, Undo import and another window put Lightvie
   assert.deepEqual([B.lightview, B.r.lightview, B.meta.lightview], [false, false, false]);
 });
 
+await test('fixes8 chron-1: a descent an older copy set aside comes back to be continued; New descent over another version\'s asks and sets it aside', async () => {
+  const { oldSaveNote } = await import('../src/ui.js');
+  // An older copy of the game moved this version's descent to lanternfall.save.old: boot takes it back up.
+  mem.clear();
+  const A = windowUi();
+  A.newRun('fx8-chron1', { ...botBuild(reg, 'fx8-chron1', { calling: 'sellsword' }), name: 'Kept' });
+  A.game.s.turn += 30; A.save(true);
+  const mine = mem.get(SAVE_KEY);
+  mem.delete(SAVE_KEY); mem.set(OLD_SAVE_KEY, mine);
+  const B = windowUi();
+  quietly(() => B.boot(null));
+  assert.equal(B.game?.s.turn, A.game.s.turn, 'continued where it was');
+  assert.equal(B.game.player.name, 'Kept');
+  assert.equal(mem.get(SAVE_KEY), mine, 'back where descents are saved');
+  assert.equal(mem.has(OLD_SAVE_KEY), false, 'and no longer set aside');
+  // The older copy started one of its own meanwhile: the two change places, so neither is lost.
+  const older = JSON.stringify({ ...JSON.parse(mine), v: SAVE_VERSION - 1, runId: 'older-copy' });
+  mem.set(SAVE_KEY, older); mem.set(OLD_SAVE_KEY, mine);
+  const C = windowUi();
+  quietly(() => C.boot(null));
+  assert.equal(C.game?.s.player.name, 'Kept');
+  assert.equal(mem.get(SAVE_KEY), mine);
+  assert.equal(mem.get(OLD_SAVE_KEY), older, 'the other version\'s descent is set aside in its turn');
+  // A descent this version can play already stored stays; so does a set-aside one it cannot, or one that is over.
+  for (const [cur, old] of [[mine.replace('"Kept"', '"Other"'), mine], [null, older], [null, JSON.stringify({ ...JSON.parse(mine), over: true })]]) {
+    mem.clear(); if (cur) mem.set(SAVE_KEY, cur); mem.set(OLD_SAVE_KEY, old);
+    windowUi().restoreSetAside();
+    assert.equal(mem.get(SAVE_KEY), cur ?? undefined); assert.equal(mem.get(OLD_SAVE_KEY), old);
+  }
+  // The older copy's note promises what the newest version does.
+  assert.match(oldSaveNote('newer', true), /set aside in this browser, not deleted\. The newest version takes it up again: to get it, press Reload/);
+  // A title left open here; another window (a newer version) stores a descent. New descent asks first.
+  mem.clear();
+  const newer = JSON.stringify({ ...JSON.parse(mine), v: SAVE_VERSION + 1, runId: 'newer-window', depth: 4 });
+  mem.set(SAVE_KEY, newer);
+  const D = windowUi();
+  let asked = null;
+  D.confirmAbandon = (go, depth, level, other) => { asked = { go, depth, other }; };
+  let started = 0;
+  D.startOver(() => { started++; D.newRun('fx8-chron1-new', { ...botBuild(reg, 'fx8-chron1-new', { calling: 'sellsword' }), name: 'Fresh' }); });
+  assert.ok(asked, 'asked before throwing it away');
+  assert.deepEqual([asked.depth, asked.other, started], [4, true, 0]);
+  assert.equal(mem.get(SAVE_KEY), newer, 'nothing changed yet');
+  asked.go();
+  assert.equal(started, 1);
+  assert.equal(mem.get(OLD_SAVE_KEY), newer, 'set aside, not written over');
+  assert.equal(JSON.parse(mem.get(SAVE_KEY)).player.name, 'Fresh');
+  // The same version's descent: asked about as before, and not set aside.
+  mem.clear(); mem.set(SAVE_KEY, mine); asked = null;
+  D.game = null; D.startOver(() => {});
+  assert.equal(asked?.other, false);
+  asked.go();
+  assert.equal(mem.has(OLD_SAVE_KEY), false);
+});
+
+await test('fixes8 chron-2: a Chronicle from a newer game is never written back cut down to this one', () => {
+  mem.clear();
+  const newer = { ...emptyChronicle(), v: CHRONICLE_VERSION + 1, night: 9, wardenTier: { open: 5, best: 4, chosen: 4 }, ledger: { finished: 4, title: 9, streak: 3 }, keptLamps: { 4: { nights: 5, night: 9, by: 'Ann', oil: 50 } }, futureKey: { x: 1 } };
+  const text = JSON.stringify(newer);
+  mem.set(CHRONICLE_KEY, text);
+  const ui = windowUi();
+  assert.equal(ui.chronicle().v, CHRONICLE_VERSION + 1);
+  assert.equal(ui.chronNewer, true);
+  ui.setGuideOff(true);
+  ui.advanceChronicle(finishedRun('fx8-chron2', 'Late'));
+  assert.equal(mem.get(CHRONICLE_KEY), text, 'stored as the newer game wrote it');
+  assert.equal(ui.chronUnsaved, false, 'not the storage-is-full note');
+  assert.equal(ui.chronPending, null);
+  assert.deepEqual(ui.exportData(1).chronicle, newer, 'an export carries it as stored');
+  // A Chronicle of this version (or older) is stored as ever.
+  mem.set(CHRONICLE_KEY, JSON.stringify({ ...emptyChronicle(), night: 2 }));
+  const u2 = windowUi();
+  u2.advanceChronicle(finishedRun('fx8-chron2b', 'Now'));
+  assert.equal(u2.chronNewer, false);
+  assert.equal(JSON.parse(mem.get(CHRONICLE_KEY)).night, 3);
+});
+
+await test('fixes8 chron-3: storage that is full still works; storage that is blocked does not', () => {
+  const was = globalThis.localStorage;
+  const quota = (name, code) => Object.assign(new Error('full'), { name, code });
+  const fake = (err, length) => ({ length, getItem: () => null, removeItem() {}, setItem() { throw err; } });
+  try {
+    for (const [err, length, works] of [
+      [quota('QuotaExceededError', 22), 3, true], // full, with the game's own keys in it
+      [quota('NS_ERROR_DOM_QUOTA_REACHED', 1014), 1, true], // Firefox's name for it
+      [quota('QuotaExceededError', 22), 0, false], // old Safari's private mode: nothing kept, every write refused
+      [quota('SecurityError', 18), 3, false], // blocked
+    ]) {
+      globalThis.localStorage = fake(err, length);
+      assert.equal(store.works(), works, `${err.name} with ${length} keys`);
+    }
+  } finally { globalThis.localStorage = was; }
+  assert.equal(store.works(), true);
+});
+
+await test('fixes8 chron-4: a Chronicle with damaged entries loads, draws its records and folds a night in which a gutter burns out', async () => {
+  const { advanceChronicle: fold } = await import('../src/chronicle.js');
+  const good = { name: 'Ida', night: 1, score: 40, deepest: 3 };
+  const bad = { ...emptyChronicle(), night: 2, records: [null, good, 7], line: [null, { name: 'Ida', night: 1, depth: 3, seed: 's' }], gutters: [null, { id: 'g1', name: 'Wren', night: 1, nights: 1 }], wardenMemory: [null, 'wanderer', { x: 1 }], flags: { ama: 'x' } };
+  for (const text of [JSON.stringify(bad), JSON.stringify({ ...bad, flags: { ama: [null, 'Old', 3] } })]) {
+    const { chron, unreadable } = readChronicleText(text);
+    assert.equal(unreadable, false);
+    assert.deepEqual(chron.records, [good]);
+    assert.equal(chron.line.length, 1);
+    assert.equal(chron.gutters.length, 1);
+    assert.deepEqual(chron.wardenMemory, ['wanderer']);
+    assert.ok(Array.isArray(chron.flags.ama) && chron.flags.ama.every((n) => typeof n === 'string'));
+    // The title's best score, as showTitle finds it.
+    assert.equal(chron.records.reduce((b, r) => (r.score > (b?.score ?? -1) ? r : b), null), chron.records[0]);
+    const g = finishedRun('fx8-chron4', 'Next');
+    const { chron: after, changes } = fold(chron, g.summary(), []);
+    assert.equal(after.night, 3);
+    assert.deepEqual(after.gutters, [], 'Wren\'s lantern burns down');
+    assert.ok(after.flags.ama.includes('Wren'));
+    assert.ok(changes.some((l) => /Wren's lantern has burnt down/.test(l)));
+  }
+  // Import reads the same way: the file is taken, cleaned.
+  const ui = headlessUi();
+  const r = ui.readImportText(JSON.stringify(makeExport({ chronicle: bad, settings: {} })));
+  assert.ok(r.ok, r.error);
+  assert.deepEqual(r.data.chronicle.records, [good]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

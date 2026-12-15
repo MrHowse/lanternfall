@@ -1013,6 +1013,36 @@ What changed, newest first, written for players. Each entry ends with a short
 - **One line for a fall, however long the descent.** With the log full, a
   fall through the dark or down Saint Ivo's Steps said both "You crash down
   into ..." and the fall's own line. It says only the fall's line again.
+- **A descent set aside by an old copy of the game comes back.** When your
+  browser showed an old copy of Lanternfall for a moment (the first visit after
+  an update, or a file imported there), it set your descent aside, and the
+  newest version never took it up again: no Continue, no note. It now carries
+  on where you left it. A New descent in a window left on another version,
+  over a descent another window has going, now asks first and sets that one
+  aside rather than writing over it, and the old copy's note says how to get
+  the newest version back.
+- **A Chronicle from a newer version is left whole.** An old copy of the game
+  left open cut a newer Chronicle down to what it knew at its next night's
+  end, so a Warden tier, a Ledger title or a kept lamp's nights could be lost
+  for good. It now leaves that Chronicle as it is, and its title and game-over
+  sheets say the nights played there are not added to it.
+  *For modders:* a Chronicle whose `v` is above `CHRONICLE_VERSION` is never
+  stored back, nor exported cut down.
+- **Full storage is not taken for no storage.** If the browser's storage was
+  full to the last few letters when the game opened, the title said the page
+  could not save at all, and every save that failed after that failed in
+  silence. It now says your save would not fit, as it does when storage fills
+  up during play.
+- **A damaged Chronicle loads.** A Chronicle or export file with an empty entry
+  in its records, the Line or the gutterlights, or a mangled list of Sister
+  Ama's names, left the title screen blank or stopped every night's end. Such
+  entries are now dropped as it loads.
+- **The Character sheet closes on r when r is its key.** With Character moved
+  to r on the Keys sheet, r switched to the Lore of Ruin tab instead of closing
+  the sheet. It closes now; the arrow keys still switch tabs.
+- **Back from a road you did not walk, you are where you were.** Esc from the
+  sheet a "Walk their road" button opens put focus on the Chronicle's Back
+  button, not on the button you pressed. It goes back to that button now.
 
 ## Sound, sight and controls (December 2026)
 

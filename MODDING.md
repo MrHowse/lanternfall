@@ -2791,8 +2791,13 @@ Chapel) added the totals `votives`, `spells`, `prayers` and `devotion`: step 2
 sets each to 0 when missing (a finite count already there is kept). Version 2 added `legends`,
 which older games kept in the settings (`meta.legends`): step 1 carries them over
 (from `ctx.legacyMeta`), and the settings' copy is dropped only once the upgraded
-Chronicle is stored. A Chronicle from a newer game keeps its version and every key
-in it. `tools/fixtures/chronicle-v1-veteran.json` is a frozen version 1 veteran;
+Chronicle is stored. A Chronicle from a newer game is read as far as this game
+knows it and never written back (nor exported cut down): nights played on the
+older copy are not added to it, and its title screen and game-over sheet say
+so, so nothing the newer game wrote is lost or marked as done. Every list's
+entries are checked too: a record, line entry or gutter that is not an object,
+a Warden memory that is not a calling id, and Ama's names (`flags.ama`) that
+are not a list are dropped, so a damaged Chronicle loads. `tools/fixtures/chronicle-v1-veteran.json` is a frozen version 1 veteran;
 `tools/test-chronicle.mjs` checks it loads unchanged in meaning, and
 `--chronicle veteran-v1` plays from it.
 
@@ -2903,7 +2908,7 @@ touches `localStorage` outside that module):
 | `lanternfall.save.v1` | the descent in progress | yes |
 | `lanternfall.meta.v1` | settings (sound, zoom, motion, text size, hints, pace, last character) | yes |
 | `lanternfall.chronicle.v1` | the Chronicle, `chron.mods` and `legends` included | yes |
-| `lanternfall.save.old` | a save from another version, set aside | no |
+| `lanternfall.save.old` | a save from another version, set aside (a version that can play it takes it back at start-up when no descent it can play is stored) | no |
 | `lanternfall.chronicle.v1.unreadable` (`.2` to `.9`) | copies of an unreadable Chronicle | no |
 | `lanternfall.backup` | what the last import replaced, for *Undo import* | no |
 | `lanternfall.probe` | a moment's test that storage works, removed at once | no |

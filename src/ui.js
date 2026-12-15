@@ -58,11 +58,16 @@ import { TIER, TIER_MAX, TIER_TEXT, clampTier, cleanTier } from './data/warden-t
 import { MASTERY_TEXT } from './data/mastery.js';
 import { findLoadout, kitLabel, loadoutAt, loadoutOpen, loadoutsOf, masteryOf, openLoadouts } from './mastery.js';
 export { OLD_SAVE_KEY };
+// How to get the newest version (README, "Offline, and as an app").
+const GET_NEWEST = 'press Reload at the foot of the title screen if it offers one, or close every tab of the game and open it again';
 // The title's note on a save that can't be continued: which = 'older' or
 // 'newer' (than this game), kept = whether the copy under OLD_SAVE_KEY was written.
+// A newer one is taken up again by the newest version's boot (restoreSetAside).
 export const oldSaveNote = (which, kept) => which === 'newer'
-  ? `Your last descent was saved by a newer version of Lanternfall than this one (your browser may be showing an old copy of the game) and can’t be continued here${kept ? ', so it has been set aside in this browser, not deleted' : ''}. Start a new one.`
+  ? `Your last descent was saved by a newer version of Lanternfall than this one (your browser may be showing an old copy of the game) and can’t be continued here${kept ? `, so it has been set aside in this browser, not deleted. The newest version takes it up again: to get it, ${GET_NEWEST}. Or start a new one here.` : '. Start a new one.'}`
   : `Your last descent was saved by an older version of Lanternfall and can’t be continued${kept ? ', so it has been set aside in this browser, not deleted' : ''}. Start a new one: some of the city now exists only in the dark, the monsters have opinions about your light, Bellwater has flooded, and the old city lamps are waiting for oil.`;
+// A Chronicle written by a newer game is left as it is (chronNewer, src/ui-chronicle.js).
+export const NEWER_CHRONICLE_NOTE = `Your Chronicle was written by a newer version of Lanternfall than this one (your browser may be showing an old copy of the game), so this copy leaves it as it is: the nights you play here are not added to it. To get the newest version, ${GET_NEWEST}.`;
 const setRaw = (k, v) => store.setRaw(k, v);
 // Can this page keep a save at all? (Not in some sandboxed frames.)
 const storageWorks = store.works();
@@ -176,6 +181,7 @@ export class UI {
   boot(save) {
     // Each boot says only what it found now, not what an earlier one did.
     this.oldSave = null; this.oldSaveKept = false; this.loadFailed = false;
+    if (!save) this.restoreSetAside();
     const s = save || store.get(SAVE_KEY, null);
     // A save that isn't even JSON can never load: clear it out.
     if (!save && !s && store.raw(SAVE_KEY)) { store.del(SAVE_KEY); this.loadFailed = true; }
@@ -223,6 +229,23 @@ export class UI {
     }
     store.del(SAVE_KEY);
     return !!this.oldSave;
+  }
+
+  // A descent another version of the game set aside (an older copy, after this
+  // one saved it) comes back to be continued, if this version can play it and
+  // no descent it can play is stored now. One of another version stored now is
+  // set aside in its place, so neither is lost; if storage has no room for the
+  // swap, both stay as they were.
+  restoreSetAside() {
+    const old = store.get(OLD_SAVE_KEY, null), cur = store.get(SAVE_KEY, null);
+    if (!old || typeof old !== 'object' || old.over || old.v !== SAVE_VERSION) return;
+    if (cur && !cur.over && (cur.v ?? 1) === SAVE_VERSION) return;
+    const oldRaw = store.raw(OLD_SAVE_KEY), curRaw = store.raw(SAVE_KEY), keep = cur && !cur.over ? curRaw : null;
+    store.del(SAVE_KEY); store.del(OLD_SAVE_KEY);
+    if (setRaw(SAVE_KEY, oldRaw) && (!keep || setRaw(OLD_SAVE_KEY, keep))) return;
+    store.del(SAVE_KEY);
+    if (curRaw != null) setRaw(SAVE_KEY, curRaw);
+    setRaw(OLD_SAVE_KEY, oldRaw);
   }
 
   // Under ?nomods a descent played with mods from files waits, untouched, for
@@ -1002,8 +1025,10 @@ export class UI {
   // ---------- modals ----------
   openModal(html, onKey, closable = true) {
     const sheet = $('sheet');
-    // Opened from another sheet: the button it was opened from, to go back to (focusSheet).
-    const from = !$('modal').hidden && sheet.contains(document.activeElement) && document.activeElement.id;
+    // Opened from another sheet: the button it was opened from, to go back to (focusSheet),
+    // found again by its id, or else its first data- attribute (the Line's Walk their road).
+    const a = document.activeElement, data = a?.id ? null : [...(a?.attributes || [])].find((x) => x.name.startsWith('data-'));
+    const from = !$('modal').hidden && sheet.contains(a) && (a.id ? '#' + CSS.escape(a.id) : data ? `${a.tagName}[${data.name}="${CSS.escape(data.value)}"]` : '');
     sheet.className = '';
     this.onModalClose = null;
     sheet.innerHTML = html;
@@ -1037,7 +1062,7 @@ export class UI {
     if (trail?.length) queueMicrotask(() => {
       if (this.sheetTrail !== trail || document.activeElement !== put || navigator.userActivation?.hasBeenActive === false) return;
       for (let i = trail.length - 1; i >= 0; i--) {
-        const el = document.getElementById(trail[i]);
+        const el = $('sheet').querySelector(trail[i]);
         if (el && $('sheet').contains(el)) { trail.length = i; el.focus({ preventScroll: true }); return; }
       }
     });
@@ -1136,6 +1161,7 @@ export class UI {
       <p>The city above sank into the earth long ago, and took its light with it. Only ${TOWN_NAME}, at the top of the Undercroft, still keeps its lamps burning. Fifteen depths down, the Hollow Warden guards the Dawnstone. Your lantern has oil for now.</p>
       ${this.oldSave ? `<p class="unlock">${oldSaveNote(this.oldSave, this.oldSaveKept)}</p>` : ''}
       ${this.chronUnreadable ? ((n) => `<p class="unlock">${n.head} ${n.tail} <code>${n.key}</code>, ${n.end}</p>`)(unreadableNote(this.chronUnreadable.key)) : ''}
+      ${this.chronNewer ? `<p class="unlock">${NEWER_CHRONICLE_NOTE}</p>` : ''}
       ${this.loadFailed ? '<p class="unlock">Your last descent could not be loaded. Something in the save was broken beyond mending. Start a new one.</p>' : ''}
       ${this.fileModsNoteHtml()}
       <div class="btns">
@@ -1189,17 +1215,26 @@ export class UI {
   // Start a descent with go(), asking first if that throws one away: this
   // window's, or one stored by another window since this screen was drawn, so
   // what is stored is read when the button is pressed (no confirm() in a sandboxed frame).
+  // One stored by another version of the game (another window) is asked about
+  // too, and set aside rather than written over.
   startOver(go) {
-    const save = store.get(SAVE_KEY, null);
-    const at = this.game && !this.game.s.over ? this.game.s : save && !save.over && save.v === SAVE_VERSION ? save : null;
-    if (at) this.confirmAbandon(go, at.depth, at.player?.level); else go();
+    const v = store.get(SAVE_KEY, null), save = v && typeof v === 'object' && !v.over ? v : null;
+    const at = this.game && !this.game.s.over ? this.game.s : save;
+    const other = !!save && (save.v ?? 1) !== SAVE_VERSION;
+    const start = () => {
+      const s = store.get(SAVE_KEY, null);
+      if (s && typeof s === 'object' && !s.over && (s.v ?? 1) !== SAVE_VERSION) this.setAsideSave(s, store.raw(SAVE_KEY));
+      go();
+    };
+    if (at) this.confirmAbandon(start, at.depth, at.player?.level, other && at === save); else start();
   }
 
-  confirmAbandon(go, depth, level) {
+  // other: the descent is another version's, which starting again sets aside.
+  confirmAbandon(go, depth, level, other = false) {
     const back = () => this.showTitle();
     this.openModal(`
       <h2>Abandon this descent?</h2>
-      <p>Your current descent is ${Number(depth) ? `on depth ${Number(depth)}` : `in ${TOWN_NAME}`}${level ? ` at level ${Number(level)}` : ''}. Starting again throws it away for good.</p>
+      <p>${other ? 'Another window has a descent going, saved by another version of Lanternfall,' : 'Your current descent is'} ${Number(depth) ? `on depth ${Number(depth)}` : `in ${TOWN_NAME}`}${level ? ` at level ${Number(level)}` : ''}. ${other ? 'Starting again here sets it aside in this browser, not deleted, and this window can’t continue it.' : 'Starting again throws it away for good.'}</p>
       <div class="btns">
         <button class="btn main" id="a-back"><kbd>Esc</kbd> Go back</button>
         <button class="btn" id="a-yes">Abandon it and start again</button>
@@ -1937,6 +1972,7 @@ export class UI {
       </div>
       ${this.flameLine(g)}
       ${this.newlyUnlocked?.length || this.newKits?.length ? `<p class="unlock">Unlocked: <b>${[...(this.newlyUnlocked || []).map((k) => `${esc(k.name)} (${this.reg.calling[k.id] === k ? 'calling' : 'ancestry'})`), ...(this.newKits || []).map((o) => `${esc(o.loadout.name)} (${esc(o.calling.name.toLowerCase())}’s kit)`)].join(', ')}</b>. Choose ${(this.newlyUnlocked?.length || 0) + (this.newKits?.length || 0) > 1 ? 'one' : 'it'} when you make your next character.</p>` : ''}
+      ${this.chronNewer ? `<p class="unlock bad">This night is not added to your Chronicle. ${NEWER_CHRONICLE_NOTE}</p>` : ''}
       ${this.chronUnsaved && storageWorks ? '<p class="unlock bad" role="alert">This night would not fit in the Chronicle: the browser’s storage is full. Free some, and it is tried again when you start a new descent or go back to the title screen.</p>' : ''}
       <p style="color:var(--dim);font-size:14px">Seed: ${esc(s.seed)}</p>
       <div class="btns">

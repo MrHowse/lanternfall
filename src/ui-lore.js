@@ -205,10 +205,11 @@ export function installLoreUi(UI) {
     };
     for (const b of bar.querySelectorAll('button')) b.onclick = () => show(b.dataset.tab);
     // Left and right arrows (or Tab-free: 'r' for the Lore of Ruin) switch tabs.
+    // With the Character key moved to r, r closes the sheet as that key does.
     const prev = this.modalKey;
     this.modalKey = (e) => {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); show(this.sheetTab === 'lore' ? 'char' : 'lore'); return; }
-      if (e.key === 'r') { e.preventDefault(); show('lore'); return; }
+      if (e.key === 'r' && this.keymap[e.key] !== 'char') { e.preventDefault(); show('lore'); return; }
       return prev?.(e);
     };
     show(tab || this.sheetTab || 'char');

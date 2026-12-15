@@ -43,7 +43,9 @@ export function installSavesUi(UI) {
   P.liveSave = function () { return this.game && !this.game.s.over ? this.game.toJSON() : null; };
   P.exportData = function (now = Date.now()) {
     const save = this.liveSave() || store.get(SAVE_KEY, null);
-    return makeExport({ chronicle: this.chronicle(), settings: this.meta, save, exported: now });
+    // A newer game's Chronicle goes into the file as that game stored it (chronNewer).
+    const chronicle = this.chronicle(), stored = this.chronNewer ? store.get(CHRONICLE_KEY, null) : null;
+    return makeExport({ chronicle: stored || chronicle, settings: this.meta, save, exported: now });
   };
   P.sideHere = function () { return sideSummary(this.chronicle(), this.liveSave() || store.get(SAVE_KEY, null)); };
 
@@ -96,7 +98,7 @@ export function installSavesUi(UI) {
     this.chronPending = null; // the imported Chronicle replaces this window's, unstored nights too
     this.reloadFromStore();
     const s = sideSummary(data.chronicle, data.save);
-    const aside = data.aside ? ` The file’s descent was saved by ${data.asideWhich === 'newer' ? 'a newer' : 'an older'} version of Lanternfall and can’t be continued here, so it has been set aside in this browser, not deleted.` : '';
+    const aside = data.aside ? ` The file’s descent was saved by ${data.asideWhich === 'newer' ? 'a newer' : 'an older'} version of Lanternfall and can’t be continued here, so it has been set aside in this browser, not deleted.${data.asideWhich === 'newer' ? ' The newest version of the game takes it up again.' : ''}` : '';
     return { ok: true, note: `Imported: ${s.nights} ${s.nights === 1 ? 'night' : 'nights'} in the Chronicle${s.run ? ', and a descent to continue' : ''}.${aside} Undo import puts back what was here before.` };
   };
   // Put back what the last import replaced. Everything here now goes: what the
@@ -284,7 +286,7 @@ export function installSavesUi(UI) {
       notes: [
         r.data.exported ? `The file was exported on ${new Date(r.data.exported).toLocaleString()}.` : '',
         r.data.chronicleFrom < CHRONICLE_VERSION ? 'Its Chronicle comes from an older version of Lanternfall and will be brought up to date; nothing in it is lost.' : '',
-        r.data.aside ? `Its descent was saved by ${r.data.asideWhich === 'newer' ? 'a newer' : 'an older'} version of Lanternfall and can’t be continued here, so it will be set aside in this browser, not deleted.` : '',
+        r.data.aside ? `Its descent was saved by ${r.data.asideWhich === 'newer' ? 'a newer' : 'an older'} version of Lanternfall and can’t be continued here, so it will be set aside in this browser, not deleted.${r.data.asideWhich === 'newer' ? ' The newest version of the game takes it up again.' : ''}` : '',
         'Importing replaces the Chronicle, the settings and any descent in progress here. What is here now is kept in this browser first, and <b>Undo import</b> on the title screen puts it back.',
       ],
       yes: 'Replace with the file',

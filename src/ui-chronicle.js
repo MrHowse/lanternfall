@@ -242,6 +242,7 @@ export function installChronicleUi(UI) {
       // wave 1, legends before Chronicle v2) comes across through the chain.
       const ctx = { legacyMeta: this.meta };
       let upgraded = false, unkept = false;
+      this.chronNewer = false;
       if (stored == null && (this.meta?.totals || this.meta?.runs?.length)) {
         // First load since the Chronicle arrived: bring the old lifetime totals and runs across, once.
         this.chron = chronicleFromMeta(this.meta);
@@ -252,6 +253,9 @@ export function installChronicleUi(UI) {
         // Stored by an older game (or not at all, with legends in the settings):
         // keep the upgraded one, so the chain runs once.
         upgraded = from == null ? !!this.meta?.legends : from < CHRONICLE_VERSION;
+        // Written by a newer game: read as far as this one knows it, never written
+        // back (storeChronicle), so nothing the newer game keeps is cut down to fit.
+        this.chronNewer = from > CHRONICLE_VERSION;
         if (unreadable) {
           // Keep the damaged text before the next save overwrites it, and say so on
           // the title screen. Older backups are never overwritten; each new break
@@ -277,8 +281,12 @@ export function installChronicleUi(UI) {
   };
   // Store the Chronicle. Returns false when the write failed.
   // chronUnsaved: the last write failed (storage full), so it is tried again later.
+  // A Chronicle from a newer game is left as it is (chronNewer): what this window
+  // adds stays in memory, and the title and game-over sheets say so.
   P.storeChronicle = function storeChronicle() {
-    const ok = store.set(CHRONICLE_KEY, this.chronicle());
+    const c = this.chronicle();
+    if (this.chronNewer) { this.chronUnsaved = false; this.chronPending = null; return true; }
+    const ok = store.set(CHRONICLE_KEY, c);
     if (ok) { this.chronText = store.raw(CHRONICLE_KEY); this.chronPending = null; }
     this.chronUnsaved = !ok;
     return ok;

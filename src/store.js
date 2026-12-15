@@ -72,6 +72,13 @@ export const store = {
   // that shape (backupChronicleText).
   getItem(k) { return ls().getItem(k); },
   setItem(k, v) { ls().setItem(k, v); },
-  // Can this page keep anything at all? (Not in some sandboxed frames.)
-  works() { try { ls().setItem(PROBE_KEY, '1'); ls().removeItem(PROBE_KEY); return true; } catch { return false; } },
+  // Can this page keep anything at all? (Not in some sandboxed frames.) Storage
+  // that is full still works: a quota error with something already stored is a
+  // full store, not a blocked one (old Safari's private mode, which holds nothing
+  // and refuses every write, stays not working).
+  works() {
+    try { ls().setItem(PROBE_KEY, '1'); ls().removeItem(PROBE_KEY); return true; } catch (e) {
+      try { return (/quota/i.test(e?.name || '') || e?.code === 22 || e?.code === 1014) && ls().length > 0; } catch { return false; }
+    }
+  },
 };

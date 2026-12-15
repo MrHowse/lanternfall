@@ -227,8 +227,9 @@ export function chronicleVersion(c) {
 // Bring a Chronicle up to CHRONICLE_VERSION. Returns { chron, from } with
 // `from` the version it had; chron is a new, normalised object (the input is
 // not changed). A Chronicle from a newer game than this one is left at its own
-// version (with anything missing filled in) so nothing a newer game wrote is
-// thrown away or marked as done.
+// version (with anything missing filled in, and cleaned to what this game
+// knows), so it is never marked as done; the UI never stores such a one back
+// (chronNewer in src/ui-chronicle.js), so nothing a newer game wrote is lost.
 export function migrateChronicle(c, ctx = {}) {
   if (!c || typeof c !== 'object' || Array.isArray(c)) return { chron: emptyChronicle(), from: CHRONICLE_VERSION };
   const from = chronicleVersion(c);
@@ -257,6 +258,12 @@ function fillChronicle(c) {
   out.totals = { ...e.totals, ...(out.totals && typeof out.totals === 'object' ? out.totals : {}) };
   for (const k of ['records', 'line', 'gutters', 'wardenMemory']) if (!Array.isArray(out[k])) out[k] = [];
   for (const k of ['lore', 'codex', 'hints', 'flags', 'mods']) if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {};
+  // What the lists hold, too: a damaged entry (a hand-mended file's null) is dropped,
+  // and Ama's names are a list of names (src/candles.js reads the wall its own careful way).
+  const obj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+  for (const k of ['records', 'line', 'gutters']) out[k] = out[k].filter(obj);
+  out.wardenMemory = out.wardenMemory.filter((x) => typeof x === 'string');
+  if ('ama' in out.flags) out.flags.ama = Array.isArray(out.flags.ama) ? out.flags.ama.filter((x) => typeof x === 'string') : [];
   const L = out.legends && typeof out.legends === 'object' && !Array.isArray(out.legends) ? out.legends : {};
   out.legends = { ...L };
   for (const k of ['met', 'slain', 'relics']) if (!L[k] || typeof L[k] !== 'object' || Array.isArray(L[k])) out.legends[k] = {};

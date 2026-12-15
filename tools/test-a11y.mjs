@@ -877,6 +877,48 @@ await test('fixes8 longrun-1: with the log full (300 lines), the shop, the Chape
   await page.keyboard.press('Escape');
 });
 
+await test('fixes8 r7fix-2: the Character sheet closes on r when r is the Character key (r is the Lore of Ruin tab only beside it)', async () => {
+  await begin(page, 'fx8-charkey-r');
+  const st = () => page.evaluate(() => ({ open: !document.getElementById('modal').hidden, tab: window.lanternfall.sheetTab }));
+  const was = await page.evaluate(() => { const ui = window.lanternfall, k = ui.meta.keys; ui.meta.keys = { act: { c: 'rest', r: 'char' }, dir: {} }; return k ?? null; });
+  try {
+    await page.keyboard.press('r'); assert.deepEqual(await st(), { open: true, tab: 'char' }, 'r opens the Character sheet');
+    await page.keyboard.press('r'); assert.equal((await st()).open, false, 'r closes it again');
+    await page.keyboard.press('r'); await page.keyboard.press('ArrowRight');
+    assert.deepEqual(await st(), { open: true, tab: 'lore' }, 'the arrows still reach the Lore of Ruin');
+    await page.keyboard.press('r'); assert.equal((await st()).open, false, 'and r closes it from there');
+  } finally { await page.evaluate((k) => { const ui = window.lanternfall; if (k) ui.meta.keys = k; else delete ui.meta.keys; if (!document.getElementById('modal').hidden) ui.closeModal(); }, was); }
+  // With the keys as they come, r still opens the Lore of Ruin tab and c closes the sheet.
+  await page.keyboard.press('c'); await page.keyboard.press('r');
+  assert.deepEqual(await st(), { open: true, tab: 'lore' });
+  await page.keyboard.press('c'); assert.equal((await st()).open, false);
+  await page.evaluate(() => { window.lanternfall.sheetTab = 'char'; });
+});
+
+await test('fixes8 r7fix-3: Esc from the sheet a Walk their road button opened puts focus back on that button, which has no id', async () => {
+  await begin(page, 'fx8-walkfocus');
+  const line = await page.evaluate(() => {
+    const c = window.lanternfall.chronicle(), was = c.line;
+    c.line = ['Ash', 'Bryn'].map((name, i) => ({ name, night: 2 - i, depth: 3, seed: `fx8-road-${i}`, x: 10, y: 10, levels: 99, place: 'Depth 3' }));
+    return was;
+  });
+  try {
+    await page.keyboard.press('Escape');
+    await page.focus('#t-chron'); await page.keyboard.press('Enter');
+    await page.keyboard.press('3');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#sheet [data-walk]').length), 2);
+    await page.focus('#sheet [data-walk="1"]'); await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.querySelector('#sheet h2')?.textContent), 'Bryn’s road');
+    await page.evaluate(() => document.activeElement.blur?.());
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => document.querySelector('#sheet h2')?.textContent), 'The Chronicle');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset?.walk ?? document.activeElement.id), '1', 'on the button pressed');
+    // Buttons with an id still come back by it: on to the title, on The Chronicle.
+    await page.focus('#ch-back'); await page.keyboard.press('Enter');
+    assert.equal(await where(page), 'in t-chron');
+  } finally { await page.evaluate((l) => { const ui = window.lanternfall; ui.chronicle().line = l; ui.closeModal(); }, line); }
+});
+
 await test('no page errors', () => { assert.deepEqual(errors, []); });
 
 await browser.close();

@@ -48,7 +48,8 @@ screen until you use it) puts it back. Undo puts back the state from just before
 the import, so it also drops anything played since the import: export first if
 you want to keep that. A file from an older version of the
 game is brought up to date; a descent in it saved by another version can't be
-continued, so it is set aside, not deleted (and so is one that Undo import puts back). A file that isn't a Lanternfall
+continued, so it is set aside, not deleted (and so is one that Undo import puts back);
+one a newer version saved is taken up again by that version. A file that isn't a Lanternfall
 export, or is damaged, is refused and nothing changes. Nothing is sent anywhere.
 
 ## Play
