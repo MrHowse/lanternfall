@@ -240,6 +240,31 @@ test('lullaby sleeps what is near (not the Warden); the lamplit eye marks all in
   for (const m of [a, b, far]) assert.ok(m.status.marked > 0, 'marked');
 });
 
+test('magic-5: the lullaby and thrown canal water count only what you see, and tell of the rest without a number', () => {
+  // Shuttered, in the lit room with its east end dark: a goblin in the light is seen, one in the dark is not.
+  const setup = (seed) => {
+    const g = still(run(seed)), lv = g.level, p = g.player;
+    g.setDial(0, true);
+    for (let y = p.y - 5; y <= p.y + 5; y++) for (let x = p.x + 4; x <= p.x + 7; x++) lv.lit[idx(lv, x, y)] = 0;
+    lv.version = (lv.version || 0) + 1; g.lightDirty(); g.afterMove();
+    const seen = at(g, 'goblin', 3, 0), dark = at(g, 'goblin', 4, 0);
+    assert.ok(g.canSee(seen) && !g.canSee(dark), 'one seen, one not');
+    return { g, seen, dark };
+  };
+  const l = setup('lull-unseen');
+  l.g.brewLullaby();
+  assert.ok(l.seen.asleep && l.dark.asleep, 'both sleep');
+  assert.equal(l.g.s.log.at(-1).text, BREW_TEXT.lullaby(1, 1));
+  assert.match(BREW_TEXT.lullaby(1, 1), /Something nearby sags and falls asleep\. Something more, out of your sight, goes quiet too\./);
+  assert.equal(BREW_TEXT.lullaby(0, 1), 'A slow old song rises off the page. Something out of your sight goes quiet.');
+  const c = setup('canal-unseen');
+  c.g.brewForgetThrown(c.seen.x, c.seen.y);
+  assert.ok(!c.seen.hunting && !c.dark.hunting, 'both forget you');
+  assert.equal(c.g.s.log.at(-1).text, BREW_TEXT.canalThrown(1, 1));
+  assert.doesNotMatch(BREW_TEXT.canalThrown(1, 1), /2 creatures/);
+  assert.equal(BREW_TEXT.canalThrown(0, 1), 'Brackish water splashes across the floor. Something out of your sight loses you.');
+});
+
 test('slipping hops you 3 to 7 tiles to a spot with nothing awake beside it', () => {
   for (let s = 0; s < 6; s++) {
     const g = still(run(`slip-${s}`));

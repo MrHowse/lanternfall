@@ -247,10 +247,18 @@ test('a wand of light does not light an umbral arch for good (sim-799: it sealed
   const g = arena('lightpath', 8);
   const lv = g.level;
   lv.tiles[idx(lv, 25, 19)] = T.UMBRAL_DOOR;
+  delete lv.umbral; lv.version++;
+  g.setDial(0, true); // (your own lantern would light it anyway)
   g.lightPath([[24, 19]]);
+  g.lightDirty();
   assert.equal(lv.lit[idx(lv, 24, 19)], 1);
   assert.equal(lv.lit[idx(lv, 23, 18)], 1);
-  assert.equal(lv.lit[idx(lv, 25, 19)], 0, 'the arch holds no light');
+  // Not found, the arch only looks lit, like the wall it seems to be (magic-2): it holds no light, and stays open.
+  assert.equal(g.umbralLitAt(25, 19, null), false, 'the arch holds no light');
+  g.knowHollow(idx(lv, 25, 19));
+  assert.equal(lv.lit[idx(lv, 25, 19)], 0, 'found, it is dark');
+  g.lightPath([[24, 19]]);
+  assert.equal(lv.lit[idx(lv, 25, 19)], 0, 'found, it takes no light at all');
 });
 
 test('a full pack drops nothing onto a tile where something else lies (sim-802: a pick-up and drop loop)', () => {

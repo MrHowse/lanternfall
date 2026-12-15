@@ -223,6 +223,55 @@ test('magic-5: Soot Veil, Searing Glass and the beaconstaff count only what you 
   assert.equal(last(b), 'The beacon bursts, and lamplight floods the ground.');
 });
 
+test('magic-5: Searing Glass counts by real sight: a thing behind smoke is seared but not counted', () => {
+  const g = arena('sear-smoke', 9, 8);
+  g.setDial(1, true); g.lightDirty(); g.afterMove();
+  const o = put(g, 'ogre', 28, 19);
+  g.addSurface(25, 19, 'smoke'); g.lightDirty(); g.afterMove();
+  assert.ok(!g.canSee(o), 'behind the smoke');
+  const hp = o.hp;
+  assert.equal(g.cast('sear', 30, 19), true);
+  assert.ok(o.hp < hp, 'the beam passes smoke');
+  assert.ok(!g.canSee(o), 'and sight does not');
+  assert.ok(g.s.log.some((l) => l.text === MAGIC_TEXT.searHit(0, 1)), g.s.log.map((l) => l.text).join(' | '));
+});
+
+test('magic-2: lasting light lies on unfound umbral ground like the chasm or rock it looks like, and never holds there', () => {
+  const g = arena('lasting-umbral', 9, 8), lv = g.level, p = g.player;
+  g.setDial(1, true);
+  // A chasm band with a bridge you have not found, and an arch you have not found in the north wall.
+  for (let y = 14; y <= 24; y++) for (let x = 26; x <= 29; x++) lv.tiles[idx(lv, x, y)] = T.CHASM;
+  lv.tiles[idx(lv, 27, 19)] = T.UMBRAL_BRIDGE; lv.tiles[idx(lv, 34, 13)] = T.UMBRAL_DOOR;
+  delete lv.umbral; lv.hollow = []; lv.version++; g.lightDirty(); g.afterMove();
+  const B = idx(lv, 27, 19), A = idx(lv, 34, 13);
+  const look = (i) => { g.lightDirty(); g.afterMove(); g.umbralRefresh(false); return [g.lightMap()[i], g.vis[i]]; };
+  // The beaconstaff over the chasm: no dark gap on the bridge.
+  const st = g.makeItem('st_beacon', { charges: 2 }); g.addToInventory(st);
+  assert.equal(g.zapWand(st.id, 28, 19), true);
+  assert.deepEqual(look(B), look(idx(lv, 26, 19)), 'the bridge is lit as the chasm beside it');
+  assert.deepEqual(look(B), [1, 1]);
+  assert.equal(g.hollowKnown(B), false, 'seen in that light, it is not found');
+  assert.equal(g.tileLook(27, 19)?.name, TILE[T.CHASM].name);
+  assert.equal(g.umbralLitAt(27, 19, null), false, 'and it holds (sim-296)');
+  // A scroll of radiance by the arch: lit as the wall either side of it, and the arch still opens.
+  g.lightArea(34, 15, 4);
+  assert.deepEqual(look(A), look(idx(lv, 33, 13)), 'the arch is lit as the wall');
+  assert.equal(g.hollowKnown(A), false);
+  assert.equal(g.umbralLitAt(34, 13, null), false, 'the arch holds no light');
+  // The wand of dawn the same.
+  g.identify('w_light');
+  const w = g.makeItem('w_light', { charges: 3 }); p.inv.push(w);
+  lv.lit.fill(0); delete lv.lookLit; lv.version++;
+  assert.equal(g.zapWand(w.id, 31, 19), true);
+  assert.deepEqual(look(B), look(idx(lv, 28, 19)));
+  assert.equal(g.umbralLitAt(27, 19, null), false);
+  // Found (a knock, a step), it is umbral ground again, and dark.
+  g.knowHollow(B);
+  assert.equal(look(B)[0], 0, 'found, the bridge is dark');
+  assert.ok(!lv.lookLit.includes(B));
+  assert.equal(g.umbralLitAt(27, 19, null), false);
+});
+
 test('Moth-lure: a mote of light (radius 1) for 10 + 5F turns and a noise there; never by umbral ground; an eater drinks it', () => {
   const g = arena('lure', 5, 3), lv = g.level;
   g.setDial(2, true);

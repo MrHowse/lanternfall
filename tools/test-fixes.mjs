@@ -3407,6 +3407,34 @@ test('items-1: an unknown wand zaps as a plain bolt in its wood’s colour, and 
   assert.ok(g.fx.some((e) => e.t === 'proj' && e.glyph === reg.item.w_swap.bolt && e.colour === reg.item.w_swap.colour));
 });
 
+test('items-1: an unknown wand zapped at something you cannot see draws nothing of its own (no bile, dread, haste or blink)', () => {
+  for (const [type, own] of [['w_gall', 'gall'], ['w_fright', 'dread'], ['w_quicken', 'quicken'], ['w_tele', 'blink']]) {
+    const g = newGame(`items1-own-${type}`), p = g.player;
+    quiet(() => g.enterLevel(5));
+    g.s.monsters = []; g.s.items = []; g.s.wanderers = 1e9;
+    const lv = g.level;
+    for (let y = 14; y <= 24; y++) for (let x = 8; x <= 50; x++) lv.tiles[idx(lv, x, y)] = T.FLOOR;
+    lv.traps = []; lv.lamp = null; lv.darkZones = []; delete lv.surf; lv.lit.fill(0); lv.seen.fill(1);
+    p.x = 22; p.y = 19; p.oil = 1000;
+    quiet(() => { g.setDial(1, true); lv.version = (lv.version || 0) + 1; g.lightDirty(); g.afterMove(); });
+    const m = g.spawn('goblin', 28, 19, { asleep: false }); quiet(() => g.afterMove());
+    assert.ok(!g.canSee(m), `${type}: the goblin is in the dark`);
+    const w = g.makeItem(type, { charges: 5 }); p.inv.push(w);
+    g.fx = []; g.monsterTurn = () => {};
+    assert.equal(quiet(() => g.zapWand(w.id, 28, 19)), true);
+    assert.ok(!g.isKnown(w), `${type} stays unknown`);
+    assert.equal(g.s.log.at(-1).text, 'Nothing obvious happens.');
+    assert.ok(!g.fx.some((e) => e.t === own), `${type}: ${JSON.stringify(g.fx.map((e) => e.t))}`);
+    // Known, and in sight, it draws its own as ever.
+    g.identify(type);
+    const m2 = g.spawn('goblin', 24, 19, { asleep: false }); quiet(() => g.afterMove());
+    g.fx = [];
+    quiet(() => g.zapWand(w.id, 24, 19));
+    assert.ok(g.fx.some((e) => e.t === own), `${type} known: ${JSON.stringify(g.fx.map((e) => e.t))}`);
+    assert.ok(m2);
+  }
+});
+
 test('r6sight-4: a mod mimic posing as a wand or staff shows the charges one found below always has; a bundle is unmasked by its count', () => {
   const lines = (g, fn) => { const n = g.s.log.length; quiet(fn); return g.s.log.slice(n).map((e) => e.text); };
   const mk = (id, glyph, name) => ({ name: id, setup(api) { api.addMonster({ id, name, glyph: 'm', colour: '#a08060', hp: 20, atk: '1d6', acc: 60, dodge: 5, armour: 1, speed: 100, xp: 10, depth: [3, 10], freq: 0, mimic: { glyph, colour: '#cccccc', name: 'a thing' } }); } });

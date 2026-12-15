@@ -362,7 +362,12 @@ test('lasting light never holds on umbral ground, so a night cache cannot seal y
       if (!list.length) continue;
       const i = list[0], x = i % lv.w, y = (i / lv.w) | 0;
       g.lightArea(x, y, 3);
-      assert.equal(lv.lit[i], 0, 'the umbral tile stays dark');
+      g.lightDirty();
+      // Not found, it only looks lit (magic-2): the umbral rules see it dark, and it holds.
+      assert.equal(g.umbralLitAt(x, y, null), false, 'the umbral tile holds');
+      assert.equal(lv.lit[i], g.hollowKnown(i) ? 0 : 1);
+      g.knowHollow(i);
+      assert.equal(lv.lit[i], 0, 'found, the umbral tile is dark');
       assert.ok(lv.lit.some((v, j) => v && Math.abs((j % lv.w) - x) <= 3 && Math.abs(((j / lv.w) | 0) - y) <= 3), 'the ground round it is lit');
       done = true;
     }

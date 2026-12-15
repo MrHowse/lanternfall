@@ -551,7 +551,10 @@ wand: there are now 23 potion looks, 37 scroll titles and 20 wand woods
 (`POTION_LOOKS`, `SCROLL_WORDS`, `WAND_WOODS` in `src/data/items.js`), so every kind
 keeps its own disguise. An unknown wand zaps as a plain bolt (`*`) in its wood's
 colour, and is refused at a wall by the shape you believe it has (`zapShape`),
-as the aim preview shows it; its own `bolt`, `colour` and `shape` show once known. A mod that adds more potions than looks shares a look
+as the aim preview shows it; its own `bolt`, `colour` and `shape` show once known.
+Zapped at something you cannot see, so that `zap` returns `false`, an unknown wand
+draws nothing its `zap` pushed to `game.fx` but blows, deaths and moves (which keep
+their own sight rules): no burst, flash or blink names it. A mod that adds more potions than looks shares a look
 between two kinds (the list wraps round); add looks to the arrays if you add many.
 
 Two new item fields:
@@ -1775,7 +1778,8 @@ resistances, so the ward pays only what would reach you, and a blow it soaks
 whole deals 0); per level, `level.motes` and `level.sear`, both
 `[[x, y, untilTurn], ...]`, plain JSON saved with the level (`SAVE_VERSION` 11),
 added as lights of kind `'mote'` (radius 1) and `'sear'` (radius 0). No spell's
-light holds on umbral ground.
+light holds on umbral ground you have found; Searing Glass lights ground you have
+not found like the rock or chasm it looks like, and it unweaves for those turns.
 
 **The nine spells** (numbers in `SPELLS`, on `--tune`: `--tune SPELLS.ember.cost=15`):
 
@@ -1794,7 +1798,8 @@ light holds on umbral ground.
 Aimed tile spells take a floor tile on your map along a clear line from you,
 lit or not. Umbral ground you have not found (`hollowKnown`) is the rock or chasm
 it looks like (`tileLook`) to every aim. The log counts only what you can see
-(`canSee`): Soot Veil and Searing Glass tell of the rest without a number.
+(`canSee`, after the light it lays): Soot Veil and Searing Glass tell of the
+rest without a number.
 
 **The Warden remembers a wickwright** (`WARDEN_ADAPT.wickwright`): its
 `m.memory.spellWard` (`SPELL_WARD`, 0.5) is the share of a spell's damage it
@@ -2247,6 +2252,14 @@ Some things in the undercity are only there in the dark. Tiles 21-24 in
   relights as you climb out;
 - if you are `gloamed`, your own lantern stops counting, but every other light
   still does (a light map built without the `'lantern'` source).
+
+Lasting light (`game.lightArea`, `game.lightPath`, through `game.layLight(i)`)
+never holds on umbral ground: a night cache's arch lit for good would seal you
+in. On ground you have found it is not laid at all. On ground you have not
+found it is laid in `lv.lit`, so the cell looks lit like the chasm or rock
+round it, and listed in `level.lookLit` (tile indices, saved with the level),
+which `umbralLitAt` and `umbralRefresh` ignore (`game.umbralLight(map, i)`).
+Finding the tile (`game.knowHollow`) takes that light off it.
 
 Monsters with `umbral: true` (gloom shades, hushwraiths) walk umbral ground in
 any light, and no monster ever steps into a chasm. `game.avoidUmbral = true`

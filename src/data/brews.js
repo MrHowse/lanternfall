@@ -52,14 +52,16 @@ export const BREW_TEXT = {
   gallDrunk: 'Bitter, green and wrong. Your stomach knots.',
   canalDrunk: 'Brackish canal water. The streets you walked slip out of your head like silt.',
   canalTown: 'Brackish canal water. Your head swims for a moment, but you know Emberwell’s few lit streets too well to lose them.',
-  canalThrown: (n) => (n ? `Brackish water splashes over ${n === 1 ? 'something' : `${n} creatures`}. ${n === 1 ? 'It looks' : 'They look'} about, puzzled, as if ${n === 1 ? 'it has' : 'they have'} forgotten you.` : 'Brackish water splashes across the floor.'),
+  // n: hunters it splashed that you can see; unseen: any more out of your sight (told without a number).
+  canalThrown: (n, unseen = 0) => (n ? `Brackish water splashes over ${n === 1 ? 'something' : `${n} creatures`}. ${n === 1 ? 'It looks' : 'They look'} about, puzzled, as if ${n === 1 ? 'it has' : 'they have'} forgotten you.${unseen ? ' Something more, out of your sight, loses you too.' : ''}` : `Brackish water splashes across the floor.${unseen ? ' Something out of your sight loses you.' : ''}`),
   knowing: (name) => `Your thoughts go very clear. You know at once: it is a ${name}.`,
   knowingNone: 'Your thoughts go very clear, but there is nothing you carry you do not already know.',
   soot: 'You cough up a cloud of black soot. It hangs around you, thick as a cellar.',
   kilnmark: (name, affix) => `The page burns away in your hands, and the mark of the Great Kiln sears itself into your ${name}: it is ${affix} now.`,
   kilnmarkNone: 'The page burns away in your hands, looking for a weapon or armour to mark. You wear none.',
   kilnmarkCursed: (name) => `The mark sears into your ${name}, but the curse on it drinks the heat. Nothing changes.`,
-  lullaby: (n) => (n ? `A slow old song rises off the page. ${n === 1 ? 'Something nearby sags' : `${n} creatures nearby sag`} and fall${n === 1 ? 's' : ''} asleep.` : 'A slow old song rises off the page. Nothing near is listening.'),
+  // n: sleepers you can see; unseen: any more out of your sight (told without a number).
+  lullaby: (n, unseen = 0) => (n ? `A slow old song rises off the page. ${n === 1 ? 'Something nearby sags' : `${n} creatures nearby sag`} and fall${n === 1 ? 's' : ''} asleep.${unseen ? ' Something more, out of your sight, goes quiet too.' : ''}` : unseen ? 'A slow old song rises off the page. Something out of your sight goes quiet.' : 'A slow old song rises off the page. Nothing near is listening.'),
   eye: (n) => (n ? `A lamplit eye opens on the page and stares. ${n === 1 ? 'The thing it looks at is' : `The ${n} things it looks at are`} marked: you see ${n === 1 ? 'it' : 'them'} anywhere in your sight, and hit ${n === 1 ? 'it' : 'them'} more often.` : 'A lamplit eye opens on the page, finds nothing to stare at, and closes.'),
   slip: 'The floor slides under you, and you are a few steps away.',
   slipNone: 'The floor shivers, but there is nowhere near to slip to.',

@@ -1895,7 +1895,11 @@ export class Game {
       this.zapFx(known ? d : { shape: 'bolt', bolt: '*', colour: this.itemColour(it) }, z);
       const shape = d.shape || 'bolt';
       const reflected = (shape === 'bolt' || shape === 'ball') && z.target && this.mdef(z.target).reflect;
+      const fx0 = this.fx.length;
       const seen = reflected ? this.reflectZap(d, z) : d.zap(this, z) !== false;
+      // Nothing seen, an unknown wand draws nothing of its own (bile, dread, a blink) where you cannot see:
+      // its look and sound would name it. Blows, deaths and moves keep the engine's own sight rules.
+      if (!known && !seen) this.fx.splice(fx0, Infinity, ...this.fx.slice(fx0).filter((e) => 'hidden' in e || DEATH_FX.has(e.t) || e.t === 'move'));
       if (!known) {
         if (seen) { this.identify(d.id); this.msg(`It is a ${d.name}! ${it.charges} charge${it.charges === 1 ? '' : 's'} left.`, 'info'); }
         else this.msg('Nothing obvious happens.', 'dim');
@@ -1951,11 +1955,11 @@ export class Game {
   // Light a path, and the tiles either side of it, for good. Umbral ground does
   // not hold it, as with lightArea below: a wand of light zapped past a night
   // cache's arch lit the arch for good and sealed the bot in (sim-799, after the
-  // sweep's item 2).
+  // sweep's item 2). Ground you have not found only looks lit (layLight, src/umbral.js).
   lightPath(path) {
     const lv = this.level;
     for (const [x, y] of path) {
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inside(lv, x + dx, y + dy) && !TILE[tileAt(lv, x + dx, y + dy)]?.umbral) lv.lit[idx(lv, x + dx, y + dy)] = 1;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inside(lv, x + dx, y + dy)) this.layLight(idx(lv, x + dx, y + dy));
     }
   }
 
@@ -2020,11 +2024,12 @@ export class Game {
 
   // Lasting light (a scroll of radiance, a beaconstaff). Umbral ground does not
   // hold it (TILE.umbral): lit for good, a night cache's arch would seal you in
-  // for ever (sim-296, the variety sweep, item 4).
+  // for ever (sim-296, the variety sweep, item 4). Ground you have not found only
+  // looks lit, like the rock or chasm it seems to be (layLight, src/umbral.js).
   lightArea(cx, cy, r) {
     const lv = this.level;
     for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
-      if (inside(lv, x, y) && edist(x, y, cx, cy) <= r && !TILE[tileAt(lv, x, y)]?.umbral) lv.lit[idx(lv, x, y)] = 1;
+      if (inside(lv, x, y) && edist(x, y, cx, cy) <= r) this.layLight(idx(lv, x, y));
     }
     this.fx.push({ t: 'radiance', x: cx, y: cy, r });
   }
@@ -2139,6 +2144,7 @@ export class Game {
     const s = this.s, p = this.player;
     s.dawn = { carrying: true, depth: s.depth, turn: s.turn };
     this.msg(`You lift the Dawnstone from ${this.placeName(s.depth)}. Warm light fills the Undercroft for the first time in an age.`, 'story');
+    delete this.level.lookLit; // the dawn's light holds everywhere, unfound ground too
     this.dawn();
     const options = this.reg.endings.filter((e) => { try { return e.id === 'end' || !e.ok || e.ok(this); } catch { return false; } })
       .map((e) => ({ id: e.id, name: e.name, desc: e.desc }))

@@ -938,21 +938,30 @@ What changed, newest first, written for players. Each entry ends with a short
   Searing Glass left a dark gap on a hidden bridge. To your aims an arch or
   bridge you have not found is the rock or chasm it looks like: a mote there
   gutters out with its oil spent, and the beam lights the bridge as it would
-  the chasm (it fades from under your light, as under the lantern).
+  the chasm (it fades from under your light, as under the lantern). Lasting
+  light (the wand of dawn, the beaconstaff, a scroll of radiance) left the same
+  dark cell on a hidden bridge or arch; it now lies there as on the chasm or
+  rock round it, though it still never holds the bridge or seals the arch, and
+  once you find one it is dark again.
 - **Candle's Way never leads through rock.** Said shuttered, its ember trail
   could run through an umbral arch you had not found, straight through what
   your map shows as a wall. It now plans only over ground you know of.
 - **Workings count only what you see.** Saint Ivo's Censer, Soot Veil,
-  Searing Glass and the beaconstaff counted monsters out of your sight in the
-  log ("one thing of the dark burns in it" with nothing in view). They still
-  reach whatever is there, and now say so without a number: "something out of
-  your sight". The Censer's description no longer says "that you can see".
+  Searing Glass, the beaconstaff, the scroll of lullaby and thrown canal water
+  counted monsters out of your sight in the log ("one thing of the dark burns
+  in it" with nothing in view, "Brackish water splashes over 2 creatures" in
+  the dark). They still reach whatever is there, and now say so without a
+  number: "something out of your sight". Searing Glass counts what its light
+  really lets you see, so an ogre behind smoke is seared but not counted. The
+  Censer's description no longer says "that you can see".
 - **An unknown wand no longer gives itself away when zapped.** Each wand drew
   its own bolt and colour even when nothing obvious happened, so one charge
   named it whatever its wood. An unknown wand now zaps as a plain bolt in its
   wood's colour. And at a wall beside you every unknown wand is refused, as the
   aim shows; before, only a wand of digging went through, which told you what
-  it was.
+  it was. Zapped at something you cannot see, an unknown wand no longer draws
+  or sounds its own effect there either (the bile of gall, the dread of
+  fright, the rush of quickening, the flash of banishing).
 
 ## Sound, sight and controls (December 2026)
 

@@ -105,15 +105,15 @@ export const brewMethods = {
   },
   // Canal water, thrown: everything it splashes that was hunting you loses you.
   brewForgetThrown(x, y) {
-    let n = 0;
+    let n = 0, unseen = 0; // counted only if you see it; the rest told without a number
     this.splash(x, y, 1, (m) => {
       if (m === this.player) return;
-      if (m.hunting || m.target || m.investigate) n++;
+      if (m.hunting || m.target || m.investigate) { if (this.canSee(m)) n++; else unseen++; }
       m.hunting = false; m.target = null; m.lost = 0; m.investigate = null;
     }, '#7a8a5a');
     this.fx.push({ t: 'forget', x, y });
-    this.msg(BREW_TEXT.canalThrown(n), 'info');
-    return n;
+    this.msg(BREW_TEXT.canalThrown(n, unseen), 'info');
+    return n + unseen;
   },
   // Knowing: one unknown kind you carry, chosen at random, becomes known.
   brewKnowing() {
@@ -173,18 +173,18 @@ export const brewMethods = {
   // Lullaby: everything within r (walls in the way stop the song) falls asleep.
   brewLullaby() {
     const p = this.player, r = BREWS.lullaby.r;
-    let n = 0;
+    let n = 0, unseen = 0;
     for (const m of this.s.monsters) {
       if (m.hp <= 0 || m.disguised || m.asleep) continue;
       const d = this.mdef(m);
       if (d.townsfolk || m.peaceful || d.boss || cheb(m.x, m.y, p.x, p.y) > r || !this.blastReaches(p.x, p.y, m.x, m.y)) continue;
       m.asleep = true; m.hunting = false; m.target = null; m.investigate = null;
       this.cancelTell?.(m);
-      n++;
+      if (this.canSee(m)) n++; else unseen++; // counted only if you see it; the rest told without a number
     }
     this.fx.push({ t: 'lull', x: p.x, y: p.y, r });
-    this.msg(BREW_TEXT.lullaby(n), 'magic');
-    return n;
+    this.msg(BREW_TEXT.lullaby(n, unseen), 'magic');
+    return n + unseen;
   },
   // The lamplit eye: every creature in sight is marked, as by a Lance.
   brewEye() {

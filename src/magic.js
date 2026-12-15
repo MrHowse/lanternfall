@@ -388,8 +388,10 @@ export const SPELL_ACTS = {
       const lit = z.path.filter(([a, b]) => g.spellLightHolds(a, b) || g.hollowKnown?.(idx(lv, a, b)) === false).map(([a, b]) => [a, b, until]);
       if (keep.length || lit.length) lv.sear = [...keep, ...lit];
       const hit = z.monsters.filter((m) => m.hp > 0 && !g.harmless(m));
-      // Counted only if you see it, or will in the beam's light (a shadow is seen only on lasting light or beside you).
-      const shown = hit.filter((m) => g.canSee(m) || (!g.mdef(m).shadow && lit.some(([a, b]) => a === m.x && b === m.y))).length;
+      // Counted only if you see it in the beam's light: sight again first, as the beaconstaff
+      // (the beam passes smoke, sight does not; a shadow is seen only on lasting light or beside you).
+      g.lightDirty(); g.afterMove({ quiet: true });
+      const shown = hit.filter((m) => g.canSee(m)).length;
       if (hit.length) g.msg(MAGIC_TEXT.searHit(shown, hit.length - shown), 'hit');
       for (const m of hit) {
         const d = g.mdef(m);

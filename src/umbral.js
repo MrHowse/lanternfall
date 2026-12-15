@@ -47,10 +47,26 @@ export const umbralMethods = {
     const ashore = this.planAshore && this.player.swim?.dial > 0 && this.player.oil > 0 && this.carried?.();
     if (who === this.player && (this.carriedLit() || ashore)) {
       // (Inside a shard's dark, even your own light is drunk.)
-      if (!this.player.status.gloamed) return !this.inGloam(x, y) || this.lightMap()[i] > 0;
-      return this.lightMapWithout('lantern')[i] > 0;
+      if (!this.player.status.gloamed) return !this.inGloam(x, y) || this.umbralLight(this.lightMap(), i);
+      return this.umbralLight(this.lightMapWithout('lantern'), i);
     }
-    return this.lightMap()[i] > 0;
+    return this.umbralLight(this.lightMap(), i);
+  },
+  // Does light touch cell i of a light map, for umbral ground? Lasting light laid
+  // on ground you have not found (level.lookLit, layLight) only looks lit: it does not.
+  umbralLight(map, i) { return map[i] === 2 || (map[i] === 1 && !this.level.lookLit?.includes(i)); },
+  // Lay lasting light on cell i (lightArea, lightPath). Umbral ground does not hold
+  // it (sim-296: a night cache's arch lit for good would seal you in). Found, it
+  // stays dark; not found, it looks lit like the chasm or rock it seems to be (a
+  // dark cell in a lit row would give it away), listed in level.lookLit, which the
+  // umbral rules ignore and which goes once you find it (knowHollow).
+  layLight(i) {
+    const lv = this.level;
+    if (!TILE[lv.tiles[i]]?.umbral) { lv.lit[i] = 1; return; }
+    if (this.hollowKnown(i)) return;
+    lv.lit[i] = 1;
+    lv.lookLit ||= [];
+    if (!lv.lookLit.includes(i)) lv.lookLit.push(i);
   },
   // The 'walkable' filter.
   umbralWalkable(ok, x, y, who) {
@@ -94,6 +110,9 @@ export const umbralMethods = {
   knowHollow(i) {
     const lv = this.level;
     lv.hollow ||= [];
+    // Lasting light that only looked lit on it goes: found, it is umbral ground, and dark.
+    const k = lv.lookLit?.indexOf(i) ?? -1;
+    if (k >= 0) { lv.lookLit.splice(k, 1); lv.lit[i] = 0; lv.version = (lv.version || 0) + 1; this.lightDirty?.(); }
     if (!lv.hollow.includes(i)) { lv.hollow.push(i); return true; }
     return false;
   },
@@ -111,15 +130,15 @@ export const umbralMethods = {
       lv.umbralLit ||= [];
       let changed = false;
       for (let k = 0; k < list.length; k++) {
-        const i = list[k], lit = map[i] > 0 ? 1 : 0, was = lv.umbralLit[k];
+        const i = list[k], lit = this.umbralLight(map, i) ? 1 : 0, was = lv.umbralLit[k];
         if (lit !== was) {
           lv.umbralLit[k] = lit;
           changed = true;
           // Violet motes where light has just found one you could see.
           if (lit && was != null && (this.los?.[i] || this.hollowKnown(i))) { this.fx.push({ t: 'unweave', x: i % lv.w, y: (i / lv.w) | 0 }); this.discover?.('unweave'); }
         }
-        // Close by in the dark, you can make them out.
-        if (!lit && this.vis?.[i]) this.knowHollow(i);
+        // Close by in the dark, you can make them out (not under lasting light that only looks lit).
+        if (!map[i] && this.vis?.[i]) this.knowHollow(i);
       }
       if (changed) lv.version = (lv.version || 0) + 1;
       // Monsters and items on ground that has just gone.
