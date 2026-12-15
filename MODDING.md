@@ -1410,7 +1410,8 @@ creature within `r` that the blast can reach: walls and closed doors shield whoe
 puts a monster on your trail at your place (`m.hunting`, `m.target`); any other
 source (`null` for a burn or poison ticking, a trap or the world's fire, or
 another monster) only wakes it, and it finds you by sight if it can, so a hood,
-the potion of the unseen and `game.teleportMonster(m)` hold. A death is yours
+the potion of the unseen and `game.teleportMonster(m)` hold (a splitting
+monster's new half knows what its parent knows). A death is yours
 (experience, kills, contracts) when `source` is `game.player`, the kind is
 `'fire'` or `'lightning'`, or it is a `'burning'` or `'poison'` tick whose burn
 or poison is yours: `m.burnNotYours` marks a monster's fire (see Tells), and
@@ -4088,9 +4089,10 @@ The props behave on their own: walk into a **barrel** to shove it one tile (neve
 onto an item, a set-down lantern or a lit gutterlight); any
 fire next to it (a fire potion, a burning monster, burning oil) blows it up
 (radius 2, 3d6, and its neighbours catch a turn later). A barrel only a
-monster's fire set off (a creature burning with `m.burnNotYours`, fire marked in
-`lv.surfBy`) goes up as theirs: its blast hurts monsters as `'scald'`, and the
-burns it leaves, its slick and the barrels it sets hissing (`lv.fuses` entries
+monster's fire set off (a creature burning with `m.burnNotYours`, a monster's own
+fiery blow, fire marked in `lv.surfBy`) goes up as theirs: its blast hurts monsters
+as `'scald'`, and the burns it leaves, the oil and grease it lights, its slick, the
+torches of those it kills and the barrels it sets hissing (`lv.fuses` entries
 `[x, y, turn, 1]`) are not yours either. Walk into a **brazier**
 twice and it tips over the way you pushed, spilling burning coals in a line of 3.
 Anything thrown, shot or zapped across a **chandelier** floor brings the

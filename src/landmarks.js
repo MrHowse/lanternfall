@@ -423,6 +423,8 @@ export const landmarkMethods = {
     const R = BARREL_BLAST.r, cells = [];
     for (let yy = y - R; yy <= y + R; yy++) for (let xx = x - R; xx <= x + R; xx++) if (inside(lv, xx, yy)) cells.push([xx, yy]);
     this.fx.push({ t: 'dust', cells });
+    // Its fire (the splash lighting the oil and grease round it, the slick it lays) is whose the barrel is.
+    const blast = () => {
     this.splash(x, y, R, (m) => {
       if (m.hp <= 0) return;
       // A monster's fire hurts as 'scald' (as its tell does, src/tells.js): no kill of yours.
@@ -433,9 +435,10 @@ export const landmarkMethods = {
     if (this.addSurface) {
       for (let yy = y - S; yy <= y + S; yy++) for (let xx = x - S; xx <= x + S; xx++) if (inside(lv, xx, yy) && WALK(lv.tiles[idx(lv, xx, yy)])) this.addSurface(xx, yy, 'oil');
       // The slick is alight where the barrel stood; the fire runs out across it over the next turns (src/surfaces.js).
-      if (theirs) this.fireTheirs(true, () => this.addSurface(x, y, 'fire'));
-      else this.addSurface(x, y, 'fire');
+      this.addSurface(x, y, 'fire');
     }
+    };
+    if (this.fireTheirs) this.fireTheirs(theirs, blast); else blast();
     this.noise(x, y, 9, 'burst');
     let caught = 0;
     for (const [xx, yy] of cells) {

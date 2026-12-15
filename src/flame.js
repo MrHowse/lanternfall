@@ -173,7 +173,7 @@ export const flameMethods = {
     if (!d) return false;
     if (F.done[g.id]) { this.msg(`${first(d.name)}'s lantern burns quietly. You have already done what you came to do here.`, 'dim'); return false; }
     const options = [{ id: 'oil', name: 'Take the oil', desc: `Pour its ${d.oil} oil into your own lantern${p.oil + d.oil > p.maxOil ? ` (you have room for ${Math.max(0, Math.round(p.maxOil - p.oil))})` : ''}. It goes dark for good.` }];
-    if (d.heirloom?.item && this.reg.item[d.heirloom.item.type]) options.push({ id: 'heir', name: 'Take the heirloom', desc: `${first(d.name)}'s ${d.heirloom.label}. A little worn by the handing down. The light stays.` });
+    if (d.heirloom?.item && this.reg.item[d.heirloom.item.type]) options.push({ id: 'heir', name: 'Take the heirloom', desc: `${first(d.name)}'s ${d.heirloom.label}.${['weapon', 'armour'].includes(this.idef(d.heirloom.item)?.kind) ? ' A little worn by the handing down.' : ''} The light stays.` }); // a ring or charm is not worn (heirloomOf)
     options.push({ id: 'tend', name: 'Tend it', desc: `Pour in ${TEND_OIL} of your own oil. It burns ${TEND_NIGHTS} more nights for whoever comes after you.` });
     this.s.pendingChoice = {
       kind: 'gutter', id: g.id, x: g.x, y: g.y,

@@ -344,6 +344,11 @@ test('fixes8 items-2: a handed-down ring or charm keeps its worth: the handing d
   const charm = reg.items.find((d) => d.kind === 'charm' && !d.relic);
   const c = g.makeItem(charm.id); p.inv.push(c); p.equip.charm = c.id;
   assert.ok(!g.heirloomOf().item.ench, 'nor on a charm');
+  // The gutterlight's offer says it is worn only where the handing down wears it.
+  const offer = (heirloom) => { const { g: gg, gl } = gutterGame({ heirloom }); gg.offerGutter(gl); return gg.s.pendingChoice.options.find((o) => o.id === 'heir').desc; };
+  assert.doesNotMatch(offer(h), /worn/, 'a ring is not called worn');
+  assert.match(offer(h), /^Brannoc's ring of might\. The light stays\.$/);
+  assert.match(offer(REC().heirloom), /A little worn by the handing down/, 'a mace still is');
 });
 
 test('fixes8 items-4: an heirloom\'s possessive is its own article: "Bram\'s leather armour", never "a Bram\'s" or "your Bram\'s"', () => {

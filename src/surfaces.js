@@ -163,7 +163,7 @@ export const surfaceMethods = {
         const lit = lv.surf[idx(lv, xx, yy)] === FIRE_CODE; // already burning: relit, so yours
         if (!lit && !this.flammable(SURFACE_BY_CODE[lv.surf[idx(lv, xx, yy)]])) continue;
         if (dist(xx, yy, x, y) > r || !this.blastReaches(x, y, xx, yy)) continue;
-        if (lit) this.fireYours(xx, yy);
+        if (lit) { if (!this._fireTheirs) this.fireYours(xx, yy); } // a monster's fire leaves a burning cell whose it was
         else if (this.addSurface(xx, yy, 'fire') === 'fire') n++;
       }
     });
@@ -490,8 +490,8 @@ export const surfaceMethods = {
   // Returns the cell that caught, or null. The fire is whose the death was: one
   // struck down by another monster (source not you) drops a fire that is not
   // yours; with no source (burning, a vent's blast, the cold) it is not yours
-  // only if a monster's fire burnt it (m.burnNotYours), so a fire you or the
-  // world start is.
+  // only if a monster's fire burnt it (m.burnNotYours) or a monster's blast
+  // killed it (a barrel it set off, this._fireTheirs), so a fire you or the world start is.
   tallowDeath(m, source) {
     const lv = this.level;
     if (!m || !lv?.surf || !this.mdef(m)?.tallow || !this.tallowLevel()) return null;
@@ -505,7 +505,7 @@ export const surfaceMethods = {
     const what = this.surfaceAt(x, y);
     if (seen) this.msg(`${this.name(m, true)} drops its tallow torch into the ${what === 'grease' ? 'grease' : 'oil'}.`, 'warn');
     this.fx.push({ t: 'torch', x, y, cells: [[x, y]] });
-    if (this.fireTheirs(source ? source !== this.player : !!m.burnNotYours, () => this.addSurface(x, y, 'fire')) !== 'fire') return null;
+    if (this.fireTheirs(source ? source !== this.player : !!m.burnNotYours || !!this._fireTheirs, () => this.addSurface(x, y, 'fire')) !== 'fire') return null;
     if (seen) this.discover?.('tallow');
     return at;
   },

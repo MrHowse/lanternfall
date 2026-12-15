@@ -3680,6 +3680,29 @@ test('fixes8 combat-1: a burn or poison ticking does not tell a monster where yo
   assert.ok(!m.hunting && !m.target);
 });
 
+test('fixes8 combat-1 (review): a glow jelly split by a burn or poison ticking does not split off a creature that finds you through the potion of the unseen', () => {
+  for (const how of ['p_fire', 'p_gall']) {
+    const g = arena('fix8-c1-jelly-' + how, 'wanderer', 0), p = g.player;
+    p.hp = p.maxHp = 500;
+    const m = put(g, 'jelly', p.x + 7, p.y); m.hp = m.maxHp = 40; m.hunting = false;
+    const th = g.makeItem(how); p.inv.push(th); quiet(() => g.throwItem(th.id, m.x, m.y));
+    const pot = g.makeItem('p_unseen'); p.inv.push(pot); quiet(() => g.useItem(pot.id));
+    let most = 0;
+    for (let t = 0; t < 16 && !g.s.over; t++) {
+      quiet(() => g.wait());
+      most = Math.max(most, g.s.monsters.filter((o) => o.type === 'jelly' && o.hp > 0).length);
+      for (const o of g.s.monsters) assert.ok(o.hp <= 0 || dist(o.x, o.y, p.x, p.y) > 1, `${how}: nothing comes to you (turn ${t})`);
+    }
+    assert.ok(most > 1, `${how}: the jelly split`);
+  }
+  // A split from your own blow still knows where you are, as its parent does.
+  const g = arena('fix8-c1-jelly-blow', 'wanderer', 0), p = g.player;
+  const m = put(g, 'jelly', p.x + 3, p.y); m.hp = m.maxHp = 40; m.hunting = false;
+  g.damage(m, 2, 'thrown', p);
+  const c = g.s.monsters.find((o) => o !== m && o.type === 'jelly');
+  assert.ok(c && c.hunting && c.target && c.target.x === p.x && c.target.y === p.y);
+});
+
 test('fixes8 combat-2: an oil barrel a monster\'s fire sets off is not yours: what its blast kills, the burns it leaves, the slick it lights and the barrels it sets hissing', () => {
   const g = arena('fix8-c2', 'wanderer', 0), p = g.player, lv = g.level;
   const grisk = put(g, 'grisk', p.x + 6, p.y);
@@ -3693,6 +3716,7 @@ test('fixes8 combat-2: an oil barrel a monster\'s fire sets off is not yours: wh
   quiet(() => g.resolveTell(grisk));
   grisk.status.asleep = 50;
   assert.ok(a.status.burning && a.burnNotYours, 'Grisk set A alight');
+  for (let y = by - 2; y <= by + 2; y++) for (let x = bx - 2; x <= bx + 2; x++) if (!g.surfaceAt(x, y) && tileAt(g, x, y) === T.FLOOR) g.addSurface(x, y, 'grease'); // the Tallow Exchange's grease round it
   const xp0 = p.xp;
   quiet(() => g.landmarkTurn());
   assert.notEqual(tileAt(g, bx, by), T.BARREL, 'the barrel went up');
@@ -3704,6 +3728,31 @@ test('fixes8 combat-2: an oil barrel a monster\'s fire sets off is not yours: wh
   for (let i = 0; i < lv.surf.length; i++) if (lv.surf[i] && lv.surf[i] === lv.surf[idx(lv, bx, by)]) { fires++; assert.ok(lv.surfBy?.[i], 'the slick burns as theirs'); }
   assert.ok(fires > 0);
   assert.deepEqual(lv.fuses.map((f) => [f[0], f[1], f[3]]), [[cx, cy, 1]], 'the next barrel hisses as theirs');
+  g.s.turn++; quiet(() => g.landmarkTurn()); // the hissing barrel goes up
+  assert.notEqual(tileAt(g, cx, cy), T.BARREL);
+  fires = 0;
+  for (let i = 0; i < lv.surf.length; i++) if (lv.surf[i] && lv.surf[i] === lv.surf[idx(lv, bx, by)]) { fires++; assert.ok(lv.surfBy?.[i], 'its blast leaves the first slick theirs, and lights its own as theirs'); }
+  assert.ok(fires > 0);
+  assert.deepEqual(g.s.stats.kills, {});
+  // A monster's fire hitting you beside a barrel sets it off as theirs, too: Grisk's fling, and the burn it leaves you.
+  for (let k = 0; k < 4; k++) {
+    const f = arena('fix8-c2-you-' + k, 'wanderer', 0), fp = f.player, fl = f.level;
+    const gr = put(f, 'grisk', fp.x + 5, fp.y);
+    const rx = fp.x, ry = fp.y + 1; fl.tiles[idx(fl, rx, ry)] = T.BARREL; fl.version++;
+    const gb = put(f, 'goblin', fp.x - 1, fp.y + 2); gb.hp = 1; gb.asleep = true;
+    quiet(() => f.afterMove());
+    quiet(() => f.startTell(gr, f.tellsOf(gr).find((t) => t.id === 'fling')));
+    const hp0 = fp.hp, fxp = fp.xp;
+    quiet(() => f.resolveTell(gr));
+    assert.ok(fp.hp < hp0, 'the fling caught you');
+    gr.status.asleep = 50;
+    quiet(() => f.landmarkTurn());
+    assert.notEqual(tileAt(f, rx, ry), T.BARREL, 'the barrel went up');
+    assert.ok(gb.hp <= 0);
+    assert.deepEqual(f.s.stats.kills, {}, 'not your kill');
+    assert.equal(fp.xp, fxp);
+    assert.ok(fp.hp <= 0 || fp.burnNotYours, 'your burn is still Grisk\'s');
+  }
   // A barrel your own fire sets off is yours, as before.
   const h = arena('fix8-c2-yours', 'wanderer', 0), q = h.player, hl = h.level;
   const gob = put(h, 'goblin', q.x + 4, q.y); gob.hp = 1;

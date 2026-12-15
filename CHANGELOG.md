@@ -967,12 +967,13 @@ What changed, newest first, written for players. Each entry ends with a short
   blow told the monster exactly where you stood. A goblin you had set alight
   walked straight to you through a potion of the unseen, a scroll of lampblack
   or a banishing. Now only your own blows show it where you are; anything else
-  just wakes it.
+  just wakes it. A glow jelly split by its burn no longer sends the new half
+  straight to you either.
 - **An oil barrel a monster set off is not yours.** When Grisk's flung tallow
-  set a goblin alight beside a barrel, the blast counted its dead as your
-  kills, the burns it left and the slick it lit as your fire. A barrel a
-  monster's fire sets off now goes up as theirs, and so do the barrels it sets
-  hissing.
+  set a goblin, or you, alight beside a barrel, the blast counted its dead as
+  your kills, the burns it left and the slick it lit as your fire. A barrel a
+  monster's fire sets off now goes up as theirs, and so do the grease and oil
+  it lights, the torches its dead drop and the barrels it sets hissing.
 - **What a bloat you killed takes with it is yours.** A bloat you burnt to
   death counted as your kill, but what its burst killed did not. Now it does,
   and the poison it leaves is yours too.
@@ -984,7 +985,7 @@ What changed, newest first, written for players. Each entry ends with a short
 - **A handed-down ring or charm is not tarnished.** The handing down took a
   plus off any heirloom, so a ring or charm read "-1" that did nothing, sold
   for half and cost 40 gold at the Chapel to clear. Only a weapon or armour
-  wears a plus now.
+  wears a plus now, and only theirs does the gutterlight call worn.
 - **Bram's mace, not "a Bram's mace".** An heirloom's name read "a
   Bram's leather armour" or "your Bram's" in every pickup, drop, sale, bucket
   and stash line. The owner's name now stands on its own.

@@ -819,6 +819,23 @@ await test('fixes7 sheets-4: Show me (guided descent) stops on the title when it
   } finally { await done(); }
 });
 
+await test('fixes8 items-4: the sell note for a piece you wear names an heirloom as its own, never "your Bram\'s"', async () => {
+  await begin(page, 'fx8-sellnote');
+  await page.evaluate(() => {
+    const ui = window.lanternfall, g = ui.game, p = g.player;
+    const at = g.level.shops.find((sh) => sh.id === 'smith');
+    p.x = at.x; p.y = at.y;
+    const it = g.makeItem('leather', { heirOf: 'Bram Tull', ench: -1 });
+    p.inv.unshift(it); p.equip.armour = null; g.toggleEquip(it.id);
+    g.s.shop = at.id; ui.after();
+  });
+  await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 30 && !/Bram/.test(await page.evaluate(() => document.querySelector('#sheet .detail h3')?.textContent || '')); i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  assert.equal(await srLog(page), "You are using Bram's leather armour -1. Take it off first if you mean to sell it.");
+  await page.keyboard.press('Escape');
+});
+
 await test('no page errors', () => { assert.deepEqual(errors, []); });
 
 await browser.close();

@@ -1734,7 +1734,7 @@ export class UI {
     const act = () => {
       const list = lists[side](), it = list[sel[side]];
       if (!it) return;
-      if (inUse(it, side)) { note = g.isStuck?.(it) ? `Your ${g.itemName(it)} is cursed: it will not come off to be sold.` : `You are using your ${g.itemName(it)}. Take it off first if you mean to sell it.`; draw(); this.say(note); return; }
+      if (inUse(it, side)) { note = g.isStuck?.(it) ? `${g.cap(g.yourItem(it))} is cursed: it will not come off to be sold.` : `You are using ${g.yourItem(it)}. Take it off first if you mean to sell it.`; draw(); this.say(note); return; }
       const n = g.s.log.length;
       if (home) (side === 'left' ? g.stashTake(it.id) : g.stashPut(it.id));
       else if (side === 'left') g.buy(id, it.id);

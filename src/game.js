@@ -1201,7 +1201,7 @@ export class Game {
     if (isP && n > 0 && this.wardSoak) n = this.wardSoak(n, target);
     target.hp -= n;
     // hidden: struck out of your sight, so no number is drawn over the dark (src/render.js).
-    this.fx.push({ t: 'dmg', x: target.x, y: target.y, n, crit, kind, player: isP, hidden: !isP && !this.canSee(target), ...(kind === 'burning' && target.burnNotYours ? { theirs: 1 } : null) }); // theirs: a monster's fire, for the barrels it sets off (src/landmarks.js)
+    this.fx.push({ t: 'dmg', x: target.x, y: target.y, n, crit, kind, player: isP, hidden: !isP && !this.canSee(target), ...((kind === 'burning' && target.burnNotYours) || (source && source !== this.player) ? { theirs: 1 } : null) }); // theirs: a monster's fire (its burn, or its own blow), for the barrels it sets off (src/landmarks.js)
     if (isP) {
       this.s.stats.dmgTaken += n;
       // Poison or flames ticking away interrupt as 'poison' / 'burning', so the UI
@@ -1229,7 +1229,8 @@ export class Game {
         if (spot) {
           const half = Math.floor(target.hp / 2);
           target.hp -= half;
-          const c = this.spawn(target.type, spot.x, spot.y, { hunting: true });
+          const c = this.spawn(target.type, spot.x, spot.y, { hunting: !!target.hunting }); // knows what its parent knows: a tick's split does not find you
+          c.target = target.target ? { ...target.target } : null;
           c.hp = half; c.maxHp = target.maxHp;
           if (this.hush !== target && this.canSee(target)) this.msg(`${this.name(target, true)} splits in two!`, 'warn'); // out of sight, not named
         }
