@@ -714,5 +714,12 @@ test('fixes9 phone-2: the Lightview panel speaks a finger\'s words on touch, a m
 });
 
 
+test('fixes9 review: a dart trap\'s "Click." is a sound, said the same on touch; a click to do something is still a tap', () => {
+  assert.equal(touchText('Click. Darts hiss out of the walls!', KEYMAP), 'Click. Darts hiss out of the walls!');
+  assert.equal(touchText('Something clicks! Darts fly.', KEYMAP), 'Something clicks! Darts fly.');
+  assert.equal(touchText('click a tile to walk there', KEYMAP), 'tap a tile to walk there');
+  assert.equal(touchText('Click a tile, clicking twice', KEYMAP), 'Tap a tile, tapping twice');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

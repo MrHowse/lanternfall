@@ -83,9 +83,10 @@ export function installLightviewRender(R) {
       const fs = Math.max(12, Math.round(cs * 0.5));
       ctx.font = `800 ${fs}px ui-monospace, monospace`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      // On the top edge; kept on screen when the square is bigger than the view.
+      // On the top edge; kept on screen when the square is bigger than the view, and clear of
+      // what covers the map on a phone (the strip, the Lightview key: renderer.inset).
       const tw = ctx.measureText(label).width + 10;
-      const lx = Math.max(tw / 2 + 4, Math.min(this.W - tw / 2 - 4, x0 + w / 2)), ly = Math.max(fs, Math.min(this.H - fs, y0));
+      const lx = Math.max(tw / 2 + 4, Math.min(this.W - tw / 2 - 4, x0 + w / 2)), ly = Math.max((this.inset?.top || 0) + fs, Math.min(this.H - (this.inset?.bottom || 0) - fs, y0));
       ctx.fillStyle = 'rgba(8,10,12,.85)'; ctx.fillRect(lx - tw / 2, ly - fs * 0.7, tw, fs * 1.4);
       ctx.fillStyle = colour; ctx.fillText(label, lx, ly + 1);
     };

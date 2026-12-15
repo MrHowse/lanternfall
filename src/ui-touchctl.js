@@ -272,7 +272,8 @@ export function touchText(text, keymap = {}, labels = TOUCH_LABELS) {
   // "; S says your last one again": a bare key that does something.
   s = s.replace(/(^|[;:.] )(\S) (says|opens|shows)\b/g, (m, pre, k, v) => { const l = label(k); return l ? `${pre}${l[0].toUpperCase()}${l.slice(1)} ${v}` : m; });
   s = s.replace(/\b([Hh])over(?: over| on)?\b/g, (m, h) => (h === 'H' ? 'Hold a finger on' : 'hold a finger on'));
-  s = s.replace(/\b([Cc])lick(s|ing)?\b/g, (m, c, e) => `${c === 'C' ? 'T' : 't'}ap${e === 's' ? 's' : e ? 'ping' : ''}`);
+  // Not a "Click." or "Click!" standing alone: that is a sound (a dart trap), not the mouse.
+  s = s.replace(/\b([Cc])lick(s|ing)?\b(?![.!])/g, (m, c, e) => `${c === 'C' ? 'T' : 't'}ap${e === 's' ? 's' : e ? 'ping' : ''}`);
   return s.replace(/ {2,}/g, ' ').replace(/ ([.,:])/g, '$1');
 }
 // Does a line need touchText at all? (Most do not: the log is checked line by line.)

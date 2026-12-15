@@ -1236,6 +1236,63 @@ await test('fixes9 phone-7: on touch, the screen reader hears a hint line in the
   } finally { await done(); }
 });
 
+await test('fixes9 review (phone): the Lightview key sits under the aiming banner, clear of the guide chip at Large, and the dashed square\'s label stays in sight', async () => {
+  const { pg, done } = await phonePage();
+  try {
+    await depthOne(pg, 'f9-lv');
+    await pg.evaluate(() => { const ui = window.lanternfall; ui.toggleLightview(true); ui.after(); });
+    // The "seen from N" label, where the renderer puts it (its box: y - 0.7 of the font up).
+    const label = () => pg.evaluate(async () => {
+      const ui = window.lanternfall, C = CanvasRenderingContext2D.prototype, fill = C.fillText;
+      let hit = null;
+      C.fillText = function (t, x, y, ...a) { if (/^(seen from|unseen past)/.test(t)) hit = { t, top: y - 1 - 0.7 * parseFloat(/(\d+(?:\.\d+)?)px/.exec(this.font)[1]) }; return fill.call(this, t, x, y, ...a); };
+      try { ui.after(); for (let i = 0; i < 3; i++) await new Promise((ok) => requestAnimationFrame(ok)); } finally { C.fillText = fill; }
+      return { ...hit, inset: ui.r.inset.top };
+    });
+    for (const side of ['upright', 'on its side']) {
+      if (side !== 'upright') { const vp = pg.viewportSize(); await pg.setViewportSize({ width: vp.height, height: vp.width }); }
+      await pg.evaluate(() => window.lanternfall.after());
+      await pg.waitForTimeout(1200); // the camera glides
+      const l = await label();
+      assert.ok(l.t, `the label is drawn (${side})`);
+      assert.ok(l.top >= l.inset, `${side}: "${l.t}" is below what covers the map (${l.top} >= ${l.inset})`);
+    }
+    const vp = pg.viewportSize();
+    await pg.setViewportSize({ width: vp.height, height: vp.width }); // upright again
+    // An aim's banner sits where the key does: the banner's words paint on top.
+    await pg.evaluate(() => { const ui = window.lanternfall, g = ui.game; const d = g.makeItem('dagger'); g.player.inv.push(d); ui.after(); ui.startThrow(d.id); });
+    await pg.waitForTimeout(400);
+    const top = await pg.evaluate(() => {
+      const ban = document.getElementById('banner'), lv = document.getElementById('lightview'), b = ban.getBoundingClientRect(), k = lv.getBoundingClientRect();
+      lv.style.pointerEvents = 'auto';
+      const x = (Math.max(b.left, k.left) + Math.min(b.right, k.right)) / 2, y = (Math.max(b.top, k.top) + Math.min(b.bottom, k.bottom)) / 2;
+      const meet = b.left < k.right && k.left < b.right && b.top < k.bottom && k.top < b.bottom;
+      const el = document.elementFromPoint(x, y);
+      lv.style.pointerEvents = '';
+      return { shown: !ban.hidden, meet, onTop: el?.closest('#banner, #lightview')?.id };
+    });
+    assert.ok(top.shown, 'aiming');
+    if (top.meet) assert.equal(top.onTop, 'banner', 'the banner paints over the key');
+    await pg.evaluate(() => window.lanternfall.endTarget());
+    // Text size Large zooms the folded guide chip; the key moves down with it.
+    for (const fs of ['large', 'normal', 'small']) {
+      await pg.evaluate((fs) => { const ui = window.lanternfall; ui.meta.fontSize = fs; ui.applyFontSize(); ui.after(); }, fs);
+      await pg.waitForTimeout(300);
+      const chip = await pg.evaluate(() => { const gc = document.getElementById('guide-card'); return !!gc && !gc.hidden && !gc.classList.contains('open'); });
+      assert.ok(chip, `the folded guide chip shows (${fs})`);
+      const lv = await box(pg, '#lightview'), gc = await box(pg, '#guide-card');
+      assert.ok(!meets(lv, gc), `${fs}: the key (top ${lv.t}) is clear of the chip (bottom ${gc.b})`);
+    }
+    // On its side at Large the key keeps the top right corner.
+    await pg.evaluate(() => { const ui = window.lanternfall; ui.meta.fontSize = 'large'; ui.applyFontSize(); });
+    await pg.setViewportSize({ width: vp.width, height: vp.height });
+    await pg.evaluate(() => window.lanternfall.after());
+    await pg.waitForTimeout(300);
+    const side = await box(pg, '#lightview'), stage = await box(pg, '#stage');
+    assert.ok(side.t - stage.t < 20 && !meets(side, await box(pg, '#pad')), `on its side at Large: the top right, clear of the pad (top ${side.t - stage.t})`);
+  } finally { await done(); }
+});
+
 await test('no page errors', () => { assert.deepEqual(errors, []); });
 
 await browser.close();

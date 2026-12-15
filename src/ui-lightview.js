@@ -26,7 +26,7 @@ export function lightviewPanelHtml(g, words = (s) => s) {
 }
 
 const CSS = `
-#lightview{position:absolute;left:8px;top:8px;max-width:310px;max-height:calc(100% - 16px);overflow:auto;pointer-events:none;background:#0d1012ee;border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:13px;line-height:1.35;color:#d8d0c0;z-index:4;box-shadow:0 6px 20px #0008}
+#lightview{position:absolute;left:8px;top:8px;max-width:310px;max-height:calc(100% - 16px);overflow:auto;pointer-events:none;background:#0d1012ee;border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:13px;line-height:1.35;color:#d8d0c0;z-index:3;box-shadow:0 6px 20px #0008}
 #lightview[hidden]{display:none}
 #lightview h3{margin:0 0 5px;font:700 15px "Alegreya Sans",sans-serif;color:#ffe0a8}
 #lightview ul{list-style:none;margin:0 0 5px;padding:0}
@@ -36,18 +36,20 @@ const CSS = `
 #lightview .lv-foot{margin:2px 0 0;color:var(--dim);font-size:12px}
 #tip .lv-why{color:#bcd0ff;font-size:13px;border-top:1px solid #ffffff14;margin-top:4px;padding-top:3px}
 html.touch #lightview kbd{display:none}
-/* A phone: a short key under the strip (and the guide chip), clear of you; the camera counts it
+/* Under the aiming banner (z-index 4) where they meet: the banner says what to do now.
+   A phone: a short key under the strip (and the guide chip, zoomed with it at Large), clear of you; the camera counts it
    (src/ui-touch.js syncInset). Holding a tile says the rest. On its side: the top right, clear of the pad. */
 @media (max-width:600px), (max-height:500px) and (pointer:coarse){
   #stage #lightview{top:calc(var(--strip-h, 0px) + 8px);left:8px;right:8px;width:max-content;max-width:calc(100% - 16px);max-height:none;padding:4px 9px;font-size:12px}
   #stage:has(> #guide-card:not(.open):not([hidden])) #lightview{top:calc(var(--strip-h, 0px) + 58px)}
+  html[data-fs="large"] #stage:has(> #guide-card:not(.open):not([hidden])) #lightview{top:calc((var(--strip-h, 0px) + 58px) * 1.12)}
   #lightview h3{display:inline;margin:0 8px 0 0;font-size:14px}
   #lightview .lv-key{display:inline;margin:0}
   #lightview .lv-key li{display:inline;margin:0 8px 0 0;white-space:nowrap}
   #lightview .lv-t,#lightview .lv-rules,#lightview .lv-foot{display:none}
 }
 @media (max-height:500px) and (pointer:coarse) and (orientation:landscape){
-  #stage #lightview,#stage:has(> #guide-card:not(.open):not([hidden])) #lightview{top:8px;left:auto;right:8px;max-width:calc(100% - 170px)}
+  #stage #lightview,#stage:has(> #guide-card:not(.open):not([hidden])) #lightview,html[data-fs="large"] #stage:has(> #guide-card:not(.open):not([hidden])) #lightview{top:8px;left:auto;right:8px;max-width:calc(100% - 170px)}
 }`;
 
 export function installLightviewUi(UI) {

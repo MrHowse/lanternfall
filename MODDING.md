@@ -1669,7 +1669,8 @@ SOURCE_NAMES.glowworm = 'your jar of glow-worms';
 ```
 
 Drawing is `src/render-lightview.js` (`Renderer.prototype.drawLightview`, called
-from `frame()`); the key, panel, tooltip and the `lightview` sound are
+from `frame()`; the dashed square's label keeps inside `renderer.inset`, below the
+phone's strip and key); the key, panel, tooltip and the `lightview` sound are
 `src/ui-lightview.js`. The choice is kept in the settings (`meta.lightview`). The
 test bot never uses it: it reads the game directly, so the overlay cannot change
 the win rate.
@@ -5264,7 +5265,8 @@ Mouse, pen and keyboard play are unchanged.
   `TOUCH_ACTIONS` with an optional `when(game)`.
 - **The words.** `touchText(text, keymap, labels)` says a keyboard's line for a
   finger: "Press x" becomes "Tap Explore", "(r)" goes, "hover over" becomes
-  "hold a finger on", "click" becomes "tap". `TOUCH_LABELS` names the button for
+  "hold a finger on", "click" becomes "tap" (not a "Click." or "Click!" on its
+  own: that is a sound, the dart trap's). `TOUCH_LABELS` names the button for
   each action; add yours there. Hint toasts, hint lines in the log (and the
   screen-reader line `#sr-log` with them), the aiming banner, Lightview's foot
   and the guide's objectives (`TOUCH_OBJECTIVES`) go through it on touch.

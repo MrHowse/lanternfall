@@ -1370,6 +1370,17 @@ What changed, newest first, written for players. Each entry ends with a short
 - **A screen reader on touch hears the touch words.** The log and the hint said
   "Tap More › Describe", but VoiceOver read the log line as "Press D". It reads
   what the log shows.
+- **A dart trap still goes "Click." on touch.** On a phone the log, and now
+  VoiceOver, read the trap's sound as "Tap. Darts hiss out of the walls!". A
+  click you make is still said as a tap; the trap's click is left alone.
+- **Aiming with Lightview on, the banner is on top.** On a phone the Lightview
+  key sat in the same place as the aiming banner and hid most of "tap a square,
+  then again". The banner now shows over the key.
+- **Lightview on a phone shows how far off you can be seen.** The dashed square's
+  "seen from" number sat under the HP strip upright and under the key on its
+  side; it now stays just below them.
+- **The Lightview key clears the guide chip at Large text.** The bigger chip ran
+  a few pixels over the key's top edge; the key now moves down with it.
 
 ## Sound, sight and controls (December 2026)
 
