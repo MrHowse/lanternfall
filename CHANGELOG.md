@@ -849,12 +849,16 @@ What changed, newest first, written for players. Each entry ends with a short
 - **An exchange in the dark no longer names what you swapped with.** Zapping an
   unknown wand into the dark at a goblin you never saw logged "You and the
   tunnel goblin change places!". It now reads "You and something change
-  places!" (the wand is still known: you moved).
+  places!" (the wand is still known: you moved). One that lands where you can
+  see it, in the flames you stood in, say, is still named, and its catching
+  fire is told.
 - **A wand of beckoning is known only by a haul you notice.** Dragging an
   unseen goblin part of the way, up to a chasm, logged "Something is hauled in
   to you!" and named the wand, though nothing reached you and you saw nothing.
   Now nothing obvious happens; and a creature you see stop short is "hauled
-  towards you, but something is in the way".
+  towards you, but something is in the way". One you saw on a lit tile and
+  watched dragged off into the dark is "hauled towards you, into the dark",
+  and the wand is known.
 - **A mimic no longer blocks your hook for free.** With a lamphook, a "potion"
   between you and a goblin (a coffer mimic) emptied the hook's target list and
   refused the swing without a turn passing, which no real potion does. The aim

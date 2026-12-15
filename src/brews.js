@@ -355,9 +355,11 @@ export const brewMethods = {
     this.fx.push({ t: 'blink', id: m.id, from: [mx, my], to: [px, py] });
     p.x = mx; p.y = my; m.x = px; m.y = py;
     this.emit('moved', m, mx, my);
-    this.artLanded?.(m, seen);
     this.lightDirty?.();
-    this.msg(`You and ${who} change places!`, 'magic');
+    this.afterMove?.({ quiet: true }); // sight again from where you now stand: m seen where it lands (in light, in flames) is named
+    const seenNow = seen || this.canSee(m);
+    this.artLanded?.(m, seenNow);
+    this.msg(`You and ${seenNow ? this.seenName(m) : who} change places!`, 'magic');
     this.discover?.('swapped');
     return true;
   },
@@ -367,6 +369,7 @@ export const brewMethods = {
     if (!m) return false;
     const p = this.player, who = () => this.cap(this.seenName(m, true));
     this.provoke(m);
+    const seen0 = this.canSee(m), name0 = who(); // a haul you saw begin, though it ends in the dark, still shows you the wand
     this.fx.push({ t: 'hook', x: m.x, y: m.y, from: [p.x, p.y] });
     // Out of sight, a haul that moves nothing shows you nothing (an unknown wand stays unknown).
     if (this.artSteady?.(m)) { if (!this.canSee(m)) return false; this.msg(`${who()} does not budge.`, 'warn'); return true; }
@@ -379,10 +382,11 @@ export const brewMethods = {
       moved++;
     }
     if (moved) this.artLanded?.(m, this.canSee(m));
-    // Only a haul you saw, or one that brought it to your side, shows you anything (an unknown wand stays unknown).
-    const beside = Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y)) <= 1;
+    // Only a haul you saw (begin or end), or one that brought it to your side, shows you anything (an unknown wand stays unknown).
+    const beside = Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y)) <= 1, seenNow = this.canSee(m);
     if (moved && beside) this.msg(`${who()} is hauled in to you!`, 'hit');
-    else if (!this.canSee(m)) return false;
+    else if (!seen0 && !seenNow) return false;
+    else if (moved && !seenNow) this.msg(`${name0} is hauled towards you, into the dark.`, 'hit');
     else this.msg(moved ? `${who()} is hauled towards you, but something is in the way.` : `${who()} is tugged, but something is in the way.`, moved ? 'hit' : 'dim');
     return true;
   },

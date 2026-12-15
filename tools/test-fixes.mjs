@@ -3424,6 +3424,18 @@ test('r6aim-1: an exchange in the dark does not name what you changed places wit
     const w = g.makeItem('w_swap', { charges: 5 }); g.addToInventory(w);
     assert.ok(lines(g, () => g.zapWand(w.id, p.x + 7, p.y)).includes('You and the tunnel goblin change places!'));
   }
+  {
+    // Unseen before, but it lands in the flames you stood in, in plain view: named, and its catching is told.
+    const g = darkRow('r6aim1-fire'), p = g.player;
+    const gob = g.spawn('goblin', p.x + 5, p.y, { asleep: true });
+    g.addSurface(p.x, p.y, 'fire'); quiet(() => g.afterMove());
+    assert.ok(!g.canSee(gob));
+    const w = g.makeItem('w_swap', { charges: 5 }); g.addToInventory(w);
+    const said = lines(g, () => g.zapWand(w.id, p.x + 7, p.y));
+    assert.ok(gob.status.burning > 0, 'it caught');
+    assert.ok(said.includes('The tunnel goblin lands in the flames and catches.'), `${said}`);
+    assert.ok(said.includes('You and the tunnel goblin change places!'), `${said}`);
+  }
 });
 
 test('r6aim-2: an unknown wand of beckoning that drags something part of the way in the dark stays unknown; one seen stopping short is not said to reach you', () => {
@@ -3452,6 +3464,22 @@ test('r6aim-2: an unknown wand of beckoning that drags something part of the way
     assert.ok(said.includes('The tunnel goblin is hauled towards you, but something is in the way.'), `${said}`);
     assert.ok(!said.some((t) => /hauled in to you/.test(t)), `${said}`);
     assert.ok(g.isKnown(w));
+  }
+  {
+    // Seen on a lit tile beyond the lantern, it is dragged into the dark: you saw the haul begin, so the wand is known.
+    const g = darkRow('r6aim2-lit'), p = g.player, lv = g.level;
+    quiet(() => { g.setDial(2, true); g.afterMove(); });
+    for (let k = 8; k <= 9; k++) lv.lit[idx(lv, p.x + k, p.y)] = 1;
+    lv.tiles[idx(lv, p.x + 6, p.y)] = T.CHASM;
+    const gob = g.spawn('goblin', p.x + 8, p.y, { asleep: true }); quiet(() => g.afterMove());
+    assert.ok(g.canSee(gob));
+    const w = g.makeItem('w_beckon', { charges: 5 }); g.addToInventory(w);
+    let at = null; const mv = g.moveMonster.bind(g); g.moveMonster = (m, x, y) => { mv(m, x, y); at ??= x - p.x; }; // the haul's step, not its own walk after
+    const said = lines(g, () => g.zapWand(w.id, p.x + 8, p.y));
+    assert.equal(at, 7, 'hauled one step, into the dark');
+    assert.ok(g.isKnown(w), `the wand is known: ${said}`);
+    assert.ok(said.includes('The tunnel goblin is hauled towards you, into the dark.'), `${said}`);
+    assert.ok(!said.some((t) => /hauled in to you|Nothing obvious/.test(t)), `${said}`);
   }
 });
 
