@@ -3994,6 +3994,28 @@ test('fixes9 pack-1: a shot your armour stops says so in a line of its own; the 
   ]);
 });
 
+test('fixes9 pack-1: a hex or a grieving note that does no harm makes no armour claim, as its status still takes hold', () => {
+  for (const [type, verb, said, status] of [['hexer', 'zaps a hex at', 'You feel sluggish.', 'slow'], ['veil', 'sings a grieving note at', 'Your head spins.', 'confused']]) {
+    const g = arena(`fix9-p1-${type}`, 'wanderer'), p = g.player;
+    const m = put(g, type, 26, 19);
+    const r = g.mdef(m).ranged, rng = g.rng;
+    g.stats = ((orig) => function () { return { ...orig.call(this), deflect: 0 }; })(g.stats);
+    g.combatOf = ((orig) => function (a) { const c = orig.call(this, a); return a === this.player ? { ...c, ac: 8 } : c; })(g.combatOf);
+    rng.chance = (q) => q !== 0; // the shot flies true
+    rng.roll = () => 1;
+    rng.int = (a, b) => b; // all stopped by armour
+    const hp0 = p.hp, n0 = g.s.log.length;
+    g.shoot(m, p, r);
+    assert.equal(p.hp, hp0, `${type}: no harm`);
+    assert.ok(p.status[status] > 0, `${type}: ${status} took hold`);
+    const name = g.name(m, true);
+    assert.deepEqual(g.s.log.slice(n0).map((e) => [e.text, e.cls]), [
+      [`${name} ${verb} you.`, 'dim'],
+      [said, 'bad'],
+    ], type);
+  }
+});
+
 test('fixes9 pack-2: Searing Glass counts the damage it dealt, not the hp a glow jelly hands to its split-off half', () => {
   for (const seed of ['fix9-p2a', 'fix9-p2b', 'fix9-p2c']) {
     const g = arena(seed, 'wickwright'), p = g.player;

@@ -1327,7 +1327,8 @@ What changed, newest first, written for players. Each entry ends with a short
 - **A shot your armour stops says so.** It was logged as a hit with no number,
   and the next stone within a turn or two was folded into it: "(3). ×2" for 3
   in all. Now it reads "...slings a stone at you, but it glances off your
-  armour.", and each shot that hurts has its own number.
+  armour.", and each shot that hurts has its own number. A hex or a grieving
+  note that does no harm makes no armour claim, as it still takes hold.
 - **Searing Glass says what it dealt to a glow jelly.** The half that split off
   was counted as damage, so a beam that did 10 said "for 13". It says 10.
 - **"You wait a turn" means this turn.** After the second press of explore or
