@@ -72,7 +72,8 @@ test('the Votary: school candle, unlock by 6 wayside candles, kit, 6 devotion, d
   assert.ok(CHOOSE_WHY.votary);
   const g = new Game(reg).newRun('kit', botBuild(reg, 'kit', { calling: 'votary' }));
   const p = g.player;
-  assert.equal(p.devotion, FAITH.votaryStart);
+  assert.equal(p.devotion, c.devotion);
+  assert.ok(!('votaryStart' in FAITH), 'the start is the calling\'s devotion: FAITH holds no start that --tune would change for nothing');
   assert.equal(g.equipped('weapon').type, 'dagger');
   assert.equal(g.equipped('armour').type, 'leather');
   assert.equal(p.inv.find((it) => it.type === 'tinder').qty, 3);

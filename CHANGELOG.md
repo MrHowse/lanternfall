@@ -989,6 +989,30 @@ What changed, newest first, written for players. Each entry ends with a short
 - **Bram's mace, not "a Bram's mace".** An heirloom's name read "a
   Bram's leather armour" or "your Bram's" in every pickup, drop, sale, bucket
   and stash line. The owner's name now stands on its own.
+- **Drink the Flame puts out every fire within reach.** It stopped once your
+  lantern had no room for more oil, so with a nearly full lantern it put out
+  one fire and left you standing in the rest. Now every fire within 2 goes
+  out, as the Rites sheet says; only the oil you get is capped (80, and never
+  past a full lantern).
+- **S does not cast where you aimed on another level.** Cast again remembered
+  only the spot, so on a new depth with nothing in sight it threw an ember at
+  bare stone, or spilt burning oil or stepped you onto a spot you never chose.
+  On another depth it now opens the aim instead.
+- **The hallowed ring fades when it fades.** Coming back to a level where your
+  Hallowed Ring had long since gone out told you "The hallowed ring fades." on
+  arrival. It is now said only on the turn it goes out.
+- **The Votary's starting devotion has one home.** The faith numbers held a
+  starting devotion for the Votary that nothing read: the 6 a Votary starts
+  with is the calling's own.
+  *For modders:* `FAITH.votaryStart` is gone (so `--tune FAITH.votaryStart` is
+  refused, where it was taken and did nothing); a calling's `devotion` sets it.
+- **Shops, the Chapel and the Wick Ledger show what you just did on a long
+  descent.** Once the log was full (300 lines, by about the third depth), a
+  buy, a sale, Take it off, a Chapel or forge service and a contract taken
+  showed no line on the sheet. They do again, however long the descent.
+- **One line for a fall, however long the descent.** With the log full, a
+  fall through the dark or down Saint Ivo's Steps said both "You crash down
+  into ..." and the fall's own line. It says only the fall's line again.
 
 ## Sound, sight and controls (December 2026)
 

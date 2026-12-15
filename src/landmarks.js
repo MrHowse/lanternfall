@@ -976,10 +976,10 @@ export const landmarkMethods = {
     const n = Math.min(this.rng.roll(IVO_DROP.dice), p.hp - 1);
     if (n > 0) this.damage(p, n, 'a fall', null);
     if (s.over) return true;
-    const mark = s.log.length;
+    const mark = this.logMark();
     this.enterLevel(to, { fell: true });
     const text = `You land, a long way down, on ${this.placeName ? this.placeName(to) : `depth ${to}`}.`;
-    const crash = s.log.slice(mark).find((e) => /^You crash down into /.test(e.text));
+    const crash = this.logAfter(mark).findLast((e) => /^You crash down into /.test(e.text));
     if (crash) crash.text = text; else this.msg(text, 'story');
     this.interrupt = 'fall';
     this.discover?.('fell');

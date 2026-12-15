@@ -488,13 +488,15 @@ export const faithMethods = {
     if (lv?.votives) for (const [x, y] of lv.votives) if (tileAt(lv, x, y) === T.VOTIVE_LIT) list.push({ x, y, r: VOTIVE.light, kind: 'votive' });
     return list;
   },
-  // 'turn': a Hallowed Ring fades on time.
+  // 'turn': a Hallowed Ring fades on time. One that faded while you were
+  // on another level goes quietly: it is not news on your return.
   faithTurn() {
     this.relicWatch();
     const lv = this.level;
     if (lv?.hallow && lv.hallow.until <= this.s.turn) {
+      const now = lv.hallow.until >= this.s.turn - 1;
       delete lv.hallow;
-      if (this.player && this.s.depth) this.msg(FAITH_TEXT.ringGone, 'info');
+      if (now && this.player && this.s.depth) this.msg(FAITH_TEXT.ringGone, 'info');
     }
   },
   // The Chapel's free vigil: once a trip home, and only after a trip that went

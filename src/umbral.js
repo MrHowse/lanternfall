@@ -224,11 +224,11 @@ export const umbralMethods = {
     const n = Math.min(this.rng.roll(FALL_DICE), p.hp - 1);
     if (n > 0) this.damage(p, n, 'a fall', null);
     if (s.over) return true;
-    const mark = s.log.length;
+    const mark = this.logMark();
     this.enterLevel(depth + 1, { fell: true });
     // One line for the landing, not two.
     const line = `You fall through the dark and land hard on ${this.placeName ? this.placeName(depth + 1) : `depth ${depth + 1}`}.`;
-    const crash = s.log.slice(mark).find((e) => /^You crash down into /.test(e.text));
+    const crash = this.logAfter(mark).findLast((e) => /^You crash down into /.test(e.text));
     if (crash) crash.text = line; else this.msg(line, 'story');
     this.interrupt = 'fall';
     this.discover?.(why === 'jump' ? 'fell' : 'unweave');

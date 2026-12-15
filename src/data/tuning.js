@@ -134,7 +134,8 @@ export const TUNING = {
   SPELLS: magic.SPELLS,
   MAGIC: magic.MAGIC,
   // src/data/faith.js (Magic and the Chapel, item 2): every prayer's numbers, devotion
-  // (the cap, the discount, what each source gives) and wayside candles.
+  // (the cap, the discount, what each source gives) and wayside candles. The
+  // devotion a calling starts with is its `devotion` (src/data/callings.js), not here.
   // Try: --tune PRAYERS.mercy.cost=3 or --tune FAITH.votive=3
   PRAYERS: faith.PRAYERS,
   FAITH: faith.FAITH,

@@ -1786,7 +1786,7 @@ you aimed it if it meets nothing first), `game.spellTargets(def)`,
 (`def, F, x, y`) after every cast; `'levelUp'` (`level`), emitted by `gainXp` for
 every level reached, which is how a calling learns (`game.learnWorkings`).
 
-**State.** `s.magic = { last: { id, x, y, target }, n: { id: casts } }`;
+**State.** `s.magic = { last: { id, x, y, target, depth }, n: { id: casts } }` (S casts at `x, y` or `target` only on that `depth`);
 `player.ward` with the status `warded` (Wick-ward's pool, taken last:
 `game.damage()` calls `game.wardSoak(n)` after the `'playerDamage'` filter and
 resistances, so the ward pays only what would reach you, and a blow it soaks

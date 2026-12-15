@@ -31,7 +31,7 @@ export const FAITH = {
   altar: 2,         // taking a dawn altar's gift
   vigil: 1,         // keeping vigil in the Chapel (free, once a trip home that went deeper than before)
   vigilFloor: 6,    // ...and a Votary who keeps vigil leaves with at least this much
-  votaryStart: 6,   // a Votary starts each descent with this much
+  // (A calling's starting devotion is its own `devotion`, src/data/callings.js: the Votary's 6.)
 };
 
 // Wayside candles: wall niches (tiles T.VOTIVE, T.VOTIVE_LIT) on depths 1-14.

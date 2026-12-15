@@ -940,12 +940,18 @@ export class Game {
   }
 
   // ---------- messages ----------
+  // The log keeps its last 300 lines, so never tell what was said by its length:
+  // msgSeq (not saved) counts every line said, a repeat included, and logAfter
+  // gives the lines after a mark taken with logMark().
   msg(text, cls = '') {
     const log = this.s.log, last = log[log.length - 1];
+    this.msgSeq = (this.msgSeq || 0) + 1;
     if (last && last.text === text && this.s.turn - last.turn < 3) { last.n++; last.turn = this.s.turn; }
     else log.push({ text, cls, turn: this.s.turn, n: 1 });
     if (log.length > 300) log.splice(0, log.length - 300);
   }
+  logMark() { return this.s.log[this.s.log.length - 1] || null; }
+  logAfter(mark) { const log = this.s.log; return mark ? log.slice(log.lastIndexOf(mark) + 1) : log.slice(); }
   name(a, cap = false) {
     if (a === this.player) return cap ? 'You' : 'you';
     const d = this.mdef(a);

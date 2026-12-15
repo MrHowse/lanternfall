@@ -122,7 +122,7 @@ export const magicMethods = {
       else if (prayer) p.devotion = Math.max(0, (p.devotion || 0) - cost); // src/faith.js
       const mg = (s.magic ||= { n: {} });
       const target = def.aim === 'self' ? null : this.monsterAt(tx, ty);
-      mg.last = { id: def.id, x: tx, y: ty, target: target ? target.id : null };
+      mg.last = { id: def.id, x: tx, y: ty, target: target ? target.id : null, depth: s.depth };
       mg.n[def.id] = (mg.n[def.id] || 0) + 1;
       if (prayer) this.fx.push({ t: 'pray', x: ox, y: oy, id: def.id });
       // A Warden that remembers a votary swallows the first prayer of each phase (src/faith.js).
@@ -327,14 +327,9 @@ export const SPELL_ACTS = {
     cast(g, def) {
       const p = g.player, cells = SPELL_ACTS.drink.cells(g, def), took = [];
       const room = Math.min(def.max, Math.max(0, p.maxOil - p.oil));
-      let got = 0;
-      for (const [x, y] of cells) {
-        if (got + def.perTile > room && took.length) break;
-        g.clearSurface(x, y);
-        took.push([x, y]);
-        got += def.perTile;
-      }
-      const gain = Math.min(got, room);
+      // Every fire in reach goes out; only the oil it gives is capped.
+      for (const [x, y] of cells) { g.clearSurface(x, y); took.push([x, y]); }
+      const gain = Math.min(took.length * def.perTile, room);
       p.oil += gain;
       if (took.length) g.msg(MAGIC_TEXT.drink(took.length, gain), 'good');
       if (p.status.burning) { delete p.status.burning; g.msg(MAGIC_TEXT.drinkSelf, 'good'); }

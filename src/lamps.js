@@ -846,14 +846,14 @@ export function guardLamps(proto) {
   proto.enterLevel = function enterLevelThenLamps(depth, opts = {}) {
     const outer = this._lampSay, said = [];
     this._lampSay = said;
-    const from = this.s.log.length;
+    const mark = this.logMark();
     try { enter.call(this, depth, opts); } finally { this._lampSay = outer; }
     if (opts.lampHome) {
       // Not a scroll: the line. Tell the square's arrival as the ride.
-      const log = this.s.log;
-      for (let i = Math.max(0, Math.min(from, log.length) - 1); i < log.length; i++) {
-        if (/world lurches/.test(log[i].text)) { log[i].text = L.LAMP_TEXT.home; break; }
-      }
+      const lines = this.logAfter(mark);
+      if (mark) lines.unshift(mark);
+      const ride = lines.findLast((e) => /world lurches/.test(e.text));
+      if (ride) ride.text = L.LAMP_TEXT.home;
     }
     for (const [text, cls] of said) this.msg(text, cls);
     // A kept lamp (src/kept.js) is lit after the whole arrival stream, so nothing

@@ -35,6 +35,7 @@ import { WORKS, WORKS_WORDS } from '../src/data/works.js';
 import { TILE } from '../src/tiles.js';
 import { STAGGER_FRAC } from '../src/data/tells.js';
 import { GREASE } from '../src/data/surfaces.js';
+import { FAITH_TEXT } from '../src/data/faith.js';
 import { landmarkArena } from './landmark-kit.mjs';
 import { chronicleFor } from './chronicle-fixtures.mjs';
 import { store, SAVE_KEY, OLD_SAVE_KEY, FILEMODS_KEY } from '../src/store.js';
@@ -3808,6 +3809,93 @@ test('fixes8 combat-4: poison you deal earns the kill as your fire does (not onc
     quiet(() => h.freezeWater([[x, y]], 12, what));
     assert.ok(sw.hp <= 0, what);
     assert.equal(h.s.stats.kills.goblin, what === 'breath' ? undefined : 1, what);
+  }
+});
+
+test('fixes8 magic-4: Drink the Flame puts out every fire within reach, however full the lantern; only the oil is capped', () => {
+  const fires = [[23, 19], [21, 19], [22, 20], [22, 18], [24, 20], [20, 18], [24, 21], [20, 17], [23, 17], [21, 21], [24, 18], [20, 20]];
+  for (const [room, burning] of [[10, false], [40, false], [0, true], [5000, false]]) {
+    const g = arena('fix8-m4-' + room, 'wickwright', 0), p = g.player;
+    p.level = 5; p.maxOil = 1800; p.oil = Math.max(0, p.maxOil - room);
+    if (burning) p.status.burning = 5;
+    for (const [x, y] of fires) g.addSurface(x, y, 'fire', 30);
+    g.addSurface(30, 19, 'fire', 30);
+    const oil = p.oil;
+    assert.ok(quiet(() => g.cast('drink')), `room ${room}`);
+    assert.deepEqual(fires.filter(([x, y]) => g.surfaceAt(x, y) === 'fire'), [], `room ${room}: every fire within 2 goes out`);
+    assert.equal(g.surfaceAt(30, 19), 'fire', 'out of reach');
+    const gain = p.oil - oil, want = Math.min(fires.length * 8, 80, room);
+    assert.ok(gain <= want && gain > want - 3, `room ${room}: +${gain}, want ${want}`);
+    assert.equal(p.status.burning, undefined);
+  }
+});
+
+test('fixes8 magic-6: S never casts at the last working\'s cell or target on another depth; it opens the aim (an old save still casts there)', () => {
+  class Fake {} installRitesUi(Fake);
+  const run = (g) => { const ui = new Fake(); ui.game = g; ui.after = () => {}; let aimed = null; ui.startCast = (id) => { aimed = id; }; quiet(() => ui.castAgain()); return aimed; };
+  for (const [spell, cell] of [['ember', [26, 19]], ['strew', [26, 19]]]) {
+    const g = arena('fix8-m6-' + spell, 'wickwright', 0), p = g.player;
+    p.level = 6;
+    const m = put(g, 'goblin', ...cell); m.hp = m.maxHp = 80;
+    assert.ok(quiet(() => g.cast(spell, ...cell)));
+    assert.equal(g.s.magic.last.depth, 4);
+    // Down a level, within reach of the same cell, nothing in sight.
+    quiet(() => g.enterLevel(5));
+    g.s.monsters = []; g.s.wanderers = 1e9;
+    const lv = g.level;
+    for (let y = 14; y <= 24; y++) for (let x = 8; x <= 50; x++) lv.tiles[idx(lv, x, y)] = T.FLOOR;
+    lv.lit.fill(1); lv.seen.fill(1); delete lv.surf; lv.version++;
+    p.x = 22; p.y = 19; g.lightDirty(); quiet(() => g.afterMove());
+    const oil = p.oil, turn = g.s.turn;
+    assert.equal(run(g), spell, `${spell}: the aim opens`);
+    assert.equal(p.oil, oil); assert.equal(g.s.turn, turn); assert.equal(g.surfaceAt(...cell), null);
+    // A save from before the fix (no depth) casts as it always did.
+    delete g.s.magic.last.depth;
+    assert.equal(run(g), null, `${spell}: an old save's last cell`);
+    assert.ok(g.s.turn > turn);
+  }
+});
+
+test('fixes8 magic-7: "The hallowed ring fades" is said when it fades, never on your return to a level it faded on while you were away', () => {
+  const g = arena('fix8-m7', 'votary', 20), p = g.player;
+  p.level = 4;
+  assert.ok(quiet(() => g.cast('ring')));
+  const until = g.level.hallow.until, said = () => g.s.log.filter((e) => e.text === FAITH_TEXT.ringGone).length;
+  quiet(() => g.enterLevel(3));
+  g.s.monsters = []; g.s.wanderers = 1e9;
+  while (g.s.turn < until + 60) quiet(() => g.act(() => true));
+  quiet(() => g.enterLevel(4));
+  g.s.monsters = [];
+  quiet(() => g.act(() => true));
+  assert.equal(g.level.hallow, undefined, 'the stale ring is gone');
+  assert.equal(said(), 0, 'and nothing said of it');
+  // Standing in it: said on the turn it fades.
+  const h = arena('fix8-m7b', 'votary', 20);
+  h.player.level = 4;
+  assert.ok(quiet(() => h.cast('ring')));
+  const end = h.level.hallow.until;
+  while (h.level.hallow) quiet(() => h.act(() => true));
+  assert.equal(h.s.turn, end);
+  assert.equal(h.s.log.filter((e) => e.text === FAITH_TEXT.ringGone).length, 1);
+});
+
+test('fixes8 longrun-2: with the log full (300 lines), a fall through the dark or down Saint Ivo\'s Steps logs one landing line', () => {
+  for (const ivo of [false, true]) for (const fill of [0, 297, 320]) {
+    const g = newGame(`fix8-l2-${ivo}-${fill}`), p = g.player;
+    quiet(() => g.enterLevel(ivo ? 2 : 3));
+    g.s.monsters = []; p.hp = p.maxHp = 300;
+    const lv = g.level;
+    const d = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].find(([dx, dy]) => g.walkableAt(p.x + dx, p.y + dy) && !g.monsterAt(p.x + dx, p.y + dy));
+    if (ivo) lv.landmark = { id: 'ivo_steps', state: {}, zones: { drop: [[p.x + d[0], p.y + d[1]]] } };
+    lv.tiles[idx(lv, p.x + d[0], p.y + d[1])] = T.CHASM; lv.version++;
+    for (let i = 0; g.s.log.length < Math.min(fill, 300) || i < fill - 300; i++) g.msg(`An old line, number ${i}.`, 'dim');
+    const d0 = g.s.depth;
+    quiet(() => g.move(d[0], d[1]));
+    if (g.s.depth === d0) quiet(() => g.move(d[0], d[1]));
+    assert.equal(g.s.depth, d0 + (ivo ? 2 : 1), `ivo ${ivo}, fill ${fill}: fell`);
+    const land = g.s.log.filter((e) => /^You crash down into |^You fall through the dark|^You land, a long way down/.test(e.text)).map((e) => e.text);
+    assert.equal(land.length, 1, `ivo ${ivo}, fill ${fill}: ${JSON.stringify(land)}`);
+    assert.match(land[0], ivo ? /^You land, a long way down/ : /^You fall through the dark/);
   }
 });
 

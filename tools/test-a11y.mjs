@@ -836,6 +836,47 @@ await test('fixes8 items-4: the sell note for a piece you wear names an heirloom
   await page.keyboard.press('Escape');
 });
 
+await test('fixes8 longrun-1: with the log full (300 lines), the shop, the Chapel, Take it off and the Ledger still show what you just did', async () => {
+  await begin(page, 'fixes8-longrun1');
+  // A long descent's log: full, and a line said again counts up its n.
+  const stand = (id) => page.evaluate((id) => {
+    const ui = window.lanternfall, g = ui.game;
+    ui.closeModal(); g.s.shop = null;
+    for (let i = 0; i < 320; i++) g.msg(`An old line from the descent, number ${i}.`, 'dim');
+    const at = g.level.shops.find((s) => s.id === id);
+    g.player.gold = 5000; g.player.hp = 3; g.player.x = at.x; g.player.y = at.y; g.s.shop = at.id;
+    ui.after();
+    return { len: g.s.log.length, h2: document.querySelector('#sheet h2')?.textContent || null };
+  }, id);
+  const note = () => page.evaluate(() => document.querySelector('#sheet .note')?.textContent || null);
+  const shop = await page.evaluate(() => { const g = window.lanternfall.game; return g.level.shops.find((s) => { const d = g.shopDef(s.id); return d && !d.board && !d.stash && !d.stall && g.shopStock(s.id).length; }).id; });
+  let at = await stand(shop);
+  assert.ok(at.h2 && at.len === 300, JSON.stringify(at));
+  await page.keyboard.press('Enter');
+  assert.match(await note(), /^You buy /, 'a buy at the log cap');
+  // Take it off: the worn weapon, on the pack side.
+  await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 30 && !(await page.evaluate(() => !!document.querySelector('#sheet .row.sel.eq'))); i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('r');
+  assert.match(await note(), /^You (put away|take off) /, 'Take it off at the log cap');
+  await page.keyboard.press('Escape');
+  // A service: the Chapel's Tend your wounds.
+  at = await stand('chapel');
+  assert.ok(at.h2 && at.len === 300, JSON.stringify(at));
+  await page.keyboard.press('1');
+  assert.ok(await page.evaluate(() => window.lanternfall.game.player.hp > 3), 'tended');
+  assert.equal(await note(), await page.evaluate(() => window.lanternfall.game.s.log.at(-1).text), 'Tend your wounds at the log cap');
+  assert.ok(await note());
+  await page.keyboard.press('Escape');
+  // The Wick Ledger: a contract taken.
+  at = await stand('board');
+  assert.ok(at.h2 && at.len === 300, JSON.stringify(at));
+  await page.keyboard.press('1');
+  assert.equal(await page.evaluate(() => window.lanternfall.game.bounties().active.length), 1);
+  assert.match(await note(), /^You take the contract: /, 'a contract taken at the log cap');
+  await page.keyboard.press('Escape');
+});
+
 await test('no page errors', () => { assert.deepEqual(errors, []); });
 
 await browser.close();
