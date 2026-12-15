@@ -1641,7 +1641,9 @@ square shape is honest, because noticing counts king moves (`dist()` in
 you and crossed where light touches it; unfound ground is not shown. A relit
 lamp's shelter is a pale circle (`LAMP_RADIUS`). A panel over the map's corner
 says each rule in words, and the hover tooltip adds why a tile is lit and whether
-something standing there would notice you.
+something standing there would notice you. On a phone the panel is a one-line
+key under the strip (on its side, the top right, clear of the pad), counted in
+`renderer.inset`; holding a tile gives the rest.
 
 Every number comes from the live tables (`DIAL`, `UNLIT_NOTICE`, `MOSS_NOTICE`,
 `SHROUD_WICK` in `src/lantern.js`, `LAMP_RADIUS`, `SHARD_NOTICE`, `BLIND_NOTICE`),
@@ -5227,7 +5229,7 @@ the screen should know four things.
   `src/ui-lantern.js` and the status chips from `ui.statusChips()`.
 - **The camera's clear box.** `renderer.inset = { top, right, bottom, left }` (CSS
   px) is the part of the canvas something covers; `ui.syncInset()` sets it from
-  the strip and an open guide card. `insetBox(W, H, cs, inset)` in
+  the strip, an open guide card and, on a phone, the Lightview key under the strip. `insetBox(W, H, cs, inset)` in
   `src/render.js` gives the box's centre offset and half size in cells, and
   `camAim` and the edge arrows use it. Something new that covers the map should
   set its edge here.
@@ -5263,12 +5265,14 @@ Mouse, pen and keyboard play are unchanged.
 - **The words.** `touchText(text, keymap, labels)` says a keyboard's line for a
   finger: "Press x" becomes "Tap Explore", "(r)" goes, "hover over" becomes
   "hold a finger on", "click" becomes "tap". `TOUCH_LABELS` names the button for
-  each action; add yours there. Hint toasts, hint lines in the log, the aiming
-  banner and the guide's objectives (`TOUCH_OBJECTIVES`) go through it on touch.
+  each action; add yours there. Hint toasts, hint lines in the log (and the
+  screen-reader line `#sr-log` with them), the aiming banner, Lightview's foot
+  and the guide's objectives (`TOUCH_OBJECTIVES`) go through it on touch.
   Engine strings are not changed, only what is shown.
 - **Holding to read.** A finger held `HOLD_MS` (the panels' `TIP_HOLD_MS`, 450)
   on the map shows the map's tooltip as a card (`ui.inspectAt`, placed by the
-  pure `placeInspect`), and the click after it is eaten. On the panel, an
+  pure `placeInspect`), and the click after it is eaten, however long the hold
+  (the swallow is timed from the lift). On the panel, an
   element with `data-tip-fn="name"` builds its held card from
   `UI.tipFns[name](el, ui)` (HTML; `'mon'` and `'item'` are built in); a mouse
   keeps the `title`. The gesture itself is the pure reducer

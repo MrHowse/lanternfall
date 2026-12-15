@@ -14,14 +14,15 @@ import { META_KEY } from './store.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => (typeof document === 'undefined' ? null : document.getElementById(id));
 
-// The panel's HTML for a game (pure: tested in Node).
-export function lightviewPanelHtml(g) {
+// The panel's HTML for a game (pure: tested in Node). words: the touch wording
+// (ui.touchWords), for "Shutter (f)" and the foot's "Hover a tile".
+export function lightviewPanelHtml(g, words = (s) => s) {
   const view = lightview(g);
   if (!view) return '';
-  const key = LIGHT_NAMES.map((n, v) => `<li><span class="lv-sw" style="background:${LV_WASH[v]};color:${LV_INK[v]}">${v}</span><b>${esc(n)}.</b> ${esc(LIGHT_TEXT[v])}</li>`).join('');
-  const rules = lightviewRules(g, view).map((r) => `<li><b>${esc(r.title)}.</b> ${esc(r.text)}</li>`).join('');
+  const key = LIGHT_NAMES.map((n, v) => `<li><span class="lv-sw" style="background:${LV_WASH[v]};color:${LV_INK[v]}">${v}</span><b>${esc(n)}.</b> <span class="lv-t">${esc(LIGHT_TEXT[v])}</span></li>`).join('');
+  const rules = lightviewRules(g, view).map((r) => `<li><b>${esc(r.title)}.</b> ${esc(words(r.text))}</li>`).join('');
   return `<h3>Lightview <kbd>w</kbd></h3><ul class="lv-key">${key}</ul><ul class="lv-rules">${rules}</ul>
-    <p class="lv-foot">Numbered tiles are in sight; faint ones are remembered. The dashed square is how far off you can be noticed. Hover a tile to see why.</p>`;
+    <p class="lv-foot">${esc(words('Numbered tiles are in sight; faint ones are remembered. The dashed square is how far off you can be noticed. Hover a tile to see why.'))}</p>`;
 }
 
 const CSS = `
@@ -33,7 +34,21 @@ const CSS = `
 #lightview b{color:#f3ead8}
 #lightview .lv-sw{display:inline-block;width:18px;text-align:center;margin-right:6px;border-radius:3px;font:800 12px ui-monospace,monospace;border:1px solid #ffffff22}
 #lightview .lv-foot{margin:2px 0 0;color:var(--dim);font-size:12px}
-#tip .lv-why{color:#bcd0ff;font-size:13px;border-top:1px solid #ffffff14;margin-top:4px;padding-top:3px}`;
+#tip .lv-why{color:#bcd0ff;font-size:13px;border-top:1px solid #ffffff14;margin-top:4px;padding-top:3px}
+html.touch #lightview kbd{display:none}
+/* A phone: a short key under the strip (and the guide chip), clear of you; the camera counts it
+   (src/ui-touch.js syncInset). Holding a tile says the rest. On its side: the top right, clear of the pad. */
+@media (max-width:600px), (max-height:500px) and (pointer:coarse){
+  #stage #lightview{top:calc(var(--strip-h, 0px) + 8px);left:8px;right:8px;width:max-content;max-width:calc(100% - 16px);max-height:none;padding:4px 9px;font-size:12px}
+  #stage:has(> #guide-card:not(.open):not([hidden])) #lightview{top:calc(var(--strip-h, 0px) + 58px)}
+  #lightview h3{display:inline;margin:0 8px 0 0;font-size:14px}
+  #lightview .lv-key{display:inline;margin:0}
+  #lightview .lv-key li{display:inline;margin:0 8px 0 0;white-space:nowrap}
+  #lightview .lv-t,#lightview .lv-rules,#lightview .lv-foot{display:none}
+}
+@media (max-height:500px) and (pointer:coarse) and (orientation:landscape){
+  #stage #lightview,#stage:has(> #guide-card:not(.open):not([hidden])) #lightview{top:8px;left:auto;right:8px;max-width:calc(100% - 170px)}
+}`;
 
 export function installLightviewUi(UI) {
   const P = UI.prototype;
@@ -59,7 +74,9 @@ export function installLightviewUi(UI) {
       stage.appendChild(el);
     }
     el.hidden = !on;
-    if (on) el.innerHTML = lightviewPanelHtml(g);
+    if (on) el.innerHTML = lightviewPanelHtml(g, this.touchWords ? (t) => this.touchWords(t) : undefined);
+    // On a phone the panel covers the map's top: the camera keeps you below it.
+    if (this.phone && (on || this.lightviewInset)) this.syncInset?.();
   };
 
   // The setting comes back with the page.

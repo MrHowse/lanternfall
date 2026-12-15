@@ -115,16 +115,20 @@ export function installTouchUi(UI) {
   };
 
   // The camera's clear box (src/render.js): the strip covers the top of the map
-  // in portrait, the guide card opened as a sheet covers the bottom.
+  // in portrait, the guide card opened as a sheet covers the bottom, and the
+  // Lightview key (src/ui-lightview.js) the top, below the strip.
   P.syncInset = function () {
     if (typeof document === 'undefined' || !this.r) return;
-    const strip = $('hud-strip'), gc = $('guide-card');
+    const strip = $('hud-strip'), gc = $('guide-card'), lv = $('lightview'), stage = $('stage');
     // Boxes as drawn: Text size Large zooms the strip and the card.
-    const top = this.phone && !this.landscape && strip ? Math.round(strip.getBoundingClientRect().height) : 0;
+    const stripH = this.phone && !this.landscape && strip ? Math.round(strip.getBoundingClientRect().height) : 0;
+    $('play')?.style.setProperty('--strip-h', `${stripH}px`);
+    const lvH = this.phone && lv && !lv.hidden && stage ? Math.round(lv.getBoundingClientRect().bottom - stage.getBoundingClientRect().top) + 4 : 0;
+    this.lightviewInset = lvH;
+    const top = Math.max(stripH, lvH);
     const bottom = this.phone && gc?.classList.contains('open') ? Math.round(gc.getBoundingClientRect().height) + 8 : 0;
     this.r.inset = { top, right: 0, bottom, left: 0 };
     this.guideInset = bottom; // the card's own share (the move pad adds to the bottom: src/ui-touchctl.js)
-    $('play')?.style.setProperty('--strip-h', `${top}px`);
   };
 
   // The whole log, in a sheet (a phone shows two lines of it).
@@ -155,7 +159,10 @@ export function installTouchUi(UI) {
       if (this.game?.player) {
         if (this.phone) this.renderStrip();
         if (was !== this.phone || this.sideStale) this.renderSide();
+        if (was !== this.phone) this.renderGuide?.(); // the chip's heading is a button on a phone
       }
+      // A phone's log cannot be scrolled by hand: one read back in the wide layout follows again.
+      if (this.phone && !was) { this.logAtBottom = true; const l = $('log'); if (l) l.scrollTop = 1e9; }
       this.syncInset();
     };
     for (const mq of [phoneMq, landMq]) mq.addEventListener?.('change', layout);

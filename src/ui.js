@@ -1217,7 +1217,7 @@ export class UI {
     if (last && (last !== this.srLast || last.n !== this.srN)) {
       const from = this.srLast ? log.indexOf(this.srLast) : -1;
       const fresh = from < 0 ? [last] : log.slice(this.srN === this.srLast.n ? from + 1 : from);
-      $('sr-log').textContent = fresh.slice(-6).map((l) => l.text).join(' ');
+      $('sr-log').textContent = fresh.slice(-6).map((l) => (this.touchWords ? this.touchWords(l.text) : l.text)).join(' '); // a finger's words, as the log shows
       this.srLast = last; this.srN = last.n;
     }
   }

@@ -117,9 +117,22 @@ export function installLoreUi(UI) {
       el.innerHTML = `<div class="k">NEW IN THE LORE OF RUIN</div><b>${esc(item.name)}</b><p>${esc(item.text)}</p>`;
       stage.appendChild(el);
       requestAnimationFrame(() => el.classList.add('on'));
-      setTimeout(() => { el.classList.remove('on'); setTimeout(next, 380); }, TOAST_MS);
+      this.loreShown = item;
+      this.loreTimer = setTimeout(() => { this.loreShown = null; el.classList.remove('on'); setTimeout(next, 380); }, TOAST_MS);
     };
+    this.loreNext = next;
     next();
+  };
+  // A hint coming up on a phone (src/ui-guide.js hintToast): the card showing
+  // goes back to the head of the queue and waits for the hint, whichever came
+  // first in an action (the guide's after() runs round this one's).
+  P.loreYield = function () {
+    const el = typeof document !== 'undefined' && document.getElementById('lore-toast');
+    if (!el || !this.loreShown || !this.loreNext) return;
+    clearTimeout(this.loreTimer);
+    this.loreQueue.unshift(this.loreShown); this.loreShown = null;
+    el.remove();
+    setTimeout(this.loreNext, LORE_WAIT_MS);
   };
 
   // ---------- the sheet ----------

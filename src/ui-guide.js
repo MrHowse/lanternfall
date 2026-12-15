@@ -91,6 +91,7 @@ const CSS = `
 #guide-card .off:hover{color:var(--ink)}
 #guide-card .end{color:var(--teal);margin:6px 0 0}
 #guide-card .gc-n{display:none}
+#guide-card .gc-toggle{display:flex;align-items:center;gap:inherit;align-self:stretch;flex:1;margin:0;padding:0;background:none;border:0;border-radius:5px;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:0}
 @keyframes guideTick{0%{background:#7ddf6a40}100%{background:transparent}}
 @media (prefers-reduced-motion: reduce){#hint-toast,#guide-card{transition:none}#guide-card li.fresh{animation:none}}
 html.reduce-motion #hint-toast,html.reduce-motion #guide-card{transition:none}
@@ -340,6 +341,7 @@ export function installGuideUi(UI) {
     const stage = $('stage'); if (!stage) return;
     $('hint-toast')?.remove();
     clearTimeout(this.hintTimer);
+    if (this.phone) this.loreYield?.(); // both sit under the strip: a find's card waits (src/ui-lore.js)
     const el = document.createElement('div');
     el.id = 'hint-toast'; el.setAttribute('role', 'status');
     const hk = this.hintKey ? this.hintKey(h.key) : h.key;
@@ -531,9 +533,11 @@ export function installGuideUi(UI) {
     const said = G.lamp && G.lamp.said > 0 && G.lamp.said <= GUIDE_LINES.length && g.s.turn - G.lamp.at < GUIDE_LINE_GAP + 4 ? GUIDE_LINES[G.lamp.said - 1] : null;
     // On a phone the card folds to its heading, a chip with the count (src/ui-touch.js, css/style.css); a tap on it opens it.
     const n = OBJECTIVES.filter((o) => G.obj[o.id] != null).length;
-    const html = `<h4><span>First descent</span><span class="gc-n">${n}/${OBJECTIVES.length}</span><button class="x" id="guide-x" title="Hide the card for this descent" aria-label="Hide the card for this descent">×</button></h4>
+    // The chip's heading is a real button there: a keyboard, switch or screen reader opens it too.
+    const head = `<span>First descent</span><span class="gc-n">${n}/${OBJECTIVES.length}</span>`;
+    const html = `<h4>${this.phone ? `<button class="gc-toggle" aria-controls="guide-ol">${head}</button>` : head}<button class="x" id="guide-x" title="Hide the card for this descent" aria-label="Hide the card for this descent">×</button></h4>
       ${said ? `<p class="say"><b>l</b>${esc(this.touchWords ? this.touchWords(said) : said)}</p>` : ''}
-      <ol>${OBJECTIVES.map((o0) => {
+      <ol id="guide-ol">${OBJECTIVES.map((o0) => {
         const o = this.touchObjective ? this.touchObjective(o0) : o0; // a finger's words (src/ui-touchctl.js)
         const done = G.obj[o.id] != null;
         return `<li class="${done ? 'done' : o0 === cur ? 'cur' : ''}${this.guideFresh === o.id ? ' fresh' : ''}"><span class="box" aria-hidden="true"></span><span>${esc(o.text)}${okey(o.key) ? ` ${okey(o.key).split(' ').map((k) => `<kbd>${esc(k)}</kbd>`).join(' ')}` : ''}<span class="sr-only">${done ? ' (done)' : ''}</span></span></li>`;
@@ -541,12 +545,19 @@ export function installGuideUi(UI) {
       ${G.done != null ? `<p class="end">${esc(GUIDE_DONE)}</p>` : ''}
       <button class="off" id="guide-off">Hide the guide for good</button>`;
     if (el.dataset.html !== html) {
+      const kept = document.activeElement?.classList?.contains('gc-toggle') && el.contains(document.activeElement);
       el.innerHTML = html; el.dataset.html = html;
       $('guide-x').onclick = () => { G.hidden = true; el.remove(); this.guideOpen = false; this.syncInset?.(); };
-      el.querySelector('h4').onclick = (e) => { if (e.target.closest('.x')) return; this.guideOpen = !this.guideOpen; el.classList.toggle('open', this.guideOpen); this.syncInset?.(); };
+      const toggle = () => { this.guideOpen = !this.guideOpen; el.classList.toggle('open', this.guideOpen); el.querySelector('.gc-toggle')?.setAttribute('aria-expanded', String(this.guideOpen)); this.syncInset?.(); };
+      el.querySelector('h4').onclick = (e) => { if (e.target.closest('.x')) return; toggle(); };
+      // Enter or space opens it (space is also Wait: not here).
+      const tg = el.querySelector('.gc-toggle');
+      if (tg) tg.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggle(); } };
+      if (kept) tg?.focus({ preventScroll: true });
       $('guide-off').onclick = () => { this.setGuideOff(true); this.packUpGuide(); this.game?.msg('The guide packs up. You know where the help is (?).', 'dim'); this.renderLog(); };
     }
     el.classList.toggle('open', !!this.guideOpen);
+    el.querySelector('.gc-toggle')?.setAttribute('aria-expanded', String(!!this.guideOpen));
     this.guideFresh = null;
   };
 

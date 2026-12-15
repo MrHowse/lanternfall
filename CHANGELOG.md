@@ -1341,6 +1341,35 @@ What changed, newest first, written for players. Each entry ends with a short
   though the fire passes her by. Neither is counted now; the mimic shows itself
   when the fire bites.
 - **The README says nine Help tabs**, as the game has, in both places.
+- **Holding a finger on a panel row only reads it.** Held for longer than about
+  a second and a half, the lift also pressed the row: a monster's row in the
+  drawer walked you over and hit it. However long you hold now, lifting the
+  finger does nothing but put the card away.
+- **Lightview on a phone shows a short key, clear of you.** The full panel sat
+  under the HP strip and covered half the map and you with it (and the pad, on
+  its side). On a phone it is now one line under the strip (on its side, the
+  top right), the map keeps you below it, and holding a tile tells you why it
+  is lit. On touch its last line says "Hold a finger on a tile", not "Hover".
+- **A Lore of Ruin card never lands on a hint.** When one find both added to the
+  Lore and brought a hint, the card and the hint opened in the same place under
+  the strip, one over the other; so did a hint that came up while a card was
+  showing. The card now waits until the hint has gone.
+- **Aiming on a phone on its side shows Throw and Next.** With the action column
+  scrolled down, starting a throw left the verb, Next and Cancel out of sight;
+  the column now scrolls back to them.
+- **The folded guide is a real button.** On a phone (or a narrow window) the
+  guide's "First descent" chip can be reached with Tab and opened with Enter or
+  space, and a screen reader hears it as a button that expands.
+- **The log follows again after the window narrows.** If you had scrolled the log
+  up to read and the window then took the phone layout (Slide Over or Split
+  View on an iPad, a narrow desktop window), the two-line log kept showing those
+  old lines for good. It shows the newest again.
+- **On a phone on its side, the Light tray and the open guide stay above the Home
+  indicator.** Their bottom row sat in the strip where a swipe goes home; they
+  now leave room for it, as the pad does.
+- **A screen reader on touch hears the touch words.** The log and the hint said
+  "Tap More › Describe", but VoiceOver read the log line as "Press D". It reads
+  what the log shows.
 
 ## Sound, sight and controls (December 2026)
 

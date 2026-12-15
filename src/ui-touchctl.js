@@ -337,7 +337,7 @@ export function installTouchControls(UI, KEYMAP = {}) {
     if (html !== this.barHtml) {
       el.innerHTML = html; this.barHtml = html;
       // The aim's buttons lead the bar: scroll back to them.
-      if (!!this.targeting !== !!this.barAim) { this.barAim = !!this.targeting; if (this.barAim) $('actions').scrollLeft = 0; }
+      if (!!this.targeting !== !!this.barAim) { this.barAim = !!this.targeting; if (this.barAim) { const a = $('actions'); a.scrollLeft = 0; a.scrollTop = 0; } }
     }
   };
 
