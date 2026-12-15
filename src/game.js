@@ -961,10 +961,11 @@ export class Game {
   }
 
   // "your lantern", but "the Lamplighters' Rosary" for a name that already has
-  // its article (the holy relics, src/data/faith.js), not "your the ...".
+  // its article (the holy relics, src/data/faith.js), not "your the ...", and
+  // "Bram's leather armour" for an heirloom (src/flame.js), not "your Bram's ...".
   yourItem(it) {
     const n = this.itemName(it);
-    return /^the /i.test(n) ? n : `your ${n}`;
+    return it.heirOf || /^the /i.test(n) ? n : `your ${n}`;
   }
 
   // `known` overrides whether the player knows what it is (shops label their goods).
@@ -991,10 +992,10 @@ export class Game {
     if (d.label) { const l = d.label(this, it); if (l) base += ` ${l}`; }
     return many ? `${it.qty} ${base}` : base;
   }
-  // "a dagger", "an amber potion", "3 flasks of oil", "the Dawnstone".
+  // "a dagger", "an amber potion", "3 flasks of oil", "the Dawnstone", "Bram's leather armour" (an heirloom's possessive is its own article).
   aName(it) {
     const n = this.itemName(it);
-    if (/^(\d|the )/i.test(n)) return n;
+    if (it.heirOf || /^(\d|the )/i.test(n)) return n;
     if (this.idef(it).relic) return 'the ' + n;
     return (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n;
   }
@@ -1108,6 +1109,7 @@ export class Game {
       if (--st[k] <= 0) {
         delete st[k];
         if (k === 'burning') delete a.burnNotYours;
+        if (k === 'poison') delete a.poisonYours;
         if (a === this.player) {
           const end = { haste: 'You slow back down.', confused: 'Your head clears.', asleep: 'You wake up.', mind: 'Your sense of the other creatures fades.', poison: 'The poison wears off.', slow: 'You speed back up.', invisible: 'You can be seen again.', ...BREW_TEXT.ends, ...MAGIC_TEXT.ends, ...FAITH_TEXT.ends }[k];
           if (end) this.msg(end, 'info');
@@ -1123,6 +1125,7 @@ export class Game {
     if (a === this.player) turns = this.statusTurns(k, turns);
     else if (k === 'burning') turns += (this.player?.bonus?.fireTurns || 0) + Math.max(0, this.wornSum?.('fireTurns') || 0); // the Sapper's Kindler; a tinderbox talisman (src/charms.js)
     if (k === 'burning') delete a.burnNotYours; // lit again, by your fire or the world's: the burn is yours again (a monster's tell sets it back, src/tells.js)
+    if (k === 'poison') delete a.poisonYours; // poisoned again: not yours unless you did it (your gall sets it back, src/data/brews.js)
     a.status[k] = Math.max(a.status[k] || 0, turns);
     if (a === this.player) this.interrupt = 'status';
     return true;
@@ -1198,7 +1201,7 @@ export class Game {
     if (isP && n > 0 && this.wardSoak) n = this.wardSoak(n, target);
     target.hp -= n;
     // hidden: struck out of your sight, so no number is drawn over the dark (src/render.js).
-    this.fx.push({ t: 'dmg', x: target.x, y: target.y, n, crit, kind, player: isP, hidden: !isP && !this.canSee(target) });
+    this.fx.push({ t: 'dmg', x: target.x, y: target.y, n, crit, kind, player: isP, hidden: !isP && !this.canSee(target), ...(kind === 'burning' && target.burnNotYours ? { theirs: 1 } : null) }); // theirs: a monster's fire, for the barrels it sets off (src/landmarks.js)
     if (isP) {
       this.s.stats.dmgTaken += n;
       // Poison or flames ticking away interrupt as 'poison' / 'burning', so the UI
@@ -1214,8 +1217,10 @@ export class Game {
     } else {
       if (source === this.player) { this.s.stats.dmgDealt += n; this.pageFought(target); }
       target.asleep = false;
-      target.hunting = true;
-      target.target = { x: this.player.x, y: this.player.y };
+      // Only your own blow tells it where you stand. A burn or poison ticking, a
+      // trap, the world's fire or another monster only wakes it: the potion of the
+      // unseen, a hood and a banishing keep their word (it finds you by noticePlayer, if it can).
+      if (source === this.player) { target.hunting = true; target.target = { x: this.player.x, y: this.player.y }; }
       if (target.disguised) this.revealMimic(target);
       this.photicHurt?.(target, source); // grudges, and struck moths (src/photic.js)
       const d = this.mdef(target);
@@ -1250,7 +1255,7 @@ export class Game {
     }
     const d = this.mdef(a), seen = this.canSee(a);
     this.fx.push({ t: 'death', x: a.x, y: a.y, colour: d.colour, hidden: !seen });
-    const byPlayer = source === this.player || kind === 'fire' || kind === 'lightning' || (kind === 'burning' && !a.burnNotYours); // a fire a monster set (src/tells.js) is not yours
+    const byPlayer = source === this.player || kind === 'fire' || kind === 'lightning' || (kind === 'burning' && !a.burnNotYours) || (kind === 'poison' && !!a.poisonYours); // a fire a monster set (src/tells.js) is not yours; poison you dealt is
     // A death out of your sight is not named in the log (the Warden's hall shakes
     // all the same); one your own hand dealt is heard. this.hush is a monster hurt
     // out of your sight by first light round a corner (src/lamps.js): not a word.
@@ -1258,7 +1263,7 @@ export class Game {
     else if (this.hush !== a && source === this.player) this.msg('You hear something die.', 'kill');
     if (d.unique) this.legend().slain[a.type] = this.s.depth;
     const fx0 = this.fx.length;
-    this.abilityDeath(a, source);
+    this.abilityDeath(a, byPlayer ? this.player : source); // a death that is yours: so is what its burst kills
     if (d.onDeath) d.onDeath(this, a, source);
     if (d.carries) this.s.items.push(this.makeItem(d.carries, { x: a.x, y: a.y }));
     else if (d.drops && this.rng.chance(d.drops.chance ?? 1)) {

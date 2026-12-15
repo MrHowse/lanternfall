@@ -106,7 +106,7 @@ export const BREW_POTIONS = [
   { id: 'p_gall', kind: 'potion', value: 30, name: 'potion of gall', glyph: '!', freq: 2, depth: [2, 15], foul: true,
     desc: `Bitter green bile. Drunk, it poisons you for ${BREWS.gall.poison} turns. Thrown, it poisons everything it splashes for ${BREWS.gall.monsterPoison}.`,
     use(g) { const ok = g.addStatus(g.player, 'poison', BREWS.gall.poison); g.fx.push({ t: 'gall', x: g.player.x, y: g.player.y }); g.msg(ok ? BREW_TEXT.gallDrunk : 'Bitter, green and wrong, but the poison finds no hold on you.', ok ? 'bad' : 'info'); },
-    thrown(g, x, y) { g.fx.push({ t: 'gall', x, y }); g.splash(x, y, 1, (m) => { if (m !== g.player) g.provoke(m); g.addStatus(m, 'poison', m === g.player ? BREWS.gall.poison : BREWS.gall.monsterPoison); }, '#8fbf3a'); } },
+    thrown(g, x, y) { g.fx.push({ t: 'gall', x, y }); g.splash(x, y, 1, (m) => { if (m !== g.player) g.provoke(m); if (g.addStatus(m, 'poison', m === g.player ? BREWS.gall.poison : BREWS.gall.monsterPoison) && m !== g.player) m.poisonYours = true; }, '#8fbf3a'); } }, // your poison: its kill is yours (die)
   { id: 'p_bronze', kind: 'potion', value: 90, name: 'potion of bell-bronze', glyph: '!', freq: 1, depth: [3, 15],
     desc: `Tastes of old coins. For ${BREWS.bronze.turns} turns your skin is hard as a bell: +${BREWS.bronze.ac} armour.`,
     use(g) { g.addStatus(g.player, 'bronzed', BREWS.bronze.turns); g.fx.push({ t: 'bronze', x: g.player.x, y: g.player.y }); g.msg(BREW_TEXT.bronze, 'good'); } },
@@ -178,7 +178,7 @@ export const BREW_WANDS = [
       const seen = g.canSee(m); // bile in the dark shows nothing (the wand stays unknown)
       if (seen) g.msg(`Bile splashes over ${g.name(m)}.`, 'hit');
       g.damage(m, g.rng.roll(BREWS.wandGall.dice), 'poison', g.player);
-      if (m.hp > 0) g.addStatus(m, 'poison', BREWS.wandGall.poison);
+      if (m.hp > 0 && g.addStatus(m, 'poison', BREWS.wandGall.poison)) m.poisonYours = true; // its kill is yours (die)
       if (!seen) return false;
     },
     reflected(g) { g.fx.push({ t: 'gall', x: g.player.x, y: g.player.y }); if (g.addStatus(g.player, 'poison', BREWS.gall.poison)) g.msg('The bile splashes back over you.', 'bad'); } },

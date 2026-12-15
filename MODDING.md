@@ -1406,6 +1406,20 @@ creature within `r` that the blast can reach: walls and closed doors shield whoe
 `game.player`, `game.level`, `game.rng` (always use this for randomness so seeds replay),
 `game.enterLevel(depth, { arrive })`, `game.ascend()`, `game.descend()`.
 
+**Whose blow.** `damage()`'s `source` is whose blow it is. Only `game.player`
+puts a monster on your trail at your place (`m.hunting`, `m.target`); any other
+source (`null` for a burn or poison ticking, a trap or the world's fire, or
+another monster) only wakes it, and it finds you by sight if it can, so a hood,
+the potion of the unseen and `game.teleportMonster(m)` hold. A death is yours
+(experience, kills, contracts) when `source` is `game.player`, the kind is
+`'fire'` or `'lightning'`, or it is a `'burning'` or `'poison'` tick whose burn
+or poison is yours: `m.burnNotYours` marks a monster's fire (see Tells), and
+`m.poisonYours` marks poison you dealt. `addStatus(m, 'poison', turns)` clears
+that mark (a monster's poison is not yours), so an item of yours that poisons
+sets `m.poisonYours = true` after it, as the potion and wand of gall do. A death
+burst (`burst`) of a monster whose death is yours is yours too, and so is the
+poison it leaves.
+
 ## Testing your mod
 
 ```bash
@@ -3012,8 +3026,8 @@ Useful methods: `game.memory(id)` (the first memory with that rule id),
 burning where they fell, for 4 nights. It is a level object
 (`game.level.gutters`, `[{ id, x, y, state }]`) with a radius-3 light (the
 `lightSources` filter). Step on it or press `g` for a choice: take its oil (the
-gutter goes dark), take the heirloom (their best weapon, armour or charm, one
-plus worse for the handing down; never a relic, and never something already
+gutter goes dark), take the heirloom (their best weapon, armour, ring or charm; a weapon or armour is one
+plus worse for the handing down, a ring or charm is as it was; never a relic, and never something already
 handed down twice), or tend it (50 of your oil buys it 4 more nights). Each
 gutter answers once per descent. The events are `{ t: 'gutter', id, act }`
 with `act` `'oil'`, `'heir'`, `'tend'` or `'avenged'` (a unique that carried a
@@ -4073,7 +4087,11 @@ in your legend:
 The props behave on their own: walk into a **barrel** to shove it one tile (never
 onto an item, a set-down lantern or a lit gutterlight); any
 fire next to it (a fire potion, a burning monster, burning oil) blows it up
-(radius 2, 3d6, and its neighbours catch a turn later). Walk into a **brazier**
+(radius 2, 3d6, and its neighbours catch a turn later). A barrel only a
+monster's fire set off (a creature burning with `m.burnNotYours`, fire marked in
+`lv.surfBy`) goes up as theirs: its blast hurts monsters as `'scald'`, and the
+burns it leaves, its slick and the barrels it sets hissing (`lv.fuses` entries
+`[x, y, turn, 1]`) are not yours either. Walk into a **brazier**
 twice and it tips over the way you pushed, spilling burning coals in a line of 3.
 Anything thrown, shot or zapped across a **chandelier** floor brings the
 chandelier down: 4d6 to everything in the 3x3 below, and rubble.
@@ -4556,7 +4574,9 @@ gone. `lv.iceTurn` lets a kept level thaw while you are away.
   (sound `freeze`) and a log line, but only for cells you can see. The first
   time, you find the Lore entry `frozen` ("Frozen water"). Anything swimming in a
   canal cell that froze, you included, takes `ICE.chill` cold and is forced out
-  (`game.iceForceOut(m)`, `game.iceExit(m)`). Standing in shallow water is not
+  (`game.iceForceOut(m, yours)`, `game.iceExit(m)`; the cold is your blow, and
+  its kill yours, when your rimestaff or scroll of hoarfrost froze it, `what`
+  `'rime'` or `'frost'`). Standing in shallow water is not
   swimming, so only the canal does this.
 - Thawing: each turn `game.tickIce()` counts down, and at 0
   `game.thawCells(list, why)` puts the old tile back. You see

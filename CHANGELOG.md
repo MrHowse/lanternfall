@@ -962,6 +962,32 @@ What changed, newest first, written for players. Each entry ends with a short
   it was. Zapped at something you cannot see, an unknown wand no longer draws
   or sounds its own effect there either (the bile of gall, the dread of
   fright, the rush of quickening, the flash of banishing).
+- **A burning or poisoned monster no longer finds you by its own pain.** Every
+  tick of a burn or poison, a trap, the fire on the floor or another monster's
+  blow told the monster exactly where you stood. A goblin you had set alight
+  walked straight to you through a potion of the unseen, a scroll of lampblack
+  or a banishing. Now only your own blows show it where you are; anything else
+  just wakes it.
+- **An oil barrel a monster set off is not yours.** When Grisk's flung tallow
+  set a goblin alight beside a barrel, the blast counted its dead as your
+  kills, the burns it left and the slick it lit as your fire. A barrel a
+  monster's fire sets off now goes up as theirs, and so do the barrels it sets
+  hissing.
+- **What a bloat you killed takes with it is yours.** A bloat you burnt to
+  death counted as your kill, but what its burst killed did not. Now it does,
+  and the poison it leaves is yours too.
+- **Your poison earns the kill.** A goblin you poisoned with a potion or wand
+  of gall died of it for no experience and no kill, though your fire counts.
+  Poison you deal now counts the same, until a monster's poison takes over.
+  The cold of your rimestaff or scroll of hoarfrost forcing a swimmer out of
+  the ice is your blow too.
+- **A handed-down ring or charm is not tarnished.** The handing down took a
+  plus off any heirloom, so a ring or charm read "-1" that did nothing, sold
+  for half and cost 40 gold at the Chapel to clear. Only a weapon or armour
+  wears a plus now.
+- **Bram's mace, not "a Bram's mace".** An heirloom's name read "a
+  Bram's leather armour" or "your Bram's" in every pickup, drop, sale, bucket
+  and stash line. The owner's name now stands on its own.
 
 ## Sound, sight and controls (December 2026)
 

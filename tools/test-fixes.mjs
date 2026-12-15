@@ -3652,5 +3652,115 @@ test('fixes7 mods-1: MODDING says when onDeath runs: before `carries` is dropped
   assert.match(readFileSync(new URL('../MODDING.md', import.meta.url), 'utf8'), /onDeath\(game, m, source\) \{ \/\* when it dies, before `carries` is dropped \('kill' comes after\) \*\/ \}/);
 });
 
+// ---------- eighth hunt: credit and items ----------
+test('fixes8 combat-1: a burn or poison ticking does not tell a monster where you stand; the potion of the unseen, lampblack and a banishing keep their word', () => {
+  const at = (m, p) => !!m.target && m.target.x === p.x && m.target.y === p.y;
+  for (const st of ['burning', 'poison']) for (const hide of ['p_unseen', 's_lampblack', 'teleport']) {
+    const g = arena(`fix8-c1-${st}-${hide}`, 'wanderer', 0), p = g.player, lv = g.level;
+    const m = put(g, 'goblin', p.x + 7, p.y); m.hp = m.maxHp = 60;
+    g.damage(m, 1, 'thrown', p); // your own blow tells it where you stand
+    assert.ok(m.hunting && at(m, p), 'your blow puts it on your trail');
+    g.addStatus(m, st, 10);
+    if (hide === 'teleport') assert.ok(g.teleportMonster(m)); else quiet(() => reg.item[hide].use(g));
+    assert.ok(!m.hunting && !m.target, `${st}/${hide}: it lost you`);
+    for (let t = 0; t < 8 && !g.s.over; t++) {
+      quiet(() => g.wait());
+      assert.ok(m.hp > 0 && m.status[st], 'still ticking');
+      if (hide === 'teleport') assert.ok(g.los[idx(lv, m.x, m.y)] || !at(m, p), `${st}/teleport: out of sight it does not know where you are (turn ${t})`);
+      else assert.ok(!m.hunting && dist(m.x, m.y, p.x, p.y) > 1, `${st}/${hide}: it does not come for you (turn ${t})`);
+    }
+  }
+  // Another monster's blow, a trap or the world's fire wakes a sleeper, but does not hand it your place.
+  const g = arena('fix8-c1-wake', 'wanderer', 0), p = g.player;
+  const m = put(g, 'goblin', p.x + 7, p.y); m.hp = m.maxHp = 60; m.asleep = true; m.hunting = false;
+  const o = put(g, 'goblin', p.x + 8, p.y);
+  g.damage(m, 1, 'melee', o);
+  assert.ok(!m.asleep && !m.hunting && !m.target);
+  g.damage(m, 1, 'fire', null);
+  assert.ok(!m.hunting && !m.target);
+});
+
+test('fixes8 combat-2: an oil barrel a monster\'s fire sets off is not yours: what its blast kills, the burns it leaves, the slick it lights and the barrels it sets hissing', () => {
+  const g = arena('fix8-c2', 'wanderer', 0), p = g.player, lv = g.level;
+  const grisk = put(g, 'grisk', p.x + 6, p.y);
+  const a = put(g, 'goblin', p.x + 3, p.y); a.hp = a.maxHp = 60; // in the fling's line
+  const b = put(g, 'goblin', p.x + 4, p.y + 2); b.hp = 1; // off the line, in the blast
+  const bx = p.x + 3, by = p.y + 1, cx = p.x + 1, cy = p.y + 2;
+  lv.tiles[idx(lv, bx, by)] = T.BARREL; lv.tiles[idx(lv, cx, cy)] = T.BARREL; lv.version++;
+  quiet(() => g.afterMove());
+  quiet(() => g.startTell(grisk, g.tellsOf(grisk).find((t) => t.id === 'fling')));
+  p.y -= 4; quiet(() => g.afterMove()); // out of the line, and out of the blast
+  quiet(() => g.resolveTell(grisk));
+  grisk.status.asleep = 50;
+  assert.ok(a.status.burning && a.burnNotYours, 'Grisk set A alight');
+  const xp0 = p.xp;
+  quiet(() => g.landmarkTurn());
+  assert.notEqual(tileAt(g, bx, by), T.BARREL, 'the barrel went up');
+  assert.ok(b.hp <= 0, 'B died in the blast');
+  assert.deepEqual(g.s.stats.kills, {}, 'not your kill');
+  assert.equal(p.xp, xp0);
+  assert.ok(a.hp <= 0 || a.burnNotYours, 'A\'s burn is still not yours');
+  let fires = 0;
+  for (let i = 0; i < lv.surf.length; i++) if (lv.surf[i] && lv.surf[i] === lv.surf[idx(lv, bx, by)]) { fires++; assert.ok(lv.surfBy?.[i], 'the slick burns as theirs'); }
+  assert.ok(fires > 0);
+  assert.deepEqual(lv.fuses.map((f) => [f[0], f[1], f[3]]), [[cx, cy, 1]], 'the next barrel hisses as theirs');
+  // A barrel your own fire sets off is yours, as before.
+  const h = arena('fix8-c2-yours', 'wanderer', 0), q = h.player, hl = h.level;
+  const gob = put(h, 'goblin', q.x + 4, q.y); gob.hp = 1;
+  const burner = put(h, 'goblin', q.x + 5, q.y + 1); burner.hp = burner.maxHp = 60;
+  hl.tiles[idx(hl, q.x + 5, q.y)] = T.BARREL; hl.version++;
+  h.addStatus(burner, 'burning', 5); // your fire (no burnNotYours)
+  quiet(() => h.landmarkTurn());
+  assert.ok(gob.hp <= 0);
+  assert.equal(h.s.stats.kills.goblin, 1);
+});
+
+test('fixes8 combat-3: what the burst of a bloat you burnt to death kills is yours, and so is the poison it leaves; a monster\'s fire leaves neither yours', () => {
+  for (const theirs of [false, true]) {
+    const g = arena('fix8-c3-' + theirs, 'wanderer', 0), p = g.player;
+    const bl = put(g, 'bloat', p.x + 4, p.y); bl.hp = 1;
+    const gob = put(g, 'goblin', p.x + 5, p.y); gob.hp = 1;
+    const tough = put(g, 'goblin', p.x + 4, p.y + 1); tough.hp = tough.maxHp = 60;
+    g.addStatus(bl, 'burning', 3);
+    if (theirs) bl.burnNotYours = true;
+    quiet(() => g.monsterTurn(bl)); // its burn finishes it
+    assert.ok(bl.hp <= 0 && gob.hp <= 0 && tough.hp > 0 && tough.status.poison);
+    if (theirs) { assert.deepEqual(g.s.stats.kills, {}); assert.ok(!tough.poisonYours); }
+    else { assert.deepEqual(g.s.stats.kills, { bloat: 1, goblin: 1 }); assert.ok(tough.poisonYours); }
+  }
+});
+
+test('fixes8 combat-4: poison you deal earns the kill as your fire does (not once a monster\'s poison takes over), and so does the cold of your rime forcing a swimmer out of the ice', () => {
+  for (const how of ['p_gall', 'w_gall', 'theirs']) {
+    const g = arena('fix8-c4-' + how, 'wanderer', 0), p = g.player;
+    const gob = put(g, 'goblin', p.x + 4, p.y); gob.hp = gob.maxHp = 40;
+    if (how === 'p_gall') reg.item.p_gall.thrown(g, gob.x, gob.y);
+    else quiet(() => reg.item.w_gall.zap(g, { target: gob }));
+    assert.ok(gob.status.poison && gob.poisonYours);
+    if (how === 'theirs') { g.addStatus(gob, 'poison', 3); assert.ok(!gob.poisonYours, 'a monster\'s poison is not yours'); }
+    gob.hp = 2;
+    for (let t = 0; t < 10 && gob.hp > 0; t++) quiet(() => g.monsterTurn(gob));
+    assert.ok(gob.hp <= 0);
+    assert.equal(g.s.stats.kills.goblin, how === 'theirs' ? undefined : 1, how);
+  }
+  // Poison that wears off takes the mark with it.
+  const g = arena('fix8-c4-ends', 'wanderer', 0), p = g.player;
+  const m = put(g, 'goblin', p.x + 4, p.y); m.hp = m.maxHp = 60;
+  reg.item.p_gall.thrown(g, m.x, m.y);
+  for (let t = 0; t < 30 && m.status.poison; t++) quiet(() => g.monsterTurn(m));
+  assert.ok(!m.status.poison && !m.poisonYours);
+  // Your rime freezing the canal round a swimmer: the cold is yours. A drake's breath is not.
+  for (const what of ['rime', 'frost', 'breath']) {
+    const h = arena('fix8-c4-ice-' + what, 'wanderer', 0), q = h.player, lv = h.level;
+    const x = q.x + 4, y = q.y;
+    for (let dx = -1; dx <= 1; dx++) lv.tiles[idx(lv, x + dx, y)] = T.CANAL;
+    lv.version++;
+    const sw = put(h, 'goblin', x - 2, y); sw.x = x; sw.hp = 1;
+    quiet(() => h.freezeWater([[x, y]], 12, what));
+    assert.ok(sw.hp <= 0, what);
+    assert.equal(h.s.stats.kills.goblin, what === 'breath' ? undefined : 1, what);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

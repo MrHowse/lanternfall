@@ -328,6 +328,37 @@ test('heirlooms: worn by the handing down (ench -1, minimum -1), not after two h
   assert.equal(g.itemName(named), "Brannoc's mace");
 });
 
+test('fixes8 items-2: a handed-down ring or charm keeps its worth: the handing down wears a plus only off a weapon or armour', () => {
+  const g = new Game(reg).newRun('heir-ring', 'wanderer');
+  const p = g.player;
+  p.equip.weapon = null; p.equip.armour = null; p.equip.charm = null;
+  const ring = g.makeItem('ring_might'); p.inv.push(ring); p.equip.ring1 = ring.id;
+  const h = g.heirloomOf();
+  assert.equal(h.item.type, 'ring_might');
+  assert.ok(!h.item.ench, 'no false -1 on a ring');
+  assert.equal(h.label, 'ring of might');
+  const heir = g.makeItem(h.item.type, { ...h.item });
+  assert.equal(g.itemName(heir), `${p.name.split(' ')[0]}'s ring of might`);
+  assert.equal(g.itemValue(heir), g.itemValue(g.makeItem('ring_might')), 'worth a plain ring');
+  p.equip.ring1 = null;
+  const charm = reg.items.find((d) => d.kind === 'charm' && !d.relic);
+  const c = g.makeItem(charm.id); p.inv.push(c); p.equip.charm = c.id;
+  assert.ok(!g.heirloomOf().item.ench, 'nor on a charm');
+});
+
+test('fixes8 items-4: an heirloom\'s possessive is its own article: "Bram\'s leather armour", never "a Bram\'s" or "your Bram\'s"', () => {
+  const g = new Game(reg).newRun('heir-name', 'wanderer');
+  const p = g.player;
+  const it = g.makeItem('leather', { heirOf: 'Bram Tull', ench: -1 });
+  assert.equal(g.aName(it), "Bram's leather armour -1");
+  assert.equal(g.yourItem(it), "Bram's leather armour -1");
+  assert.equal(g.aName(g.makeItem('leather', { heirOf: 'Anna Vell' })), "Anna's leather armour");
+  assert.equal(g.aName(g.makeItem('leather')), 'a leather armour', 'a plain one keeps its article');
+  p.inv.push(it);
+  g.drop(it.id);
+  assert.equal(g.s.log.at(-1).text, "You drop Bram's leather armour -1.");
+});
+
 test('gutters: placed with a derived stream, away from the stairs; lit, saved and loaded', () => {
   const { g, gl } = gutterGame();
   const lv = g.level;

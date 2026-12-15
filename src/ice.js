@@ -93,15 +93,16 @@ export const iceMethods = {
       if (s.over) break;
       if (m.hp <= 0 || m.fell) continue;
       const i = idx(lv, m.x, m.y);
-      if (fresh.has(i) && lv.ice[i] === T.CANAL) this.iceForceOut(m);
+      if (fresh.has(i) && lv.ice[i] === T.CANAL) this.iceForceOut(m, what === 'rime' || what === 'frost');
     }
     return fresh.size;
   },
   // The canal froze round `m`: cold damage, then out to the nearest free cell.
-  iceForceOut(m) {
+  // yours: your staff or scroll froze it, so the cold is your blow (its kill is yours).
+  iceForceOut(m, yours = false) {
     const p = this.player, isP = m === p, seen = isP || this.canSee(m);
     const who = isP ? null : this.cap(this.name(m, true));
-    this.damage(m, this.rng.roll(ICE.chill), 'cold', null);
+    this.damage(m, this.rng.roll(ICE.chill), 'cold', yours && !isP ? p : null);
     if (m.hp <= 0 || this.s.over) return false;
     const at = this.iceExit(m);
     if (at) {

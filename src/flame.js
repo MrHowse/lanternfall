@@ -69,7 +69,7 @@ export const flameMethods = {
 
   // ---------- death ----------
   // The best equipped weapon, armour, ring or charm (never a relic), worn a little by
-  // the handing down: { item, label } or null.
+  // the handing down (a weapon or armour a plus worse): { item, label } or null.
   heirloomOf() {
     let best = null, bestV = -1;
     for (const slot of HEIR_SLOTS) {
@@ -85,7 +85,8 @@ export const flameMethods = {
     delete item.id; delete item.x; delete item.y; delete item.seen; delete item.heirOf; // the label names only the item; heirOf names the new owner
     delete item.cursed; delete item.veiled; // the handing down breaks a curse (src/curses.js)
     delete item.ready; delete item.waiting; // a charm's rest is a turn of this run, not the next (src/charms.js)
-    item.ench = Math.max(-1, (item.ench || 0) - 1);
+    // Worn a plus only where a plus does something: a ring's or a charm's would be a false -1 (stats() reads none).
+    if (['weapon', 'armour'].includes(this.idef(best).kind)) item.ench = Math.max(-1, (item.ench || 0) - 1);
     item.heir = (item.heir || 0) + 1;
     item.qty = 1;
     const label = this.itemName(item, false, true);

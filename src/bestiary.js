@@ -95,8 +95,9 @@ export const bestiaryMethods = {
         if (t === m || t.hp <= 0) return;
         // Bursts the player set off count as theirs (experience, kills).
         this.damage(t, this.rng.roll(b.dmg || '1d4'), b.kind || 'burst', t === this.player ? m : source === this.player ? this.player : null);
-        if (t.hp > 0 && b.status && this.addStatus(t, b.status, b.turns || 4) && t === this.player) {
-          this.msg(this.statusMsg(b.status), 'bad');
+        if (t.hp > 0 && b.status && this.addStatus(t, b.status, b.turns || 4)) {
+          if (t === this.player) this.msg(this.statusMsg(b.status), 'bad');
+          else if (b.status === 'poison' && source === this.player) t.poisonYours = true; // and the poison it leaves
         }
       }, b.colour || '#c8e070');
     }

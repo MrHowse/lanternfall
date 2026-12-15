@@ -411,7 +411,8 @@ export const landmarkMethods = {
   },
   // Set off the barrel at (x, y). Barrels its blast reaches catch: they go up
   // at the start of your next turn (lv.fuses), so a chain reads as a chain.
-  explodeBarrel(x, y) {
+  // theirs: a monster's fire lit it, so the blast (and the chain) is not yours.
+  explodeBarrel(x, y, theirs = false) {
     const lv = this.level, p = this.player, i = idx(lv, x, y);
     if (lv.tiles[i] !== T.BARREL || this.s.over) return false;
     const n0 = this.fx.length;
@@ -424,20 +425,22 @@ export const landmarkMethods = {
     this.fx.push({ t: 'dust', cells });
     this.splash(x, y, R, (m) => {
       if (m.hp <= 0) return;
-      this.damage(m, this.rng.roll(BARREL_BLAST.dice), 'fire', m === p ? null : p);
-      if (m.hp > 0) this.addStatus(m, 'burning', 3);
+      // A monster's fire hurts as 'scald' (as its tell does, src/tells.js): no kill of yours.
+      this.damage(m, this.rng.roll(BARREL_BLAST.dice), theirs && m !== p ? 'scald' : 'fire', m === p || theirs ? null : p);
+      if (m.hp > 0 && this.addStatus(m, 'burning', 3) && theirs) m.burnNotYours = true;
     }, '#ff7a2a');
     const S = BARREL_BLAST.slick;
     if (this.addSurface) {
       for (let yy = y - S; yy <= y + S; yy++) for (let xx = x - S; xx <= x + S; xx++) if (inside(lv, xx, yy) && WALK(lv.tiles[idx(lv, xx, yy)])) this.addSurface(xx, yy, 'oil');
       // The slick is alight where the barrel stood; the fire runs out across it over the next turns (src/surfaces.js).
-      this.addSurface(x, y, 'fire');
+      if (theirs) this.fireTheirs(true, () => this.addSurface(x, y, 'fire'));
+      else this.addSurface(x, y, 'fire');
     }
     this.noise(x, y, 9, 'burst');
     let caught = 0;
     for (const [xx, yy] of cells) {
       if (lv.tiles[idx(lv, xx, yy)] !== T.BARREL || (lv.fuses || []).some(([fx, fy]) => fx === xx && fy === yy)) continue;
-      (lv.fuses ||= []).push([xx, yy, this.s.turn + 1]);
+      (lv.fuses ||= []).push(theirs ? [xx, yy, this.s.turn + 1, 1] : [xx, yy, this.s.turn + 1]);
       caught++;
     }
     if (caught && this.vis?.[i]) this.msg(caught === 1 ? 'The barrel next to it starts to hiss.' : 'The barrels round it start to hiss.', 'warn');
@@ -458,10 +461,10 @@ export const landmarkMethods = {
     // Barrels you cannot see still go up loud: one line for those, so a chain
     // off in the dark does not just make barrels vanish.
     let unseen = 0, at = null;
-    for (const [x, y] of due) {
+    for (const [x, y, , theirs] of due) {
       if (this.s.over) return;
       const hidden = !this.vis?.[idx(lv, x, y)];
-      if (this.explodeBarrel(x, y) && hidden) { unseen++; at ||= [x, y]; }
+      if (this.explodeBarrel(x, y, !!theirs) && hidden) { unseen++; at ||= [x, y]; }
     }
     if (unseen && !this.s.over) {
       this.msg(unseen === 1 ? WORDS.barrelUnseen : WORDS.barrelsUnseen.replace('{n}', NUMBER_WORDS[unseen] || String(unseen)), 'warn');
@@ -469,15 +472,16 @@ export const landmarkMethods = {
     }
     lv.fuses = lv.fuses.filter((f) => lv.tiles[idx(lv, f[0], f[1])] === T.BARREL);
   },
-  // Fire at these cells (or right next to them) sets off barrels.
+  // Fire at these cells (or right next to them) sets off barrels. A cell given
+  // as [x, y, theirs] is a monster's fire: a barrel only its fire reaches goes up as theirs.
   igniteNear(cells) {
-    const lv = this.level, hit = [];
-    for (const [cx, cy] of cells) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const lv = this.level, hit = new Map();
+    for (const [cx, cy, theirs] of cells) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const x = cx + dx, y = cy + dy;
-      if (inside(lv, x, y) && lv.tiles[idx(lv, x, y)] === T.BARREL) hit.push([x, y]);
+      if (inside(lv, x, y) && lv.tiles[idx(lv, x, y)] === T.BARREL) { const i = idx(lv, x, y); hit.set(i, (hit.get(i) ?? true) && !!theirs); }
     }
-    for (const [x, y] of hit) this.explodeBarrel(x, y);
-    return hit.length;
+    for (const [i, theirs] of hit) this.explodeBarrel(i % lv.w, (i / lv.w) | 0, theirs);
+    return hit.size;
   },
 
   // ---- braziers ----
@@ -582,12 +586,13 @@ export const landmarkMethods = {
     if (s.over) return;
     // Burning creatures and fire on the floor next to a barrel.
     const near = [];
-    for (const m of [p, ...s.monsters]) if (m.hp > 0 && m.status?.burning) near.push([m.x, m.y]);
+    for (const m of [p, ...s.monsters]) if (m.hp > 0 && m.status?.burning) near.push([m.x, m.y, !!m.burnNotYours]); // a monster's fire stays theirs through the barrel
     if (this.surfaceAt) {
       for (let i = 0; i < lv.tiles.length; i++) {
         if (lv.tiles[i] !== T.BARREL) continue;
         const x = i % lv.w, y = (i / lv.w) | 0;
-        if (N8.some(([dx, dy]) => this.surfaceAt(x + dx, y + dy) === 'fire')) near.push([x, y]);
+        const lit = N8.filter(([dx, dy]) => this.surfaceAt(x + dx, y + dy) === 'fire');
+        if (lit.length) near.push([x, y, lit.every(([dx, dy]) => !!lv.surfBy?.[idx(lv, x + dx, y + dy)])]);
       }
     }
     if (near.length) this.igniteNear(near);
@@ -616,7 +621,7 @@ export const landmarkMethods = {
       } else if (f.t === 'splash' && FIRE_SPLASH.has(f.colour)) {
         const r = Math.max(0, f.r | 0);
         for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) fire.push([f.x + dx, f.y + dy]);
-      } else if (f.t === 'dmg' && FIRE_KINDS.has(f.kind)) fire.push([f.x, f.y]);
+      } else if (f.t === 'dmg' && FIRE_KINDS.has(f.kind)) fire.push([f.x, f.y, !!f.theirs]);
     }
     for (const [x, y] of drops) { this.dropChandelier(x, y); if (this.s.over) return; }
     if (fire.length) this.igniteNear(fire);
