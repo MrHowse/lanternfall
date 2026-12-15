@@ -135,8 +135,9 @@ export const artMethods = {
   },
   // The cells from you to (tx, ty) for a hook, if it can reach: a monster at
   // two (up to the reach) tiles, with only open, empty, see-through ground
-  // between. Returns { path, target } or { path, why } when it cannot.
-  hookPath(tx, ty) {
+  // between. Returns { path, target } or { path, why } when it cannot. `known`
+  // (the aim): only a creature you know is there (aimKnows) blocks the way.
+  hookPath(tx, ty, known = false) {
     const p = this.player, lv = this.level, reach = this.hookReach();
     const path = [];
     if (!reach) return { path, why: 'You need to wield a lamphook (or another hooked weapon) to reach with v.' };
@@ -148,7 +149,8 @@ export const artMethods = {
       if (x === tx && y === ty) break;
       const t = tileAt(lv, x, y);
       if (!TILE[t]?.walk || !TILE[t]?.see || t === T.DOOR || this.umbralBlocksShot?.(x, y)) return { path, why: 'Something is in the way.' };
-      if (this.monsterAt(x, y)) return { path, why: 'Something is in the way.' };
+      const o = this.monsterAt(x, y);
+      if (o && (!known || this.aimKnows(o))) return { path, why: 'Something is in the way.', blocker: o };
     }
     const m = this.monsterAt(tx, ty);
     if (!m || !this.canSee(m) || m.disguised) return { path, why: 'There is nothing there to hook.' };
@@ -157,9 +159,19 @@ export const artMethods = {
   // Strike with the hook at (tx, ty) (key v). Spends a turn. Returns false (no
   // time) when it cannot reach.
   hookAt(tx, ty) {
-    const { target, why } = this.hookPath(tx, ty);
-    if (!target) { this.msg(why, 'dim'); return false; }
-    if (this.spareFolk(target, 'You lower the hook.')) return false;
+    const k = this.hookPath(tx, ty, true); // a refusal for nothing goes by what you know
+    if (!k.target) { this.msg(k.why, 'dim'); return false; }
+    if (this.spareFolk(k.target, 'You lower the hook.')) return false;
+    const { target, blocker } = this.hookPath(tx, ty);
+    // Something you did not know of stands in the way: the swing is spent on it (as Flicker's).
+    if (!target) {
+      return this.act(() => {
+        if (blocker) this.fx.push({ t: 'hook', x: blocker.x, y: blocker.y, from: [this.player.x, this.player.y] });
+        if (blocker?.disguised) this.revealMimic(blocker);
+        else this.msg('Your hook catches on something.', 'dim');
+        return true;
+      });
+    }
     return this.act(() => { this.attack(this.player, target); return true; });
   },
   // A hooked hit at reach: pull the foe one step towards you.

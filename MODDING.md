@@ -4360,8 +4360,11 @@ from a shove counts as yours (it gives experience if it kills).
 **Hook.** `game.hookReach()` is how far the wielded weapon reaches (0 without a
 hook). `game.hookPath(x, y)` returns `{ path, target }` when a visible monster
 two tiles off (up to the reach) can be struck over open, empty, see-through
-ground, or `{ path, why }` saying why not. `game.hookAt(x, y)` strikes (a normal
-melee blow, a turn) and, on a hit, `game.hookPull(m)` drags the foe one step
+ground, or `{ path, why }` saying why not. `game.hookPath(x, y, true)` is the
+aim's view: only a creature the player knows of (`aimKnows`) stands in the way.
+`game.hookAt(x, y)` refuses for free only by that view; a creature the player
+did not know of in the way takes the turn (a mimic in disguise is unmasked).
+Otherwise it strikes (a normal melee blow, a turn) and, on a hit, `game.hookPull(m)` drags the foe one step
 towards you, into the cell between: if that cell is burning, it catches. In the
 game, `v` (shoot) aims the hook when you wield one and no launcher.
 

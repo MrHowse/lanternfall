@@ -185,10 +185,11 @@ export const BREW_WANDS = [
     zap(g, z) {
       const m = z.target; if (!m) return false;
       g.fx.push({ t: 'dread', x: m.x, y: m.y });
+      if (m.disguised) g.revealMimic(m); // as the wand of drowsing
       if (g.mdef(m).boss) { g.provoke(m); if (!g.canSee(m)) return false; g.msg(`${g.cap(g.name(m, true))} stares the fear down.`, 'warn'); return; }
       delete m.status.rallied;
       g.addStatus(m, 'afraid', BREWS.fright.turns);
-      if (!g.canSee(m) || m.disguised) return false;
+      if (!g.canSee(m)) return false;
       g.msg(`${g.cap(g.name(m, true))} shrieks and flees!`, 'magic');
     },
     reflected(g) { g.fx.push({ t: 'dread', x: g.player.x, y: g.player.y }); g.addStatus(g.player, 'confused', 4); g.msg('Your own fear comes back at you. Your head swims.', 'bad'); } },

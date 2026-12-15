@@ -846,6 +846,28 @@ What changed, newest first, written for players. Each entry ends with a short
   mapped level, and took mapped ground as explored. It now judges as explore
   does: items seen, mapped ground still to walk, and a mimic's disguise as the
   item it passes for.
+- **An exchange in the dark no longer names what you swapped with.** Zapping an
+  unknown wand into the dark at a goblin you never saw logged "You and the
+  tunnel goblin change places!". It now reads "You and something change
+  places!" (the wand is still known: you moved).
+- **A wand of beckoning is known only by a haul you notice.** Dragging an
+  unseen goblin part of the way, up to a chasm, logged "Something is hauled in
+  to you!" and named the wand, though nothing reached you and you saw nothing.
+  Now nothing obvious happens; and a creature you see stop short is "hauled
+  towards you, but something is in the way".
+- **A mimic no longer blocks your hook for free.** With a lamphook, a "potion"
+  between you and a goblin (a coffer mimic) emptied the hook's target list and
+  refused the swing without a turn passing, which no real potion does. The aim
+  now goes by what you know, as a throw's does; the swing is spent on the
+  mimic and unmasks it.
+- **The wand of dawn names what its own light shows you.** A gloom shade or a
+  hushwraith in the ray was "Something shrieks in the light!", and one killed by
+  it was only heard dying, though the ray had lit it in plain view. It is named
+  now. The same goes for anything that dies in a beaconstaff's light.
+- **A wand of fright unmasks a mimic.** Zapped at a goblin past a "potion" in
+  plain view, the bolt stopped on the potion, nothing obvious happened, and the
+  hidden mimic fled later for no reason you were told. It is now unmasked and
+  shrieks and flees, as other wands unmask one.
 
 ## Sound, sight and controls (December 2026)
 

@@ -349,13 +349,15 @@ export const brewMethods = {
       return true;
     }
     const [px, py, mx, my] = [p.x, p.y, m.x, m.y];
+    // Sight as it was before the swap: the sight worked out for your old cell would see m standing on it.
+    const seen = this.canSee(m), who = this.seenName(m);
     this.fx.push({ t: 'blink', from: [px, py], to: [mx, my] });
     this.fx.push({ t: 'blink', id: m.id, from: [mx, my], to: [px, py] });
     p.x = mx; p.y = my; m.x = px; m.y = py;
     this.emit('moved', m, mx, my);
-    this.artLanded?.(m, this.canSee(m));
+    this.artLanded?.(m, seen);
     this.lightDirty?.();
-    this.msg(`You and ${this.seenName(m)} change places!`, 'magic');
+    this.msg(`You and ${who} change places!`, 'magic');
     this.discover?.('swapped');
     return true;
   },
@@ -376,9 +378,12 @@ export const brewMethods = {
       this.moveMonster(m, x, y);
       moved++;
     }
-    if (moved) { this.artLanded?.(m, this.canSee(m)); this.msg(`${who()} is hauled in to you!`, 'hit'); }
+    if (moved) this.artLanded?.(m, this.canSee(m));
+    // Only a haul you saw, or one that brought it to your side, shows you anything (an unknown wand stays unknown).
+    const beside = Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y)) <= 1;
+    if (moved && beside) this.msg(`${who()} is hauled in to you!`, 'hit');
     else if (!this.canSee(m)) return false;
-    else this.msg(`${who()} is tugged, but something is in the way.`, 'dim');
+    else this.msg(moved ? `${who()} is hauled towards you, but something is in the way.` : `${who()} is tugged, but something is in the way.`, moved ? 'hit' : 'dim');
     return true;
   },
   // Siphoning: damage, and oil for each point into your lantern.

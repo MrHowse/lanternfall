@@ -3026,10 +3026,10 @@ test('leaks-5 (round six): a death or a split out of your sight is not named in 
 
 // A row of ten open, unlit floor cells east of you on depth 4, the lantern shuttered:
 // you see your own step and little more.
-const darkRow = (seed) => {
+const darkRow = (seed, depth = 4) => {
   for (let t = 0; t < 40; t++) {
     const g = newGame(`${seed}-${t}`);
-    quiet(() => g.enterLevel(4));
+    quiet(() => g.enterLevel(depth));
     g.s.monsters = []; g.s.items = []; g.s.wanderers = 1e9;
     const lv = g.level, p = g.player;
     for (let y = 2; y < lv.h - 2; y++) for (let x = 2; x < lv.w - 12; x++) {
@@ -3399,6 +3399,129 @@ test('r6sight-5: auto-explore never goes back and forth for ever between a quay 
   // A turn of your own starts the trail afresh.
   quiet(() => h.wait());
   assert.equal(quiet(() => h.exploreStep()), null);
+});
+
+// ---------- round seven: aim ----------
+test('r6aim-1: an exchange in the dark does not name what you changed places with (sight is taken before the swap)', () => {
+  const lines = (g, fn) => { const n = g.s.log.length; quiet(fn); return g.s.log.slice(n).map((e) => e.text); };
+  {
+    const g = darkRow('r6aim1'), p = g.player;
+    const gob = g.spawn('goblin', p.x + 5, p.y, { asleep: true }); quiet(() => g.afterMove());
+    assert.ok(!g.canSee(gob));
+    const w = g.makeItem('w_swap', { charges: 5 }); g.addToInventory(w);
+    const px = p.x, said = lines(g, () => g.zapWand(w.id, p.x + 7, p.y));
+    assert.equal(p.x - px, 5, 'the swap still happens');
+    assert.ok(said.includes('You and something change places!'), `${said}`);
+    assert.ok(!said.some((t) => /goblin/.test(t)), `${said}`);
+    assert.ok(g.isKnown(w), 'changing places is noticed: the wand is known');
+  }
+  {
+    // In sight, as ever: named.
+    const g = darkRow('r6aim1-seen'), p = g.player;
+    quiet(() => { g.setDial(4, true); g.afterMove(); });
+    const gob = g.spawn('goblin', p.x + 3, p.y, { asleep: true }); quiet(() => g.afterMove());
+    assert.ok(g.canSee(gob));
+    const w = g.makeItem('w_swap', { charges: 5 }); g.addToInventory(w);
+    assert.ok(lines(g, () => g.zapWand(w.id, p.x + 7, p.y)).includes('You and the tunnel goblin change places!'));
+  }
+});
+
+test('r6aim-2: an unknown wand of beckoning that drags something part of the way in the dark stays unknown; one seen stopping short is not said to reach you', () => {
+  const lines = (g, fn) => { const n = g.s.log.length; quiet(fn); return g.s.log.slice(n).map((e) => e.text); };
+  {
+    const g = darkRow('r6aim2'), p = g.player;
+    g.level.tiles[idx(g.level, p.x + 2, p.y)] = T.CHASM;
+    const gob = g.spawn('goblin', p.x + 6, p.y, { asleep: true }); quiet(() => g.afterMove());
+    const w = g.makeItem('w_beckon', { charges: 5 }); g.addToInventory(w);
+    const said = lines(g, () => g.zapWand(w.id, p.x + 7, p.y));
+    const far = Math.max(Math.abs(gob.x - p.x), Math.abs(gob.y - p.y));
+    assert.ok(gob.x - p.x < 6 && far > 1, `it was dragged in, but not to your side (${gob.x - p.x})`);
+    assert.ok(!g.canSee(gob));
+    assert.ok(!g.isKnown(w), `beckoning stays unknown: ${said}`);
+    assert.ok(said.includes('Nothing obvious happens.') && !said.some((t) => /hauled|tugged/.test(t)), `${said}`);
+  }
+  {
+    const g = darkRow('r6aim2-seen'), p = g.player;
+    quiet(() => { g.setDial(4, true); g.afterMove(); });
+    g.level.tiles[idx(g.level, p.x + 2, p.y)] = T.CHASM;
+    const gob = g.spawn('goblin', p.x + 5, p.y, { asleep: true }); quiet(() => g.afterMove());
+    assert.ok(g.canSee(gob));
+    const w = g.makeItem('w_beckon', { charges: 5 }); g.addToInventory(w);
+    const said = lines(g, () => g.zapWand(w.id, p.x + 7, p.y));
+    assert.ok(gob.x - p.x < 5);
+    assert.ok(said.includes('The tunnel goblin is hauled towards you, but something is in the way.'), `${said}`);
+    assert.ok(!said.some((t) => /hauled in to you/.test(t)), `${said}`);
+    assert.ok(g.isKnown(w));
+  }
+});
+
+test('r6aim-3: the hook goes by what you know: a mimic in disguise between does not block its aim for free; the swing is spent on it and unmasks it', () => {
+  const lines = (g, fn) => { const n = g.s.log.length; quiet(fn); return g.s.log.slice(n).map((e) => e.text); };
+  const g = darkRow('r6aim3'), p = g.player;
+  quiet(() => { g.setDial(4, true); g.afterMove(); });
+  const hook = g.makeItem('lamphook'); g.addToInventory(hook); p.equip.weapon = hook.id;
+  const gob = g.spawn('goblin', p.x + 2, p.y), mm = g.spawn('mimic', p.x + 1, p.y);
+  quiet(() => g.afterMove());
+  assert.ok(g.canSee(gob) && mm.disguised && !g.aimKnows(mm));
+  assert.equal(g.hookPath(gob.x, gob.y, true).target, gob, 'the aim passes the "item"');
+  assert.equal(g.hookPath(gob.x, gob.y).target, undefined, 'the real hook does not');
+  // The v aim: the goblin is listed and the banner is the plain one.
+  const ui = bareUi(g); let said = null; ui.banner = (t) => { said = t; };
+  withPage(() => ui.startTarget(hook.id, 'hook'));
+  assert.deepEqual(ui.targeting.list.map((m) => m.type), ['goblin']);
+  assert.ok(/^Hook with your/.test(said) && !/nothing in reach|in the way/.test(said), said);
+  // Enter: the turn is spent, the mimic unmasked, the goblin untouched.
+  const t0 = g.s.turn, hp = gob.hp;
+  const log = lines(g, () => assert.equal(g.hookAt(gob.x, gob.y), true));
+  assert.equal(g.s.turn - t0, 1, 'a turn passes');
+  assert.ok(!mm.disguised && log.some((t) => /was a coffer mimic!/.test(t)), `${log}`);
+  assert.equal(gob.hp, hp);
+  // A known creature in the way still refuses for nothing.
+  const t1 = g.s.turn;
+  assert.equal(quiet(() => g.hookAt(gob.x, gob.y)), false);
+  assert.equal(g.s.turn, t1);
+});
+
+test('r6aim-4: the wand of dawn names a creature of shadow its own ray lit, and a death in that light is seen', () => {
+  const lines = (g, fn) => { const n = g.s.log.length; quiet(fn); return g.s.log.slice(n).map((e) => e.text); };
+  for (const type of ['shade', 'hush']) {
+    const g = darkRow(`r6aim4-${type}`, 11), p = g.player;
+    const m = g.spawn(type, p.x + 4, p.y, { asleep: true }); m.hp = m.maxHp = 200; quiet(() => g.afterMove());
+    assert.ok(!g.canSee(m) && g.los[idx(g.level, m.x, m.y)], 'in your line of sight, but dark');
+    const w = g.makeItem('w_light', { charges: 5 }); g.addToInventory(w);
+    const said = lines(g, () => g.zapWand(w.id, p.x + 7, p.y));
+    assert.ok(said.includes(`The ${g.mdef(m).name} shrieks in the light!`), `${said}`);
+  }
+  {
+    const g = darkRow('r6aim4-kill', 11), p = g.player;
+    const m = g.spawn('shade', p.x + 4, p.y, { asleep: true }); m.hp = 1; quiet(() => g.afterMove());
+    const w = g.makeItem('w_light', { charges: 5 }); g.addToInventory(w);
+    const said = lines(g, () => g.zapWand(w.id, p.x + 7, p.y));
+    assert.ok(m.hp <= 0 && said.some((t) => /^The gloom shade /.test(t) && !/shrieks/.test(t)) && !said.includes('You hear something die.'), `${said}`);
+  }
+  {
+    // The beaconstaff's light likewise: what dies in it is seen.
+    const g = darkRow('r6aim4-beacon', 11), p = g.player;
+    const m = g.spawn('shade', p.x + 5, p.y, { asleep: true }); m.hp = 1; quiet(() => g.afterMove());
+    assert.ok(!g.canSee(m));
+    const st = g.makeItem('st_beacon', { charges: 2 }); g.addToInventory(st);
+    const said = lines(g, () => g.zapWand(st.id, p.x + 5, p.y));
+    assert.ok(m.hp <= 0 && said.some((t) => /^The gloom shade /.test(t)) && !said.includes('You hear something die.'), `${said}`);
+  }
+});
+
+test('r6aim-5: the wand of fright unmasks a mimic in disguise it strikes in view, as the other bolt wands do', () => {
+  const lines = (g, fn) => { const n = g.s.log.length; quiet(fn); return g.s.log.slice(n).map((e) => e.text); };
+  const g = darkRow('r6aim5'), p = g.player;
+  quiet(() => { g.setDial(4, true); g.afterMove(); });
+  const gob = g.spawn('goblin', p.x + 4, p.y), mm = g.spawn('mimic', p.x + 2, p.y);
+  quiet(() => g.afterMove());
+  assert.ok(mm.disguised);
+  const w = g.makeItem('w_fright', { charges: 5 }); g.addToInventory(w);
+  const said = lines(g, () => g.zapWand(w.id, gob.x, gob.y));
+  assert.ok(!mm.disguised, `${said}`);
+  assert.ok(said.some((t) => /was a coffer mimic!/.test(t)) && said.includes('The coffer mimic shrieks and flees!'), `${said}`);
+  assert.ok(g.isKnown(w) && mm.status.afraid && !gob.status.afraid);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

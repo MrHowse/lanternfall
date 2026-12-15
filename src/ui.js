@@ -683,7 +683,7 @@ export class UI {
     const d = g.idef(it), kind = d.kind;
     if (mode === 'zap' && g.isKnown(it) && !(it.charges > 0)) { g.msg(kind === 'staff' ? g.staffEmptyText(it) : `Your ${g.itemName(it, false)} is out of charges.`, 'dim'); this.after(); return; }
     const reach = mode === 'zap' ? d.range ?? 8 : mode === 'fire' ? g.shotRange() : mode === 'hook' ? g.hookReach() : g.throwRange();
-    const list = g.visibleMonsters().filter((m) => cheb(m.x, m.y, p.x, p.y) <= reach && !m.disguised && !g.harmless(m) && (mode !== 'hook' || !!g.hookPath(m.x, m.y).target))
+    const list = g.visibleMonsters().filter((m) => cheb(m.x, m.y, p.x, p.y) <= reach && !m.disguised && !g.harmless(m) && (mode !== 'hook' || !!g.hookPath(m.x, m.y, true).target))
       .sort((a, b) => (a.asleep - b.asleep) || cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
     const shape = mode === 'zap' ? g.zapShape(it) : null;
     this.targeting = { mode, itemId, shape, list, i: 0, radius: mode === 'throw' && (kind === 'potion' || kind === 'oil' || d.aoe) ? d.aoe || 1 : 0 };
@@ -733,7 +733,7 @@ export class UI {
       this.r.target = { path, radius: 0, id, danger: false };
       this.banner(t.label);
     } else if (t.mode === 'hook') {
-      const h = g.hookPath(x, y);
+      const h = g.hookPath(x, y, true);
       this.r.target = { path: h.path, radius: 0, id, danger: false };
       this.banner(h.target ? t.label : `${h.why} Esc cancels`);
     } else {

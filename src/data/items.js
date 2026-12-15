@@ -343,6 +343,7 @@ export const ITEMS = [
     desc: 'A ray of daylight that leaves its path lit for good, and sears creatures of shadow.',
     zap(g, z) {
       g.lightPath(z.path);
+      g.afterMove({ quiet: true }); // sight again by the new light: what the ray lit is seen
       g.msg('A ray of daylight floods the passage.', 'magic');
       for (const m of z.monsters) {
         if (!g.mdef(m).shadow) continue;
@@ -425,6 +426,7 @@ export const ITEMS = [
     zap(g, z) {
       const [x, y] = z.end;
       g.lightArea(x, y, STAFF.beaconLight);
+      g.afterMove({ quiet: true }); // sight again by the new light, as the wand of dawn
       const hit = g.s.monsters.filter((m) => m.hp > 0 && !m.disguised && !g.harmless(m) && Math.max(Math.abs(m.x - x), Math.abs(m.y - y)) <= STAFF.beaconLight && g.blastReaches(x, y, m.x, m.y));
       const reel = hit.filter((m) => g.flashDaze?.(g.mdef(m))).length;
       g.msg(`The beacon bursts, and lamplight floods the ground${reel ? `. ${reel === 1 ? 'Something reels' : `${reel} creatures reel`} in the glare` : ''}.`, 'magic');
