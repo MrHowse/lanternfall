@@ -1067,6 +1067,7 @@ await test('fixes8 chron-1: a descent an older copy set aside comes back to be c
   assert.equal(B.game.player.name, 'Kept');
   assert.equal(mem.get(SAVE_KEY), mine, 'back where descents are saved');
   assert.equal(mem.has(OLD_SAVE_KEY), false, 'and no longer set aside');
+  assert.equal(B.oldSave, null, 'nothing set aside to tell of');
   // The older copy started one of its own meanwhile: the two change places, so neither is lost.
   const older = JSON.stringify({ ...JSON.parse(mine), v: SAVE_VERSION - 1, runId: 'older-copy' });
   mem.set(SAVE_KEY, older); mem.set(OLD_SAVE_KEY, mine);
@@ -1075,6 +1076,9 @@ await test('fixes8 chron-1: a descent an older copy set aside comes back to be c
   assert.equal(C.game?.s.player.name, 'Kept');
   assert.equal(mem.get(SAVE_KEY), mine);
   assert.equal(mem.get(OLD_SAVE_KEY), older, 'the other version\'s descent is set aside in its turn');
+  // ...and the player is told, as at every other set-aside: in the log, and on the title (the Menu).
+  assert.deepEqual([C.oldSave, C.oldSaveKept], ['older', true]);
+  assert.ok(C.game.s.log.some((l) => /^The descent an older version of Lanternfall saved here has been set aside in this browser, not deleted/.test(l.text)), 'a line in the log');
   // A descent this version can play already stored stays; so does a set-aside one it cannot, or one that is over.
   for (const [cur, old] of [[mine.replace('"Kept"', '"Other"'), mine], [null, older], [null, JSON.stringify({ ...JSON.parse(mine), over: true })]]) {
     mem.clear(); if (cur) mem.set(SAVE_KEY, cur); mem.set(OLD_SAVE_KEY, old);
@@ -1121,6 +1125,14 @@ await test('fixes8 chron-2: a Chronicle from a newer game is never written back 
   assert.equal(ui.chronUnsaved, false, 'not the storage-is-full note');
   assert.equal(ui.chronPending, null);
   assert.deepEqual(ui.exportData(1).chronicle, newer, 'an export carries it as stored');
+  // The browser's storage is cleared: this window stores the newer game's Chronicle again, as it was.
+  mem.clear();
+  ui.onStorage(null);
+  assert.equal(mem.get(CHRONICLE_KEY), text, 'stored again unchanged, not cut down and not lost');
+  assert.equal(ui.chronicle().v, CHRONICLE_VERSION + 1);
+  assert.equal(ui.chronNewer, true);
+  ui.advanceChronicle(finishedRun('fx8-chron2c', 'Later'));
+  assert.equal(mem.get(CHRONICLE_KEY), text);
   // A Chronicle of this version (or older) is stored as ever.
   mem.set(CHRONICLE_KEY, JSON.stringify({ ...emptyChronicle(), night: 2 }));
   const u2 = windowUi();

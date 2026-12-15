@@ -2796,7 +2796,7 @@ knows it and never written back (nor exported cut down): nights played on the
 older copy are not added to it, and its title screen and game-over sheet say
 so, so nothing the newer game wrote is lost or marked as done. Every list's
 entries are checked too: a record, line entry or gutter that is not an object,
-a Warden memory that is not a calling id, and Ama's names (`flags.ama`) that
+a Warden memory that is not a string (a calling id), and Ama's names (`flags.ama`) that
 are not a list are dropped, so a damaged Chronicle loads. `tools/fixtures/chronicle-v1-veteran.json` is a frozen version 1 veteran;
 `tools/test-chronicle.mjs` checks it loads unchanged in meaning, and
 `--chronicle veteran-v1` plays from it.

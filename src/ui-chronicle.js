@@ -256,6 +256,7 @@ export function installChronicleUi(UI) {
         // Written by a newer game: read as far as this one knows it, never written
         // back (storeChronicle), so nothing the newer game keeps is cut down to fit.
         this.chronNewer = from > CHRONICLE_VERSION;
+        this.chronNewerText = this.chronNewer ? stored : null; // put back as it was if storage is cleared
         if (unreadable) {
           // Keep the damaged text before the next save overwrites it, and say so on
           // the title screen. Older backups are never overwritten; each new break
@@ -282,10 +283,15 @@ export function installChronicleUi(UI) {
   // Store the Chronicle. Returns false when the write failed.
   // chronUnsaved: the last write failed (storage full), so it is tried again later.
   // A Chronicle from a newer game is left as it is (chronNewer): what this window
-  // adds stays in memory, and the title and game-over sheets say so.
+  // adds stays in memory, and the title and game-over sheets say so. If the storage
+  // was cleared, the newer game's text is stored again unchanged, never this cut-down copy.
   P.storeChronicle = function storeChronicle() {
     const c = this.chronicle();
-    if (this.chronNewer) { this.chronUnsaved = false; this.chronPending = null; return true; }
+    if (this.chronNewer) {
+      const text = this.chronNewerText, ok = text == null || store.raw(CHRONICLE_KEY) != null || store.setRaw(CHRONICLE_KEY, text);
+      if (ok && text != null && store.raw(CHRONICLE_KEY) === text) this.chronText = text;
+      this.chronUnsaved = !ok; this.chronPending = null; return ok;
+    }
     const ok = store.set(CHRONICLE_KEY, c);
     if (ok) { this.chronText = store.raw(CHRONICLE_KEY); this.chronPending = null; }
     this.chronUnsaved = !ok;
@@ -501,7 +507,7 @@ export function installChronicleUi(UI) {
     const chain = c.line.map((r, i) => {
       const m = given.get(r.name + ':' + r.night);
       const walked = r.walked && typeof r.walked === 'object' ? `<div class="walked">Avenged: ${esc(r.walked.by || 'Someone')} walked their road, night ${esc(r.walked.night ?? '?')}.</div>` : '';
-      const road = walkable(r) ? `<button class="btn walk" data-walk="${i}" title="A new descent on ${esc(r.name)}’s seed: the same streets, a mark where they fell (depth ${r.depth}). Go deeper to avenge them. No memories on another’s road.">Walk their road</button>` : '';
+      const road = walkable(r) ? `<button class="btn walk" id="ch-walk-${i}" data-walk="${i}" title="A new descent on ${esc(r.name)}’s seed: the same streets, a mark where they fell (depth ${r.depth}). Go deeper to avenge them. No memories on another’s road.">Walk their road</button>` : '';
       return `<div class="candle${i >= 3 ? ' old' : ''}"><b>${esc(r.name)}</b><small>${esc(kin(r))}${kin(r) ? ' · ' : ''}night ${r.night}</small>
         <small>${esc(r.place || `Depth ${r.depth}`)}, ${esc(how(r))}</small>${m ? `<div class="gives">Gives: ${esc(m.name)}</div>` : ''}${walked}${road}</div>`;
     }).join('');

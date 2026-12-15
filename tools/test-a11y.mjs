@@ -919,6 +919,26 @@ await test('fixes8 r7fix-3: Esc from the sheet a Walk their road button opened p
   } finally { await page.evaluate((l) => { const ui = window.lanternfall; ui.chronicle().line = l; ui.closeModal(); }, line); }
 });
 
+await test('fixes8 review: a list of choices redrawn after a pick (the well bucket) keeps focus on the dialog, so a second Enter takes nothing', async () => {
+  await begin(page, 'fx8-bucket');
+  const st = () => page.evaluate(() => { const g = window.lanternfall.game; return { open: !document.getElementById('modal').hidden, loaded: g.__lm.state.loaded || 0, choice: !!g.s.pendingChoice }; });
+  await page.evaluate(() => {
+    const ui = window.lanternfall, g = ui.game;
+    for (const id of ['tinder', 'tinder', 'tinder', 'tinder']) g.player.inv.push(g.makeItem(id));
+    const h = { lm: { id: 'well_shaft', state: {} } };
+    g.__lm = h.lm; g.__here = g.landmarkHere; g.landmarkHere = () => h;
+    g.lmBucket(h.lm); ui.showChoice();
+  });
+  try {
+    assert.equal(await where(page), 'in sheet', 'the bucket opens on the dialog');
+    await page.focus('#sheet .perk[data-i="0"]'); await page.keyboard.press('Enter');
+    assert.deepEqual(await st(), { open: true, loaded: 1, choice: true }, 'one thing in the bucket, the choice still open');
+    assert.equal(await where(page), 'in sheet', 'the redrawn list starts on the dialog, not on an option');
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await st(), { open: true, loaded: 1, choice: true }, 'a second Enter puts nothing else in');
+  } finally { await page.evaluate(() => { const ui = window.lanternfall, g = ui.game; g.landmarkHere = g.__here; delete g.__here; delete g.__lm; g.s.pendingChoice = null; ui.closeModal(); }); }
+});
+
 await test('no page errors', () => { assert.deepEqual(errors, []); });
 
 await browser.close();

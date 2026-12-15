@@ -194,6 +194,8 @@ export class UI {
         // saves over it or removes it, this one stops saving (src/ui-saves.js).
         this.saveText = save ? undefined : store.raw(SAVE_KEY);
         g.msg('Welcome back. Your descent continues.', 'story');
+        // The one restoreSetAside put in its place: the title's note says so too (this.oldSave).
+        if (this.oldSave) g.msg(`The descent ${this.oldSave === 'newer' ? 'a newer' : 'an older'} version of Lanternfall saved here has been set aside in this browser, not deleted: this version can’t continue it.`, 'warn');
         // The descent as it stood when taken up: until it is played, this window has
         // nothing of its own to write (save(), so an untouched window that is
         // hidden or closed does not push another window off this descent). Taken
@@ -208,7 +210,9 @@ export class UI {
         console.warn('Could not load save', e);
         // Don't leave a half-loaded game behind for 'Continue' to pick up.
         this.game = null; this.r.setGame(null); this.targeting = null;
+        const aside = this.oldSave; // set aside by restoreSetAside: still so
         this.loadFailed = !this.setAsideSave(s, save ? JSON.stringify(save) : store.raw(SAVE_KEY));
+        if (this.loadFailed && aside) { this.oldSave = aside; this.oldSaveKept = true; }
       }
     }
     this.showTitle();
@@ -234,15 +238,18 @@ export class UI {
   // A descent another version of the game set aside (an older copy, after this
   // one saved it) comes back to be continued, if this version can play it and
   // no descent it can play is stored now. One of another version stored now is
-  // set aside in its place, so neither is lost; if storage has no room for the
-  // swap, both stay as they were.
+  // set aside in its place, so neither is lost (and the title's note and the log
+  // say so, as setAsideSave's do); if storage has no room for the swap, both stay as they were.
   restoreSetAside() {
     const old = store.get(OLD_SAVE_KEY, null), cur = store.get(SAVE_KEY, null);
     if (!old || typeof old !== 'object' || old.over || old.v !== SAVE_VERSION) return;
     if (cur && !cur.over && (cur.v ?? 1) === SAVE_VERSION) return;
     const oldRaw = store.raw(OLD_SAVE_KEY), curRaw = store.raw(SAVE_KEY), keep = cur && !cur.over ? curRaw : null;
     store.del(SAVE_KEY); store.del(OLD_SAVE_KEY);
-    if (setRaw(SAVE_KEY, oldRaw) && (!keep || setRaw(OLD_SAVE_KEY, keep))) return;
+    if (setRaw(SAVE_KEY, oldRaw) && (!keep || setRaw(OLD_SAVE_KEY, keep))) {
+      if (keep) { this.oldSave = (cur.v ?? 1) > SAVE_VERSION ? 'newer' : 'older'; this.oldSaveKept = true; }
+      return;
+    }
     store.del(SAVE_KEY);
     if (curRaw != null) setRaw(SAVE_KEY, curRaw);
     setRaw(OLD_SAVE_KEY, oldRaw);
@@ -1025,10 +1032,10 @@ export class UI {
   // ---------- modals ----------
   openModal(html, onKey, closable = true) {
     const sheet = $('sheet');
-    // Opened from another sheet: the button it was opened from, to go back to (focusSheet),
-    // found again by its id, or else its first data- attribute (the Line's Walk their road).
-    const a = document.activeElement, data = a?.id ? null : [...(a?.attributes || [])].find((x) => x.name.startsWith('data-'));
-    const from = !$('modal').hidden && sheet.contains(a) && (a.id ? '#' + CSS.escape(a.id) : data ? `${a.tagName}[${data.name}="${CSS.escape(data.value)}"]` : '');
+    // Opened from another sheet: the button it was opened from, to go back to (focusSheet).
+    // By its id only: a list of choices redrawn from one of its options must not take focus
+    // onto the new list's option in that place (focusSheet), so buttons to come back to have ids.
+    const from = !$('modal').hidden && sheet.contains(document.activeElement) && document.activeElement.id;
     sheet.className = '';
     this.onModalClose = null;
     sheet.innerHTML = html;
@@ -1062,7 +1069,7 @@ export class UI {
     if (trail?.length) queueMicrotask(() => {
       if (this.sheetTrail !== trail || document.activeElement !== put || navigator.userActivation?.hasBeenActive === false) return;
       for (let i = trail.length - 1; i >= 0; i--) {
-        const el = $('sheet').querySelector(trail[i]);
+        const el = document.getElementById(trail[i]);
         if (el && $('sheet').contains(el)) { trail.length = i; el.focus({ preventScroll: true }); return; }
       }
     });

@@ -1017,7 +1017,9 @@ What changed, newest first, written for players. Each entry ends with a short
   browser showed an old copy of Lanternfall for a moment (the first visit after
   an update, or a file imported there), it set your descent aside, and the
   newest version never took it up again: no Continue, no note. It now carries
-  on where you left it. A New descent in a window left on another version,
+  on where you left it; if the old copy had started a descent of its own
+  meanwhile, that one is set aside in its place, and the log and the title
+  screen say so. A New descent in a window left on another version,
   over a descent another window has going, now asks first and sets that one
   aside rather than writing over it, and the old copy's note says how to get
   the newest version back.
@@ -1025,7 +1027,8 @@ What changed, newest first, written for players. Each entry ends with a short
   left open cut a newer Chronicle down to what it knew at its next night's
   end, so a Warden tier, a Ledger title or a kept lamp's nights could be lost
   for good. It now leaves that Chronicle as it is, and its title and game-over
-  sheets say the nights played there are not added to it.
+  sheets say the nights played there are not added to it. If the browser's
+  storage is cleared, it stores that Chronicle again just as it was.
   *For modders:* a Chronicle whose `v` is above `CHRONICLE_VERSION` is never
   stored back, nor exported cut down.
 - **Full storage is not taken for no storage.** If the browser's storage was
