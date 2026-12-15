@@ -3907,12 +3907,19 @@ chron.keptLamps = {
   plus the kept depths no deeper than `s.stats.deepest`, so a first-level
   character cannot ride from the square to depth 9. A depth skipped on the way
   down (a fall through a hole) can still be a stop, and the ride generates it.
-  On that first arrival by the line (or a hop) its own monsters within
-  `REVISIT.far` of where you step out, but the Warden and a sleeper in a special
-  room, go where a newcomer on a kept level may stand (`restockSpot`), before
-  you look round, on a stream of their own (`game.lampClearLanding()`): the post
-  is as safe as on a level you come back to. By the stairs or a fall the level
-  is as it would be with the lamp dark.
+  On that first arrival by the line (or a hop) `enterLevel` calls
+  `game.lampClearLanding()` once every `levelStart` handler has placed its
+  things (they see you at the level's start, so the level is made as the stairs
+  make it) and before you look round: you step out beside the lamp, and its own
+  monsters within `REVISIT.far` of you go where a newcomer on a kept level may
+  stand (`restockSpot`), on a stream of their own, so the post is as safe as on
+  a level you come back to. A unique goes with its band (its escorts' kind
+  within `LAIR_BAND`, as a landmark lair takes them home). The Warden, a sleeper
+  in a special room and a unique the level seats (in a special room, or Sir
+  Hollowglass in the Nave's apse), with its band, stay; if one of those is
+  within 5 of you, you step out instead at the nearest spot inside the ring
+  with none of them within 5. By the stairs or a fall the level is as it would
+  be with the lamp dark.
 - **Not** in today's descent, on a walked road, with memories off, or with
   `game.noVigils` (`sim --no-vigils`): `game.keptOn()`.
 
@@ -3943,8 +3950,8 @@ deeper. Three pieces, all in `src/revisit.js` with their numbers in `REVISIT`
   and from a lit lamp, and `clear` (4) from
   either stairs and from special rooms. A restock of `goldMin` (3) or more
   leaves an ordinary gold pile half the time (`goldChance`), beside a sleeper
-  and never in a canal (a spot in the water is asked again, up to three times,
-  and then there is no pile). Four or more
+  and never in a canal (a spot in the water is asked for again, up to three
+  tries in all, and then there is no pile). Four or more
   (`fillLine`) and the arrival line says *The level has filled up again while
   you were away*. It pushes a `{ t: 'restock', n }` fx.
 - **The XP taper.** A kill's XP is `game.killXp(monster)`: its `xp`, times your
@@ -3960,7 +3967,11 @@ deeper. Three pieces, all in `src/revisit.js` with their numbers in `REVISIT`
   neither the hint nor the sound gives the death away), and the monster's tooltip says *little to learn* or *nothing to
   learn* before you fight, by the same rounding. Mods have the last word through the `'xpTaper'`
   filter, `(game, mult, monster) => mult`; a mod that counts kills for a reward
-  can ask `game.xpTaper(m) === 1` to count only kills worth their full XP.
+  can count only kills worth their full XP by comparing
+  `Math.round(xp * k * game.xpTaper(m))` with `Math.round(xp * k)` (`k`: your
+  Wits' XP factor), or by the fx: a kill that pushes no `xpTaper` fx gave its
+  full XP. (`game.xpTaper(m) === 1` leaves out a 1-XP rat at half, which still
+  gives its 1.)
 - **Hops along the line.** At a lit lamp's post (a kept lamp's too, before
   you top it up) the choice lists, after home,
   every other lit lamp down to your deepest (`game.hopDepths()`, read from

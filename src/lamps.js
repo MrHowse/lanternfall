@@ -30,6 +30,7 @@ import { DIAL, DIAL_DEFAULT } from './lantern.js';
 import { addSection } from './tooltip.js';
 import * as L from './data/lamps.js';
 import { REVISIT } from './data/revisit.js';
+import { LAIR_BAND } from './data/landmarks.js';
 import { WARDEN_ADAPT, DEFAULT_ADAPT, HALL_GREETING, WARDEN_MEMORY_KEEP, learnLine, applyDeed } from './data/warden-memory.js';
 
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
@@ -579,33 +580,78 @@ export const lampMethods = {
     return this.freeNear(l.x, l.y, 3);
   },
   // A level the line makes as you arrive (a kept lamp on a depth you skipped on
-  // the way down): before you look round, its own monsters within REVISIT.far
-  // of where you step out go where a newcomer on a kept level may stand
-  // (restockSpot: REVISIT.far from you, clear of the stairs and special rooms),
-  // so the post is as safe as on a level you come back to. On a stream of its
-  // own, so the arrival's other handlers draw as they would. Not the Warden,
-  // nor a sleeper in a special room (a vault or landmark keeps its sleepers).
+  // the way down). enterLevel calls this once every arrival handler has placed
+  // its things (they see you at the level's start, as on any first arrival, so
+  // the level is made the same however you come) and before you look round. You
+  // step out beside the lamp, and its own monsters within REVISIT.far of you go
+  // where a newcomer on a kept level may stand (restockSpot: REVISIT.far from
+  // you, clear of the stairs and special rooms), on a stream of their own: the
+  // post is as safe as on a level you come back to. A unique goes with its band
+  // (its escorts' kind within LAIR_BAND, as lmLair takes them home). Some stay:
+  // the Warden, a sleeper in a special room, and a unique the level seats (in a
+  // special room, or the Nave's apse) with its band; if one of those stands
+  // within 5 of you, you step out instead at the nearest spot inside the ring
+  // with none of them within 5 (a fall's landing test).
   lampClearLanding() {
-    const s = this.s, lv = this.level, p = this.player;
-    if (!this.restockSpot) return;
-    this.onLevelStream(s.depth, 'line', () => {
-      for (const m of s.monsters) {
-        const d = this.mdef(m);
-        if (m.hp <= 0 || m.peaceful || !d || d.townsfolk || d.boss || dist(m.x, m.y, p.x, p.y) >= REVISIT.far || (m.asleep && inSpecial(lv, m.x, m.y))) continue;
-        const at = randomFloor(lv, this.rng, (x, y) => this.restockSpot(d, x, y));
-        if (at) { m.x = at.x; m.y = at.y; }
-      }
-    });
-  },
-  // 'levelStart' with arrive 'lamp': step out beside the lamp.
-  lampArrive(info = {}) {
-    const l = this.level?.lamp, p = this.player;
+    const s = this.s, lv = this.level, p = this.player, l = lv?.lamp;
     if (!l) return;
     const spot = this.lampLanding();
     if (spot) { p.x = spot.x; p.y = spot.y; }
-    if (!info.revisit) this.lampClearLanding();
+    if (!this.restockSpot) return;
+    const hostile = (m) => { const d = this.mdef(m); return m.hp > 0 && !m.peaceful && d && !d.townsfolk; };
+    const groups = [], grouped = new Set();
+    for (const u of s.monsters) {
+      const d = hostile(u) && this.mdef(u);
+      if (!d || !d.unique || d.boss || grouped.has(u)) continue;
+      const kin = new Set((d.escort || []).map((e) => e.id));
+      const band = s.monsters.filter((q) => q !== u && !grouped.has(q) && hostile(q) && kin.has(q.type) && !this.mdef(q).unique && dist(q.x, q.y, u.x, u.y) <= LAIR_BAND);
+      groups.push([u, ...band]);
+      for (const q of [u, ...band]) grouped.add(q);
+    }
+    for (const m of s.monsters) if (hostile(m) && !grouped.has(m)) groups.push([m]);
+    const seated = ([m]) => {
+      const d = this.mdef(m);
+      if (d.boss) return true;
+      if (!d.unique) return !!(m.asleep && inSpecial(lv, m.x, m.y));
+      return !!(inSpecial(lv, m.x, m.y) || (lv.apse && dist(m.x, m.y, lv.apse.x, lv.apse.y) <= 3));
+    };
+    const stay = groups.filter(seated).flat();
+    const clear = (x, y) => !stay.some((m) => dist(m.x, m.y, x, y) <= 5);
+    if (!clear(p.x, p.y)) {
+      const from = distanceMap(lv, l.x, l.y);
+      let best = -1;
+      for (let i = 0; i < from.length; i++) {
+        const x = i % lv.w, y = (i - x) / lv.w;
+        if (from[i] < 1 || (best >= 0 && from[i] >= from[best]) || edist(x, y, l.x, l.y) > L.LAMP_RADIUS + 0.5) continue;
+        if (this.walkableAt(x, y) && !this.monsterAt(x, y) && !this.trapAt?.(x, y) && !inSpecial(lv, x, y) && clear(x, y)) best = i;
+      }
+      if (best >= 0) { p.x = best % lv.w; p.y = (best - p.x) / lv.w; }
+    }
+    this.onLevelStream(s.depth, 'line', () => {
+      for (const g of groups) {
+        if (seated(g) || !g.some((m) => m.hp > 0 && dist(m.x, m.y, p.x, p.y) < REVISIT.far)) continue;
+        const [m, ...band] = g, d = this.mdef(m), wide = band.length ? LAIR_BAND + 2 : 0;
+        const at = randomFloor(lv, this.rng, (x, y) => this.restockSpot(d, x, y) && dist(x, y, p.x, p.y) >= REVISIT.far + wide);
+        if (!at) continue;
+        m.x = at.x; m.y = at.y;
+        for (const q of band) {
+          const to = this.freeNear(at.x, at.y, LAIR_BAND, q) || this.freeNear(at.x, at.y, wide, q);
+          if (to) { q.x = to.x; q.y = to.y; }
+        }
+      }
+    });
+  },
+  // 'levelStart' with arrive 'lamp': the ride's line, and on a level you come
+  // back to, step out beside the lamp (on a new one, lampClearLanding does).
+  lampArrive(info = {}) {
+    const l = this.level?.lamp, p = this.player;
+    if (!l) return;
+    if (info.revisit) {
+      const spot = this.lampLanding();
+      if (spot) { p.x = spot.x; p.y = spot.y; }
+    }
     this.lampSay(L.LAMP_TEXT.ride, 'story');
-    this.afterMove();
+    if (info.revisit) this.afterMove();
   },
 
   // ---------- Emberwell ----------

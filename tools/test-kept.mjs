@@ -16,6 +16,7 @@ import { TEND_NIGHTS } from '../src/flame.js';
 import { keepLamp, burnKept } from '../src/kept.js';
 import { LAMP_OIL, LAMP_RADIUS, RIDE_TURNS } from '../src/data/lamps.js';
 import { lampEntry } from '../src/lamps.js';
+import { LAIR_BAND } from '../src/data/landmarks.js';
 import { T } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
 import { Rng, hashSeed } from '../src/rng.js';
@@ -263,6 +264,44 @@ test('lampline-3: riding to a kept lamp on a depth never made sets you down with
     assert.equal(strip(st), strip(e), `${seed}: by the stairs, the same monsters as with the lamp dark`);
   }
   assert.equal(rides, 16);
+});
+
+// Ninth hunt review of lampline-3: the landing is cleared once every arrival
+// handler has placed its things, so a depth made by the line is made as the
+// stairs make it; a unique goes with its band, and one the level seats (the
+// Nave's apse) stays where it is.
+test('lampline-3 review: a depth made by the line is made as by the stairs; uniques keep their bands and their seats', () => {
+  const make = (seed, depth, line) => {
+    const c = emptyChronicle(); c.night = 5; c.keptLamps = { [depth]: { nights: 2, night: 4, by: 'Ada Fenn' } };
+    const g = new Game(reg).newRun(seed, 'wanderer', { chronicle: c });
+    g.s.stats.deepest = depth;
+    if (line) { g.player.gold = 9999; assert.ok(g.rideLine(depth), `${seed} d${depth}: the ride`); } else g.enterLevel(depth, { arrive: 'down' });
+    return g;
+  };
+  const snap = (g) => {
+    const lv = g.level, trap = new Set((lv.traps || []).map((t) => idx(lv, t.x, t.y)));
+    return {
+      tiles: Array.from(lv.tiles, (t, i) => (trap.has(i) ? -1 : t)).join(','), wells: JSON.stringify(lv.inkWells || null),
+      specials: JSON.stringify((lv.specials || []).map((r) => [r.id, r.x, r.y])),
+      items: g.s.items.map((it) => `${it.type}@${it.x},${it.y}`).sort().join(' '),
+    };
+  };
+  for (let k = 0; k < 4; k++) for (const depth of [3, 5, 7, 9]) {
+    const seed = `ls-${k}`;
+    assert.deepEqual(snap(make(seed, depth, true)), snap(make(seed, depth, false)), `${seed} d${depth}: by the line as by the stairs`);
+  }
+  // Sir Hollowglass keeps the apse beside the stairs down (the kept lamp is in the next room).
+  for (const seed of ['lu-0', 'lu-21']) {
+    const g = make(seed, 11, true), m = g.s.monsters.find((q) => q.type === 'hollowglass' && q.hp > 0), st = g.level.stairs, p = g.player;
+    assert.ok(g.level.apse && m, `${seed}: the Nave, with its knight`);
+    assert.ok(Math.max(Math.abs(m.x - st.x), Math.abs(m.y - st.y)) <= 6, `${seed}: Hollowglass by the stairs down`);
+    assert.ok(Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y)) > 5, `${seed}: and not within 5 of where you step out`);
+  }
+  // Grisk Lampjaw goes with his band: those near him by the stairs are near him after the ride.
+  const st = make('lu-27', 5, false), g = make('lu-27', 5, true);
+  const near = (x) => { const u = x.s.monsters.find((q) => q.type === 'grisk' && q.hp > 0); return x.s.monsters.filter((q) => q !== u && q.hp > 0 && ['goblin', 'slinger'].includes(q.type) && Math.max(Math.abs(q.x - u.x), Math.abs(q.y - u.y)) <= LAIR_BAND).map((q) => q.id).sort(); };
+  assert.ok(near(st).length >= 3, 'Grisk has his band by the stairs');
+  assert.deepEqual(near(g).filter((id) => near(st).includes(id)), near(st), 'and still has it after the ride');
 });
 
 test('none in today’s descent, on a walked road, with memories off, or with game.noVigils', () => {

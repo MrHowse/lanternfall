@@ -507,7 +507,8 @@ export class Game {
       p.x = lv.start.x; p.y = lv.start.y;
       this.pinned = land.x !== lv.start.x || land.y !== lv.start.y;
       try { this.onLevelStream(depth, 'arrive', () => this.emit('levelStart', { revisit: false, from, arrive, land: { ...land } })); } finally { this.holdSpot = false; this.pinned = false; }
-      if (p.x === lv.start.x && p.y === lv.start.y) { p.x = land.x; p.y = land.y; } // a handler that moved you (the Lamp Line) has its way
+      if (p.x === lv.start.x && p.y === lv.start.y) { p.x = land.x; p.y = land.y; } // a handler that moved you has its way
+      if (arrive === 'lamp') this.lampClearLanding?.(); // the line steps you out beside its lamp, now all is placed (src/lamps.js)
       // Something they built may stand where you fell (a lamp, a well, a hold).
       const moved = fall && (!this.walkableAt(p.x, p.y) || inSpecial(lv, p.x, p.y)) && landing();
       if (moved) { p.x = moved.x; p.y = moved.y; }

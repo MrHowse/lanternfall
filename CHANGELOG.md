@@ -1295,8 +1295,11 @@ What changed, newest first, written for players. Each entry ends with a short
   monsters, awake inside the lamp's light, and the ride home was refused
   ("Not with Grisk Lampjaw at your back"). The level's monsters near where you
   step out now keep their distance, as newcomers do on a level you come back
-  to. A sleeper in a vault or a landmark stays where it is, and by the stairs
-  the level is as it always was. *For modders:* `game.lampClearLanding()`.
+  to, a unique with its whole band. A sleeper in a vault or a landmark, a
+  unique in its lair and Sir Hollowglass in the Nave's apse stay where they
+  are (if one is close, you step out a little further round the lamp). The
+  level is made as the stairs make it, ink wells, vaults and all, and by the
+  stairs it is as it always was. *For modders:* `game.lampClearLanding()`.
 - **A hop is told as a hop, however long the descent.** With the log full, a
   hop to a kept lamp on a depth you skipped was told as the drop down from
   Emberwell. It says the line carried you from lamp to lamp again.
