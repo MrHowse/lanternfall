@@ -1003,5 +1003,54 @@ await test('windows-1 review: a night that did not fit keeps its legend counts w
   assert.equal(A.chronicle().legends.met[uniq], 1, 'stored once: rereading adds nothing more');
 });
 
+await test('fixes7 sheets-1: Undo import sets aside a descent from another version that goes back, as boot does, so New descent cannot overwrite it', () => {
+  mem.clear();
+  const old = JSON.parse(JSON.stringify(playedRun('undo-aside', 30)));
+  old.v = SAVE_VERSION - 1; old.player.name = 'Before';
+  const oldText = JSON.stringify(old);
+  mem.set(SAVE_KEY, oldText);
+  mem.set(META_KEY, '{"zoom":22}');
+  const ui = headlessUi();
+  ui.meta = store.get(META_KEY);
+  // The import keeps what was here (the older save with it) for Undo import.
+  const r = ui.readImportText(JSON.stringify(makeExport({ chronicle: { ...emptyChronicle(), night: 4 }, settings: { zoom: 40 }, save: null })));
+  assert.ok(ui.importData(r.data).ok);
+  assert.equal(readBackup().keys[SAVE_KEY], oldText);
+  const u = ui.undoImport();
+  assert.ok(u.ok, u.note);
+  assert.equal(mem.get(SAVE_KEY), undefined, 'not left where a new descent is saved');
+  assert.equal(mem.get(OLD_SAVE_KEY), oldText, 'set aside as it was');
+  assert.equal(ui.oldSave, 'older', 'and the title says so');
+  assert.equal(ui.oldSaveKept, true);
+  assert.equal(ui.loadFailed, false);
+  // A save of this version goes back as it was (the import test above), and so does a finished one.
+  mem.clear();
+  const done = { ...old, over: true }; mem.set(SAVE_KEY, JSON.stringify(done));
+  const ui2 = headlessUi();
+  assert.ok(ui2.importData(r.data).ok && ui2.undoImport().ok);
+  assert.equal(mem.get(SAVE_KEY), JSON.stringify(done));
+  assert.equal(ui2.oldSave, null);
+});
+
+await test('fixes7 sheets-5: Import, Undo import and another window put Lightview in step with the settings, either way', () => {
+  mem.clear();
+  mem.set(META_KEY, JSON.stringify({ zoom: 26, lightview: true }));
+  const ui = headlessUi();
+  ui.readSettings(); ui.toggleLightview(true);
+  assert.deepEqual([ui.lightview, ui.r.lightview, ui.meta.lightview], [true, true, true]);
+  const r = ui.readImportText(JSON.stringify(makeExport({ chronicle: emptyChronicle(), settings: { zoom: 34, fontSize: 'large', lightview: false }, save: null })));
+  assert.ok(ui.importData(r.data).ok);
+  assert.deepEqual([ui.lightview, ui.r.lightview, ui.meta.lightview], [false, false, false], 'off, as the file has it');
+  assert.equal(ui.r.zoom, 34);
+  assert.ok(ui.undoImport().ok);
+  assert.deepEqual([ui.lightview, ui.r.lightview, ui.meta.lightview], [true, true, true], 'on again, as it was');
+  // Another window turns it off: this one follows.
+  const B = windowUi();
+  assert.equal(B.lightview, true);
+  ui.toggleLightview(false);
+  B.onStorage(META_KEY);
+  assert.deepEqual([B.lightview, B.r.lightview, B.meta.lightview], [false, false, false]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

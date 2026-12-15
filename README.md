@@ -22,7 +22,7 @@ once, ever. Press `?` for help in eight short tabs, and hover over any number on
 screen to see where it comes from (hold a finger on it on a phone, or Tab to it).
 A danger off the edge of a zoomed-in map gets a red arrow at that edge, and `D`
 sums up what is round you, for screen readers. *Text and hints* on the title screen sets the
-text size (all of it: log, side panel, action bar, sheets and hints) and turns hints or the guide off; *Guided descent* brings the guide back.
+text size (all of it: log, side panel, action bar, sheets and hints) and turns hints or the guide off (at once, in the descent under way too); *Guided descent* brings the guide back.
 
 Played before the big update? The title screen's **What's new** button has a
 one-page summary. Exploring too slow, or too quick? *Sound and motion* has an
@@ -48,7 +48,7 @@ screen until you use it) puts it back. Undo puts back the state from just before
 the import, so it also drops anything played since the import: export first if
 you want to keep that. A file from an older version of the
 game is brought up to date; a descent in it saved by another version can't be
-continued, so it is set aside, not deleted. A file that isn't a Lanternfall
+continued, so it is set aside, not deleted (and so is one that Undo import puts back). A file that isn't a Lanternfall
 export, or is damaged, is refused and nothing changes. Nothing is sent anywhere.
 
 ## Play

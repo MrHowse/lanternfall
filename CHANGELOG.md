@@ -891,6 +891,37 @@ What changed, newest first, written for players. Each entry ends with a short
   for the ones in your pack. The goblin tally keeps its count in the run, so a
   descent carried on after a reload counts every goblin. And a wind-up with no
   `range` reads "1-tile" in its tooltip instead of "undefined-tile".
+- **Undo import keeps an older descent safe.** If what Undo import put back held
+  a descent saved by an older (or newer) version of the game, it was left where
+  the next New descent saved over it, and the title showed no Continue and no
+  note, so that descent was lost for good. Undo import now sets it aside, as a
+  page load does and as its confirm promised, and the title says so.
+- **The Character sheet closes on its own key.** With Character moved to
+  another key, pressing it again left the sheet open, and pressing `c` closed
+  it even when `c` now did something else. It closes on its key now, like
+  Help, the Chronicle and the pack.
+- **Nothing hides the end of a descent.** In the second after a death (or the
+  dawn after a win), Menu, Help or a click on the side panel could open a sheet
+  that the game-over sheet then replaced, taking a half-typed name with it.
+  They now bring the game-over sheet up at once. The What's new card counts as
+  seen once you put it away, not as soon as it shows.
+- **"Show me" on the What's new card lets you read the title's note first.**
+  After an update that set your last descent aside (or a save that would not
+  load, or a damaged Chronicle), "Show me (guided descent)" went straight to
+  making a character, and the note saying where your descent went was never
+  shown. It now stops on the title with the note, Guided descent ready to press.
+- **Lightview follows Import, Undo import and your other windows.** Every
+  other setting changed at once; Lightview stayed as it was until a reload, and
+  a new descent kept it. It now follows too, and the old descent's guide card
+  and Lightview panel no longer linger behind the title.
+- **Switching the guide off stops it now.** Turning *The guide* off in Text and
+  hints, or pressing "Hide the guide for good", left the lamplighter talking
+  (and the switch left the card up) for the rest of the descent. Both now pack
+  the guide up at once; Guided descent on the title still brings it back.
+- **Closing a sheet opened from another puts you back where you were.** Esc
+  from Help, the Chronicle, Sound and motion or Text and hints opened from the
+  title went back to Continue descent, and from Change keys in Help to Help's
+  Close button. Focus now goes back to the button you pressed.
 
 ## Sound, sight and controls (December 2026)
 

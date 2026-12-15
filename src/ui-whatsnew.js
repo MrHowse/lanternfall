@@ -80,14 +80,14 @@ export function installWhatsNewUi(UI) {
   const P = UI.prototype;
 
   P.showWhatsNew = function (back) {
-    const done = back || (() => this.showTitle());
+    // Marked seen once it is dismissed, not when shown: a card replaced unread comes back next time.
+    const seen = () => { if (this.meta.whatsNew !== WHATS_NEW_ID) { this.meta.whatsNew = WHATS_NEW_ID; this.persist(META_KEY, this.meta); } };
+    const done = () => { seen(); (back || (() => this.showTitle()))(); };
     if (!document.getElementById('whatsnew-css')) {
       const st = document.createElement('style');
       st.id = 'whatsnew-css'; st.textContent = CSS;
       document.head.appendChild(st);
     }
-    this.meta.whatsNew = WHATS_NEW_ID;
-    this.persist(META_KEY, this.meta);
     const guided = typeof this.startGuided === 'function';
     const lines = whatsNewLines();
     this.openModal(`
@@ -101,7 +101,7 @@ export function installWhatsNewUi(UI) {
     (e) => { if (e.key === 'Escape') { e.preventDefault(); done(); } }, false); // clicking outside doesn't strand you on an empty screen
     document.getElementById('sheet').classList.add('whatsnew');
     this.onModalClose = null;
-    document.getElementById('wn-show').onclick = () => (guided ? this.startGuided() : this.showHelp(() => this.showTitle()));
+    document.getElementById('wn-show').onclick = () => { seen(); if (guided) this.startGuided(); else this.showHelp(() => this.showTitle()); };
     document.getElementById('wn-play').onclick = done;
   };
 

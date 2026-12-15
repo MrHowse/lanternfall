@@ -192,7 +192,7 @@ export function installGuideUi(UI) {
       this.labelSheet?.();
       for (const b of document.querySelectorAll('#sheet [data-fs]')) b.onclick = () => { this.meta.fontSize = b.dataset.fs; this.saveMeta(); this.applyFontSize(); draw(); $('sheet').querySelector(`[data-fs="${b.dataset.fs}"]`)?.focus(); };
       $('rd-hints').onclick = () => { this.meta.hintsOff = !this.meta.hintsOff; this.saveMeta(); draw(); $('rd-hints').focus(); };
-      $('rd-guide').onclick = () => { this.setGuideOff(!this.guideOff()); draw(); $('rd-guide').focus(); };
+      $('rd-guide').onclick = () => { this.setGuideOff(!this.guideOff()); if (this.guideOff()) this.packUpGuide(); draw(); $('rd-guide').focus(); };
       $('rd-reset').onclick = () => { this.resetHints(); draw(); $('rd-done').focus(); };
       $('rd-done').onclick = done;
       if ($('rd-sound')) $('rd-sound').onclick = () => this.showSound(() => this.showReading(back));
@@ -238,6 +238,9 @@ export function installGuideUi(UI) {
   // title screen, then New descent with the guide switched on.
   P.startGuided = function () {
     if (!$('t-new')) this.showTitle();
+    // A note on the title (a save set aside, one that would not load, an unreadable
+    // Chronicle) is read first: the player goes on from there with Guided descent.
+    if (this.oldSave || this.loadFailed || this.chronUnreadable) { ($('t-guided') || $('t-new'))?.focus(); return; }
     this.wantGuide = true; // after showTitle, which clears it
     $('t-new')?.click();
   };
@@ -478,6 +481,22 @@ export function installGuideUi(UI) {
     if (best) g.moveMonster(m, best.x, best.y);
   };
 
+  // The guide switched off: it stops in this descent too, the card and the lamplighter
+  // (who goes back to pottering about). Not by testing guideOff() as it goes, so
+  // a Guided descent chosen later still has it.
+  P.packUpGuide = function () {
+    const s = this.game?.s, G = s?.guide;
+    if (!G || s.over) return;
+    G.hidden = true; G.quiet = true; G.done ??= s.turn;
+    const L = G.lamp;
+    if (L) {
+      L.said = GUIDE_LINES.length;
+      const m = L.id != null ? s.monsters.find((q) => q.id === L.id) : null;
+      if (m?.status) delete m.status.asleep;
+    }
+    $('guide-card')?.remove();
+  };
+
   // The objectives card, top right of the map.
   P.renderGuide = function () {
     if (typeof document === 'undefined') return;
@@ -504,7 +523,7 @@ export function installGuideUi(UI) {
     if (el.dataset.html !== html) {
       el.innerHTML = html; el.dataset.html = html;
       $('guide-x').onclick = () => { G.hidden = true; el.remove(); };
-      $('guide-off').onclick = () => { this.setGuideOff(true); G.hidden = true; el.remove(); this.game?.msg('The guide packs up. You know where the help is (?).', 'dim'); this.renderLog(); };
+      $('guide-off').onclick = () => { this.setGuideOff(true); this.packUpGuide(); this.game?.msg('The guide packs up. You know where the help is (?).', 'dim'); this.renderLog(); };
     }
     this.guideFresh = null;
   };

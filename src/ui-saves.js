@@ -114,6 +114,9 @@ export function installSavesUi(UI) {
     }
     store.del(BACKUP_KEY);
     this.reloadFromStore();
+    // A descent from another version that went back is set aside, as boot does (and offerUndo said).
+    const s = store.get(SAVE_KEY, null);
+    if (s && !s.over && (s.v ?? 1) !== SAVE_VERSION) this.setAsideSave(s, store.raw(SAVE_KEY));
     return { ok: true, note: 'The import is undone: everything is as it was before it.' };
   };
   // Forget what is in memory and take it all from storage again: the
@@ -160,6 +163,8 @@ export function installSavesUi(UI) {
     }
     if (this.r) this.r.zoom = this.meta.zoom || 26;
     this.applyMotion?.(); this.applyFontSize?.();
+    // Lightview too (src/ui-lightview.js), either way.
+    this.lightview = !!this.meta.lightview; if (this.r) this.r.lightview = this.lightview; this.drawLightviewPanel?.();
     if (typeof document !== 'undefined') { this.soundLabel?.(); this.relabelKeys?.(); }
   };
   // Has another window saved this descent since this one took it up, ended it,
@@ -228,6 +233,8 @@ export function installSavesUi(UI) {
   P.clearPanels = function () {
     for (const id of ['where', 'vitals', 'statuses', 'sight', 'gear', 'pack', 'pack-count', 'log', 'sr-log']) { const el = $(id); if (el) el.textContent = ''; }
     $('side-blocks')?.remove();
+    $('guide-card')?.remove(); // the dropped descent's guide card and Lightview panel too
+    if ($('lightview')) $('lightview').hidden = true;
     const mini = $('mini');
     mini?.getContext?.('2d')?.clearRect(0, 0, mini.width, mini.height);
   };

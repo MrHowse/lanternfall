@@ -376,6 +376,34 @@ test('fixes7 determinism-3: on today\'s descent the guide makes and holds no tow
   assert.equal(ui.r.bubble, undefined, 'no bubble with nobody to say it');
 });
 
+test('fixes7 sheets-6: switching the guide off stops it in this descent (card and lamplighter), and a Guided descent still has it', () => {
+  const g = run('guide-off', emptyChronicle(), 0);
+  const ui = guideUi(g); ui.r = {};
+  g.s.guide = { obj: {}, lamp: { id: null, said: 0, at: null, start: g.s.turn }, hidden: false, done: null };
+  ui.guideStep([]);
+  const L = g.s.guide.lamp, m = g.s.monsters.find((q) => q.id === L.id);
+  assert.ok(m?.status?.asleep, 'a lamplighter held to walk over');
+  // The switch in Text and hints (or the card's Hide the guide for good).
+  ui.setGuideOff(true); ui.packUpGuide();
+  const said = g.s.log.filter((l) => l.cls === 'guide').length;
+  for (let t = 0; t < 60; t++) { g.wait(); ui.guideStep([]); }
+  assert.equal(g.s.log.filter((l) => l.cls === 'guide').length, said, 'no more lines');
+  assert.equal(m.status.asleep, undefined, 'the lamplighter goes back to pottering about');
+  assert.equal(g.s.guide.hidden, true, 'the card goes');
+  assert.ok(ui.tickObjective('descend') === false, 'and ticks nothing');
+  const src = readFileSync(new URL('../src/ui-guide.js', import.meta.url), 'utf8');
+  assert.match(src, /\$\('rd-guide'\)\.onclick = \(\) => \{ this\.setGuideOff\(!this\.guideOff\(\)\); if \(this\.guideOff\(\)\) this\.packUpGuide\(\);/);
+  assert.match(src, /\$\('guide-off'\)\.onclick = \(\) => \{ this\.setGuideOff\(true\); this\.packUpGuide\(\);/);
+  // With the guide off for good, Guided descent from the title still brings it, lines and all.
+  const g2 = run('guide-off-2', emptyChronicle(), 0);
+  const ui2 = guideUi(g2); ui2.r = {}; ui2.chron = ui.chron;
+  assert.equal(ui2.guideOff(), true);
+  ui2.wantGuide = true; assert.equal(ui2.guidedNext(), true);
+  g2.s.guide = { obj: {}, lamp: { id: null, said: 0, at: null, start: g2.s.turn }, hidden: false, done: null };
+  for (let t = 0; t < 60; t++) { g2.wait(); ui2.guideStep([]); }
+  assert.equal(g2.s.guide.lamp.said, GUIDE_LINES.length, 'all its lines said');
+});
+
 test('no hint in the turn the lamplighter speaks', () => {
   const g = run('onevoice');
   const ui = guideUi(g);

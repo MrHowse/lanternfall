@@ -202,22 +202,27 @@ export class UI {
         console.warn('Could not load save', e);
         // Don't leave a half-loaded game behind for 'Continue' to pick up.
         this.game = null; this.r.setGame(null); this.targeting = null;
-        const v = s.v ?? 1;
-        this.oldSave = v === SAVE_VERSION ? null : v > SAVE_VERSION ? 'newer' : 'older';
-        this.loadFailed = !this.oldSave;
-        // A save from another version can't be continued: set it aside under
-        // OLD_SAVE_KEY, as it was (replacing any older copy). A broken save of
-        // this version is cleared. The copy is written first; only if storage
-        // is full is the original removed to make room, and the copy tried again.
-        const raw = !this.oldSave ? null : save ? JSON.stringify(save) : store.raw(SAVE_KEY);
-        if (raw && !(this.oldSaveKept = setRaw(OLD_SAVE_KEY, raw))) {
-          store.del(SAVE_KEY); store.del(OLD_SAVE_KEY);
-          this.oldSaveKept = setRaw(OLD_SAVE_KEY, raw);
-        }
-        store.del(SAVE_KEY);
+        this.loadFailed = !this.setAsideSave(s, save ? JSON.stringify(save) : store.raw(SAVE_KEY));
       }
     }
     this.showTitle();
+  }
+  // A save from another version can't be continued: set it aside under
+  // OLD_SAVE_KEY, as it was (replacing any older copy), for the title's note
+  // (this.oldSave). A broken save of this version is cleared. The copy is
+  // written first; only if storage is full is the original removed to make
+  // room, and the copy tried again. Boot, and Undo import (src/ui-saves.js),
+  // which can put such a save back. Returns whether it was of another version.
+  setAsideSave(s, raw) {
+    const v = s.v ?? 1;
+    this.oldSave = v === SAVE_VERSION ? null : v > SAVE_VERSION ? 'newer' : 'older';
+    if (!this.oldSave) raw = null;
+    if (raw && !(this.oldSaveKept = setRaw(OLD_SAVE_KEY, raw))) {
+      store.del(SAVE_KEY); store.del(OLD_SAVE_KEY);
+      this.oldSaveKept = setRaw(OLD_SAVE_KEY, raw);
+    }
+    store.del(SAVE_KEY);
+    return !!this.oldSave;
   }
 
   // Under ?nomods a descent played with mods from files waits, untouched, for
@@ -304,13 +309,13 @@ export class UI {
     map.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); this.zoomBy(e.deltaY < 0 ? 2 : -2); } }, { passive: false });
     new ResizeObserver(() => this.r.resize()).observe($('stage'));
     $('actions').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { this.sfx.ensure(); this.command(b.dataset.act); } });
-    $('b-help').onclick = () => { this.stopAuto(); this.showHelp(); };
-    $('b-menu').onclick = () => { this.stopAuto(); this.showTitle(); };
+    $('b-help').onclick = () => { this.stopAuto(); if (!this.overNow()) this.showHelp(); };
+    $('b-menu').onclick = () => { this.stopAuto(); if (!this.overNow()) this.showTitle(); };
     $('b-sound').onclick = () => this.toggleSound();
     // With no live game behind it, a sheet closed by a click outside would leave an empty page: show the title instead.
     $('modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && this.modalClosable) { if (this.game && !this.game.s.over) this.closeModal(); else this.showTitle(); } });
     $('side').addEventListener('click', (e) => {
-      if (e.target.closest('[data-item], [data-mon], #v-attrs')) this.stopAuto();
+      if (e.target.closest('[data-item], [data-mon], #v-attrs')) { this.stopAuto(); if (this.overNow()) return; }
       const b = e.target.closest('[data-item]');
       if (b) this.showInventory('use', Number(b.dataset.item));
       const m = e.target.closest('[data-mon]');
@@ -377,6 +382,7 @@ export class UI {
     // Doing something else puts away a wand or throw you were aiming.
     if (this.targeting && !['help', 'sound', 'soundsheet', 'describe', 'zoomin', 'zoomout', 'menu', 'char', 'lightview'].includes(act)) this.endTarget();
     if (g.s.over && !['help', 'sound', 'soundsheet', 'describe', 'menu', 'char', 'lightview'].includes(act)) return;
+    if (g.s.over && ['help', 'soundsheet', 'menu', 'char'].includes(act) && this.overNow()) return;
     switch (act) {
       case 'wait': this.do(() => g.wait()); break;
       case 'explore': this.runAuto(() => g.exploreStep(), 'Exploring'); break;
@@ -807,11 +813,22 @@ export class UI {
       this.recordRun();
       if (this.auto) this.stopAuto();
       // (Unless a new descent has been started in the meantime.) A win gets time for the dawn.
-      setTimeout(() => { if (this.game === g) this.showGameOver(); }, g.s.won ? 2800 : 1300);
+      this.overTimer = setTimeout(() => { this.overTimer = null; if (this.game === g) this.showGameOver(); }, g.s.won ? 2800 : 1300);
     } else if (!g.s.over) this.overShown = false;
     if (g.s.pendingPerks && !g.s.over && !this.modalKey && !this.auto) this.showPerks();
     else if (g.s.pendingChoice && !g.s.over && !this.modalKey && !this.auto) this.showChoice();
     else if (g.s.shop && !g.s.over && !this.modalKey && !this.auto) this.showShop();
+  }
+
+  // In the moment before the game-over sheet comes up, a sheet asked for (Menu,
+  // Help, the side panel, the action bar) would only be replaced by it: the
+  // game-over sheet comes up at once instead. Returns whether it did.
+  overNow() {
+    if (!this.overTimer) return false;
+    clearTimeout(this.overTimer); this.overTimer = null;
+    if (!this.game?.s.over) return false;
+    this.showGameOver();
+    return true;
   }
 
   save(force) {
@@ -985,10 +1002,13 @@ export class UI {
   // ---------- modals ----------
   openModal(html, onKey, closable = true) {
     const sheet = $('sheet');
+    // Opened from another sheet: the button it was opened from, to go back to (focusSheet).
+    const from = !$('modal').hidden && sheet.contains(document.activeElement) && document.activeElement.id;
     sheet.className = '';
     this.onModalClose = null;
     sheet.innerHTML = html;
-    if ($('modal').hidden) this.modalReturn = this.openerOf(document.activeElement);
+    if ($('modal').hidden) { this.modalReturn = this.openerOf(document.activeElement); this.sheetTrail = []; }
+    else if (from) (this.sheetTrail ||= []).push(from);
     $('modal').hidden = false;
     sheet.scrollTop = 0; // #sheet is reused; don't inherit the last dialog's scroll
     // The page behind can't be clicked or tabbed to while a dialog is open.
@@ -1011,6 +1031,16 @@ export class UI {
     // the dialog itself has focus, the number keys pick and Tab reaches the options.
     if (first?.classList?.contains('perk')) { first = $('sheet'); first.tabIndex = -1; }
     if (first && navigator.userActivation?.hasBeenActive !== false) first.focus({ preventScroll: true });
+    // Back on a sheet from one it opened: on the button that opened it, once the sheet
+    // is drawn (some add buttons after openModal), unless focus was put somewhere else.
+    const trail = this.sheetTrail, put = document.activeElement;
+    if (trail?.length) queueMicrotask(() => {
+      if (this.sheetTrail !== trail || document.activeElement !== put || navigator.userActivation?.hasBeenActive === false) return;
+      for (let i = trail.length - 1; i >= 0; i--) {
+        const el = document.getElementById(trail[i]);
+        if (el && $('sheet').contains(el)) { trail.length = i; el.focus({ preventScroll: true }); return; }
+      }
+    });
   }
   // Keep Tab inside the open dialog. Only what Tab can really reach counts: not a
   // Help topic tab left out of the order (tabindex -1), a hidden file input or a closed pane.
@@ -1038,6 +1068,7 @@ export class UI {
     $('modal').hidden = true;
     $('app').inert = false;
     this.modalKey = null;
+    this.sheetTrail = null;
     const back = this.modalReturn;
     this.modalReturn = null;
     if (this.game) this.after();
@@ -1410,7 +1441,7 @@ export class UI {
         </div>
       </div>
       <div class="btns"><button class="btn main" id="ch-close"><kbd>Esc</kbd> Close</button></div>`,
-    (e) => { if (['Escape', 'c', 'Enter'].includes(e.key)) { e.preventDefault(); this.closeModal(); } });
+    (e) => { if (e.key === 'Escape' || e.key === 'Enter' || this.keymap[e.key] === 'char') { e.preventDefault(); this.closeModal(); } });
     $('sheet').classList.add('wide');
     $('ch-close').onclick = () => this.closeModal();
     this.loreTabs?.(); // the Lore of Ruin tab (src/ui-lore.js)

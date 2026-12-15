@@ -706,6 +706,105 @@ await test('seams-1 (round five): a guided descent plays at tier 0 and keeps the
   } finally { await pg.close(); }
 });
 
+// A page in a browser of its own (its own storage), set up with `storage` before the game loads.
+async function freshPage(storage) {
+  const c = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const pg = await c.newPage();
+  pg.on('pageerror', (e) => errors.push(e.message));
+  await pg.goto(URL0.replace('index.html', 'version.json'));
+  await pg.evaluate((st) => { localStorage.clear(); for (const [k, v] of Object.entries(st)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); }, storage);
+  await pg.goto(URL0);
+  await pg.waitForFunction(() => window.lanternfall && document.querySelector('#sheet h2'), null, { timeout: 30000 });
+  return { pg, done: () => c.close() };
+}
+
+await test('fixes7 sheets-8: closing a sheet opened from another puts focus back on the button that opened it', async () => {
+  await begin(page, 'fx7-subfocus');
+  // From the title (Esc from play): its own buttons and ones added after it is drawn (Text and hints).
+  for (const id of ['t-help', 't-read', 't-chron', 't-sound']) {
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => document.querySelector('#sheet h2')?.textContent), 'Lanternfall');
+    await page.focus('#' + id); await page.keyboard.press('Enter');
+    assert.notEqual(await page.evaluate(() => document.querySelector('#sheet h2')?.textContent), 'Lanternfall', `${id} opens its sheet`);
+    await page.evaluate(() => document.activeElement.blur?.()); // Esc with nothing in particular focused
+    await page.keyboard.press('Escape');
+    assert.equal(await where(page), 'in ' + id, `back on the title from ${id}`);
+    await page.evaluate(() => window.lanternfall.closeModal());
+  }
+  // From Help: Change keys and Text and hints.
+  for (const id of ['h-keys', 'h-read']) {
+    await page.keyboard.press('?');
+    await page.focus('#' + id); await page.keyboard.press('Enter');
+    await page.evaluate(() => document.activeElement.blur?.());
+    await page.keyboard.press('Escape');
+    assert.equal(await where(page), 'in ' + id, `back in Help from ${id}`);
+    await page.evaluate(() => window.lanternfall.closeModal());
+  }
+  // Closing to the page still gives focus back to what opened the first sheet.
+  await page.focus('#b-menu'); await page.keyboard.press('Enter');
+  await page.focus('#t-help'); await page.keyboard.press('Enter');
+  await page.evaluate(() => document.activeElement.blur?.());
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  assert.equal(await where(page), 'out b-menu');
+});
+
+await test('fixes7 sheets-2: the Character sheet closes on its own key, as the others do, when keys are changed', async () => {
+  await begin(page, 'fx7-charkey');
+  const open_ = () => page.evaluate(() => !document.getElementById('modal').hidden);
+  const was = await page.evaluate(() => { const ui = window.lanternfall, k = ui.meta.keys; ui.meta.keys = { act: { C: 'char', c: 'chronicle' }, dir: {} }; return k ?? null; });
+  try {
+    await page.keyboard.press('C'); assert.equal(await open_(), true, 'C opens the Character sheet');
+    await page.keyboard.press('c'); assert.equal(await open_(), true, 'c (the Chronicle now) does not close it');
+    await page.keyboard.press('C'); assert.equal(await open_(), false, 'C closes it again');
+  } finally { await page.evaluate((k) => { const ui = window.lanternfall; if (k) ui.meta.keys = k; else delete ui.meta.keys; if (!document.getElementById('modal').hidden) ui.closeModal(); }, was); }
+});
+
+await test('fixes7 sheets-3: Menu, Help or the side panel in the moment after a death bring up the game-over sheet, which nothing replaces', async () => {
+  const meta = { sound: false, zoom: 26, whatsNew: 'longgame-6', build: { ancestry: 'human', calling: 'wanderer', name: 'Fell', attr: { might: 10, agility: 10, wits: 10, grit: 10 } } };
+  const { pg, done } = await freshPage({ 'lanternfall.meta.v1': meta });
+  try {
+    const h2 = () => pg.evaluate(() => document.querySelector('#sheet h2')?.textContent);
+    for (const sel of ['#b-menu', '#b-help', '#v-attrs']) {
+      await pg.evaluate(() => { const ui = window.lanternfall; ui.chronicle().totals.runs = 1; ui.setGuideOff(true); ui.newRun('fx7-over'); ui.closeModal(); ui.hideDistrictCard?.(true); });
+      await pg.evaluate(() => { const ui = window.lanternfall, g = ui.game; g.die(g.player, null, 'poison'); ui.after(); });
+      await pg.click(sel);
+      assert.match(await h2(), /died/, `${sel} brings the game-over sheet up at once`);
+      await pg.waitForTimeout(1500);
+      assert.match(await h2(), /died/, `${sel}: still the game-over sheet`);
+      assert.ok(await pg.evaluate(() => !!document.getElementById('o-new')));
+    }
+    // The What's new card is marked seen when it is put away, not when it is shown.
+    await pg.evaluate(() => { const ui = window.lanternfall; ui.meta.whatsNew = 'older'; ui.persist('lanternfall.meta.v1', ui.meta); ui.showWhatsNew(); });
+    assert.equal(await h2(), 'Lanternfall has changed.');
+    const stored = () => pg.evaluate(() => JSON.parse(localStorage.getItem('lanternfall.meta.v1')).whatsNew);
+    assert.equal(await stored(), 'older', 'shown, not yet read');
+    await pg.keyboard.press('Escape');
+    assert.equal(await stored(), 'longgame-6', 'put away: seen');
+  } finally { await done(); }
+});
+
+await test('fixes7 sheets-4: Show me (guided descent) stops on the title when it has a note about a set-aside save, then Guided descent goes on', async () => {
+  const { pg: p0, done: d0 } = await freshPage({ 'lanternfall.meta.v1': { sound: false, zoom: 26, whatsNew: 'longgame-6' } });
+  let save, chron;
+  try {
+    ({ save, chron } = await p0.evaluate(() => { const ui = window.lanternfall; ui.newRun('fx7-old'); ui.game.s.over = true; ui.recordRun(); ui.newRun('fx7-old2'); const s = ui.game.toJSON(); s.v -= 1; return { save: JSON.stringify(s), chron: localStorage.getItem('lanternfall.chronicle.v1') }; }));
+  } finally { await d0(); }
+  const meta = { sound: false, zoom: 26, whatsNew: 'longgame-5', build: { ancestry: 'human', calling: 'wanderer', name: 'Oldie', attr: { might: 10, agility: 10, wits: 10, grit: 10 } } };
+  const { pg, done } = await freshPage({ 'lanternfall.meta.v1': meta, 'lanternfall.save.v1': save, 'lanternfall.chronicle.v1': chron });
+  try {
+    const h2 = () => pg.evaluate(() => document.querySelector('#sheet h2')?.textContent);
+    assert.equal(await h2(), 'Lanternfall has changed.');
+    assert.equal(await pg.evaluate(() => window.lanternfall.oldSave), 'older');
+    await pg.focus('#wn-show'); await pg.keyboard.press('Enter');
+    assert.equal(await h2(), 'Lanternfall', 'the title, not the creation sheet');
+    assert.ok(await pg.evaluate(() => [...document.querySelectorAll('#sheet p')].some((p) => /set aside/.test(p.textContent))), 'with its note');
+    assert.equal(await where(pg), 'in t-guided', 'Guided descent has focus');
+    await pg.keyboard.press('Enter');
+    await pg.click((await pg.$('#c-first')) ? '#c-first' : '#c-go');
+    assert.equal(await pg.evaluate(() => !!window.lanternfall.game?.s.guide), true, 'a guided descent');
+  } finally { await done(); }
+});
+
 await test('no page errors', () => { assert.deepEqual(errors, []); });
 
 await browser.close();
