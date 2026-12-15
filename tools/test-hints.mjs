@@ -404,6 +404,34 @@ test('fixes7 sheets-6: switching the guide off stops it in this descent (card an
   assert.equal(g2.s.guide.lamp.said, GUIDE_LINES.length, 'all its lines said');
 });
 
+test('fixes7 sheets-6 review: switching the guide Off and On again in the same descent leaves it running', () => {
+  const g = run('guide-offon', emptyChronicle(), 0);
+  const ui = guideUi(g); ui.r = {};
+  g.s.guide = { obj: {}, lamp: { id: null, said: 0, at: null, start: g.s.turn }, hidden: false, done: null };
+  ui.guideStep([]);
+  const L = g.s.guide.lamp, m = g.s.monsters.find((q) => q.id === L.id);
+  // The switch in Text and hints, pressed twice (as its handler does).
+  ui.setGuideOff(true); ui.packUpGuide();
+  ui.setGuideOff(false); ui.unpackGuide();
+  assert.equal(ui.guideOff(), false);
+  assert.deepEqual([g.s.guide.hidden, !!g.s.guide.quiet, g.s.guide.done, L.said, g.s.guide.packed], [false, false, null, 0, undefined], 'as it was');
+  for (let t = 0; t < 60; t++) { g.wait(); ui.guideStep([]); }
+  assert.equal(L.said, GUIDE_LINES.length, 'all its lines said');
+  assert.ok(g.s.log.some((l) => l.cls === 'guide'), 'lines in the log');
+  assert.equal(m.status.asleep, undefined, 'and the lamplighter let go once done');
+  assert.ok(ui.tickObjective('descend'), 'the objectives still tick');
+  // Off in one sitting, saved and loaded, On in another: still undone. A card hidden with × stays hidden.
+  const g3 = run('guide-offon-2', emptyChronicle(), 0);
+  const ui3 = guideUi(g3); ui3.r = {}; ui3.chron = ui.chron;
+  g3.s.guide = { obj: {}, lamp: { id: null, said: 1, at: g3.s.turn, start: g3.s.turn }, hidden: true, done: null };
+  ui3.setGuideOff(true); ui3.packUpGuide();
+  g3.s.guide = JSON.parse(JSON.stringify(g3.s.guide));
+  ui3.setGuideOff(false); ui3.unpackGuide();
+  assert.deepEqual([g3.s.guide.hidden, !!g3.s.guide.quiet, g3.s.guide.done, g3.s.guide.lamp.said], [true, false, null, 1]);
+  const src = readFileSync(new URL('../src/ui-guide.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(this\.guideOff\(\)\) this\.packUpGuide\(\); else this\.unpackGuide\(\);/, 'the switch undoes it');
+});
+
 test('no hint in the turn the lamplighter speaks', () => {
   const g = run('onevoice');
   const ui = guideUi(g);

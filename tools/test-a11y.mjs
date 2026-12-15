@@ -740,6 +740,20 @@ await test('fixes7 sheets-8: closing a sheet opened from another puts focus back
     assert.equal(await where(page), 'in ' + id, `back in Help from ${id}`);
     await page.evaluate(() => window.lanternfall.closeModal());
   }
+  // From Text and hints (which focuses Done itself), opened from the title and from Help: Sound and motion and Change keys.
+  for (const [open_, from] of [['Escape', 't-read'], ['?', 'h-read']]) {
+    await page.keyboard.press(open_);
+    await page.focus('#' + from); await page.keyboard.press('Enter');
+    assert.equal(await where(page), 'in rd-done', `Text and hints from ${from} starts on Done`);
+    for (const id of ['rd-sound', 'rd-keys']) {
+      await page.focus('#' + id); await page.keyboard.press('Enter');
+      assert.notEqual(await page.evaluate(() => document.querySelector('#sheet h2')?.textContent), 'Text and hints', `${id} opens its sheet`);
+      await page.evaluate(() => document.activeElement.blur?.());
+      await page.keyboard.press('Escape');
+      assert.equal(await where(page), 'in ' + id, `back in Text and hints (from ${from}) from ${id}`);
+    }
+    await page.evaluate(() => window.lanternfall.closeModal());
+  }
   // Closing to the page still gives focus back to what opened the first sheet.
   await page.focus('#b-menu'); await page.keyboard.press('Enter');
   await page.focus('#t-help'); await page.keyboard.press('Enter');

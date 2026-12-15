@@ -6,7 +6,7 @@
 // Installed with one line at the bottom of src/ui.js: installGuideUi(UI).
 //
 // Run state (saved with the run): s.guide = { obj: { id: turn }, lamp: { id,
-// said, at, start }, hidden, done }. The lamplighter is an ordinary townsfolk
+// said, at, start }, hidden, done, packed? }. The lamplighter is an ordinary townsfolk
 // monster held still (status.asleep) so its own turns draw nothing from the
 // game's random numbers; the UI walks it over and lets it go when it is done.
 import { pickHint, showHint } from './hints.js';
@@ -192,7 +192,7 @@ export function installGuideUi(UI) {
       this.labelSheet?.();
       for (const b of document.querySelectorAll('#sheet [data-fs]')) b.onclick = () => { this.meta.fontSize = b.dataset.fs; this.saveMeta(); this.applyFontSize(); draw(); $('sheet').querySelector(`[data-fs="${b.dataset.fs}"]`)?.focus(); };
       $('rd-hints').onclick = () => { this.meta.hintsOff = !this.meta.hintsOff; this.saveMeta(); draw(); $('rd-hints').focus(); };
-      $('rd-guide').onclick = () => { this.setGuideOff(!this.guideOff()); if (this.guideOff()) this.packUpGuide(); draw(); $('rd-guide').focus(); };
+      $('rd-guide').onclick = () => { this.setGuideOff(!this.guideOff()); if (this.guideOff()) this.packUpGuide(); else this.unpackGuide(); draw(); $('rd-guide').focus(); };
       $('rd-reset').onclick = () => { this.resetHints(); draw(); $('rd-done').focus(); };
       $('rd-done').onclick = done;
       if ($('rd-sound')) $('rd-sound').onclick = () => this.showSound(() => this.showReading(back));
@@ -200,7 +200,7 @@ export function installGuideUi(UI) {
     };
     this.openModal('', (e) => { if (e.key === 'Escape') { e.preventDefault(); done(); } });
     draw();
-    $('rd-done').focus({ preventScroll: true });
+    this.focusSheet();
   };
 
   // ---------- the title screen ----------
@@ -484,17 +484,27 @@ export function installGuideUi(UI) {
   // The guide switched off: it stops in this descent too, the card and the lamplighter
   // (who goes back to pottering about). Not by testing guideOff() as it goes, so
   // a Guided descent chosen later still has it.
+  // What it was is kept (G.packed), so switching it back On in the same descent undoes it.
   P.packUpGuide = function () {
     const s = this.game?.s, G = s?.guide;
     if (!G || s.over) return;
-    G.hidden = true; G.quiet = true; G.done ??= s.turn;
     const L = G.lamp;
+    G.packed ??= { hidden: G.hidden, quiet: G.quiet, done: G.done, said: L?.said };
+    G.hidden = true; G.quiet = true; G.done ??= s.turn;
     if (L) {
       L.said = GUIDE_LINES.length;
       const m = L.id != null ? s.monsters.find((q) => q.id === L.id) : null;
       if (m?.status) delete m.status.asleep;
     }
     $('guide-card')?.remove();
+  };
+  // Switched back On: the guide goes on where it was (the lamplighter is held again on its next turn).
+  P.unpackGuide = function () {
+    const s = this.game?.s, G = s?.guide, was = G?.packed;
+    if (!was || s.over) return;
+    G.hidden = was.hidden; G.quiet = was.quiet; G.done = was.done;
+    if (G.lamp && was.said != null) G.lamp.said = was.said;
+    delete G.packed;
   };
 
   // The objectives card, top right of the map.

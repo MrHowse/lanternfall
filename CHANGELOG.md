@@ -918,10 +918,12 @@ What changed, newest first, written for players. Each entry ends with a short
   hints, or pressing "Hide the guide for good", left the lamplighter talking
   (and the switch left the card up) for the rest of the descent. Both now pack
   the guide up at once; Guided descent on the title still brings it back.
+  Switching it back On in the same descent picks it up where it was.
 - **Closing a sheet opened from another puts you back where you were.** Esc
   from Help, the Chronicle, Sound and motion or Text and hints opened from the
-  title went back to Continue descent, and from Change keys in Help to Help's
-  Close button. Focus now goes back to the button you pressed.
+  title went back to Continue descent, from Change keys in Help to Help's
+  Close button, and from Sound and motion or Change keys in Text and hints to
+  Done. Focus now goes back to the button you pressed.
 
 ## Sound, sight and controls (December 2026)
 
