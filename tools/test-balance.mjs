@@ -375,8 +375,9 @@ await test('B9: Velvetcap\'s glowcaps never light umbral ground (a lit shadow ar
 // A one-tile corner of the arena (20, 2): walls west and north, and three punters
 // at peace on the other three sides. A member beside you never moves
 // (remnantIdle; here there is no hold, so none moves at all), so nothing will
-// ever open it. No scroll in the pack, no hunter in sight.
-function sealedIn(seed) {
+// ever open it. No scroll in the pack, no hunter in sight. wide: a two-tile
+// pocket instead (20-21, 2), four punters sealing it.
+function sealedIn(seed, wide = false) {
   const g = arena(seed, 3);
   const lv = g.level, p = g.player;
   lv.specials = (lv.specials || []).filter((r) => r.id !== 'remnant_hold');
@@ -384,7 +385,7 @@ function sealedIn(seed) {
   lv.version++;
   p.x = 20; p.y = 2;
   p.inv = p.inv.filter((it) => g.idef(it).kind !== 'scroll');
-  const folk = [[21, 2], [20, 3], [21, 3]].map(([x, y]) => {
+  const folk = (wide ? [[22, 2], [20, 3], [21, 3], [22, 3]] : [[21, 2], [20, 3], [21, 3]]).map(([x, y]) => {
     const m = foe(g, 'punter', x, y);
     m.peaceful = true; m.remnant = 'punt'; m.hunting = false;
     return m;
@@ -410,6 +411,36 @@ await test('merge review (sim-284): sealed in by the Remnants at peace, no scrol
   assert.equal(bot.notes.boxedFight, 1);
   assert.ok(!bot.notes.boxedIn, 'no scroll was read');
   assert.equal(g.interrupt, null, 'no wait after the warning: the fight is on');
+});
+
+await test('merge review (sim-284, second look): confused, a stumble is not a fight-out: it tries again next turn, and only the bump that turns them counts', () => {
+  // Either bump can be a stumble (a turn goes, the warning with it, nobody angered).
+  // That used to count as a fight-out and start BOXED_WAIT again (twice the wait or
+  // more). In a two-tile pocket a stumble can move it too: the hold goes with it.
+  let retried = 0, moved = 0;
+  for (const wide of [false, true]) {
+    for (let k = 0; k < 8; k++) {
+      const { g, folk } = sealedIn(`bal-sealed-confused-${wide ? 'wide-' : ''}${k}`, wide);
+      g.player.inv = g.player.inv.filter((it) => it.type !== 'p_cleanse');
+      const bot = new Bot(g), t0 = g.s.turn, move = g.move.bind(g), tag = `${wide ? 'wide ' : ''}${k}`;
+      let turned = null, stumbles = 0;
+      g.move = (dx, dy) => { const used = move(dx, dy); if (used && folk.every((m) => m.peaceful)) stumbles++; return used; };
+      for (let i = 0; i < 2 * BOXED_WAIT + 40 && turned == null && !g.s.over; i++) {
+        g.player.status.confused = 50; // confused throughout
+        bot.step();
+        if (folk.some((m) => !m.peaceful)) turned = g.s.turn;
+      }
+      assert.ok(turned != null, `${tag}: it bumped its way out`);
+      assert.ok(turned - t0 >= BOXED_WAIT, `${tag}: after a fair wait (${turned - t0} turns)`);
+      assert.ok(turned - t0 < BOXED_WAIT + 40, `${tag}: no second wait after a stumble (${turned - t0} turns, BOXED_WAIT ${BOXED_WAIT})`);
+      assert.equal(g.s.stats.remnantsAngered, 1, `${tag}: angered once`);
+      assert.equal(bot.notes.boxedFight, 1, `${tag}: one fight-out counted, not each try`);
+      if (stumbles) retried++;
+      if (g.player.x !== 20 || g.player.y !== 2) moved++;
+    }
+  }
+  assert.ok(retried > 0, 'some run stumbled (a turn went, nobody angered) and tried again');
+  assert.ok(moved > 0, 'and in the two-tile pocket some stumble moved it');
 });
 
 await test('merge review (sim-284): a scroll of recall is read first (with no hunter in sight too); with a way out, or a dry lantern (a bump only talks), it never bumps', () => {

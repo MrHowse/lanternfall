@@ -2645,7 +2645,9 @@ boxed in by them with no way to either stairs, it reads a known scroll of recall
 (else teleport; `notes.boxedIn`); with neither, sealed in (its own paths, with
 the people as walls, reach neither stairs nor anything unexplored) for
 `BOXED_WAIT` (100) turns in one spot, it walks into the weakest one beside it
-twice, as a player can, and fights its way out (`notes.boxedFight`). A member
+twice, as a player can, and fights its way out (`notes.boxedFight` counts the
+fights, not the tries: confused, a stumble on the way lets it try again the next
+turn, and a stumble that moves it keeps the turns it has waited). A member
 beside you never moves, so a corner of a hold can close round someone resting
 in it. Hints: `remnant`, `parley-bright`. Lore: `parley`.
 

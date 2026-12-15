@@ -1385,12 +1385,22 @@ export class Bot {
     else B.last = g.s.turn;
     if (g.s.turn - this.boxed.since < BOXED_WAIT) return false;
     const m = calm.sort((a, b) => a.hp - b.hp)[0], dx = m.x - p.x, dy = m.y - p.y;
-    this.notes.boxedFight = (this.notes.boxedFight || 0) + 1; this.log(`boxed in: fight out past ${m.type}`);
-    this.boxed = null;
-    if (g.move(dx, dy)) return true; // a turn went (a stumble): no warning to follow up
+    // Merge review (sim-284, second look): only a bump that turned them counts and
+    // ends the wait. Confused, either bump can be a stumble instead (a turn goes,
+    // the warning with it, nobody angered): the hold stands, and the next turn
+    // tries again rather than waiting BOXED_WAIT afresh (moved by the stumble, it
+    // goes with us: still the same seal).
+    const depth = g.s.depth;
+    const fought = () => {
+      if (m.peaceful) { if (this.boxed && g.s.depth === depth) this.boxed.key = `${depth}:${p.x},${p.y}`; return; }
+      this.notes.boxedFight = (this.notes.boxedFight || 0) + 1; this.log(`boxed in: fight out past ${m.type}`);
+      this.boxed = null;
+    };
+    if (g.move(dx, dy)) { fought(); return true; } // a turn went (a stumble): no warning to follow up
     if (g.s.parleyWarn !== m.id) return false;
-    const hit = g.move(dx, dy); // the second bump attacks
-    g.interrupt = null; // not step()'s wait after a warning: the fight is on
+    const hit = g.move(dx, dy); // the second bump attacks (unless it is a stumble)
+    g.interrupt = null; // not step()'s wait after a warning: the fight is on (or the warning went with the turn)
+    fought();
     return hit;
   }
 

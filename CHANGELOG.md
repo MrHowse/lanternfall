@@ -232,8 +232,10 @@ What changed, newest first, written for players. Each entry ends with a short
   people at peace (they never step away from someone beside them), with no
   scroll of recall or teleport, no longer waits there for ever (a stuck run on
   the headline's seed sim-284): after 100 turns it walks into one of them
-  twice, as you can with your lantern above Wick, and fights its way out; it
-  now reads such a scroll there with no hunter in sight too. *For modders:*
+  twice, as you can with your lantern above Wick, and fights its way out
+  (confused, a stumble on the way no longer counts as that and starts the
+  100 turns again: it tries again the next turn); it now reads such a scroll
+  there with no hunter in sight too. *For modders:*
   `enterLevel`'s `land`, `game.lampLanding`, `game.umbralLanding`,
   `game.keepsAway(m)`, `killXp(m, def, seen)`, `STAIRS_TEXT.unseen`,
   `Bot.routeBlocker`, `Bot.boxedIn` (`BOXED_WAIT`, `notes.boxedFight`).
