@@ -30,7 +30,8 @@
 // s.stats.remnantsAngered. The Chronicle is unchanged.
 //
 // The bot never trades: it declines a parley, treats the people as walls, and
-// never bumps one twice (tools/sim.mjs).
+// never bumps one twice (tools/sim.mjs), unless they seal it in with no scroll
+// to read: then it fights its way out (Bot.boxedIn).
 import { REMNANT, REMNANT_PEOPLES, REMNANT_TEXT, TALLOW_BOMB } from './data/remnants.js';
 import { WARDEN_ADAPT, DEFAULT_ADAPT } from './data/warden-memory.js';
 import { T, TILE, transparent } from './tiles.js';

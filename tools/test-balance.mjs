@@ -3,14 +3,15 @@
 // (B1, B2), the early wall (B3: goblin packs by depth, Grisk's smaller band on
 // depth 3, a landed blow does at least 1), the stairs (B4: a turn, and up to two
 // hunters beside you follow), the school perks (B5), no shadow thing above its
-// band before depth 6 (B7), the bot's stuck-run regressions (B8, B9) and
-// Velvetcap's glow kept off umbral ground (B9).
+// band before depth 6 (B7), the bot's stuck-run regressions (B8, B9),
+// Velvetcap's glow kept off umbral ground (B9) and the bot's way out when the
+// Remnants at peace seal it in (merge review, sim-284).
 // Run with: node tools/test-balance.mjs
 import assert from 'node:assert/strict';
 import { Game, packFor, OOD_SHADOW_FROM } from '../src/game.js';
 import { idx } from '../src/mapgen.js';
 import { T } from '../src/tiles.js';
-import { makeRegistry, playRun } from './sim.mjs';
+import { makeRegistry, playRun, Bot, BOXED_WAIT } from './sim.mjs';
 import { STAIRS } from '../src/data/stairs.js';
 import { HINTS } from '../src/data/hints.js';
 import { PERKS } from '../src/data/perks.js';
@@ -370,6 +371,76 @@ await test('B9: Velvetcap\'s glowcaps never light umbral ground (a lit shadow ar
   assert.ok([[19, 7], [21, 7], [20, 8]].some(([x, y]) => lv.lit[idx(lv, x, y)] === 1), 'the floor round her is lit');
 });
 
+// ---------- merge review (sim-284): sealed in by the Remnants at peace ----------
+// A one-tile corner of the arena (20, 2): walls west and north, and three punters
+// at peace on the other three sides. A member beside you never moves
+// (remnantIdle; here there is no hold, so none moves at all), so nothing will
+// ever open it. No scroll in the pack, no hunter in sight.
+function sealedIn(seed) {
+  const g = arena(seed, 3);
+  const lv = g.level, p = g.player;
+  lv.specials = (lv.specials || []).filter((r) => r.id !== 'remnant_hold');
+  for (const [x, y] of [[19, 2], [19, 3]]) lv.tiles[idx(lv, x, y)] = T.WALL;
+  lv.version++;
+  p.x = 20; p.y = 2;
+  p.inv = p.inv.filter((it) => g.idef(it).kind !== 'scroll');
+  const folk = [[21, 2], [20, 3], [21, 3]].map(([x, y]) => {
+    const m = foe(g, 'punter', x, y);
+    m.peaceful = true; m.remnant = 'punt'; m.hunting = false;
+    return m;
+  });
+  g.lightDirty?.(); g.afterMove();
+  return { g, folk };
+}
+const steps = (bot, n) => { for (let i = 0; i < n && !bot.g.s.over; i++) bot.step(); };
+
+await test('merge review (sim-284): sealed in by the Remnants at peace, no scroll: a fair wait, then two bumps, and it fights its way out', () => {
+  const { g, folk } = sealedIn('bal-sealed');
+  const bot = new Bot(g), t0 = g.s.turn;
+  let turned = null;
+  for (let i = 0; i < BOXED_WAIT + 40 && turned == null; i++) {
+    bot.step();
+    if (folk.some((m) => !m.peaceful)) turned = g.s.turn;
+  }
+  assert.ok(turned != null, 'it bumped its way out');
+  assert.ok(turned - t0 >= BOXED_WAIT, `after a fair wait (${turned - t0} turns, BOXED_WAIT ${BOXED_WAIT})`);
+  assert.deepEqual([g.player.x, g.player.y], [20, 2], 'it waited in its corner');
+  assert.ok(folk.every((m) => !m.peaceful && m.hunting), 'the whole people turned on it');
+  assert.equal(g.s.stats.remnantsAngered, 1);
+  assert.equal(bot.notes.boxedFight, 1);
+  assert.ok(!bot.notes.boxedIn, 'no scroll was read');
+  assert.equal(g.interrupt, null, 'no wait after the warning: the fight is on');
+});
+
+await test('merge review (sim-284): a scroll of recall is read first (with no hunter in sight too); with a way out, or a dry lantern (a bump only talks), it never bumps', () => {
+  // B9 from explore(), not only fight(): a known scroll of recall, read at once.
+  let { g, folk } = sealedIn('bal-sealed-recall');
+  g.player.inv.push(g.makeItem('s_recall'));
+  g.identify('s_recall');
+  let bot = new Bot(g);
+  steps(bot, 3);
+  assert.equal(bot.notes.boxedIn, 1);
+  assert.ok(g.s.recall, 'the scroll is humming');
+  assert.ok(!bot.notes.boxedFight && folk.every((m) => m.peaceful));
+  // The tile west of it open: not sealed, so it walks out and never bumps.
+  ({ g, folk } = sealedIn('bal-sealed-open'));
+  g.level.tiles[idx(g.level, 19, 3)] = T.FLOOR;
+  g.level.version++;
+  bot = new Bot(g);
+  steps(bot, BOXED_WAIT + 40);
+  assert.ok(!bot.notes.boxedFight && folk.every((m) => m.peaceful), 'a way out: no bump');
+  assert.notDeepEqual([g.player.x, g.player.y, g.s.depth], [20, 2, 3], 'it went on');
+  // A dry lantern and no flask: a bump would only open a parley, so it never bumps.
+  ({ g, folk } = sealedIn('bal-sealed-dry'));
+  g.player.inv = g.player.inv.filter((it) => it.type !== 'oil');
+  g.player.oil = 0;
+  assert.ok(g.canParley());
+  bot = new Bot(g);
+  steps(bot, BOXED_WAIT + 40);
+  assert.ok(!bot.notes.boxedFight && folk.every((m) => m.peaceful), 'dry: no bump');
+  assert.ok(!bot.notes.parley, 'and no parley opened');
+});
+
 // ---------- B8: stuck runs ----------
 // Seeds the bot once got stuck on, replayed as the sim plays them (calling by
 // the seed, as --calling all does). sim-332: a sellsword with a dry lantern on
@@ -377,7 +448,9 @@ await test('B9: Velvetcap\'s glowcaps never light umbral ground (a lit shadow ar
 // sim-277 (--calling veteran): boxed into a dead end by the Remnants at peace (Bot.boxedIn).
 // sim-331 (--calling wickwright): Velvetcap's glowcaps lit a shadow arch for good and
 // sealed the bot in the room behind it (fixed in the game: above).
-const STUCK_SEEDS = [{ seed: 'sim-332', chronicle: 'veteran' }, { seed: 'sim-277', calling: 'veteran' }, { seed: 'sim-331', calling: 'wickwright' }];
+// sim-284 (a wanderer, the headline and the balance guard): sealed into a corner of
+// the punt-folk's hold with no scroll (Bot.boxedIn fights out: above).
+const STUCK_SEEDS = [{ seed: 'sim-332', chronicle: 'veteran' }, { seed: 'sim-277', calling: 'veteran' }, { seed: 'sim-331', calling: 'wickwright' }, { seed: 'sim-284' }];
 await test('B8: the stuck-run regressions finish', () => {
   for (const r of STUCK_SEEDS) {
     const res = playRun(reg, r.seed, { calling: r.calling || 'all', chronicle: r.chronicle ? chronicleFor(r.chronicle, reg) : undefined });

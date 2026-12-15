@@ -197,11 +197,12 @@ What changed, newest first, written for players. Each entry ends with a short
   rates are unchanged. *For modders:* `throwPick`, `logFollows`, `FAR_HOLD` and
   `UI.heldBump` in `src/ui.js`; `REMNANT_TEXT.noCanal`.
 - **Where the balance stands.** Over 1000 bot runs a new character now wins
-  9.0% of the time (8.2% before these changes), and a quarter fewer runs end by
-  depth 5. A bot that climbs back up to grind and fetch oil wins 18.0%, about
-  9 points more, mostly from the extra lamps it lights: patience and relighting
-  the city pay, and that stays so. *For modders:* the numbers and commands are in
-  roadmap.md, section 15.
+  9.3% of the time (on the sweep's own code 9.0%, against 8.2% before these
+  changes), and a quarter fewer runs end by depth 5. A bot that climbs back up
+  to grind and fetch oil wins 16.8%, 7.5 points more on the same runs (95% +5.0
+  to +10.0), mostly from the extra lamps it lights: patience and relighting the
+  city pay, and that stays so (about 9 points more was accepted). *For
+  modders:* the numbers and commands are in roadmap.md, section 15.
 - **The sweep meets the long game.** A kept lamp is a stop on the line like
   your own: hop to one for the usual few gold, and a kept lamp you have not
   topped up lists the hops after its ride home. The Old campaigner starts at
@@ -227,9 +228,15 @@ What changed, newest first, written for players. Each entry ends with a short
   saved at once. Bots: the default bot's walk to a lamp no longer gives up
   for a timid thing that keeps away, and a bot short of oil with no known way
   to the stairs explores rather than waits (`--strict` attacks a known sleeper
-  on the only way on). *For modders:* `enterLevel`'s `land`, `game.lampLanding`,
-  `game.umbralLanding`, `game.keepsAway(m)`, `killXp(m, def, seen)`,
-  `STAIRS_TEXT.unseen`, `Bot.routeBlocker`.
+  on the only way on). A bot sealed into a corner of a Remnants' hold by its
+  people at peace (they never step away from someone beside them), with no
+  scroll of recall or teleport, no longer waits there for ever (a stuck run on
+  the headline's seed sim-284): after 100 turns it walks into one of them
+  twice, as you can with your lantern above Wick, and fights its way out; it
+  now reads such a scroll there with no hunter in sight too. *For modders:*
+  `enterLevel`'s `land`, `game.lampLanding`, `game.umbralLanding`,
+  `game.keepsAway(m)`, `killXp(m, def, seen)`, `STAIRS_TEXT.unseen`,
+  `Bot.routeBlocker`, `Bot.boxedIn` (`BOXED_WAIT`, `notes.boxedFight`).
 
 ## Long game III: answers (December 2026)
 

@@ -2640,8 +2640,14 @@ which the pack turns live.
 The bot never trades: it declines a parley, treats a member at peace as a wall
 in its own paths, never names one as a blocker, and after a warning bump waits
 a turn so it cannot bump twice (`tools/sim.mjs`; `notes.parley` and
-`notes.remnantBlock` count both). Hints: `remnant`, `parley-bright`. Lore:
-`parley`.
+`notes.remnantBlock` count both). The one exception is a way out (`Bot.boxedIn`):
+boxed in by them with no way to either stairs, it reads a known scroll of recall
+(else teleport; `notes.boxedIn`); with neither, sealed in (its own paths, with
+the people as walls, reach neither stairs nor anything unexplored) for
+`BOXED_WAIT` (100) turns in one spot, it walks into the weakest one beside it
+twice, as a player can, and fights its way out (`notes.boxedFight`). A member
+beside you never moves, so a corner of a hold can close round someone resting
+in it. Hints: `remnant`, `parley-bright`. Lore: `parley`.
 
 ## The Chronicle
 
@@ -3971,10 +3977,10 @@ is the A/B of the whole thing on the default bot, which never rides the line.
 `--grind` is a second bot that climbs back on purpose (tools/sim.mjs, `GRIND`,
 tunable as `--tune GRIND.<name>=value`): it measures what patience is worth,
 and the taper is there to keep that in bounds (`--grind --tune REVISIT.half=1`
-shows it without: about 4 points on 400 runs). At 1000 runs the grind bot
-wins about 9 points more than the default bot (18.0% to 9.0%), and that is
-accepted as what patience and relighting the city are worth: grinding pays
-(roadmap section 15). Short of oil it rides home for more and takes the town post back down
+shows it without: about 4 points on 400 runs). At 1000 runs on the merged game
+the grind bot wins 7.5 points more than the default bot (16.8% to 9.3%, paired
+95% +5.0 to +10.0), and about 9 points more is accepted as what patience and
+relighting the city are worth: grinding pays (roadmap section 15). Short of oil it rides home for more and takes the town post back down
 (`GRIND.supply`); `GRIND.light` is the flasks it wants before relighting a
 dead lamp (1; the default bot wants 3, and at 3 the grind bot gains nothing). Every `--json` run record carries `arrive` (your level on
 first reaching each depth, to check `REVISIT.expect` against) and `revisit`

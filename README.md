@@ -644,10 +644,10 @@ and `--tune REVISIT.<name>=value` change it; `--tune REVISIT.half=1` switches
 the XP taper off). The report adds the median level on first reaching depths
 5, 9, 11, 13 and 15 (checked against `REVISIT.expect`) and a Revisits line.
 Measured over 1000 runs (roadmap group 15): 10.3% with revisits against 10.7%
-without, within chance. After the balance batch the grind bot wins 18.0% to the
-default bot's 9.0%, about 9 points more on the same seeds (95%: +6.4 to +11.6),
-mostly from the extra lamps it lights; that is accepted as what patience and
-relighting the city are worth.
+without, within chance. On the merged game the grind bot wins 16.8% to the
+default bot's 9.3%, 7.5 points more on the same seeds (paired 95%: +5.0 to +10.0),
+mostly from the extra lamps it lights; about 9 points more is accepted as what
+patience and relighting the city are worth.
 
 `--dawn` (group 7): the bot takes THE DAWN ROAD whenever it lifts the
 Dawnstone (the default bot takes END HERE) and climbs home: it walks to each

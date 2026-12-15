@@ -52,7 +52,9 @@
 // (group 9, item 4) is the world too: no Remnants' holds (game.noRemnants,
 // src/remnants.js). The bot never trades with them: it declines a parley, treats
 // a member at peace as a wall (bfs) and never bumps one twice (Bot.step), so the
-// A/B should come out near 0. With one, the same seeds are played with the
+// A/B should come out near 0. The one exception: sealed in by them for
+// BOXED_WAIT turns with no scroll to read, it bumps one twice and fights its way
+// out (Bot.boxedIn; notes.boxedFight). With one, the same seeds are played with the
 // default bot too and the report ends with the A/B line (abLine); --no-ab skips that.
 //
 // --grind (the sweep, batch "Revisit") is the second bot the user asked for:
@@ -326,6 +328,9 @@ export const GRIND = { from: 4, up: 2, ahead: 1, maxTrips: 8, turns: 400, oil: 7
 const PERK_PRIORITY = ['tough', 'w_steady', 'c_deep', 'brawler', 'keen', 'mend', 'w_bright', 'thick', 'a_might', 'nimble', 'a_agility', 'a_grit', 'crit', 'lamp', 'a_wits', 'blood', 'alch', 'fury', 'c_quiet', 'quiet'];
 // The sweep (B4): low with no healing, take stairs this close (steps) when they are nearer than any hunter.
 const STAIR_ESCAPE = { hp: 0.3, steps: 6 };
+// Merge review (sim-284): turns the bot waits, sealed in by the Remnants at peace
+// with no scroll to read, before it bumps one twice to fight its way out (Bot.boxedIn).
+export const BOXED_WAIT = 100;
 // Relic charms first: the bot plays with its lantern open, so the oil ones pay every turn.
 // Shopping: how many potions of healing to carry, gold kept back for them when
 // buying gear, how much gold makes a trip home worth it, gear carried to sell.
@@ -465,6 +470,7 @@ export class Bot {
     if (g.s.pendingChoice?.kind === 'rite' || g.s.pendingChoice?.kind === 'epitaph' || g.s.pendingChoice?.kind === 'blessing') { g.declineChoice(); return true; } // group 8: never left open (pickRite answers its own)
     // The Remnants (group 9, item 4): the bot never trades. A bump at Open warned
     // us (no turn): wait a turn, so the next bump cannot be the attacking one.
+    // (Sealed in by them, Bot.boxedIn bumps twice in one step on purpose.)
     if (g.s.pendingChoice?.kind === 'parley') { g.declineChoice(); this.notes.parley = (this.notes.parley || 0) + 1; return true; }
     if (g.interrupt === 'parley' || g.s.parleyWarn != null) { this.notes.remnantBlock = (this.notes.remnantBlock || 0) + 1; g.interrupt = null; return g.wait() || true; }
     if (g.s.pendingChoice?.kind === 'reliquary') { if (g.choose(0)) { this.notes.reliquaries = (this.notes.reliquaries || 0) + 1; this.log('reliquary'); } else g.declineChoice(); return true; } // Magic and the Chapel, item 4: always pray it open
@@ -1342,7 +1348,7 @@ export class Bot {
       if (path && g.surfaceAt(path[0][0], path[0][1]) === 'fire' && g.surfaceAt(p.x, p.y) !== 'fire') return g.wait(); // group 4: let it come through the fire
       if (path && g.stepAlong(path)) return true;
     }
-    if (this.boxedIn()) return true; // the sweep (B9): stuck seed sim-277
+    if (this.boxedIn()) return true; // the sweep (B9): stuck seed sim-277; merge review: sim-284
     return this.explore(true);
   }
 
@@ -1350,16 +1356,42 @@ export class Bot {
   // the Remnants at peace, with hunters held behind them, nobody could reach anybody
   // and the bot waited for ever in the dark. With one of them beside us and no way to
   // either stairs, read a known scroll of recall (else teleport) instead of waiting.
+  // Merge review (stuck seed sim-284, Bellwater): a teleport set the bot down in a
+  // corner of the punt-folk's hold, and while it rested there three of them shifted
+  // into the cells beside it. A member beside you never moves (remnantIdle), so the
+  // corner was sealed for good, with no scroll to read. Sealed in (not even a way
+  // past the hunters to either stairs or the unexplored: our own bfs, the people as
+  // walls) with no scroll, after BOXED_WAIT turns in that spot it does what a player
+  // can: bumps the weakest one beside it twice (the first bump only warns, the
+  // second attacks and that whole people turns on us) and fights its way out. Not
+  // at Wick or darker, where a bump only talks. explore() asks too, before it waits
+  // for want of a way on, so it is not only with a hunter in sight.
   boxedIn() {
     const g = this.g, p = g.player, lv = g.level;
     if (g.s.depth <= 0 || g.onDawnRoad?.()) return false;
-    if (!g.s.monsters.some((m) => m.peaceful && m.hp > 0 && cheb(m.x, m.y, p.x, p.y) <= 1)) return false;
+    const calm = g.s.monsters.filter((m) => m.peaceful && m.hp > 0 && cheb(m.x, m.y, p.x, p.y) <= 1);
+    if (!calm.length) return false;
     if ([lv.stairs, lv.start].some((st) => st && g.pathTo((x, y) => x === st.x && y === st.y))) return false;
     if (g.s.recall) return g.wait(); // already read: wait for it
     const esc = this.knownInv('s_recall') || this.knownInv('s_teleport');
-    if (!esc) return false;
-    this.notes.boxedIn = (this.notes.boxedIn || 0) + 1; this.log(`boxed in: ${esc.type}`);
-    return g.useItem(esc.id);
+    if (esc) {
+      this.notes.boxedIn = (this.notes.boxedIn || 0) + 1; this.log(`boxed in: ${esc.type}`);
+      return g.useItem(esc.id);
+    }
+    const stairs = (x, y) => [lv.stairs, lv.start].some((st) => st && x === st.x && y === st.y), out = this.frontierGoal();
+    if (g.canParley() || this.bfs((x, y, i) => stairs(x, y) || out(x, y, i), false)) return false;
+    const key = `${g.s.depth}:${p.x},${p.y}`, B = this.boxed;
+    if (!B || B.key !== key || g.s.turn - B.last > BOXED_WAIT) this.boxed = { key, since: g.s.turn, last: g.s.turn };
+    else B.last = g.s.turn;
+    if (g.s.turn - this.boxed.since < BOXED_WAIT) return false;
+    const m = calm.sort((a, b) => a.hp - b.hp)[0], dx = m.x - p.x, dy = m.y - p.y;
+    this.notes.boxedFight = (this.notes.boxedFight || 0) + 1; this.log(`boxed in: fight out past ${m.type}`);
+    this.boxed = null;
+    if (g.move(dx, dy)) return true; // a turn went (a stumble): no warning to follow up
+    if (g.s.parleyWarn !== m.id) return false;
+    const hit = g.move(dx, dy); // the second bump attacks
+    g.interrupt = null; // not step()'s wait after a warning: the fight is on
+    return hit;
   }
 
   // The sweep (B4): low, no healing potion, and stairs (either way) within
@@ -1730,6 +1762,7 @@ export class Bot {
       // way to the stairs over known ground, exploring beats waiting in the dark.
       if (lowOil && g.exploreStep() === null) { this.lastReason = 'explore'; return true; }
       if (this.umbralUnstick()) return true; // w2-umbral
+      if (this.boxedIn()) return true; // merge review (sim-284): sealed in by the Remnants, no hunter in sight
       this.lastReason = 'travel:' + r;
       return g.wait();
     }
@@ -1739,6 +1772,7 @@ export class Bot {
     const path = this.frontierPath();
     if (path && g.stepAlong(path)) return true;
     if (this.umbralUnstick()) return true; // w2-umbral
+    if (this.boxedIn()) return true; // merge review (sim-284): sealed in by the Remnants, no hunter in sight
     this.lastReason = 'no-stairs:' + this.lastReason;
     return g.wait();
   }
@@ -2750,7 +2784,7 @@ const sortDesc = (t) => Object.entries(t).sort((a, b) => b[1] - a[1]);
 // --- end w5-polish ---
 
 // The sweep, batch "Revisit": the notes the restock, the taper and --grind leave, for --json.
-const REVISIT_NOTES = ['restocked', 'xpTapered', 'hops', 'grindTrips', 'grindTurns', 'grindKills', 'grindXp', 'grindHops', 'grindDeaths', 'grindSupply', 'grindLine', 'stairEscape', 'fled', 'boxedIn']; // the sweep (B4, B9): stair escapes, flights and boxed-in escapes too
+const REVISIT_NOTES = ['restocked', 'xpTapered', 'hops', 'grindTrips', 'grindTurns', 'grindKills', 'grindXp', 'grindHops', 'grindDeaths', 'grindSupply', 'grindLine', 'stairEscape', 'fled', 'boxedIn', 'boxedFight']; // the sweep (B4, B9): stair escapes, flights and boxed-in escapes too (merge review, sim-284: and fights out)
 export function revisitNotes(notes = {}) { const o = {}; for (const k of REVISIT_NOTES) if (notes[k]) o[k] = notes[k]; return o; }
 // Median character level on first reaching each depth (r.arrive), for the REVISIT.expect check.
 export function arriveMedians(results, depths = [5, 9, 11, 13, 15]) {
