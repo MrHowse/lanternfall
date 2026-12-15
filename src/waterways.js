@@ -438,8 +438,8 @@ export function guardWater(proto) {
   }
   const baseAlong = proto.stepAlong;
   proto.stepAlong = function stepAlongAskSwim(path) {
-    const how = this._swimAsk, lv = this.level, s = this.s;
-    if (how && lv?.canals && path?.length && !this.inCanal() && this.inCanal(path[0][0], path[0][1])) {
+    const how = this._swimAsk, s = this.s;
+    if (how && this.hasCanal() && path?.length && !this.inCanal() && this.inCanal(path[0][0], path[0][1])) {
       const n = this.player.inv.find((it) => it.type === 'oil')?.qty || 0;
       if (n > 0 && !this.wornWith?.('swimmer') && !(s.swimAsked ||= {})[s.depth]) {
         s.swimAsked[s.depth] = true;

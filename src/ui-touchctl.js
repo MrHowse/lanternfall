@@ -166,7 +166,7 @@ export function defaultAim(g, reach, lastDir) {
   const p = g.player, lv = g.level;
   const land = ([dx, dy]) => {
     const x = Math.max(0, Math.min(lv.w - 1, p.x + dx * reach)), y = Math.max(0, Math.min(lv.h - 1, p.y + dy * reach));
-    const path = g.throwPath ? g.throwPath(x, y) : [[x, y]];
+    const path = g.throwPath ? g.throwPath(x, y, true) : [[x, y]];
     const end = path[path.length - 1] || [x, y];
     return { x, y, far: Math.max(Math.abs(end[0] - p.x), Math.abs(end[1] - p.y)) };
   };

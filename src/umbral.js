@@ -441,6 +441,17 @@ export const umbralMethods = {
     const p = this.player;
     return !!this.level && tileAt(this.level, p.x, p.y) === T.UMBRAL_STAIR;
   },
+  // Where the shadow steps let you out: a free spot 1-3 tiles from lv.stairs.
+  umbralLanding(lv = this.level) {
+    if (!lv?.stairs) return null;
+    for (let r = 1; r <= 3; r++) {
+      for (const [dx, dy] of this.rng.shuffle(N8.map(([a, b]) => [a * r, b * r]))) {
+        const x = lv.stairs.x + dx, y = lv.stairs.y + dy;
+        if (this.isFree(x, y) && !TILE[tileAt(lv, x, y)]?.umbral && tileAt(lv, x, y) !== T.CHASM && !this.trapAt(x, y)) return { x, y };
+      }
+    }
+    return null;
+  },
   // Take the umbral stair: the next depth, beside its stairs down.
   takeUmbralStair() {
     const s = this.s, p = this.player;
@@ -448,18 +459,12 @@ export const umbralMethods = {
     if (this.carriesDawnstone()) { this.msg('The stone will not go down the shadow steps. It wants the light.', 'warn'); return false; }
     if (s.depth + 1 >= HALL_DEPTH) { this.msg('The shadow steps end in solid rock.', 'dim'); return false; }
     this.fx.push({ t: 'unweave', x: p.x, y: p.y });
-    this.enterLevel(s.depth + 1, { arrive: 'down' });
-    const lv = this.level;
-    if (lv.stairs) {
-      let spot = null;
-      for (let r = 1; r <= 3 && !spot; r++) {
-        for (const [dx, dy] of this.rng.shuffle(N8.map(([a, b]) => [a * r, b * r]))) {
-          const x = lv.stairs.x + dx, y = lv.stairs.y + dy;
-          if (this.isFree(x, y) && !TILE[tileAt(lv, x, y)]?.umbral && tileAt(lv, x, y) !== T.CHASM && !this.trapAt(x, y)) { spot = { x, y }; break; }
-        }
-      }
-      if (spot) { p.x = spot.x; p.y = spot.y; this.afterMove(); }
-    }
+    // Out beside the stairs down. On a kept level the spot is picked before the
+    // newcomers move in (enterLevel's opts.land), so they keep clear of you (town-8).
+    let landed = false;
+    const land = (lv) => { const spot = this.umbralLanding(lv); landed = !!spot; return spot; };
+    this.enterLevel(s.depth + 1, { arrive: 'down', land });
+    if (!landed) { const spot = this.umbralLanding(this.level); if (spot) { p.x = spot.x; p.y = spot.y; this.afterMove(); } }
     this.msg('The shadow steps let you out somewhere the lit stairs don’t.', 'story');
     this.fx.push({ t: 'unweave', x: p.x, y: p.y });
     this.discover?.('shadow-stair');

@@ -210,6 +210,26 @@ What changed, newest first, written for players. Each entry ends with a short
   says what it dealt to what you can see, and tells of the rest out of your
   sight without a number. *For modders:* `game.offerKept` lists hops
   (`hop:<depth>`), and `game.rideHop` goes to any stop in `lineDepths()`.
+- **Fixes from reviewing the merge.** The first aim of a throw, zap or spell
+  no longer turns away from a monster you cannot see or a mimic in disguise
+  (it gave away where they were). Newcomers on a level you come back to keep
+  their distance from where you really step out, beside a lamp on the line or
+  beside the stairs from the shadow steps (some woke two tiles from you). A
+  kill far beneath you that you did not see (your poison, a burst round a
+  corner) no longer says there is little to learn from it, with its hint and
+  sound. Something that follows you through the stairs where you cannot see
+  it is *Something*, not named. Explore and travel ask before the first swim
+  on a landmark's canal too (the Drowned Belfry, Lock-gate Three). On a phone,
+  older lines in the full log keep their contrast, the two-line log shows the
+  newest lines again after a turn of the phone, a Lore of Ruin card sits below
+  the strip and waits while a hint is up, and a guided descent's card starts
+  folded again. Taking off gear in a second descent from the same window is
+  saved at once. Bots: the default bot's walk to a lamp no longer gives up
+  for a timid thing that keeps away, and a bot short of oil with no known way
+  to the stairs explores rather than waits (`--strict` attacks a known sleeper
+  on the only way on). *For modders:* `enterLevel`'s `land`, `game.lampLanding`,
+  `game.umbralLanding`, `game.keepsAway(m)`, `killXp(m, def, seen)`,
+  `STAIRS_TEXT.unseen`, `Bot.routeBlocker`.
 
 ## Long game III: answers (December 2026)
 

@@ -433,6 +433,10 @@ export class Game {
   //   'recall' (a scroll of recall: anywhere quiet, or the square in town).
   //   opts.fell: the player dropped in through a collapsed floor and lands
   //   somewhere quiet instead of at the level's start.
+  //   opts.land(lv): on a kept level, where you will step out when it is not the
+  //   stairs (beside a lamp on the line, beside the stairs down from the shadow
+  //   steps). You stand there before the newcomers move in (moveIn), so they keep
+  //   their distance from where you really are (town-8).
   enterLevel(depth, opts = {}) {
     const s = this.s;
     s.levels ||= {};
@@ -469,6 +473,8 @@ export class Game {
     const lv = s.level;
     const at = arrive === 'up' && lv.stairs ? lv.stairs : lv.start;
     p.x = at.x; p.y = at.y;
+    const landAt = kept && opts.land?.call(this, lv);
+    if (landAt) { p.x = landAt.x; p.y = landAt.y; }
     const fall = arrive === 'fell' || (arrive === 'recall' && depth > 0);
     const landing = () => randomFloor(lv, this.rng, (x, y) => this.walkableAt(x, y) && !inSpecial(lv, x, y) && !this.trapAt(x, y) && !this.s.monsters.some((m) => m.hp > 0 && dist(m.x, m.y, x, y) <= 5));
     if (fall) {
@@ -874,7 +880,7 @@ export class Game {
       // Monsters you only sense (potion of clarity) count once they are close.
       if (!this.vis[idx(this.level, m.x, m.y)] && dd > 3) return false;
       const flees = this.isFleeing(m), shoots = !!d.ranged && dd <= d.ranged.range;
-      if (dd > 2 && ((flees && d.flee >= 1) || (d.keepAway && !d.ranged))) return false;
+      if (dd > 2 && this.keepsAway(m)) return false;
       const near = m.near;
       if (!near || near[2] < turn - 1 || dd < near[0]) m.near = [dd, turn, turn];
       else near[2] = turn;
@@ -885,6 +891,14 @@ export class Game {
       if (flees && dd > 5) return false;
       return m.hunting || dd <= 5 || (d.ranged && dd <= d.ranged.range);
     });
+  }
+  // Playability P2: a timid thing that keeps away (flee 1 or more, like a
+  // glimmerkin), or one that keeps its distance with nothing to shoot. Past 2
+  // tiles it never comes: dangers() leaves it out, and so does the bot's walk to
+  // a lamp (Bot.relight in tools/sim.mjs).
+  keepsAway(m) {
+    const d = this.mdef(m);
+    return (this.isFleeing(m) && d.flee >= 1) || !!(d.keepAway && !d.ranged);
   }
   isFleeing(m) {
     const d = this.mdef(m);
@@ -1372,7 +1386,7 @@ export class Game {
     if (byPlayer) this.s.stats.kills[a.type] = (this.s.stats.kills[a.type] || 0) + 1;
     // A death burst (abilityDeath) can kill you too: the dead earn nothing.
     if (byPlayer && !this.s.over) {
-      this.gainXp(this.killXp(a, d)); // the taper (src/revisit.js): less from things far beneath you
+      this.gainXp(this.killXp(a, d, seen || !!d.boss)); // the taper (src/revisit.js): less from things far beneath you
       if (this.player.bonus.onKill) this.heal(this.player, this.player.bonus.onKill);
       this.gearHook('onKill', a);
     }

@@ -345,5 +345,40 @@ test('docs: MODDING and the roadmap name the flags; CHANGELOG has a line', () =>
   assert.match(root('CHANGELOG.md'), /launcher/i);
 });
 
+// Merge review (the --grind --strict run rpg-15): short of oil, the stairs seen from
+// afar, and the only way on past a sleeper it saw and lost in the dark: the strict
+// bot used to wait (travel knows no way, the frontier is cut off). Bot.routeBlocker.
+test('the strict bot attacks a known sleeper on the only way on instead of waiting in the dark', () => {
+  const g = new Game(reg).newRun('botkit-route', 'sellsword');
+  g.enterLevel(6);
+  g.s.monsters = []; g.s.items = []; g.s.wanderers = 1e9;
+  const lv = g.level, p = g.player;
+  lv.tiles.fill(T.WALL); lv.lit.fill(0); lv.seen.fill(1); // the rock all known: room B (below) is what is not
+  lv.traps = []; lv.lamp = null; lv.darkZones = []; lv.canals = null; lv.specials = []; delete lv.works; delete lv.inkWells;
+  if (lv.surf) lv.surf.fill(0);
+  const floor = (x0, x1, y0, y1, seen) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = idx(lv, x, y); lv.tiles[i] = T.FLOOR; lv.seen[i] = seen; } };
+  floor(5, 12, 10, 14, 1); floor(13, 24, 12, 12, 1); floor(25, 35, 8, 16, 0);
+  for (let y = 7; y <= 17; y++) for (let x = 25; x <= 36; x++) lv.seen[idx(lv, x, y)] = 0;
+  lv.start = { x: 5, y: 10 }; lv.tiles[idx(lv, 5, 10)] = T.UPSTAIRS;
+  lv.stairs = { x: 33, y: 12 }; lv.tiles[idx(lv, 33, 12)] = T.STAIRS; lv.seen[idx(lv, 33, 12)] = 1;
+  p.x = 7; p.y = 12; p.oil = 120; p.hp = p.maxHp;
+  p.inv = p.inv.filter((it) => it.type !== 'oil');
+  lv.version = (lv.version || 0) + 1;
+  g.lightDirty(); g.afterMove();
+  const m = g.spawn('shambler', 20, 12, { asleep: true });
+  m.lastSeen = g.s.turn; m.seenAt = idx(lv, m.x, m.y); m.seenAsleep = true;
+  g.afterMove();
+  assert.ok(!g.canSee(m) && g.knowsMonster(m), 'out of sight, known asleep');
+  assert.match(g.travelStep(lv.stairs.x, lv.stairs.y), /know a way/);
+  const b = new Bot(g, { strict: true });
+  assert.equal(b.frontierPath(), null, 'the frontier is cut off');
+  const x0 = p.x;
+  assert.ok(b.routeBlocker(), 'routeBlocker takes a step');
+  assert.equal(p.x, x0 + 1, 'towards the sleeper');
+  for (let k = 0; k < 60 && m.hp === m.maxHp && m.hp > 0 && p.x < 25; k++) b.step();
+  assert.ok(m.hp < m.maxHp || m.hp <= 0 || p.x >= 25, `the bot went for it (at ${p.x},${p.y}; ${b.lastReason})`);
+  assert.match(root('tools/sim.mjs'), /routeBlocker\(\) \{/);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;

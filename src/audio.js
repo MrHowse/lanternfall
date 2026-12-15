@@ -380,6 +380,7 @@ export class Audio {
       }
       case 'ripple': return e.water ? 'splash' : 'knock'; // canal water (src/waterways.js) or the knock (src/echo.js)
       case 'noise': return NOISE_SOUNDS[e.kind] || FX_SOUNDS.noise; // w3: a barrel, a bell, a sluice
+      case 'xpTaper': return e.hidden ? null : FX_SOUNDS.xpTaper; // a kill out of your sight is not heard to teach little
       default: return FX_SOUNDS[e.t] || null;
     }
   }

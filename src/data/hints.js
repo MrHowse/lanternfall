@@ -141,7 +141,7 @@ export const HINTS = [
   // their moment passes with the action (a tick hint would otherwise win it).
   { id: 'restock', when: (g, e) => e?.t === 'restock' && e.n >= 3,
     text: 'This level filled up again while you were away. Climbing back up is a way to grow stronger before going deeper; a lit lamp can carry you between depths.', key: '<' },
-  { id: 'xp-taper', when: (g, e) => e?.t === 'xpTaper',
+  { id: 'xp-taper', when: (g, e) => e?.t === 'xpTaper' && !e.hidden, // (not a death out of your sight)
     text: 'Little to learn from that one. Things far beneath your level give less experience, down to none. Deeper foes teach you more.', key: '>' },
   // The sweep, batch "Balance" (B4): the first time something follows you through the stairs.
   // Here with the other event hints: an event hint further down can lose its moment to

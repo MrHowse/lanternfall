@@ -976,7 +976,9 @@ export class Bot {
     // the lamp; after that, wait LAMP_BAIL_TURNS before walking there again, or a
     // thing seen from one tile and not the next makes the bot step to and fro.
     // After LAMP_BAIL_MAX such stops on a level, it leaves the lamp for this level.
-    if (g.visibleMonsters().some((m) => !g.harmless(m))) {
+    // Bot rule (the sweep's P2, merge review): a timid or keep-away thing more than
+    // 2 tiles off (g.keepsAway, as dangers() reads it) never comes, so it does not stop the walk.
+    if (g.visibleMonsters().some((m) => !g.harmless(m) && !(dist(m.x, m.y, p.x, p.y) > 2 && g.keepsAway(m)))) {
       if (this.lampBail !== s.turn - 1) { if (this.lampBailDepth !== s.depth) { this.lampBailDepth = s.depth; this.lampBails = 0; } if (++this.lampBails >= LAMP_BAIL_MAX) this.lampSkip = s.depth; }
       this.lampBail = s.turn; return false;
     }
@@ -1723,6 +1725,10 @@ export class Bot {
       // Stairs seen from afar but no known route yet: keep exploring.
       const fr = this.frontierPath();
       if (fr && g.stepAlong(fr)) return true;
+      if (this.strict && this.routeBlocker()) return true;
+      // Bot rule (merge review): short of oil it skipped exploring above; with no
+      // way to the stairs over known ground, exploring beats waiting in the dark.
+      if (lowOil && g.exploreStep() === null) { this.lastReason = 'explore'; return true; }
       if (this.umbralUnstick()) return true; // w2-umbral
       this.lastReason = 'travel:' + r;
       return g.wait();
@@ -2051,6 +2057,28 @@ export class Bot {
     const g = this.g, p = g.player;
     const m = g.blocker;
     if (m && m.hp > 0 && !m.peaceful) { // never the Remnants at peace (group 9, item 4)
+      if (cheb(m.x, m.y, p.x, p.y) <= 1) return g.move(m.x - p.x, m.y - p.y);
+      const path = g.pathTo((x, y) => cheb(x, y, m.x, m.y) <= 1);
+      if (path && g.stepAlong(path)) return true;
+    }
+    return false;
+  }
+
+  // Bot rule (merge review: the --grind --strict run rpg-15 waited 2000 turns): with
+  // no way on over known ground (travel says it knows no way, and the frontier is
+  // cut off), a monster it knows of (in sight, or seen asleep there) standing on
+  // the only route, to ground not yet seen or else to the stairs, is walked up to
+  // and attacked, as attackBlocker does when the engine names a blocker. Strict
+  // play only: the default bot walks its own route (pathIgnoringMonsters) through it.
+  routeBlocker() {
+    const g = this.g, p = g.player, lv = g.level;
+    const goals = [this.frontierGoal(), lv.stairs && ((x, y) => x === lv.stairs.x && y === lv.stairs.y)];
+    for (const goal of goals) {
+      const route = goal && this.pathIgnoringMonsters(goal);
+      const at = route?.find(([x, y]) => { const m = g.monsterAt(x, y); return m && !m.peaceful && g.knowsMonster(m); });
+      if (!at) continue;
+      const m = g.monsterAt(at[0], at[1]);
+      this.log('route blocker');
       if (cheb(m.x, m.y, p.x, p.y) <= 1) return g.move(m.x - p.x, m.y - p.y);
       const path = g.pathTo((x, y) => cheb(x, y, m.x, m.y) <= 1);
       if (path && g.stepAlong(path)) return true;
@@ -2544,10 +2572,14 @@ export class Bot {
   // As the engine's explore (exploreStep) judges: only items seen, and a mimic's
   // disguise shown; a mapped tile is unexplored, but not one right beside you.
   frontierPath() {
-    const g = this.g, lv = g.level, p = g.player;
+    const g = this.g;
     const search = this.strict ? (goal) => g.pathTo(goal) : (goal) => this.pathIgnoringMonsters(goal);
+    return search(this.frontierGoal());
+  }
+  frontierGoal() {
+    const g = this.g, lv = g.level, p = g.player;
     const guises = new Set((g.guisesShown?.() || []).map((q) => idx(lv, q.x, q.y)));
-    return search((x, y) => {
+    return ((x, y) => {
       if (g.s.items.some((it) => it.x === x && it.y === y && it.seen && !g.s.ignore[it.id]) || guises.has(idx(lv, x, y))) return true;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const nx = x + dx, ny = y + dy;

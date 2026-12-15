@@ -314,6 +314,20 @@ await test('P4: explore with flasks asks once a level before its first stroke, t
   assert.match(r3, /flask of oil\. Do the same again to swim\.$/);
 });
 
+await test('P4 (merge review): a landmark canal on another kind of level (hasCanal, not lv.canals) asks before the first swim too', () => {
+  const g = canalGame();
+  delete g.level.canals; // the Drowned Belfry or Lock-gate Three on a streets or sewers level
+  assert.ok(g.hasCanal() && !g.level.canals);
+  g.player.inv = g.player.inv.filter((it) => it.type !== 'oil');
+  assert.ok(g.addToInventory(g.makeItem('oil', { qty: 1 })));
+  let r = null;
+  for (let k = 0; k < 40 && !r && !g.inCanal(); k++) r = g.travelStep(20, 7);
+  assert.equal(g.inCanal(), false, 'not swum without asking');
+  assert.match(r, /^The way on is through the canal\..*Do the same again to swim\.$/);
+  assert.equal(g.travelStep(20, 7), null);
+  assert.equal(g.inCanal(), true, 'asked once: the second press swims');
+});
+
 await test('P4: a lost flask stops auto and is a bad line with a callout; a crossing is one line', () => {
   const g = canalGame();
   const p = g.player;

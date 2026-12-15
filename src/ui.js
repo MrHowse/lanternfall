@@ -422,6 +422,9 @@ export class UI {
       const f = logFollows(log.scrollHeight - log.scrollTop - log.clientHeight, this.phone, Date.now() - hand);
       if (f != null) this.logAtBottom = f;
     }, { passive: true });
+    // The log's own size changing (a phone turned back upright: two lines again)
+    // scrolls nothing by itself: keep the newest line in view if it was following.
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (this.logAtBottom !== false) log.scrollTop = 1e9; }).observe(log);
     const persist = () => { this.save(true); if (this.chronUnsaved) this.storeChronicle(); }; // and a night that would not fit before
     addEventListener('pagehide', persist);
     document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
@@ -988,7 +991,8 @@ export class UI {
     if (++this.actions % 12 === 0 || this.saveText === null) this.save(true); // and at once while the save is gone since a clear (storageCleared)
     // Putting on or taking off gear can take no turn: save it now, as iOS may close a hidden tab unasked.
     const eq = JSON.stringify(g.player.equip || null);
-    if (eq !== this.equipSeen) { if (this.equipSeen != null && this.equipGame === g) this.save(true); this.equipSeen = eq; this.equipGame = g; }
+    // Compared within one game: a new descent starts afresh (its kit may match the last one's).
+    if (this.equipGame !== g) { this.equipGame = g; this.equipSeen = eq; } else if (eq !== this.equipSeen) { this.save(true); this.equipSeen = eq; }
     if (g.s.over && !this.overShown) {
       this.overShown = true;
       // The finished save goes first: it can never be continued, and its room

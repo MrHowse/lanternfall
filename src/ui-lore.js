@@ -106,6 +106,8 @@ export function installLoreUi(UI) {
       // you mid-fight on a phone (the fun test after the sweep). It waits.
       const g = this.game;
       if (this.loreQueue.length && g?.player && !g.s?.over && g.threats?.().some((m) => m.hunting)) { this.loreToastBusy = true; setTimeout(next, LORE_WAIT_MS); return; }
+      // On a phone both cards sit under the strip: it waits while a hint is up, rather than cover it.
+      if (this.loreQueue.length && this.phone && document.getElementById('hint-toast')) { this.loreToastBusy = true; setTimeout(next, LORE_WAIT_MS); return; }
       const item = this.loreQueue.shift();
       if (!item) { this.loreToastBusy = false; return; }
       this.loreToastBusy = true;

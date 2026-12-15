@@ -1418,7 +1418,11 @@ creature within `r` that the blast can reach: walls and closed doors shield whoe
 `game.darkenLevel()`, `game.dawn()` (see Uniques, Boss phases and Relics),
 `game.addSurface(x, y, 'oil' | 'fire' | 'smoke', turns?)`, `game.surfaceAt(x, y)`, `game.clearSurface(x, y)` (see Surfaces),
 `game.player`, `game.level`, `game.rng` (always use this for randomness so seeds replay),
-`game.enterLevel(depth, { arrive })`, `game.ascend()`, `game.descend()`.
+`game.enterLevel(depth, { arrive, land })`, `game.ascend()`, `game.descend()`. On a
+kept level, `land(lv)` (called as the game) may return where you step out when
+it is not the stairs (`game.lampLanding` for a ride on the line, the shadow
+steps' spot beside the stairs down): you stand there before newcomers move in,
+so they keep their distance from where you really arrive.
 
 **Whose blow.** `damage()`'s `source` is whose blow it is. Only `game.player`
 puts a monster on your trail at your place (`m.hunting`, `m.target`); any other
@@ -3928,7 +3932,9 @@ deeper. Three pieces, all in `src/revisit.js` with their numbers in `REVISIT`
   (`game.pickMonster(depth, no)`: freq × the theme's bias × the district's
   ecology), never a unique, a mimic, the boss, townsfolk or a Remnant, and never
   out of depth. Each is asleep with its own `sleep` chance (0.6 if it has none),
-  at least `far` (10) tiles from you and from a lit lamp, and `clear` (4) from
+  at least `far` (10) tiles from you (where you step out: beside the lamp on a
+  ride, beside the stairs down from the shadow steps; `enterLevel`'s `land`)
+  and from a lit lamp, and `clear` (4) from
   either stairs and from special rooms. A restock of `goldMin` (3) or more
   leaves an ordinary gold pile half the time (`goldChance`). Four or more
   (`fillLine`) and the arrival line says *The level has filled up again while
@@ -3940,7 +3946,9 @@ deeper. Three pieces, all in `src/revisit.js` with their numbers in `REVISIT`
   to `full` (1) level over, then `half` (0.5) for each level past that, down to
   `floor` (0). Uniques, the Warden and the Dawn Road are never tapered. A
   tapered kill pushes `{ t: 'xpTaper', x, y, mult, lost }`, says a dim line once
-  a visit, and the monster's tooltip says *little to learn* or *nothing to
+  a visit (`game.killXp(monster, def, seen)`: a kill out of your sight, such as
+  your poison's, is tapered but says nothing, and its fx is `hidden: true`, so
+  neither the hint nor the sound gives the death away), and the monster's tooltip says *little to learn* or *nothing to
   learn* before you fight. Mods have the last word through the `'xpTaper'`
   filter, `(game, mult, monster) => mult`; a mod that counts kills for a reward
   can ask `game.xpTaper(m) === 1` to count only kills worth their full XP.
@@ -3979,7 +3987,8 @@ Run state, all optional (no `SAVE_VERSION` step): `s.sweep { depth, pts }`,
 
 `game.dangers()` is the list explore and rest stop for (and the bot fights).
 A timid kind (`flee: 1` or more, which `isFleeing` always counts as running)
-counts only within 2 tiles, as does one with `keepAway` and no `ranged` attack.
+counts only within 2 tiles, as does one with `keepAway` and no `ranged` attack
+(`game.keepsAway(m)`; the bot's walk to a lamp, `Bot.relight`, reads it too).
 Past 2 tiles, one that has come no closer for `DANGER_STALL` (6) turns does not
 count if it is running away (`isFleeing`), or if it has no way to you over the
 ground (`game.playerMap`, the distance map from you) and cannot shoot you from
@@ -4016,7 +4025,9 @@ or a kind with `noFollow: true`. A blow they were winding up stays behind
 (`game.stairDepart`). They wait in `s.stairFollow` and step out within `STAIRS.near`
 (2) tiles of the stairs you arrived by after `STAIRS.delay` (1) of your turns
 (`game.stairArrive()`, from `playerTurnStart`), hunting you, with an fx
-`{ t: 'stairFollow' }` (the `stairs-follow` hint). Take the stairs again before
+`{ t: 'stairFollow' }` (the `stairs-follow` hint). The log names a lone
+follower only if you can see it where it steps out (`STAIRS_TEXT.one`), else
+*Something follows you down the stairs* (`STAIRS_TEXT.unseen`). Take the stairs again before
 they come out and they step out beside you first and each gets its turn (a blow,
 if it can), then may follow again. Leave the level any other way (recall, a fall,
 a lamp's line) and they step out on the level you left and forget you

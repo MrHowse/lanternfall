@@ -362,9 +362,9 @@ test('the bot tops up a kept lamp it finds; --no-vigils and --ride are behaviour
   g.s.chron.keptLamps = { 3: { nights: 2, night: 0, by: 'Bot' } };
   g.keepLit(g.level.lamp);
   g.player.inv.push(g.makeItem('oil', { qty: 4 }));
-  // An empty level: since the sweep's balance batch (goblin packs by depth) this seed's depth 3 has a
-  // glimmerkin that keeps the bot from the lamp (Bot.relight bails while one is in sight); the rule tested is the top-up.
-  g.s.monsters = []; g.s.wanderers = 1e9;
+  // A populated level (the merge review): this seed's depth 3 has a timid glimmerkin that keeps
+  // showing; Bot.relight walks on past things that keep away (g.keepsAway, the sweep's P2 rule).
+  assert.ok(g.s.monsters.some((m) => g.keepsAway(m)), 'something timid on the level');
   const b = new Bot(g);
   for (let k = 0; k < 2000 && !g.s.over && g.s.depth === 3 && !g.s.lamps?.[3]; k++) b.step();
   assert.ok(g.s.lamps?.[3], 'topped up');

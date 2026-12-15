@@ -60,7 +60,9 @@ export const stairsMethods = {
       out.push(m);
     }
     if (!out.length) return 0;
-    this.msg(out.length === 1 ? TEXT.one(this.name(out[0], true), f.down) : TEXT.many(out.length, f.down), 'warn');
+    // Named only if you can see it where it steps out (nothing out of sight is named).
+    const one = out.length === 1 && (this.canSee(out[0]) ? TEXT.one(this.name(out[0], true), f.down) : TEXT.unseen(f.down));
+    this.msg(one || TEXT.many(out.length, f.down), 'warn');
     for (const m of out) this.fx.push({ t: 'stairFollow', x: m.x, y: m.y, id: m.id });
     this.s.stairFollowed = true; // the once-only hint (src/data/hints.js, 'stairs-follow')
     this.interrupt = 'monster';

@@ -260,6 +260,7 @@ export function installGuideUi(UI) {
   P.newRun = function (...a) {
     const guided = this.guidedNext();
     this.wantGuide = false;
+    this.guideOpen = false; // a new descent's guide chip starts folded on a phone
     const r = newRun.apply(this, a);
     const g = this.game;
     if (guided && g?.s && !g.s.over) {
@@ -518,7 +519,8 @@ export function installGuideUi(UI) {
     const g = this.game, G = g?.s?.guide, stage = $('stage');
     let el = $('guide-card');
     const over = !G || g.s.over || G.hidden || G.quiet || (G.done != null && g.s.turn - G.done > GUIDE_DONE_TURNS) || (G.done == null && g.s.depth > GUIDE_MAX_DEPTH);
-    if (over) { el?.remove(); return; }
+    // Gone with the card: whether it was open (a new descent's chip starts folded) and the room it took.
+    if (over) { const had = el || this.guideOpen; el?.remove(); this.guideOpen = false; if (had) this.syncInset?.(); return; }
     if (!el) {
       el = document.createElement('div');
       el.id = 'guide-card'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'The guide');

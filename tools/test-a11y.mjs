@@ -15,8 +15,8 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-let chromium = null;
-try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch { /* not installed */ }
+let chromium = null, devices = {};
+try { ({ chromium, devices } = createRequire(import.meta.url)('playwright')); } catch { /* not installed */ }
 let browser = null;
 if (chromium) { try { browser = await chromium.launch(); } catch { browser = null; } }
 if (!browser) { console.log('skip: Playwright or its Chromium is not installed here\n\n0 passed, 0 failed'); process.exit(0); }
@@ -255,6 +255,14 @@ await test('a11y-7: older log lines of every colour, the repeat count and the Sh
   const old = await contrast(page, '#log p.old');
   for (const k of kinds) assert.ok(old.some((r) => r.text === `Sample ${k} line`), `the ${k} line has faded`);
   for (const r of [...old, ...await contrast(page, '#log .n')]) assert.ok(r.ratio >= 4.5, `"${r.text}" is ${r.ratio.toFixed(2)}:1`);
+  // The phone's log sheet (the sweep's src/ui-touch.js showLogSheet) fades older lines as the side log does (merge review).
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.lanternfall.showLogSheet());
+  const sheetOld = await contrast(page, '#sheet .log-sheet p.old');
+  for (const k of kinds) assert.ok(sheetOld.some((r) => r.text === `Sample ${k} line`), `the ${k} line has faded in the log sheet`);
+  for (const r of [...sheetOld, ...await contrast(page, '#sheet .log-sheet .n')]) assert.ok(r.ratio >= 4.5, `log sheet: "${r.text}" is ${r.ratio.toFixed(2)}:1`);
+  await page.evaluate(() => window.lanternfall.closeModal());
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(() => window.lanternfall.showChronicle(() => window.lanternfall.closeModal(), 'shaft'));
   const un = await contrast(page, '#sheet .shaft .st .pl.un', 6 / 255);
   assert.ok(un.length >= 10 && un.every((r) => r.text === 'not yet'), `the depths not reached: ${un.length}`);
@@ -548,6 +556,9 @@ await test('leaks-2 (round six): the aim line and the spoken stop show only mons
   assert.ok(setup.unseen, 'the rat 3 east is in the dark, never seen');
   const drawn = () => page.evaluate(() => { const ui = window.lanternfall, p = ui.game.player, path = ui.r.target.path; return `${path.length}:${path.length ? path[path.length - 1][0] - p.x : 0}`; });
   await page.keyboard.press('t'); await page.keyboard.press(setup.pot);
+  // The opening aim (the sweep's defaultAim, the clearest way) goes by what you know: east past the rat, with no stop said.
+  const opening = await srLog(page);
+  assert.match(opening, /(^| )Aim: \d east\.$/, `the opening aim does not turn away from the unseen rat: ${opening}`);
   await page.evaluate(() => { const ui = window.lanternfall, p = ui.game.player; ui.setTarget(p.x + 1, p.y); }); // the aim from 1 east (the sweep's default aim starts further off)
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
   assert.equal(await srLog(page), 'Aim: 5 east.', 'the throw: no stop said at the unseen rat');
@@ -942,6 +953,80 @@ await test('fixes8 review: a list of choices redrawn after a pick (the well buck
     await page.keyboard.press('Enter');
     assert.deepEqual(await st(), { open: true, loaded: 1, choice: true }, 'a second Enter puts nothing else in');
   } finally { await page.evaluate(() => { const ui = window.lanternfall, g = ui.game; g.landmarkHere = g.__here; delete g.__here; delete g.__lm; g.s.pendingChoice = null; ui.closeModal(); }); }
+});
+
+// ---------- the merge of the sweep with long game III: the review's UI findings ----------
+await test('merge review: a change of gear alone is saved at once in a second descent too (its kit the same as the first one\'s)', async () => {
+  await begin(page, 'mr-eq-1');
+  await begin(page, 'mr-eq-2'); // a second descent in this window, the same kit
+  for (let i = 0; i < 13; i++) await page.keyboard.press('.');
+  const r = await page.evaluate(() => {
+    const ui = window.lanternfall, g = ui.game, id = g.player.equip.armour;
+    if (!id) return null;
+    g.toggleEquip(id); ui.after();
+    const st = JSON.parse(localStorage.getItem('lanternfall.save.v1'));
+    return { turn: g.s.turn, storeTurn: st.turn, armour: g.player.equip.armour, storeArmour: st.player.equip.armour ?? null };
+  });
+  assert.ok(r, 'armour to take off');
+  assert.equal(r.armour, null);
+  assert.deepEqual([r.storeTurn, r.storeArmour], [r.turn, null], 'the stored save has it');
+});
+
+async function phonePage(device = 'iPhone 15') {
+  const c = await browser.newContext(devices[device]);
+  const pg = await c.newPage();
+  pg.on('pageerror', (e) => errors.push(e.message));
+  await pg.goto(URL0);
+  await pg.waitForFunction(() => window.lanternfall && document.querySelector('#sheet h2'), null, { timeout: 30000 });
+  return { pg, done: () => c.close() };
+}
+
+await test('merge review (phone): the two-line log shows the newest lines again after the phone is turned back upright', async () => {
+  const { pg, done } = await phonePage();
+  try {
+    await pg.evaluate(() => { const ui = window.lanternfall; ui.newRun('mr-log'); ui.closeModal(); ui.hideDistrictCard?.(true); });
+    const vp = pg.viewportSize();
+    await pg.setViewportSize({ width: vp.height, height: vp.width }); // on its side: four lines
+    for (let i = 1; i <= 6; i++) await pg.evaluate((i) => { const ui = window.lanternfall; ui.game.msg(`Sideways ${i}.`); ui.after(); }, i);
+    await pg.waitForTimeout(150);
+    await pg.setViewportSize(vp); // upright again: two lines
+    await pg.waitForTimeout(250);
+    const gap = await pg.evaluate(() => { const l = document.getElementById('log'); return l.scrollHeight - l.scrollTop - l.clientHeight; });
+    assert.ok(gap < 2, `the log is at its newest line (${gap} px short)`);
+  } finally { await done(); }
+});
+
+await test('merge review (phone): a find in the Lore of Ruin sits below the strip and waits while a hint is up', async () => {
+  const { pg, done } = await phonePage();
+  try {
+    await pg.evaluate(() => { const ui = window.lanternfall; ui.newRun('mr-lore'); ui.closeModal(); ui.hideDistrictCard?.(true); ui.game.s.monsters = []; ui.after(); });
+    await pg.evaluate(() => { const ui = window.lanternfall; ui.hintToast({ id: 'mr', text: 'A hint up at first light.' }); ui.loreToast({ name: 'The city lamps', text: 'A find.' }); });
+    await pg.waitForTimeout(500);
+    assert.equal(await pg.evaluate(() => !!document.getElementById('lore-toast')), false, 'not over the hint');
+    await pg.evaluate(() => document.querySelector('#hint-toast button').click());
+    await pg.waitForFunction(() => document.getElementById('lore-toast'), null, { timeout: 3000 });
+    await pg.waitForTimeout(400);
+    const r = await pg.evaluate(() => ({ strip: document.getElementById('hud-strip').getBoundingClientRect().bottom, lore: document.getElementById('lore-toast').getBoundingClientRect().top }));
+    assert.ok(r.lore >= r.strip, `below the strip (${r.lore} >= ${r.strip})`);
+  } finally { await done(); }
+});
+
+await test('merge review (phone): a guide card opened and finished leaves the next guided descent\'s card folded', async () => {
+  const { pg, done } = await phonePage();
+  try {
+    const look = () => pg.evaluate(() => { const ui = window.lanternfall, el = document.getElementById('guide-card'); return { card: !!el, open: !!el?.classList.contains('open'), guideOpen: !!ui.guideOpen, inset: ui.r.inset.bottom }; });
+    await pg.evaluate(() => { const ui = window.lanternfall; ui.wantGuide = true; ui.newRun('mr-guide-1'); ui.closeModal(); ui.hideDistrictCard?.(true); });
+    const folded = await look();
+    assert.ok(folded.card && !folded.open, 'a folded chip');
+    await pg.tap('#guide-card h4');
+    assert.equal((await look()).open, true, 'opened');
+    await pg.evaluate(() => { const ui = window.lanternfall, g = ui.game; g.s.guide.done = g.s.turn; g.s.turn += 20; ui.after(); });
+    assert.deepEqual(await look(), { card: false, open: false, guideOpen: false, inset: folded.inset }, 'gone, and its room with it');
+    await pg.evaluate(() => { const ui = window.lanternfall; ui.wantGuide = true; ui.newRun('mr-guide-2'); ui.closeModal(); ui.hideDistrictCard?.(true); });
+    const next = await look();
+    assert.ok(next.card && !next.open && !next.guideOpen, 'the next guided descent starts folded');
+    assert.equal(next.inset, folded.inset);
+  } finally { await done(); }
 });
 
 await test('no page errors', () => { assert.deepEqual(errors, []); });

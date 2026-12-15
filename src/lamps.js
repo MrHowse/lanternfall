@@ -563,19 +563,25 @@ export const lampMethods = {
     p.gold -= cost;
     s.recall = null;
     this.emit('lampLine', depth);
-    this.enterLevel(depth, { arrive: 'lamp' });
+    this.enterLevel(depth, { arrive: 'lamp', land: this.lampLanding });
     return true;
+  },
+  // Where a ride on the line steps out: beside the lamp. Also enterLevel's
+  // opts.land for a kept level (rideLine, rideHop), so its newcomers keep clear of it.
+  lampLanding() {
+    const l = this.level?.lamp;
+    if (!l) return null;
+    for (const [dx, dy] of N8) {
+      const x = l.x + dx, y = l.y + dy;
+      if (this.walkableAt(x, y) && !this.monsterAt(x, y) && !this.trapAt?.(x, y)) return { x, y };
+    }
+    return this.freeNear(l.x, l.y, 3);
   },
   // 'levelStart' with arrive 'lamp': step out beside the lamp.
   lampArrive() {
     const l = this.level?.lamp, p = this.player;
     if (!l) return;
-    let spot = null;
-    for (const [dx, dy] of N8) {
-      const x = l.x + dx, y = l.y + dy;
-      if (this.walkableAt(x, y) && !this.monsterAt(x, y) && !this.trapAt?.(x, y)) { spot = { x, y }; break; }
-    }
-    spot ||= this.freeNear(l.x, l.y, 3);
+    const spot = this.lampLanding();
     if (spot) { p.x = spot.x; p.y = spot.y; }
     this.lampSay(L.LAMP_TEXT.ride, 'story');
     this.afterMove();

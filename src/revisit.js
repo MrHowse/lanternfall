@@ -59,14 +59,17 @@ export const revisitMethods = {
     const mult = taperFor(p.level - (REVISIT.expect[ref] ?? REVISIT.expect[REVISIT.expect.length - 1]));
     return this.ask('xpTaper', mult, m);
   },
-  // A kill's XP: the monster's worth, your Wits, the taper.
-  killXp(m, d = this.mdef(m)) {
+  // A kill's XP: the monster's worth, your Wits, the taper. seen: the death was
+  // in your sight (die()). One out of sight (your poison, a burst round a corner)
+  // is tapered the same, but not told: no log line, and its fx is hidden, so
+  // neither the hint nor the sound gives the death away.
+  killXp(m, d = this.mdef(m), seen = true) {
     const base = (d?.xp || 0) * attrEffects(this.player.attr).xp;
     const mult = base > 0 ? this.xpTaper(m) : 1;
     const xp = Math.max(0, Math.round(base * mult));
     if (mult < 1) {
-      this.fx.push({ t: 'xpTaper', x: m.x, y: m.y, mult, lost: Math.round(base) - xp });
-      if (this.s.taperSaid !== this.s.depth) { this.s.taperSaid = this.s.depth; this.msg(T.taperLog, 'dim'); }
+      this.fx.push({ t: 'xpTaper', x: m.x, y: m.y, mult, lost: Math.round(base) - xp, ...(seen ? {} : { hidden: true }) });
+      if (seen && this.s.taperSaid !== this.s.depth) { this.s.taperSaid = this.s.depth; this.msg(T.taperLog, 'dim'); }
     }
     return xp;
   },
@@ -196,7 +199,7 @@ export const revisitMethods = {
     this.interrupt = 'recall';
     this.emit('lampLine', depth);
     const from = s.log.length;
-    this.enterLevel(depth, { arrive: 'lamp' });
+    this.enterLevel(depth, { arrive: 'lamp', land: this.lampLanding });
     // lampArrive tells the ride as a drop down from Emberwell: tell it as a hop.
     for (let i = Math.max(0, from - 1); i < s.log.length; i++) if (s.log[i].text === LAMP_TEXT.ride) { s.log[i].text = T.hopRide; break; }
     return true;

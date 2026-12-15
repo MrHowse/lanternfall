@@ -17,6 +17,7 @@ import { edist, dist } from '../src/fov.js';
 import { lampsHtml } from '../src/ui-lamps.js';
 import { noticeRule } from '../src/lightview.js';
 import { installRitesUi } from '../src/ui-rites.js';
+import { defaultAim } from '../src/ui-touchctl.js';
 import { advanceChronicle, emptyChronicle, readChronicleText } from '../src/chronicle.js';
 import { readExport } from '../src/transfer.js';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -3081,6 +3082,27 @@ test('leaks-2 (round six): the aim previews stop only at monsters you know of; t
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), rites = readFileSync(new URL('../src/ui-rites.js', import.meta.url), 'utf8');
   for (const call of ['g.throwPath(x, y, true)', 'g.shotPath(x, y, true)', 'd?.radius ?? 1, true)', 'g.spellPath(def, x, y, g.spellPower(), true)']) assert.ok(ui.includes(call), call);
   assert.ok(rites.includes('g.spellPath(def, x, y, F, true)'));
+  // The opening aim of every throw, zap and cast (defaultAim, from the sweep) goes by what you know too.
+  const touchctl = readFileSync(new URL('../src/ui-touchctl.js', import.meta.url), 'utf8');
+  assert.ok(touchctl.includes('g.throwPath(x, y, true)'), 'defaultAim asks for the known path');
+});
+
+test('leaks-2 (merge review): the opening aim does not turn away from a monster you cannot see or a mimic in disguise', () => {
+  const g = darkRow('leaks2-open'), p = g.player;
+  g.s.monsters = []; quiet(() => g.afterMove());
+  const base = defaultAim(g, 8, null), lastEast = defaultAim(g, 8, [1, 0]);
+  assert.deepEqual(lastEast, { x: p.x + 8, y: p.y }, 'the way you last stepped, east along the row');
+  const dir = [Math.sign(base.x - p.x), Math.sign(base.y - p.y)];
+  for (const [id, at] of [['goblin', 3], ['goblin', 4], ['mimic', 1]]) {
+    for (const [d, want] of [[dir, base], [[1, 0], lastEast]]) {
+      g.s.monsters = [];
+      const m = g.spawn(id, p.x + d[0] * at, p.y + d[1] * at, { asleep: true });
+      quiet(() => g.afterMove());
+      assert.ok(!g.knowsMonster(m) || (m.disguised && g.guiseShown(m)), `${id} is unknown or in disguise`);
+      assert.deepEqual(defaultAim(g, 8, d === dir ? null : d), want, `${id} ${at} off: the opening aim is as if it were not there`);
+    }
+  }
+  g.s.monsters = [];
 });
 
 test('leaks-2 review (round six): the aim goes by what you saw: a sleeper seen and lost from view stops it whether or not it has woken since', () => {

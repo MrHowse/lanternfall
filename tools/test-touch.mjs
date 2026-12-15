@@ -342,7 +342,7 @@ test('Export: a download, except on an iPhone’s Home Screen app (share sheet, 
 
 test('gear put on or taken off is saved at once, and the pack opens on something to use', () => {
   const ui = read('src/ui.js');
-  assert.match(ui, /const eq = JSON\.stringify\(g\.player\.equip \|\| null\);\n\s+if \(eq !== this\.equipSeen\) \{ if \(this\.equipSeen != null && this\.equipGame === g\) this\.save\(true\);/);
+  assert.match(ui, /const eq = JSON\.stringify\(g\.player\.equip \|\| null\);\n(\s+\/\/.*\n)?\s+if \(this\.equipGame !== g\) \{ this\.equipGame = g; this\.equipSeen = eq; \} else if \(eq !== this\.equipSeen\) \{ this\.save\(true\); this\.equipSeen = eq; \}/, 'compared within one game (a second descent with the same kit too: merge review)');
   assert.match(ui, /let sel = selectId != null \? Math\.max\(0, list\.findIndex\(\(it\) => it\.id === selectId\)\) : Math\.max\(0, list\.findIndex\(\(it\) => !g\.isEquipped\(it\)\)\);/);
 });
 

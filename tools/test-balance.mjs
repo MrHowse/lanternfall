@@ -159,6 +159,33 @@ await test('B4: up to two adjacent hunters follow, a turn later, beside the stai
   assert.ok(hint && hint.when(g, { t: 'stairFollow' }));
 });
 
+await test('B4 (merge review): a follower that steps out where you cannot see it is not named', () => {
+  for (const lit of [0, 1]) {
+    const g = arena(`bal-st-unseen-${lit}`, 8);
+    const p = g.player; p.x = 38; p.y = 10; p.hp = p.maxHp = 500; g.afterMove();
+    const sh = foe(g, 'shade', 37, 10, { hunting: true }); sh.hunting = true; sh.target = { x: p.x, y: p.y };
+    assert.equal(g.descend(), true);
+    assert.equal(g.s.depth, 9);
+    const L = g.level, f = g.s.stairFollow;
+    assert.deepEqual(f?.list, [sh]);
+    g.s.monsters = g.s.monsters.filter((m) => g.mdef(m).boss); g.s.wanderers = 1e9;
+    // Open ground round you, the shade stepping out 4 off: in the dark (lit 0) a thing of the shadows is unseen there.
+    for (let y = p.y - 6; y <= p.y + 6; y++) for (let x = p.x - 6; x <= p.x + 6; x++) if (x > 0 && y > 0 && x < L.w - 1 && y < L.h - 1) { const i = idx(L, x, y); L.tiles[i] = T.FLOOR; L.lit[i] = lit; }
+    L.traps = []; L.version++; g.lightDirty?.(); g.afterMove();
+    f.x = p.x + 4; f.y = p.y;
+    for (let k = 0; k < 3 && g.s.stairFollow; k++) g.wait();
+    assert.equal(g.s.stairFollow, null, 'it came out');
+    const line = g.s.log.map((l) => l.text).find((t) => /follows you/.test(t));
+    if (!lit) {
+      assert.ok(!g.canSee(sh), 'out of sight');
+      assert.equal(line, 'Something follows you down the stairs.');
+    } else {
+      assert.ok(g.canSee(sh), 'in the light');
+      assert.match(line, /^The gloom shade follows you down the stairs\.$/);
+    }
+  }
+});
+
 await test('B4: nothing follows into Emberwell, nor a unique, nor on the Dawn Road', () => {
   const g = arena('bal-st3', 1);
   const p = g.player; p.x = 3; p.y = 3; g.afterMove();

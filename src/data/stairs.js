@@ -16,5 +16,6 @@ export const STAIRS = {
 
 export const STAIRS_TEXT = {
   one: (name, down) => `${name} follows you ${down ? 'down' : 'up'} the stairs.`,
+  unseen: (down) => `Something follows you ${down ? 'down' : 'up'} the stairs.`, // one you cannot see where it steps out
   many: (n, down) => `${n === 2 ? 'Two' : n} things follow you ${down ? 'down' : 'up'} the stairs.`,
 };

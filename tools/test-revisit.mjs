@@ -19,6 +19,7 @@ import { REVISIT, REVISIT_OLD, REVISIT_TEXT } from '../src/data/revisit.js';
 import { taperFor, restockCap } from '../src/revisit.js';
 import { HINTS } from '../src/data/hints.js';
 import { pickHint } from '../src/hints.js';
+import { Audio } from '../src/audio.js';
 import { emptyChronicle } from '../src/chronicle.js';
 import { WHATS_NEW, WHATS_NEW_ID } from '../src/ui-whatsnew.js';
 import { HELP_TABS, tabText } from '../src/ui-help.js';
@@ -131,7 +132,7 @@ test('a kill far beneath you: less XP or none, one dim log line a visit, an fx f
   const g = onDepth(2);
   g.player.level = 14; g.player.attr = { ...g.player.attr };
   const xp0 = g.player.xp;
-  const kill = () => { const s = g.freeNear(g.player.x, g.player.y, 3); const m = g.spawn('rat', s.x, s.y, {}); g.fx.length = 0; g.die(m, g.player, 'hit'); return m; };
+  const kill = () => { const s = g.freeNear(g.player.x, g.player.y, 1); const m = g.spawn('rat', s.x, s.y, {}); g.afterMove(); assert.ok(g.canSee(m), 'a kill you see'); g.fx.length = 0; g.die(m, g.player, 'hit'); return m; };
   kill();
   assert.equal(g.player.xp, xp0, 'nothing to learn from a rat at level 14');
   assert.ok(g.fx.some((f) => f.t === 'xpTaper' && f.mult < 1 && f.lost >= 1));
@@ -148,6 +149,32 @@ test('a kill far beneath you: less XP or none, one dim log line a visit, an fx f
   const s = h.freeNear(h.player.x, h.player.y, 3); const m = h.spawn('rat', s.x, s.y, {});
   assert.equal(h.killXp(m), Math.round(h.mdef(m).xp * attrEffects(h.player.attr).xp));
   assert.equal(h.xpTaper(m), 1);
+});
+
+test('a kill far beneath you out of your sight (your poison) is tapered but not told: no line, a hidden fx, no hint', () => {
+  const g = onDepth(2);
+  g.player.level = 14;
+  const lv = g.level, p = g.player;
+  let at = null;
+  for (let i = 0; i < lv.tiles.length && !at; i++) { const x = i % lv.w, y = (i / lv.w) | 0; if (!g.vis[i] && dist(x, y, p.x, p.y) > 12 && g.isFree(x, y)) at = { x, y }; }
+  const m = g.spawn('goblin', at.x, at.y, {});
+  assert.ok(!g.canSee(m), 'out of sight');
+  m.poisonYours = true; g.fx.length = 0;
+  const xp0 = p.xp;
+  g.die(m, null, 'poison');
+  assert.equal(p.xp, xp0 + g.killXp(m, g.mdef(m), false), 'tapered all the same');
+  const f = g.fx.find((e) => e.t === 'xpTaper');
+  assert.ok(f && f.hidden, 'the fx is hidden');
+  assert.ok(!g.fx.some((e) => e.t === 'xpTaper' && !e.hidden));
+  assert.ok(!logHas(g, /little left to learn/), 'no taper line');
+  assert.ok(!HINTS.find((h) => h.id === 'xp-taper').when(g, f), 'no hint for it');
+  assert.equal(Audio.prototype.fxKey.call(null, f, g, false), null, 'and no sound');
+  assert.equal(Audio.prototype.fxKey.call(null, { ...f, hidden: false }, g, false), 'dust', 'one you see is heard');
+  // The next kill you see still says it (an unseen one did not use up the visit's line).
+  const s = g.freeNear(p.x, p.y, 2); const r = g.spawn('rat', s.x, s.y, {}); g.afterMove();
+  assert.ok(g.canSee(r));
+  g.die(r, p, 'hit');
+  assert.ok(logHas(g, /little left to learn/));
 });
 
 test('the tooltip says when there is little or nothing to learn', () => {
@@ -216,6 +243,62 @@ test('restocked newcomers: the level\'s own kinds, never unique, asleep as a new
   assert.ok(made >= 40, `newcomers made: ${made}`);
   assert.ok(asleep > made * 0.3 && asleep < made, `some asleep, not all: ${asleep}/${made}`);
   assert.ok(golds > 0 && golds < bigs, `a pile some of the time: ${golds}/${bigs}`);
+});
+
+// town-8 (first bug hunt, fixed at the merge): newcomers keep REVISIT.far from
+// where you step out, not from lv.start, on the lamp line and the shadow steps.
+// enterLevel's opts.land puts you there before moveIn (restock) runs.
+test('town-8: arriving by the line, a hop or the shadow steps, newcomers keep their distance from where you step out', () => {
+  const spy = (g) => { const at = []; const base = g.restock; g.restock = function (...a) { at.push({ x: this.player.x, y: this.player.y }); return base.apply(this, a); }; return at; };
+  const check = (g, ids, at, what) => {
+    const p = g.player;
+    assert.equal(at.length, 1, `${what}: one restock`);
+    assert.deepEqual(at[0], { x: p.x, y: p.y }, `${what}: the restock sees you where you step out`);
+    const fresh = g.s.monsters.filter((m) => !ids.has(m.id) && m.hp > 0 && !g.mdef(m).townsfolk);
+    for (const m of fresh) assert.ok(dist(m.x, m.y, p.x, p.y) >= REVISIT.far, `${what}: ${m.type} ${dist(m.x, m.y, p.x, p.y)} off`);
+    return fresh.length;
+  };
+  let made = 0;
+  // The line from Emberwell, and a hop between two lit lamps.
+  for (let k = 0; k < 4; k++) {
+    const g = litLine([3, 6], `town8-line-${k}`);
+    g.enterLevel(0, { arrive: 'up' });
+    g.s.turn += 3000; g.player.gold = 1000;
+    const ids = new Set(Object.values(g.s.levels).flatMap((l) => l.monsters || []).map((m) => m.id)), at = spy(g);
+    assert.ok(g.rideLine(6));
+    assert.equal(cheb(g.player.x, g.player.y, g.level.lamp.x, g.level.lamp.y), 1, 'beside the lamp');
+    made += check(g, ids, at, 'the line');
+    g.s.turn += 3000; at.length = 0;
+    for (const m of g.s.monsters) ids.add(m.id);
+    for (const m of g.s.levels[3]?.monsters || []) ids.add(m.id);
+    assert.ok(g.rideHop(3));
+    made += check(g, ids, at, 'a hop');
+  }
+  // The shadow steps down onto a kept level.
+  let rides = 0;
+  for (let k = 0; k < 60 && rides < 4; k++) {
+    const g = new Game(reg); g.newRun(`town8-umb-${k}`, 'wanderer');
+    for (let d = 1; d <= 12 && rides < 4; d++) {
+      g.enterLevel(d, { arrive: 'down' });
+      const lv = g.level;
+      const i = lv.tiles.findIndex((t, j) => { g.player.x = j % lv.w; g.player.y = (j / lv.w) | 0; return g.umbralStairHere(); });
+      if (i < 0) continue;
+      g.enterLevel(d + 1, { arrive: 'down' });
+      g.enterLevel(d, { arrive: 'up' });
+      g.s.turn += 3000;
+      g.player.x = i % lv.w; g.player.y = (i / lv.w) | 0;
+      g.s.monsters = g.s.monsters.filter((m) => cheb(m.x, m.y, g.player.x, g.player.y) > 1);
+      g.afterMove();
+      const ids = new Set(g.s.levels[d + 1].monsters.map((m) => m.id)), at = spy(g);
+      assert.ok(g.takeUmbralStair());
+      assert.ok(cheb(g.player.x, g.player.y, g.level.stairs.x, g.level.stairs.y) <= 3, 'out beside the stairs down');
+      made += check(g, ids, at, 'the shadow steps');
+      rides++;
+      break;
+    }
+  }
+  assert.equal(rides, 4, 'shadow steps found');
+  assert.ok(made >= 20, `newcomers made: ${made}`);
 });
 
 test('noRevisit and the Dawn Road keep the old rule: at most 3, awake, one every 220 turns', () => {

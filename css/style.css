@@ -354,6 +354,9 @@ html[data-fs="small"] #sheet :is(input,textarea):not([type=range]):not([type=fil
   #stage #hint-toast.on{transform:translate(-50%,0)}
   #stage:has(> #guide-card:not(.open)) #banner{top:calc(var(--strip-h, 0px) + 58px)}
   #stage:has(> #guide-card:not(.open):not([hidden])) #hint-toast{top:calc(var(--strip-h, 0px) + 58px)}
+  /* A find in the Lore of Ruin: below the strip too, not over it (it waits while a hint is up: src/ui-lore.js). */
+  #stage #lore-toast{top:calc(var(--strip-h, 0px) + 8px);max-width:calc(100% - 16px)}
+  #stage:has(> #guide-card:not(.open):not([hidden])) #lore-toast{top:calc(var(--strip-h, 0px) + 58px)}
   #banner{top:calc(var(--strip-h, 0px) + 6px);white-space:normal;width:max-content;max-width:calc(100% - 16px);text-align:center;font-size:14px;padding:6px 10px}
   #stage #guide-card{left:8px;right:auto;top:calc(var(--strip-h, 0px) + 6px);width:auto;max-width:calc(100% - 16px);padding:0 4px 0 10px}
   #stage #guide-card > :not(h4){display:none}
@@ -377,7 +380,7 @@ html[data-fs="small"] #sheet :is(input,textarea):not([type=range]):not([type=fil
   #sheet .snd small{grid-column:1 / -1 !important}
   #sheet .log-sheet{max-height:60vh;max-height:60svh;overflow-y:auto;font-size:15px;line-height:1.4}
   #sheet .log-sheet p{margin:0 0 2px}
-  #sheet .log-sheet .old{opacity:.6}
+  #sheet .log-sheet .old{opacity:.86}
   #sheet .log-sheet .n{color:var(--dim);font-size:13px;margin-left:4px}
 }
 @media (max-width:360px){#hud-strip .bar .u{display:none}}
