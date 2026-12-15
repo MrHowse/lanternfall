@@ -14,7 +14,7 @@ import { HINTS } from '../src/data/hints.js';
 import { HELP_TABS, tabText } from '../src/ui-help.js';
 import { WHATS_NEW, WHATS_NEW_ID } from '../src/ui-whatsnew.js';
 import { chronicleFor, v1VeteranText } from './chronicle-fixtures.mjs';
-import { makeRegistry, botBuild, BEHAVIOUR_FLAGS, Bot, SHOT_MIN } from './sim.mjs';
+import { makeRegistry, botBuild, BEHAVIOUR_FLAGS, Bot, SHOT_MIN, BOT_SCROLLS } from './sim.mjs';
 import mods from '../mods/index.js';
 import { MONSTERS } from '../src/data/monsters.js';
 import { ITEMS } from '../src/data/items.js';
@@ -314,7 +314,7 @@ test('the sim: the bot keeps and shoots the launcher it started with (the Scoutâ
   for (const c of reg.callings) assert.ok(!new Game(reg).newRun('mastery-std', c.id).player.inv.some((it) => g.idef(it).launcher), `${c.id}: no launcher in the standard kit`);
 });
 
-test('the sim: the Scout\u2019s unread scroll of mapping counts as mapping, is not read in town, and maps below (Bot.startScrolls)', () => {
+test('the sim: the Scout\u2019s unread scroll of mapping counts as mapping, is not read in town nor on depth 1, and maps the first deep level (Bot.startScrolls, BOT_SCROLLS.mapDeep)', () => {
   const g = start('wanderer', 'scout', 'mastery-map');
   const map = g.player.inv.find((it) => it.type === 's_map');
   assert.ok(map && !g.isKnown(map), 'the kit teaches no title: the pack shows it unread (knowledge parity)');
@@ -325,8 +325,22 @@ test('the sim: the Scout\u2019s unread scroll of mapping counts as mapping, is n
   for (let i = 0; i < 40 && bot.housekeeping(); i++);
   assert.ok(g.player.inv.includes(map) && !g.isKnown(map), 'not read in Emberwell to learn what it is');
   g.enterLevel(1);
-  assert.ok(bot.housekeeping());
-  assert.ok(!g.player.inv.includes(map) && g.isKnown(map), 'read on arrival at depth 1');
+  bot.arrived();
+  for (let i = 0; i < 40 && bot.housekeeping(); i++);
+  assert.ok(g.player.inv.includes(map) && !g.isKnown(map), 'kept on depth 1 (the bot scroll pass): oil to spare');
+  g.enterLevel(BOT_SCROLLS.mapDeep);
+  g.s.monsters = [];
+  const lv = g.level; lv.seen[lv.stairs.y * lv.w + lv.stairs.x] = 0; // the stairs down not yet in sight
+  bot.arrived();
+  for (let i = 0; i < 40 && g.player.inv.includes(map) && bot.housekeeping(); i++);
+  assert.ok(!g.player.inv.includes(map) && g.isKnown(map), 'read on the first deep level');
+  assert.equal(bot.notes.map_deep, 1);
+  // --old-scrolls: read on arrival at depth 1, as before the pass.
+  const o = start('wanderer', 'scout', 'mastery-map'), ob = new Bot(o, { oldScrolls: true });
+  const om = o.player.inv.find((it) => it.type === 's_map');
+  o.enterLevel(1);
+  assert.ok(ob.housekeeping());
+  assert.ok(!o.player.inv.includes(om) && o.isKnown(om), '--old-scrolls: read on arrival at depth 1');
   // A bot made for a descent under way takes no found scroll for a starting one.
   const h = start('wanderer', null, 'mastery-map');
   h.s.turn = 50;

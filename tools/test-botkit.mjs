@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { Game, INV_MAX } from '../src/game.js';
 import { T } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
-import { makeRegistry, Bot, BEHAVIOUR_FLAGS, LENS_BY_CALLING, BOW_LENS, BOT_LENS, LENS_BOT_SPARE, SHOT_MIN, AMMO_BUY, playRun } from './sim.mjs';
+import { makeRegistry, Bot, BEHAVIOUR_FLAGS, LENS_BY_CALLING, BOW_LENS, BOT_LENS, LENS_BOT_SPARE, SHOT_MIN, AMMO_BUY, BOT_SCROLLS, playRun } from './sim.mjs';
 import { attachCensus, censusReport, LENS_EFFECT, VARIETY_ITEMS } from './census.mjs';
 
 const reg = makeRegistry();
@@ -167,24 +167,153 @@ test('housekeeping keeps the launcher and what it shoots, drops other ammunition
   }
 });
 
-test('a known scroll of magic mapping is read once on each level, never in Emberwell (bot-3)', () => {
-  const g = new Game(reg).newRun('map-once', 'archivist');
-  const map = () => g.player.inv.find((it) => it.type === 's_map');
-  map().qty = 4;
-  assert.ok(g.isKnown(map()), 'the Archivist knows its scroll');
-  const bot = new Bot(g);
-  const at = (depth) => {
+test('the bot scroll pass: a known scroll of mapping is read only on a level not yet mapped (B1) whose stairs down are unseen, from BOT_SCROLLS.mapDeep down or short of oil; never in Emberwell or twice on a depth; --old-scrolls: once on each new level (bot-3)', () => {
+  const fresh = (opts) => { const g = new Game(reg).newRun('map-once', 'archivist'); g.player.inv.find((it) => it.type === 's_map').qty = 4; return [g, new Bot(g, opts)]; };
+  const qty = (g) => g.player.inv.find((it) => it.type === 's_map')?.qty || 0;
+  const go = (g, bot, depth, prep) => {
     if (g.s.depth !== depth) g.enterLevel(depth, { arrive: 'recall' });
     g.s.monsters = g.s.monsters.filter(() => depth === 0); // nothing to fight
-    for (let i = 0; i < 4; i++) bot.housekeeping();
-    return [map()?.qty || 0, bot.notes.mapsRead];
+    prep?.(g);
+    bot.arrived(); // as step() does, every decision
   };
-  assert.deepEqual(at(0), [4, 0], 'not in Emberwell, where it shows nothing');
-  assert.deepEqual(at(2), [3, 1], 'read on a new level');
-  assert.deepEqual(at(3), [2, 2], 'and on the next');
-  assert.deepEqual(at(0), [2, 2], 'not on the trip home');
-  assert.deepEqual(at(3), [2, 2], 'nor back on a level it has mapped (levels are kept)');
-  assert.deepEqual(at(4), [1, 3], 'a new level again');
+  const at = (g, bot, depth, prep) => { go(g, bot, depth, prep); for (let i = 0; i < 4; i++) bot.housekeeping(); return [qty(g), bot.notes.mapsRead]; };
+  { // --old-scrolls: the rule before the pass (the sweep's B1)
+    const [g, bot] = fresh({ oldScrolls: true });
+    assert.ok(g.isKnown(g.player.inv.find((it) => it.type === 's_map')), 'the Archivist knows its scroll');
+    assert.deepEqual(at(g, bot, 0), [4, 0], 'not in Emberwell, where it shows nothing');
+    assert.deepEqual(at(g, bot, 2), [3, 1], 'read on a new level');
+    assert.deepEqual(at(g, bot, 3), [2, 2], 'and on the next');
+    assert.deepEqual(at(g, bot, 0), [2, 2], 'not on the trip home');
+    assert.deepEqual(at(g, bot, 3), [2, 2], 'nor back on a level it has mapped (levels are kept)');
+    assert.equal(bot.notes.map_arrive, undefined, 'the old rule keeps its old notes');
+  }
+  const D = BOT_SCROLLS.mapDeep, [g, bot] = fresh();
+  const why = (depth, prep) => { go(g, bot, depth, prep); return bot.mapWhy(g.player.inv.find((it) => it.type === 's_map')); };
+  const stairs = (gg, seen) => { const lv = gg.level; lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)] = seen ? 1 : 0; };
+  const unseen = (gg) => stairs(gg, false);
+  const short = (gg) => { gg.player.inv = gg.player.inv.filter((it) => it.type !== 'oil'); gg.player.oil = BOT_SCROLLS.mapOil - 50; };
+  assert.deepEqual(at(g, bot, 0), [4, 0], 'not in Emberwell');
+  assert.equal(why(1, unseen), null, 'kept on depth 1, stairs unseen but oil to spare');
+  assert.equal(why(D - 1, unseen), null, 'kept above mapDeep');
+  assert.equal(why(4, (gg) => { short(gg); stairs(gg, true); }), null, 'short of oil, but the stairs down are seen');
+  assert.equal(why(5, (gg) => { short(gg); stairs(gg, false); }), 'oil', 'short of oil, the stairs down unseen');
+  g.s.recall = 20; assert.equal(bot.mapWhy(g.player.inv.find((it) => it.type === 's_map')), null, 'not while recall hums'); g.s.recall = 0;
+  bot.grindTrip = { phase: 'supply' }; assert.equal(bot.mapWhy(g.player.inv.find((it) => it.type === 's_map')), null, 'not on a --grind trip (it fetches oil its own way)'); bot.grindTrip = null;
+  for (let i = 0; i < 4; i++) bot.housekeeping();
+  assert.deepEqual([qty(g), bot.notes.mapsRead, bot.notes.map_oil], [3, 1, 1], 'read once, for oil');
+  g.player.oil = 1000;
+  assert.deepEqual(at(g, bot, D, unseen), [2, 2], 'read on mapDeep');
+  assert.equal(bot.notes.map_deep, 1);
+  assert.deepEqual(at(g, bot, 0), [2, 2], 'not on the trip home');
+  assert.deepEqual(at(g, bot, D, unseen), [2, 2], 'nor back on it (mapped, B1)');
+  assert.deepEqual(at(g, bot, D + 1, (gg) => stairs(gg, true)), [2, 2], 'nor on a deep level whose stairs down it has seen (a trip back up)');
+  assert.deepEqual(at(g, bot, D + 2, unseen), [1, 3], 'a new deep level');
+  assert.deepEqual(at(g, bot, 15), [1, 3], 'never on the Warden’s depth');
+  assert.deepEqual(at(g, bot, D + 1, unseen), [0, 4], 'a deep level left unfinished and not mapped (back by recall): read');
+  // BOT_SCROLLS.mapFound: a map picked up on a level is read there; the ones carried in wait.
+  const was = BOT_SCROLLS.mapFound; BOT_SCROLLS.mapFound = 1;
+  try {
+    const [h, hb] = fresh();
+    assert.deepEqual(at(h, hb, 3, unseen), [4, 0], 'mapFound: the four carried in are kept');
+    h.player.inv.find((it) => it.type === 's_map').qty = 5;
+    for (let i = 0; i < 4; i++) hb.housekeeping();
+    assert.deepEqual([qty(h), hb.notes.map_found], [4, 1], 'mapFound: the one found here is read');
+  } finally { BOT_SCROLLS.mapFound = was; }
+  // step() counts the maps carried onto each depth.
+  const k = new Game(reg).newRun('map-visit', 'archivist'), kb = new Bot(k);
+  k.enterLevel(7); kb.step();
+  assert.deepEqual([kb.mapsAt, kb.mapsIn], [7, 1], 'step() counts the maps carried in');
+  assert.ok(BEHAVIOUR_FLAGS.includes('--old-scrolls'));
+});
+
+test('the bot scroll pass: naming before a potion is drunk to learn it, binding and kindling in a big fight, radiance when safe below; --old-scrolls carries all four', () => {
+  const has = (g, type) => g.player.inv.some((it) => it.type === type);
+  for (const old of [false, true]) {
+    // Naming: two unknown potions and a potion of healing; the old bot drinks one to learn it.
+    const g = arena('naming', 6, 'archivist');
+    give(g, 's_naming'); const a = give(g, 'p_sleep'); give(g, 'p_haste');
+    const bot = new Bot(g, { oldScrolls: old });
+    for (let i = 0; i < 6 && has(g, 's_naming') && g.player.inv.includes(a); i++) bot.housekeeping();
+    assert.equal(has(g, 's_naming'), old, `naming kept: ${old}`);
+    if (!old) assert.ok(g.isKnown(a) && g.player.inv.includes(a), 'named, not drunk');
+    // Binding: three goblins coming (a big fight).
+    const f = arena('binding', 6, 'archivist');
+    f.player.inv = f.player.inv.filter((it) => it.type !== 'oil');
+    give(f, 's_binding');
+    const gs = [put(f, 'goblin', 24, 19), put(f, 'goblin', 25, 18), put(f, 'goblin', 25, 20)];
+    new Bot(f, { oldScrolls: old }).fight(f.dangers());
+    assert.equal(has(f, 's_binding'), old, `binding kept: ${old}`);
+    if (!old) assert.ok(gs.every((m) => m.status.slow > 0), 'all slowed');
+    // Kindling: two beside it, a third behind.
+    const k = arena('kindling', 6, 'archivist');
+    k.player.inv = k.player.inv.filter((it) => it.type !== 'oil');
+    give(k, 's_kindling');
+    const ks = [put(k, 'goblin', 23, 19), put(k, 'goblin', 21, 19), put(k, 'goblin', 26, 19)];
+    for (const m of ks) { m.hp = m.maxHp = 40; }
+    new Bot(k, { oldScrolls: old }).fight(k.dangers());
+    assert.equal(has(k, 's_kindling'), old, `kindling kept: ${old}`);
+    if (!old) assert.ok(ks[0].hp < 40 && ks[1].hp < 40, 'the two beside it burned');
+    // Radiance: read once safe below.
+    const r = arena('radiance', 6, 'archivist');
+    give(r, 's_radiance');
+    const rb = new Bot(r, { oldScrolls: old });
+    for (let i = 0; i < 8 && has(r, 's_radiance'); i++) rb.housekeeping();
+    assert.equal(has(r, 's_radiance'), old, `radiance kept: ${old}`);
+  }
+});
+
+test('the bot scroll pass: in an emergency no escape scroll at what flees (a hooded thing beside it still sees it), teleport still only below 30% (B1), slipping only when the hop buys a turn with a use; the eye at the Warden; --old-scrolls reads them as before', () => {
+  const setup = (seed, scrolls, prep, frac = 0.25) => {
+    const g = arena(seed, 6, 'archivist');
+    g.player.inv = g.player.inv.filter((it) => !['potion', 'scroll'].includes(g.idef(it).kind));
+    for (const t of scrolls) give(g, t);
+    const ogre = put(g, 'ogre', 23, 19);
+    g.player.hp = Math.floor(g.player.maxHp * frac);
+    prep?.(g, ogre);
+    return g;
+  };
+  const left = (g, type) => g.player.inv.some((it) => it.type === type);
+  for (const [name, prep, newReads] of [
+    ['awake', null, true],
+    ['afraid', (g, m) => g.addStatus(m, 'afraid', 15), false],
+    ['hooded', (g, m) => { m.status.hooded = 10; }, true],
+  ]) {
+    for (const old of [false, true]) {
+      const g = setup(`tidy-${name}`, ['s_teleport'], prep);
+      new Bot(g, { oldScrolls: old }).fight(g.dangers());
+      assert.equal(!left(g, 's_teleport'), old || newReads, `${name}, old ${old}: teleport read`);
+    }
+  }
+  // The sweep's B1 gate holds on both sides: at a third of its health it keeps the teleport.
+  for (const old of [false, true]) {
+    const g = setup('tidy-b1', ['s_teleport'], null, 0.34);
+    new Bot(g, { oldScrolls: old }).fight(g.dangers());
+    assert.ok(left(g, 's_teleport'), `old ${old}: no teleport at 34% (B1)`);
+  }
+  // Slipping: only with a drink to take, or recall humming; the old bot slips anyway.
+  for (const [name, prep, reads] of [
+    ['nothing to drink', null, false],
+    ['an unknown potion', (g) => give(g, 'p_sleep'), true],
+    ['mossmilk', (g) => { give(g, 'p_mossmilk'); g.identify('p_mossmilk'); }, true],
+    ['recall humming', (g) => { g.s.recall = 10; }, true],
+  ]) {
+    const g = setup(`slip-${name}`, ['s_slip'], prep);
+    new Bot(g).fight(g.dangers());
+    assert.equal(!left(g, 's_slip'), reads, `${name}: slip read ${reads}`);
+  }
+  const o = setup('slip-old', ['s_slip']);
+  new Bot(o, { oldScrolls: true }).fight(o.dangers());
+  assert.ok(!left(o, 's_slip'), '--old-scrolls slips with nothing to drink');
+  // The lamplit eye at a great one, at full health; the old bot keeps it for two or more unmarked.
+  for (const old of [false, true]) {
+    const g = arena('eye-warden', 6, 'archivist');
+    g.player.inv = g.player.inv.filter((it) => it.type !== 'oil');
+    give(g, 's_eye');
+    const w = put(g, 'warden', 25, 19);
+    new Bot(g, { oldScrolls: old }).fight(g.dangers());
+    assert.equal(left(g, 's_eye'), old, `eye kept: ${old}`);
+    if (!old) assert.ok(w.status.marked > 0, 'the Warden is marked');
+  }
 });
 
 test('an untried launcher is tried in Emberwell (Ama can lift a curse there), not below without a scroll of absolution', () => {
@@ -311,7 +440,7 @@ test('auto-explore flipping between two tiles: the bot follows its own frontier 
 });
 
 test('a short sim with the kit: no stuck runs, no errors', () => {
-  for (const calling of ['sellsword', 'sapper', 'lamplighter']) {
+  for (const calling of ['sellsword', 'sapper', 'lamplighter', 'archivist']) {
     const r = playRun(reg, `botkit-${calling}`, { calling, maxTurns: 8000 });
     assert.equal(r.error, null, String(r.error?.stack));
     assert.ok(!r.stuck || r.stuck.kind === 'turn limit', JSON.stringify(r.stuck));
@@ -343,6 +472,11 @@ test('docs: MODDING and the roadmap name the flags; CHANGELOG has a line', () =>
   assert.match(root('roadmap.md'), /--no-ranged/);
   assert.match(root('MODDING.md'), /--old-lens/);
   assert.match(root('CHANGELOG.md'), /launcher/i);
+  // The bot scroll pass: the flag, the knobs and the rules are written down.
+  assert.ok(sim.includes('--old-scrolls') && sim.includes('BOT_SCROLLS'));
+  assert.match(root('README.md'), /--old-scrolls/);
+  assert.match(root('README.md'), /BOT_SCROLLS/);
+  assert.match(root('CHANGELOG.md'), /spends its scrolls/);
 });
 
 // Merge review (the --grind --strict run rpg-15): short of oil, the stairs seen from

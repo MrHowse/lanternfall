@@ -239,6 +239,17 @@ What changed, newest first, written for players. Each entry ends with a short
   `enterLevel`'s `land`, `game.lampLanding`, `game.umbralLanding`,
   `game.keepsAway(m)`, `killXp(m, def, seen)`, `STAIRS_TEXT.unseen`,
   `Bot.routeBlocker`, `Bot.boxedIn` (`BOXED_WAIT`, `notes.boxedFight`).
+- **The test bot spends its scrolls as a player would.** Nothing changes in the
+  game. The sim's bot read a scroll of mapping on arriving at every new level,
+  so the Archivist and the Scout, whose kits hold one, spent it on depth 1. It
+  now keeps a map for depth 11 and deeper, or for a level whose stairs it
+  cannot find as its oil runs short, and never reads one where it has already
+  seen the stairs down. It reads scrolls of naming, binding, kindling and
+  radiance, which it used to carry all run. It reads no escape scroll at things
+  that flee, and slipping only when the hop buys it a drink or recall's last
+  turns. It reads the lamplit eye at the Warden. The Archivist's figures move
+  most (README, the bot section). *For modders:* the sim's `--old-scrolls` and
+  `BOT_SCROLLS` (`--tune BOT_SCROLLS.mapDeep=9`).
 
 ## Long game III: answers (December 2026)
 
