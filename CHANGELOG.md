@@ -1274,6 +1274,36 @@ What changed, newest first, written for players. Each entry ends with a short
 - **Back from a road you did not walk, you are where you were.** Esc from the
   sheet a "Walk their road" button opens put focus on the Chronicle's Back
   button, not on the button you pressed. It goes back to that button now.
+- **A restock's gold is never dropped in the canal.** The pile a big restock
+  leaves beside a sleeper could land in the water when that sleeper swims (a
+  crab, a drowned shambler), and sank a turn later without a word. It lies on
+  dry ground now, or there is no pile.
+- **"Little to learn" only when there is less to learn.** A rat or a bat two
+  levels beneath you still gives its one XP, but the game said there was
+  little left to learn from it, and spent its once-only hint and sound on it.
+  The line, the hint, the sound and the tooltip's *little to learn* now come
+  only when a kill really gives less.
+- **Holding the post for a hop says where you are going.** The lamp panel (the
+  drawer on a phone) said the line would take you home while you held the post
+  for a hop to another lamp. It names that lamp now. *For modders:*
+  `REVISIT_TEXT.hopHold`.
+- **A hop along the line keeps your scroll of recall.** Reading a scroll of
+  recall and then hopping to another lamp silently cancelled it. A hop stays
+  below, as the stairs do, so the scroll still carries you home.
+- **A kept lamp's post is safe on a depth you skipped.** Riding or hopping to a
+  kept lamp on a depth you fell past could set you down among that level's
+  monsters, awake inside the lamp's light, and the ride home was refused
+  ("Not with Grisk Lampjaw at your back"). The level's monsters near where you
+  step out now keep their distance, as newcomers do on a level you come back
+  to. A sleeper in a vault or a landmark stays where it is, and by the stairs
+  the level is as it always was. *For modders:* `game.lampClearLanding()`.
+- **A hop is told as a hop, however long the descent.** With the log full, a
+  hop to a kept lamp on a depth you skipped was told as the drop down from
+  Emberwell. It says the line carried you from lamp to lamp again.
+- **Explore asks before it swims on a level you came back to.** On a level
+  that had filled up again, explore's walk round the rooms could swim straight
+  into a canal with your flasks of oil. It now asks first, once a level, as it
+  does everywhere else.
 
 ## Sound, sight and controls (December 2026)
 

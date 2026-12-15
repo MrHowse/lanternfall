@@ -55,4 +55,6 @@ export const REVISIT_TEXT = {
   hopText: (per) => ` Or ride along the line to another lit lamp for ${per} gold a depth, and step out beside it.`,
   hopStart: (place) => `You take hold of the post and think of ${place}. The line hums, gathering itself.`,
   hopRide: 'The line carries you through the dark from lamp to lamp, and sets you down beside the other one.',
+  // The lamp block while you hold the post for a hop (src/ui-lamps.js).
+  hopHold: (place, n) => `<b>Holding the post.</b> The line takes you to ${place} in ${n} more turn${n === 1 ? '' : 's'}.`,
 };

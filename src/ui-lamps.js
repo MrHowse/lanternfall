@@ -10,6 +10,7 @@ import { DIAL, BLAZE_MIN_OIL } from './lantern.js';
 import { MAX_DEPTH } from './game.js';
 import { lampEntry } from './lamps.js';
 import { KEPT_TEXT } from './data/kept.js';
+import { REVISIT_TEXT } from './data/revisit.js';
 
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
 
@@ -54,7 +55,9 @@ export function lampsHtml(g) {
   if (r && r.depth === s.depth) {
     kindling = true;
     const done = RIDE_TURNS - r.left;
-    lines.push(`<b>Holding the post.</b> The line takes you home in ${r.left} more turn${r.left === 1 ? '' : 's'}.`);
+    // A hop (src/revisit.js, s.lampRide.to) goes to another lamp, not home: rideHome's own test.
+    if (r.to != null && !g.noRevisit && !g.onDawnRoad?.()) lines.push(REVISIT_TEXT.hopHold(g.placeName?.(r.to) ?? `depth ${r.to}`, r.left));
+    else lines.push(`<b>Holding the post.</b> The line takes you home in ${r.left} more turn${r.left === 1 ? '' : 's'}.`);
     lines.push(`<div class="wick" aria-hidden="true">${Array.from({ length: RIDE_TURNS }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}</div>`);
     button = '<button data-lact="wait" title="Wait a turn holding the post (. or space)">Wait</button><span>Step away and you let go.</span>';
   } else if (k && k.depth === s.depth) {

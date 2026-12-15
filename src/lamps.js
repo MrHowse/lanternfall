@@ -29,6 +29,7 @@ import { STALLS, STALL_TEXT } from './data/stalls.js';
 import { DIAL, DIAL_DEFAULT } from './lantern.js';
 import { addSection } from './tooltip.js';
 import * as L from './data/lamps.js';
+import { REVISIT } from './data/revisit.js';
 import { WARDEN_ADAPT, DEFAULT_ADAPT, HALL_GREETING, WARDEN_MEMORY_KEEP, learnLine, applyDeed } from './data/warden-memory.js';
 
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
@@ -577,12 +578,32 @@ export const lampMethods = {
     }
     return this.freeNear(l.x, l.y, 3);
   },
+  // A level the line makes as you arrive (a kept lamp on a depth you skipped on
+  // the way down): before you look round, its own monsters within REVISIT.far
+  // of where you step out go where a newcomer on a kept level may stand
+  // (restockSpot: REVISIT.far from you, clear of the stairs and special rooms),
+  // so the post is as safe as on a level you come back to. On a stream of its
+  // own, so the arrival's other handlers draw as they would. Not the Warden,
+  // nor a sleeper in a special room (a vault or landmark keeps its sleepers).
+  lampClearLanding() {
+    const s = this.s, lv = this.level, p = this.player;
+    if (!this.restockSpot) return;
+    this.onLevelStream(s.depth, 'line', () => {
+      for (const m of s.monsters) {
+        const d = this.mdef(m);
+        if (m.hp <= 0 || m.peaceful || !d || d.townsfolk || d.boss || dist(m.x, m.y, p.x, p.y) >= REVISIT.far || (m.asleep && inSpecial(lv, m.x, m.y))) continue;
+        const at = randomFloor(lv, this.rng, (x, y) => this.restockSpot(d, x, y));
+        if (at) { m.x = at.x; m.y = at.y; }
+      }
+    });
+  },
   // 'levelStart' with arrive 'lamp': step out beside the lamp.
-  lampArrive() {
+  lampArrive(info = {}) {
     const l = this.level?.lamp, p = this.player;
     if (!l) return;
     const spot = this.lampLanding();
     if (spot) { p.x = spot.x; p.y = spot.y; }
+    if (!info.revisit) this.lampClearLanding();
     this.lampSay(L.LAMP_TEXT.ride, 'story');
     this.afterMove();
   },
@@ -642,7 +663,7 @@ export const lampMethods = {
     if (s.depth === 0) { if (!info.revisit) this.townLamplighters(); return; }
     if (!info.revisit) this.placeLamp();
     if (s.depth >= 15 && this.level?.boss && !info.revisit) this.wardenWakes();
-    if (info.arrive === 'lamp') this.lampArrive();
+    if (info.arrive === 'lamp') this.lampArrive(info);
   },
 
   // 'lightSources' below: a lit city lamp.

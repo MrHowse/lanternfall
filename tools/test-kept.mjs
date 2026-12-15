@@ -225,6 +225,46 @@ test('the line: kept depths no deeper than this descent’s deepest; the Ledger 
   assert.deepEqual(pick(g).filter((d) => d <= 5), [], 'no kept depth offered');
 });
 
+// lampline-3 (ninth hunt): a depth skipped on the way down, made by the ride, does
+// not set you down among its own monsters: those within REVISIT.far of where you
+// step out go where a newcomer on a kept level may stand (game.lampClearLanding).
+test('lampline-3: riding to a kept lamp on a depth never made sets you down with nothing awake near, and the ride home is not refused', () => {
+  let rides = 0;
+  for (const seed of ['ivo-14', 'ivo-16', 'kv-12', 'kv-16', ...Array.from({ length: 12 }, (_, k) => `lc3-${k}`)]) {
+    const ride = () => {
+      const chron = emptyChronicle(); chron.night = 5;
+      chron.keptLamps = { 5: { nights: 2, night: 4, by: 'Ada Fenn' } };
+      const g = new Game(reg).newRun(seed, 'wanderer', { chronicle: chron });
+      for (const d of [1, 2, 3, 4]) g.enterLevel(d, { arrive: 'down' });
+      g.enterLevel(6, { fell: true }); // Saint Ivo's Steps: depth 5 is never made
+      g.enterLevel(0, { arrive: 'recall' });
+      g.player.gold = 500;
+      assert.ok(g.rideLine(5), `${seed}: the ride`);
+      return g;
+    };
+    const g = ride(), p = g.player, l = g.level.lamp;
+    rides++;
+    assert.ok(l.kept && l.lit && Math.max(Math.abs(p.x - l.x), Math.abs(p.y - l.y)) === 1, `${seed}: beside the kept lamp`);
+    const near = g.s.monsters.filter((m) => m.hp > 0 && !m.asleep && !m.peaceful && !g.mdef(m).townsfolk && Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y)) <= 5);
+    assert.deepEqual(near.map((m) => m.type), [], `${seed}: nothing awake within 5 of you`);
+    assert.deepEqual(g.dangers().map((m) => m.type), [], `${seed}: nothing in sight to stop the ride home`);
+    g.interact();
+    const c = g.s.pendingChoice, i = c.options.findIndex((o) => o.id === 'home');
+    g.choose(i);
+    assert.ok(g.s.lampRide, `${seed}: holding the post for the ride home`);
+    // The same seed and Chronicle make the same level the same way.
+    const h = ride();
+    assert.deepEqual(h.s.monsters.map((m) => `${m.type}@${m.x},${m.y}`), g.s.monsters.map((m) => `${m.type}@${m.x},${m.y}`), `${seed}: the same each time`);
+    // By the stairs the level is as it always was (the lamplighters' first test).
+    const st = new Game(reg).newRun(seed, 'wanderer', { chronicle: structuredClone(h.s.chron) });
+    const e = new Game(reg); e.noVigils = true; e.newRun(seed, 'wanderer', { chronicle: structuredClone(h.s.chron) });
+    for (const d of [1, 2, 3, 4, 5]) { st.enterLevel(d, { arrive: 'down' }); e.enterLevel(d, { arrive: 'down' }); }
+    const strip = (x) => x.s.monsters.map((m) => `${m.type}@${m.x},${m.y}`).sort().join(' ');
+    assert.equal(strip(st), strip(e), `${seed}: by the stairs, the same monsters as with the lamp dark`);
+  }
+  assert.equal(rides, 16);
+});
+
 test('none in today’s descent, on a walked road, with memories off, or with game.noVigils', () => {
   const dark = (g) => { g.enterLevel(2); return !g.level.lamp.lit && g.keptDepths().length === 0; };
   assert.ok(dark(start({ daily: true })), 'today’s descent');

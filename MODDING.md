@@ -3907,6 +3907,12 @@ chron.keptLamps = {
   plus the kept depths no deeper than `s.stats.deepest`, so a first-level
   character cannot ride from the square to depth 9. A depth skipped on the way
   down (a fall through a hole) can still be a stop, and the ride generates it.
+  On that first arrival by the line (or a hop) its own monsters within
+  `REVISIT.far` of where you step out, but the Warden and a sleeper in a special
+  room, go where a newcomer on a kept level may stand (`restockSpot`), before
+  you look round, on a stream of their own (`game.lampClearLanding()`): the post
+  is as safe as on a level you come back to. By the stairs or a fall the level
+  is as it would be with the lamp dark.
 - **Not** in today's descent, on a walked road, with memories off, or with
   `game.noVigils` (`sim --no-vigils`): `game.keptOn()`.
 
@@ -3936,7 +3942,9 @@ deeper. Three pieces, all in `src/revisit.js` with their numbers in `REVISIT`
   ride, beside the stairs down from the shadow steps; `enterLevel`'s `land`)
   and from a lit lamp, and `clear` (4) from
   either stairs and from special rooms. A restock of `goldMin` (3) or more
-  leaves an ordinary gold pile half the time (`goldChance`). Four or more
+  leaves an ordinary gold pile half the time (`goldChance`), beside a sleeper
+  and never in a canal (a spot in the water is asked again, up to three times,
+  and then there is no pile). Four or more
   (`fillLine`) and the arrival line says *The level has filled up again while
   you were away*. It pushes a `{ t: 'restock', n }` fx.
 - **The XP taper.** A kill's XP is `game.killXp(monster)`: its `xp`, times your
@@ -3945,11 +3953,12 @@ deeper. Three pieces, all in `src/revisit.js` with their numbers in `REVISIT`
   depth; a monster from deeper than the depth counts at its own band): full XP up
   to `full` (1) level over, then `half` (0.5) for each level past that, down to
   `floor` (0). Uniques, the Warden and the Dawn Road are never tapered. A
-  tapered kill pushes `{ t: 'xpTaper', x, y, mult, lost }`, says a dim line once
+  kill that gives less XP for it once rounded (`lost` 1 or more: a 1-XP rat at
+  half still gives its 1, and says nothing) pushes `{ t: 'xpTaper', x, y, mult, lost }`, says a dim line once
   a visit (`game.killXp(monster, def, seen)`: a kill out of your sight, such as
   your poison's, is tapered but says nothing, and its fx is `hidden: true`, so
   neither the hint nor the sound gives the death away), and the monster's tooltip says *little to learn* or *nothing to
-  learn* before you fight. Mods have the last word through the `'xpTaper'`
+  learn* before you fight, by the same rounding. Mods have the last word through the `'xpTaper'`
   filter, `(game, mult, monster) => mult`; a mod that counts kills for a reward
   can ask `game.xpTaper(m) === 1` to count only kills worth their full XP.
 - **Hops along the line.** At a lit lamp's post (a kept lamp's too, before
@@ -3957,12 +3966,17 @@ deeper. Three pieces, all in `src/revisit.js` with their numbers in `REVISIT`
   every other lit lamp down to your deepest (`game.hopDepths()`, read from
   `lineDepths()`): *Up to …* or *Down to …*, `lineHop` (5)
   gold a depth between them, paid when the line goes. It is the same 3-turn hold
-  as the ride home (`s.lampRide.to` names the lamp), refused while anything hunts
+  as the ride home (`s.lampRide.to` names the lamp, and the lamp block says it:
+  `REVISIT_TEXT.hopHold`), refused while anything hunts
   you and on the Dawn Road, and you step out beside the other lamp, inside its
-  ring. It emits `lampLine` with that depth.
+  ring. It emits `lampLine` with that depth. A hop stays below, so a pending
+  scroll of recall goes on humming and still takes you home. The hop's line
+  replaces the ride's by the log entry (`logMark`/`logAfter`), so a full log
+  tells it too.
 - **Explore** on a level that restocked this visit walks to the room centres
   you have not been near (`s.sweep`, or `sweepCells` floor cells where there are
-  no rooms) before it says *Explored*.
+  no rooms) before it says *Explored*, and asks before the level's first swim
+  as explore always does (Playability P4).
 
 `game.noRevisit = true` plays as before: at most 3 awake newcomers, one for
 every 220 turns away (`REVISIT_OLD`), no taper, no hops and no sweep. The sim's
