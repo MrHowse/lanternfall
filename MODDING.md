@@ -1798,7 +1798,8 @@ your school); a refusal costs no turn and makes no sound.
 `game.magicSchool()`, `game.spellPower()`, `game.spellCost(def)`,
 `game.spellRange(def, F)`, `game.spellPath(def, x, y, F)` (a bolt stops where
 you aimed it if it meets nothing first), `game.spellTargets(def)`,
-`game.spellStrike(m, n, kind)` (a spell's blow, after the Warden's memory) and
+`game.spellStrike(m, n, kind)` (a spell's blow, after the Warden's memory; it
+returns the damage dealt, which is what Searing Glass's line adds up) and
 `game.spellLightHolds(x, y)` (false on umbral ground).
 
 **Filter and events.** `'spellCost'` (`(game, oil, def) => oil`); `'cast'`
@@ -4033,7 +4034,8 @@ letters on the next screen update; call `packLetters` to have them at once.
 
 Log lines that need a number the engine only knows later use
 `game.msgRef(text, cls)`, which returns the log entry to finish (the blow and
-shot lines get " (5)" from `damage()` through `game.hurtLine`); status ticks
+shot lines get " (5)" from `damage()` through `game.hurtLine`; one that armour
+stops gets a 'dim' line of its own instead, never a line left unfinished); status ticks
 add up in one line with `game.tickLine(kind, n)`; oil lost to a monster goes
 through `game.oilGone(before, text)` (text with `{n}`), which also shows the
 `-N OIL` callout.
@@ -4045,16 +4047,20 @@ through `game.oilGone(before, text)` (text with `{n}`), which also shows the
 the Dawn Road the stairs stay free (its hollows have their own rule). Up to
 `STAIRS.follow` (2) monsters beside you that are awake and hunting you come too
 (`game.stairFollowers(toDepth)`): never into Emberwell, never on the Dawn Road,
-never a unique, the boss, a mimic, townsfolk, the Remnants (at peace or angered)
-or a kind with `noFollow: true`. A blow they were winding up stays behind
+never one running from you (`game.isFleeing`: afraid, below its flee line, or a
+timid kind), never a unique, the boss, a mimic, townsfolk, the Remnants (at peace or angered)
+or a kind with `noFollow: true` (the inkling keeps to its ink). A blow they were winding up stays behind
 (`game.stairDepart`). They wait in `s.stairFollow` and step out within `STAIRS.near`
 (2) tiles of the stairs you arrived by after `STAIRS.delay` (1) of your turns
 (`game.stairArrive()`, from `playerTurnStart`), hunting you, with an fx
 `{ t: 'stairFollow' }` (the `stairs-follow` hint). The log names a lone
-follower only if you can see it where it steps out (`STAIRS_TEXT.one`), else
+follower only if you can see it where it steps out, judged from where you stand
+then (sight is worked out afresh first; `STAIRS_TEXT.one`), else
 *Something follows you down the stairs* (`STAIRS_TEXT.unseen`). Take the stairs again before
 they come out and they step out beside you first and each gets its turn (a blow,
-if it can), then may follow again. Leave the level any other way (recall, a fall,
+if it can), then may follow again. If that turn ends the run, knocks you off the
+stairs, or kills one and the experience levels you up, the turn is spent and you
+stay (choose the perk, then take the stairs again). Leave the level any other way (recall, a fall,
 a lamp's line) and they step out on the level you left and forget you
 (`game.stairStrand`, from `enterLevel`). A save that names a follower whose kind
 is gone drops it, like any unknown monster. The rest of the level forgets you,

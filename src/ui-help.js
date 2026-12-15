@@ -165,7 +165,7 @@ export const HELP_TABS = [
         <li><b>Staves</b> zap like wands (${k('z')}) and recharge as you walk.</li>
         <li><b>Arts.</b> Maces and hammers knock foes into walls, monsters, chasms or fire. A lamphook strikes two tiles off with ${k('v')} and pulls. Some blades burn, chill or dazzle.</li>
         <li><b>Untried gear</b> shows its plus, affix and any curse once worn. <b>Cursed</b> gear stays on until a scroll of absolution or Sister Ama lifts it.</li>
-        <li><b>Running away</b> is fine: hunters give up once they lose you, but <b>stairs</b> cost a turn: up to two beside you follow.</li>
+        <li><b>Running away</b> is fine: hunters give up once they lose you, but <b>stairs</b> cost a turn: up to two hunters beside you follow.</li>
       </ul>`,
   },
   {

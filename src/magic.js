@@ -156,9 +156,12 @@ export const magicMethods = {
     return Math.max(1, Math.round(n * w));
   },
   // A spell's blow on m (it wakes and hunts you). Damage kind 'fire' or 'light'.
+  // Returns the damage it was dealt (after a ward), for a line that counts it.
   spellStrike(m, n, kind) {
     this.provoke(m);
-    this.damage(m, this.spellHurt(m, n), kind, this.player);
+    const k = this.spellHurt(m, n);
+    this.damage(m, k, kind, this.player);
+    return k;
   },
   // A new level number has been reached (the 'levelUp' event): what the flame learns.
   learnWorkings(level) {
@@ -371,8 +374,10 @@ export const SPELL_ACTS = {
         }
       });
       g.surfFx();
-      // Who stands in it now (P6): the fire does its work on their turns.
-      const under = n ? cells.filter(([cx, cy]) => { const m = g.monsterAt(cx, cy); return m && g.canSee(m) && g.surfaceAt(cx, cy) === 'fire'; }).length : 0;
+      // Who stands in it now (P6): the fire does its work on their turns. Only what
+      // you know is a thing and the fire will take: not a mimic in its disguise, nor
+      // the harmless (townsfolk, the Remnants at peace: the fire passes them by).
+      const under = n ? cells.filter(([cx, cy]) => { const m = g.monsterAt(cx, cy); return m && !m.disguised && !g.harmless(m) && g.canSee(m) && g.surfaceAt(cx, cy) === 'fire'; }).length : 0;
       g.msg(n ? (under ? MAGIC_TEXT.strewOn(under) : MAGIC_TEXT.strew) : MAGIC_TEXT.strewFizzle, n ? 'info' : 'dim');
       g.fx.push({ t: 'strew', x, y, cells });
     },
@@ -407,9 +412,10 @@ export const SPELL_ACTS = {
         const d = g.mdef(m);
         let n = roll(g, def.dice) + def.perF * F;
         if (g.darkThing?.(d) && !d.noDazzle) n *= 2;
-        const before = m.hp;
-        if (m.hp > 0) g.spellStrike(m, n, 'light');
-        if (seen.has(m)) dealt += Math.max(0, before - Math.max(0, m.hp));
+        // What the beam dealt (no more than it had left), not the hp it has now: a
+        // glow jelly hands half of what is left to the half it splits off.
+        const before = m.hp, k = m.hp > 0 ? g.spellStrike(m, n, 'light') : 0;
+        if (seen.has(m)) dealt += Math.max(0, Math.min(before, k));
       }
       if (line && seen.size) line.text = MAGIC_TEXT.searHit(seen.size, unseen, dealt);
     },

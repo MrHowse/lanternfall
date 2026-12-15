@@ -18,7 +18,7 @@ Wanderer, steady at everything) in one click, a lamplighter in Emberwell has thr
 things to tell you, and a small card at the top right of the map lists six things
 to try on the first two depths. After that, short hints turn up the first time you
 meet something new: a sleeping monster, a wind-up, a chasm, low oil. Each shows
-once, ever. Press `?` for help in eight short tabs, and hover over any number on the
+once, ever. Press `?` for help in nine short tabs, and hover over any number on the
 screen to see where it comes from (hold a finger on it on a phone, or Tab to it).
 A danger off the edge of a zoomed-in map gets a red arrow at that edge, and `D`
 sums up what is round you, for screen readers. *Text and hints* on the title screen sets the

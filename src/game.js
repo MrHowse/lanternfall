@@ -1569,8 +1569,10 @@ export class Game {
     if (!this.rng.chance(chance)) { this.msg(`${who} ${r.verb} you${visible ? '' : ' out of the dark'}, but misses.`, 'dim'); return; }
     let dmg = this.rng.roll(r.dmg);
     if (r.element !== 'fire') dmg = Math.max(0, dmg - this.rng.int(0, Math.floor(this.combatOf(target).ac / 2)));
-    const shot = this.msgRef(`${who} ${r.verb} you${visible ? '' : ' out of the dark'}.`, 'hurt');
-    if (target === this.player && dmg > 0) this.hurtLine = shot;
+    // Stopped by armour: a line of its own, as a blow's is (never a 'hurt' line
+    // left waiting for a number, which the next like shot would merge into).
+    if (dmg <= 0) this.msg(`${who} ${r.verb} you${visible ? '' : ' out of the dark'}, but it glances off your armour.`, 'dim');
+    else { const shot = this.msgRef(`${who} ${r.verb} you${visible ? '' : ' out of the dark'}.`, 'hurt'); if (target === this.player) this.hurtLine = shot; }
     if (dmg > 0) this.damage(target, dmg, r.element || 'ranged', m);
     this.hurtLine = null;
     if (dmg > 0) this.shotHit(m, target, r);

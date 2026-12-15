@@ -1307,6 +1307,39 @@ What changed, newest first, written for players. Each entry ends with a short
   that had filled up again, explore's walk round the rooms could swim straight
   into a canal with your flasks of oil. It now asks first, once a level, as it
   does everywhere else.
+- **What follows you down the stairs out of your sight is *Something*, even
+  after a step.** Its name was judged from where you stood before your step,
+  so a goblin stepping out round the corner you had just turned, or just past
+  your dimmed lantern, was named. It is judged from where you stand now.
+- **Inklings stay with their ink.** One that caught you at the stairs came
+  through with you and fought on in full light, unburnt, on a level where the
+  ink had not leaked. They no longer follow you through the stairs.
+  *For modders:* the inkling has `noFollow: true`.
+- **What runs from you does not follow you down the stairs.** A shambler fleeing
+  your scroll of dread, a goblin running for its life and a timid glimmerkin
+  all came after you, still afraid. Only things hunting you follow now.
+  *For modders:* `stairFollowers` leaves out `game.isFleeing(m)`.
+- **Taking the stairs straight back never stops half way.** If a follower
+  stepping out beside you died on its turn and the kill brought you a level,
+  you stayed put, its turn was free, and its body lay there until your next
+  move. The turn is spent and the body cleared; choose your perk, then take the
+  stairs.
+- **A shot your armour stops says so.** It was logged as a hit with no number,
+  and the next stone within a turn or two was folded into it: "(3). ×2" for 3
+  in all. Now it reads "...slings a stone at you, but it glances off your
+  armour.", and each shot that hurts has its own number.
+- **Searing Glass says what it dealt to a glow jelly.** The half that split off
+  was counted as damage, so a beam that did 10 said "for 13". It says 10.
+- **"You wait a turn" means this turn.** After the second press of explore or
+  rest waited and then went on, a later stop for something far off still began
+  "You wait a turn. ... is still in sight", turns after the wait. Only the
+  press that has just waited says so.
+- **Ember-strew counts only what you could know is there.** A coffer mimic in
+  its disguise was counted ("under one thing") and named as it caught fire
+  while it still looked like a potion, and a tallow-widow at peace was counted
+  though the fire passes her by. Neither is counted now; the mimic shows itself
+  when the fire bites.
+- **The README says nine Help tabs**, as the game has, in both places.
 
 ## Sound, sight and controls (December 2026)
 

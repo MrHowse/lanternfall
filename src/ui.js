@@ -497,8 +497,8 @@ export class UI {
       case 'rest': {
         const p = g.player;
         if (p.hp >= p.maxHp && !p.status.poison) { g.msg('You are already rested.', 'dim'); this.after(); break; }
-        const waited = this.waitHeld('rest');
-        this.runAuto(() => this.farHold(g.restStep(), 'rest', waited), 'Resting', () => g.endRest(), ['poison', 'burning']);
+        let waited = this.waitHeld('rest'); // its words ("You wait a turn") on the first step only
+        this.runAuto(() => { const r = this.farHold(g.restStep(), 'rest', waited); waited = false; return r; }, 'Resting', () => g.endRest(), ['poison', 'burning']);
         break;
       }
       case 'stairs': this.goStairs(); break;
@@ -567,9 +567,10 @@ export class UI {
       g.msg('You go on exploring, an eye on it.', 'dim');
     }
     this.exploreRefused = null;
-    const waited = this.waitHeld('explore');
+    let waited = this.waitHeld('explore'); // its words ("You wait a turn") on the first step only
     this.runAuto(() => {
       const r = this.farHold(g.exploreStep(), 'explore', waited);
+      waited = false;
       if (typeof r === 'string' && / Explore again to go on anyway\.$/.test(r)) this.exploreRefused = here();
       return r;
     }, 'Exploring', () => { g.braveLeft = 0; });

@@ -233,7 +233,7 @@ export const surfaceMethods = {
       if (!this.addStatus(m, 'burning', FIRE.burning)) continue;
       if (theirs || lv.surfBy?.[idx(lv, m.x, m.y)]) m.burnNotYours = true; // a monster's fire, here or spread across the oil: not your kill (nor the fire your burn lights)
       if (m === p && !was) this.msg('The burning ground sets you alight.', 'bad');
-      else if (m !== p && !was && this.canSee(m)) this.msg(`${this.name(m, true)} catches fire.`, 'info');
+      else if (m !== p && !was && !m.disguised && this.canSee(m)) this.msg(`${this.name(m, true)} catches fire.`, 'info'); // a mimic in its disguise is unmasked by the burn's first tick (damage)
     }
     return smoked;
   },
