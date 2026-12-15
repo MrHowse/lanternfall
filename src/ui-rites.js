@@ -145,7 +145,8 @@ export function installRitesUi(UI) {
   // S: the last working again, at the same thing if it is still in reach (else the nearest in reach).
   // Only at one in sight that its line reaches: one only sensed (clarity), or past
   // a corner the line clips, opens the aim instead of spending the working on stone.
-  // The last cell and target hold only on the depth it was cast on (an old save has no depth).
+  // The last cell holds only on the depth it was cast on (an old save has no depth); the last
+  // target is the same monster wherever it is (ids are run-wide), so one that came along is still it.
   P.castAgain = function castAgain() {
     const g = this.game, last = g.s.magic?.last;
     const def = last && g.spellDef(last.id);
@@ -157,7 +158,7 @@ export function installRitesUi(UI) {
       const all = g.spellTargets(def); // in reach and fair game, nearest first
       const reaches = (m) => { const z = g.spellPath(def, m.x, m.y, undefined, true); return g.inSight(m) && (def.aim === 'beam' ? z.monsters.includes(m) : z.target === m); };
       const list = all.filter(reaches);
-      const m = (here && last.target != null && list.find((x) => x.id === last.target)) || list[0];
+      const m = (last.target != null && list.find((x) => x.id === last.target)) || list[0];
       if (m) at = [m.x, m.y];
       else if (all.length) { this.startCast(def.id); return; }
     }

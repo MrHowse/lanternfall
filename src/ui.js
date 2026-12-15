@@ -1735,11 +1735,11 @@ export class UI {
       const list = lists[side](), it = list[sel[side]];
       if (!it) return;
       if (inUse(it, side)) { note = g.isStuck?.(it) ? `${g.cap(g.yourItem(it))} is cursed: it will not come off to be sold.` : `You are using ${g.yourItem(it)}. Take it off first if you mean to sell it.`; draw(); this.say(note); return; }
-      const seq = g.msgSeq;
+      const seq = g.msgCount;
       if (home) (side === 'left' ? g.stashTake(it.id) : g.stashPut(it.id));
       else if (side === 'left') g.buy(id, it.id);
       else if (!g.sell(id, it.id)) g.msg(`${shop.keeper || 'The keeper'} won’t buy that.`, 'dim');
-      note = g.msgSeq !== seq ? g.s.log[g.s.log.length - 1].text : '';
+      note = g.msgCount !== seq ? g.s.log[g.s.log.length - 1].text : '';
       sel[side] = Math.max(0, Math.min(sel[side], lists[side]().length - 1));
       this.after(); draw();
     };
@@ -1747,22 +1747,22 @@ export class UI {
     const takeOff = () => {
       const it = lists.right()[sel.right];
       if (!it || !inUse(it, 'right') || g.isStuck?.(it)) return;
-      const seq = g.msgSeq;
+      const seq = g.msgCount;
       g.toggleEquip(it.id);
       // A turn spent (act) counts as walking out of the shop; we are still in its doorway.
       if (!g.s.shop && g.shopAt(p.x, p.y)?.id === id) g.s.shop = id;
-      note = g.msgSeq !== seq ? g.s.log[g.s.log.length - 1].text : '';
+      note = g.msgCount !== seq ? g.s.log[g.s.log.length - 1].text : '';
       sel.right = Math.max(0, lists.right().indexOf(it));
       this.after(); draw();
     };
     const pay = (k) => {
       const svc = svcs[k]; if (!svc) return;
-      const seq = g.msgSeq;
+      const seq = g.msgCount;
       if (!g.service(id, svc.id) && svc.cost(g) == null) g.msg(svc.refuse?.(g) || `${shop.keeper} shakes their head: you don’t need that now.`, 'dim');
       // A service that asks you to choose (the candle wall's rites): the choice
       // shows instead, and the shop comes back once it is made or walked away from.
       if (g.s.pendingChoice) { this.onModalClose = null; this.closeModal(); return; }
-      note = g.msgSeq !== seq ? g.s.log[g.s.log.length - 1].text : '';
+      note = g.msgCount !== seq ? g.s.log[g.s.log.length - 1].text : '';
       this.after(); draw();
     };
     const draw = () => {
@@ -1841,7 +1841,7 @@ export class UI {
       // The button pressed is drawn again: focus goes to its new copy (the next offer, when
       // it was taken), else to the dialog, never to the page behind.
       const a = document.activeElement, again = a?.id ? '#' + CSS.escape(a.id) : a?.dataset?.i != null ? `.perk[data-i="${CSS.escape(a.dataset.i)}"]` : null;
-      const seq = g.msgSeq; fn(); note = g.msgSeq !== seq ? g.s.log[g.s.log.length - 1].text : ''; this.boardArmed.clear(); this.after(); draw();
+      const seq = g.msgCount; fn(); note = g.msgCount !== seq ? g.s.log[g.s.log.length - 1].text : ''; this.boardArmed.clear(); this.after(); draw();
       if (!$('modal').hidden && !$('sheet').contains(document.activeElement)) { const el = again && $('sheet').querySelector(again); (el && !el.disabled ? el : $('sheet')).focus({ preventScroll: true }); }
     };
     const draw = () => {

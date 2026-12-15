@@ -3830,7 +3830,7 @@ test('fixes8 magic-4: Drink the Flame puts out every fire within reach, however 
   }
 });
 
-test('fixes8 magic-6: S never casts at the last working\'s cell or target on another depth; it opens the aim (an old save still casts there)', () => {
+test('fixes8 magic-6: S never casts at the last working\'s cell on another depth; it opens the aim (an old save still casts there)', () => {
   class Fake {} installRitesUi(Fake);
   const run = (g) => { const ui = new Fake(); ui.game = g; ui.after = () => {}; let aimed = null; ui.startCast = (id) => { aimed = id; }; quiet(() => ui.castAgain()); return aimed; };
   for (const [spell, cell] of [['ember', [26, 19]], ['strew', [26, 19]]]) {
@@ -3856,6 +3856,28 @@ test('fixes8 magic-6: S never casts at the last working\'s cell or target on ano
   }
 });
 
+test('fixes8 magic-6: S still casts at the monster you fought when it has come with you to another depth, not at a nearer one', () => {
+  class Fake {} installRitesUi(Fake);
+  const g = arena('fix8-m6-follow', 'wickwright', 0), p = g.player;
+  p.level = 6;
+  const a = put(g, 'goblin', 26, 19); a.hp = a.maxHp = 200;
+  assert.ok(quiet(() => g.cast('ember', a.x, a.y)));
+  assert.equal(g.s.magic.last.target, a.id);
+  quiet(() => g.enterLevel(5));
+  g.s.monsters = []; g.s.wanderers = 1e9;
+  const lv = g.level;
+  for (let y = 14; y <= 24; y++) for (let x = 8; x <= 50; x++) lv.tiles[idx(lv, x, y)] = T.FLOOR;
+  lv.traps = []; lv.lit.fill(1); lv.seen.fill(1); delete lv.surf; lv.version++;
+  p.x = 22; p.y = 19; p.oil = 1000; g.lightDirty();
+  a.x = 25; a.y = 19; g.s.monsters.push(a); // carried down with you, same monster
+  const b = put(g, 'goblin', 20, 19); b.hp = b.maxHp = 200; // another, nearer
+  const ha = a.hp, hb = b.hp, ui = new Fake(); ui.game = g; ui.after = () => {}; let aimed = null; ui.startCast = (id) => { aimed = id; };
+  quiet(() => ui.castAgain());
+  assert.equal(aimed, null);
+  assert.ok(a.hp < ha, 'the one you fought is hit');
+  assert.equal(b.hp, hb, 'the nearer one is not');
+});
+
 test('fixes8 magic-7: "The hallowed ring fades" is said when it fades, never on your return to a level it faded on while you were away', () => {
   const g = arena('fix8-m7', 'votary', 20), p = g.player;
   p.level = 4;
@@ -3877,6 +3899,33 @@ test('fixes8 magic-7: "The hallowed ring fades" is said when it fades, never on 
   while (h.level.hallow) quiet(() => h.act(() => true));
   assert.equal(h.s.turn, end);
   assert.equal(h.s.log.filter((e) => e.text === FAITH_TEXT.ringGone).length, 1);
+});
+
+test('fixes8 longrun-1: with the log full (300 lines), msgCount still moves on every line said, a repeat included, so a sheet can tell a buy said its line', () => {
+  const g = newGame('fix8-l1');
+  for (let i = 0; i < 320; i++) g.msg(`An old line, number ${i}.`, 'dim');
+  assert.equal(g.s.log.length, 300);
+  let seq = g.msgCount;
+  g.msg('A new line.', 'dim');
+  assert.notEqual(g.msgCount, seq, 'a new line at the cap');
+  assert.equal(g.s.log.length, 300);
+  seq = g.msgCount;
+  g.msg('A new line.', 'dim');
+  assert.notEqual(g.msgCount, seq, 'the same line again (its n counts up)');
+  assert.equal(g.s.log.at(-1).n, 2);
+  // A buy at the cap: the sheet's test (msgCount !== seq) gives the buy's line.
+  g.player.gold = 5000;
+  enterShop(g, 'general');
+  const lot = g.shopStock('general')[0];
+  seq = g.msgCount;
+  assert.ok(quiet(() => g.buy('general', lot.id)));
+  assert.notEqual(g.msgCount, seq);
+  assert.match(g.s.log.at(-1).text, /^You buy /);
+  assert.equal(g.s.log.length, 300);
+  // Nothing said, nothing counted.
+  seq = g.msgCount;
+  g.lightDirty();
+  assert.equal(g.msgCount, seq);
 });
 
 test('fixes8 longrun-2: with the log full (300 lines), a fall through the dark or down Saint Ivo\'s Steps logs one landing line', () => {
