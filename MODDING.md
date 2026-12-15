@@ -3177,8 +3177,8 @@ To give your own effect a sound, push it from your code with `game.fx.push({ t: 
 and add `FX_SOUNDS.myFx = 'mySound'`. Effects the renderer does not know are simply not drawn,
 so this works for sound-only effects too. A `dmg`, `miss`, `heal` or `death` effect marked
 `hidden: true` is heard but not drawn: the engine marks those that happen out of your sight,
-and so are the `splash`, `radiance`, `kindle`, `torch` and `gutter` effects a death out of
-your sight sets off on a cell out of view (`die()`; a flask thrown into the dark still splashes).
+and so are the `splash`, `radiance`, `kindle`, `torch`, `ignite` and `gutter` effects a death
+out of your sight sets off on cells out of view (`die()`; a flask thrown into the dark still splashes).
 The log does not name them either: a death, a split or a death burst out of your sight goes
 unsaid (a kill of your own reads "You hear something die.", a burst within 3 tiles
 "Something bursts nearby."; the Warden's fall is always told).

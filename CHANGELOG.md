@@ -824,9 +824,9 @@ What changed, newest first, written for players. Each entry ends with a short
   clatters to the floor: the lantern and its oil lie there to be found.
 - **Deaths out of sight no longer flash in the dark.** A marsh bloat's burst, a
   lampback's lasting glow, a glimmerkin's last light, a goblin's dropped tallow
-  torch and a grudge lantern coming home were drawn as a flash and sparks on
-  cells you could not see, even ones you had never explored. They are not drawn
-  now (the light a glow leaves still lights the ground). A flask you throw into
+  torch and the grease it lit, and a grudge lantern coming home were drawn as a
+  flash and sparks on cells you could not see, even ones you had never explored.
+  They are not drawn now (the light a glow leaves still lights the ground). A flask you throw into
   the dark still splashes where you see it land. *For modders:* those effects
   are marked `hidden` too.
 - **A modded mimic posing as a wand or staff shows its charges.** It read "wand

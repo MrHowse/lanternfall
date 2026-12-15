@@ -81,8 +81,9 @@ export const WAND_RANGE = 8;
 export const WAND_MAX_CHARGES = 12;
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
 // The effects a death sets off (die()): marked hidden, and not drawn, when the
-// death and the cell are out of your sight (a thrown potion's splash is not one).
-const DEATH_FX = new Set(['splash', 'radiance', 'kindle', 'torch', 'gutter']);
+// death and the cell are out of your sight (a thrown potion's splash is not one;
+// 'ignite' is the grease or oil a dropped torch lights).
+const DEATH_FX = new Set(['splash', 'radiance', 'kindle', 'torch', 'gutter', 'ignite']);
 // What auto-explore says when it would only go back and forth (exploreStep).
 export const EXPLORE_UNSETTLED = 'Explore can’t settle on a way on from here. Pick one yourself.';
 
@@ -1280,8 +1281,8 @@ export class Game {
     this.checkBounties({ quiet: this.hush === a || !(seen || d.boss) });
     this.emit('kill', a, source);
     // What a death out of sight sets off (a burst's splash, a glow, a dropped
-    // torch, a lantern back in the line) is not drawn where you cannot see it.
-    if (!seen) for (const e of this.fx.slice(fx0)) if (DEATH_FX.has(e.t) && !this.vis?.[idx(this.level, e.x, e.y)]) e.hidden = true;
+    // torch and the grease it lights, a lantern back in the line) is not drawn where you cannot see it.
+    if (!seen) for (const e of this.fx.slice(fx0)) if (DEATH_FX.has(e.t) && !(e.cells || [[e.x, e.y]]).some(([x, y]) => this.vis?.[idx(this.level, x, y)])) e.hidden = true;
   }
 
   gainXp(n) {

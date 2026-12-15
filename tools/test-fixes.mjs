@@ -3296,7 +3296,7 @@ test('r6sight-2: a contract a death out of your sight finished is counted at onc
   assert.ok(lines(g, () => g.damage(gh2, 999, 'thrown', p)).some((t) => /Old Wenna's lantern clatters/.test(t)), 'told in sight');
 });
 
-test('r6sight-3: what a death out of your sight sets off (a splash, a glow, a lantern back in the line) is not drawn; a thrown splash still is', () => {
+test('r6sight-3: what a death out of your sight sets off (a splash, a glow, a torch’s fire, a lantern back in the line) is not drawn; a thrown splash still is', () => {
   installChronicleRender(Renderer);
   const g = darkRow('r6s-fx'), p = g.player;
   const spot = unseenFloor(g, 8);
@@ -3322,6 +3322,13 @@ test('r6sight-3: what a death out of your sight sets off (a splash, a glow, a la
   assert.ok(beetle.ts.includes('radiance') && beetle.n === 0, `a glow: ${JSON.stringify(beetle)}`);
   const grudge = drawn(at('goblin', { grudge: { name: 'Old Wenna', gutter: null, heirloom: null } }));
   assert.ok(grudge.ts.includes('gutter') && grudge.n === 0, `a lantern: ${JSON.stringify(grudge)}`);
+  // A tallow goblin's torch dropping into grease out of sight: neither the torch nor the grease it lights is drawn.
+  const torch = GREASE.torch;
+  GREASE.torch = 1; g.tallowLevel = () => true;
+  try {
+    const lit = drawn(() => { g.addSurface(spot.x, spot.y, 'grease'); return at('goblin')(); });
+    assert.ok(lit.ts.includes('torch') && lit.ts.includes('ignite') && lit.n === 0, `a torch in grease: ${JSON.stringify(lit)}`);
+  } finally { GREASE.torch = torch; delete g.tallowLevel; g.clearSurface(spot.x, spot.y); }
   // A flask you throw into the dark: you know where it lands, and its splash shows.
   withCanvas(() => {
     const r = newRenderer(g);
