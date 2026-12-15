@@ -107,9 +107,9 @@ export const HELP_TABS = [
         <li><b>Move</b> with the arrow keys, ${k('h j k l')}, ${k('y u b n')} or the numpad, or click a tile.</li>
         <li><b>Fight</b> by walking into a monster. Hover over anything to learn about it; hold a finger on a number, or Tab to it.</li>
         <li><b>Pick things up</b> by walking over them, or with ${k('g')}. Your pack is ${k('i')}: wear a <b>ring on each hand</b>, a charm and a lens.</li>
-        <li><b>Explore</b> with ${k('x')}. It stops when something turns up, or for any key. A red arrow at the edge points to a danger off screen. ${k('D')} says what is round you.</li>
-        <li><b>Stairs:</b> ${k('>')} goes down, or walks you to stairs you have seen; ${k('<')} goes back up. Levels stay as you left them.</li>
-        <li><b>Rest</b> with ${k('r')} to heal when nothing is near; the lantern is shuttered while you sleep.</li>
+        <li><b>Explore</b> with ${k('x')}. It stops when something turns up. A red arrow at the edge points to a danger off screen. ${k('D')} says what is round you.</li>
+        <li><b>Stairs:</b> ${k('>')} goes down, or walks you to stairs you have seen; ${k('<')} goes back up. Levels stay as you left them, but refill while you are away; foes far beneath you teach little.</li>
+        <li><b>Rest</b> with ${k('r')} to heal when nothing is near.</li>
         ${INK_ENABLED ? `<li><b>Don’t linger.</b> From depth ${INK.depth[0]}, a level’s night well (◍) starts to leak <b>ink</b> after a few hundred turns. In it your oil burns ${INK.burn}x, you cannot rest, and inklings crawl out. It spreads only into the dark: Open or brighter pushes it back, fire burns it.</li>` : ''}
         <li><b>The Dawn Road:</b> carry the stone up every ${k('<')} to town: double score. It burns at ${DAWN.light}, everything hunts you, hollows follow; relit lamps bar them. Falling still wins.</li>
         <li><b>Shops</b> in ${TOWN_NAME}: walk into a doorway to buy, sell or pay for services. Your lodging has a chest.</li>
@@ -156,16 +156,16 @@ export const HELP_TABS = [
       <ul class="help-list">
         <li><b>Marks over heads:</b> <span style="color:#bcd">z</span> asleep, <span style="color:#ffc24d">?</span> looking for something, <span style="color:#ff5a4a">!</span> hunting you.</li>
         <li><b>Sleepers</b> take double damage from your first blow. So does anything awake that hasn’t spotted you while you stand in the dark, at Wick or shuttered: an ambush.</li>
-        <li><b>Tells.</b> Heavy blows are wound up in plain sight: a countdown over the monster, the tiles it will hit hatched in its colour. Step out.</li>
+        <li><b>Tells.</b> Heavy blows are wound up in plain sight: a countdown overhead, the tiles it will hit hatched in its colour. Step out.</li>
         <li><b>Stagger.</b> Hit a monster for ${Math.round(STAGGER_FRAC * 100)}% of its health while it winds up and it loses the blow and its next turn.</li>
-        <li><b>Fire</b> burns a few turns. Water puts it out. <b>Burning ground</b> sets alight whatever stands in it and runs along oil; walk into it twice to cross. It often leaves <b>smoke</b>, which nothing sees into or through. Hollow hounds and deep ogres fear fire: they shun burning ground and braziers.</li>
+        <li><b>Fire</b> burns a few turns. Water puts it out. <b>Burning ground</b> lights whatever stands in it and runs along oil; walk into it twice to cross. It often leaves <b>smoke</b>, which nothing sees through. Hollow hounds and deep ogres fear fire: they shun burning ground and braziers.</li>
         <li><b>Oil and lightning.</b> A thrown flask bursts over a 3x3 and burns; a tinderstick lights one tile. Lightning that strikes something standing in water runs through it, at half strength, to all in it, you too.</li>
-        <li><b>Throwing:</b> ${k('t')}. Potions that hurt you hurt them; pitch and gall are for throwing.</li>
+        <li><b>Throwing:</b> ${k('t')}. Harmful potions, pitch and gall are for throwing.</li>
         <li><b>Shooting:</b> wield a sling or bow and press ${k('v')}.</li>
         <li><b>Staves</b> zap like wands (${k('z')}) and recharge as you walk.</li>
-        <li><b>Arts.</b> Maces and hammers knock foes back: into walls, monsters, chasms or fire. A lamphook strikes two tiles off with ${k('v')} and pulls. Some blades burn, chill or dazzle.</li>
+        <li><b>Arts.</b> Maces and hammers knock foes into walls, monsters, chasms or fire. A lamphook strikes two tiles off with ${k('v')} and pulls. Some blades burn, chill or dazzle.</li>
         <li><b>Untried gear</b> shows its plus, affix and any curse once worn. <b>Cursed</b> gear stays on until a scroll of absolution or Sister Ama lifts it.</li>
-        <li><b>Running away</b> is fine: hunters give up once they lose you.</li>
+        <li><b>Running away</b> is fine: hunters give up once they lose you, but <b>stairs</b> cost a turn: up to two beside you follow.</li>
       </ul>`,
   },
   {
@@ -179,12 +179,12 @@ export const HELP_TABS = [
   {
     id: 'faith', name: 'Magic and the Chapel',
     html: () => `
-      <p>Melee trades health for kills. Magic in Lanternfall trades <b>light</b>. ${k('s')} lists your spells or prayers, with what each costs now; a number casts it, ${k('S')} repeats the last.</p>
+      <p>Melee trades health for kills. Magic trades <b>light</b>. ${k('s')} lists your spells or prayers, with what each costs now; a number casts it, ${k('S')} repeats the last.</p>
       <ul class="help-list">
-        <li><b>The Wickwright</b> casts with lantern oil. The dial is the power: Wick 1, Open 2, Blaze 3, harder and louder; the cost stays the same. Shuttered, there is no flame to speak through. Spells need the lantern in hand: not set down, swimming, in town or carrying the Dawnstone. Wits trim the oil.</li>
-        <li>New spells come at levels 1-6, 8 and 10. Expect to go home for oil often.</li>
+        <li><b>The Wickwright</b> casts with lantern oil. The dial is the power: Wick 1, Open 2, Blaze 3, harder and louder; the cost stays the same. Shuttered, there is no flame. Spells need the lantern in hand: not set down, swimming, in town or carrying the Dawnstone. Wits trim the oil.</li>
+        <li>New spells come at levels 1-6, 8 and 10. Go home for oil often.</li>
         <li><b>Devotion</b> (✝, up to 20, one descent) is earned by giving light away: light a wayside candle (¡: walk into it, 5 oil or a tinderstick), relight a city lamp, tend a fallen delver’s lantern, kneel at an altar, keep vigil in the Chapel (free after a new depth). Never from killing or resting.</li>
-        <li><b>The Votary</b> prays with it. Prayers need no lantern, and cost 1 less in the dark or on <b>holy ground</b>: beside a lit candle, on an altar, in a relit lamp’s ring or a Hallowed Ring, or before a reliquary. New prayers come at levels 1-6, 8 and 10: turn the dark, small mercy, a blessed blade, rebuke, a hallowed ring, a still flame, the way down, a vigil against death, a lamp lit by prayer.</li>
+        <li><b>The Votary</b> prays with it. Prayers need no lantern, and cost 1 less in the dark or on <b>holy ground</b>: beside a lit candle, on an altar, in a relit lamp’s ring or a Hallowed Ring, or before a reliquary. New prayers come at levels 1-6, 8 and 10: turn the dark, small mercy, a blessed blade, rebuke, a hallowed ring, a still flame, the way down, a vigil against death, a lamp lit by prayer. Each school has <b>perks</b> of its own.</li>
         <li><b>Reliquaries</b> (†, from depth 4): pray one open with 4 devotion for a holy relic. A holy relic works only while you hold enough devotion, and asks less of a votary.</li>
       </ul>`,
   },
@@ -218,6 +218,23 @@ export const HELP_TABS = [
         <li><b>Kept lamps.</b> A lamp you relight stays lit up to ${KEEP_NIGHTS} more nights; the Warden dims the deepest after a night you lose. Its ring is safe and it rides you home; top it up (${k('g')}) to count it as yours.</li>
       </ul>`,
   },
+  // Group 14 (src/ui-touch.js): playing with a finger. Last, so the other tabs keep their numbers.
+  {
+    id: 'touch', name: 'Touch',
+    html: () => `
+      <p>On a phone the screen holds still: the map, two lines of the log, and the actions along the bottom (swipe them sideways for more).</p>
+      <ul class="help-list">
+        <li><b>Tap</b> a square to walk there, a monster to fight it, yourself to wait or take what is underfoot. <b>Hold</b> a finger on anything (a square, a monster, a panel row) to read it; the next tap puts the card away. <b>Pinch</b> the map to zoom.</li>
+        <li><b>The pad</b> over the map: tap an arrow to step or attack, hold it to run. Its middle waits (never the stairs); hold it to rest. Text and hints moves it left or turns it off.</li>
+        <li><b>The bar</b> puts what you can do here first: ride the lamp line, pick up, take the stairs. <b>More</b> holds the rest: describe, the Chronicle, zoom, Sound and motion.</li>
+        <li><b>Light</b>, or the lantern on the strip, opens the tray: the dial’s four notches (no time passes), Flash, Lance, Spill, Set down, Lightview, Knock.</li>
+        <li><b>Throwing or zapping:</b> tap a target to see the path and any danger, then tap it again, or the verb at the front of the bar, beside Next and Cancel.</li>
+        <li><b>The strip</b> shows health, oil and about how many turns it lasts; it pulses red when low. Tap health for your character.</li>
+        <li><b>The panel:</b> ☰, or a swipe in from the right edge. <b>The log:</b> tap it to read all of it.</li>
+        <li><b>Bigger text:</b> Text size, under Text and hints. A sheet that opens by itself ignores taps for a moment.</li>
+        <li><b>On an iPhone</b> a Home Screen app keeps its own saves: Export on the title screen first, then Import there.</li>
+      </ul>`,
+  },
 ];
 
 // Plain words of a tab (for the tests: length and spelling).
@@ -231,7 +248,7 @@ const CSS = `
 #sheet .help-tabs button[aria-selected="true"]{color:var(--amber);border-color:var(--line);background:var(--panel2)}
 #sheet .help-tabs button:focus-visible{outline:1px solid var(--amber)}
 #sheet .help-tabs kbd{margin-right:5px;font-size:11px;opacity:.75}
-#sheet .help-pane{height:min(56vh,470px);overflow-y:auto;padding-right:6px;font-size:16px;line-height:1.45}
+#sheet .help-pane{height:min(56vh,470px);height:min(56svh,470px);overflow-y:auto;padding-right:6px;font-size:16px;line-height:1.45}
 #sheet .help-pane p{margin:0 0 10px}
 #sheet .help-list{margin:0 0 10px;padding-left:18px}
 #sheet .help-list li{margin:0 0 6px}

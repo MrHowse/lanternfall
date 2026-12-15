@@ -15,6 +15,7 @@ import { generateTown, randomFloor, tileAt, packLevel, unpackLevel, TOWN_PLOTS }
 import { dist } from './fov.js';
 import { TOWN_NAME, STASH_MAX } from './data/shops.js';
 import { WANDER_MAX } from './game.js';
+import { REVISIT_OLD } from './data/revisit.js';
 
 const STACKS = ['potion', 'scroll', 'oil', 'ammo'];
 const stacks = (d) => !!d?.stack || STACKS.includes(d?.kind);
@@ -389,13 +390,17 @@ export const townMethods = {
     for (const m of s.monsters) { m.hunting = false; m.target = null; m.lost = 0; }
   },
   hostileCount() { return this.s.monsters.filter((m) => m.hp > 0 && !this.mdef(m)?.townsfolk && !m.peaceful).length; }, // not the Remnants at peace (src/remnants.js)
-  // After the player has been placed on a revisited level.
+  // After the player has been placed on a revisited level. The restock
+  // (src/revisit.js) fills it up again, asleep and in the level's own mix; under
+  // game.noRevisit (the sim's --no-revisit) and on the Dawn Road it is as before:
+  // a few awake newcomers, one for every 220 turns away, at most 3.
   moveIn(away) {
+    if (!this.noRevisit && !this.onDawnRoad?.() && this.restock) return this.restock(away);
     const s = this.s, depth = s.depth, lv = this.level, p = this.player;
     if (depth <= 0 || depth >= 15 || away <= 0) return 0;
     // No more than WANDER_MAX over what the level held when you first left it.
     const room = Math.max(0, (s.levelPop ?? this.hostileCount()) + WANDER_MAX - this.hostileCount());
-    const n = Math.min(3, room, Math.floor(away / 220 + this.rng.float()));
+    const n = Math.min(REVISIT_OLD.cap, room, Math.floor(away / REVISIT_OLD.every + this.rng.float()));
     const pool = this.reg.monsters.filter((x) => x.freq > 0 && !x.mimic && !x.unique);
     let made = 0;
     for (let k = 0; k < n; k++) {

@@ -162,7 +162,7 @@ test('A/B: same seeds are paired, and the line says which side won the seeds the
   const unpaired = abCompare(A, runsOf([0], 100, 'other'));
   assert.equal(unpaired.paired, 0);
   assert.match(abLine(unpaired, 'a', 'b', 'x'), /no shared seeds/);
-  assert.deepEqual(BEHAVIOUR_FLAGS, ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets', '--no-remnants', '--no-stalls', '--alt-kits', '--no-vigils', '--ride', '--no-deeds']);
+  assert.deepEqual(BEHAVIOUR_FLAGS, ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets', '--no-remnants', '--no-stalls', '--alt-kits', '--no-vigils', '--ride', '--no-deeds', '--grind', '--no-revisit']); // the sweep added --grind and --no-revisit
 });
 test('long-game budget line: the verdict comes from an interval for the gap, not a test against zero', () => {
   const seq = (from, to) => Array.from({ length: to - from }, (_, i) => from + i);
@@ -220,8 +220,9 @@ test('sim: stdout stays JSON with --trace under --jobs and with --seed under --j
   const json = JSON.parse(execFileSync(process.execPath, [SIM, '--seed', 'bp-3', '--json', '--max-turns', '60'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
   assert.deepEqual(json.runs.map((r) => r.seed), ['bp-3']);
   // Without --json the trace and the verdict still go to stdout.
-  const plain = execFileSync(process.execPath, [SIM, '--seed', 'bp-3', '--trace', '--max-turns', '300'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  assert.match(plain, /^bp-3: /m);
+  // (bp-1: since the sweep's early goblin packs, bp-3 dies on turn 201 having traced nothing.)
+  const plain = execFileSync(process.execPath, [SIM, '--seed', 'bp-1', '--trace', '--max-turns', '300'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  assert.match(plain, /^bp-1: /m);
   assert.match(plain, /^\[t\d+ d\d+ /m);
 });
 test('sim: an unknown calling, ancestry or lens id stops the sim instead of playing the default (bot-5)', () => {

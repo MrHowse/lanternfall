@@ -293,6 +293,33 @@ const SETUPS = {
     g.move(m.x - p.x, m.y - p.y);
     assert.equal(g.s.pendingChoice?.kind, 'parley');
   },
+  // 'restock' (the sweep, batch "Revisit", src/revisit.js): the delver goes a
+  // depth down and climbs back 3000 turns later, so a restocked kept level
+  // (sleeping newcomers, perhaps a gold pile) and explore's waypoints (s.sweep)
+  // are saved and loaded mid-way (no SAVE_VERSION step: nothing new per level).
+  restock(g) {
+    const d = g.s.depth, ids = new Set(g.s.monsters.map((m) => m.id));
+    g.enterLevel(d + 1);
+    g.s.levels[d].left -= 3000;
+    g.enterLevel(d, { arrive: 'up' });
+    assert.ok(g.s.monsters.some((m) => !ids.has(m.id)), 'newcomers moved in');
+  },
+  // 'hop' (the same batch): lit lamps a depth up and here, the delver holding
+  // this lamp's post for a hop up the line (s.lampRide.to), saved mid-hold.
+  hop(g) {
+    const d = g.s.depth, p = g.player;
+    const beside = () => { const l = g.level.lamp; for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (g.walkableAt(l.x + dx, l.y + dy) && !g.monsterAt(l.x + dx, l.y + dy)) { p.x = l.x + dx; p.y = l.y + dy; g.afterMove(); return; } };
+    g.enterLevel(d - 1, { arrive: 'up' }); beside(); g.lightLamp();
+    g.enterLevel(d); beside(); g.lightLamp();
+    for (const m of g.s.monsters) if (!g.mdef(m).boss && Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y)) <= 12) { m.hunting = false; m.asleep = true; }
+    g.afterMove();
+    p.gold = 50;
+    g.interact();
+    const i = g.s.pendingChoice?.options.findIndex((o) => o.id === `hop:${d - 1}`);
+    assert.ok(i > 0, 'a hop on offer');
+    g.choose(i);
+    assert.equal(g.s.lampRide?.to, d - 1, 'holding the post for the hop');
+  },
   // 'ice' digs a canal ring round the delver and freezes most of it (src/ice.js),
   // some to thaw within the replay and some to outlast it.
   ice(g) {
@@ -308,7 +335,7 @@ const SETUPS = {
     assert.ok(lv.ice, 'ice laid');
   },
 };
-const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease'], ['every-works-2', 'wanderer', 9, 'works'], ['every-roots', 'wanderer', 13, 'roots'], ['every-arts', 'wanderer', 9, 'arts'], ['every-ink', 'wanderer', 7, 'ink'], ['every-magic', 'wickwright', 6, 'magic'], ['every-faith', 'votary', 6, 'faith'], ['every-remnant-2', 'wanderer', 3, 'remnant'], ['every-kept', 'wanderer', 3, 'kept']]; // every-kept: a kept lamp the bot tops up (long game III, item 5) // every-remnant-2: the Tallow-Widows' hold with a parley open (group 9, item 4) // every-faith: a votary's ring, vigil, blessed blade and a lit candle (Magic and the Chapel, item 2) // every-magic: a wickwright's ward, mote and searing line (Magic and the Chapel) // every-ink: a night well leaking, ink pushed back, an inkling (group 6) // every-arts: a lance's lit line, marks, dazzle and the flash cooldown (group 6) // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn; every-works-2: a Wickworks vent line about to blast; every-roots: Rootward's roots catching fire (group 5)
+const EVERY = [['tp38', 'veteran', 5], ['tp38', 'wanderer', 9], ['every-1', 'shade', 13], ['every-2', 'lamplighter', 0], ['every-3', 'sapper', 3], ['every-surf', 'wanderer', 2, 'surf'], ['every-surf-2', 'veteran', 9, 'surf'], ['every-ice', 'wanderer', 4, 'ice'], ['every-ice-2', 'shade', 12, 'ice'], ['every-ward', 'wanderer', 4], ['every-grease', 'wanderer', 3, 'grease'], ['every-works-2', 'wanderer', 9, 'works'], ['every-roots', 'wanderer', 13, 'roots'], ['every-arts', 'wanderer', 9, 'arts'], ['every-ink', 'wanderer', 7, 'ink'], ['every-magic', 'wickwright', 6, 'magic'], ['every-faith', 'votary', 6, 'faith'], ['every-remnant-2', 'wanderer', 3, 'remnant'], ['every-kept', 'wanderer', 3, 'kept'], ['every-restock', 'wanderer', 4, 'restock'], ['every-hop', 'wanderer', 6, 'hop']]; // every-kept: a kept lamp the bot tops up (long game III, item 5) // every-restock, every-hop: a restocked kept level and a hop between lit lamps mid-hold (the sweep, batch "Revisit") // every-remnant-2: the Tallow-Widows' hold with a parley open (group 9, item 4) // every-faith: a votary's ring, vigil, blessed blade and a lit candle (Magic and the Chapel, item 2) // every-magic: a wickwright's ward, mote and searing line (Magic and the Chapel) // every-ink: a night well leaking, ink pushed back, an inkling (group 6) // every-arts: a lance's lit line, marks, dazzle and the flash cooldown (group 6) // every-ward: a Chandlers' Ward street map; every-grease: its grease mid-burn; every-works-2: a Wickworks vent line about to blast; every-roots: Rootward's roots catching fire (group 5)
 const EVERY_STEPS = Number(process.env.SMOKE_EVERY_STEPS || 120);
 let everyChecks = 0;
 const firstDiff = (x, y, path = '') => {

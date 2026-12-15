@@ -49,7 +49,7 @@ export const legendMethods = {
       if (!at) continue;
       const asleep = rng.chance(d.sleep ?? 0.6);
       const m = this.spawn(d.id, at.x, at.y, { asleep });
-      for (const e of d.escort || []) {
+      for (const e of d.escortAt?.[depth] || d.escort || []) { // escortAt: { depth: [...] } a band of its own on that depth
         if (!this.reg.monster[e.id]) continue;
         const n = rng.int(e.n?.[0] ?? 1, e.n?.[1] ?? e.n?.[0] ?? 1);
         for (let k = 0; k < n; k++) {

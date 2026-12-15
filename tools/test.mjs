@@ -13,6 +13,7 @@ import { KITS } from '../src/data/kits.js';
 import mods from '../mods/index.js';
 import { SLOT_KINDS } from '../src/data/lenses.js';
 import { districtAt } from '../src/data/districts.js';
+import { restockCap } from '../src/revisit.js';
 
 const base = { monsters: MONSTERS, items: ITEMS, perks: PERKS, kits: KITS };
 const reg = buildRegistry(base, mods);
@@ -435,6 +436,7 @@ test('auto-explore and travel reach the stairs on fresh levels (monsters removed
     for (let i = 0; i < 5000; i++) {
       if (g.s.pendingPerks) g.choosePerk(0);
       reason = g.exploreStep();
+      if (reason && / again to swim\.$/.test(reason)) { reason = null; continue; } // the once-a-level canal ask (Playability P4): press again
       if (reason) break;
     }
     assert.ok(reason && !/blocked/.test(reason), `explore stopped with "${reason}" (seed explore-${s})`);
@@ -464,7 +466,7 @@ test('auto-explore terminates with sleeping monsters about (no flip-flopping pat
     g.player.maxHp = g.player.hp = 1e6;
     g.afterMove();
     let reason = null, i = 0;
-    for (; i < 6000 && !reason; i++) { if (g.s.pendingPerks) g.choosePerk(0); reason = g.exploreStep(); }
+    for (; i < 6000 && !reason; i++) { if (g.s.pendingPerks) g.choosePerk(0); reason = g.exploreStep(); if (reason && / again to swim\.$/.test(reason)) reason = null; } // the canal ask (P4)
     assert.ok(reason, `explore never finished (seed sleepers-${s}, depth ${depth})`);
     assert.ok(reason === 'Explored. Press > to head for the stairs.' || / is asleep across your path\. .*another way round\.$/.test(reason) || reason === 'Nothing left to explore here.', `odd reason "${reason}"`);
     if (/asleep across your path/.test(reason)) assert.ok(g.blocker && g.blocker.asleep, 'blocker is reported');
@@ -505,7 +507,9 @@ test('every starting kit starts a playable run', () => {
     assert.equal(back.s.kit, kit.id);
   }
   const vet = dive(new Game(reg).newRun('vet', 'veteran'));
-  assert.ok(vet.player.level >= 3, 'veteran starts at level 3');
+  assert.equal(vet.player.level, 2, 'veteran starts at level 2 (the sweep, B2)');
+  assert.equal(vet.s.pendingPerks?.length, 3, 'one perk to choose');
+  assert.equal(vet.s.perkQueue, 1, 'only one');
 });
 
 test('wands: unidentified names, zapping identifies and spends a charge', () => {
@@ -1501,7 +1505,7 @@ test('characters: ancestry traits work', () => {
 test('characters: newRun(seed, callingId) still works; saves keep the character', () => {
   const vet = new Game(reg).newRun('compat', 'veteran');
   assert.equal(vet.s.kit, 'veteran');
-  assert.ok(vet.player.level >= 3);
+  assert.equal(vet.player.level, 2); // the sweep (B2): level 2 with one perk
   assert.deepEqual(vet.player.attr, TENS);
   assert.equal(new Game(reg).newRun('compat', 'no-such-calling').s.kit, 'wanderer');
   assert.equal(new Game(reg).newRun('compat').player.name, defaultName('compat'));
@@ -1626,20 +1630,30 @@ test('stairs: < and > keep levels as you left them; arrival positions', () => {
   }
 });
 
-test('kept levels: a few wanderers move in while you are away', () => {
+test('kept levels: wanderers move in while you are away (the sweep: up to 4 + depth/2, src/revisit.js)', () => {
   let more = 0;
   for (let s = 0; s < 10; s++) {
     const g = dive(new Game(reg).newRun(`movein-${s}`));
-    const n = g.s.monsters.length;
+    const n = g.s.monsters.length, cap = restockCap(g.s.depth);
     g.ascend();
     for (let i = 0; i < 1500; i++) g.wait();
     g.descend();
     const added = g.s.monsters.length - n;
-    assert.ok(added >= 0 && added <= 3, `${added} moved in`);
+    assert.ok(added >= 0 && added <= cap, `${added} moved in (at most ${cap})`);
     more += added;
     checkInvariants(g);
   }
   assert.ok(more >= 10, 'long absences bring new monsters');
+  // Under noRevisit (the sim's --no-revisit), the old rule: at most 3.
+  for (let s = 0; s < 4; s++) {
+    const g = dive(new Game(reg).newRun(`movein-${s}`));
+    g.noRevisit = true;
+    const n = g.s.monsters.length;
+    g.ascend();
+    for (let i = 0; i < 1500; i++) g.wait();
+    g.descend();
+    assert.ok(g.s.monsters.length - n <= 3);
+  }
 });
 
 test('shops: buying and selling move gold and items; no gold, no sale', () => {

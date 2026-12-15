@@ -108,8 +108,10 @@ export const MAGIC_TEXT = {
   strew: 'Burning oil spills from the air.',
   strewFizzle: 'The oil hisses out: it would not catch there.',
   sear: 'You pinch the flame to a white beam that burns.',
-  // n: seared things you see; unseen: seared out of your sight (told, never counted).
-  searHit: (n, unseen = 0) => (n ? `${n === 1 ? 'It sears one thing.' : `It sears ${n} things.`}${unseen ? ' Something more, out of your sight, burns too.' : ''}` : 'It sears something out of your sight.'),
+  // n: seared things you see; unseen: seared out of your sight (told, never counted);
+  // dealt: the harm done to the ones you see, once known (the sweep, P6).
+  searHit: (n, unseen = 0, dealt = null) => (n ? `${n === 1 ? 'It sears one thing' : `It sears ${n} things`}${dealt != null ? ` for ${dealt}.` : '.'}${unseen ? ' Something more, out of your sight, burns too.' : ''}` : 'It sears something out of your sight.'),
+  strewOn: (n) => `Burning oil spills from the air, under ${n === 1 ? 'one thing' : `${n} things`}.`,
   flicker: 'You step along the light.',
   flickerHeld: 'Something is standing in that light. You stay where you are.',
   learn: (name) => `Your flame has learnt a new word: ${name}.`,

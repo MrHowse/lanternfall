@@ -2,6 +2,7 @@
 // its public commands and redraws after every one.
 import { Game, MAX_DEPTH, INV_MAX, SAVE_VERSION, xpNeed, ATTRS, ATTR_NAMES, ATTR_BASE, ATTR_MAX, attrCost, buildCost, attrPool, recommendedAttr, validateBuild, attrEffects, applyAncestry, NAMES } from './game.js';
 import { WORKS } from './data/works.js';
+import { packLetters, byLetter } from './letters.js';
 import { TOWN_NAME, STASH_MAX } from './data/shops.js';
 import { CARRIED_TEXT } from './data/carried.js';
 import { Renderer } from './render.js';
@@ -14,6 +15,15 @@ import { AMMO_NAMES } from './archery.js';
 import { EQUIP_SLOTS, SLOT_NAMES, slotsFor, lensFacts } from './data/lenses.js';
 import { INK_WORDS } from './data/inkdark.js';
 
+// The sweep's Playability batch: Escape and the menu (P7), explore again (P2), the drop question (P3).
+const ESC_SWALLOW = 400, ESC_AGAIN = 2000; // ms
+const EXPLORE_ANYWAY = 20; // steps a second x explores past things that are not hunting you
+// Explore or rest refused for something further off than this many tiles: a
+// second press waits a turn (UI.farHold). FAR_RX reads the refusal (game.dangerReason).
+export const FAR_HOLD = 5;
+export const BUMP_GUARD_MS = 600; // UI.heldBump
+export const FAR_RX = /^Not with (.+) in sight \((\d+) tiles? (\S+)\)\./;
+const theName = (n) => (/^the /i.test(n) ? n : `the ${n}`);
 // Keys for commands (directions are handled separately).
 const KEYMAP = { '.': 'wait', ' ': 'wait', Numpad5: 'wait', '5': 'wait', x: 'explore', o: 'explore', r: 'rest', z: 'zap', '>': 'stairs', '<': 'upstairs', g: 'pickup', ',': 'pickup', i: 'inv', t: 'throw', v: 'fire', f: 'lantern', c: 'char', '?': 'help', m: 'sound', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout', Escape: 'menu' };
 Object.assign(KEYMAP, { '[': 'dialdown', ']': 'dialup', d: 'setdown' }); // w1-lantern
@@ -48,6 +58,8 @@ import { installLanternArtsUi } from './ui-lanternarts.js';
 import { installRitesUi } from './ui-rites.js';
 import { installHudTips } from './ui-tips.js';
 import { installModsUi, moddedMark } from './ui-mods.js';
+import { installTouchUi, SHEET_GUARD_MS } from './ui-touch.js';
+import { installTouchControls, defaultAim } from './ui-touchctl.js';
 
 // Every lasting key, and the one way to them (src/store.js).
 import { store, SAVE_KEY, OLD_SAVE_KEY, META_KEY } from './store.js';
@@ -74,7 +86,6 @@ const storageWorks = store.works();
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => document.getElementById(id);
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
-const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 // "a deep ogre", "an ogre", but "the Hollow Warden", "Grubnak", "poison".
 const randomName = () => NAMES[Math.floor(Math.random() * NAMES.length)];
 const signed = (n) => (n > 0 ? '+' + n : n < 0 ? '\u2212' + -n : '\u00b10');
@@ -106,10 +117,47 @@ function patchKids(a, b) {
 
 // The direction keys (arrows, h j k l y u b n, numpad), and the player's own
 // changes to them and to KEYMAP (group 11f): src/keys.js, the sheet src/ui-keys.js.
-import { DIRS, DIR_VECS, effectiveKeymap, effectiveDirs, cleanOverrides, sheetDigit } from './keys.js';
+import { DIRS, DIR_VECS, effectiveKeymap, effectiveDirs, cleanOverrides, sheetDigit, IGNORED_KEYS } from './keys.js';
 import { installKeysUi } from './ui-keys.js';
 // ?cvd=deut|prot|trit: see the page as a colour-blind player would (developers only; src/cvd.js).
 import { installCvd } from './cvd.js';
+
+// After a scroll event on the log: does it follow the newest line? true at the
+// end; false only when a hand scrolled it up within LOG_HAND_MS (a wheel turned
+// up, a finger or the mouse on it); null leaves it as it was. The browser scrolls
+// the log by itself too (rows dropped off the top, a rotation): one such event
+// landing between two quick turns used to read as "scrolled up", and the log
+// stopped following for good (the fun test after the sweep). A phone's log is
+// never scrolled by hand (a tap opens the whole log).
+export const LOG_HAND_MS = 1000;
+export function logFollows(gap, phone, sinceHand) {
+  if (gap < 30) return true;
+  return !phone && sinceHand < LOG_HAND_MS ? false : null;
+}
+
+// Where the Throw sheet opens: the first thing made to be thrown (a flask of
+// oil, a tinderstick), else a dagger, else the first thing not worn and not a
+// potion you know, else fallback. def, worn, known: item -> its def, worn?, identified?
+export function throwPick(list, def, worn, known, fallback = 0) {
+  const at = (f) => list.findIndex((it) => !worn(it) && f(def(it), it));
+  const i = [at((d) => d.kind !== 'potion' && !!d.thrown || !!d.lands), at((d) => d.id === 'dagger'), at((d, it) => !(d.kind === 'potion' && known(it)))].find((n) => n >= 0);
+  return i ?? fallback;
+}
+
+// What renderLog must do to turn the rows it wrote last time (old) into rows:
+// drop that many from the front (the log's window moved on), keep that many
+// after them, and write the rest of rows after those. Pure; tools/test-touch.mjs.
+export function logPatch(old, rows) {
+  let best = { drop: old.length, keep: 0 };
+  // The window slides by a few lines a turn; a merged repeat (×2) changes the last line only.
+  for (let drop = 0; drop <= Math.min(old.length, 40); drop++) {
+    let k = 0;
+    while (k < rows.length && drop + k < old.length && old[drop + k] === rows[k]) k++;
+    if (k > best.keep) best = { drop, keep: k };
+    if (drop + k === old.length) break; // every old row after the dropped ones was kept: the best there is
+  }
+  return best;
+}
 
 // The pack screen's and the shop's kinds, in order: what is not in use is listed
 // under these headings. A kind not named here (a mod's own) goes under Other.
@@ -126,6 +174,11 @@ export const PACK_GROUPS = [
   { name: 'Lenses', kinds: ['lens'] },
   { name: 'Other', kinds: [] },
 ];
+// A choice's key (showChoice): 1-9, then a, b, c... for a tenth option on (the
+// lamp posts list every lit lamp, up to 13). choiceIndex reads a key back, -1 if none.
+const CHOICE_KEYS = '123456789abcdefghijklmnopqrstuvwxyz';
+export const choiceKey = (i) => CHOICE_KEYS[i] ?? '';
+export const choiceIndex = (key) => (typeof key === 'string' && key.length === 1 ? CHOICE_KEYS.indexOf(key.toLowerCase()) : -1);
 export const packGroup = (kind) => { const i = PACK_GROUPS.findIndex((x) => x.kinds.includes(kind)); return i < 0 ? PACK_GROUPS.length - 1 : i; };
 
 // The side panel's numbers that differ between two stats() results, each with
@@ -333,7 +386,8 @@ export class UI {
     addEventListener('keydown', (e) => this.onKey(e));
     const map = $('map');
     map.addEventListener('pointermove', (e) => this.onHover(e));
-    map.addEventListener('pointerleave', () => { this.r.hover = null; this.r.hoverPath = null; $('tip').hidden = true; });
+    // A finger's hover is a hold (src/ui-touchctl.js): it reads a square, and lifting it leaves the card up.
+    map.addEventListener('pointerleave', (e) => { if (e.pointerType === 'touch') return; this.r.hover = null; this.r.hoverPath = null; $('tip').hidden = true; });
     map.addEventListener('click', (e) => this.onClick(e));
     map.addEventListener('contextmenu', (e) => e.preventDefault());
     map.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); this.zoomBy(e.deltaY < 0 ? 2 : -2); } }, { passive: false });
@@ -354,6 +408,20 @@ export class UI {
     });
     $('side').addEventListener('pointerover', (e) => { const m = e.target.closest('[data-mon]'); this.r.highlight = m ? Number(m.dataset.mon) : null; });
     $('side').addEventListener('pointerleave', () => { this.r.highlight = null; });
+    // Whether the log is scrolled to its newest line, kept as you scroll it, so
+    // renderLog need not measure the log (a forced layout) on every turn. Only a
+    // hand scrolls it up: a scroll event also comes from the browser itself (rows
+    // dropped off the top, a rotation), and one landing between two quick turns
+    // once read as "scrolled up" and the log stopped following for good. A phone's
+    // log cannot be scrolled by hand at all (a tap opens the whole log).
+    const log = $('log');
+    let hand = 0;
+    const up = (e) => { if (!(e.deltaY > 0)) hand = Date.now(); }; // a wheel turned up, or a hand on the scrollbar
+    for (const ev of ['wheel', 'pointerdown']) log.addEventListener(ev, up, { passive: true });
+    log.addEventListener('scroll', () => {
+      const f = logFollows(log.scrollHeight - log.scrollTop - log.clientHeight, this.phone, Date.now() - hand);
+      if (f != null) this.logAtBottom = f;
+    }, { passive: true });
     const persist = () => { this.save(true); if (this.chronUnsaved) this.storeChronicle(); }; // and a night that would not fit before
     addEventListener('pagehide', persist);
     document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
@@ -364,6 +432,10 @@ export class UI {
   }
 
   onKey(e) {
+    // The key being handled, for closeModal and endTarget: only an Esc that closes a
+    // sheet or an aim makes the next Esc one too many (escapeOk).
+    this.keyDown = e.key;
+    queueMicrotask(() => { this.keyDown = null; });
     // In a text field only Enter and Esc reach the sheet; a slider (the volumes) has no
     // use for letters, so the keys for sound (m) and the Sound and motion sheet (M),
     // whichever keys they are now, still mute and close the sheet there.
@@ -389,6 +461,8 @@ export class UI {
     if (this.auto) { e.preventDefault(); if (!e.repeat) this.stopAuto(); return; }
     const g = this.game; if (!g || g.s.over) return;
     if (this.targeting) { this.targetKey(e); return; }
+    // Another key on the map since a sheet or aim closed: an Esc after it is a fresh press, not one too many.
+    if (e.key !== 'Escape' && !IGNORED_KEYS.includes(e.key)) this.closedAt = 0;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     // Numpad keys go by position (so they work with NumLock on or off); letters by
     // character, and Shift and a moving letter runs (its upper case finds it).
@@ -397,12 +471,13 @@ export class UI {
     if (dir) {
       e.preventDefault();
       if (e.shiftKey) this.run(dir);
-      else this.do(() => g.move(dir[0], dir[1]));
+      else if (!this.heldBump(dir, e.repeat)) this.do(() => g.move(dir[0], dir[1]));
       return;
     }
     const act = keymap[e.code === 'Numpad5' ? 'Numpad5' : e.key];
     // A held key repeats only waiting and zooming.
     if (e.repeat && !['wait', 'zoomin', 'zoomout'].includes(act)) return;
+    if (act === 'menu' && !this.escapeOk()) { e.preventDefault(); return; }
     if (act) { e.preventDefault(); this.command(act); }
   }
 
@@ -415,11 +490,12 @@ export class UI {
     if (g.s.over && ['help', 'soundsheet', 'menu', 'char'].includes(act) && this.overNow()) return;
     switch (act) {
       case 'wait': this.do(() => g.wait()); break;
-      case 'explore': this.runAuto(() => g.exploreStep(), 'Exploring'); break;
+      case 'explore': this.explore(); break;
       case 'rest': {
         const p = g.player;
         if (p.hp >= p.maxHp && !p.status.poison) { g.msg('You are already rested.', 'dim'); this.after(); break; }
-        this.runAuto(() => g.restStep(), 'Resting', () => g.endRest(), ['poison', 'burning']);
+        const waited = this.waitHeld('rest');
+        this.runAuto(() => this.farHold(g.restStep(), 'rest', waited), 'Resting', () => g.endRest(), ['poison', 'burning']);
         break;
       }
       case 'stairs': this.goStairs(); break;
@@ -453,11 +529,14 @@ export class UI {
     }
   }
 
-  zoomBy(d) {
-    this.r.zoom = Math.max(14, Math.min(44, this.r.zoom + d));
-    this.meta.zoom = this.r.zoom; this.persist(META_KEY, this.meta);
+  zoomBy(d) { this.setZoom(this.r.zoom + d); }
+  // One way to set the zoom (keys, Ctrl+wheel, a pinch: src/ui-touchctl.js). chosen:
+  // keep it, and mark it chosen (a phone you never zoomed on starts closer).
+  setZoom(z, chosen = true) {
+    this.r.zoom = Math.max(14, Math.min(44, Math.round(z / 2) * 2));
+    if (chosen) { this.meta.zoom = this.r.zoom; this.meta.zoomChosen = true; this.persist(META_KEY, this.meta); }
     // The cells move under the pointer: drop the hover until the pointer moves again.
-    this.r.hover = null; this.r.hoverPath = null; $('tip').hidden = true;
+    this.r.hover = null; this.r.hoverPath = null; const tip = typeof document !== 'undefined' && $('tip'); if (tip) tip.hidden = true;
   }
 
   soundLabel() {
@@ -475,6 +554,57 @@ export class UI {
 
   do(fn) { fn(); this.after(); }
 
+  // Auto-explore. A second x at the spot where it was just refused for things
+  // that are not hunting you explores on for EXPLORE_ANYWAY steps (only a hunter
+  // stops it then: game.braveLeft, Playability P2).
+  explore() {
+    const g = this.game, here = () => `${g.s.depth}:${g.player.x},${g.player.y}:${g.s.turn}`;
+    if (this.exploreRefused && this.exploreRefused === here()) {
+      g.braveLeft = EXPLORE_ANYWAY;
+      g.msg('You go on exploring, an eye on it.', 'dim');
+    }
+    this.exploreRefused = null;
+    const waited = this.waitHeld('explore');
+    this.runAuto(() => {
+      const r = this.farHold(g.exploreStep(), 'explore', waited);
+      if (typeof r === 'string' && / Explore again to go on anyway\.$/.test(r)) this.exploreRefused = here();
+      return r;
+    }, 'Exploring', () => { g.braveLeft = 0; });
+  }
+
+  // A peaceful one your light warned off (the Remnants: "Move into them again to
+  // attack"): the bump that would attack must be a fresh press, not a held key's
+  // repeat, a run, or a second press within BUMP_GUARD_MS of the warning. A key
+  // pressed twice while walking killed a whole boat of punt-folk (the fun test
+  // after the sweep). true: the bump is swallowed.
+  heldBump(dir, repeat = false) {
+    const g = this.game, w = g?.s.parleyWarn;
+    if (w == null) return false;
+    const m = g.monsterAt(g.player.x + dir[0], g.player.y + dir[1]);
+    return !!m && m.id === w && (repeat || Date.now() - (this.warnAt || 0) < BUMP_GUARD_MS);
+  }
+
+  // Explore and rest refused for something well off (more than FAR_HOLD tiles)
+  // spend no turn, so pressing again changed nothing while a shambler crawled
+  // over from 11 tiles (the fun test after the sweep: explore looked broken).
+  // The refusal says so, and pressing again on the same turn and spot waits a
+  // turn, watching it, then tries again. r: what the step returned.
+  farHold(r, act, waited = false) {
+    const g = this.game, m = typeof r === 'string' && !/ anyway\.$/.test(r) ? FAR_RX.exec(r) : null;
+    if (!m || Number(m[2]) <= FAR_HOLD) return r;
+    this.holdAt = `${act}:${g.s.depth}:${g.player.x},${g.player.y}:${g.s.turn}`;
+    const again = `${act === 'rest' ? 'Rest' : 'Explore'} again to wait a turn.`;
+    return waited ? `You wait a turn. ${m[1][0].toUpperCase()}${m[1].slice(1)} ${/ and \d+ more$/.test(m[1]) ? 'are' : 'is'} still in sight (${m[2]} tile${m[2] === '1' ? '' : 's'} ${m[3]}). ${again}` : `${r} ${again}`;
+  }
+  // The press after farHold's refusal: wait a turn first (true when it did).
+  waitHeld(act) {
+    const g = this.game, at = this.holdAt;
+    this.holdAt = null;
+    if (!g || at !== `${act}:${g.s.depth}:${g.player.x},${g.player.y}:${g.s.turn}`) return false;
+    g.wait();
+    return true;
+  }
+
   goStairs() {
     const g = this.game, p = g.player, lv = g.level;
     if (g.umbralStairHere?.()) { g.takeUmbralStair(); this.after(); return; } // w2-umbral: the lightless stair
@@ -484,7 +614,7 @@ export class UI {
       this.after(); return;
     }
     const { x, y } = lv.stairs;
-    this.runAuto(() => { const r = g.travelStep(x, y); if (r === 'arrived') { g.descend(); return 'done'; } return r; }, 'Heading for the stairs');
+    this.runAuto(() => { g.autoDescend = true; const r = g.travelStep(x, y); g.autoDescend = false; if (r === 'arrived') { g.descend(); return 'done'; } return r; }, 'Heading for the stairs');
   }
 
   // '<': climb, or walk to the stairs up (every depth has them where you arrived).
@@ -505,7 +635,7 @@ export class UI {
       const p = g.player, nx = p.x + dir[0], ny = p.y + dir[1];
       // Stop for an awake monster you can actually see (not ones a potion of clarity lets you sense).
       if (!first && g.threats().some((m) => g.vis[idx(g.level, m.x, m.y)])) return 'stop';
-      if (!g.walkableAt(nx, ny) || g.monsterAt(nx, ny) || tileAt(g.level, nx, ny) === T.DOOR) return first ? (g.move(dir[0], dir[1]), 'stop') : 'stop';
+      if (!g.walkableAt(nx, ny) || g.monsterAt(nx, ny) || tileAt(g.level, nx, ny) === T.DOOR) return first && !this.heldBump(dir, true) ? (g.move(dir[0], dir[1]), 'stop') : 'stop';
       g.move(dir[0], dir[1]);
       if (++steps > 60) return 'stop';
       const now = open();
@@ -527,7 +657,10 @@ export class UI {
     const tick = () => {
       if (this.auto !== me) return;
       g.interrupt = null;
+      g.blockAt = null;
+      const said = g.msgCount;
       const r = step();
+      if (r === 'blocked' && g.msgCount === said) g.msg(this.blockedLine(), 'dim'); // never a silent stop (P8)
       this.after();
       if (r !== null || (g.interrupt && !ignore.includes(g.interrupt)) || g.s.over || g.s.pendingPerks || g.s.pendingChoice?.kind === 'dawnstone') {
         if (typeof r === 'string' && !['arrived', 'rested', 'over', 'blocked', 'done', 'stop'].includes(r)) { g.msg(r, g.blocker && r === g.lastBlock ? 'warn' : 'info'); }
@@ -538,6 +671,14 @@ export class UI {
       me.timer = setTimeout(tick, this.autoDelay ? this.autoDelay() : this.r.reduced ? 10 : 45); // pace: src/ui-pace.js
     };
     tick();
+  }
+
+  // Why a walk stopped when nothing else said: what stands on the next square.
+  blockedLine() {
+    const g = this.game, at = g.blockAt;
+    const m = at && g.monsterAt(at[0], at[1]);
+    if (m && g.canSee(m)) return `${g.name(m, true)} is in the way.`;
+    return 'Something is in the way.';
   }
 
   // redraw = false: the caller draws next (a new loop, a new game), so nothing in after() starts one here.
@@ -562,7 +703,7 @@ export class UI {
   }
 
   onHover(e) {
-    const g = this.game; if (!g || !g.level) return;
+    const g = this.game; if (!g || !g.level || e.pointerType === 'touch') return;
     this.pointer = { clientX: e.clientX, clientY: e.clientY, px: g.player.x, py: g.player.y };
     const c = this.cellFromEvent(e); if (!c) return;
     const same = this.r.hover && this.r.hover.x === c.x && this.r.hover.y === c.y;
@@ -582,7 +723,8 @@ export class UI {
     this.sfx.ensure();
     if (this.auto) { this.stopAuto(); return; }
     const c = this.cellFromEvent(e); if (!c) return;
-    if (this.targeting) { this.setTarget(c.x, c.y); this.fire(); return; }
+    // A finger aims with the first tap and lets fly with a second on the same square (src/ui-touchctl.js).
+    if (this.targeting) { if (this.tapAim?.(c)) return; this.setTarget(c.x, c.y); this.fire(); return; }
     const p = g.player, lv = g.level;
     if (c.x === p.x && c.y === p.y) {
       if (g.itemsAt(p.x, p.y).length) this.do(() => g.pickup());
@@ -595,7 +737,7 @@ export class UI {
     }
     const m = g.monsterAt(c.x, c.y);
     if (m && g.canSee(m) && !m.disguised) { this.clickMonster(m.id); return; } // a disguise is walked to as the item it passes for
-    if (cheb(c.x, c.y, p.x, p.y) === 1) { this.do(() => g.move(c.x - p.x, c.y - p.y)); return; }
+    if (cheb(c.x, c.y, p.x, p.y) === 1) { if (!this.heldBump([c.x - p.x, c.y - p.y])) this.do(() => g.move(c.x - p.x, c.y - p.y)); return; }
     if (!inside(lv, c.x, c.y) || !lv.seen[idx(lv, c.x, c.y)]) return;
     this.runAuto(() => g.travelStep(c.x, c.y), 'Travelling');
   }
@@ -619,7 +761,7 @@ export class UI {
     const g = this.game, p = g.player;
     const m = g.s.monsters.find((q) => q.id === id); if (!m) return;
     if (this.targeting) { this.setTarget(m.x, m.y); return; }
-    if (cheb(m.x, m.y, p.x, p.y) === 1) { this.do(() => g.move(m.x - p.x, m.y - p.y)); return; }
+    if (cheb(m.x, m.y, p.x, p.y) === 1) { if (!this.heldBump([m.x - p.x, m.y - p.y])) this.do(() => g.move(m.x - p.x, m.y - p.y)); return; }
     this.runAuto(() => {
       if (m.hp <= 0) return 'done';
       if (cheb(m.x, m.y, p.x, p.y) === 1) { g.move(m.x - p.x, m.y - p.y); return 'done'; }
@@ -719,15 +861,19 @@ export class UI {
     const d = g.idef(it), kind = d.kind;
     if (mode === 'zap' && g.isKnown(it) && !(it.charges > 0)) { g.msg(kind === 'staff' ? g.staffEmptyText(it) : `Your ${g.itemName(it, false)} is out of charges.`, 'dim'); this.after(); return; }
     const reach = mode === 'zap' ? d.range ?? 8 : mode === 'fire' ? g.shotRange() : mode === 'hook' ? g.hookReach() : g.throwRange();
-    const list = g.visibleMonsters().filter((m) => cheb(m.x, m.y, p.x, p.y) <= reach && !m.disguised && !g.harmless(m) && (mode !== 'hook' || !!g.hookPath(m.x, m.y, true).target))
-      .sort((a, b) => (a.asleep - b.asleep) || cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
+    const list = g.visibleMonsters().filter((m) => cheb(m.x, m.y, p.x, p.y) <= reach && !m.disguised && !g.harmless(m) && (mode !== 'hook' || !!g.hookPath(m.x, m.y, true).target));
+    // A throw goes first at something it can reach: a flask aimed past a sleeper
+    // in the line burst on the sleeper (the fun test after the sweep).
+    const blocked = new Map(list.map((m) => { const path = mode === 'throw' ? g.throwPath(m.x, m.y, true) : null, e = path?.[path.length - 1]; return [m, path ? +!(e && e[0] === m.x && e[1] === m.y) : 0]; }));
+    list.sort((a, b) => (blocked.get(a) - blocked.get(b)) || (a.asleep - b.asleep) || cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
     const shape = mode === 'zap' ? g.zapShape(it) : null;
     this.targeting = { mode, itemId, shape, list, i: 0, radius: mode === 'throw' && (kind === 'potion' || kind === 'oil' || d.aoe) ? d.aoe || 1 : 0 };
     const verb = mode === 'zap' ? 'Zap' : mode === 'fire' ? 'Shoot' : mode === 'hook' ? 'Hook' : 'Throw';
     this.targeting.label = `${verb} ${mode === 'fire' || mode === 'hook' ? `${mode === 'hook' ? 'with ' : ''}your ${g.itemName(it)}` : g.itemName({ ...it, qty: 1 })}: aim with mouse or arrows, Tab cycles targets, Enter ${verb.toLowerCase()}s, Esc cancels`;
     if (mode === 'hook' && !list.length) this.targeting.label = `Hook with your ${g.itemName(it)}: nothing in reach. It reaches ${g.hookReach()} tiles, over open ground. Esc cancels`;
-    const first = list[0];
-    this.setTarget(first ? first.x : p.x + 1, first ? first.y : p.y);
+    // With nothing in reach: reach squares off the way you last stepped, or the clearest way (never the square beside you).
+    const first = list[0] || defaultAim(g, reach, this.lastStep);
+    this.setTarget(first.x, first.y);
   }
 
   setTarget(x, y) {
@@ -822,11 +968,16 @@ export class UI {
     this.after();
   }
 
-  endTarget() { this.targeting = null; this.r.target = null; this.banner(null); }
+  endTarget() { this.targeting = null; this.r.target = null; this.banner(null); if (this.keyDown === 'Escape') this.closedAt = Date.now(); }
 
   // ---------- after every action ----------
   after() {
     const g = this.game; if (!g) return;
+    // The way you last stepped (the aim's first square, defaultAim).
+    const pp = g.player, was = this.stepFrom;
+    if (was && was.g === g && was.d === g.s.depth && Math.max(Math.abs(pp.x - was.x), Math.abs(pp.y - was.y)) === 1) this.lastStep = [pp.x - was.x, pp.y - was.y];
+    this.stepFrom = { g, d: g.s.depth, x: pp.x, y: pp.y };
+    if ((g.s.parleyWarn ?? null) !== (this.warnSeen ?? null)) { this.warnSeen = g.s.parleyWarn ?? null; this.warnAt = Date.now(); } // heldBump
     this.legendHook();
     if (g.fx.some((e) => e.t === 'level')) this.save(true);
     this.sfx.forward(g); // sounds for this action's effects (src/audio.js)
@@ -835,6 +986,9 @@ export class UI {
     this.renderLog();
     this.refreshHover();
     if (++this.actions % 12 === 0 || this.saveText === null) this.save(true); // and at once while the save is gone since a clear (storageCleared)
+    // Putting on or taking off gear can take no turn: save it now, as iOS may close a hidden tab unasked.
+    const eq = JSON.stringify(g.player.equip || null);
+    if (eq !== this.equipSeen) { if (this.equipSeen != null && this.equipGame === g) this.save(true); this.equipSeen = eq; this.equipGame = g; }
     if (g.s.over && !this.overShown) {
       this.overShown = true;
       // The finished save goes first: it can never be continued, and its room
@@ -845,9 +999,14 @@ export class UI {
       // (Unless a new descent has been started in the meantime.) A win gets time for the dawn.
       this.overTimer = setTimeout(() => { this.overTimer = null; if (this.game === g) this.showGameOver(); }, g.s.won ? 2800 : 1300);
     } else if (!g.s.over) this.overShown = false;
-    if (g.s.pendingPerks && !g.s.over && !this.modalKey && !this.auto) this.showPerks();
-    else if (g.s.pendingChoice && !g.s.over && !this.modalKey && !this.auto) this.showChoice();
-    else if (g.s.shop && !g.s.over && !this.modalKey && !this.auto) this.showShop();
+    // A sheet that opens by itself lands where you were tapping: the next
+    // SHEET_GUARD_MS of clicks on it are dropped (src/ui-touch.js), so a tap
+    // meant for a monster never picks a perk unseen.
+    const opens = !g.s.over && !this.modalKey && !this.auto;
+    if (opens && (g.s.pendingPerks || g.s.pendingChoice || g.s.shop)) this.sheetGuardUntil = performance.now() + SHEET_GUARD_MS;
+    if (g.s.pendingPerks && opens) this.showPerks();
+    else if (g.s.pendingChoice && opens) this.showChoice();
+    else if (g.s.shop && opens) this.showShop();
   }
 
   // In the moment before the game-over sheet comes up, a sheet asked for (Menu,
@@ -921,6 +1080,12 @@ export class UI {
     const prevNeed = p.level > 1 ? xpNeed(p.level - 1) : 0, need = xpNeed(p.level);
     const place = g.s.depth === 0 ? TOWN_NAME : `${g.depthName()} · ${g.s.depth}`;
     $('where').textContent = `${p.name ? p.name + ' · ' : ''}${place} · turn ${g.s.turn} · ${p.gold || 0} gold`;
+    // On the Dawn Road the stone cannot be shuttered, so the button does not offer to.
+    $('lantern-label').textContent = st.stone ? 'Stone: no shutter' : st.lantern === 'set' ? (g.player.lantern.x === g.player.x && g.player.lantern.y === g.player.y && g.player.lantern.depth === g.s.depth ? 'Pick up lantern' : 'Lantern set down') : st.lantern === 'none' ? 'No lantern' : st.dial > 0 ? 'Shutter lantern' : 'Open lantern';
+    // A phone's side panel is a drawer: while it is shut, nothing in it is drawn
+    // (src/ui-touch.js draws it when it opens). The HP strip shows the vitals.
+    if (this.sideHidden?.()) { this.sideStale = true; return; }
+    this.sideStale = false;
     const kin = this.buildLabel({ ancestry: g.s.ancestry, calling: g.s.kit, loadout: g.s.loadout });
     const at = p.attr || {};
     this.putHtml($('vitals'), `
@@ -935,23 +1100,13 @@ export class UI {
         <div tabindex="0"><b>${st.ac}</b><small>armour</small></div>
       </div>
       <button class="attrs-mini" id="v-attrs" title="Character sheet (c)" aria-label="Attributes: ${ATTRS.map((k) => `${ATTR_NAMES[k]} ${at[k] ?? 10}`).join(', ')}. Open the character sheet.">${ATTRS.map((k) => `<span><b>${at[k] ?? 10}</b><small>${ATTR_NAMES[k]}</small></span>`).join('')}</button>`);
-    const chips = [];
-    const S = p.status;
-    const lab = { haste: ['Hasted', 'good'], mind: ['Sensing life', 'good'], confused: ['Confused', 'bad'], poison: ['Poisoned', 'bad'], burning: ['Burning', 'bad'], asleep: ['Asleep', 'bad'], slow: ['Slowed', 'bad'], invisible: ['Unseen', 'good'], ...BREW_TEXT.chips };
-    for (const k of Object.keys(S)) if (lab[k]) chips.push(`<span class="chip ${lab[k][1]}">${lab[k][0]} ${S[k]}</span>`);
-    if (st.fury) chips.push('<span class="chip good">Last stand</span>');
-    if (g.s.recall) chips.push(`<span class="chip magic">Recall in ${g.s.recall}</span>`);
-    if (p.oil <= 0) chips.push('<span class="chip bad">No light</span>');
-    else if (p.oil < 200) chips.push('<span class="chip bad">Oil low</span>');
-    this.putHtml($('statuses'), chips.join(''));
-    // On the Dawn Road the stone cannot be shuttered, so the button does not offer to.
-    $('lantern-label').textContent = st.stone ? 'Stone: no shutter' : st.lantern === 'set' ? (g.player.lantern.x === g.player.x && g.player.lantern.y === g.player.y && g.player.lantern.depth === g.s.depth ? 'Pick up lantern' : 'Lantern set down') : st.lantern === 'none' ? 'No lantern' : st.dial > 0 ? 'Shutter lantern' : 'Open lantern';
+    this.putHtml($('statuses'), this.statusChips(st));
     this.renderSideBlocks(); // the lantern gauge and other side-panel extras
 
     const vm = g.visibleMonsters().sort((a, b) => cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
     this.putHtml($('sight'), vm.length ? vm.slice(0, 8).map((m) => {
       const d = g.describeMonster(m), f = m.hp / m.maxHp;
-      return `<button class="row" data-mon="${m.id}"><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span>
+      return `<button class="row" data-mon="${m.id}" data-tip-fn="mon"><span class="g" style="color:${d.colour}">${esc(d.glyph)}</span>
         <span class="nm">${esc(d.name)}<span class="sr-only"> (${g.describeHurt(m) || 'unhurt'})</span><div class="mhp"><i style="width:${(f * 100).toFixed(0)}%;background:${f > 0.5 ? '#7ddf6a' : f > 0.25 ? '#ffc24d' : '#ff5a4a'}"></i></div></span>
         <span class="r">${esc(d.state)}</span></button>`;
     }).join('') + (vm.length > 8 ? `<div class="empty">and ${vm.length - 8} more</div>` : '') : '<div class="empty">Nothing you can see.</div>');
@@ -970,23 +1125,24 @@ export class UI {
       const d = g.idef(it);
       const glyph = `<span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span>`;
       if (it.cursed && !it.veiled) {
-        cursedGear.push(`<button class="row cur" data-item="${it.id}" title="${esc(g.itemName(it))}">${glyph}<span class="nm">${esc(g.curseName(it))}</span><span class="r"><b style="color:#b07aff">cursed</b></span></button>`);
+        cursedGear.push(`<button class="row cur" data-item="${it.id}" data-tip-fn="item" title="${esc(g.itemName(it))}">${glyph}<span class="nm">${esc(g.curseName(it))}</span><span class="r"><b style="color:#b07aff">cursed</b></span></button>`);
         continue;
       }
       const info = d.kind === 'weapon' ? `damage ${diceRange(d.dmg).join('-')}` : d.kind === 'armour' ? `armour ${d.ac + (it.ench || 0)}` : d.kind === 'lens' ? 'on the glass' : SLOT_NAMES[slot] || d.kind;
-      gear.push(`<button class="row half" data-item="${it.id}" title="${esc(g.itemName(it))} (${esc(info)})">${glyph}<span class="nm">${esc(g.itemName(it))}</span></button>`);
+      gear.push(`<button class="row half" data-item="${it.id}" data-tip-fn="item" title="${esc(g.itemName(it))} (${esc(info)})">${glyph}<span class="nm">${esc(g.itemName(it))}</span></button>`);
     }
     gear.unshift(...cursedGear); // cursed pieces first, so the pairs below keep slot order with no gaps
     if (free.length) gear.push(`<div class="row free" title="Empty slots"><span class="g" style="color:#555">-</span><span class="nm" style="color:var(--dim)">free: ${esc(free.join(', '))}</span><span></span></div>`);
     this.putHtml($('gear'), gear.join(''));
     const pack = p.inv.filter((it) => !g.isEquipped(it));
     $('pack-count').textContent = `${p.inv.length} / ${INV_MAX}`;
-    // By kind, under small headings, as the pack screen lists it (PACK_GROUPS); letters unchanged.
+    // By kind, under small headings, as the pack screen lists it (PACK_GROUPS); each item keeps its letter (src/letters.js).
+    packLetters(p.inv);
     this.putHtml($('pack'), pack.length ? this.groupedRows(this.inUseFirst(pack), (it) => {
       const d = g.idef(it);
       // A staff says when its next charge comes back (src/staves.js).
       const tip = d.kind === 'staff' ? ` title="${esc(g.staffFacts(it))}"` : '';
-      return `<button class="row" data-item="${it.id}"${tip}><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${LETTERS[p.inv.indexOf(it)]}</span></button>`;
+      return `<button class="row" data-item="${it.id}" data-tip-fn="item"${tip}><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span class="nm">${esc(g.itemName(it))}</span><span class="r">${it.letter}</span></button>`;
     }) : '<div class="empty">Empty.</div>');
     this.r.minimap($('mini'));
     // Focus goes to the new copy of a row redrawn from under it, without its tooltip (src/ui-tips.js).
@@ -1010,14 +1166,46 @@ export class UI {
     this.markLegends?.(); // its marks are classes, which the patch set back
   }
 
+  // The status chips (the side panel's, and the phone's HP strip's).
+  statusChips(st = this.game.stats()) {
+    const g = this.game, p = g.player, chips = [];
+    const S = p.status;
+    const lab = { haste: ['Hasted', 'good'], mind: ['Sensing life', 'good'], confused: ['Confused', 'bad'], poison: ['Poisoned', 'bad'], burning: ['Burning', 'bad'], asleep: ['Asleep', 'bad'], slow: ['Slowed', 'bad'], invisible: ['Unseen', 'good'], ...BREW_TEXT.chips };
+    for (const k of Object.keys(S)) if (lab[k]) chips.push(`<span class="chip ${lab[k][1]}">${lab[k][0]} ${S[k]}</span>`);
+    if (st.fury) chips.push('<span class="chip good">Last stand</span>');
+    if (g.s.recall) chips.push(`<span class="chip magic">Recall in ${g.s.recall}</span>`);
+    if (p.oil <= 0) chips.push('<span class="chip bad">No light</span>');
+    else if (p.oil < 200) chips.push('<span class="chip bad">Oil low</span>');
+    return chips.join('');
+  }
+
+  // The last 80 lines, merged. Only what changed is written (logPatch): most
+  // turns add a line or two at the end, and rewriting all 80 cost a phone more
+  // than the game itself did (group 14's frame-time check). Whether to follow
+  // the newest line comes from the scroll listener in bind(), not a measurement.
   renderLog() {
     const g = this.game, el = $('log'), log = g.s.log;
     const lines = log.slice(-80);
     const t = g.s.turn;
+    const rows = mergeLog(lines).map((l) => `<p class="c-${l.cls || 'info'}${t - l.turn > 2 ? ' old' : ''}">${esc(l.text)}${l.n > 1 ? `<span class="n">×${l.n}</span>` : ''}</p>`);
     // Stay at the newest message, unless you have scrolled up to read older ones.
-    const stick = this.logStick || el.scrollHeight - el.scrollTop - el.clientHeight < 30;
-    el.innerHTML = mergeLog(lines).map((l) => `<p class="c-${l.cls || 'info'}${t - l.turn > 2 ? ' old' : ''}">${esc(l.text)}${l.n > 1 ? `<span class="n">×${l.n}</span>` : ''}</p>`).join('');
-    if (stick) el.scrollTop = el.scrollHeight;
+    const stick = this.logStick || this.logAtBottom !== false;
+    const old = this.logRows && el.children.length === this.logRows.length ? this.logRows : null;
+    const patch = old ? logPatch(old, rows) : { drop: 0, keep: 0 };
+    if (!old) el.innerHTML = rows.join('');
+    else if (patch.drop || patch.keep < rows.length || patch.keep < old.length - patch.drop) {
+      for (let i = 0; i < patch.drop; i++) el.firstElementChild.remove();
+      while (el.children.length > patch.keep) el.lastElementChild.remove();
+      if (patch.keep < rows.length) el.insertAdjacentHTML('beforeend', rows.slice(patch.keep).join(''));
+    }
+    this.logRows = rows;
+    // The scroll waits for the next frame: setting scrollTop now would force a
+    // layout in the middle of the turn, and the frame lays out anyway.
+    if (stick && (!old || patch.keep < rows.length || patch.drop) && !this.logScrollQueued) {
+      this.logScrollQueued = true;
+      const go = () => { this.logScrollQueued = false; $('log').scrollTop = 1e9; }; // the browser stops it at the end
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(go); else go();
+    }
     this.logStick = false;
     // Screen readers hear only what is new since last time.
     const last = log[log.length - 1];
@@ -1103,6 +1291,7 @@ export class UI {
     this.sheetTrail = null;
     const back = this.modalReturn;
     this.modalReturn = null;
+    if (this.keyDown === 'Escape') this.closedAt = Date.now(); // closed by Esc: a second press at once is swallowed (escapeOk)
     if (this.game) this.after();
     // Focus goes back to what opened the sheet, unless after() opened the next one (a level-up, a shop).
     if ($('modal').hidden) this.focusOpener(back); else this.modalReturn ||= back;
@@ -1125,6 +1314,23 @@ export class UI {
     // (A dial notch or lantern button is looked for only in its own block: another block has its own.)
     const el = r.el.isConnected ? r.el : (r.sel && (box?.querySelector(r.sel) || (!/^\[data-(dial|lact)=/.test(r.sel) && document.querySelector(r.sel)))) || near();
     if (el && !el.disabled && el.getClientRects().length) el.focus({ preventScroll: true });
+  }
+
+  // Escape on the map (Playability P7): never straight out of a fight. Swallowed
+  // just after an Esc closed an aim or a sheet (ESC_SWALLOW ms: the same press, or
+  // one too many; another key in between, or a sheet closed some other way, does not count); with a danger in view, the first asks and a second within
+  // ESC_AGAIN ms opens the menu. True when the menu may open.
+  escapeOk() {
+    const g = this.game, now = Date.now();
+    if (now - (this.closedAt || -Infinity) < ESC_SWALLOW) return false;
+    if (g && !g.s.over && g.dangers().length && !(this.escArm && now - this.escArm < ESC_AGAIN)) {
+      this.escArm = now;
+      g.msg('Press Esc again for the menu.', 'dim');
+      this.after();
+      return false;
+    }
+    this.escArm = 0;
+    return true;
   }
 
   showTitle() {
@@ -1413,7 +1619,9 @@ export class UI {
       const nm = $('c-name');
       nm.oninput = () => { d.name = nm.value; const h = $('sheet').querySelector('.preview h4'); if (h) h.textContent = `${d.name.trim() || 'Your character'}, ${withArticle(this.buildLabel(d))}`; };
       $('c-rname').onclick = () => { d.name = randomName(); draw(); };
-      $('c-rec').onclick = () => { recommend(); draw(); };
+      // Recommended hands the focus to Begin, so the Enter that follows begins
+      // (it pressed Recommended again before: Playability P10).
+      $('c-rec').onclick = () => { recommend(); draw(); $('c-go')?.focus({ preventScroll: true }); };
       $('c-rand').onclick = () => {
         const pick = (list) => { const ok = list.filter((x) => this.unlocked(x)); return ok[Math.floor(Math.random() * ok.length)].id; };
         d.ancestry = pick(reg.ancestries); d.calling = pick(reg.callings); d.name = randomName(); d.loadout = null;
@@ -1421,6 +1629,7 @@ export class UI {
         for (let guard = 0; guard < 100 && left() > 0; guard++) { const k = ATTRS[Math.floor(Math.random() * 4)]; if (canUp(k)) d.attr[k]++; else if (!ATTRS.some(canUp)) break; }
         touched = true;
         draw();
+        $('c-go')?.focus({ preventScroll: true }); // as Recommended does
       };
       $('c-go').onclick = begin;
       $('c-back').onclick = back;
@@ -1504,7 +1713,8 @@ export class UI {
   }
 
   // ---------- shrine altars and other one-off choices (game.s.pendingChoice) ----------
-  // Number keys pick an option; Esc (or the last button) walks away and leaves it for later.
+  // Number keys pick an option (1-9, then a, b, c... past nine: choiceKey); Esc
+  // (or the last button) walks away and leaves it for later.
   showChoice() {
     const g = this.game, c = g.s.pendingChoice;
     if (!c) return;
@@ -1521,11 +1731,12 @@ export class UI {
       <p>${esc(c.text || '')}</p>
       ${c.note ? `<p class="c-amber">${esc(c.note)}</p>` : ''}
       ${stone ? '<p class="stone-note">Time stands still until you choose. Whatever you pick, lifting the stone has already won the night.</p>' : ''}
-      <div class="perks${stone ? ' stone' : ''}">${c.options.map((o, i) => `<button class="perk" data-i="${i}"><kbd>${i + 1}</kbd><b>${esc(o.name)}</b><span>${esc(o.desc)}</span></button>`).join('')}</div>
+      <div class="perks${stone ? ' stone' : ''}${c.options.length > 4 ? ' list' : ''}">${c.options.map((o, i) => `<button class="perk" data-i="${i}"><kbd>${choiceKey(i)}</kbd><b>${esc(o.name)}</b><span>${esc(o.desc)}</span></button>`).join('')}</div>
       <div class="btns"><button class="btn" id="c-leave"><kbd>Esc</kbd> ${leaveLabel}</button></div>`,
     (e) => {
       if (e.key === 'Escape') { e.preventDefault(); leave(); return; }
-      const n = sheetDigit(e); if (n >= 1 && n <= c.options.length) pick(n - 1);
+      if (/^Numpad/.test(e.code || '')) return; // a numpad key picks nothing in a sheet (as sheetDigit)
+      const n = choiceIndex(e.key); if (n >= 0 && n < c.options.length) pick(n);
     }, false);
     for (const b of document.querySelectorAll('.perk')) b.onclick = () => pick(Number(b.dataset.i));
     $('c-leave').onclick = leave;
@@ -1580,8 +1791,14 @@ export class UI {
       if (!list.length) { g.msg('You have no wand or staff to zap.', 'dim'); this.after(); return; }
       if (list.length === 1) { this.startZap(list[0].id); return; }
     }
-    let sel = Math.max(0, list.findIndex((it) => it.id === selectId));
-    const letter = (it) => LETTERS[inv.indexOf(it)];
+    // Opened from the side panel: that item. Otherwise the first thing you could
+    // use, not the weapon in your hand (whose button would be Remove).
+    let sel = selectId != null ? Math.max(0, list.findIndex((it) => it.id === selectId)) : Math.max(0, list.findIndex((it) => !g.isEquipped(it)));
+    // Throwing opens on something made to be thrown (a flask, a dart), never on a
+    // potion you know (Enter would have thrown your healing: the fun test after the sweep).
+    if (mode === 'throw' && selectId == null) sel = throwPick(list, (it) => g.idef(it), (it) => g.isEquipped(it), (it) => g.isKnown(it), sel);
+    packLetters(inv);
+    const letter = (it) => it.letter;
     const verb = (it) => {
       const d = g.idef(it);
       if (slotsFor(d.kind).length) return g.isEquipped(it) ? 'Remove' : d.kind === 'weapon' ? 'Wield' : d.kind === 'lens' ? 'Fit' : 'Wear';
@@ -1599,15 +1816,16 @@ export class UI {
           <div class="detail">${it ? `
             <h3><span class="g" style="color:${g.itemColour(it)}">${esc(d.glyph)}</span><span id="i-sel">${esc(g.itemName(it))}</span></h3>
             ${facts ? `<p class="k">${facts}</p>` : ''}
+            ${dropAsk === it.id ? `<p class="drop-ask" role="alert" style="color:var(--amber,#ffb860)">Drop ${esc(theName(g.itemName(it, false)))} you are ${g.idef(it).kind === 'weapon' ? 'wielding' : 'wearing'}? Drop again to let it go.</p>` : ''}
             ${mode === 'use' ? this.compareHtml(it, known) : ''}
             <p>${esc(known ? d.desc : 'You don’t know what this does yet. Use it to find out, or throw it at something.')}</p>
             <div class="btns">
               ${mode === 'throw' ? '<button class="btn main" id="i-throw" aria-describedby="i-sel"><kbd>Enter</kbd> Throw</button>' : `<button class="btn main" id="i-use" aria-describedby="i-sel"><kbd>Enter</kbd> ${verb(it)}</button><button class="btn" id="i-throw"><kbd>T</kbd> Throw</button>`}
-              <button class="btn" id="i-drop"><kbd>D</kbd> Drop</button>
+              <button class="btn" id="i-drop"><kbd>D</kbd> ${dropAsk === it.id ? 'Yes, drop it' : 'Drop'}</button>
               <button class="btn" id="i-close"><kbd>Esc</kbd> Close</button>
             </div>` : ''}</div>
         </div>
-        <p style="color:var(--dim);font-size:14px">Press an item’s letter (or use the arrow keys) to choose it. Esc closes. ${inv.length} of ${INV_MAX} slots used.</p>`;
+        <p style="color:var(--dim);font-size:14px"><span class="kb-only">Press an item’s letter (or use the arrow keys) to choose it. Esc closes. </span>${inv.length} of ${INV_MAX} slots used.</p>`;
       for (const b of document.querySelectorAll('.inv .row')) b.onclick = () => { sel = Number(b.dataset.i); draw(); };
       const use = $('i-use'), thr = $('i-throw'), drop = $('i-drop');
       if (use) use.onclick = () => doUse();
@@ -1627,20 +1845,27 @@ export class UI {
       this.closeModal(); g.useItem(it.id); this.after();
     };
     const doThrow = () => { const it = list[sel]; this.closeModal(); this.startThrow(it.id); };
-    const doDrop = () => { const it = list[sel]; this.closeModal(); g.drop(it.id); this.after(); };
+    // Dropping what you wear or wield asks first (P3): Drop again to let it go.
+    let dropAsk = null;
+    const doDrop = () => {
+      const it = list[sel];
+      if (g.isEquipped(it) && dropAsk !== it.id && !g.isStuck?.(it)) { dropAsk = it.id; draw(); return; }
+      this.closeModal(); g.drop(it.id); this.after();
+    };
     this.openModal('', (e) => {
       // The key that opened the menu (i, z or t, or the key you chose for it) closes it,
       // unless it is also the letter of an item here.
       const own = { use: 'inv', zap: 'zap', throw: 'throw' }[mode];
-      const byLetter = e.key.length === 1 ? list.indexOf(inv[LETTERS.indexOf(e.key)]) : -1;
-      if (e.key === 'Escape' || (this.keymap[e.key] === own && byLetter < 0)) { e.preventDefault(); this.closeModal(); return; }
+      const hit = e.key.length === 1 ? byLetter(inv, e.key) : null;
+      const byLetterAt = hit ? list.indexOf(hit) : -1;
+      if (e.key === 'Escape' || (this.keymap[e.key] === own && byLetterAt < 0)) { e.preventDefault(); this.closeModal(); return; }
       if (e.key === 'Enter') { e.preventDefault(); mode === 'throw' ? doThrow() : doUse(); return; }
       if (e.key === 'T') { doThrow(); return; }
       if (e.key === 'D') { doDrop(); return; }
       if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(list.length - 1, sel + 1); draw(); return; }
       if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); draw(); return; }
-      if (byLetter >= 0) {
-        sel = byLetter;
+      if (byLetterAt >= 0) {
+        sel = byLetterAt;
         if (mode === 'throw') doThrow(); else if (mode === 'zap') doUse(); else draw();
       }
     });
@@ -1834,15 +2059,15 @@ export class UI {
           ${facts ? `<p class="k">${facts}</p>` : ''}
           ${this.compareHtml(it, known)}
           <p>${esc(known ? d.desc : 'You don’t know what this does yet.')}</p>` : '<p class="k">Nothing chosen.</p>'}
-          <div class="btns">
-            ${it ? `<button class="btn main" id="s-act"${can && !stashFull ? '' : ' disabled'}><kbd>Enter</kbd> ${esc(stashFull ? 'The chest is full' : verb)}</button>` : ''}
-            ${canTakeOff ? '<button class="btn" id="s-off"><kbd>R</kbd> Take it off</button>' : ''}
-            ${svcs.map((v, k) => { const c = v.cost(g); return `<button class="btn svc" data-k="${k}" title="${esc(v.desc || '')}"${c == null || c > (p.gold || 0) ? ' disabled' : ''}><kbd>${k + 1}</kbd> ${esc(v.name)}${noteOf(v) ? ` <small>(${esc(noteOf(v))})</small>` : c == null ? ' <small>(not needed)</small>' : c ? ` <small>${c} gold</small>` : ' <small>free</small>'}</button>`; }).join('')}
-            <button class="btn" id="s-leave"><kbd>Esc</kbd> Leave</button>
-          </div>
           ${note ? `<p class="note">${esc(note)}</p>` : ''}
         </div>
-        <p class="hint">Arrows choose, <kbd>←</kbd> <kbd>→</kbd> switch between ${home ? 'chest' : 'shop'} and pack.${home ? '' : ' Prices in gold.'}</p>`;
+        <p class="hint"><span class="kb-only">Arrows choose, <kbd>←</kbd> <kbd>→</kbd> switch between ${home ? 'chest' : 'shop'} and pack.</span>${home ? '' : ' Prices in gold.'}</p>
+        <div class="btns sticky">
+          ${it ? `<button class="btn main" id="s-act"${can && !stashFull ? '' : ' disabled'}><kbd>Enter</kbd> ${esc(stashFull ? 'The chest is full' : verb)}</button>` : ''}
+          ${canTakeOff ? '<button class="btn" id="s-off"><kbd>R</kbd> Take it off</button>' : ''}
+          ${svcs.map((v, k) => { const c = v.cost(g); return `<button class="btn svc" data-k="${k}" title="${esc(v.desc || '')}"${c == null || c > (p.gold || 0) ? ' disabled' : ''}><kbd>${k + 1}</kbd> ${esc(v.name)}${noteOf(v) ? ` <small>(${esc(noteOf(v))})</small>` : c == null ? ' <small>(not needed)</small>' : c ? ` <small>${c} gold</small>` : ' <small>free</small>'}</button>`; }).join('')}
+          <button class="btn" id="s-leave"><kbd>Esc</kbd> Leave</button>
+        </div>`;
       for (const b of document.querySelectorAll('.trade .row')) b.onclick = () => { side = b.dataset.side; sel[side] = Number(b.dataset.i); note = ''; draw(); };
       for (const b of document.querySelectorAll('.btn.svc')) b.onclick = () => pay(Number(b.dataset.k));
       if ($('s-act')) $('s-act').onclick = act;
@@ -1886,13 +2111,17 @@ export class UI {
       const seq = g.msgCount; fn(); note = g.msgCount !== seq ? g.s.log[g.s.log.length - 1].text : ''; this.boardArmed.clear(); this.after(); draw();
       if (!$('modal').hidden && !$('sheet').contains(document.activeElement)) { const el = again && $('sheet').querySelector(again); (el && !el.disabled ? el : $('sheet')).focus({ preventScroll: true }); }
     };
+    // Each posted contract keeps the number it had when the board opened, so
+    // taking one does not renumber the rest (Playability P10: "pressed 3 and nothing happened").
+    const nums = new Map(g.bounties().offers.map((c, i) => [c, i + 1]));
+    const numOf = (c) => nums.get(c) || (nums.set(c, Math.max(0, ...nums.values()) + 1), nums.get(c));
     const draw = () => {
       const B = g.bounties(), p = g.player;
       const full = B.active.length >= 2;
       const standing = g.standingBounties?.() || [];
       const ready = [...B.active, ...standing].filter((c) => g.bountyProgress(c).done).length;
       const led = g.ledgerHead?.(); // long game III: what Odalys calls you (src/ledger.js)
-      const offer = (c, i) => `<button class="perk" data-i="${i}"${full ? ' disabled' : ''}><kbd>${i + 1}</kbd><b>${esc(g.bountyTitle(c))}</b><span>${esc(c.note || '')}</span><span class="k">Reward: ${esc(g.bountyReward(c))}</span></button>`;
+      const offer = (c, i) => `<button class="perk" data-i="${i}"${full ? ' disabled' : ''}><kbd>${numOf(c)}</kbd><b>${esc(g.bountyTitle(c))}</b><span>${esc(c.note || '')}</span><span class="k">Reward: ${esc(g.bountyReward(c))}</span></button>`;
       // Giving up is for good, so it takes two presses: the first arms the button.
       const held = (c) => {
         const pr = g.bountyProgress(c), armed = this.boardArmed.has(c.id);
@@ -1928,8 +2157,8 @@ export class UI {
       if (e.key === 'Escape') { e.preventDefault(); this.closeModal(); return; }
       // Enter while a Give up is armed confirms that (even if focus has wandered off the button).
       if (e.key === 'Enter') { e.preventDefault(); const armed = [...this.boardArmed][0]; if (armed) { $('sheet').querySelector(`[data-drop="${CSS.escape(armed)}"]`)?.click(); return; } did(() => g.claimBounties()); return; }
-      const n = sheetDigit(e);
-      if (n >= 1 && n <= g.bounties().offers.length) did(() => g.acceptBounty(n - 1));
+      const n = sheetDigit(e), k = g.bounties().offers.findIndex((c) => numOf(c) === n);
+      if (n >= 1 && k >= 0) did(() => g.acceptBounty(k));
     });
     $('sheet').classList.add('wide');
     this.onModalClose = () => g.leaveShop();
@@ -2125,3 +2354,10 @@ installCodexUi(UI);
 installHudTips(UI);
 // The title screen's Mods sheet: load a mod from a file (src/ui-mods.js, src/filemods.js).
 installModsUi(UI);
+// The phone layout: the HP strip, the side panel as a drawer, the log sheet, the
+// tap guard on sheets that open by themselves, camera insets (src/ui-touch.js). Last,
+// so its wrappers see everything the others drew.
+installTouchUi(UI);
+// Playing with a finger: hold to read, pinch to zoom, the move pad, the Light tray,
+// the touch action bar and More, two taps to aim, touch wording (src/ui-touchctl.js). Last of all.
+installTouchControls(UI, KEYMAP);

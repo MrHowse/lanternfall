@@ -87,6 +87,10 @@ export const ECHO_TEXT = {
   chapterDone: (name) => `That is the whole of ${name}’s chapter. From now on its first stairs down are on your map when you arrive.`,
   stairsKnown: (name) => `You know ${name} from the Codex: the stairs down are on your map.`,
   tooltip: 'An echo of the last night. Step into it to watch what it remembers.',
+  // With no fallen delver in your line yet (a new player's first descent), the
+  // echo is older than anyone you know (Playability P10).
+  seenOld: 'A pale shimmer hangs in your light: an echo of a night long before yours.',
+  tooltipOld: 'An echo of a night long before yours. Step into it to watch what it remembers.',
   // The Night card.
   nightPage: (title) => `The Drowned Archive files a new page: “${title}”.`,
   nightChapter: (name) => `The Drowned Archive has the whole of ${name}’s chapter now.`,

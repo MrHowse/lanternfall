@@ -5,7 +5,7 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
-//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-secrets] [--no-remnants] [--no-stalls] [--alt-kits] [--no-vigils] [--ride] [--no-deeds] [--tier K] [--no-ab] [--chronicle empty|veteran|veteran-magic|veteran-v1|file.json] [--band]
+//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-secrets] [--no-remnants] [--no-stalls] [--alt-kits] [--no-vigils] [--ride] [--no-deeds] [--grind] [--no-revisit] [--tier K] [--no-ab] [--chronicle empty|veteran|veteran-magic|veteran-v1|file.json] [--band]
 //                     [--unlocks] [--campaign N] [--campaigns K] [--dawn] [--census]
 //
 // --census (variety sweep item 7) adds the content census to the report
@@ -54,6 +54,22 @@
 // a member at peace as a wall (bfs) and never bumps one twice (Bot.step), so the
 // A/B should come out near 0. With one, the same seeds are played with the
 // default bot too and the report ends with the A/B line (abLine); --no-ab skips that.
+//
+// --grind (the sweep, batch "Revisit") is the second bot the user asked for:
+// it climbs back up on purpose to grow stronger (Bot.grindStart, grindStep):
+// standing on the stairs down at depth GRIND.from or deeper, below the level
+// REVISIT.expect gives the next depth plus GRIND.ahead, healthy and oiled, once
+// a depth, it goes GRIND.up depths back up (a hop between lit lamps when one
+// is there, else the stairs), looks in each room on the way down (GRIND.turns a
+// level at most) and stops early on its target level, low oil, low health or
+// wanting home. Short of oil (and only that), it goes the way a player would
+// (GRIND.supply): the lit lamp's free ride home, the shops, and the town post
+// down to a lit lamp above, then the same look round on the way down. The default bot never does: it meets restocks only on its walks
+// back down from town, and never rides the line (Bot.lampChoice): that is the
+// "bot ignores it" for normal play. Tune it with --tune GRIND.<name>=value.
+// --no-revisit is the world: kept levels restock as before (at most 3 awake
+// newcomers), no XP taper, no hops and no explore sweep (game.noRevisit), so its
+// A/B measures the restock and the taper on the default bot.
 //
 // --dawn (group 7): when the bot lifts the Dawnstone it takes THE DAWN ROAD
 // instead of END HERE and climbs home (Bot.climb). It is not an A/B flag: the
@@ -158,6 +174,8 @@ import { FLASH } from '../src/data/lanternarts.js';
 import { line, dist } from '../src/fov.js';
 import mods from '../mods/index.js';
 import { SLOT_KINDS } from '../src/data/lenses.js';
+import { REVISIT } from '../src/data/revisit.js';
+import { STAIRS } from '../src/data/stairs.js';
 // What blockedBy() says when a known monster stands in the way (asleep or awake).
 const BLOCKED = / is asleep across your path\.| is in your way\./;
 import { advanceChronicle, emptyChronicle } from '../src/chronicle.js';
@@ -281,7 +299,33 @@ export const SHOT_MIN = 3.5, SHOOT_FROM = 4, DRAW_DANGER = 40, LAUNCHER_SPARE = 
 const AMMO_BASE = { stone: 'stones', arrow: 'arrows', bolt: 'bolts' };
 // group 6: how far the bot walks out of ink to rest (Bot.leaveInk).
 export const INK_BOT_REACH = 30;
-const PERK_PRIORITY = ['tough', 'brawler', 'keen', 'mend', 'thick', 'a_might', 'nimble', 'a_agility', 'a_grit', 'crit', 'lamp', 'a_wits', 'blood', 'alch', 'fury', 'quiet'];
+// The sweep, batch "Revisit": the --grind bot's knobs (--tune GRIND.<name>=value).
+//   from, ahead   a trip starts from depth `from` on, while the level is below
+//                 REVISIT.expect for the next depth plus `ahead`
+//   up            how many depths back up it goes
+//   maxTrips      trips a run at most (one a depth)
+//   turns         turns it spends looking round each level on the way down
+//   oil, oilStop  oil (lantern plus 500 a flask) it needs to start, and to go on
+//   hp, heal      health it needs to start (a fraction), and healing potions (or full health)
+//   supply        1: short of oil (only), it goes home for more first, once a
+//                 depth: this level's lit lamp (free) or a scroll of recall; it
+//                 shops, then rides the town post down to the shallowest lit
+//                 lamp from `up` depths above to here (the trip goes on from
+//                 there), else reads a scroll of recall back down to start the
+//                 trip from these stairs. 0: short of oil, no trip (the first rule)
+//                 Low on oil part way through a trip, the same: back by the
+//                 post to a lit lamp from here to the trip's home, or by recall
+//   supplyGold    gold it needs to set out for oil
+//   light         flasks it needs to relight a dead lamp it has seen (the
+//                 default bot: 3): 1, as a player who means to ride the line
+//                 would. At 3 it lights half as many lamps, can seldom fetch
+//                 oil and gains nothing; lamp lighting alone (1 with maxTrips
+//                 0) is worth +1.2 points, within chance (roadmap 15)
+export const GRIND = { from: 4, up: 2, ahead: 1, maxTrips: 8, turns: 400, oil: 700, oilStop: 300, hp: 0.85, heal: 1, supply: 1, supplyGold: 100, light: 1 };
+// The sweep (B5): the school perks (w_ wick, c_ candle) are only offered to their own casters.
+const PERK_PRIORITY = ['tough', 'w_steady', 'c_deep', 'brawler', 'keen', 'mend', 'w_bright', 'thick', 'a_might', 'nimble', 'a_agility', 'a_grit', 'crit', 'lamp', 'a_wits', 'blood', 'alch', 'fury', 'c_quiet', 'quiet'];
+// The sweep (B4): low with no healing, take stairs this close (steps) when they are nearer than any hunter.
+const STAIR_ESCAPE = { hp: 0.3, steps: 6 };
 // Relic charms first: the bot plays with its lantern open, so the oil ones pay every turn.
 // Shopping: how many potions of healing to carry, gold kept back for them when
 // buying gear, how much gold makes a trip home worth it, gear carried to sell.
@@ -389,6 +433,9 @@ export class Bot {
     this.dawn = !!opts.dawn;
     // Long game III, item 5: ride (--ride) rides the lamp line home and back down (rideHome, rideDown).
     this.ride = !!opts.ride;
+    // The sweep, batch "Revisit": grind (--grind) climbs back up to grow stronger (grindStart).
+    this.grind = !!opts.grind;
+    this.grindTrip = null;
     this.resting = false;
     this.notes = { trips: 0, recalls: 0, bought: 0, sold: 0, spent: 0, earned: 0, oilOut: 0, oilOutTurns: 0, mapsRead: 0, thrown: 0, quaffedUnknown: 0, readUnknown: 0, rests: 0, fled: 0, forcedExplore: 0, zapped: 0, banished: 0 };
     this.lastReason = '';
@@ -895,6 +942,16 @@ export class Bot {
     const g = this.g, c = g.s.pendingChoice;
     if (!c || !['lamp', 'lampline', 'lamphome', 'lampkept'].includes(c.kind)) return false;
     const at = (id) => c.options.findIndex((o) => o.id === id);
+    // --grind: on the way up, the hop it walked to the post for (grindToPost).
+    // (A kept lamp's post, group 10, lists the hops after its ride home too.)
+    const post = c.kind === 'lamphome' || c.kind === 'lampkept';
+    const hop = post && this.grindTrip?.hop != null ? c.options.findIndex((o) => o.id === `hop:${this.grindTrip.hop}`) : -1;
+    if (hop >= 0) { g.choose(hop); return true; }
+    // --grind, short of oil (GRIND.supply): the free ride home, then the town post back down.
+    const T = this.grindTrip;
+    const pick = post && T?.phase === 'supply' ? c.options.findIndex((o) => o.id === 'home')
+      : c.kind === 'lampline' && T?.lineTo != null ? c.options.findIndex((o) => o.id === String(T.lineTo)) : -1;
+    if (pick >= 0) { g.choose(pick); return true; }
     if (c.kind === 'lamp' && ['blessed', 'flask', 'coax'].includes(c.options[0]?.id)) g.choose(0); // the Lit Path first (item 3)
     // Long game III, item 5: a kept lamp is topped up from a flask (relight), or ridden home from (--ride).
     else if (c.kind === 'lampkept' && this.tendWant && at('flask') >= 0) g.choose(at('flask'));
@@ -909,11 +966,11 @@ export class Bot {
     if (s.kindle) { if (cheb(p.x, p.y, s.kindle.x, s.kindle.y) <= 1) { this.log('coax lamp'); return g.wait(); } return false; }
     // Long game III, item 5: a kept lamp this descent has not claimed is topped up
     // (a flask, under the same conditions as a relight), or the bot's Warden would
-    // be thicker for every lamp the lamplighters kept.
-    const kept = !!(l && l.lit && g.keptUnclaimed?.());
+    // be thicker for every lamp the lamplighters kept. --grind: GRIND.light flasks.
+    const kept = !!(l && l.lit && g.keptUnclaimed?.()), need = this.grind ? GRIND.light : 3;
     if (!l || (l.lit && !kept) || this.lampSkip === s.depth || !lv.seen[idx(lv, l.x, l.y)]) return false;
-    if (kept && this.countOil() <= 2) return false;
-    if (!kept && !l.paid && this.countOil() <= 2 && !g.blessLampReady?.()) return false; // the Lit Path needs no flask
+    if (kept && this.countOil() < need) return false;
+    if (!kept && !l.paid && this.countOil() < need && !g.blessLampReady?.()) return false; // the Lit Path needs no flask
     if (p.hp < p.maxHp * 0.7) return false;
     // Magic and the Chapel, item 5 (sim-297): something in sight stops the walk to
     // the lamp; after that, wait LAMP_BAIL_TURNS before walking there again, or a
@@ -1176,6 +1233,7 @@ export class Bot {
     if (hpFrac < 0.35 || (p.hp < 10 && adjacent.length) || lethal) {
       const heal = this.knownInv('p_heal');
       if (heal) { this.log('quaff heal'); return g.useItem(heal.id); }
+      if (hpFrac < STAIR_ESCAPE.hp && this.stairEscape(near)) return true; // the sweep (B4)
       if (hpFrac < 0.2 && adjacent.length && this.umbralEscape()) return true; // w2-umbral
       // Banish the worst thing next to us before running away ourselves.
       if (adjacent.length) {
@@ -1183,8 +1241,9 @@ export class Bot {
         if (!g.mdef(worst).boss && this.zapWith('w_tele', worst)) { this.notes.banished++; return true; }
       }
       if (adjacent.length && adjacent.some(({ m }) => !g.mdef(m).boss) && this.ringBell()) return true;
+      // The sweep (B1): a known teleport only when it pays, below 30% (the stairs, a bell or a wand come first).
       const tele = this.knownInv('s_teleport');
-      if (tele && adjacent.length) { this.log('teleport'); this.notes.fled++; return g.useItem(tele.id); }
+      if (tele && adjacent.length && hpFrac < 0.3) { this.log('teleport'); this.notes.fled++; return g.useItem(tele.id); }
       const fear = this.knownInv('s_fear');
       if (fear && adjacent.length) return g.useItem(fear.id);
       // Variety sweep item 3: the spell scrolls. The undertow throws back what is beside us,
@@ -1281,7 +1340,52 @@ export class Bot {
       if (path && g.surfaceAt(path[0][0], path[0][1]) === 'fire' && g.surfaceAt(p.x, p.y) !== 'fire') return g.wait(); // group 4: let it come through the fire
       if (path && g.stepAlong(path)) return true;
     }
+    if (this.boxedIn()) return true; // the sweep (B9): stuck seed sim-277
     return this.explore(true);
+  }
+
+  // The sweep (B9; stuck seed sim-277, --calling veteran): boxed into a dead end by
+  // the Remnants at peace, with hunters held behind them, nobody could reach anybody
+  // and the bot waited for ever in the dark. With one of them beside us and no way to
+  // either stairs, read a known scroll of recall (else teleport) instead of waiting.
+  boxedIn() {
+    const g = this.g, p = g.player, lv = g.level;
+    if (g.s.depth <= 0 || g.onDawnRoad?.()) return false;
+    if (!g.s.monsters.some((m) => m.peaceful && m.hp > 0 && cheb(m.x, m.y, p.x, p.y) <= 1)) return false;
+    if ([lv.stairs, lv.start].some((st) => st && g.pathTo((x, y) => x === st.x && y === st.y))) return false;
+    if (g.s.recall) return g.wait(); // already read: wait for it
+    const esc = this.knownInv('s_recall') || this.knownInv('s_teleport');
+    if (!esc) return false;
+    this.notes.boxedIn = (this.notes.boxedIn || 0) + 1; this.log(`boxed in: ${esc.type}`);
+    return g.useItem(esc.id);
+  }
+
+  // The sweep (B4): low, no healing potion, and stairs (either way) within
+  // STAIR_ESCAPE.steps that are nearer than the nearest hunter: take them. What
+  // is beside us when we go follows (src/stairs.js); the rest forgets us, so we
+  // rest on the other side, and the usual rules bring us back down. Not on the
+  // Dawn Road (its own rules) or the last level.
+  stairEscape(near) {
+    const g = this.g, p = g.player, lv = g.level;
+    // Not with the old free stairs (--tune STAIRS.turn=0): it would hop back and forth for ever.
+    if (!STAIRS.turn || g.onDawnRoad?.() || g.s.depth <= 0 || g.s.depth >= MAX_DEPTH) return false;
+    const hunters = near.filter(({ m }) => m.hunting);
+    const closest = hunters.length ? Math.min(...hunters.map(({ d }) => d)) : 99;
+    if (closest <= 1) return false;
+    const ups = lv.start && tileAt(lv, lv.start.x, lv.start.y) === T.UPSTAIRS ? [lv.start] : [];
+    const goals = [...(lv.stairs ? [lv.stairs] : []), ...ups].filter((st) => g.level.seen[idx(lv, st.x, st.y)]);
+    for (const st of goals) {
+      if (p.x === st.x && p.y === st.y) {
+        this.notes.stairEscape = (this.notes.stairEscape || 0) + 1; this.log('stair escape');
+        return tileAt(lv, st.x, st.y) === T.UPSTAIRS ? g.ascend() : g.descend();
+      }
+    }
+    let best = null;
+    for (const st of goals) {
+      const path = g.pathTo((x, y) => x === st.x && y === st.y, STAIR_ESCAPE.steps + 2);
+      if (path && path.length <= STAIR_ESCAPE.steps && path.length < closest && (!best || path.length < best.length)) best = path;
+    }
+    return !!best && g.stepAlong(best);
   }
 
   // The Drowned Bell (a relic): everything near flees. Returns true if rung.
@@ -1413,6 +1517,10 @@ export class Bot {
   housekeeping() {
     const g = this.g, p = g.player;
     const inv = p.inv;
+    // The sweep, Playability P3: with the pack nearly full, auto pickup leaves
+    // spare weapons and armour lying ('gear'); take them with g, as a player
+    // would, and the rules below wear the better one or drop the rest.
+    if (g.itemsAt(p.x, p.y).some((it) => g.s.ignore[it.id] === 'gear')) { this.notes.gearTaken = (this.notes.gearTaken || 0) + 1; return g.pickup(); }
     // Equipment upgrades.
     // A growing relic blade is worth keeping while it still has room to grow.
     const wScore = (it) => this.wScore(it), aScore = (it) => this.aScore(it);
@@ -1557,6 +1665,7 @@ export class Bot {
   explore(inFight = false) {
     const g = this.g, p = g.player, lv = g.level;
     if (g.onDawnRoad?.()) return this.climb(inFight); // group 7: --dawn
+    if (this.grindTrip) { const r = this.grindStep(inFight); if (r !== undefined) return r; } // the sweep: --grind
     // Kill sleeping things that are next to us (free critical hit) unless they are terrifying.
     for (const m of g.visibleMonsters()) {
       if (m.asleep && !m.peaceful && cheb(m.x, m.y, p.x, p.y) <= 1 && (this.danger(m) < 300 || p.hp > p.maxHp * 0.8)) return g.move(m.x - p.x, m.y - p.y);
@@ -1601,6 +1710,7 @@ export class Bot {
     if (stairsKnown) {
       if (p.x === lv.stairs.x && p.y === lv.stairs.y) {
         if (p.hp < p.maxHp * 0.85 && !p.status.poison) { this.resting = true; const r = g.restStep(); if (r === null) return true; g.endRest(); this.resting = false; }
+        if (this.grind && this.grindStart()) return true; // the sweep: --grind goes back up first
         this.log('descend');
         return g.descend();
       }
@@ -1719,6 +1829,7 @@ export class Bot {
       // only when it stands open and the bot has a potion it would trade.
       if (lv.shops?.some((x) => x.id === 'stall_bellwater') && this.stallGive().length) this.plan.todo.splice(this.plan.todo.indexOf('salvage') + 1, 0, 'stall_bellwater');
       this.notes.trips++;
+      this.grindHoldFare(); // the sweep: --grind home for oil keeps the town post's fare back from the shops
     }
     const plan = this.plan;
     if (NOSHOP) plan.todo = [];
@@ -1744,6 +1855,7 @@ export class Bot {
     if (this.housekeeping()) return true;
     if (p.hp < p.maxHp || p.status.poison) { const r = g.restStep(); if (r === null) return true; g.endRest(); }
     if (g.s.recall) return g.wait();
+    if (this.grindTrip?.phase === 'supply' && this.grindLine()) return true; // the sweep: --grind, back from fetching oil
     const rec = this.knownInv('s_recall');
     if (rec && rec.qty >= 2 && g.s.stats.deepest >= 3) { this.log('recall down'); return g.useItem(rec.id); }
     if (this.ride && this.rideDown()) return true; // Long game III, item 5 (--ride)
@@ -2133,6 +2245,192 @@ export class Bot {
   }
   // --- end w1-lantern ---
 
+  // --- the sweep, batch "Revisit": --grind. A trip back up to grow stronger. ---
+  grindOil() { return this.g.player.oil + 500 * this.countOil(); }
+  grindTarget(home) { return (REVISIT.expect[home + 1] ?? REVISIT.expect[REVISIT.expect.length - 1]) + GRIND.ahead; }
+  kills() { return Object.values(this.g.s.stats.kills || {}).reduce((a, b) => a + b, 0); }
+  // On the stairs down, rested: start a trip back up? True when it acted.
+  grindStart() {
+    const g = this.g, s = g.s, p = g.player, d = s.depth;
+    if (!this.grind || this.grindTrip || d < GRIND.from || d > 14 || g.onDawnRoad?.() || g.inInk?.()) return false;
+    if (p.level >= this.grindTarget(d) || (this.grindFrom ||= {})[d] || (this.notes.grindTrips || 0) >= GRIND.maxTrips) return false;
+    if (p.hp < p.maxHp * GRIND.hp || (this.heals() < GRIND.heal && p.hp < p.maxHp)) return false;
+    const top = Math.max(1, d - GRIND.up), supply = this.grindOil() < GRIND.oil;
+    if (supply && !this.grindSupplyOk()) return false;
+    this.grindTrip = { home: d, top, phase: supply ? 'supply' : 'up', xp: p.xp, kills: this.kills(), noHop: {} };
+    if (supply) { this.grindSupplied[d] = true; this.notes.grindSupply = (this.notes.grindSupply || 0) + 1; this.log('grind: home for oil from', d); }
+    else this.grindBegun(d);
+    return this.grindStep() !== undefined;
+  }
+  // The trip is over (done, or given up): count what it brought.
+  grindEnd(why) {
+    const T = this.grindTrip, p = this.g.player;
+    if (!T) return;
+    this.grindFare();
+    this.grindTrip = null;
+    this.notes.grindXp = (this.notes.grindXp || 0) + (p.xp - T.xp);
+    this.notes.grindKills = (this.notes.grindKills || 0) + (this.kills() - T.kills);
+    this.notes['grindEnd_' + why] = (this.notes['grindEnd_' + why] || 0) + 1;
+    this.log('grind trip ends:', why);
+  }
+  // One decision on a trip, or undefined to play as usual (fights come first in step()).
+  grindStep(inFight = false) {
+    const g = this.g, s = g.s, p = g.player, T = this.grindTrip, d = s.depth, lv = g.level;
+    const end = (why) => { this.grindEnd(why); return undefined; };
+    if (d === 0 || g.onDawnRoad?.()) return end('left');
+    if (T.phase === 'supply') return inFight ? undefined : this.grindSupplyStep(T) ?? end('nosupply');
+    if (p.level >= this.grindTarget(T.home)) return end('level');
+    if (this.grindOil() < GRIND.oilStop) {
+      if (!this.grindSupplyOk()) return end('oil');
+      T.phase = 'supply'; T.top = d; this.grindSupplied[d] = true; this.notes.grindSupply = (this.notes.grindSupply || 0) + 1;
+      this.log('grind: home for oil, part way, from', d);
+      return inFight ? undefined : this.grindSupplyStep(T) ?? end('oil');
+    }
+    if (p.hp < p.maxHp * 0.4 && !this.heals()) return end('hurt');
+    if (this.wantHome()) return end('home');
+    if (T.phase === 'up') {
+      if (d > T.top) {
+        if (s.lampRide) return g.wait(); // holding the post: the line goes in a turn or two
+        const hop = this.grindHopTo(T);
+        if (hop != null) { const r = this.grindToPost(T, hop); if (r) return r; }
+        return this.climb(inFight);
+      }
+      T.phase = 'sweep';
+    }
+    if (d >= T.home) return end('done');
+    // Down again from the top: look in every room (its centre) of each level, GRIND.turns at most.
+    if (T.at !== d) { T.at = d; T.since = s.turn; T.pts = this.grindPoints(); }
+    if (inFight) return undefined;
+    T.pts = T.pts.filter(([x, y]) => dist(x, y, p.x, p.y) > REVISIT.sweepNear);
+    while (T.pts.length && s.turn - T.since <= GRIND.turns) {
+      T.pts.sort((a, b) => dist(a[0], a[1], p.x, p.y) - dist(b[0], b[1], p.x, p.y));
+      const [x, y] = T.pts[0];
+      const r = g.travelStep(x, y);
+      if (r === null) { this.lastReason = 'grind'; return true; }
+      if (typeof r === 'string' && BLOCKED.test(r) && this.attackBlocker()) return true;
+      const path = this.strict ? null : this.pathIgnoringMonsters((a, b) => a === x && b === y);
+      if (path && g.stepAlong(path)) return true;
+      T.pts.shift();
+    }
+    return undefined; // looked round: the usual explore heads for the stairs down
+  }
+  // A trip proper starts (from the stairs, or off the town post): once a depth.
+  grindBegun(d) {
+    if ((this.grindFrom ||= {})[d]) return; // back from oil part way: the same trip
+    this.grindFrom[d] = true;
+    this.notes.grindTrips = (this.notes.grindTrips || 0) + 1;
+    this.log('grind trip from', d, 'to', this.grindTrip.top);
+  }
+  // GRIND.supply: short of oil, can it go home for more (once a depth)? This
+  // level's lamp is lit (the ride home is free) or it has a scroll of recall,
+  // and GRIND.supplyGold to spend.
+  grindSupplyOk() {
+    const g = this.g, l = g.level.lamp;
+    if (!GRIND.supply || NOSHOP || (this.grindSupplied ||= {})[g.s.depth] || (g.player.gold || 0) < GRIND.supplyGold) return false;
+    return !!l?.lit || !!this.knownInv('s_recall');
+  }
+  // On the way home for oil: hold the post (or wait for the scroll), else walk
+  // to the lit lamp and take the ride home (lampChoice picks it), else read a
+  // scroll of recall. undefined: none of those.
+  grindSupplyStep(T) {
+    const g = this.g, s = g.s, p = g.player, l = g.level.lamp, d = s.depth;
+    if (s.lampRide || s.recall) return g.wait();
+    const rec = this.knownInv('s_recall');
+    if (!l?.lit || T.noHop[d]) { if (!rec) return undefined; this.notes.recalls++; this.log('grind: recall home for oil'); return g.useItem(rec.id); }
+    if (cheb(p.x, p.y, l.x, l.y) === 1) {
+      g.interact();
+      if (g.s.pendingChoice) this.lampChoice();
+      if (s.lampRide) { this.log('grind: home for oil'); return true; }
+      T.noHop[d] = true;
+      return undefined;
+    }
+    const path = g.pathTo((x, y) => cheb(x, y, l.x, l.y) === 1, 300) || this.pathIgnoringMonsters((x, y) => cheb(x, y, l.x, l.y) === 1);
+    if (path && path.length && g.stepAlong(path)) return true;
+    T.noHop[d] = true;
+    return undefined;
+  }
+  // In Emberwell for oil, shopping done: the town post down to the shallowest
+  // lit lamp from the trip's top to its home it can pay for, and the trip goes
+  // on from there; else a scroll of recall back down (the trip starts again
+  // from the stairs, oiled). False: neither, it plays on as usual.
+  grindLine() {
+    this.grindFare();
+    const g = this.g, s = g.s, p = g.player, lv = g.level, trip = this.grindTrip;
+    const gold = p.gold || 0, to = g.lineDepths().find((x) => x >= trip.top && x <= trip.home && g.lineCost(x) <= gold);
+    if (to == null) {
+      const rec = this.knownInv('s_recall');
+      this.grindEnd(rec ? 'supplied' : 'poor');
+      if (!rec) return false;
+      this.notes.recalls++; this.log('grind: recall down');
+      return g.useItem(rec.id);
+    }
+    const post = (x, y) => [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]].some(([dx, dy]) => tileAt(lv, x + dx, y + dy) === T.LAMP);
+    if (post(p.x, p.y)) {
+      trip.lineTo = to;
+      g.interact();
+      if (g.s.pendingChoice) this.lampChoice();
+      trip.lineTo = null;
+      if (g.s.depth !== to) { this.grindEnd('poor'); return false; }
+      this.notes.grindLine = (this.notes.grindLine || 0) + 1;
+      this.log('grind: the line down to', to);
+      if (to >= trip.home) this.grindEnd('supplied');
+      else { trip.phase = 'sweep'; this.grindBegun(trip.home); }
+      return true;
+    }
+    const path = g.pathTo(post, 400);
+    if (path && path.length && g.stepAlong(path)) return true;
+    this.grindEnd('poor');
+    return false;
+  }
+  // Home for oil: the fare down to the lamp it wants is put aside (out of
+  // p.gold, so no shop spends it) until grindLine pays it; grindFare puts it back.
+  grindHoldFare() {
+    const g = this.g, p = g.player, T = this.grindTrip;
+    if (T?.phase !== 'supply' || this.grindPurse) return;
+    const to = g.lineDepths().find((x) => x >= T.top && x <= T.home);
+    const fare = to == null ? 0 : g.lineCost(to);
+    if (fare && (p.gold || 0) >= fare) { this.grindPurse = fare; p.gold -= fare; }
+  }
+  grindFare() { if (this.grindPurse) { this.g.player.gold = (this.g.player.gold || 0) + this.grindPurse; this.grindPurse = 0; } }
+  // The shallowest lit lamp from the trip's top up to here, when this level's lamp is lit and the fare is there.
+  grindHopTo(T) {
+    const g = this.g, s = g.s, l = g.level.lamp;
+    if (!l?.lit || T.noHop[s.depth] || !g.hopDepths) return null;
+    const to = g.hopDepths().filter((t) => t >= T.top && t < s.depth);
+    return to.length && (g.player.gold || 0) >= g.hopCost(to[0]) ? to[0] : null;
+  }
+  // Walk to the lamp's post and take the hop (lampChoice picks it). Falls back to the stairs.
+  grindToPost(T, hop) {
+    const g = this.g, s = g.s, p = g.player, l = g.level.lamp, d = s.depth;
+    if (cheb(p.x, p.y, l.x, l.y) === 1) {
+      T.hop = hop;
+      g.interact();
+      if (g.s.pendingChoice) this.lampChoice();
+      T.hop = null;
+      if (s.lampRide) { this.notes.grindHops = (this.notes.grindHops || 0) + 1; this.log('grind hop to', hop); return true; }
+      T.noHop[d] = true; // refused (something hunting us): the stairs then
+      return false;
+    }
+    const path = g.pathTo((x, y) => cheb(x, y, l.x, l.y) === 1, 300) || this.pathIgnoringMonsters((x, y) => cheb(x, y, l.x, l.y) === 1);
+    if (path && path.length && g.stepAlong(path)) return true;
+    T.noHop[d] = true;
+    return false;
+  }
+  // Where to look on a level: its room centres, else seen floor every 10 tiles or so.
+  grindPoints() {
+    const g = this.g, lv = g.level, ok = (x, y) => lv.seen[idx(lv, x, y)] && g.walkableAt(x, y);
+    let pts = (lv.rooms || []).filter((r) => r.cx != null && ok(r.cx, r.cy)).map((r) => [r.cx, r.cy]);
+    if (pts.length >= 3) return pts;
+    pts = [];
+    for (let y = 5; y < lv.h; y += 10) for (let x = 5; x < lv.w; x += 10) {
+      let best = null;
+      for (let dy = -3; dy <= 3 && !best; dy++) for (let dx = -3; dx <= 3 && !best; dx++) if (x + dx > 0 && y + dy > 0 && x + dx < lv.w && y + dy < lv.h && ok(x + dx, y + dy)) best = [x + dx, y + dy];
+      if (best) pts.push(best);
+    }
+    return pts;
+  }
+  // --- end the sweep ---
+
   // --- group 7: the Dawn Road (--dawn). Up the stairs ('<' at the level's
   // start) on every depth: travel there by the engine's pathing, through what
   // stands in the way, exploring first if the stairs up were never seen (a
@@ -2284,6 +2582,8 @@ export function playRun(reg, seed, opts = {}) {
   g.noVigils = !!opts.noVigils;
   // Long game III, item 6: --no-deeds (the world): the Warden learns no deeds (src/deeds.js).
   g.noDeeds = !!opts.noDeeds;
+  // The sweep, batch "Revisit": --no-revisit (the world): the old restock, no XP taper, no hops, no explore sweep (src/revisit.js).
+  g.noRevisit = !!opts.noRevisit;
   const unlockTotals = opts.unlocks ? withLoreTotal(opts.chronicle?.totals, opts.chronicle, reg) : null; // --unlocks
   // group 8: opts.walk (a death record) walks a fallen delver's road on its seed (src/walkroad.js); the CLI never does.
   g.newRun(seed, opts.build ?? botBuild(reg, seed, { ...opts, unlockTotals }), { chronicle: chronicleAtTier(opts.chronicle, opts.tier), ...(opts.walk ? { walk: opts.walk } : {}) }); // w1-chronicle: --campaign carries one
@@ -2292,8 +2592,15 @@ export function playRun(reg, seed, opts = {}) {
   const emit = g.emit;
   g.emit = function emitCounted(e, ...a) {
     if (e === 'firstLight' && a[2]?.length) { bot.notes.firstLight = (bot.notes.firstLight || 0) + 1; bot.notes.firstLightHit = (bot.notes.firstLightHit || 0) + a[2].length; }
+    if (e === 'lampLine' && a[0] > 0 && g.s.depth > 0) bot.notes.hops = (bot.notes.hops || 0) + 1; // the sweep: a hop between lit lamps
     return emit.call(this, e, ...a);
   };
+  // The sweep, batch "Revisit": newcomers met on kept levels, and XP the taper kept back (both bots).
+  const moveIn = g.moveIn;
+  g.moveIn = function moveInCounted(...a) { const n = moveIn.apply(this, a); bot.notes.restocked = (bot.notes.restocked || 0) + n; return n; };
+  const killXp = g.killXp;
+  if (killXp) g.killXp = function killXpCounted(...a) { const k = this.fx.length, xp = killXp.apply(this, a); const e = this.fx.slice(k).find((f) => f.t === 'xpTaper'); if (e) bot.notes.xpTapered = (bot.notes.xpTapered || 0) + e.lost; return xp; };
+  const arrive = {}; // the character's level on first reaching each depth (the census for REVISIT.expect)
   let lastTurn = -1, noTurn = 0;
   let progressKey = '', progressTurn = 0;
   const depthTurns = {};
@@ -2313,6 +2620,8 @@ export function playRun(reg, seed, opts = {}) {
       if (p.oil <= 0 && !oilOutEver) { oilOutEver = true; }
       if (p.oil <= 0 && s.depth > 0) { oilOutDepth ??= s.depth; oilOutMax = Math.max(oilOutMax || 0, s.depth); }
       depthTurns[s.depth] = (depthTurns[s.depth] || 0) + (s.turn !== lastTurn ? 1 : 0);
+      if (s.depth > 0 && arrive[s.depth] == null) arrive[s.depth] = p.level;
+      if (bot.grindTrip && s.turn !== lastTurn) bot.notes.grindTurns = (bot.notes.grindTurns || 0) + 1;
       if (s.turn === lastTurn) { if (++noTurn > 200) { stuck = { kind: 'no-op loop', reason: bot.lastReason }; break; } }
       else noTurn = 0;
       lastTurn = s.turn;
@@ -2328,6 +2637,7 @@ export function playRun(reg, seed, opts = {}) {
   } catch (e) {
     error = e;
   }
+  if (bot.grindTrip) { if (g.s.over && !g.s.won) bot.notes.grindDeaths = (bot.notes.grindDeaths || 0) + 1; bot.grindEnd('over'); }
   const sum = g.summary();
   return {
     seed, won: g.s.won, over: g.s.over, walk: g.s.walk ? { ...g.s.walk } : null, depth: g.s.depth, level: g.player.level, turn: g.s.turn,
@@ -2343,6 +2653,7 @@ export function playRun(reg, seed, opts = {}) {
     // lampsLit asks w3-lamps' game.lampsLit() (cross-chunk call: null without it).
     district: g.level?.district || districtOf(g.s.depth)?.id || null, oilAtEnd: g.player.oil,
     lampsLit: g.lampsLit?.() ?? null,
+    arrive, // the sweep: level on first reaching each depth
     ...(census ? { census } : {}),
   };
 }
@@ -2406,6 +2717,15 @@ export function roadTally(results) {
 const sortDesc = (t) => Object.entries(t).sort((a, b) => b[1] - a[1]);
 // --- end w5-polish ---
 
+// The sweep, batch "Revisit": the notes the restock, the taper and --grind leave, for --json.
+const REVISIT_NOTES = ['restocked', 'xpTapered', 'hops', 'grindTrips', 'grindTurns', 'grindKills', 'grindXp', 'grindHops', 'grindDeaths', 'grindSupply', 'grindLine', 'stairEscape', 'fled', 'boxedIn']; // the sweep (B4, B9): stair escapes, flights and boxed-in escapes too
+export function revisitNotes(notes = {}) { const o = {}; for (const k of REVISIT_NOTES) if (notes[k]) o[k] = notes[k]; return o; }
+// Median character level on first reaching each depth (r.arrive), for the REVISIT.expect check.
+export function arriveMedians(results, depths = [5, 9, 11, 13, 15]) {
+  const o = {};
+  for (const d of depths) { const a = results.map((r) => r.arrive?.[d]).filter((v) => v != null); o[d] = a.length ? median(a) : null; }
+  return o;
+}
 export function report(results) {
   const n = results.length;
   const wins = results.filter((r) => r.won);
@@ -2424,6 +2744,10 @@ export function report(results) {
   out.push('Deaths by cause: ' + sortDesc(H.deathsByCause).slice(0, 12).map(([k, v]) => `${k} ${v}`).join(', '));
   // --- end w5-polish ---
   out.push(`Median turns: ${median(results.map((r) => r.turn))}   median depth: ${median(results.map((r) => r.depth))}   median level: ${median(results.map((r) => r.level))}`);
+  // The sweep, batch "Revisit": the level on arrival (REVISIT.expect), and what going back up brought.
+  const am = arriveMedians(results), sumN = (k) => results.reduce((a, r) => a + (r.notes?.[k] || 0), 0);
+  out.push(`Level on first reaching a depth (median): ${Object.entries(am).map(([d, v]) => `${d}:${v ?? '-'}`).join(' ')} (REVISIT.expect ${[5, 9, 11, 13, 15].map((d) => REVISIT.expect[d]).join('/')})`);
+  out.push(`Revisits: newcomers met ${(sumN('restocked') / Math.max(1, n)).toFixed(1)} a run, XP the taper kept back ${(sumN('xpTapered') / Math.max(1, n)).toFixed(1)} a run, hops ${sumN('hops')}` + (sumN('grindTrips') ? `; --grind: ${(sumN('grindTrips') / n).toFixed(2)} trips a run (median ${median(results.map((r) => r.notes?.grindTrips || 0))}), ${(sumN('grindTurns') / n).toFixed(0)} turns, ${(sumN('grindKills') / n).toFixed(1)} kills and ${(sumN('grindXp') / n).toFixed(0)} XP a run on trips, ${sumN('grindHops')} hops, ${sumN('grindDeaths')} died on a trip` : ''));
   const builds = {};
   for (const r of results) { const k = `${r.ancestry || '-'}/${r.calling || '-'}`; (builds[k] ||= [0, 0])[0]++; if (r.won) builds[k][1]++; }
   out.push('Builds (runs/wins): ' + Object.entries(builds).map(([k, [c, w]]) => `${k} ${c}/${w}`).join('  '));
@@ -2510,7 +2834,7 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
 // Given one, the sim plays the same seeds with the default bot as well and
 // prints the A/B line (--no-ab plays the flagged bot only). Later flags
 // (--ride) join this list.
-export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets', '--no-remnants', '--no-stalls', '--alt-kits', '--no-vigils', '--ride', '--no-deeds'];
+export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets', '--no-remnants', '--no-stalls', '--alt-kits', '--no-vigils', '--ride', '--no-deeds', '--grind', '--no-revisit'];
 // The long-game budget (roadmap.md): a veteran may win at most this much more often.
 export const BUDGET_PTS = 2;
 export const BAND = [0.08, 0.12];
@@ -2638,7 +2962,13 @@ if (isMain) {
   if (flag('--compare')) { const i = args.indexOf('--compare'); console.log(compareResults(JSON.parse(readFileSync(args[i + 1], 'utf8')), JSON.parse(readFileSync(args[i + 2], 'utf8')), args[i + 1].split('/').pop(), args[i + 2].split('/').pop())); process.exit(0); }
   const tunes = args.flatMap((a, i) => (a === '--tune' ? [args[i + 1]] : []));
   const tuned = [], later = [];
-  for (const t of tunes) { try { if (FILTER_TUNES[t.split('=')[0].trim()] || /^(item|freqKind)\./.test(t.trim())) later.push(t); else tuned.push(applyTune(t)); } catch (e) { console.error(e.message); process.exit(2); } }
+  // The sweep: GRIND.<name>=value tunes the --grind bot's own knobs (this file), not the game.
+  for (const t of tunes.filter((x) => /^GRIND\./.test(x.trim()))) {
+    const [k, v] = t.trim().slice(6).split('=');
+    if (!(k in GRIND) || !Number.isFinite(Number(v))) { console.error(`--tune ${t}: GRIND has ${Object.keys(GRIND).join(', ')}, each a number`); process.exit(2); }
+    tuned.push(`GRIND.${k}: ${GRIND[k]} -> ${Number(v)}`); GRIND[k] = Number(v);
+  }
+  for (const t of tunes.filter((x) => !/^GRIND\./.test(x.trim()))) { try { if (FILTER_TUNES[t.split('=')[0].trim()] || /^(item|freqKind)\./.test(t.trim())) later.push(t); else tuned.push(applyTune(t)); } catch (e) { console.error(e.message); process.exit(2); } }
   const reg = makeRegistry(!flag('--no-mods'));
   for (const t of later) tuned.push(applyTune(t, reg));
   // An unknown calling, ancestry or lens id would quietly play the default
@@ -2667,7 +2997,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), logErr: !!slice || f('--json'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), noSecrets: f('--no-secrets'), noRemnants: f('--no-remnants'), noStalls: f('--no-stalls'), altKits: f('--alt-kits'), noVigils: f('--no-vigils'), ride: f('--ride'), noDeeds: f('--no-deeds'), tier: Math.max(0, Math.floor(Number(o('--tier', 0)) || 0)), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
+      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), noSecrets: f('--no-secrets'), noRemnants: f('--no-remnants'), noStalls: f('--no-stalls'), altKits: f('--alt-kits'), noVigils: f('--no-vigils'), ride: f('--ride'), noDeeds: f('--no-deeds'), grind: f('--grind'), noRevisit: f('--no-revisit'), tier: Math.max(0, Math.floor(Number(o('--tier', 0)) || 0)), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).
@@ -2736,7 +3066,7 @@ if (isMain) {
     const abText = halves ? abLine(ab, halves[0].name, halves[1].name, flag('--band') ? 'band' : behaviour.length ? behaviour.join(' ').replace(/^--/, '') : `tier ${opt('--tier')}`) : null;
     const budget = flag('--band') ? budgetLine(ab, { unlocks: flag('--unlocks') }) : null;
     if (flag('--json')) { // --- w5-polish ---
-      const runsOut = (list) => list.map((r) => ({ seed: r.seed, calling: r.calling, ancestry: r.ancestry, won: !!r.won, ending: r.summary?.ending || null, depth: r.depth, deepest: r.summary?.deepest, district: r.district, turn: r.turn, level: r.level, deathBy: r.deathBy || null, oilAtEnd: Math.round(r.oilAtEnd * 10) / 10, oilOut: !!r.oilOut, oilOutDepth: r.oilOutDepth ?? null, oilOutMax: r.oilOutMax ?? null, lampsLit: r.lampsLit, stuck: r.stuck ? `${r.stuck.kind}: ${r.stuck.reason}` : null, error: r.error ? String(r.error.message) : null, ...(r.campaign != null ? { campaign: r.campaign, night: r.night } : {}) }));
+      const runsOut = (list) => list.map((r) => ({ seed: r.seed, calling: r.calling, ancestry: r.ancestry, won: !!r.won, ending: r.summary?.ending || null, depth: r.depth, deepest: r.summary?.deepest, district: r.district, turn: r.turn, level: r.level, deathBy: r.deathBy || null, oilAtEnd: Math.round(r.oilAtEnd * 10) / 10, oilOut: !!r.oilOut, oilOutDepth: r.oilOutDepth ?? null, oilOutMax: r.oilOutMax ?? null, lampsLit: r.lampsLit, arrive: r.arrive, revisit: revisitNotes(r.notes), stuck: r.stuck ? `${r.stuck.kind}: ${r.stuck.reason}` : null, error: r.error ? String(r.error.message) : null, ...(r.campaign != null ? { campaign: r.campaign, night: r.night } : {}) }));
       const out = { args: args.filter((a) => a !== '--json'), tuned, seconds: (Date.now() - t0) / 1000, headline: headline(results), runs: runsOut(results) };
       if (halves) Object.assign(out, { ab: { ...ab, names: [halves[0].name, halves[1].name], line: abText, budget }, base: { headline: headline(A), runs: runsOut(A) } });
       if (campaign > 0) out.campaign = campaignWindows(results, campaigns);

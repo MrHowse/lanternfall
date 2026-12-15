@@ -3,6 +3,214 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## Back up the stairs, and on your phone (December 2026)
+
+- **Going back up makes you stronger.** Levels you leave now fill up again while
+  you are away: one newcomer for every 150 turns or so, up to 4 plus half the
+  depth a visit, from that level's own kinds, asleep as a new level's are, well
+  away from you, the stairs and a lit lamp, and now and then with a pile of
+  gold. Explore looks in the rooms of a level that filled up before it says
+  *Explored*. Things far beneath your level teach you less: full experience up
+  to a level past what a delver usually has at that depth, then half for every
+  level more, down to nothing (uniques, the Warden and the Dawn Road are never
+  cut). Tooltips say *little to learn* or *nothing to learn* before you fight.
+  And a lit lamp's post now carries you to any other lit lamp, up or down the
+  line, for 5 gold a depth: the same three-turn hold as the free ride home, and
+  you step out inside the other lamp's ring (a choice with more than four
+  options now shows them as short rows, so a long line fits a phone). Two new
+  hints and a line in Help teach it. The default bot keeps its normal play and
+  never rides the line; a second bot, `--grind`, goes back up on purpose and is
+  measured apart. *For modders:* the `REVISIT` table (`src/data/revisit.js`, on
+  `--tune`), the `'xpTaper'` filter, `game.xpTaper(m)`, `game.pickMonster(depth,
+  no)`, and the sim's `--grind` and `--no-revisit` (MODDING.md, "Going back
+  up").
+- **Every lamp on the line has a key.** With ten or more lamps lit, a post's
+  list runs past 9: those rows now show and take the letters a, b, c and d
+  (in Emberwell's post too). *For modders:* `choiceKey(i)` and
+  `choiceIndex(key)` in `src/ui.js` are the one place a choice's keys come from.
+- **A play screen made for a phone.** Under 600 px wide, or a phone on its
+  side, the play screen fits and no longer scrolls (before: 1600 px of page on
+  an iPhone 15, the health bar below the screen). Health, oil with its turns
+  left at the dial, and the lantern sit in a strip pinned over the map (a tap
+  on health opens the character sheet); the log shows two lines and a tap opens
+  all of it; the actions are one row of 44 px buttons that scrolls sideways.
+  The side panel is a drawer, opened by ☰ or a swipe in from the right edge,
+  shut by a tap beside it or a swipe back. On its side the map takes the
+  screen (13 rows on an iPhone 15 against 8) with the strip, log and actions in
+  a column. The camera keeps you centred in the part of the map nothing covers.
+  Windows 601-900 px wide (an iPad upright) now keep a 240 px side column
+  instead of stacking the panel below and scrolling; above 900 px the layout is
+  unchanged. Every control is at least 44 px under a finger, the dial's notches
+  included, and key labels hide where there is no keyboard. Text size Large
+  also enlarges the strip and the depth line, which stays on screen on its side
+  too.
+- **No more perks picked by accident.** A sheet that opens by itself (a level
+  gained, a choice, a shop) ignores clicks and taps for 450 ms; keys are never
+  held back.
+- **iPhone care.** The page fills the screen past the notch, an opaque 180 px
+  Home Screen icon, no double-tap zoom, no page pinch during play on a phone (a tablet keeps it), no zoom when
+  a text field takes focus at Text size Small, sheets sized to the visible
+  screen, and sound that starts on the first tap and comes back after a call.
+  On an iPhone the title screen says the Home Screen app keeps its own saves,
+  asks the browser once to keep the Chronicle, and Export in the app offers the
+  share sheet or text to copy. Putting on or taking off gear saves at once.
+  Real iOS Safari is not yet checked: Chromium's iPhone sizes stand in.
+- **Lighter turns.** The log now writes only its new lines and scrolls on the
+  next frame, the panel is not drawn while its drawer is shut, a phone draws
+  the terrain without the large cache, and no sounds are built while the sound
+  is waiting for a first tap. In Chromium at iPhone 15 size with the CPU slowed
+  4 times, the screen's share of a turn went from 31-47 ms to 7-10 ms (95th
+  percentile, exploring) and a busy fight turn from 62-120 ms to 28-37 ms.
+  `?perf` in the address turns on the performance meter, which now also times
+  the screen. The Pack opens on the first thing to use, not the weapon in hand.
+  A Touch tab in Help, a once-only hint about ☰ and a line in What's new teach
+  it. *For modders:* `src/ui-touch.js`, `renderer.inset` and `insetBox`,
+  `ui.sideHidden()` and `ui.sideStale`, `logPatch` (MODDING.md, "The phone
+  layout").
+- **Every command by touch.** Where a finger is the only pointer: hold a finger
+  on a square, a monster or a panel row to read it (the lift no longer
+  travels, and the next tap only puts the card away); pinch the map to zoom (a
+  phone you have never zoomed on starts at 22, about 18 squares across on an
+  iPhone 15 instead of 15); a move pad over the map's corner (tap to step or
+  attack, hold to run, the middle waits and never takes the stairs, held it
+  rests; Text and hints moves it left or turns it off, and on its side it goes left of the
+  map). The action bar leads with what you can do where you stand (ride the
+  lamp line or ride home, kindle, pick up, take the stairs, pick up the
+  lantern, knock), then Explore, Rest, Down, Up, Light, Throw, Zap, Shoot,
+  Rites (for a caster), Pack, Char and More (describe, the Chronicle, zoom,
+  last rite again, Sound and motion, Text and hints, Help, the speed meter).
+  **Light**, or the strip's lantern, opens a tray: the dial's four notches (no
+  time passes), Flash (ready, or how long the wick needs), Lance, Spill, Set
+  down or Pick up, Lightview and Knock. To throw, zap, shoot or cast, the first
+  tap aims and shows the path and any danger, a second on the same square lets
+  fly, and the bar leads with the verb, Next and Cancel. Hints, the guide and
+  the banner say "Tap Explore", not "Press x". Text and hints also gains a map
+  zoom row (− and +) for anyone. A mouse keeps one click and its hover;
+  nothing changes on a desktop. Tested in Chromium with iPhone sizes, not on a
+  real iPhone. A new hint and Help's Touch tab teach it.
+- **The aim starts away from you.** On every device, a throw, zap, shot or
+  rite with nothing in reach now starts as far as it reaches the way you last
+  stepped (or the clearest way; a rite takes the furthest square it can use),
+  not on the square beside you, so the first thing you see is a path and not
+  "Careful: the splash will reach you". A Lance still starts beside you, down
+  the longest clear line: its beam runs its full length anyway. *For modders:*
+  `src/ui-touchctl.js`: `TOUCH_ROUTES` (every key's action needs a touch route,
+  checked by `tools/test-touch.mjs`), `TOUCH_ACTIONS`, `TOUCH_MORE`,
+  `touchText`, `data-tip-fn` and `UI.tipFns`, `ui.setZoom`, `defaultAim`
+  (MODDING.md, "Playing with a finger").
+- **Explore and rest wait less.** Things that will never come no longer stop
+  them: a timid thing that keeps away (a glimmerkin) counts only within two
+  steps, so does one that keeps its distance with nothing to throw; a wounded
+  goblin running off stops counting once it has come no closer in six turns,
+  and so does one with no way to you and nothing to shoot you with. Anything
+  that comes closer counts again. When explore stops for something that is not hunting you,
+  explore again goes past it for 20 steps. Asleep across the only way on, a
+  sleeper is walked up to, two steps short, before explore says so. Resting
+  now runs at the Instant pace while nothing is in view, whatever your pace
+  setting. *For modders:* `DANGER_STALL`, `game.braveLeft`, the fifth argument
+  of `paceDelay`.
+- **Your pack keeps its letters.** An item keeps the letter it got when you
+  picked it up until it leaves the pack. What you drop stays where you dropped
+  it until you take it with `g`. With fewer than four slots free, spare weapons
+  and armour are left lying ("Press g to take it.") and explore no longer walks
+  to them; a relic or a potion of healing meeting a full pack stops you once,
+  with a line that says why. Dropping
+  what you wear or wield asks first. *For modders:* `src/letters.js`
+  (`packLetters`, `byLetter`), `PACK_SPARE`, `game.spareGear(it)`.
+- **The log gives the numbers.** "The goblin hexer zaps a hex at you (3).",
+  "The tunnel goblin hits you (5).", "You burn (7 in all). ×3", "The lantern
+  wisp drinks 90 oil from your lantern." with a −90 OIL over you; Searing Glass
+  says what it dealt ("It sears 2 things for 14."), Ember-strew how many stand
+  in it, and a beam that runs on into a sleeper says so before you cast. Your
+  spells are offered only targets they can reach in a straight line ("Nothing
+  your spell can reach" otherwise). *For modders:* `game.msgRef`,
+  `game.tickLine`, `game.oilGone`.
+- **Fewer ways to lose a run by a slip.** `Esc` with a danger in view asks
+  ("Press Esc again for the menu"), and one just after an aim or a sheet
+  closes is ignored. You cannot rest on a bellows vent ("The grate under you
+  will blast in 4 turns"), and waiting on one about to blast asks once. A
+  walk that stops always says why ("The tunnel goblin is in the way."); a
+  click on a lamp, kiln or wall walks you beside it; townsfolk step aside for
+  travel; a bone cage says how long it holds. A lost flask in a canal stops you
+  and shows −1 FLASK, the first swim on a level while you carry flasks asks
+  once, and a crossing is one line in the log. A dry lantern names the flasks
+  you carry, and explore stops once to say so. Small fixes: "You see an
+  inkling", the echo on a first descent is "of a night long before yours", the
+  devotion and half-health hints fit your calling and what you have unlocked,
+  the Wick Ledger's contracts keep their numbers when you take one, and the
+  stairs line is not repeated on the way down with `>`. *For modders:*
+  `WORKS_WORDS.noRest`/`warnWait`, `s.swimAsked`, `game.flaskNote`,
+  `game.dryRefusal`, `game.cageBump`, hints `oil-out-flask`, `devotion-open`,
+  `hp-half-wick`, `hp-half-candle`.
+- **The stairs are a real escape, not a free one.** Taking the stairs now
+  costs a turn, and up to two things beside you that are hunting you follow you
+  through and step out a turn later; the rest of the level forgets you, as
+  before. The shadow steps count as stairs too. Take the stairs straight back
+  and whatever was following gets a swing at you first; a blow it was winding up
+  is lost on the way. Nothing follows you into Emberwell, no unique or Remnant
+  follows, and the Dawn Road keeps its own rule (free stairs, its hollows). A hint and a line in Help teach it, and the bot now
+  takes near stairs to get away when it is low with no potion of healing.
+  *For modders:* `src/stairs.js`, the `STAIRS` table on `--tune`
+  (`STAIRS.follow`, `STAIRS.delay`, `STAIRS.turn`), `game.stairFollowers`,
+  `game.stairDepart`, `game.stairStrand`, `s.stairFollow`, hint `stairs-follow`.
+- **Perks for the two schools.** Wickwrights can now take Steady wick (spells
+  cost 15% less oil, twice) and Bright working (aimed spells reach a tile
+  further); Votaries Deep devotion (+1 every time devotion is earned) and Quiet
+  prayer (prayers make half the noise). Nobody else is offered them. The
+  Wickworks' lamp kilns now hold 190 oil each (was 150). *For modders:* a
+  perk's `school` field; `WORKS.kilnOil`.
+- **A gentler start, and fairer callings.** Tunnel goblins come one or two at
+  a time on depth 2 and two or three on depth 3 (two to four from depth 4, as
+  before), and Grisk Lampjaw brings two or three goblins and one slinger on
+  depth 3. A blow that lands always does at least 1 before armour, so a weak
+  arm with a dagger still hurts a leech. The out-of-depth roll no longer brings
+  a lightless gaunt (or any thing of the shadows) above its depths before depth
+  6. The Lamplighter and the Archivist start with Grit 10 and Wits 11 (was 9
+  and 12), and the Lamplighter with two potions of healing; the Veteran starts
+  at level 2 with one perk to choose (was level 3 and two), in either kit (the
+  Old campaigner too). Help's Stagger line
+  now gives the right share of health (30%, not "a fifth"). *For modders:*
+  `packDeep` takes a list of steps (`packFor(def, depth)`), a unique's
+  `escortAt: { depth: [...] }`, `OOD_SHADOW_FROM`.
+- **Velvetcap can no longer seal you in.** The glowcaps that sprout round the
+  rot matron lit any shadow arch beside her for good, and a room whose only
+  way out was that arch became a cell. Umbral ground is now never lit by
+  them, as with a scroll of radiance. *For modders:* the bot also reads a
+  scroll of recall when the Remnants at peace box it into a dead end
+  (`Bot.boxedIn`); both stuck seeds are in `tools/test-balance.mjs`.
+- **Fixes from the fun test after the sweep.** The message log could stop
+  following new lines for good (stuck near the top) after a few quick turns or
+  a turn of the phone: the browser's own scrolling read as you scrolling up.
+  Now only your wheel, finger or mouse on the log does that. When explore or
+  rest stops for a hunter more than 5 tiles off, it says *Explore again to wait
+  a turn*, and the next press waits a turn and looks again (before, pressing
+  again did nothing, as no turn passed). Throw opens on a flask or tinderstick,
+  not your potions of healing, and aims first at something the throw can
+  reach, not at one behind a sleeper in the line. A held key, or a second press
+  within about half a second, no longer attacks a peaceful one your light just
+  warned off. A Lore of Ruin card waits while something hunts you in sight. A
+  shop's buttons stay at the bottom of the sheet on a phone, without the
+  arrow-key line. Wording: the punt-folk no longer ask you to dim a light you
+  have already dimmed, and say when a level has no canal to chart; the
+  Hungering Blade's +5 is from kills (honing adds on top); a shudder of your
+  flame says that something it remembers is near. UI only: the bots and the win
+  rates are unchanged. *For modders:* `throwPick`, `logFollows`, `FAR_HOLD` and
+  `UI.heldBump` in `src/ui.js`; `REMNANT_TEXT.noCanal`.
+- **Where the balance stands.** Over 1000 bot runs a new character now wins
+  9.0% of the time (8.2% before these changes), and a quarter fewer runs end by
+  depth 5. A bot that climbs back up to grind and fetch oil wins 18.0%, about
+  9 points more, mostly from the extra lamps it lights: patience and relighting
+  the city pay, and that stays so. *For modders:* the numbers and commands are in
+  roadmap.md, section 15.
+- **The sweep meets the long game.** A kept lamp is a stop on the line like
+  your own: hop to one for the usual few gold, and a kept lamp you have not
+  topped up lists the hops after its ride home. The Old campaigner starts at
+  level 2 with one perk, as the Veteran now does; the Lampwright carries one
+  potion of healing, one fewer than the Lamplighter's two. The Searing Glass
+  says what it dealt to what you can see, and tells of the rest out of your
+  sight without a number. *For modders:* `game.offerKept` lists hops
+  (`hop:<depth>`), and `game.rideHop` goes to any stop in `lineDepths()`.
+
 ## Long game III: answers (December 2026)
 
 - **The Wick Ledger remembers you.** Every contract you finish now counts, over

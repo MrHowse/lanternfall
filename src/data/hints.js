@@ -103,6 +103,9 @@ const seesFire = (g) => {
 const wields = (g) => { const id = g?.player?.equip?.weapon, it = id != null && (g.player.inv || []).find((x) => x.id === id); return it ? idef(g, it) : null; };
 const has = (g, fn) => (g?.player?.inv || []).some((it) => fn(idef(g, it), it));
 
+// Has the Votary been unlocked (6 wayside candles across your descents)? Read
+// from the run's copy of the Chronicle (src/data/callings.js has the rule).
+const votaryOpen = (g) => (g.s?.chron?.totals?.votives || 0) >= 6;
 export const HINTS = [
   // ---- urgent: things happening to you right now ----
   { id: 'tell', when: (g, e) => e?.t === 'tell',
@@ -110,9 +113,9 @@ export const HINTS = [
   // The Dawn Road (src/dawnroad.js): once you set out, the rules of the climb.
   { id: 'dawn-road', when: (g, e) => tick(e) && !!g.onDawnRoad?.(), gap: 1,
     text: 'Home is up the stairs (<), every depth, and everything hunts you. Hollows climb after you; a relit lamp keeps them off. Falling now still wins.', key: '<' },
-  { id: 'hp-half', when: (g, e) => tick(e) && below(g) && P(g).hp > 0 && P(g).hp < P(g).maxHp / 2,
+  { id: 'hp-half', when: (g, e) => tick(e) && below(g) && P(g).hp > 0 && P(g).hp < P(g).maxHp / 2 && !['wick', 'candle'].includes(g.magicSchool?.()), // a caster: hp-half-wick, hp-half-candle
     text: 'Below half. Drink a potion of healing from your pack, or rest (r) when nothing is near.', key: 'r' },
-  { id: 'oil-out', when: (g, e) => tick(e) && below(g) && P(g).oil <= 0,
+  { id: 'oil-out', when: (g, e) => tick(e) && below(g) && P(g).oil <= 0 && !g.onDawnRoad?.() && !P(g).inv?.some((it) => it.type === 'oil'), // with a flask: oil-out-flask
     text: 'Your lantern is dry. You can still see a step or two. Find oil, or turn back for Emberwell.' },
   { id: 'oil-low', when: (g, e) => tick(e) && below(g) && P(g).oil > 0 && P(g).oil < LOW_OIL,
     text: 'Oil runs low. Flasks fill the lantern; use them from the pack.', key: 'i' },
@@ -133,6 +136,18 @@ export const HINTS = [
     text: 'Hit something hard while it winds up and it staggers: the blow is lost, and so is its next turn.' },
   { id: 'hunted', when: (g, e) => tick(e) && below(g) && seesMon(g, (m) => m.hunting),
     text: 'A red ! means it has seen you. A yellow ? means it heard something and has come to look.' },
+  // The sweep, batch "Revisit" (src/revisit.js): a kept level filled up again,
+  // and the first kill the XP taper cut. Here, after the urgent ones, because
+  // their moment passes with the action (a tick hint would otherwise win it).
+  { id: 'restock', when: (g, e) => e?.t === 'restock' && e.n >= 3,
+    text: 'This level filled up again while you were away. Climbing back up is a way to grow stronger before going deeper; a lit lamp can carry you between depths.', key: '<' },
+  { id: 'xp-taper', when: (g, e) => e?.t === 'xpTaper',
+    text: 'Little to learn from that one. Things far beneath your level give less experience, down to none. Deeper foes teach you more.', key: '>' },
+  // The sweep, batch "Balance" (B4): the first time something follows you through the stairs.
+  // Here with the other event hints: an event hint further down can lose its moment to
+  // a once-only tick hint that fires on the same turn.
+  { id: 'stairs-follow', when: (g, e) => e?.t === 'stairFollow',
+    text: 'It followed you. The stairs cost a turn, and up to two hunters beside you come through after you. Get clear first: the rest of the level forgets you.' },
 
   // ---- the lantern ----
   // Only when it is quiet: a monster put to sleep by a status effect can still be
@@ -171,7 +186,7 @@ export const HINTS = [
     text: 'You pray with devotion (✝ on the right). Press s for your prayers. Light wayside candles and city lamps for more; prayers cost less in the dark.', key: 's' },
   { id: 'votive', when: (g, e) => tick(e) && below(g) && T.VOTIVE != null && seesTile(g, T.VOTIVE),
     text: 'A wayside candle (¡) in a wall niche. Walk into it to light it, for 5 oil or a tinderstick: it gives devotion, and the ground beside it is holy.' },
-  { id: 'devotion', when: (g, e) => !!e && e.t === 'devotion' && g.magicSchool?.() !== 'candle',
+  { id: 'devotion', when: (g, e) => !!e && e.t === 'devotion' && g.magicSchool?.() !== 'candle' && !votaryOpen(g), // open: devotion-open
     text: 'Devotion (✝) is earned by giving light away. Only a votary prays with it; light 6 wayside candles, across your descents, to unlock the Votary.', gap: 0 },
   { id: 'inTheDark', when: (g, e) => !!e && e.t === 'pray' && !!g.stats?.().lit && !g.onHolyGround?.(),
     text: 'Prayers cost 1 less devotion in the dark: shutter the lantern ([) first, or pray beside a lit candle, on an altar, or in a relit lamp’s ring.', key: '[' },
@@ -241,7 +256,7 @@ export const HINTS = [
     text: 'That one has a name. Uniques hit harder and carry relics. Nobody says you must fight it now.' },
   // Echoes of the last night and the Codex (src/echoes.js).
   { id: 'echo', when: (g, e) => tick(e) && typeof g.lastNightShown === 'function' && g.lastNightShown(),
-    text: 'That shimmer is an echo of the last night. Step into it while your light is up and watch what it remembers.' },
+    text: 'That shimmer is an echo of a night in this city. Step into it while your light is up and watch what it remembers.' },
   { id: 'codex', when: (g, e) => tick(e) && (S(g).chronOut || []).some((x) => x?.t === 'codex'),
     text: 'The Drowned Archive in Emberwell keeps that page. Read it there, or in the Chronicle under Codex.', key: ';' },
   // The Keeper ending (src/keeper.js): every Codex page known, below the town.
@@ -345,7 +360,7 @@ export const HINTS = [
   { id: 'shop', when: (g, e) => tick(e) && !!S(g).shop && !g.shopDef?.(S(g).shop)?.board && !g.shopDef?.(S(g).shop)?.stash,
     text: 'Shops buy as well as sell. Anything you won’t use is worth a little gold here.' },
   { id: 'levels-kept', when: (g, e) => tick(e) && S(g).depth >= 2,
-    text: 'Levels stay as you leave them. The stairs up (<) take you back the way you came.', key: '<' },
+    text: 'Levels stay as you leave them, but fill up again while you are away. The stairs up (<) take you back the way you came.', key: '<' },
   { id: 'memories', when: (g, e) => tick(e) && below(g) && (S(g).memories || []).length > 0,
     text: 'Your flame carries memories of whoever fell before you. Press ; to read them.', key: ';' },
   // Group 11h: Describe surroundings (src/describe.js), on arriving at a new depth
@@ -353,6 +368,26 @@ export const HINTS = [
   // screen-reader setting to wait for. Last in the list, so anything more pressing goes first.
   { id: 'describe', when: (g, e) => e?.t === 'level' && below(g) && (!S(g).guide || S(g).guide.done != null),
     text: 'Press D to hear what is round you: what is in sight and where, what is underfoot, the stairs and your oil. No time passes.', key: 'D' },
+  // Group 14, the phone layout (src/ui-touch.js): on a phone the side panel is a
+  // drawer. game.phoneLayout is set by the UI on a phone only, so the bot never sees this.
+  { id: 'phone-panel', when: (g, e) => tick(e) && below(g) && !!g.phoneLayout,
+    text: 'On a phone, ☰ at the top opens the panel: what is in sight, your gear, your pack and the lantern’s dial. Tap the log to read all of it.' },
+  // Group 14, the touch controls (src/ui-touchctl.js): game.touchControls is set by the
+  // UI where a finger is the only pointer, so the bot never sees this.
+  { id: 'touch', when: (g, e) => tick(e) && below(g) && !!g.touchControls,
+    text: 'Hold a finger on anything to read it. Pinch to zoom. The pad moves you: hold an arrow to run; its middle waits. Light holds the lantern’s dial and arts.' },
+  // ---- the sweep, batch Playability (P5, P10): texts that fit who you are ----
+  { id: 'oil-out-flask', when: (g, e) => tick(e) && below(g) && P(g).oil <= 0 && !P(g).lantern && !g.onDawnRoad?.() && !!P(g).inv?.some((it) => it.type === 'oil'),
+    text: 'Your lantern is dry, but you carry oil. Use a flask from your pack to fill it before you go on.', key: 'i' },
+  { id: 'devotion-open', when: (g, e) => !!e && e.t === 'devotion' && g.magicSchool?.() !== 'candle' && votaryOpen(g),
+    text: 'Devotion (✝) is earned by giving light away. Only a votary prays with it, and you have unlocked the Votary: choose one on your next descent.', gap: 0 },
+  { id: 'hp-half-wick', when: (g, e) => tick(e) && below(g) && P(g).hp > 0 && P(g).hp < P(g).maxHp / 2 && g.magicSchool?.() === 'wick',
+    text: 'Below half. Tallow-mend (a rite from level 4) knits you with oil, or rest (r) when nothing is near. A mend will not outpace a heavy hitter: step back first.', key: 'r' },
+  { id: 'hp-half-candle', when: (g, e) => tick(e) && below(g) && P(g).hp > 0 && P(g).hp < P(g).maxHp / 2 && g.magicSchool?.() === 'candle',
+    text: 'Below half. Small Mercy from your prayers heals you with devotion, or rest (r) when nothing is near.', key: 'r' },
+  // The sweep, batch "Balance" (B5): the first time a perk of your own school is offered.
+  { id: 'school-perk', when: (g, e) => tick(e) && !!S(g).pendingPerks?.some((id) => g.reg.perks.find((k) => k.id === id)?.school),
+    text: 'A perk only casters of your school are offered. Wickwrights and Votaries each have perks of their own to choose as they go up in level.' },
 ];
 
 // ---------- the guided first run ----------

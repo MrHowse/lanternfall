@@ -99,6 +99,24 @@ export function edgePoint(cam, half, target, view = half) {
   return { x: cam.x + dx * t, y: cam.y + dy * t, angle: Math.atan2(dy, dx) };
 }
 
+// The middle of the part of the view nothing covers (group 14): inset is
+// { top, right, bottom, left } in CSS pixels hidden under the phone's HP strip
+// (and, later, the move pad). Returns { dx, dy, hw, hh } in cells: how far that
+// middle lies from the canvas's middle, and the half size of the clear box.
+export function insetBox(W, H, cs, inset) {
+  const t = Math.max(0, inset?.top || 0), r = Math.max(0, inset?.right || 0), b = Math.max(0, inset?.bottom || 0), l = Math.max(0, inset?.left || 0);
+  // Never let the insets eat more than half the view: what is left must still show you.
+  const k = Math.min(1, (W * 0.5) / Math.max(1, l + r), (H * 0.5) / Math.max(1, t + b));
+  return { dx: ((l - r) * k) / 2 / cs, dy: ((t - b) * k) / 2 / cs, hw: (W - (l + r) * k) / 2 / cs, hh: (H - (t + b) * k) / 2 / cs };
+}
+
+// Draw the terrain straight to the screen, not through the cached layer, when
+// fewer than this many cells show (a phone): direct drawing is cheap there, and
+// copying a whole-level layer every frame is not (audit: 11-14 ms a frame at
+// iPhone 15 size in Chromium).
+export const DIRECT_CELLS = 700;
+export const directTerrain = (W, H, cs) => (W * H) / (cs * cs) < DIRECT_CELLS;
+
 export class Renderer {
   constructor(canvas) {
     this.c = canvas;
@@ -127,27 +145,32 @@ export class Renderer {
     document.fonts?.addEventListener?.('loadingdone', () => { this.fontsV++; });
     document.fonts?.ready?.then(() => { this.fontsV++; });
     this.layer = null;
+    this.inset = { top: 0, right: 0, bottom: 0, left: 0 }; // set by src/ui-touch.js on a phone
     this.resize();
   }
 
   // Where the camera looks: at you, leaning towards the nearest danger in sight
   // when it would otherwise be off the edge of the map view (so a monster that
   // stops auto-explore is on screen), but never so far that you leave the view.
+  // On a phone the view's clear box (insetBox) is what counts: you sit in its
+  // middle, not under the HP strip.
   camAim(g, pp, cs) {
+    const box = insetBox(this.W, this.H, cs, this.inset);
     const aim = { x: pp.x, y: pp.y };
+    const out = () => ({ x: aim.x - box.dx, y: aim.y - box.dy });
     let list = [];
     try { list = g.dangers?.() || []; } catch { list = []; }
     this.dangerList = list; // kept for the edge arrows (drawEdgeDangers), the same frame
-    if (!list.length) return aim;
+    if (!list.length) return out();
     const p = g.player;
     const m = list.reduce((a, b) => (Math.max(Math.abs(b.x - p.x), Math.abs(b.y - p.y)) < Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)) ? b : a));
-    const half = [this.W / 2 / cs - 1.5, this.H / 2 / cs - 1.5];
+    const half = [box.hw - 1.5, box.hh - 1.5];
     for (const [k, h] of [['x', half[0]], ['y', half[1]]]) {
       if (h <= 2) continue;
       const d = m[k] - pp[k], over = Math.abs(d) - h;
       if (over > 0) aim[k] += Math.sign(d) * Math.min(over, h - 0.5);
     }
-    return aim;
+    return out();
   }
 
   setGame(g) { this.g = g; this.disp.clear(); this.cam = null; this.bubble = null; this.floats = []; this.parts = []; this.projs = []; this.beams = []; }
@@ -405,7 +428,7 @@ export class Renderer {
     // zoom change) and copied in; then only the cells that animate are redrawn
     // on top: those in the lantern's flickering reach, rippling water, and
     // glowing stairs and altars (with the cells drawn after them, so the glow
-    // is overlapped exactly as before). Very large zooms draw directly.
+    // is overlapped exactly as before). Very large zooms, and small views (fewer than DIRECT_CELLS cells: a phone), draw directly.
     const layer = this.terrainLayer(g, lv, cs, fontN, fontB);
     if (layer) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -671,10 +694,12 @@ export class Renderer {
     const ctx = this.ctx;
     const s = Math.max(7, Math.min(14, cs * 0.32)); // the chevron's size, in pixels
     const pad = Math.max(cs / 2, s * 2.6 + 4); // keep the chevron and glyph inside the canvas
-    const half = [(this.W / 2 - pad) / cs, (this.H / 2 - pad) / cs]; // where the chevrons sit
-    // A danger whose whole cell is on the canvas is on screen: no arrow, even
+    // Inside the clear box on a phone (insetBox), so no arrow hides under the HP strip.
+    const box = insetBox(this.W, this.H, cs, this.inset), mid = { x: this.cam.x + box.dx, y: this.cam.y + box.dy };
+    const half = [box.hw - pad / cs, box.hh - pad / cs]; // where the chevrons sit
+    // A danger whose whole cell is in the clear box is on screen: no arrow, even
     // in the band between the chevrons' line and the edge.
-    const view = [this.W / 2 / cs - 0.5, this.H / 2 / cs - 0.5];
+    const view = [box.hw - 0.5, box.hh - 0.5];
     if (half[0] <= 0 || half[1] <= 0) return;
     const gsize = Math.round(Math.max(12, Math.min(22, cs * 0.55)));
     ctx.save();
@@ -682,7 +707,7 @@ export class Renderer {
     ctx.font = `800 ${gsize}px ${GLYPH_FONT}`;
     for (const m of list) {
       if (!(m.hp > 0)) continue;
-      const e = edgePoint(this.cam, half, m, view);
+      const e = edgePoint(mid, half, m, view);
       if (!e) continue;
       const px = X(e.x) + cs / 2, py = Y(e.y) + cs / 2, c = Math.cos(e.angle), sn = Math.sin(e.angle);
       // The chevron, pointing out towards the danger.
@@ -805,6 +830,7 @@ export class Renderer {
   terrainLayer(g, lv, cs, fontN, fontB) {
     const dpr = this.dpr, w = Math.round(lv.w * cs * dpr), h = Math.round(lv.h * cs * dpr);
     if (w * h > 9e6 || typeof document === 'undefined') return null;
+    if (directTerrain(this.W, this.H, cs)) { this.layer = null; return null; } // a small view (a phone): draw directly
     const n = lv.w * lv.h, tiles = lv.tiles, seen = lv.seen, lit = lv.lit, sight = g.vis;
     // Sight goes into the key by what it holds: every turn makes a new vis array,
     // and a turn that changes nothing in view need not redraw the whole layer.

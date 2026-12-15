@@ -103,7 +103,7 @@ test('the kits are the ones on the card: a few spot checks', () => {
   assert.deepEqual(kit('alchemist', 'bombardier'), { dagger: 1, leather: 1, oil: 1, p_fire: 2, p_confuse: 1, p_sleep: 1, tinder: 2 });
   assert.equal(start('sellsword', 'pike').equipped('weapon').ench, 1);
   assert.equal(start('shade', 'gloamrunner').equipped('armour').type, 'inkcloak');
-  assert.equal(start('veteran', 'campaigner').player.level, 3);
+  assert.equal(start('veteran', 'campaigner').player.level, 2); // the Veteran's level since the sweep (B2)
   assert.equal(start('wickwright', 'brandbearer').player.maxOil, 1800);
   assert.equal(start('sapper', 'shover').equipped('weapon').type, 'mace');
 });
@@ -272,7 +272,7 @@ test('teaching: the new-kit hint, What’s new, Help, README, MODDING and the CH
   const one = { ...emptyChronicle(), lore: lore8, callings: { sapper: { runs: 1, deepest: 6, wins: 0 } } };
   assert.equal(start('sapper', 'shover', 'hint-kit', { chronicle: one }).unusedOpenKit(), null);
   assert.equal(start('sapper', null, 'hint-kit', { chronicle: one }).unusedOpenKit()?.loadout.id, 'shover');
-  assert.match(WHATS_NEW_ID, /^longgame-\d+$/);
+  assert.match(WHATS_NEW_ID, /^(longgame-\d+|sweep-\d+)$/); // the merge with the sweep took 'sweep-1' for both
   assert.match(WHATS_NEW.find((x) => x.id === 'chronicle').text, /second kit/);
   const between = tabText(HELP_TABS.find((t) => t.id === 'between'), {});
   assert.match(between, new RegExp(`depth ${LOADOUT_DEPTH} opens a second kit`));

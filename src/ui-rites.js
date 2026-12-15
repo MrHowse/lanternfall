@@ -9,9 +9,28 @@ import { SPELL_DESC } from './data/magic.js';
 import { DIAL } from './lantern.js';
 import { FAITH, FAITH_TEXT, BLESS_TEXT } from './data/faith.js';
 import { Renderer } from './render.js';
+import { defaultAim } from './ui-touchctl.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+
+// With nothing in reach, where a working's aim starts: as for a throw
+// (defaultAim: R squares off the way you last stepped, or the clearest way),
+// or, if the working refuses that square (a wall, the dark, no room), the
+// furthest square at least two away that it takes, so the first thing a
+// caster sees is not a refusal from the square beside them. Reads only.
+const DIRS8 = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
+export function castDefaultAim(g, def, F, R, lastDir) {
+  const p = g.player, lv = g.level, a = defaultAim(g, R, lastDir);
+  if (!def.check || !def.check(g, def, a.x, a.y, F)) return a;
+  const dirs = lastDir && (lastDir[0] || lastDir[1]) ? [lastDir, ...DIRS8] : DIRS8;
+  for (const [dx, dy] of dirs) for (let k = R; k >= 2; k--) {
+    const x = p.x + dx * k, y = p.y + dy * k;
+    if (x < 0 || y < 0 || x >= lv.w || y >= lv.h) continue;
+    if (!def.check(g, def, x, y, F)) return { x, y };
+  }
+  return a;
+}
 
 // What a working does at power F, in one line (its own desc(F) wins, then SPELL_DESC, then its text).
 export function workingText(def, F) {
@@ -120,26 +139,32 @@ export function installRitesUi(UI) {
 
   // Cast a working: at once if it aims at yourself, else aim first. Refusals are said at once.
   P.startCast = function startCast(id) {
-    const g = this.game, p = g.player, def = g.spellDef(id);
+    const g = this.game, def = g.spellDef(id);
     const why = g.castBlock(def);
     if (why) { g.msg(why, 'dim'); this.after(); return; }
     if (def.aim === 'self') { g.cast(id); this.after(); return; }
     const F = g.spellPower(), R = g.spellRange(def, F);
     const list = g.spellTargets(def, F);
+    // In sight and in range, but no clear line for the spell (P9): say so rather than aim round a corner.
+    const unreachable = !list.length && (def.aim === 'bolt' || def.aim === 'beam') && g.visibleMonsters().some((m) => !m.disguised && !m.peaceful && !g.harmless(m) && Math.max(Math.abs(m.x - g.player.x), Math.abs(m.y - g.player.y)) <= R);
     this.targeting = { mode: 'cast', spellId: id, list, i: 0, radius: 0,
-      label: `${def.name} (${costText(g, def)}, reaches ${R}): aim with mouse or arrows, Tab cycles targets, Enter or s ${def.pays === 'devotion' ? 'prays' : 'casts'}, Esc cancels` };
-    const first = list[0];
-    this.setTarget(first ? first.x : p.x + 1, first ? first.y : p.y);
+      label: `${unreachable ? 'Nothing your spell can reach. ' : ''}${def.name} (${costText(g, def)}, reaches ${R}): aim with mouse or arrows, Tab cycles targets, Enter or s ${def.pays === 'devotion' ? 'prays' : 'casts'}, Esc cancels` };
+    const at = list[0] || castDefaultAim(g, def, F, R, this.lastStep);
+    this.setTarget(at.x, at.y);
   };
 
   // What the aim shows for 'cast' (called from setTarget in src/ui.js).
   P.castAim = function castAim(x, y, id) {
     const g = this.game, t = this.targeting, def = g.spellDef(t.spellId), F = g.spellPower();
-    const path = def.aim === 'bolt' || def.aim === 'beam' ? g.spellPath(def, x, y, F, true).path : [[x, y]];
+    const z = def.aim === 'bolt' || def.aim === 'beam' ? g.spellPath(def, x, y, F, true) : null;
+    const path = z ? z.path : [[x, y]];
     const no = def.check ? def.check(g, def, x, y, F) : null;
     const strew = def.id === 'strew' && F >= 2 ? 1 : 0;
     this.r.target = { path, radius: strew, id, danger: false };
-    this.banner(no ? `${no} Esc cancels` : t.label);
+    // A beam that runs on into a sleeper says so before it wakes it (Playability P6).
+    const sleeper = def.aim === 'beam' && z.monsters.find((m) => m.asleep && g.canSee(m) && !g.harmless(m));
+    const wakes = sleeper ? `The beam reaches ${g.name(sleeper)}, asleep. ` : '';
+    this.banner(no ? `${no} Esc cancels` : wakes + t.label);
   };
 
   // S: the last working again, at the same thing if it is still in reach (else the nearest in reach).
@@ -155,12 +180,16 @@ export function installRitesUi(UI) {
     if (def.aim === 'self') { g.cast(def.id); this.after(); return; }
     let at = null;
     if (def.aim === 'bolt' || def.aim === 'beam') {
-      const all = g.spellTargets(def); // in reach and fair game, nearest first
+      const all = g.spellTargets(def); // in reach, fair game and on the line (the sweep's P9), nearest first
       const reaches = (m) => { const z = g.spellPath(def, m.x, m.y, undefined, true); return g.inSight(m) && (def.aim === 'beam' ? z.monsters.includes(m) : z.target === m); };
       const list = all.filter(reaches);
       const m = (last.target != null && list.find((x) => x.id === last.target)) || list[0];
+      // Something in range that the line cannot reach (sensed through a wall, past a corner):
+      // the aim opens, rather than spending the working on the old cell.
+      const R = g.spellRange(def), p = g.player;
+      const inRange = () => g.visibleMonsters().some((q) => !q.disguised && !q.peaceful && !g.harmless(q) && Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) <= R);
       if (m) at = [m.x, m.y];
-      else if (all.length) { this.startCast(def.id); return; }
+      else if (all.length || inRange()) { this.startCast(def.id); return; }
     }
     if (!at && here && last.x != null && cheb(last.x, last.y, g.player.x, g.player.y) <= g.spellRange(def)) at = [last.x, last.y];
     if (!at) { this.startCast(def.id); return; }

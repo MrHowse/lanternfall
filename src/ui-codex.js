@@ -100,7 +100,7 @@ export function installCodexUi(UI) {
     try {
       const g = this.game, tip = $('tip');
       if (g?.lastNightAt?.(c.x, c.y) && !tip.hidden) {
-        tip.insertAdjacentHTML('beforeend', `<p class="k" style="color:${ECHO.colour}">${esc(ECHO_TEXT.tooltip)}</p>`);
+        tip.insertAdjacentHTML('beforeend', `<p class="k" style="color:${ECHO.colour}">${esc(g.lastNight?.()?.who ? ECHO_TEXT.tooltip : ECHO_TEXT.tooltipOld)}</p>`);
       }
     } catch { /* never break the tooltip */ }
     return r;

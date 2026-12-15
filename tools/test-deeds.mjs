@@ -403,7 +403,7 @@ test('taught: a hint in the hall, What’s new, Help, and the docs', () => {
   const none = hall(emptyChronicle()).g;
   assert.equal(h.when(none, { t: 'tick' }), false, 'no deeds, no hint');
   assert.ok(WHATS_NEW.find((b) => b.id === 'lamps').text.includes('the Warden learns your long game'));
-  assert.match(WHATS_NEW_ID, /^longgame-\d+$/);
+  assert.match(WHATS_NEW_ID, /^(longgame-\d+|sweep-\d+)$/); // the merge with the sweep took 'sweep-1' for both
   const between = tabText(HELP_TABS.find((t) => t.id === 'between'), {});
   assert.match(between, /The Warden remembers its last three winners’ callings, and deeds: all thirteen lamps relit, the Ledger’s top title, a kept lamp/);
   assert.ok(between.split(' ').length < 280, `${between.split(' ').length} words`);

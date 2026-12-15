@@ -756,7 +756,7 @@ export const lampMethods = {
     if (m.memory?.drainOil && p.oil > 0) {
       const before = p.oil;
       p.oil = Math.max(0, p.oil - m.memory.drainOil);
-      this.msg('It remembers a lamplighter. It drinks from your lantern as well.', 'bad');
+      this.oilGone(before, 'It remembers a lamplighter. It drinks {n} oil from your lantern as well.');
       this.fx.push({ t: 'drain', x: p.x, y: p.y });
       this.oilToHealth?.(before - p.oil, 8);
     }

@@ -9,6 +9,7 @@ import { SECRET_HOMES, SECRET_TEXT } from './data/secrets.js';
 import { SECRET_DISTRICTS, secretProgress, secretDistrictName } from './secrets.js';
 
 export const TOAST_MS = 4600;
+export const LORE_WAIT_MS = 700; // a find waits this long, again and again, while something hunts you in sight
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -19,7 +20,7 @@ const CSS = `
 #sheet .lore-tabs button:focus-visible{outline:1px solid var(--amber)}
 #sheet .lore-tabs .n{font-size:13px;color:var(--dim);margin-left:6px}
 #sheet .ruin-title{font:400 18px "IM Fell English SC",Georgia,serif;color:var(--teal);margin:-2px 0 4px}
-#sheet .lore{max-height:min(56vh,520px);overflow-y:auto;padding-right:6px}
+#sheet .lore{max-height:min(56vh,520px);max-height:min(56svh,520px);overflow-y:auto;padding-right:6px}
 #sheet .lore .lead{color:var(--dim);margin:0 0 10px}
 #sheet .lore .hint{border-left:2px solid var(--amber);padding:4px 10px;margin:0 0 12px;color:#e8dcc4;font-style:italic;background:#ffb8600a}
 #sheet .lore ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
@@ -100,8 +101,12 @@ export function installLoreUi(UI) {
     (this.loreQueue ||= []).push(e);
     if (this.loreToastBusy) return;
     const next = () => {
-      const item = this.loreQueue.shift();
       document.getElementById('lore-toast')?.remove();
+      // Not while something hunts you in sight: the card covered the strip and
+      // you mid-fight on a phone (the fun test after the sweep). It waits.
+      const g = this.game;
+      if (this.loreQueue.length && g?.player && !g.s?.over && g.threats?.().some((m) => m.hunting)) { this.loreToastBusy = true; setTimeout(next, LORE_WAIT_MS); return; }
+      const item = this.loreQueue.shift();
       if (!item) { this.loreToastBusy = false; return; }
       this.loreToastBusy = true;
       const el = document.createElement('div');

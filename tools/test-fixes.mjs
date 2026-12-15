@@ -835,7 +835,7 @@ test('fixes-2: S opens the aim when its line cannot reach the target, and casts 
   lv.version++; g.lightDirty();
   const rat = put(g, 'rat', p.x + 4, p.y); rat.hp = rat.maxHp = 50;
   p.status.mind = 50; quiet(() => g.afterMove()); // clarity: sensed through the wall, not in sight
-  assert.ok(g.canSee(rat) && !g.inSight(rat) && g.spellTargets(g.spellDef('ember')).includes(rat));
+  assert.ok(g.canSee(rat) && !g.inSight(rat)); // (since the sweep's P9, spellTargets lists only what the line reaches: not this rat)
   const oil = p.oil, turn = g.s.turn;
   assert.ok(run(g), 'the aim opens');
   assert.equal(p.oil, oil, 'no oil spent'); assert.equal(g.s.turn, turn, 'no turn spent'); assert.equal(rat.hp, 50);
@@ -2475,7 +2475,7 @@ test('districts-4: Lock-gate Three refilling round you puts you in the water pro
   g.s.turn = lm.state.drainUntil - 1;
   quiet(() => { g.wait(); g.wait(); });
   assert.equal(g.inCanal(), true);
-  assert.deepEqual(p.swim, { dial: 2 }, 'the dial you had is kept');
+  assert.equal(p.swim?.dial, 2, 'the dial you had is kept'); // (p.swim also keeps the sweep's at and lost)
   assert.equal(p.dial, 0, 'shuttered in the water');
   assert.ok(noises.includes('water'), 'a splash');
   for (let t = 0; t < 6 && g.inCanal(); t++) quiet(() => g.move(0, -1));
@@ -3080,7 +3080,7 @@ test('leaks-2 (round six): the aim previews stop only at monsters you know of; t
   // The ui's previews (setTarget, castAim) ask for the known paths.
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), rites = readFileSync(new URL('../src/ui-rites.js', import.meta.url), 'utf8');
   for (const call of ['g.throwPath(x, y, true)', 'g.shotPath(x, y, true)', 'd?.radius ?? 1, true)', 'g.spellPath(def, x, y, g.spellPower(), true)']) assert.ok(ui.includes(call), call);
-  assert.ok(rites.includes('g.spellPath(def, x, y, F, true).path'));
+  assert.ok(rites.includes('g.spellPath(def, x, y, F, true)'));
 });
 
 test('leaks-2 review (round six): the aim goes by what you saw: a sleeper seen and lost from view stops it whether or not it has woken since', () => {

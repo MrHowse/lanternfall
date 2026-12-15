@@ -71,6 +71,35 @@ old one. Either way the whole cache swaps at once, so a page never mixes files
 from two versions. Saves and the
 Chronicle live in the browser's storage, which the service worker never touches.
 
+**On a phone.** The play screen fits the screen and never scrolls: the map, a
+strip pinned over its top with your health, your oil (with about how many turns
+it has left at the dial) and the lantern, the last two lines of the log (tap
+them for all of it) and one row of actions that scrolls sideways. ☰ at the top,
+or a swipe in from the right edge of the map, opens the panel as a drawer: what
+is in sight, your gear and pack, and the lantern's dial. Turned sideways, the
+map takes the screen and the strip, log and actions stand in a column beside
+it. A sheet that opens by itself (a level gained, a choice) ignores taps for
+under half a second, so a tap meant for a monster never picks for you. On an
+iPhone, **Add to Home Screen** makes it an app, but that app keeps its own saves,
+apart from Safari's: Export in one and Import in the other to carry a delver
+across (in the app, Export offers the share sheet or text to copy). `?perf` in
+the address turns on the performance meter on a phone.
+
+**Playing with a finger.** Hold a finger on anything (a square, a monster, a
+row in the panel) to read it, and pinch the map to zoom (a phone starts a
+little further out). A move pad sits over the map: tap an arrow to step or
+attack, hold it to run; its middle waits, and held it rests (Text and hints
+moves it to the left or turns it off). The action bar puts what you can do
+where you stand first (ride the lamp line, pick up, take the stairs, knock),
+then the rest, and **More** holds every other command. **Light**, or the
+lantern on the strip, opens a tray with the dial's four notches, Flash, Lance,
+Spill, Set down, Lightview and Knock. To throw, zap, shoot or cast, tap a
+target to see the path and any danger, then tap it again (or the verb on the
+bar). Hints and the guide say "Tap Explore" instead of "Press x". Every
+keyboard command has a touch route, and a test keeps it that way. Only Chromium's phone
+sizes have been tried; a real iPhone has not (roadmap group 14 lists what to
+check on one).
+
 To run it locally, open `index.html` through any static web server (ES modules
 don't load from `file://`). For example, from this folder:
 
@@ -125,6 +154,26 @@ In a sheet of choices (a level's perks, an altar's gifts, a shop's services, the
 Ledger's contracts, the hand for a third ring) the number row picks; the numpad
 never does, even with NumLock on, so a move pressed as the sheet opens takes nothing.
 
+Some keys guard you from a slip. In the pack, each item keeps its letter
+from the moment you pick it up until it leaves the pack, so using or dropping
+one thing never renumbers the rest. Dropping something you wear or wield asks
+first: press `D` (or Drop) again. `Esc` with something dangerous in view asks
+first too ("Press Esc again for the menu"), and an `Esc` just after you close
+an aim or a sheet is ignored, so a second press never drops you out of a fight.
+When `x` stops for something that is not hunting you, `x` again explores past
+it for 20 steps (only a hunter stops it then); when `x` or `r` stops for a
+hunter more than 5 tiles off, pressing it again waits a turn and looks again;
+a peaceful one your light warned off is attacked only by a fresh press, not a
+held key or a quick double press; the throw list opens on a flask or
+tinderstick, never on a potion you know, and the aim goes first to something
+the throw can reach; with your lantern dry and a flask
+in the pack it stops once to say so; and before its first swim on a level while
+you carry flasks it stops once to say a stroke may cost one. What you dropped
+stays where you dropped it (`g` takes it back), and with fewer than four free
+slots, spare weapons and armour are left lying (`g` takes them). `r` will not
+rest on a bellows vent, and resting runs at the Instant pace while nothing is in
+view.
+
 
 ## A tour of the systems
 
@@ -136,7 +185,7 @@ In the order you meet them.
 
 **A friendly door in.** A guided first descent (a recommended delver in one
 click, a lamplighter's advice, six small objectives), three dozen one-time hints
-that teach by doing, help in eight tabs whose key list is built from the game's own
+that teach by doing, help in nine tabs whose key list is built from the game's own
 keymap, tooltips with the real numbers on every stat (for the mouse, a held
 finger or the keyboard), personal bests on the game-over screen, a text size
 setting, a red arrow at the map's edge for a danger the view can't reach,
@@ -196,7 +245,9 @@ and keeping vigil in Sister Ama's Chapel of the Last Candle, never by killing.
 Prayers cost less in the dark and on holy ground. Anyone can buy one of Sister
 Ama's seven **blessings** (30-60 gold) for the descent ahead, and pray open the
 sealed **reliquaries** (†) below for three holy relics that work only while you
-keep enough devotion. Help's *Magic and the Chapel* tab has the rules.
+keep enough devotion. Each of the two finds perks of its own when it goes up a
+level (Steady wick and Bright working; Deep devotion and Quiet prayer). Help's
+*Magic and the Chapel* tab has the rules.
 
 **What you wear and carry.** Six slots: a weapon, armour, a ring on each hand,
 a charm (an amulet, talisman or token, some with strange gifts: the ferryman's
@@ -230,7 +281,12 @@ nothing sees down its whole length, where lines of bellows vents
 glow, then blast flame on a beat you can read, and lamp kilns in the walls
 give up to 150 oil once each. Rootward is overgrown: root walls that burn,
 hanging roots you cannot see through, hollows the roots have sealed, and what
-you burn grows back while you are away. Every depth has stairs up as well as down, and levels stay as you left them.
+you burn grows back while you are away. Every depth has stairs up as well as down, and levels stay as you left them,
+but fill up again with sleeping newcomers while you are away, so a trip back up
+makes you stronger. Not for ever: things far beneath your level teach you less,
+and in the end nothing. Taking the stairs costs a turn, and up to two things
+beside you that are hunting you follow you through, a turn behind; the rest of
+the level forgets you.
 
 **Monsters that read the light.** Moths circle your lantern instead of biting
 you. Shy things wait at the edge of your light until you dim it. Light-eaters go
@@ -290,7 +346,8 @@ street comes to look, so pick your moment: when the lamp catches, its first ligh
 makes everything standing in its ring reel and sears it, and things of the dark
 worst of all. Set your lantern down first and you kindle it by hand instead: one
 heat a turn, and no holding it back. Then it burns for good: a ring where no wanderer comes, a free ride home on the lamp line (and back
-down from any lamp post in Emberwell, for a fare), and a thinner Warden. Light
+down from any lamp post in Emberwell, for a fare), a hop to any other lit lamp
+for 5 gold a depth, and a thinner Warden. Light
 eight and it cannot drink its hall dark. And the Warden remembers the callings
 that beat it: the next delver meets something that has learnt. The long game
 teaches it too: once every city lamp has burned again, once the Wick Ledger
@@ -426,6 +483,8 @@ in Node too (the tests and the bot use it there).
 | `src/ui-umbral.js`, `src/ui-waterglass.js`, `src/ui-lore.js` | Side blocks for umbral ground and swimming; the Lore of Ruin tab, its toast and tell tooltips. |
 | `src/ui-lamps.js`, `src/ui-landmarks.js` | The lamp side block, kindling and riding the line, lamp marks in the Shaft; landmark choices, side line and Shaft marks. |
 | `src/ui-pace.js`, `src/ui-whatsnew.js` | Auto-explore pace and the performance meter; the What's new card. |
+| `src/ui-touch.js` | The phone layout: the pinned health and oil strip, the panel as a drawer, the log sheet, the camera's clear box, the tap guard on sheets that open by themselves. |
+| `src/ui-touchctl.js` | Playing with a finger: hold to read, pinch to zoom, the move pad, the Light tray, the touch action bar and More, two taps to aim, touch wording, and `TOUCH_ROUTES` (every key's action has a touch route). |
 | `src/ui-tips.js` | The HUD's own tooltips: shown on hover, keyboard focus or a held finger, in place of the browser's `title` tooltips. |
 | `src/keys.js`, `src/ui-keys.js` | Keys you can change: the rules (one meaning a key, swaps, fixed keys, Shift and a moving letter runs) and the Keys sheet; the action bar and hint keys follow the changes. |
 | `src/cvd.js` | For developers: `?cvd=deut`, `?cvd=prot` or `?cvd=trit` in the address shows the page as someone with that colour blindness would see it (an SVG colour-matrix filter; nothing links to it). |
@@ -571,6 +630,25 @@ the seven callings from before the Wickwright, seed for seed); `--bot-lens <id>`
 every bot want that lens. Keep `--no-ink` within a point of the default: the Inkdark is meant
 to cost about what the slower wanderers give back.
 
+Going back up (the sweep): `--no-revisit` is the world as it was before kept
+levels restocked (at most 3 awake newcomers, no XP taper, no hops between lit
+lamps, no explore sweep), so `node tools/sim.mjs 1000 --calling all --no-revisit --jobs 4`
+measures all of it on the default bot, which keeps to its normal play and
+never rides the line. `--grind` is a second bot that goes back up on purpose:
+from depth 4, while it is below the level a delver usually has on the next
+depth, it climbs two depths (by a hop when it can), looks round each level on
+the way down and carries on; short of oil, it rides home for more first and
+takes the town post back down, as a player would. The headline bot keeps the 8-12% band; the grind
+bot is measured apart, and grinding pays (`--tune GRIND.<name>=value`
+and `--tune REVISIT.<name>=value` change it; `--tune REVISIT.half=1` switches
+the XP taper off). The report adds the median level on first reaching depths
+5, 9, 11, 13 and 15 (checked against `REVISIT.expect`) and a Revisits line.
+Measured over 1000 runs (roadmap group 15): 10.3% with revisits against 10.7%
+without, within chance. After the balance batch the grind bot wins 18.0% to the
+default bot's 9.0%, about 9 points more on the same seeds (95%: +6.4 to +11.6),
+mostly from the extra lamps it lights; that is accepted as what patience and
+relighting the city are worth.
+
 `--dawn` (group 7): the bot takes THE DAWN ROAD whenever it lifts the
 Dawnstone (the default bot takes END HERE) and climbs home: it walks to each
 depth's stairs up, exploring first if it never saw them, and rests on the
@@ -632,7 +710,11 @@ On the veteran fixture (`--chronicle veteran`, 600 runs) the alternates are
 chance at 200 runs (the Old campaigner -1.0, the Pilgrim 0, the Lampwright -0.5,
 the Gloam-runner -3.5). A veteran who picks each calling's better kit gains at
 most about +0.8 points on these numbers, none of it beyond chance; the campaign
-band was not checked (roadmap.md, calling mastery).
+band was not checked (roadmap.md, calling mastery). These kits were measured before the sweep's
+balance batch: the Veteran's two kits now both start at level 2 with one perk
+(the Old campaigner too), and the Lamplighter's standard kit carries two potions
+of healing (the Lampwright one, to stay within a quarter of its worth), so these
+figures are not re-measured.
 
 `--no-vigils` (long game III, kept lamps) is a behaviour flag for the world: no
 lamp is kept lit (`game.noVigils`), so `--chronicle veteran --no-vigils` A/Bs
@@ -715,7 +797,7 @@ ten nights, each with its interval, then compares the first window with the last
 node tools/bench.mjs             # ms per turn at depths 3, 8 and 13
 ```
 
-In the browser, `Ctrl+Shift+P` shows frame time, frames a second and turn time.
+In the browser, `Ctrl+Shift+P` (or `?perf` in the address, for a phone) shows frame time, frames a second, turn time and the screen's share of it.
 See [CHANGELOG.md](CHANGELOG.md) for what changed and when.
 
 ## Modding

@@ -129,9 +129,14 @@ export class Audio {
     this.syncAmbience();
     this.syncMusic();
   }
-  // Not while the tab is hidden: the visibilitychange listener suspended it, and
-  // resumes it when the tab comes back.
-  resume() { if (this.ctx?.state === 'suspended' && !hidden()) this.ctx.resume().catch(() => {}); }
+  // A context waiting for a tap (or put aside by an iPhone call) keeps its clock
+  // still: sounds queued now would all ring at once when it starts, and building
+  // them cost a slow phone several ms a turn. So none are made.
+  stopped() { const st = this.ctx?.state; return st === 'suspended' || st === 'interrupted'; }
+  // iOS Safari parks the context as 'interrupted' after a call or an app switch;
+  // it comes back the same way as a suspended one. Not while the tab is hidden:
+  // the visibilitychange listener suspended it, and resumes it when the tab comes back.
+  resume() { if (this.stopped() && !hidden()) this.ctx.resume().catch(() => {}); }
 
   // master <- sfx bus (lowpass) <- effects; master <- ambience bus (depth lowpass) <- beds;
   // master <- music bus; one shared reverb on all three.
@@ -216,7 +221,7 @@ export class Audio {
   // multiplier), delay (seconds) }.
   play(key, opts = {}) {
     if (!this._on || hidden()) return;
-    this.ensure(); if (!this.ctx) return;
+    this.ensure(); if (!this.ctx || this.stopped()) return;
     const r = SOUNDS[key]; if (!r) return;
     // vary: a little pitch either way and a touch softer, picked each play.
     if (r.vary) { const v = Math.random() * 2 - 1; opts = { ...opts, rate: (opts.rate || 1) * (1 + v * r.vary), gain: (opts.gain ?? 1) * (1 - Math.abs(v) * r.vary) }; }
@@ -306,7 +311,7 @@ export class Audio {
 
   // The old blip API (the guide's chimes in src/ui-guide.js): a gliding tone into the sfx bus.
   tone(freq, to, dur, type = 'square', vol = 0.06, delay = 0) {
-    if (!this.ctx || !this._on) return;
+    if (!this.ctx || !this._on || this.stopped()) return;
     this.voice({ type: 'tone', wave: type, freq, to, dur, gain: Math.min(0.12, vol), lp: type === 'square' || type === 'sawtooth' ? 3000 : 0, rev: 0.2 }, { delay }, this.sfxIn, this.sfxVerb);
   }
 
@@ -721,5 +726,8 @@ export function installSoundUi(UI) {
     const start = () => this.sfx.ensure();
     addEventListener('pointerdown', start, { capture: true });
     addEventListener('keydown', start, { capture: true });
+    // On iOS a touch's pointerdown is not a user gesture that may start audio;
+    // its touchend and click are (group 14).
+    for (const t of ['pointerup', 'touchend', 'click']) addEventListener(t, start, { capture: true, passive: true });
   };
 }

@@ -203,6 +203,30 @@ export function installWorks(proto) {
     }
     return stepAlong.call(this, path);
   };
+  // Playability P1: resting on a live grate is refused (the blast would come
+  // mid-rest, and a blast has no source, so rest would not stop for it), and
+  // waiting on a grate that blasts at the start of your next turn warns once,
+  // like the step warning below. Neither touches a level without vents.
+  const restStep = proto.restStep;
+  proto.restStep = function restStepWorks() {
+    const p = this.player;
+    if (this.level?.works && p && !this.s.over) {
+      const due = this.ventDue(p.x, p.y);
+      if (due != null) return WORKS_WORDS.noRest.replace('{n}', due).replace('{s}', due === 1 ? '' : 's');
+    }
+    return restStep.call(this);
+  };
+  const wait = proto.wait;
+  proto.wait = function waitWorks() {
+    const p = this.player, s = this.s;
+    if (this.level?.works && p && !s.over && this.ventDue(p.x, p.y) === 1 && s.ventWaitWarn !== s.turn) {
+      s.ventWaitWarn = s.turn;
+      this.msg(WORKS_WORDS.warnWait, 'warn');
+      this.interrupt = 'trap';
+      return false;
+    }
+    return wait.call(this);
+  };
   const move = proto.move;
   proto.move = function moveWorks(dx, dy) {
     const p = this.player, lv = this.level, s = this.s;

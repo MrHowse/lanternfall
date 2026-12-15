@@ -100,7 +100,7 @@ test('only your own light at Open or brighter shows it: not Wick, not shuttered'
   standAt(g, nx, ny, 2);
   if (nx !== e.x || ny !== e.y) {
     assert.equal(g.lastNightShown(), true, 'Open');
-    assert.ok(g.s.log.some((l) => l.text === ECHO_TEXT.seen), 'the first sight is told');
+    assert.ok(g.s.log.some((l) => l.text === (e.who ? ECHO_TEXT.seen : ECHO_TEXT.seenOld)), 'the first sight is told (with no fallen delver yet, of a night long before yours)');
     assert.equal(g.lastNightAt(e.x, e.y), e);
   }
 });

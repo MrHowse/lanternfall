@@ -2,14 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Lanternfall</title>
 <meta name="claude:search" content="Lanternfall is a browser roguelike dungeon crawler: descend fifteen depths beneath a buried city with only a lantern, fighting monsters drawn as coloured letters on a dark, softly lit grid. A lamplit town at the top with shops and a stash. Turn-based, with click-to-move, auto-explore, hover info, unidentified potions and scrolls, and permadeath. Similar to classic roguelikes like Moria or Angband, with a modern interface.">
 <meta name="theme-color" content="#ffb860">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/lantern.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -18,10 +20,12 @@
   <header id="top">
     <h1>Lanternfall</h1>
     <div id="where"></div>
+    <div id="where-s" class="phone-only"></div>
     <nav>
-      <button id="b-sound" class="ghost" title="Sound (m) · settings (M)" aria-pressed="true">Sound on</button>
-      <button id="b-help" class="ghost" title="Help (?)">Help</button>
-      <button id="b-menu" class="ghost" title="Title screen">Menu</button>
+      <button id="b-sound" class="ghost" title="Sound (m) · settings (M)" aria-pressed="true" data-icon="♪">Sound on</button>
+      <button id="b-help" class="ghost" title="Help (?)" data-icon="?">Help</button>
+      <button id="b-menu" class="ghost" title="Title screen" data-icon="⌂">Menu</button>
+      <button id="b-panel" class="ghost phone-only" aria-controls="side" aria-expanded="false" data-icon="☰">Panel</button>
     </nav>
   </header>
   <main id="play">
@@ -30,6 +34,7 @@
       <div id="tip" hidden></div>
       <div id="banner" hidden></div>
     </section>
+    <div id="hud-strip" class="phone-only" role="group" aria-label="Health and oil"></div>
     <div id="actions">
       <button data-act="explore"><kbd>x</kbd> Explore</button>
       <button data-act="rest"><kbd>r</kbd> Rest</button>
@@ -44,7 +49,9 @@
       <button data-act="pickup"><kbd>g</kbd> Pick up</button>
     </div>
     <section id="log" aria-label="Message log"></section>
+    <div id="drawer-scrim" hidden></div>
     <aside id="side">
+      <button id="side-close" class="ghost phone-only" aria-label="Close the panel" data-icon="×">Close</button>
       <div id="vitals"></div>
       <div id="statuses"></div>
       <h2>In sight</h2>

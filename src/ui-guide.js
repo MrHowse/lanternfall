@@ -90,6 +90,7 @@ const CSS = `
 #guide-card .off{display:block;margin-top:7px;background:none;border:none;padding:0;color:var(--dim);font-size:12px;text-decoration:underline;cursor:pointer;min-height:0}
 #guide-card .off:hover{color:var(--ink)}
 #guide-card .end{color:var(--teal);margin:6px 0 0}
+#guide-card .gc-n{display:none}
 @keyframes guideTick{0%{background:#7ddf6a40}100%{background:transparent}}
 @media (prefers-reduced-motion: reduce){#hint-toast,#guide-card{transition:none}#guide-card li.fresh{animation:none}}
 html.reduce-motion #hint-toast,html.reduce-motion #guide-card{transition:none}
@@ -100,8 +101,9 @@ html[data-fs="large"] #log{font-size:18px}
 html[data-fs="large"] #side{zoom:1.12}
 html[data-fs="large"] #tip{font-size:16px}
 html[data-fs="small"] :is(#actions,#banner,#sheet,#hint-toast,#guide-card,#hud-tip){zoom:.9}
-html[data-fs="large"] :is(#actions,#banner,#sheet,#hint-toast,#guide-card,#hud-tip){zoom:1.12}
+html[data-fs="large"] :is(#actions,#banner,#sheet,#hint-toast,#guide-card,#hud-tip,#hud-strip,#where-s){zoom:1.12}
 html[data-fs="large"] #sheet{max-height:calc((100vh - 40px) / 1.12)}
+html[data-fs="large"] #sheet{max-height:calc((100dvh - 40px) / 1.12)}
 /* Large text keeps the action bar on one row on an ordinary laptop: below 1440 px the key chips go (the keys are in Help). */
 @media (min-width:901px) and (max-width:1439px){html[data-fs="large"] #actions kbd{display:none}}
 @media (min-width:901px){html[data-fs="large"] #play{grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr) auto 180px}
@@ -187,6 +189,7 @@ export function installGuideUi(UI) {
           <small>A lamplighter’s advice and six things to try, on your first descent or a guided one.</small></div>
         ${this.showKeys ? `<div class="setrow"><span>Keys</span><span><button class="btn" id="rd-keys">Change keys</button></span>
           <small>Give any action, or each way of moving, a key of your own.</small></div>` : ''}
+        ${this.readingRows?.() || ''}
         <div class="setrow"><span>Start over</span><span><button class="btn" id="rd-reset"${seen ? '' : ' disabled'}>Show every hint again</button></span></div>
         <div class="btns"><button class="btn main" id="rd-done"><kbd>Esc</kbd> Done</button>${this.showSound ? '<button class="btn" id="rd-sound">Sound and motion</button>' : ''}</div>`;
       this.labelSheet?.();
@@ -197,6 +200,7 @@ export function installGuideUi(UI) {
       $('rd-done').onclick = done;
       if ($('rd-sound')) $('rd-sound').onclick = () => this.showSound(() => this.showReading(back));
       if ($('rd-keys')) $('rd-keys').onclick = () => this.showKeys(() => this.showReading(back));
+      this.bindReadingRows?.(draw); // map zoom and the move pad (src/ui-touchctl.js)
     };
     this.openModal('', (e) => { if (e.key === 'Escape') { e.preventDefault(); done(); } });
     draw();
@@ -405,7 +409,7 @@ export function installGuideUi(UI) {
       this.guideSpoke = s.turn;
       // A speech bubble over them (src/render-bubble.js), only in town and only
       // from a lamplighter who is there: lines called down the stairs get none.
-      if (speaker && s.depth === 0 && this.r) this.r.bubble = { id: speaker.id, text: GUIDE_LINES[i], t0: typeof performance !== 'undefined' ? performance.now() : Date.now(), dur: BUBBLE_MS };
+      if (speaker && s.depth === 0 && this.r) this.r.bubble = { id: speaker.id, text: this.touchWords ? this.touchWords(GUIDE_LINES[i]) : GUIDE_LINES[i], t0: typeof performance !== 'undefined' ? performance.now() : Date.now(), dur: BUBBLE_MS };
     };
     const m = L.id != null ? s.monsters.find((q) => q.id === L.id && q.hp > 0) : null;
     if (s.depth !== 0) {
@@ -497,6 +501,7 @@ export function installGuideUi(UI) {
       if (m?.status) delete m.status.asleep;
     }
     $('guide-card')?.remove();
+    this.guideOpen = false; this.syncInset?.(); // the phone's guide chip goes with it (the sweep)
   };
   // Switched back On: the guide goes on where it was (the lamplighter is held again on its next turn).
   P.unpackGuide = function () {
@@ -522,19 +527,24 @@ export function installGuideUi(UI) {
     const cur = OBJECTIVES.find((o) => G.obj[o.id] == null);
     const okey = (key) => (key && this.hintKey ? this.hintKey(key) : key); // as the player has the keys now
     const said = G.lamp && G.lamp.said > 0 && G.lamp.said <= GUIDE_LINES.length && g.s.turn - G.lamp.at < GUIDE_LINE_GAP + 4 ? GUIDE_LINES[G.lamp.said - 1] : null;
-    const html = `<h4><span>First descent</span><button class="x" id="guide-x" title="Hide the card for this descent" aria-label="Hide the card for this descent">×</button></h4>
-      ${said ? `<p class="say"><b>l</b>${esc(said)}</p>` : ''}
-      <ol>${OBJECTIVES.map((o) => {
+    // On a phone the card folds to its heading, a chip with the count (src/ui-touch.js, css/style.css); a tap on it opens it.
+    const n = OBJECTIVES.filter((o) => G.obj[o.id] != null).length;
+    const html = `<h4><span>First descent</span><span class="gc-n">${n}/${OBJECTIVES.length}</span><button class="x" id="guide-x" title="Hide the card for this descent" aria-label="Hide the card for this descent">×</button></h4>
+      ${said ? `<p class="say"><b>l</b>${esc(this.touchWords ? this.touchWords(said) : said)}</p>` : ''}
+      <ol>${OBJECTIVES.map((o0) => {
+        const o = this.touchObjective ? this.touchObjective(o0) : o0; // a finger's words (src/ui-touchctl.js)
         const done = G.obj[o.id] != null;
-        return `<li class="${done ? 'done' : o === cur ? 'cur' : ''}${this.guideFresh === o.id ? ' fresh' : ''}"><span class="box" aria-hidden="true"></span><span>${esc(o.text)}${okey(o.key) ? ` ${okey(o.key).split(' ').map((k) => `<kbd>${esc(k)}</kbd>`).join(' ')}` : ''}<span class="sr-only">${done ? ' (done)' : ''}</span></span></li>`;
+        return `<li class="${done ? 'done' : o0 === cur ? 'cur' : ''}${this.guideFresh === o.id ? ' fresh' : ''}"><span class="box" aria-hidden="true"></span><span>${esc(o.text)}${okey(o.key) ? ` ${okey(o.key).split(' ').map((k) => `<kbd>${esc(k)}</kbd>`).join(' ')}` : ''}<span class="sr-only">${done ? ' (done)' : ''}</span></span></li>`;
       }).join('')}</ol>
       ${G.done != null ? `<p class="end">${esc(GUIDE_DONE)}</p>` : ''}
       <button class="off" id="guide-off">Hide the guide for good</button>`;
     if (el.dataset.html !== html) {
       el.innerHTML = html; el.dataset.html = html;
-      $('guide-x').onclick = () => { G.hidden = true; el.remove(); };
+      $('guide-x').onclick = () => { G.hidden = true; el.remove(); this.guideOpen = false; this.syncInset?.(); };
+      el.querySelector('h4').onclick = (e) => { if (e.target.closest('.x')) return; this.guideOpen = !this.guideOpen; el.classList.toggle('open', this.guideOpen); this.syncInset?.(); };
       $('guide-off').onclick = () => { this.setGuideOff(true); this.packUpGuide(); this.game?.msg('The guide packs up. You know where the help is (?).', 'dim'); this.renderLog(); };
     }
+    el.classList.toggle('open', !!this.guideOpen);
     this.guideFresh = null;
   };
 
@@ -555,7 +565,7 @@ export function installGuideUi(UI) {
   const renderSide = P.renderSide;
   P.renderSide = function (...a) {
     const r = renderSide.apply(this, a);
-    try { this.hudTips(); } catch (e) { console.warn('HUD tips', e); }
+    if (!this.sideStale) try { this.hudTips(); } catch (e) { console.warn('HUD tips', e); } // not into a shut drawer (src/ui-touch.js)
     return r;
   };
   P.hudTips = function () {
@@ -567,7 +577,7 @@ export function installGuideUi(UI) {
     const set = (sel, text) => tipOn(vit.querySelector(sel), text);
     set('.bar.hp', `Health ${Math.max(0, p.hp)} of ${p.maxHp}. Grit gives ${signed(A.hp)}, and each level adds more. You heal slowly as you go, faster resting (r) with nothing near. Potions of healing are quicker.`);
     const need = xpNeed(p.level);
-    set('.bar.xp', `Experience ${p.xp} of ${need}: ${Math.max(0, need - p.xp)} more for level ${p.level + 1}, and a perk. Kills give it${A.xp !== 1 ? `; your Wits ${A.xp > 1 ? 'add' : 'take'} ${Math.abs(pct(A.xp - 1))}%` : ''}.`);
+    set('.bar.xp', `Experience ${p.xp} of ${need}: ${Math.max(0, need - p.xp)} more for level ${p.level + 1}, and a perk. Kills give it; things far beneath your level give less${A.xp !== 1 ? `; your Wits ${A.xp > 1 ? 'add' : 'take'} ${Math.abs(pct(A.xp - 1))}%` : ''}.`);
     const nums = vit.querySelectorAll('.nums > div');
     const [lo, hi] = diceRange(st.dice);
     const tips = [

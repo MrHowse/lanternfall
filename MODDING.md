@@ -69,6 +69,9 @@ You can change the game in two ways:
 - [Hints](#hints)
 - [Writing a level generator](#writing-a-level-generator)
 - [City lamps and the lamp line](#city-lamps-and-the-lamp-line)
+- [Going back up: restocks, the XP taper and hops](#going-back-up-restocks-the-xp-taper-and-hops)
+- [What stops explore and rest, and the pack's letters](#what-stops-explore-and-rest-and-the-packs-letters)
+- [The stairs: a turn, and what follows](#the-stairs-a-turn-and-what-follows)
 - [The Warden remembers](#the-warden-remembers)
   - [The Warden's long memory: tiers](#the-wardens-long-memory-tiers)
   - [The Warden remembers more: deeds](#the-warden-remembers-more-deeds)
@@ -81,6 +84,8 @@ You can change the game in two ways:
 - [The Wickworks: bellows vents and lamp kilns](#the-wickworks-bellows-vents-and-lamp-kilns)
 - [Rootward: root walls, hanging roots and regrowth](#rootward-root-walls-hanging-roots-and-regrowth)
 - [Inkdark: night wells and creeping ink](#inkdark-night-wells-and-creeping-ink)
+- [The phone layout](#the-phone-layout)
+- [Playing with a finger](#playing-with-a-finger)
 
 ## Lessons
 
@@ -260,6 +265,14 @@ from the seed) for anything unknown or impossible.
 `game.raiseAttr(name, n)` changes an attribute mid-run (Grit's health follows). The
 perks with an `attr` field (Heavy hand, Light feet, Sharp mind, Hard bones) use it.
 
+A perk with a `school` field (`'wick'` or `'candle'`) is offered only to a calling
+of that school (`game.magicSchool()`): Steady wick (`w_steady`, spells 15% less
+oil, `p.bonus.spellSave`), Bright working (`w_bright`, aimed spells +1 reach,
+`p.bonus.reach`), Deep devotion (`c_deep`, +1 to every devotion gain,
+`p.bonus.devout`) and Quiet prayer (`c_quiet`, prayers half as loud,
+`p.bonus.quietPrayer`). `api.addPerk({ id, school: 'wick', ... })` does the same
+for a mod's perk.
+
 **Ancestries** (`src/data/ancestries.js`):
 
 ```js
@@ -366,7 +379,7 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 | `xp` | Experience for killing it. |
 | `depth: [min, max]`, `freq` | Where it appears and how common it is. `freq: 0` = never spawns by itself. |
 | `pack: [min, max]` | Appears in groups. |
-| `packDeep: { from, pack }` | Bigger (or smaller) groups from depth `from` on (hollow hounds come 2-3 at first, 3-5 from depth 8). |
+| `packDeep: { from, pack }` | Bigger (or smaller) groups from depth `from` on (hollow hounds come 2-3 at first, 3-5 from depth 8). A list of steps in depth order works too: the last one reached counts (tunnel goblins come 1-2 on depth 2, `[{ from: 3, pack: [2, 3] }, { from: 4, pack: [2, 4] }]`). `packFor(def, depth)` in `src/game.js` reads it. |
 | `sleep` | Chance it starts asleep (0 to 1). |
 | `erratic`, `flee`, `keepAway` | Movement habits. |
 | `ranged: { dmg, range, chance, verb, glyph, colour, element }` | A ranged attack. |
@@ -923,6 +936,7 @@ api.addMonster({
   dies: 'squeals its last',      // "The Rat King squeals its last."
   traits: ['commands rats'],     // extra words for the info panel
   escort: [{ id: 'rat', n: [3, 5] }],           // followers placed around it
+  escortAt: { 2: [{ id: 'rat', n: [1, 2] }] },  // optional: a different escort on that depth (Grisk's is smaller on depth 3)
   carries: 'r_tooth',            // its guaranteed drop (usually a relic)
   act(game, m, info) {           // each turn it is awake; info = { dd, seesPlayer, inLos }
     if (!info.seesPlayer || game.rng.chance(0.8)) return false; // false: act normally
@@ -1488,6 +1502,7 @@ next one, and so on, in the order they were registered (the game's own packs in
 | `stepCost` | `energy` (100 is one turn), `who, x, y` | the player steps onto a tile |
 | `interact` | `false`, `x, y` | `g` (or a click) on your own tile. Return `true` if you handled it. |
 | `lore` | the list of Lore of Ruin entries | the journal is read. `api.addLore(entry)` is the easy way in. |
+| `xpTaper` | `mult` (1 is full XP), `monster` | a kill's XP is worked out (and a tooltip asks). Return 1 to switch the taper off for that monster; see [Going back up](#going-back-up-restocks-the-xp-taper-and-hops). |
 | `bump` | `false`, `x, y` | you walk into a tile that is not a monster or a door, before the walk check. Return `true` if you handled it (a barrel shoved, a lever pulled); the turn is used. |
 
 New events (the older ones are in the Events table above):
@@ -1508,7 +1523,7 @@ New events (the older ones are in the Events table above):
 | `freeze` | `cells, turns` (a cold blow landed on water or canal tiles; the ice pack freezes them, see [Ice](#ice-frozen-water)) |
 | `lampLit` | `depth, lamp` (a city lamp caught; see City lamps) |
 | `firstLight` | `depth, lamp, monsters` (a city lamp's first light, just after `lampLit`; the monsters it caught, perhaps none) |
-| `lampLine` | `depth` (you rode the lamp line; 0 is home) |
+| `lampLine` | `depth` (you rode the lamp line; 0 is home; from one lit lamp to another, the depth you hop to) |
 | `lampTended` | `depth, lamp` (a kept lamp topped up: this descent's now; not `lampLit`, see "Kept lamps") |
 
 A `walkable` filter runs for every tile of every path search, so give it a
@@ -3898,6 +3913,124 @@ line. Sounds: `lampKept` (a kept lamp found burning) and `lampTend` (topped up).
 The Shaft marks a kept lamp with its nights (and its legend names the mark when
 any lamp is kept); the lamp post's panel names kept lamps on the line.
 
+## Going back up: restocks, the XP taper and hops
+
+Levels you leave are kept (`keepLevel`, src/town.js) and **fill up again while
+you are away**, so climbing back up is a way to grow stronger before going
+deeper. Three pieces, all in `src/revisit.js` with their numbers in `REVISIT`
+(`src/data/revisit.js`, on `--tune` as `REVISIT.<name>`):
+
+- **The restock.** Arriving on a kept level from depth 1 to 14, `moveIn(away)`
+  calls `game.restock(away)`: one newcomer for every `every` (150) turns you were
+  away, at most `base + floor(perDepth × depth)` (4 + depth/2) a visit, and never
+  more than the level held when you first left it plus that cap. Newcomers come
+  from the level's own band, weighted as `populate` weights it
+  (`game.pickMonster(depth, no)`: freq × the theme's bias × the district's
+  ecology), never a unique, a mimic, the boss, townsfolk or a Remnant, and never
+  out of depth. Each is asleep with its own `sleep` chance (0.6 if it has none),
+  at least `far` (10) tiles from you and from a lit lamp, and `clear` (4) from
+  either stairs and from special rooms. A restock of `goldMin` (3) or more
+  leaves an ordinary gold pile half the time (`goldChance`). Four or more
+  (`fillLine`) and the arrival line says *The level has filled up again while
+  you were away*. It pushes a `{ t: 'restock', n }` fx.
+- **The XP taper.** A kill's XP is `game.killXp(monster)`: its `xp`, times your
+  Wits, times `game.xpTaper(monster)`. The taper compares your level with
+  `REVISIT.expect[depth]` (the level a delver usually has on first reaching that
+  depth; a monster from deeper than the depth counts at its own band): full XP up
+  to `full` (1) level over, then `half` (0.5) for each level past that, down to
+  `floor` (0). Uniques, the Warden and the Dawn Road are never tapered. A
+  tapered kill pushes `{ t: 'xpTaper', x, y, mult, lost }`, says a dim line once
+  a visit, and the monster's tooltip says *little to learn* or *nothing to
+  learn* before you fight. Mods have the last word through the `'xpTaper'`
+  filter, `(game, mult, monster) => mult`; a mod that counts kills for a reward
+  can ask `game.xpTaper(m) === 1` to count only kills worth their full XP.
+- **Hops along the line.** At a lit lamp's post (a kept lamp's too, before
+  you top it up) the choice lists, after home,
+  every other lit lamp down to your deepest (`game.hopDepths()`, read from
+  `lineDepths()`): *Up to …* or *Down to …*, `lineHop` (5)
+  gold a depth between them, paid when the line goes. It is the same 3-turn hold
+  as the ride home (`s.lampRide.to` names the lamp), refused while anything hunts
+  you and on the Dawn Road, and you step out beside the other lamp, inside its
+  ring. It emits `lampLine` with that depth.
+- **Explore** on a level that restocked this visit walks to the room centres
+  you have not been near (`s.sweep`, or `sweepCells` floor cells where there are
+  no rooms) before it says *Explored*.
+
+`game.noRevisit = true` plays as before: at most 3 awake newcomers, one for
+every 220 turns away (`REVISIT_OLD`), no taper, no hops and no sweep. The sim's
+`--no-revisit` sets it, so `node tools/sim.mjs 1000 --calling all --no-revisit`
+is the A/B of the whole thing on the default bot, which never rides the line.
+`--grind` is a second bot that climbs back on purpose (tools/sim.mjs, `GRIND`,
+tunable as `--tune GRIND.<name>=value`): it measures what patience is worth,
+and the taper is there to keep that in bounds (`--grind --tune REVISIT.half=1`
+shows it without: about 4 points on 400 runs). At 1000 runs the grind bot
+wins about 9 points more than the default bot (18.0% to 9.0%), and that is
+accepted as what patience and relighting the city are worth: grinding pays
+(roadmap section 15). Short of oil it rides home for more and takes the town post back down
+(`GRIND.supply`); `GRIND.light` is the flasks it wants before relighting a
+dead lamp (1; the default bot wants 3, and at 3 the grind bot gains nothing). Every `--json` run record carries `arrive` (your level on
+first reaching each depth, to check `REVISIT.expect` against) and `revisit`
+(newcomers met, XP the taper kept back, hops, and the grind bot's trips).
+
+Run state, all optional (no `SAVE_VERSION` step): `s.sweep { depth, pts }`,
+`s.taperSaid`, `s.lampRide.to`.
+
+## What stops explore and rest, and the pack's letters
+
+`game.dangers()` is the list explore and rest stop for (and the bot fights).
+A timid kind (`flee: 1` or more, which `isFleeing` always counts as running)
+counts only within 2 tiles, as does one with `keepAway` and no `ranged` attack.
+Past 2 tiles, one that has come no closer for `DANGER_STALL` (6) turns does not
+count if it is running away (`isFleeing`), or if it has no way to you over the
+ground (`game.playerMap`, the distance map from you) and cannot shoot you from
+where it is. Coming any closer starts the count again. Each monster remembers
+`m.near = [closest, turn, last turn counted]` for this. `dangerReason(true)` is explore's version: while `game.braveLeft > 0`
+(set by the UI on a second `x`; the bot never sets it) only hunters stop it.
+
+Auto pickup (`autoPickup(take)`) skips what you dropped (`s.ignore[id] ===
+true`) and, with fewer than `PACK_SPARE` (4) slots free, spare weapons and
+armour (`game.spareGear(it)`; marked `'gear'`). `pickup()` (`g`) passes `take`,
+so it takes spare gear, and takes back what you dropped only when nothing else
+lies there (dropping junk to make room for the thing on the tile leaves the junk). Explore does not walk to either. Pack letters live on the item
+(`it.letter`), given out by `packLetters(inv)` in `src/letters.js`: an item
+keeps its letter until it leaves the pack, and a save without letters gets
+them in pack order. A mod that puts items straight into `player.inv` gets
+letters on the next screen update; call `packLetters` to have them at once.
+
+Log lines that need a number the engine only knows later use
+`game.msgRef(text, cls)`, which returns the log entry to finish (the blow and
+shot lines get " (5)" from `damage()` through `game.hurtLine`); status ticks
+add up in one line with `game.tickLine(kind, n)`; oil lost to a monster goes
+through `game.oilGone(before, text)` (text with `{n}`), which also shows the
+`-N OIL` callout.
+
+## The stairs: a turn, and what follows
+
+`descend()`, `ascend()` and the shadow steps' `takeUmbralStair()` are actions
+(`src/stairs.js` wraps them in `game.act`): taking the stairs costs a turn. On
+the Dawn Road the stairs stay free (its hollows have their own rule). Up to
+`STAIRS.follow` (2) monsters beside you that are awake and hunting you come too
+(`game.stairFollowers(toDepth)`): never into Emberwell, never on the Dawn Road,
+never a unique, the boss, a mimic, townsfolk, the Remnants (at peace or angered)
+or a kind with `noFollow: true`. A blow they were winding up stays behind
+(`game.stairDepart`). They wait in `s.stairFollow` and step out within `STAIRS.near`
+(2) tiles of the stairs you arrived by after `STAIRS.delay` (1) of your turns
+(`game.stairArrive()`, from `playerTurnStart`), hunting you, with an fx
+`{ t: 'stairFollow' }` (the `stairs-follow` hint). Take the stairs again before
+they come out and they step out beside you first and each gets its turn (a blow,
+if it can), then may follow again. Leave the level any other way (recall, a fall,
+a lamp's line) and they step out on the level you left and forget you
+(`game.stairStrand`, from `enterLevel`). A save that names a follower whose kind
+is gone drops it, like any unknown monster. The rest of the level forgets you,
+as before. The numbers are on `--tune` (`STAIRS.follow=0` plays
+with nothing following, `STAIRS.turn=0` with the old free stairs). The bot takes near stairs to get away when it is below
+30% health with no potion of healing and the stairs are nearer than any hunter
+(`Bot.stairEscape`).
+
+Two smaller rules from the same batch: a blow that lands does at least 1 damage
+before armour (`game.attack`), and the out-of-depth roll in `populate` never
+brings a `shadow` monster above its band before depth `OOD_SHADOW_FROM` (6).
+
 ## The Warden remembers
 
 When you win, the engine records `{ t: 'win', calling }` for the Chronicle, and
@@ -4687,7 +4820,7 @@ never need to jump to get anywhere.
 | `WORKS.period` | `[7, 10]` | Turns between one vent line's blasts (rolled per line). |
 | `WORKS.warn` | `2` | Turns a line glows (and wheezes) before it blasts. |
 | `WORKS.blast` | `{ dice: '3d6', burning: 3 }` | Fire damage to whatever stands on the line, and turns of burning after. |
-| `WORKS.kilnOil` | `150` | Oil a kiln gives (times the `oilGain` trait, and never more than your lantern holds). |
+| `WORKS.kilnOil` | `190` | Oil a kiln gives (times the `oilGain` trait, and never more than your lantern holds). |
 | `WORKS.runs`, `chasms`, `catwalks`, `kilns` | ranges | How many of each a level gets. |
 | `WORKS.baffle` | `{ every: [8, 12], gap: 3, block: 0.5 }` | Baffles: tiles from one to the next, rows left open at the far wall, and the chance of a pillar block between two. A first `every` of 0 means none. |
 
@@ -5031,3 +5164,87 @@ it, it steps to the nearest cell with no ink within `INK_BOT_REACH`
 (`Bot.leaveInk`). It plays at Open, so it pushes ink back as it walks.
 `--no-ink` switches the Inkdark off for the run and plays the paired A/B
 against the default.
+
+## The phone layout
+
+The phone layout is UI only (`src/ui-touch.js`, the `@media` blocks at the end
+of `css/style.css`); the engine and the bot never see it. A mod that adds to
+the screen should know four things.
+
+- **When it is on.** `PHONE_MQ` (600 px wide or less, or a coarse pointer with
+  500 px of height or less) sets `ui.phone` and the class `phone` on `<html>`;
+  `LANDSCAPE_MQ` sets `ui.landscape`. `game.phoneLayout` mirrors `ui.phone` for
+  hints (the `phone-panel` hint's `when` reads it). Both are exported.
+- **The panel can be shut.** On a phone `#side` is a drawer. `ui.sideHidden()`
+  is true while it is shut, and `renderSide` then writes only `#where` and the
+  lantern's label and sets `ui.sideStale`; opening the drawer
+  (`ui.setDrawer(true)`) draws it. A side block of your own, added by wrapping
+  `renderSide`, should also skip its work while `ui.sideStale` is true. The
+  phone's own HUD is `ui.renderStrip()` (`stripModel(g)` and `stripHtml(m,
+  chips)`, both pure), with the oil's turns from `oilTurns(g)` in
+  `src/ui-lantern.js` and the status chips from `ui.statusChips()`.
+- **The camera's clear box.** `renderer.inset = { top, right, bottom, left }` (CSS
+  px) is the part of the canvas something covers; `ui.syncInset()` sets it from
+  the strip and an open guide card. `insetBox(W, H, cs, inset)` in
+  `src/render.js` gives the box's centre offset and half size in cells, and
+  `camAim` and the edge arrows use it. Something new that covers the map should
+  set its edge here.
+- **The log is patched, not rewritten.** `renderLog` writes only what changed
+  (`logPatch(old, rows)` in `src/ui.js` returns `{ drop, keep }`), follows the
+  newest line from a scroll listener (`ui.logAtBottom`) and scrolls on the next
+  frame. A wrapper that adds to log lines (as `src/ui-guide.js` adds hint keys)
+  should change the DOM it finds, not the rows. Sheets that open by themselves
+  from `after()` set `ui.sheetGuardUntil`; clicks on `#modal` before then are
+  dropped (`guardDrops`, `SHEET_GUARD_MS`), keys never.
+
+Large terrain caches are skipped when fewer than `DIRECT_CELLS` (700) cells are
+in view (`directTerrain(W, H, cs)`): a phone draws the terrain directly.
+`?perf` in the address turns on the performance meter.
+
+## Playing with a finger
+
+The touch controls are UI only too (`src/ui-touchctl.js`, installed last in
+`src/ui.js`); the engine and the bot never see them. They turn on where the
+main pointer is a finger and there is no mouse or trackpad (`TOUCH_MQ` and not
+`FINE_MQ`): `ui.touch` is true, `<html>` has the class `touch`, and
+`game.touchControls` mirrors it for hints (the `touch` hint's `when` reads it).
+Mouse, pen and keyboard play are unchanged.
+
+- **A new key needs a touch route.** `TOUCH_ROUTES` names, for every action in
+  `KEYMAP`, how a finger reaches it: `'bar'` (`TOUCH_ACTIONS`, the touch action
+  bar), `'light'` (the Light tray, `TOUCH_LIGHT`), `'more'` (the More sheet,
+  `TOUCH_MORE`), `'pad'`, `'map'` or `'header'`. `tools/test-touch.mjs` fails
+  when a key's action has none (or an entry in `TOUCH_SKIP` with a reason). A
+  mod with a command of its own pushes `{ act, label }` to `TOUCH_MORE` (or
+  `{ id, label, run(ui) }` for something that is not a `command()`), or to
+  `TOUCH_ACTIONS` with an optional `when(game)`.
+- **The words.** `touchText(text, keymap, labels)` says a keyboard's line for a
+  finger: "Press x" becomes "Tap Explore", "(r)" goes, "hover over" becomes
+  "hold a finger on", "click" becomes "tap". `TOUCH_LABELS` names the button for
+  each action; add yours there. Hint toasts, hint lines in the log, the aiming
+  banner and the guide's objectives (`TOUCH_OBJECTIVES`) go through it on touch.
+  Engine strings are not changed, only what is shown.
+- **Holding to read.** A finger held `HOLD_MS` (the panels' `TIP_HOLD_MS`, 450)
+  on the map shows the map's tooltip as a card (`ui.inspectAt`, placed by the
+  pure `placeInspect`), and the click after it is eaten. On the panel, an
+  element with `data-tip-fn="name"` builds its held card from
+  `UI.tipFns[name](el, ui)` (HTML; `'mon'` and `'item'` are built in); a mouse
+  keeps the `title`. The gesture itself is the pure reducer
+  `touchGesture(state, ev)`.
+- **Zoom and the pad.** `ui.setZoom(z)` is the one way to set the zoom (a pinch,
+  the keys, Text and hints); it keeps `meta.zoom` and `meta.zoomChosen`, and a
+  phone that never chose starts at `PHONE_ZOOM` (22). The move pad (`#pad`,
+  `meta.pad` `'right' | 'left' | 'off'`, `padDefault`, `padHit`) and the Light
+  tray (`#lantern-tray`, `lightTrayModel(g)`) sit on the stage and set the
+  bottom (or, on a phone on its side, the left) of `renderer.inset`.
+- **What you can do here.** `touchContext(g)` lists the chips that lead the
+  bar: the lamp's buttons (read from `lampsHtml`, so a lamp's new action shows
+  up by itself), Pick up lantern, Pick up, Take stairs and Knock.
+- **Aiming.** On touch the first tap on the map aims (`ui.tapAim`) and a second
+  on the same square lets fly; the bar leads with the verb, Next and Cancel. On
+  every device, a throw, zap or shot with nothing in reach starts `reach`
+  squares off the way you last stepped (`defaultAim(g, reach, ui.lastStep)`),
+  not beside you; a rite does the same through `castDefaultAim(g, def, F, R,
+  lastDir)` (`src/ui-rites.js`), which falls back to the furthest square at
+  least two away that the working's `check` accepts. Lance keeps
+  `lanceDefaultAim` (beside you, down the longest clear beam).

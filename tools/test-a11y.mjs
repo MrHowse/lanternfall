@@ -499,6 +499,7 @@ await test('a11y-4, a11y-5 (round five): every aimed tile is said, and what the 
   // A wall beside you: the aim says nothing can go that way.
   await page.evaluate(() => { const ui = window.lanternfall, g = ui.game, p = g.player, L = g.level; L.tiles[p.y * L.w + p.x + 1] = 0; g.s.monsters = []; g.afterMove(); ui.after(); });
   await page.keyboard.press('t'); await page.keyboard.press(pot);
+  await page.evaluate(() => { const ui = window.lanternfall, p = ui.game.player; ui.setTarget(p.x + 1, p.y); }); // the aim from 1 east (the sweep's default aim starts further off)
   await page.keyboard.press('ArrowRight');
   assert.match(await srLog(page), /^Aim: 2 east\. Blocked: nothing can go that way\.$/);
   await page.keyboard.press('Escape');
@@ -520,7 +521,8 @@ await test('a11y-5 (round five, review): a bolt spell aimed past a nearer monste
   assert.equal(await page.evaluate(() => window.lanternfall.game.castBlock(window.lanternfall.game.spellDef('ember'))), null, 'Ember Dart can be cast');
   await page.evaluate(() => window.lanternfall.startCast('ember'));
   assert.match(await srLog(page), /Aim: cave rat, 2 east, asleep\.$/);
-  await page.keyboard.press('Tab');
+  // (Tab cycles only what the spell can reach since the sweep's P9: the arrows take the aim on to the goblin.)
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
   assert.match(await srLog(page), /^Aim: tunnel goblin, 4 east, asleep\. It stops at cave rat, 2 east, asleep\.$/, 'the dart stops at the rat');
   // Past the goblin, on open floor short of its reach: it stops at the goblin.
   await page.keyboard.press('Escape');
@@ -546,11 +548,13 @@ await test('leaks-2 (round six): the aim line and the spoken stop show only mons
   assert.ok(setup.unseen, 'the rat 3 east is in the dark, never seen');
   const drawn = () => page.evaluate(() => { const ui = window.lanternfall, p = ui.game.player, path = ui.r.target.path; return `${path.length}:${path.length ? path[path.length - 1][0] - p.x : 0}`; });
   await page.keyboard.press('t'); await page.keyboard.press(setup.pot);
+  await page.evaluate(() => { const ui = window.lanternfall, p = ui.game.player; ui.setTarget(p.x + 1, p.y); }); // the aim from 1 east (the sweep's default aim starts further off)
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
   assert.equal(await srLog(page), 'Aim: 5 east.', 'the throw: no stop said at the unseen rat');
   assert.equal(await drawn(), '5:5', 'the throw: the line runs on past it');
   await page.keyboard.press('Escape');
   await page.evaluate((id) => window.lanternfall.startZap(id), setup.wand);
+  await page.evaluate(() => { const ui = window.lanternfall, p = ui.game.player; ui.setTarget(p.x + 1, p.y); }); // the aim from 1 east (the sweep's default aim starts further off)
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
   assert.equal(await srLog(page), 'Aim: 5 east.', 'a known bolt wand: no stop said');
   assert.equal(await drawn(), '8:8', 'a known bolt wand: the line runs on to its full reach');
@@ -564,6 +568,7 @@ await test('leaks-2 (round six): the aim line and the spoken stop show only mons
   });
   assert.ok(mimic, 'the mimic shows as an item');
   await page.keyboard.press('t'); await page.keyboard.press(setup.pot);
+  await page.evaluate(() => { const ui = window.lanternfall, p = ui.game.player; ui.setTarget(p.x + 1, p.y); }); // the aim from 1 east (the sweep's default aim starts further off)
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
   assert.equal(await srLog(page), 'Aim: 5 east.', 'past the disguise: no stop said');
   assert.equal(await drawn(), '5:5');
@@ -598,7 +603,7 @@ await test('leaks-2 review (round six): a sleeper seen and lost from view still 
     await page.keyboard.press('t'); await page.keyboard.press(pot);
     await page.evaluate(() => { const ui = window.lanternfall, p = ui.game.player; ui.setTarget(p.x + 5, p.y); });
     const said = await srLog(page);
-    assert.match(said, / Aim: 5 east\. It stops at 4 east\.$/, `${awake ? 'woken unseen' : 'asleep'}: ${said}`);
+    assert.match(said, /(^| )Aim: 5 east\. It stops at 4 east\.$/, `${awake ? 'woken unseen' : 'asleep'}: ${said}`);
     assert.equal(await drawn(), 4);
     await page.keyboard.press('Escape');
   }
@@ -774,7 +779,7 @@ await test('fixes7 sheets-2: the Character sheet closes on its own key, as the o
 });
 
 await test('fixes7 sheets-3: Menu, Help or the side panel in the moment after a death bring up the game-over sheet, which nothing replaces', async () => {
-  const meta = { sound: false, zoom: 26, whatsNew: 'longgame-6', build: { ancestry: 'human', calling: 'wanderer', name: 'Fell', attr: { might: 10, agility: 10, wits: 10, grit: 10 } } };
+  const meta = { sound: false, zoom: 26, whatsNew: 'sweep-1', build: { ancestry: 'human', calling: 'wanderer', name: 'Fell', attr: { might: 10, agility: 10, wits: 10, grit: 10 } } };
   const { pg, done } = await freshPage({ 'lanternfall.meta.v1': meta });
   try {
     const h2 = () => pg.evaluate(() => document.querySelector('#sheet h2')?.textContent);
@@ -793,12 +798,12 @@ await test('fixes7 sheets-3: Menu, Help or the side panel in the moment after a 
     const stored = () => pg.evaluate(() => JSON.parse(localStorage.getItem('lanternfall.meta.v1')).whatsNew);
     assert.equal(await stored(), 'older', 'shown, not yet read');
     await pg.keyboard.press('Escape');
-    assert.equal(await stored(), 'longgame-6', 'put away: seen');
+    assert.equal(await stored(), 'sweep-1', 'put away: seen');
   } finally { await done(); }
 });
 
 await test('fixes7 sheets-4: Show me (guided descent) stops on the title when it has a note about a set-aside save, then Guided descent goes on', async () => {
-  const { pg: p0, done: d0 } = await freshPage({ 'lanternfall.meta.v1': { sound: false, zoom: 26, whatsNew: 'longgame-6' } });
+  const { pg: p0, done: d0 } = await freshPage({ 'lanternfall.meta.v1': { sound: false, zoom: 26, whatsNew: 'sweep-1' } });
   let save, chron;
   try {
     ({ save, chron } = await p0.evaluate(() => { const ui = window.lanternfall; ui.newRun('fx7-old'); ui.game.s.over = true; ui.recordRun(); ui.newRun('fx7-old2'); const s = ui.game.toJSON(); s.v -= 1; return { save: JSON.stringify(s), chron: localStorage.getItem('lanternfall.chronicle.v1') }; }));

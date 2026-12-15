@@ -45,7 +45,7 @@ export const faithMethods = {
     const p = this.player;
     if (!p || this.noChapel || !(n > 0)) return 0;
     if (!raw) {
-      n += this.trait?.('devout') || 0;
+      n += (this.trait?.('devout') || 0) + (p.bonus?.devout || 0); // the Deep devotion perk
       n = Math.round(this.ask('devotionGain', n, why));
     }
     const before = this.devotion();
@@ -208,7 +208,7 @@ export const faithMethods = {
     return null;
   },
   prayerLearnText(def) { return FAITH_TEXT.learn(def.name); },
-  prayerNoise() { return FAITH.noise; },
+  prayerNoise() { return this.player?.bonus?.quietPrayer ? Math.ceil(FAITH.noise / 2) : FAITH.noise; }, // the Quiet prayer perk
   // The Warden that remembers a votary (src/data/warden-memory.js): the first
   // prayer said in its sight in each of its phases falls into its silence (at
   // the Warden's tier 2, shrugPrayer is a count: that many a phase).

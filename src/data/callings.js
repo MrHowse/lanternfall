@@ -52,15 +52,18 @@ export const CALLINGS = [
   },
   {
     id: 'lamplighter', name: 'Lamplighter', unlock: { stat: 'deepest', n: 4, text: 'Reach depth 4' },
-    attr: { might: 9, agility: 10, wits: 12, grit: 9 }, lean: 'Wits, for a lantern that lasts.',
-    desc: 'Starts with the Lamplighter perk, three flasks of oil and one potion of healing.',
+    attr: { might: 9, agility: 10, wits: 11, grit: 10 }, lean: 'Wits, for a lantern that lasts.',
+    desc: 'Starts with the Lamplighter perk, three flasks of oil and two potions of healing.',
     loadouts: [{
       id: 'lampwright', name: 'Lampwright', at: LOADOUT_DEPTH,
-      desc: 'The Lamplighter perk and a lamphook instead of a dagger: leather, two flasks of oil and a tinderstick, and no potions.',
-      // No potion of healing: with one, the lamphook won the bot 8 of 65 seeds to the dagger's 2 (600 pooled runs, sign test p=0.03).
+      desc: 'The Lamplighter perk and a lamphook instead of a dagger: leather, two flasks of oil, a tinderstick and one potion of healing.',
+      // One potion fewer than the standard kit: with as many, the lamphook won the bot 8 of 65 seeds to the dagger's 2
+      // (600 pooled runs, sign test p=0.03, when the standard kit had one and this none). The sweep (B1) gave the
+      // standard kit a second potion, so this one has one: without it the kit is worth 0.61 of the standard (tools/test-mastery.mjs).
       setup(g, give) {
         g.player.equip.weapon = give('lamphook').id;
         g.player.equip.armour = give('leather').id;
+        give('p_heal');
         give('oil', { qty: 2 });
         give('tinder');
         g.grantPerk('lamp');
@@ -69,7 +72,7 @@ export const CALLINGS = [
     setup(g, give) {
       g.player.equip.weapon = give('dagger').id;
       g.player.equip.armour = give('leather').id;
-      give('p_heal');
+      give('p_heal', { qty: 2 }); // the sweep (B1): was one
       give('oil', { qty: 3 });
       g.grantPerk('lamp');
     },
@@ -155,17 +158,18 @@ export const CALLINGS = [
   {
     id: 'veteran', name: 'Veteran', unlock: { stat: 'wins', n: 1, text: 'Win once' },
     attr: { might: 11, agility: 10, wits: 8, grit: 11 }, lean: 'Might and grit.',
-    desc: 'Has been down before. Starts at level 3 with two perks to choose, a mace and chain mail.',
+    desc: 'Has been down before. Starts at level 2 with a perk to choose, a mace and chain mail.',
     loadouts: [{
       id: 'campaigner', name: 'Old campaigner', at: LOADOUT_DEPTH,
-      desc: 'Level 3 with two perks to choose, a war axe instead of the mace and studded leather instead of chain mail. Two potions of healing and a flask of oil, as ever.',
+      desc: 'Level 2 with a perk to choose, a war axe instead of the mace and studded leather instead of chain mail. Two potions of healing and a flask of oil, as ever.',
       // One flask, as the standard kit: with two the bot won 50 of 200 veteran seeds to the standard kit's 40 (+5 pts); with one, 35 (-2.5).
+      // (Measured at level 3; the sweep's B2 then started the Veteran at level 2, and the old campaigner with it.)
       setup(g, give) {
         g.player.equip.weapon = give('axe').id;
         g.player.equip.armour = give('studded').id;
         give('p_heal', { qty: 2 });
         give('oil');
-        g.gainXp(require3(g));
+        g.gainXp(g.xpForLevel(2));
       },
     }],
     setup(g, give) {
@@ -173,7 +177,7 @@ export const CALLINGS = [
       g.player.equip.armour = give('chain').id;
       give('p_heal', { qty: 2 });
       give('oil');
-      g.gainXp(require3(g));
+      g.gainXp(g.xpForLevel(2)); // the sweep (B2): was level 3 with two perks
     },
   },
   {
@@ -250,7 +254,7 @@ export const CALLINGS = [
   {
     // The Keeper ending (group 9): the first keeper win opens it (src/keeper.js).
     id: 'archivist', name: 'Archivist', unlock: { stat: 'keeperWins', n: 1, text: 'Find every page of the Codex, then set the Dawnstone back' },
-    attr: { might: 9, agility: 10, wits: 12, grit: 9 }, lean: 'Wits, to read what others walk past.',
+    attr: { might: 9, agility: 10, wits: 11, grit: 10 }, lean: 'Wits, to read what others walk past.',
     desc: 'Tamsin Reed’s apprentice. Knows every scroll on sight, and reads echoes by Wick light as well as Open. A dagger, leather, a scroll of mapping, one potion of healing and a flask of oil.',
     ability: 'Reads echoes by Wick light as well as Open.',
     // echoSight: the light an echo of the last night needs to show (src/echoes.js, lastNightShown; ECHO.sight otherwise).
@@ -283,5 +287,3 @@ export const CALLINGS = [
 
 export const KITS = CALLINGS;
 
-// XP that takes a new character to level 3.
-function require3(g) { return g.xpForLevel(3); }

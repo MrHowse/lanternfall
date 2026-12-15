@@ -493,13 +493,14 @@ test('ledger: Help, What\'s new, MODDING, README, CHANGELOG, roadmap and the bot
   assert.ok(!/Carried lanterns/.test(tabText(HELP_TABS.find((t) => t.id === 'between'), { keymap: {} })), 'moved, not copied');
   assert.ok(!/Blessings/.test(tabText(HELP_TABS.find((t) => t.id === 'faith'), { keymap: {} })), 'moved, not copied');
   assert.match(WHATS_NEW.find((b) => b.id === 'chronicle').text, /Wick Ledger remembers every contract you finish, paid or not/);
-  assert.match(WHATS_NEW_ID, /^longgame-[6-9]$/);
+  assert.match(WHATS_NEW_ID, /^(longgame-[6-9]|sweep-\d+)$/); // the merge with the sweep took 'sweep-1' for both
   assert.notEqual(WHATS_NEW_ID, 'longgame-3', 'an id the card has used before would hide it from whoever last saw that one');
   const mod = root('MODDING.md');
   for (const w of ['chron.ledger', "'contract'", 'LEDGER_UNLOCK', 'ledgerOffer', "'tend'", "'landmark'", "'avenge'", '5 → 6']) assert.ok(mod.includes(w), `MODDING mentions ${w}`);
   assert.match(root('README.md'), /Ledger remembers/);
   const log = root('CHANGELOG.md');
-  assert.match(log.split('\n').find((l) => l.startsWith('## ')), /^## Long game III: answers \(December 2026\)$/);
+  // The sweep's own December heading sits above it since the merge; this one is still its own section.
+  assert.ok(log.split('\n').filter((l) => l.startsWith('## ')).slice(0, 3).includes('## Long game III: answers (December 2026)'), 'the long game III heading is among the newest');
   assert.match(log, /Wick Ledger remembers you/);
   assert.match(root('roadmap.md'), /\[x\][^\n]*Wick Ledger remembers you[\s\S]{0,1500}\*Built:\*/);
   assert.match(root('tools/sim.mjs'), /never opens the board[^\n]*\n[^\n]*Wick Ledger/i);

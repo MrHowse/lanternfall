@@ -230,7 +230,7 @@ test('teaching: sounds, hint, Help, What’s new, tuning, MODDING, the shop note
   assert.equal(hint.when(g, { t: 'tick' }), false);
   assert.match(tabText(HELP_TABS.find((t) => t.id === 'emberwell'), {}), /blessing/i); // long game III moved it to the Emberwell tab
   assert.match(WHATS_NEW.find((l) => l.id === 'magic').text, /blessing/i);
-  assert.match(WHATS_NEW_ID, /^(chapel-4|knowledge-\d+|access-\d+|longgame-[6-9])$/); // item 4 bumped it to chapel-4; group 9 bumps it on
+  assert.match(WHATS_NEW_ID, /^(chapel-4|knowledge-\d+|access-\d+|longgame-[6-9]|sweep-\d+)$/); // item 4 bumped it to chapel-4; group 9 bumps it on
   assert.ok(TUNING.BLESSINGS?.dark);
   const modding = readFileSync(new URL('../MODDING.md', import.meta.url), 'utf8');
   assert.match(modding, /addBlessing/);

@@ -45,6 +45,8 @@ import { AFFIXES, CURSE_TEXT, VEIL_KINDS } from './data/affixes.js';
 import { curseMethods } from './curses.js';
 import { staffMethods } from './staves.js';
 import { armsMethods } from './arms.js';
+import { REVISIT, REVISIT_TEXT } from './data/revisit.js';
+import { packLetters } from './letters.js';
 const FIRE_SURF = SURFACES.fire.code, SMOKE_SURF = SURFACES.smoke.code; // lv.surf codes (src/surfaces.js)
 
 export const MAX_DEPTH = 15;
@@ -75,6 +77,7 @@ export const MAX_DEPTH = 15;
 //     lamplighters kept burning (lit on arrival), lv.lamp.tended once topped up.
 export const SAVE_VERSION = 15;
 export const INV_MAX = 18;
+export const PACK_SPARE = 4; // P3: fewer free slots than this and spare gear is left lying
 // How far a wand reaches unless its definition says otherwise, and the most
 // charges a wand can hold after recharging.
 export const WAND_RANGE = 8;
@@ -87,9 +90,21 @@ const DEATH_FX = new Set(['splash', 'radiance', 'kindle', 'torch', 'gutter', 'ig
 // What auto-explore says when it would only go back and forth (exploreStep).
 export const EXPLORE_UNSETTLED = 'Explore can’t settle on a way on from here. Pick one yourself.';
 
+// Playability P2: a monster in view that has come no closer for this many turns,
+// with no way to you over the ground, no longer stops explore and rest (dangers()).
+export const DANGER_STALL = 6;
 // A wandering monster turns up about once every WANDER_EVERY turns, at most WANDER_MAX per level.
 export const WANDER_EVERY = 260;
 export const WANDER_MAX = 8;
+// The sweep (B7): before this depth the out-of-depth roll brings no `shadow` monster above its band.
+export const OOD_SHADOW_FROM = 6;
+// A monster's group size at band depth `dep`: `pack`, or the last `packDeep`
+// step ({ from, pack }, or a list of them in depth order) whose `from` is reached.
+export function packFor(d, dep) {
+  let pack = d.pack;
+  for (const step of [].concat(d.packDeep || [])) if (dep >= step.from) pack = step.pack;
+  return pack;
+}
 
 export const xpNeed = (level) => Math.round(20 * level ** 2.2);
 
@@ -261,6 +276,7 @@ export class Game {
     s.items = items(s.items || []);
     s.monsters = mons(s.monsters || []);
     for (const kept of Object.values(s.levels || {})) { kept.items = items(kept.items || []); kept.monsters = mons(kept.monsters || []); }
+    if (s.stairFollow) { s.stairFollow.list = mons(s.stairFollow.list || []); if (!s.stairFollow.list.length) s.stairFollow = null; } // on the stairs (src/stairs.js)
     if (s.town) {
       s.town.stash = items(s.town.stash || []);
       for (const id of Object.keys(s.town.stock || {})) s.town.stock[id] = items(s.town.stock[id]);
@@ -505,7 +521,7 @@ export class Game {
     } else if (kept) {
       const here = this.depthName(depth, true);
       this.msg(arrive === 'up' ? `You climb back up to ${here}.` : arrive === 'fell' ? `You crash down into ${here}.` : arrive === 'recall' ? `The scroll sets you down in ${here}.` : `You return to ${here}.`, 'story');
-      if (movedIn) this.msg('Something new has moved in while you were away.', 'warn');
+      if (movedIn) this.msg(movedIn >= REVISIT.fillLine && !this.noRevisit ? REVISIT_TEXT.filled : REVISIT_TEXT.movedIn, 'warn'); // src/revisit.js
     } else {
       const here = this.depthName(depth, true), lore = this.districtLoreMsg(depth);
       if (depth === MAX_DEPTH) this.msg('A vast hall. Something enormous waits in the light ahead.', 'story');
@@ -536,27 +552,36 @@ export class Game {
     try { return fn(); } finally { this.rng = run; this.genGear = gear; }
   }
 
+  // A monster for band `dep` on this level: freq x the theme's bias x the
+  // district's ecology, never a unique. `no(d)` rules out more (the restock,
+  // src/revisit.js, leaves out mimics and the boss). Draws on this.rng.
+  pickMonster(dep, no = null) {
+    const lv = this.level, theme = (lv?.theme && this.reg.theme[lv.theme]) || {};
+    const bias = theme.monsters || {}, eco = this.districtFor(this.s.depth)?.ecology || {};
+    const spawnable = this.reg.monsters.filter((d) => d.freq > 0 && !d.unique && !(no && no(d)));
+    return this.rng.weighted(spawnable, (d) => (dep >= d.depth[0] && dep <= d.depth[1] ? d.freq * (bias[d.id] ?? 1) * (eco[d.id] ?? 1) : 0));
+  }
+
   populate() {
     const lv = this.level, depth = this.s.depth, rng = this.rng;
     const fromStart = distanceMap(lv, lv.start.x, lv.start.y);
     const farOk = (x, y) => fromStart[idx(lv, x, y)] >= 8 && !this.monsterAt(x, y);
-    const spawnable = this.reg.monsters.filter((d) => d.freq > 0 && !d.unique);
     const theme = (lv.theme && this.reg.theme[lv.theme]) || {};
-    const bias = theme.monsters || {};
-    const eco = this.districtFor(depth)?.ecology || {};
-    const pickMonster = (dep) => rng.weighted(spawnable, (d) => (dep >= d.depth[0] && dep <= d.depth[1] ? d.freq * (bias[d.id] ?? 1) * (eco[d.id] ?? 1) : 0));
+    const pickMonster = (dep) => this.pickMonster(dep);
 
     if (lv.boss) this.spawn('warden', lv.boss.x, lv.boss.y, { asleep: false });
     const count = lv.boss ? 8 + rng.int(0, 2) : 6 + depth + rng.int(0, 3) + (theme.extraMonsters || 0);
     for (let i = 0; i < count; i++) {
       const dep = rng.chance(0.12) ? Math.min(MAX_DEPTH - 1, depth + 2) : depth;
-      const d = pickMonster(dep);
+      // The sweep (B7): the out-of-depth roll never brings a thing of the
+      // shadows (`shadow`, unseen until lit) above its own first depth before
+      // depth OOD_SHADOW_FROM: a lightless gaunt on depth 5 killed from the dark in one turn.
+      const d = dep > depth && depth < OOD_SHADOW_FROM ? this.pickMonster(dep, (x) => x.shadow && x.depth[0] > depth) : pickMonster(dep);
       const at = randomFloor(lv, rng, farOk);
       if (!d || !at) continue;
       const asleep = rng.chance(d.sleep ?? 0.6);
       const lead = this.spawn(d.id, at.x, at.y, { asleep });
-      // packDeep: { from, pack } gives bigger packs from depth `from` on.
-      const pack = d.packDeep && dep >= d.packDeep.from ? d.packDeep.pack : d.pack;
+      const pack = packFor(d, dep);
       if (pack) {
         const n = rng.int(pack[0], pack[1]) - 1;
         for (let k = 0; k < n; k++) {
@@ -833,15 +858,31 @@ export class Game {
   // The awake monsters in view that should stop auto-explore and resting: ones
   // hunting you, ones close by, and ranged ones that could already shoot you.
   // A bat flitting about on the far side of a lit hall doesn't count.
+  //
+  // Playability P2: things that will never come do not hold you up. A timid
+  // thing that keeps away (flee 1 or more, like a glimmerkin), and one that keeps
+  // its distance with nothing to shoot, count only within 2 tiles, where they
+  // may be cornered and bite. One that has come no closer for DANGER_STALL turns
+  // stops counting if it is running away, or if it has no way to you over the
+  // ground (playerMap) and nothing that could shoot you from there. Coming any
+  // closer starts the count again (a rallied goblin, a hound round the water).
+  // m.near = [closest, turn it got there, turn last seen counted].
   dangers() {
-    const p = this.player;
+    const p = this.player, turn = this.s.turn, pm = this.playerMap;
     return this.threats().filter((m) => {
       const d = this.mdef(m), dd = dist(m.x, m.y, p.x, p.y);
       // Monsters you only sense (potion of clarity) count once they are close.
       if (!this.vis[idx(this.level, m.x, m.y)] && dd > 3) return false;
-      // One running away from you is no danger once it is well off (close by, it
-      // may be cornered and still bite).
-      if (this.isFleeing(m) && dd > 5) return false;
+      const flees = this.isFleeing(m), shoots = !!d.ranged && dd <= d.ranged.range;
+      if (dd > 2 && ((flees && d.flee >= 1) || (d.keepAway && !d.ranged))) return false;
+      const near = m.near;
+      if (!near || near[2] < turn - 1 || dd < near[0]) m.near = [dd, turn, turn];
+      else near[2] = turn;
+      const stalled = dd > 2 && turn - m.near[1] >= DANGER_STALL;
+      if (stalled && flees) return false;
+      if (stalled && !shoots && pm && pm[idx(this.level, m.x, m.y)] < 0) return false;
+      // One running away from you is no danger once it is well off.
+      if (flees && dd > 5) return false;
       return m.hunting || dd <= 5 || (d.ranged && dd <= d.ranged.range);
     });
   }
@@ -853,12 +894,17 @@ export class Game {
   // Why auto-explore and resting won't go on, naming the nearest danger and where
   // it is (it may be off the edge of the screen): 'Not with the tunnel goblin in
   // sight (18 tiles south).' Returns null when nothing is in the way.
-  dangerReason() {
-    const p = this.player, list = this.dangers();
+  // explore: auto-explore asks (Playability P2): while this.braveLeft > 0 (a
+  // second x at the spot it refused, set by the UI; the bot never sets it) only
+  // hunters stop it, and when none of them hunts, the refusal says how to go on.
+  dangerReason(explore = false) {
+    const p = this.player, brave = explore && this.braveLeft > 0;
+    const list = brave ? this.dangers().filter((m) => m.hunting) : this.dangers();
     if (!list.length) return null;
     const m = list.reduce((a, b) => (dist(b.x, b.y, p.x, p.y) < dist(a.x, a.y, p.x, p.y) ? b : a));
     const dd = dist(m.x, m.y, p.x, p.y), more = list.length > 1 ? ` and ${list.length - 1} more` : '';
-    return `Not with ${this.name(m)}${more} in sight (${dd} tile${dd === 1 ? '' : 's'} ${compass(m.x - p.x, m.y - p.y)}).`;
+    const on = explore && !brave && list.every((x) => !x.hunting) ? ' Explore again to go on anyway.' : '';
+    return `Not with ${this.name(m)}${more} in sight (${dd} tile${dd === 1 ? '' : 's'} ${compass(m.x - p.x, m.y - p.y)}).${on}`;
   }
 
   // ---------- vision ----------
@@ -903,7 +949,7 @@ export class Game {
         const d = this.mdef(m);
         this.pageSeen(m); // monster pages (src/monsterpages.js)
         if (this.announceUnique(m)) { /* first sight of a unique: its arrival message */ } else if (this.s.turn - (m.lastSeen ?? -99) > 8) {
-          this.msg(`You see ${d.boss || d.unique ? d.name : 'a ' + d.name}${m.asleep ? ' (asleep)' : ''}.`, m.asleep ? 'info' : 'warn');
+          this.msg(`You see ${d.boss || d.unique ? d.name : (/^[aeiou]/i.test(d.name) ? 'an ' : 'a ') + d.name}${m.asleep ? ' (asleep)' : ''}.`, m.asleep ? 'info' : 'warn');
           if (!m.asleep) this.interrupt = 'monster';
         }
       }
@@ -944,7 +990,7 @@ export class Game {
   // msgCount (not saved) counts every line said, a repeat included, and logAfter
   // gives the lines after a mark taken with logMark().
   msg(text, cls = '') {
-    this.msgCount = (this.msgCount || 0) + 1;
+    this.msgCount = (this.msgCount || 0) + 1; // one count a line said (the sheets' notes, the UI's runAuto: did a stop say why?)
     const log = this.s.log, last = log[log.length - 1];
     if (last && last.text === text && this.s.turn - last.turn < 3) { last.n++; last.turn = this.s.turn; }
     else log.push({ text, cls, turn: this.s.turn, n: 1 });
@@ -952,6 +998,34 @@ export class Game {
   }
   logMark() { return this.s.log[this.s.log.length - 1] || null; }
   logAfter(mark) { const log = this.s.log; return mark ? log.slice(log.lastIndexOf(mark) + 1) : log.slice(); }
+  // msg(), and the log entry it went into, so a line can be finished once the
+  // numbers are known (Playability P6: "hits you (5)", "It sears 2 things for 14.").
+  msgRef(text, cls = '') {
+    this.msg(text, cls);
+    return this.s.log[this.s.log.length - 1];
+  }
+  // A status ticking on you (P6): "You burn (2)." and, tick after tick, one line
+  // that adds up: "You burn (7 in all)." with the usual ×n count.
+  tickLine(kind, n) {
+    if (!(n > 0)) return;
+    const head = kind === 'burning' ? 'You burn' : 'The poison hurts you';
+    const log = this.s.log, turn = this.s.turn;
+    for (let k = log.length - 1; k >= Math.max(0, log.length - 3); k--) {
+      const e = log[k];
+      if (e.tick !== kind || turn - e.turn > 1) continue;
+      e.total += n; e.n++; e.turn = turn; this.msgCount = (this.msgCount || 0) + 1; // said again, as msg's repeat
+      e.text = `${head} (${e.total} in all).`;
+      return;
+    }
+    Object.assign(this.msgRef(`${head} (${n}).`, 'hurt'), { tick: kind, total: n });
+  }
+  // A line about your oil going (P6): the amount in the text and a callout.
+  oilGone(before, text) {
+    const n = Math.round(before - this.player.oil);
+    if (!(n > 0)) return;
+    this.msg(text.replace('{n}', n), 'bad');
+    this.callout?.(this.player.x, this.player.y, `-${n} OIL`, '#ff7b5a', 1);
+  }
   name(a, cap = false) {
     if (a === this.player) return cap ? 'You' : 'you';
     const d = this.mdef(a);
@@ -1107,9 +1181,17 @@ export class Game {
     const inWater = tileAt(this.level, a.x, a.y) === T.WATER;
     if (st.burning) {
       if (inWater) { delete st.burning; if (a === this.player) this.msg('The water puts out the flames.', 'good'); }
-      else this.damage(a, this.rng.int(1, 3), 'burning', null);
+      else {
+        const hp0 = a.hp;
+        this.damage(a, this.rng.int(1, 3), 'burning', null);
+        if (a === this.player && a.hp > 0) this.tickLine('burning', hp0 - a.hp);
+      }
     }
-    if (a.hp > 0 && st.poison) this.damage(a, 1, 'poison', null);
+    if (a.hp > 0 && st.poison) {
+      const hp0 = a.hp;
+      this.damage(a, 1, 'poison', null);
+      if (a === this.player && a.hp > 0) this.tickLine('poison', hp0 - a.hp);
+    }
     this.brewTick?.(a); // mossmilk heals a little every turn (src/brews.js)
     for (const k of Object.keys(st)) {
       if (--st[k] <= 0) {
@@ -1159,7 +1241,9 @@ export class Game {
       return;
     }
     const a = this.combatOf(att), d = this.combatOf(def);
-    let dmg = rng.roll(a.dice) + a.bonus;
+    // The sweep (B3): a blow that lands does at least 1 before armour, so a
+    // weak arm (Might 8, a dagger) still out-hurts a leech's bite.
+    let dmg = Math.max(1, rng.roll(a.dice) + a.bonus);
     let crit = sleeping || rng.chance(a.crit);
     dmg = this.ask('meleeDamage', dmg, att, def, crit);
     const ambush = !sleeping && this.ambushes(att, def); // striking from the dark (src/lantern.js)
@@ -1171,9 +1255,11 @@ export class Game {
       else if (ambush) { this.msg('You strike out of the dark.', 'hit'); this.callout?.(def.x, def.y, 'AMBUSH', '#c9a0ff', 2); }
       else this.msg(dmg ? `You ${crit ? 'critically ' : ''}hit ${this.name(def)}.` : `Your blow glances off ${this.name(def)}.`, dmg ? 'hit' : 'dim');
     } else if (def === this.player) {
-      this.msg(dmg ? `${this.name(att, true)} ${crit ? 'savagely ' : ''}hits you.` : `${this.name(att, true)}'s attack glances off your armour.`, dmg ? 'hurt' : 'dim');
+      if (dmg) this.hurtLine = this.msgRef(`${this.name(att, true)} ${crit ? 'savagely ' : ''}hits you.`, 'hurt');
+      else this.msg(`${this.name(att, true)}'s attack glances off your armour.`, 'dim');
     }
     if (dmg > 0) this.damage(def, dmg, 'melee', att, crit);
+    this.hurtLine = null;
     if (att === this.player) this.noise(def.x, def.y, NOISE.melee, 'melee');
     this.emit('hit', att, def, dmg, crit);
     // att.hp > 0: thorns (src/arms.js, on 'hit') may have killed it mid-blow,
@@ -1186,7 +1272,7 @@ export class Game {
       if (md.drainOil && def.oil > 0) {
         const before = def.oil;
         def.oil = Math.max(0, def.oil - md.drainOil * (1 - (this.trait('drainResist') || 0)));
-        this.msg(`${this.name(att, true)} drinks the flame from your lantern!`, 'bad');
+        this.oilGone(before, `${this.name(att, true)} drinks {n} oil from your lantern.`);
         this.fx.push({ t: 'drain', x: def.x, y: def.y });
         this.oilToHealth(before - def.oil, 8);
       }
@@ -1206,6 +1292,8 @@ export class Game {
     // A wick-ward (src/magic.js) soaks last: it pays only what would reach you.
     if (isP && n > 0 && this.wardSoak) n = this.wardSoak(n, target);
     target.hp -= n;
+    // A blow or shot's line, waiting for what it cost you (P6): "hits you (5)."
+    if (isP && this.hurtLine) { this.hurtLine.text = this.hurtLine.text.replace(/([.!])$/, ` (${n})$1`); this.hurtLine = null; }
     // hidden: struck out of your sight, so no number is drawn over the dark (src/render.js).
     this.fx.push({ t: 'dmg', x: target.x, y: target.y, n, crit, kind, player: isP, hidden: !isP && !this.canSee(target), ...((kind === 'burning' && target.burnNotYours) || (source && source !== this.player) ? { theirs: 1 } : null) }); // theirs: a monster's fire (its burn, or its own blow), for the barrels it sets off (src/landmarks.js)
     if (isP) {
@@ -1284,7 +1372,7 @@ export class Game {
     if (byPlayer) this.s.stats.kills[a.type] = (this.s.stats.kills[a.type] || 0) + 1;
     // A death burst (abilityDeath) can kill you too: the dead earn nothing.
     if (byPlayer && !this.s.over) {
-      this.gainXp(Math.round(d.xp * attrEffects(this.player.attr).xp));
+      this.gainXp(this.killXp(a, d)); // the taper (src/revisit.js): less from things far beneath you
       if (this.player.bonus.onKill) this.heal(this.player, this.player.bonus.onKill);
       this.gearHook('onKill', a);
     }
@@ -1324,7 +1412,8 @@ export class Game {
 
   offerPerks() {
     const taken = this.s.perksTaken;
-    const ok = this.reg.perks.filter((k) => (taken[k.id] || 0) < (k.max ?? 1));
+    const school = this.magicSchool?.() || null; // the sweep (B5): a school's perks only for its own casters
+    const ok = this.reg.perks.filter((k) => (taken[k.id] || 0) < (k.max ?? 1) && (!k.school || k.school === school));
     this.s.pendingPerks = this.rng.shuffle(ok.slice()).slice(0, 3).map((k) => k.id);
     if (!this.s.pendingPerks.length) { this.s.pendingPerks = null; this.s.perkQueue = 0; }
   }
@@ -1465,8 +1554,10 @@ export class Game {
     if (!this.rng.chance(chance)) { this.msg(`${who} ${r.verb} you${visible ? '' : ' out of the dark'}, but misses.`, 'dim'); return; }
     let dmg = this.rng.roll(r.dmg);
     if (r.element !== 'fire') dmg = Math.max(0, dmg - this.rng.int(0, Math.floor(this.combatOf(target).ac / 2)));
-    this.msg(`${who} ${r.verb} you${visible ? '' : ' out of the dark'}.`, 'hurt');
+    const shot = this.msgRef(`${who} ${r.verb} you${visible ? '' : ' out of the dark'}.`, 'hurt');
+    if (target === this.player && dmg > 0) this.hurtLine = shot;
     if (dmg > 0) this.damage(target, dmg, r.element || 'ranged', m);
+    this.hurtLine = null;
     if (dmg > 0) this.shotHit(m, target, r);
     if (r.element === 'fire' && target.hp > 0 && this.rng.chance(0.3)) this.addStatus(target, 'burning', 3);
     if (r.status && target.hp > 0) {
@@ -1578,7 +1669,7 @@ export class Game {
       const t = tileAt(this.level, x, y);
       if (t === T.DOOR) { this.level.tiles[idx(this.level, x, y)] = T.OPEN; this.fx.push({ t: 'door', x, y }); this.noise(x, y, NOISE.door, 'door'); return true; }
       if (this.ask('bump', false, x, y)) return true; // w3-landmarks: the 'bump' filter (shove a barrel, tip a brazier, pull a lever)
-      if (!this.walkableAt(x, y)) { if (!p.status.confused) { this.umbralBump?.(x, y); return false; } this.msg('You stumble into the wall.', 'dim'); return true; } // w2-umbral: say why
+      if (!this.walkableAt(x, y)) { if (!p.status.confused) { this.umbralBump?.(x, y) || this.cageBump?.(x, y); return false; } this.msg('You stumble into the wall.', 'dim'); return true; } // w2-umbral: say why
       // A trap you can see: the first move into it only warns (no turn used).
       const i = idx(this.level, x, y);
       if (trapKind(t) && !stumbled && this.s.trapWarn !== i) {
@@ -1596,7 +1687,8 @@ export class Game {
       const trap = this.trapAt(x, y), depth = this.s.depth;
       if (trap) { this.springTrap(trap); if (this.s.depth !== depth || this.s.over) return true; }
       this.autoPickup();
-      if (t === T.STAIRS) this.msg('Stairs lead down from here. Press > to descend.', 'info');
+      // (Not while > walks you there to go down: you are about to. P10)
+      if (t === T.STAIRS && !this.autoDescend) this.msg('Stairs lead down from here. Press > to descend.', 'info');
       if (t === T.UPSTAIRS) this.msg(this.s.depth === 1 ? `Stairs lead up to ${TOWN_NAME}. Press < to climb.` : 'Stairs lead up from here. Press < to climb.', 'info');
       if (t === T.SHOP) this.openShop(x, y);
       if (t === T.ALTAR) this.offerAltar(x, y);
@@ -1606,7 +1698,8 @@ export class Game {
 
   wait() { return this.act(() => true); }
 
-  autoPickup() {
+  // take: g asked for it (pickup()): take what you dropped and spare gear too.
+  autoPickup(take = false) {
     const p = this.player;
     for (const it of this.itemsAt(p.x, p.y)) {
       const d = this.idef(it);
@@ -1624,9 +1717,20 @@ export class Game {
         this.liftDawnstone();
         return;
       }
-      if (this.s.ignore[it.id] === true) continue; // dropped on purpose: only g (pickup()) takes it back
+      // What you dropped stays dropped: only g (pickup()) takes it back, and then only
+      // when nothing else lies with it. Playability P3: with the pack nearly full,
+      // spare weapons and armour are left lying (g still takes them).
+      if (this.s.ignore[it.id] === true) continue;
+      if (!take && this.spareGear(it)) {
+        if (this.s.ignore[it.id] !== 'gear') this.msg(`You leave ${this.aName(it)}: your pack is nearly full. Press g to take it.`, 'dim');
+        this.s.ignore[it.id] = 'gear';
+        continue;
+      }
       if (!this.addToInventory(it)) {
-        if (!this.s.ignore[it.id]) this.msg(`You see ${this.aName(it)} here, but your pack is full.`, 'warn');
+        if (d.relic || d.id === 'p_heal') {
+          // Stops auto only on the first sighting, the one that says why (later trips pass over it).
+          if (this.s.ignore[it.id] !== 'full') { this.msg(`Pack full: drop something to take ${this.aName(it)}.`, 'warn'); this.interrupt = 'pack'; }
+        } else if (!this.s.ignore[it.id]) this.msg(`You see ${this.aName(it)} here, but your pack is full.`, 'warn');
         this.s.ignore[it.id] = 'full'; // explore comes back for it once there is room
         continue;
       }
@@ -1644,6 +1748,12 @@ export class Game {
   }
 
   invMax() { return INV_MAX; } // for mixins that cannot import game.js (src/remnants.js)
+  // A weapon or armour (not a relic) lying here while fewer than PACK_SPARE
+  // slots are free: auto pickup leaves it and explore does not go for it (P3).
+  spareGear(it) {
+    const d = this.idef(it);
+    return (d.kind === 'weapon' || d.kind === 'armour') && !d.relic && INV_MAX - this.player.inv.length < PACK_SPARE;
+  }
   addToInventory(it) {
     const inv = this.player.inv, d = this.idef(it);
     const stacks = !!d.stack || ['potion', 'scroll', 'oil', 'ammo'].includes(d.kind);
@@ -1653,7 +1763,9 @@ export class Game {
     }
     if (inv.length >= INV_MAX) return false;
     delete it.x; delete it.y;
+    delete it.letter;
     inv.push(it);
+    packLetters(inv); // it keeps this letter until it leaves the pack (P3)
     return true;
   }
 
@@ -1671,7 +1783,7 @@ export class Game {
     // room for the thing on this tile does not turn the junk into 'full'.
     const fresh = here.filter((it) => this.s.ignore[it.id] !== true);
     for (const it of fresh.length ? fresh : here) delete this.s.ignore[it.id];
-    return this.act(() => { this.autoPickup(); return true; });
+    return this.act(() => { this.autoPickup(true); return true; });
   }
 
   useItem(id) {
@@ -1766,6 +1878,7 @@ export class Game {
       for (const k of Object.keys(p.equip)) if (p.equip[k] === id) p.equip[k] = null;
       p.inv.splice(p.inv.indexOf(it), 1);
       it.x = p.x; it.y = p.y;
+      delete it.letter;
       this.s.items.push(it);
       this.s.ignore[it.id] = true;
       this.msg(`You drop ${this.aName(it)}.`);
@@ -2332,15 +2445,19 @@ export class Game {
   // One step of auto-explore. Returns a reason string when it stops, or null if it moved.
   exploreStep() {
     if (this.s.over) return 'over';
-    const danger = this.dangerReason();
+    const danger = this.dangerReason(true);
     if (danger) return danger;
+    const dry = this.dryRefusal?.(); // P5 (src/lantern.js)
+    if (dry) return dry;
+    if (this.braveLeft > 0) this.braveLeft--;
     const lv = this.level;
     const wanted = new Set();
     const room = this.player.inv.length < INV_MAX;
     // Only what you know lies there (seen, or shown by the magpie): a mapped level
-    // hides its items until you walk it, as the map and the tooltip do.
-    for (const it of this.s.items) if (it.seen && (!this.s.ignore[it.id] || (room && this.s.ignore[it.id] === 'full'))) wanted.add(idx(lv, it.x, it.y));
-    for (const q of this.guisesShown()) wanted.add(idx(lv, q.x, q.y)); // a mimic's disguise, as the item it passes for
+    // hides its items until you walk it, as the map and the tooltip do. Spare gear
+    // with the pack nearly full is left lying (P3), a disguise's look as the item.
+    for (const it of this.s.items) if (it.seen && ((!this.s.ignore[it.id] && !this.spareGear(it)) || (room && this.s.ignore[it.id] === 'full'))) wanted.add(idx(lv, it.x, it.y));
+    for (const q of this.guisesShown()) if (!q.it || !this.spareGear(q.it)) wanted.add(idx(lv, q.x, q.y)); // a mimic's disguise, as the item it passes for
     // perf: remembered per cell (0 unknown, 1 yes, 2 no), since a failed explore searches up to four times
     const w = lv.w, h = lv.h, seen = lv.seen, memo = new Uint8Array(w * h);
     // Mapped but never in view counts as unexplored. What stands right beside you
@@ -2361,7 +2478,16 @@ export class Game {
     try { path = this.pathTo(frontier); } finally { this.planAshore = false; }
     if (!path) {
       const why = this.blockedBy(frontier);
-      if (why) return why;
+      if (why) {
+        // Asleep across the only way on, and still far off (P2): walk on until
+        // two tiles short of it, then say so, rather than refusing from afar.
+        const b = this.blocker, p = this.player;
+        if (b?.asleep && dist(b.x, b.y, p.x, p.y) > 3) {
+          const near = this.pathTo(frontier, 400, true);
+          if (near?.length && dist(near[0][0], near[0][1], b.x, b.y) >= 3 && !this.monsterAt(near[0][0], near[0][1]) && this.stepAlong(near)) return null;
+        }
+        return why;
+      }
       if (this.s.depth === 0) return `Nothing to explore in ${TOWN_NAME}. Press > for the steps down.`;
       return lv.stairs && lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)] ? 'Explored. Press > to head for the stairs.' : 'Nothing left to explore here.';
     }
@@ -2372,7 +2498,7 @@ export class Game {
     const trail = was?.turn === this.s.turn && was.at.at(-1) === at ? was.at.slice(-4) : [at];
     this.exploreTrail = { turn: this.s.turn, at: trail };
     if (trail.length === 4 && trail[0] === trail[2] && trail[1] === trail[3] && trail[2] !== trail[3] && `${this.s.depth}:${path[0][0]},${path[0][1]}` === trail[2]) return EXPLORE_UNSETTLED;
-    if (!this.stepAlong(path)) return 'blocked';
+    if (!this.stepAlong(path)) { this.blockAt = path[0]; return 'blocked'; } // blockAt: for the UI's 'blocked' line
     trail.push(`${this.s.depth}:${p.x},${p.y}`);
     this.exploreTrail.turn = this.s.turn;
     return null;
@@ -2400,10 +2526,16 @@ export class Game {
     if (this.s.over) return 'over';
     const p = this.player;
     if (p.x === tx && p.y === ty) return 'arrived';
-    const goal = (x, y) => x === tx && y === ty;
+    // A lamp, a kiln, a wall: something you cannot stand on is reached when you
+    // stand beside it (P8).
+    const solid = inside(this.level, tx, ty) && !this.walkableAt(tx, ty);
+    if (solid && dist(p.x, p.y, tx, ty) === 1) return 'arrived';
+    const goal = solid ? (x, y) => dist(x, y, tx, ty) === 1 : (x, y) => x === tx && y === ty;
     const path = this.pathTo(goal);
     if (!path) return this.blockedBy(goal) || 'You don’t know a way there.';
-    return this.stepAlong(path) ? null : 'blocked';
+    if (this.stepAlong(path)) return null;
+    this.blockAt = path[0]; // for the UI's 'blocked' line
+    return 'blocked';
   }
 
   restStep() {
@@ -2715,3 +2847,10 @@ Object.assign(Game.prototype, dawnRoadMethods); installDawnRoad(Game.prototype);
 // After the Dawn Road, so its summary() wraps last.
 import { keeperMethods, installKeeper } from './keeper.js';
 Object.assign(Game.prototype, keeperMethods); installKeeper(Game.prototype);
+
+// The sweep, batch "Revisit": kept levels refill, the XP taper, the line between lit lamps (wraps last).
+import { revisitMethods, installRevisit } from './revisit.js';
+Object.assign(Game.prototype, revisitMethods); installRevisit(Game.prototype);
+// The sweep, batch "Balance" (B4): the stairs cost a turn, and what is beside you and hunting you follows.
+import { stairsMethods, installStairs } from './stairs.js';
+Object.assign(Game.prototype, stairsMethods); installStairs(Game.prototype);

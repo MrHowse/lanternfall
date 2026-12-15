@@ -59,12 +59,14 @@ export const magicMethods = {
     const base = def.cost || 0;
     if (base <= 0) return 0;
     const save = Math.max(0, this.attrEffects().oilSave || 0);
-    return Math.max(0, Math.round(this.ask('spellCost', Math.max(MAGIC.minCost, Math.ceil(base * (1 - save))), def)));
+    const steady = Math.min(0.9, Math.max(0, this.player?.bonus?.spellSave || 0)); // the Steady wick perk (src/data/perks.js)
+    return Math.max(0, Math.round(this.ask('spellCost', Math.max(MAGIC.minCost, Math.ceil(base * (1 - save) * (1 - steady))), def)));
   },
   // How far an aimed spell reaches at power F.
   spellRange(def, F = this.spellPower()) {
     if (!def) return 0;
-    return def.rangeBase != null ? def.rangeBase + (def.rangePerF || 0) * F : def.range ?? 0;
+    const R = def.rangeBase != null ? def.rangeBase + (def.rangePerF || 0) * F : def.range ?? 0;
+    return R > 0 && def.pays === 'oil' ? R + (this.player?.bonus?.reach || 0) : R; // the Bright working perk
   },
   // The bolt or beam a spell would follow towards (tx, ty) (zapPath's shapes).
   // A bolt stops where you aimed it if it meets nothing first (a wand's flies on).
@@ -96,9 +98,17 @@ export const magicMethods = {
     return this.artBlock(def.name, this.spellCost(def));
   },
   // Things an aimed spell could be pointed at: hostile, in sight, within reach (nearest first).
+  // A bolt or beam needs a clear line to it, as it would fly (Playability P9):
+  // one seen round a corner, or behind another, is not offered.
   spellTargets(def, F = this.spellPower()) {
     const p = this.player, R = this.spellRange(def, F);
-    return this.visibleMonsters().filter((m) => !m.disguised && !m.peaceful && !this.mdef(m).townsfolk && cheb(m.x, m.y, p.x, p.y) <= R)
+    const flies = def.aim === 'bolt' || def.aim === 'beam';
+    const reaches = (m) => {
+      if (!flies) return true;
+      const z = this.spellPath(def, m.x, m.y, F, true); // by what you know, as the aim (a hidden one in the line does not stop it)
+      return def.aim === 'beam' ? z.monsters.includes(m) : z.target === m;
+    };
+    return this.visibleMonsters().filter((m) => !m.disguised && !m.peaceful && !this.mdef(m).townsfolk && cheb(m.x, m.y, p.x, p.y) <= R && reaches(m))
       .sort((a, b) => cheb(a.x, a.y, p.x, p.y) - cheb(b.x, b.y, p.x, p.y));
   },
 
@@ -361,7 +371,9 @@ export const SPELL_ACTS = {
         }
       });
       g.surfFx();
-      g.msg(n ? MAGIC_TEXT.strew : MAGIC_TEXT.strewFizzle, n ? 'info' : 'dim');
+      // Who stands in it now (P6): the fire does its work on their turns.
+      const under = n ? cells.filter(([cx, cy]) => { const m = g.monsterAt(cx, cy); return m && g.canSee(m) && g.surfaceAt(cx, cy) === 'fire'; }).length : 0;
+      g.msg(n ? (under ? MAGIC_TEXT.strewOn(under) : MAGIC_TEXT.strew) : MAGIC_TEXT.strewFizzle, n ? 'info' : 'dim');
       g.fx.push({ t: 'strew', x, y, cells });
     },
   },
@@ -386,14 +398,20 @@ export const SPELL_ACTS = {
       // Counted only if you see it in the beam's light: sight again first, as the beaconstaff
       // (the beam passes smoke, sight does not; a shadow is seen only on lasting light or beside you).
       g.lightDirty(); g.afterMove({ quiet: true });
-      const shown = hit.filter((m) => g.canSee(m)).length;
-      if (hit.length) g.msg(MAGIC_TEXT.searHit(shown, hit.length - shown), 'hit');
+      const seen = new Set(hit.filter((m) => g.canSee(m)));
+      const unseen = hit.length - seen.size;
+      // The line goes in first (kills follow it), and says what it dealt to what you saw once known (P6).
+      const line = hit.length ? g.msgRef(MAGIC_TEXT.searHit(seen.size, unseen), 'hit') : null;
+      let dealt = 0;
       for (const m of hit) {
         const d = g.mdef(m);
         let n = roll(g, def.dice) + def.perF * F;
         if (g.darkThing?.(d) && !d.noDazzle) n *= 2;
+        const before = m.hp;
         if (m.hp > 0) g.spellStrike(m, n, 'light');
+        if (seen.has(m)) dealt += Math.max(0, before - Math.max(0, m.hp));
       }
+      if (line && seen.size) line.text = MAGIC_TEXT.searHit(seen.size, unseen, dealt);
     },
   },
   flicker: {

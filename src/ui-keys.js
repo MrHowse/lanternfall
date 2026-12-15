@@ -70,7 +70,7 @@ export function bindMessage(r, key, target, km, dr, keyHelp = {}) {
 const CSS = `
 #sheet.keysheet{width:min(820px,100%)}
 #sheet .keys-note{color:var(--dim);font-size:14px;margin:0 0 10px}
-#sheet .keys-pane{height:min(52vh,440px);overflow-y:auto;padding-right:6px;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;align-content:start}
+#sheet .keys-pane{height:min(52vh,440px);height:min(52svh,440px);overflow-y:auto;padding-right:6px;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;align-content:start}
 #sheet .keys-pane h3{grid-column:1/-1;margin:8px 0 2px;font-size:15px;color:var(--amber)}
 #sheet .keyrow{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:none;border:1px solid var(--line);border-radius:7px;padding:5px 9px;color:var(--ink);min-height:36px;font-size:15px}
 #sheet .keyrow:hover,#sheet .keyrow:focus-visible{border-color:var(--amber)}

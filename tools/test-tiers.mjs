@@ -424,7 +424,7 @@ test('teaching: a hint, What\'s new, Help, README and MODDING', () => {
   assert.ok(h.when(g, { t: 'tick' }), 'in the hall at tier 1');
   const { g: g0 } = hall(chronicleFor('veteran', reg), 0);
   assert.ok(!h.when(g0, { t: 'tick' }), 'not at tier 0');
-  assert.match(WHATS_NEW_ID, /^longgame-\d+$/);
+  assert.match(WHATS_NEW_ID, /^(longgame-\d+|sweep-\d+)$/); // the merge with the sweep took 'sweep-1' for both
   assert.match(WHATS_NEW.find((x) => x.id === 'chronicle').text, /Warden’s long memory/);
   const between = HELP_TABS.find((t) => t.id === 'between');
   const words = tabText(between, {});

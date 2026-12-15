@@ -6,7 +6,8 @@
 //   depth: [min, max]           which depths it appears on
 //   freq                        how common it is (relative weight)
 //   pack: [min, max]            appears in groups
-//   packDeep: { from, pack }    a different pack size from depth `from` on
+//   packDeep: { from, pack }    a different pack size from depth `from` on (or a list of
+//                               such steps in depth order: the last one reached counts)
 //   steal, leech, burst, blink, snuff, deathLight, ranged.drainOil
 //                               abilities: see src/bestiary.js
 //   sleep                       chance it starts asleep (default 0.6)
@@ -46,7 +47,7 @@
 //   onDeath(game, m, source)    when it dies
 //   phases: [{ at, msg, fx, colour, apply(game, m) }]   fire once each as its HP
 //                               falls to `at` (fraction of max HP), highest first
-import { T } from '../tiles.js';
+import { T, TILE } from '../tiles.js';
 
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const GOBLIN_KIN = ['goblin', 'slinger', 'hexer'];
@@ -58,7 +59,7 @@ export const MONSTERS = [
     desc: 'A fat rat grown bold on whatever the city left behind.' },
   { id: 'bat', name: 'dusk bat', glyph: 'b', colour: '#9d8bb0', hp: 3, atk: '1d2', acc: 60, dodge: 35, armour: 0, speed: 160, xp: 1, depth: [1, 5], freq: 7, photic: 'moth', erratic: 0.5, sleep: 0.3,
     desc: 'Flits in and out of your light. Hard to pin down.' },
-  { id: 'goblin', name: 'tunnel goblin', glyph: 'g', colour: '#8fbf5a', hp: 8, atk: '1d6', acc: 60, dodge: 15, armour: 1, speed: 100, xp: 3, depth: [2, 7], freq: 8, pack: [2, 4], flee: 0.25, tallow: true,
+  { id: 'goblin', name: 'tunnel goblin', glyph: 'g', colour: '#8fbf5a', hp: 8, atk: '1d6', acc: 60, dodge: 15, armour: 1, speed: 100, xp: 3, depth: [2, 7], freq: 8, pack: [1, 2], packDeep: [{ from: 3, pack: [2, 3] }, { from: 4, pack: [2, 4] }], flee: 0.25, tallow: true,
     desc: 'Scavengers who hunt in packs and scatter when hurt.' },
   { id: 'slinger', name: 'goblin slinger', glyph: 'g', colour: '#d8c25a', hp: 6, atk: '1d3', acc: 55, dodge: 15, armour: 0, speed: 100, xp: 4, depth: [3, 8], freq: 5, keepAway: 2, tallow: true,
     ranged: { dmg: '1d5', range: 6, chance: 0.6, verb: 'slings a stone at', glyph: '•', colour: '#cfc6b0' },
@@ -156,6 +157,7 @@ export const MONSTERS = [
   // ---- uniques: one of each per run, in their depth band ----
   { id: 'grisk', name: 'Grisk Lampjaw', glyph: 'g', colour: '#ff9a3a', aura: '#ffb347', hp: 40, atk: '1d10', acc: 70, dodge: 15, armour: 2, speed: 100, xp: 40, depth: [3, 5], freq: 0, unique: true, sleep: 0.5, tallow: true,
     escort: [{ id: 'goblin', n: [3, 5] }, { id: 'slinger', n: [1, 2] }],
+    escortAt: { 3: [{ id: 'goblin', n: [2, 3] }, { id: 'slinger', n: [1, 1] }] }, // the sweep (B3): a smaller warband on depth 3
     carries: 'r_blade', traits: ['rallies goblins'],
     omen: 'Goblin drums thud somewhere on this level, slow and proud.',
     arrive: 'Grisk Lampjaw, chieftain of the tunnel goblins, grins at you with teeth filed to points. A stolen lantern swings from his jaw-chain.',
@@ -219,6 +221,7 @@ export const MONSTERS = [
       m.stolen = (m.stolen || 0) + n;
       m.sated = g.s.turn + 30;
       g.msg(`Mother Wick snatches ${n} oil out of your lantern and flits away, cackling!`, 'bad');
+      g.callout?.(p.x, p.y, `-${n} OIL`, '#ff7b5a', 1);
       g.fx.push({ t: 'drain', x: p.x, y: p.y });
       g.interrupt = 'oil';
     },
@@ -263,7 +266,9 @@ export const MONSTERS = [
         if (x <= 0 || y <= 0 || x >= lv.w - 1 || y >= lv.h - 1) continue;
         const i = y * lv.w + x;
         if (lv.tiles[i] === T.FLOOR) lv.tiles[i] = T.FUNGUS;
-        lv.lit[i] = 1;
+        // Never umbral ground: lit for good, a shadow arch would seal a room for ever
+        // (the sweep, B9: stuck seed sim-331; as lightArea, src/game.js).
+        if (!TILE[lv.tiles[i]]?.umbral) lv.lit[i] = 1;
       }
       if (lv.inkN) g.inkTidy?.(); // glowcap light and fungus never keep ink (src/inkdark.js)
       if (g.canSee(m)) g.msg('Velvetcap shudders, and a puffball drifts loose.', 'warn');

@@ -233,7 +233,7 @@ export const flameMethods = {
       if (near) {
         F.shudder = s.turn;
         p.flameShudder = s.turn;
-        this.msg('Your flame shudders.', 'warn');
+        this.msg('Your flame shudders: something it remembers is near.', 'warn');
         this.interrupt = 'dread';
         this.fx.push({ t: 'shudder', x: p.x, y: p.y });
       }

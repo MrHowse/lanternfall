@@ -18,7 +18,7 @@ import { WHATS_NEW, whatsNewLines } from '../src/ui-whatsnew.js';
 import { TUNING } from '../src/data/tuning.js';
 import { SOURCE_NAMES } from '../src/lightview.js';
 import { WARDEN_ADAPT, SPELL_WARD } from '../src/data/warden-memory.js';
-import { riteRows } from '../src/ui-rites.js';
+import { riteRows, castDefaultAim } from '../src/ui-rites.js';
 import { makeRegistry, Bot, botBuild, playRun, BEHAVIOUR_FLAGS } from './sim.mjs';
 
 const reg = makeRegistry();
@@ -557,6 +557,21 @@ test('Wick-ward soaks last: after resistances and the other cuts, and a blow it 
   h.damage(q, 5, 'melee', wisp);
   assert.equal(q.ward, w2 - 3, 'the Finger cut the blow to 3 first');
   assert.equal(q.hp, hp2);
+});
+
+test('with nothing in reach a working\'s aim starts two or more away, on a square it takes (not east of you)', () => {
+  const p0 = arena('cast-aim', 5, 10);
+  for (const id of ['ember', 'lure', 'strew', 'sear', 'flicker']) {
+    for (const dir of [[0, 1], [1, 0], [0, -1], null]) {
+      const g = p0, p = g.player, def = g.spellDef(id), F = g.spellPower(), R = g.spellRange(def, F);
+      const a = castDefaultAim(g, def, F, R, dir);
+      assert.ok(Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)) >= 2, `${id} ${JSON.stringify(dir)}: ${JSON.stringify(a)} is 2+ away`);
+      assert.equal(def.check ? def.check(g, def, a.x, a.y, F) : null, null, `${id} ${JSON.stringify(dir)}: ${JSON.stringify(a)} is taken`);
+    }
+  }
+  const src = readFileSync(new URL('../src/ui-rites.js', import.meta.url), 'utf8');
+  assert.match(src, /const at = list\[0\] \|\| castDefaultAim\(g, def, F, R, this\.lastStep\);/, 'startCast uses it');
+  assert.ok(!/p\.x \+ 1/.test(src), 'the square east of you is gone');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

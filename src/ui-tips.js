@@ -16,6 +16,11 @@
 // tooltip. Installed with one line at the bottom of src/ui.js:
 //   installHudTips(UI);
 // placeTip is the pure part, tested in tools/test-polish.mjs.
+//
+// A held finger only (group 14): an element with data-tip-fn="name" builds its
+// tip from the game, as HTML, with UI.tipFns[name](el, ui) (src/ui-touchctl.js:
+// 'mon' for an In-sight row, the map's card for that monster; 'item' for a pack
+// or gear row). A mouse and the keyboard keep the title, if any.
 
 export const TIP_HOLD_MS = 450;
 
@@ -34,8 +39,8 @@ export function placeTip(rect, tipW, tipH, vw, vh, gap = 8, margin = 8) {
 }
 
 // The element whose tip a node belongs to, or null (the map has its own).
-const tipOwner = (node) => {
-  const el = node?.closest?.('[title],[data-tip]');
+const tipOwner = (node, touch = false) => {
+  const el = node?.closest?.(touch ? '[title],[data-tip],[data-tip-fn]' : '[title],[data-tip]');
   if (!el || el.closest('#map,#tip,#hud-tip') || !el.closest('#app,#modal')) return null;
   return el;
 };
@@ -54,7 +59,7 @@ export function installHudTips(UI) {
     tip.id = 'hud-tip'; tip.className = 'tipbox'; tip.setAttribute('role', 'tooltip'); tip.hidden = true;
     document.body.appendChild(tip);
   }
-  let cur = null, how = null, hold = 0, holdAt = null, swallow = 0;
+  let cur = null, how = null, hold = 0, holdAt = null, swallow = 0, ui = null;
 
   const hide = () => {
     clearTimeout(hold); hold = 0;
@@ -63,10 +68,14 @@ export function installHudTips(UI) {
     tip.hidden = true;
   };
   const show = (el, mode) => {
-    const text = adopt(el);
-    if (!text) { if (cur) hide(); return; }
+    const fn = mode === 'touch' && el.dataset.tipFn && UI.tipFns?.[el.dataset.tipFn];
+    let html = '';
+    try { html = fn ? fn(el, ui) || '' : ''; } catch (e) { console.error('Tip failed:', e); }
+    const text = html ? '' : adopt(el);
+    if (!html && !text) { if (cur) hide(); return; }
     if (cur && cur !== el) hide();
-    tip.textContent = text;
+    if (html) tip.innerHTML = html; else tip.textContent = text;
+    tip.classList.toggle('card', !!html);
     tip.style.left = '0px'; tip.style.top = '0px';
     tip.hidden = false;
     // Text size zooms the tip (src/ui-guide.js); its left and top are zoomed with it.
@@ -106,7 +115,7 @@ export function installHudTips(UI) {
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return;
     if (how) hide();
-    const el = tipOwner(e.target);
+    const el = tipOwner(e.target, true);
     if (!el) return;
     holdAt = { x: e.clientX, y: e.clientY };
     hold = setTimeout(() => { hold = 0; show(el, 'touch'); swallow = performance.now() + 1000; }, TIP_HOLD_MS);
@@ -129,6 +138,7 @@ export function installHudTips(UI) {
   // A hover or touch tip whose element was kept (patched in place) is brought up to date.
   const after = UI.prototype.after;
   UI.prototype.after = function (...a) {
+    ui = this;
     const r = after.apply(this, a);
     if (cur && (!cur.isConnected || how === 'focus')) hide();
     else if (cur) show(cur, how);

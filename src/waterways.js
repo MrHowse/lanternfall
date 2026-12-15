@@ -41,7 +41,12 @@ const MSG = {
   washes: (name, onto) => `The current rolls ${name} up onto the ${onto}.`,
   noSet: 'Not while you are swimming. The only place to set it down is the bottom.',
   noRest: 'You cannot rest in the water. The cold keeps your wounds open.',
+  // Playability P4: a crossing is one line, a lost flask stops you, and the
+  // first swim on a level that would cost flasks asks first.
+  crossed: (lit, lost) => `You swim the canal${lit ? ', lantern held up and shuttered,' : ''} and haul yourself out${lost ? `, ${lost} flask${lost === 1 ? '' : 's'} of oil the poorer` : ''}.`,
+  askSwim: (n, how) => `The way on is through the canal. Each stroke may cost one of your ${n} flask${n === 1 ? '' : 's'} of oil. ${how} again to swim.`,
 };
+const ENTER = new Set([MSG.enter, MSG.enterDark, MSG.enterStone]);
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -103,7 +108,7 @@ export const waterwaysMethods = {
     const p = this.player;
     const stone = !!this.onDawnRoad?.();
     const lit = !stone && this.carried() && p.dial > 0 && p.oil > 0;
-    p.swim = { dial: lit ? p.dial : 0 };
+    p.swim = { dial: lit ? p.dial : 0, at: this.s.turn, lost: 0 };
     if (lit) { this.setDialRaw(0); }
     this.msg(stone ? MSG.enterStone : lit ? MSG.enter : MSG.enterDark, 'info');
     if (p.status.burning) { delete p.status.burning; this.msg(MSG.quench, 'good'); }
@@ -117,17 +122,26 @@ export const waterwaysMethods = {
     const oil = p.inv.find((it) => it.type === 'oil');
     if (oil && !this.wornWith?.('swimmer') && this.rng.chance(WATER.spoil)) { // a drowned man's amulet keeps it (src/charms.js)
       this.consume(oil);
-      this.msg(MSG.spoil, 'warn');
+      this.msg(MSG.spoil, 'bad');
+      this.callout?.(p.x, p.y, '-1 FLASK', '#ff7b5a', 1);
+      this.interrupt = 'oil'; // stops explore and travel: you choose whether to swim on
+      if (p.swim) p.swim.lost = (p.swim.lost || 0) + 1;
     }
     if (p.status.burning) { delete p.status.burning; this.msg(MSG.quench, 'good'); }
   },
   leaveWater() {
     const p = this.player, was = p.swim;
     delete p.swim;
-    if (was && was.dial > 0 && this.carried() && p.oil > 0 && !(p.dial > 0)) {
-      this.setDialRaw(was.dial);
-      this.msg(MSG.out, 'info');
-    } else this.msg(MSG.outDark, 'dim');
+    const lit = !!(was && was.dial > 0 && this.carried() && p.oil > 0 && !(p.dial > 0));
+    if (lit) this.setDialRaw(was.dial);
+    // One line a crossing: the line you went in with becomes the whole crossing.
+    const log = this.s.log;
+    let k = log.length - 1;
+    while (k >= 0 && !(ENTER.has(log[k].text) && was && log[k].turn >= (was.at ?? Infinity))) k--;
+    if (k >= 0) {
+      const [e] = log.splice(k, 1);
+      log.push({ ...e, text: MSG.crossed(lit, was.lost), cls: was.lost ? 'warn' : 'info', turn: this.s.turn, n: 1 });
+    } else this.msg(lit ? MSG.out : MSG.outDark, lit ? 'info' : 'dim');
     this.fx.push({ t: 'ripple', water: true, x: p.x, y: p.y, cells: ring(p.x, p.y) });
     this.lightDirty();
   },
@@ -407,6 +421,33 @@ export function guardWater(proto) {
   proto.restStep = function restStepNotInWater(...args) {
     if (this.level && this.player && this.s?.depth > 0 && this.inCanal() && this.player.hp < this.player.maxHp) return MSG.noRest;
     return baseRest.apply(this, args);
+  };
+  // - exploreStep and travelStep (auto-explore and travel, not the bot's own
+  //   steps): once a level, before a path first takes you into a canal while
+  //   you carry oil flasks, stop and say what a swim may cost (Playability P4).
+  for (const [name, how] of [['exploreStep', 'Explore'], ['travelStep', 'Do the same']]) {
+    const base = proto[name];
+    proto[name] = function swimAsking(...args) {
+      this._swimAsk = how;
+      this._swimSaid = null;
+      let r;
+      try { r = base.apply(this, args); } finally { this._swimAsk = null; }
+      if (this._swimSaid) { r = this._swimSaid; this._swimSaid = null; } // the stop says why, as a refusal does
+      return r;
+    };
+  }
+  const baseAlong = proto.stepAlong;
+  proto.stepAlong = function stepAlongAskSwim(path) {
+    const how = this._swimAsk, lv = this.level, s = this.s;
+    if (how && lv?.canals && path?.length && !this.inCanal() && this.inCanal(path[0][0], path[0][1])) {
+      const n = this.player.inv.find((it) => it.type === 'oil')?.qty || 0;
+      if (n > 0 && !this.wornWith?.('swimmer') && !(s.swimAsked ||= {})[s.depth]) {
+        s.swimAsked[s.depth] = true;
+        this._swimSaid = MSG.askSwim(n, how);
+        return false;
+      }
+    }
+    return baseAlong.call(this, path);
   };
   const basePath = proto.pathTo;
   proto.pathTo = function pathToDryFirst(...args) {

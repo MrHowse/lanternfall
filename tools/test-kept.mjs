@@ -14,7 +14,7 @@ import { lampsHtml, lampMarker } from '../src/ui-lamps.js';
 import { installChronicleUi } from '../src/ui-chronicle.js';
 import { TEND_NIGHTS } from '../src/flame.js';
 import { keepLamp, burnKept } from '../src/kept.js';
-import { LAMP_OIL, LAMP_RADIUS } from '../src/data/lamps.js';
+import { LAMP_OIL, LAMP_RADIUS, RIDE_TURNS } from '../src/data/lamps.js';
 import { lampEntry } from '../src/lamps.js';
 import { T } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
@@ -191,7 +191,8 @@ test('topping up from the lantern costs LAMP_OIL; a Votary’s devotion hears it
   p.oil = 500;
   const dev = p.devotion;
   besideLamp(g); g.interact();
-  assert.deepEqual(g.s.pendingChoice.options.map((o) => o.id), ['lantern', 'home']);
+  const ids = (c) => c.options.map((o) => o.id).filter((id) => !id.startsWith('hop:')); // (the sweep's hops along the line follow home)
+  assert.deepEqual(ids(g.s.pendingChoice), ['lantern', 'home']);
   assert.ok(g.choose(0));
   assert.equal(p.oil, 500 - LAMP_OIL);
   assert.ok(p.devotion > dev, 'devotion for a lamp tended');
@@ -199,7 +200,7 @@ test('topping up from the lantern costs LAMP_OIL; a Votary’s devotion hears it
   h.enterLevel(4); clearLevel(h);
   h.player.inv = h.player.inv.filter((it) => it.type !== 'oil'); h.player.oil = 10;
   besideLamp(h); h.interact();
-  assert.deepEqual(h.s.pendingChoice.options.map((o) => o.id), ['home']);
+  assert.deepEqual(ids(h.s.pendingChoice), ['home']);
   assert.ok(h.s.log.some((x) => x.text === KEPT_TEXT.needOil));
   assert.ok(h.choose(0), 'the ride home');
   assert.ok(h.s.lampRide, 'holding the post');
@@ -361,6 +362,9 @@ test('the bot tops up a kept lamp it finds; --no-vigils and --ride are behaviour
   g.s.chron.keptLamps = { 3: { nights: 2, night: 0, by: 'Bot' } };
   g.keepLit(g.level.lamp);
   g.player.inv.push(g.makeItem('oil', { qty: 4 }));
+  // An empty level: since the sweep's balance batch (goblin packs by depth) this seed's depth 3 has a
+  // glimmerkin that keeps the bot from the lamp (Bot.relight bails while one is in sight); the rule tested is the top-up.
+  g.s.monsters = []; g.s.wanderers = 1e9;
   const b = new Bot(g);
   for (let k = 0; k < 2000 && !g.s.over && g.s.depth === 3 && !g.s.lamps?.[3]; k++) b.step();
   assert.ok(g.s.lamps?.[3], 'topped up');
@@ -383,7 +387,7 @@ test('teaching: the hint, What’s new, Help, the lore, sounds and the docs', ()
   if (!g.walkableAt(g.player.x, g.player.y)) besideLamp(g); else g.afterMove();
   assert.ok(h.when(g, { t: 'tick' }), 'beside an unclaimed kept lamp');
   assert.ok(!h.when(start({ chronicle: emptyChronicle() }), { t: 'tick' }));
-  assert.match(WHATS_NEW_ID, /^longgame-\d+$/);
+  assert.match(WHATS_NEW_ID, /^(longgame-\d+|sweep-\d+)$/); // the merge with the sweep took 'sweep-1' for both
   assert.match(WHATS_NEW.find((x) => x.id === 'lamps').text, /night or two/);
   const ember = tabText(HELP_TABS.find((t) => t.id === 'emberwell'), {});
   assert.match(ember, /Kept lamps/);
@@ -395,6 +399,32 @@ test('teaching: the hint, What’s new, Help, the lore, sounds and the docs', ()
   assert.match(root('MODDING.md'), /keptLamps/);
   assert.match(root('CHANGELOG.md'), /[Kk]ept lamps/);
   assert.match(root('tools/sim.mjs'), /--ride/);
+});
+
+// The merge of the sweep (hops along the lamp line, src/revisit.js) with kept lamps:
+// a kept lamp is a stop on the line (lineDepths), so a hop can go to one, and an
+// unclaimed kept lamp's post lists the hops after its ride home.
+test('hops along the line reach a kept lamp, and an unclaimed kept lamp offers them too', () => {
+  const g = start({}, 'kept-hop');
+  const kept = g.keptDepths().filter((d) => d >= 2 && d <= 6);
+  assert.ok(kept.length >= 2, `the veteran keeps two lamps in 2-6 (${g.keptDepths()})`);
+  const [a, b] = kept;
+  g.enterLevel(a); clearLevel(g);
+  g.enterLevel(b); clearLevel(g);
+  assert.ok(besideLamp(g));
+  g.player.gold = 100;
+  assert.ok(g.interact());
+  const c = g.s.pendingChoice;
+  assert.equal(c.kind, 'lampkept');
+  assert.ok(c.options.some((o) => o.id === 'home'));
+  const i = c.options.findIndex((o) => o.id === `hop:${a}`);
+  assert.ok(i > c.options.findIndex((o) => o.id === 'home'), `the hop to ${a} comes after home: ${c.options.map((o) => o.id)}`);
+  assert.ok(!g.s.lamps?.[a], 'the kept lamp up the line is not this descent\'s');
+  g.choose(i);
+  assert.equal(g.s.lampRide?.to, a);
+  for (let k = 0; k < RIDE_TURNS; k++) g.wait();
+  assert.equal(g.s.depth, a, 'the hop lands at the kept lamp');
+  assert.equal(g.player.gold, 100 - 5 * (b - a));
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

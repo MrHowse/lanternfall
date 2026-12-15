@@ -209,8 +209,8 @@ test('M opens Sound and motion, next to m for mute; it keeps an aim (11c)', () =
   assert.ok(src.includes("e.target.type === 'range' && (act === 'sound' || act === 'soundsheet')"), 'm and M pass from a slider');
 });
 
-test('eight help tabs, each short, in the game’s spelling', () => {
-  assert.deepEqual(HELP_TABS.map((t) => t.name), ['Basics', 'The Lantern', 'The City', 'Fighting', 'Keys', 'Magic and the Chapel', 'Between Runs', 'Emberwell']);
+test('nine help tabs, each short, in the game’s spelling', () => {
+  assert.deepEqual(HELP_TABS.map((t) => t.name), ['Basics', 'The Lantern', 'The City', 'Fighting', 'Keys', 'Magic and the Chapel', 'Between Runs', 'Emberwell', 'Touch']);
   for (const t of HELP_TABS) {
     const words = tabText(t, { keymap: KEYMAP }).split(' ').length;
     assert.ok(words > 40 && words < (t.id === 'keys' ? 400 : 280), `${t.name}: ${words} words`);
