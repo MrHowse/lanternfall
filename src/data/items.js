@@ -428,7 +428,7 @@ export const ITEMS = [
   // can turn up in treasure vaults.
   { id: 'r_blade', kind: 'weapon', value: 700, relic: true, name: 'Hungering Blade', glyph: ')', colour: '#ff6a7a', dmg: '1d8', acc: 8, depth: [4, 15], freq: 0,
     found: 'The black steel is warm, and faintly hungry.',
-    desc: 'Grisk Lampjaw’s black sword. It drinks from what it kills: every 8 kills made while you wield it sharpen it by +1, up to +5.',
+    desc: 'Grisk Lampjaw’s black sword. It drinks from what it kills: every 8 kills made while you wield it sharpen it by +1, up to +5 from kills (a scroll of honing still adds its +1 on top).',
     onKill(g, it) {
       if (it !== g.equipped('weapon')) return;
       it.fed = (it.fed || 0) + 1;

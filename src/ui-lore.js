@@ -9,6 +9,7 @@ import { SECRET_HOMES, SECRET_TEXT } from './data/secrets.js';
 import { SECRET_DISTRICTS, secretProgress, secretDistrictName } from './secrets.js';
 
 export const TOAST_MS = 4600;
+export const LORE_WAIT_MS = 700; // a find waits this long, again and again, while something hunts you in sight
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -99,8 +100,12 @@ export function installLoreUi(UI) {
     (this.loreQueue ||= []).push(e);
     if (this.loreToastBusy) return;
     const next = () => {
-      const item = this.loreQueue.shift();
       document.getElementById('lore-toast')?.remove();
+      // Not while something hunts you in sight: the card covered the strip and
+      // you mid-fight on a phone (the fun test after the sweep). It waits.
+      const g = this.game;
+      if (this.loreQueue.length && g?.player && !g.s?.over && g.threats?.().some((m) => m.hunting)) { this.loreToastBusy = true; setTimeout(next, LORE_WAIT_MS); return; }
+      const item = this.loreQueue.shift();
       if (!item) { this.loreToastBusy = false; return; }
       this.loreToastBusy = true;
       const el = document.createElement('div');

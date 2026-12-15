@@ -20,7 +20,7 @@ import { makeRegistry } from './sim.mjs';
 import { guardDrops, swipeOpens, swipeCloses, stripModel, stripHtml, whereShort, SHEET_GUARD_MS, PHONE_MQ, LANDSCAPE_MQ, EDGE_PX } from '../src/ui-touch.js';
 import { insetBox, directTerrain, DIRECT_CELLS, Renderer } from '../src/render.js';
 import { oilTurns } from '../src/ui-lantern.js';
-import { logPatch, UI, KEYMAP } from '../src/ui.js';
+import { logPatch, logFollows, LOG_HAND_MS, UI, KEYMAP } from '../src/ui.js';
 import { effectiveKeymap } from '../src/keys.js';
 import { touchGesture, gestureStart, pinchZoom, clampZoom, startZoom, padHit, padRect, padDefault, padSetting, padSide, placeInspect, defaultAim, touchText, touchContext, lightTrayModel, lightTrayHtml,
   TOUCH_ACTIONS, TOUCH_MORE, TOUCH_LIGHT, TOUCH_ROUTES, TOUCH_SKIP, TOUCH_LABELS, TOUCH_OBJECTIVES, HOLD_MS, MOVE_PX, PAD_CELL, PAD_GAP, PAD_SIZE, PHONE_ZOOM, ZOOM_MIN, ZOOM_MAX } from '../src/ui-touchctl.js';
@@ -293,7 +293,21 @@ test('renderLog never measures the log; the scroll listener says whether to foll
   assert.match(body, /const stick = this\.logStick \|\| this\.logAtBottom !== false;/);
   assert.ok(!/el\.scrollTop =/.test(body), 'no scrollTop write mid-turn (it forces a layout)');
   assert.match(body, /requestAnimationFrame\(go\)/, 'the scroll waits for the next frame');
-  assert.match(ui, /log\.addEventListener\('scroll', \(\) => \{ this\.logAtBottom = log\.scrollHeight - log\.scrollTop - log\.clientHeight < 30; \}, \{ passive: true \}\);/);
+  assert.match(ui, /const f = logFollows\(log\.scrollHeight - log\.scrollTop - log\.clientHeight, this\.phone, Date\.now\(\) - hand\);/);
+});
+
+test('the log stops following only when a hand scrolled it up (the stuck log, fun test after the sweep)', () => {
+  assert.equal(logFollows(0, false, 1e9), true, 'at the end: follow');
+  assert.equal(logFollows(29, true, 0), true);
+  // A scroll the browser made by itself (rows appended between the frame's scroll and the next turn): no change.
+  assert.equal(logFollows(44, false, 1e9), null);
+  assert.equal(logFollows(1554, false, LOG_HAND_MS), null);
+  // A wheel turned up a moment ago: stop following.
+  assert.equal(logFollows(400, false, 50), false);
+  // A phone's log is never scrolled by hand (a tap opens the whole log).
+  assert.equal(logFollows(400, true, 50), null);
+  const ui = read('src/ui.js');
+  assert.match(ui, /const up = \(e\) => \{ if \(!\(e\.deltaY > 0\)\) hand = Date\.now\(\); \};/, 'a wheel turned down is no hand scrolling up');
 });
 
 test('a closed guide card is not measured each turn on a phone', () => {

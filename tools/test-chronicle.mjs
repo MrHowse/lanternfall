@@ -396,11 +396,11 @@ test('memory effects: dread shudders, the way down leans, the miser sells high, 
   const at = g.freeNear(g.player.x, g.player.y, 3);
   g.spawn('rat', at.x, at.y, { asleep: true });
   g.wait();
-  assert.ok(g.s.log.some((l) => l.text === 'Your flame shudders.'));
+  assert.ok(g.s.log.some((l) => l.text === 'Your flame shudders: something it remembers is near.'));
   assert.equal(g.player.flameShudder, g.s.turn);
-  const n = g.s.log.filter((l) => l.text === 'Your flame shudders.').length;
+  const n = g.s.log.filter((l) => l.text === 'Your flame shudders: something it remembers is near.').length;
   g.wait();
-  assert.equal(g.s.log.filter((l) => l.text === 'Your flame shudders.').length, n, 'once per 20 turns');
+  assert.equal(g.s.log.filter((l) => l.text === 'Your flame shudders: something it remembers is near.').length, n, 'once per 20 turns');
   assert.equal(g.ask('playerDamage', 10, g.player, 'a fall', null), 5);
   assert.equal(g.ask('playerDamage', 10, g.player, 'melee', null), 10);
   // miser and hush

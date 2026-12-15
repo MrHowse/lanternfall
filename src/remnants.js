@@ -409,7 +409,7 @@ export const remnantsMethods = {
     if (o.do === 'heal' && p.hp >= p.maxHp && !st.poison) return REMNANT_TEXT.noNeed;
     if (o.do === 'ferry' && !this.ferrySpot()) return REMNANT_TEXT.noFerry;
     if (o.do === 'rumour' && !this.rumourNews()) return REMNANT_TEXT.noNeed;
-    if (o.do === 'chart' && !lv.tiles.some((t) => t === T.CANAL || t === T.BRIDGE || t === T.QUAY)) return REMNANT_TEXT.noNeed;
+    if (o.do === 'chart' && !lv.tiles.some((t) => t === T.CANAL || t === T.BRIDGE || t === T.QUAY)) return REMNANT_TEXT.noCanal;
     if (o.do === 'devotion' && (this.noChapel || !this.addDevotion || (this.devotion?.() ?? 0) >= FAITH.max)) return REMNANT_TEXT.noNeed;
     return null;
   },

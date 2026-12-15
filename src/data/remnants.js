@@ -58,7 +58,7 @@ export const REMNANT_PEOPLES = {
   punt: {
     district: 'bellwater', monster: 'punter', name: 'the Punt-folk', one: 'punter',
     greet: [
-      'A punter leans on his pole. "Dim that and we can talk. What’ll it be?"',
+      'A punter leans on his pole. "That’s better. Now we can talk. What’ll it be?"',
       '"The canals go where they please. We go with them." The punt-folk eye your lantern.',
       'Wet rope, a stew pot, three flat-bottomed boats. "Oil," says the eldest. "Always oil."',
     ],
@@ -128,6 +128,7 @@ export const REMNANT_TEXT = {
   poor: (price, oil) => `They want ${price} oil; you have ${Math.floor(oil)}.`,
   bought: (name, price) => `You pour ${price} oil into their lamp: ${name}.`,
   noNeed: 'You have no need of that now.',
+  noCanal: 'There is no canal, bridge or quay on this level for them to chart.',
   danger: 'Not with danger in sight: they will not let you sleep with that out there.',
   dangerTrade: 'Not with danger in sight: they will not open the door to you with that out there.',
   packFull: 'Your pack is full.',

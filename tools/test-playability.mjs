@@ -533,6 +533,90 @@ await test('P12: teaching: a What\'s new line, README and CHANGELOG', () => {
   assert.match(log, /Explore and rest wait less/);
 });
 
+// ---------- the fun test after the sweep ----------
+await test('fun-after: the Throw sheet opens on a flask, never on a potion you know', async () => {
+  const { throwPick } = await import('../src/ui.js');
+  const def = (it) => reg.item[it.type], worn = (it) => !!it.worn, known = (it) => it.known !== false;
+  const pick = (types) => throwPick(types.map((t) => (typeof t === 'string' ? { type: t } : t)), def, worn, known, 0);
+  assert.equal(pick(['p_heal', 'oil']), 1, 'the flask, not the healing');
+  assert.equal(pick(['p_heal', 'tinder', 'oil']), 1, 'a tinderstick is made to be thrown too');
+  assert.equal(pick([{ type: 'dagger', worn: true }, 'p_heal', 'dagger']), 2, 'a spare dagger, not the one in your hand');
+  assert.equal(pick(['p_heal', { type: 'p_vigor', known: false }]), 1, 'an unknown potion (throw it to learn it) before a known one');
+  assert.equal(pick(['p_heal']), 0, 'nothing else: where it was');
+});
+
+await test('fun-after: explore and rest held up by something far off: a second press waits a turn, watching it', async () => {
+  const { UI, FAR_HOLD, FAR_RX } = await import('../src/ui.js');
+  const g = arena('fa-far');
+  for (let x = 30; x <= 40; x++) for (let y = 2; y <= 12; y++) g.level.seen[idx(g.level, x, y)] = 0;
+  const m = foe(g, 'goblin', 5 + FAR_HOLD + 6, 7, { hunting: true });
+  m.speed = 0; m.energy = -1e9; // it hovers there
+  const ui = Object.create(UI.prototype);
+  ui.game = g;
+  const r = g.exploreStep();
+  assert.match(r, FAR_RX);
+  const said = ui.farHold(r, 'explore');
+  assert.equal(said, `${r} Explore again to wait a turn.`);
+  const t = g.s.turn;
+  assert.equal(ui.waitHeld('explore'), true, 'the second press at the spot waits');
+  assert.equal(g.s.turn, t + 1);
+  assert.equal(ui.waitHeld('explore'), false, 'only once per refusal');
+  assert.match(ui.farHold(g.exploreStep(), 'explore', true), /^You wait a turn\. The tunnel goblin is still in sight \(11 tiles east\)\. Explore again to wait a turn\.$/);
+  // Rest says the same in its own words; a press elsewhere (or for the other) does not wait.
+  g.player.hp = 10;
+  assert.match(ui.farHold(g.restStep(), 'rest'), / Rest again to wait a turn\.$/);
+  assert.equal(ui.waitHeld('explore'), false);
+  // Close by (FAR_HOLD tiles or nearer): a plain refusal, nothing to wait for.
+  m.x = 5 + FAR_HOLD; g.afterMove();
+  const near = g.exploreStep();
+  assert.equal(ui.farHold(near, 'explore'), near);
+  // The go-anyway offer for things not hunting you is left as it was.
+  m.hunting = false; m.x = 5 + FAR_HOLD + 6; g.afterMove();
+  const any = 'Not with the tunnel goblin in sight (11 tiles east). Explore again to go on anyway.';
+  assert.equal(ui.farHold(any, 'explore'), any);
+});
+
+await test('fun-after: a held key or a quick second press does not attack a peaceful one your light warned off', async () => {
+  const { UI, BUMP_GUARD_MS } = await import('../src/ui.js');
+  const g = arena('fa-bump');
+  const m = foe(g, 'goblin', 6, 7);
+  const ui = Object.create(UI.prototype);
+  ui.game = g;
+  assert.equal(ui.heldBump([1, 0]), false, 'no warning: a bump is a bump');
+  g.s.parleyWarn = m.id; ui.warnAt = Date.now();
+  assert.equal(ui.heldBump([1, 0], true), true, 'a held key’s repeat');
+  assert.equal(ui.heldBump([1, 0]), true, 'a second press straight after');
+  assert.equal(ui.heldBump([0, 1]), false, 'another way');
+  ui.warnAt = Date.now() - BUMP_GUARD_MS - 1;
+  assert.equal(ui.heldBump([1, 0]), false, 'a fresh press a moment later attacks, as the warning says');
+  assert.equal(ui.heldBump([1, 0], true), true, 'but never a repeat');
+  // The warning's time is taken when the UI first sees it.
+  const src = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(\(g\.s\.parleyWarn \?\? null\) !== \(this\.warnSeen \?\? null\)\) \{ this\.warnSeen = g\.s\.parleyWarn \?\? null; this\.warnAt = Date\.now\(\); \}/);
+  assert.match(src, /else if \(!this\.heldBump\(dir, e\.repeat\)\) this\.do\(\(\) => g\.move\(dir\[0\], dir\[1\]\)\);/);
+});
+
+await test('fun-after: a throw aims first at something it can reach, not at one behind a sleeper in the line', async () => {
+  const { UI } = await import('../src/ui.js');
+  const g = arena('fa-aim');
+  const flask = g.makeItem('oil'); g.player.inv.push(flask);
+  const sleeper = foe(g, 'goblin', 7, 7, { asleep: true }); sleeper.asleep = true;
+  const behind = foe(g, 'goblin', 9, 7, { hunting: true });
+  const clear = foe(g, 'goblin', 5, 12, { hunting: true });
+  g.afterMove();
+  const ui = Object.create(UI.prototype);
+  ui.game = g; let at = null;
+  ui.setTarget = (x, y) => { at = [x, y]; };
+  ui.startTarget(flask.id, 'throw');
+  assert.deepEqual(at, [clear.x, clear.y], 'the one it can reach');
+  assert.deepEqual(ui.targeting.list.map((m) => m.id), [clear.id, sleeper.id, behind.id], 'reachable first, then awake, then nearest');
+});
+
+await test('fun-after: a Lore of Ruin find waits while something hunts you in sight', async () => {
+  const src = readFileSync(new URL('../src/ui-lore.js', import.meta.url), 'utf8');
+  assert.match(src, /g\.threats\?\.\(\)\.some\(\(m\) => m\.hunting\)\) \{ this\.loreToastBusy = true; setTimeout\(next, LORE_WAIT_MS\); return; \}/);
+});
+
 await new Promise((r) => setTimeout(r, 50));
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

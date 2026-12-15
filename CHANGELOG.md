@@ -177,6 +177,24 @@ What changed, newest first, written for players. Each entry ends with a short
   them, as with a scroll of radiance. *For modders:* the bot also reads a
   scroll of recall when the Remnants at peace box it into a dead end
   (`Bot.boxedIn`); both stuck seeds are in `tools/test-balance.mjs`.
+- **Fixes from the fun test after the sweep.** The message log could stop
+  following new lines for good (stuck near the top) after a few quick turns or
+  a turn of the phone: the browser's own scrolling read as you scrolling up.
+  Now only your wheel, finger or mouse on the log does that. When explore or
+  rest stops for a hunter more than 5 tiles off, it says *Explore again to wait
+  a turn*, and the next press waits a turn and looks again (before, pressing
+  again did nothing, as no turn passed). Throw opens on a flask or tinderstick,
+  not your potions of healing, and aims first at something the throw can
+  reach, not at one behind a sleeper in the line. A held key, or a second press
+  within about half a second, no longer attacks a peaceful one your light just
+  warned off. A Lore of Ruin card waits while something hunts you in sight. A
+  shop's buttons stay at the bottom of the sheet on a phone, without the
+  arrow-key line. Wording: the punt-folk no longer ask you to dim a light you
+  have already dimmed, and say when a level has no canal to chart; the
+  Hungering Blade's +5 is from kills (honing adds on top); a shudder of your
+  flame says that something it remembers is near. UI only: the bots and the win
+  rates are unchanged. *For modders:* `throwPick`, `logFollows`, `FAR_HOLD` and
+  `UI.heldBump` in `src/ui.js`; `REMNANT_TEXT.noCanal`.
 - **Where the balance stands.** Over 1000 bot runs a new character now wins
   9.0% of the time (8.2% before these changes), and a quarter fewer runs end by
   depth 5. A bot that climbs back up to grind and fetch oil wins 18.0%: more

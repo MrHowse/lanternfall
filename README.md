@@ -156,7 +156,12 @@ first: press `D` (or Drop) again. `Esc` with something dangerous in view asks
 first too ("Press Esc again for the menu"), and an `Esc` just after you close
 an aim or a sheet is ignored, so a second press never drops you out of a fight.
 When `x` stops for something that is not hunting you, `x` again explores past
-it for 20 steps (only a hunter stops it then); with your lantern dry and a flask
+it for 20 steps (only a hunter stops it then); when `x` or `r` stops for a
+hunter more than 5 tiles off, pressing it again waits a turn and looks again;
+a peaceful one your light warned off is attacked only by a fresh press, not a
+held key or a quick double press; the throw list opens on a flask or
+tinderstick, never on a potion you know, and the aim goes first to something
+the throw can reach; with your lantern dry and a flask
 in the pack it stops once to say so; and before its first swim on a level while
 you carry flasks it stops once to say a stroke may cost one. What you dropped
 stays where you dropped it (`g` takes it back), and with fewer than four free

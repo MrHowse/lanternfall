@@ -439,7 +439,7 @@ export function installTouchControls(UI, KEYMAP = {}) {
     }
     if (!dx && !dy) { if (held) this.command('rest'); else this.command('wait'); return; }
     if (held) this.run([dx, dy]);
-    else this.do(() => g.move(dx, dy));
+    else if (!this.heldBump?.([dx, dy])) this.do(() => g.move(dx, dy));
   };
 
   // ---------- aiming by touch ----------
