@@ -47,7 +47,7 @@ export const HALL_POOL_EVERY = 4;
 // Emberwell's lamps glow wider: +1 radius for each this many lamps lit, up to the max.
 export const TOWN_EVERY = 3;
 export const TOWN_MAX = 3;
-// Extra lamplighters in the square once someone has won.
+// Extra lamplighters in the square once someone has won (not in today's descent or on a walked road).
 export const TOWN_LAMPLIGHTERS = 2;
 
 // The Wick Ledger's relight contract: gold per depth.

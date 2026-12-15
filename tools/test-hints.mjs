@@ -356,6 +356,26 @@ test('the lamplighter speaks in a bubble in town, never down the stairs (11i)', 
   assert.equal(ui2.r.bubble, undefined);
 });
 
+test('fixes7 determinism-3: on today\'s descent the guide makes and holds no townsperson, and still says its lines', () => {
+  const seed = 'daily-2026-12-15';
+  const guided = run(seed, emptyChronicle(), 0), plain = run(seed, emptyChronicle(), 0);
+  assert.ok(guided.s.daily);
+  const ui = guideUi(guided); ui.r = {};
+  guided.s.guide = { obj: {}, lamp: { id: null, said: 0, at: null, start: guided.s.turn }, hidden: false, done: null };
+  ui.guideStep([]);
+  const town = (g) => JSON.stringify(g.s.monsters.map((m) => [m.id, m.type, m.x, m.y, !!m.status?.asleep]));
+  assert.equal(guided.s.nextId, plain.s.nextId, 'no lamplighter made');
+  for (let t = 0; t < 60; t++) {
+    guided.wait(); plain.wait(); ui.guideStep([]);
+    assert.equal(guided.rng.s, plain.rng.s, `the same rolls at turn ${guided.s.turn}`);
+  }
+  assert.equal(town(guided), town(plain), 'the same town');
+  assert.equal(guided.s.nextId, plain.s.nextId);
+  assert.equal(guided.s.guide.lamp.said, GUIDE_LINES.length, 'all its lines said');
+  assert.equal(guided.s.log.filter((l) => l.cls === 'guide').length, GUIDE_LINES.length);
+  assert.equal(ui.r.bubble, undefined, 'no bubble with nobody to say it');
+});
+
 test('no hint in the turn the lamplighter speaks', () => {
   const g = run('onevoice');
   const ui = guideUi(g);

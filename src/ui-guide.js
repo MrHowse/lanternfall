@@ -416,7 +416,8 @@ export function installGuideUi(UI) {
       else if (s.turn - (L.at ?? L.away) >= GUIDE_LINE_GAP) say(next, GUIDE_FAR_ABOVE);
       return;
     }
-    const lm = m || this.findLamplighter();
+    // Not on a shared seed (today's descent, a walked road): no townsperson is made or held, so it plays as for anyone; the lines still come.
+    const lm = (s.daily || s.walk) ? null : (m || this.findLamplighter());
     speaker = lm;
     // Held still (its own turns would wander off) for a while; refreshed each turn, so it never sticks.
     if (lm) { L.id = lm.id; lm.status ||= {}; lm.status.asleep = 40; }

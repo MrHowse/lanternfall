@@ -736,8 +736,10 @@ exactly the old one and no standing moves the dungeon's dice; `ledgerTitle`,
 mod changes the thresholds by editing `LEDGER_UNLOCK`. To add a kind of its own it wraps
 all of them: a kind the board does not know is otherwise titled and checked as a depth
 contract (*Reach depth n*, done once you have been that deep), so a mod kind needs its own
-`ledgerTitle` and `ledgerProgress`, and `ledgerAccept` if it counts from when it was taken. On a game (or
-on `Game.prototype` from `src/game.js`, for every game):
+`ledgerTitle` and `ledgerProgress`, and `ledgerAccept` if it counts from when it was taken. A kind
+that asks you to hand something over takes it itself: `claimBounties` only checks progress and pays,
+then emits `'bountyPaid'` with the contract. On a game (or
+on `Game.prototype` from `src/game.js`, for every game), and the delivery in your mod's `setup`:
 
 ```js
 const { ledgerKinds, ledgerOffer, ledgerTitle, ledgerProgress, ledgerAccept } = game;
@@ -754,6 +756,9 @@ game.ledgerProgress = function (c) {
   return { have: Math.min(have, c.n), need: c.n };
 };
 game.ledgerAccept = function (c) { if (c.kind !== 'fetch') ledgerAccept.call(this, c); };
+api.on('bountyPaid', (game, c) => { // paid: the clerk takes the draughts (they are there, or it was not done)
+  if (c.kind === 'fetch') for (let k = 0; k < c.n; k++) game.consume(game.player.inv.find((i) => i.type === c.target));
+});
 ```
 
 ## Town and shops
@@ -920,7 +925,7 @@ api.addMonster({
     return true;                 // true: that was its turn
   },
   onHitPlayer(game, m, dmg) { /* after it hits you in melee */ },
-  onDeath(game, m, source) { /* when it dies (after `carries` is dropped) */ },
+  onDeath(game, m, source) { /* when it dies, before `carries` is dropped ('kill' comes after) */ },
 });
 ```
 
@@ -2650,12 +2655,12 @@ registerChronicleReducer('goblinTally', (chron, e) => {
 export default {
   name: 'Goblin tally',
   setup(api) {
-    let n = 0;
-    api.on('newRun', () => { n = 0; });
-    api.on('kill', (game, m) => { if (m.type === 'goblin') n++; });
+    // The count lives in the run (game.s), so it is saved with it: a descent
+    // continued after a reload keeps it, and a new descent starts from none.
+    api.on('kill', (game, m) => { if (m.type === 'goblin') game.s.goblinTally = (game.s.goblinTally || 0) + 1; });
     // Write the event once, when the run ends (death or win).
-    api.on('death', (game) => game.chronEvent({ t: 'goblinTally', n }));
-    api.on('win', (game) => game.chronEvent({ t: 'goblinTally', n }));
+    api.on('death', (game) => game.chronEvent({ t: 'goblinTally', n: game.s.goblinTally || 0 }));
+    api.on('win', (game) => game.chronEvent({ t: 'goblinTally', n: game.s.goblinTally || 0 }));
   },
 };
 ```
@@ -3292,7 +3297,7 @@ monster's def lists its tells, as ids from `TELLS` or as whole objects:
 | `chance` | each turn it could (you are hunted, seen and in reach), the chance it starts this instead of attacking |
 | `windup` | turns between warning and blow (default 1) |
 | `shape` | `'cone'` (a wedge at you), `'line'` (straight at you), `'ring'` (all tiles within `range`; 0 is the monster itself), `'leap'` (a line it jumps along) |
-| `range`, `minRange`, `maxRange` | how far it reaches; it only starts when you are inside |
+| `range`, `minRange`, `maxRange` | how far it reaches (`range` default 1); it only starts when you are inside, from `minRange` (default 1) to `maxRange` (default `range`) |
 | `at` | `'target'` centres a ring on you instead of the monster |
 | `dmg`, `kind` | dice for everyone in the cells, and the damage kind (colours the numbers: `fire`, `cold`, `poison`, `shove`, `light`) |
 | `status`, `turns` | a status everyone hit also gets |
@@ -3495,7 +3500,9 @@ town (`src/render-bubble.js`). The renderer draws one bubble at a time from
 (`BUBBLE_MS`, 6000). It shows only while you can see that monster and goes on a new
 level. From the browser console, `lanternfall.r.bubble = { id: m.id, text: 'Hello.',
 t0: performance.now(), dur: 4000 }` puts one over any monster `m`. It is drawing
-only: the log still carries the words.
+only: the log still carries the words. In today's descent and on a walked road no
+lamplighter walks over (one made or held still would change the run's rolls, and a
+shared seed plays the same for everyone), so the lines come in the log alone.
 
 **Tooltips on the HUD.** Give any element in the page a `title="..."` (or set
 `el.dataset.tip` yourself) and it gets the game's own tooltip

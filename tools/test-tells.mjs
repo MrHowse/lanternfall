@@ -2,6 +2,7 @@
 // Tests for tells, stagger, the shield wall, the bone cage and callouts (src/tells.js).
 // Run with: node tools/test-tells.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Game, buildRegistry } from '../src/game.js';
 import { MONSTERS } from '../src/data/monsters.js';
 import { ITEMS } from '../src/data/items.js';
@@ -159,6 +160,18 @@ test('the tooltip line reads like the spec', () => {
   const m = hunter(g, 'ogre', 23, 19);
   g.startTell(m, g.tellDef(m, 'smash'));
   assert.equal(g.tellPreview(m), 'Next turn: Overhead smash (3-tile cone, about 18).');
+});
+
+test('fixes7 mods-4: a mod tell with no range reads as range 1 in its tooltip, as it strikes', () => {
+  const r = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES }, [{ name: 'snip', setup(api) {
+    api.editMonster('ogre', { tells: [{ id: 'snip', name: 'Snip', chance: 1, shape: 'cone', dmg: '2d6', kind: 'melee' }] });
+  } }]);
+  const g = arena('tell-norange', r);
+  const m = hunter(g, 'ogre', 23, 19);
+  g.startTell(m, g.tellDef(m, 'snip'));
+  assert.equal(g.tellPreview(m), 'Next turn: Snip (1-tile cone, about 7).');
+  assert.deepEqual(m.tell.cells, g.tellCells(m, { ...g.tellDef(m, 'snip'), range: 1 }, m.tell.x, m.tell.y), 'the cells it marks are range 1\'s');
+  assert.match(readFileSync(new URL('../MODDING.md', import.meta.url), 'utf8'), /`range`, `minRange`, `maxRange` \| how far it reaches \(`range` default 1\)/);
 });
 
 test('the bone cage walls you in, then gives the floor back', () => {

@@ -604,8 +604,10 @@ export const lampMethods = {
     s.lampHeard = { ...(s.lampHeard || {}), ...Object.fromEntries(depths.map((x) => [x, true])) };
     if (d != null) this.lampSay(L.LAMP_TEXT.bark(this.depthName?.(d, true) ?? `depth ${d}`), 'story');
   },
-  // A new town, once someone has won: lamplighters come out.
+  // A new town, once someone has won: lamplighters come out. Not in today's
+  // descent or on a walked road: a shared seed's town is the same for everyone.
   townLamplighters() {
+    if (this.s.daily || this.s.walk) return;
     if ((this.s.chron?.totals?.wins || 0) < 1 || !this.reg.monster.lamplighter) return;
     for (let k = 0; k < L.TOWN_LAMPLIGHTERS; k++) {
       const at = this.paveSpot?.();

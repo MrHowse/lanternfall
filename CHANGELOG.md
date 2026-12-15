@@ -872,6 +872,25 @@ What changed, newest first, written for players. Each entry ends with a short
   plain view, the bolt stopped on the potion, nothing obvious happened, and the
   hidden mimic fled later for no reason you were told. It is now unmasked and
   shrieks and flees, as other wands unmask one.
+- **A shared seed's town is the same for a veteran.** Once you had won, two
+  more lamplighters came out in Emberwell's square, in today's descent and on a
+  walked road too. They walked about on the run's own dice, so a winner and a
+  newcomer on the same seed stopped seeing the same rolls in town, and even the
+  smith's restock came out different. They now stay home on a shared seed, and
+  that seed plays the same for everyone.
+- **The guide no longer changes today's descent.** A first-ever descent that
+  was today's descent fetched a lamplighter out of a shop to give its advice and
+  held them still, which moved the run's dice: a guided newcomer and anyone else
+  on the same seed soon saw different things. On today's descent and a walked
+  road the advice now comes in the log alone, with the card of things to try as
+  before, so a shared seed plays the same for everyone.
+- **Mod writers: four worked examples now say and do what the game does.** A
+  monster's `onDeath` runs before its carried item is dropped (the `'kill'`
+  event comes after), as MODDING now says. The Ledger's "bring home draughts"
+  contract takes the draughts when it pays, instead of paying again and again
+  for the ones in your pack. The goblin tally keeps its count in the run, so a
+  descent carried on after a reload counts every goblin. And a wind-up with no
+  `range` reads "1-tile" in its tooltip instead of "undefined-tile".
 
 ## Sound, sight and controls (December 2026)
 

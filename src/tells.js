@@ -342,7 +342,8 @@ export const tellMethods = {
     const left = m.tell.due - this.s.turn;
     const when = left <= 1 ? 'Next turn' : `In ${left} turns`;
     if (tell.effect === 'guard') return `Shield raised until its next turn: harder to hurt, and it answers the first blow.`;
-    const size = tell.shape === 'ring' && (tell.range ?? 1) <= 0 ? 'itself' : `${tell.range}-tile ${SHAPE_WORDS[tell.shape] || tell.shape}${tell.at === 'target' ? ' around you' : ''}`;
+    const r = tell.range ?? 1; // as tellCells and tellReady: a tell with no range reaches 1
+    const size = tell.shape === 'ring' && r <= 0 ? 'itself' : `${r}-tile ${SHAPE_WORDS[tell.shape] || tell.shape}${tell.at === 'target' ? ' around you' : ''}`;
     let what = '';
     if (tell.dmg) { const [lo, hi] = diceRange(tell.dmg); what = `, about ${Math.round((lo + hi) / 2)}`; }
     else if (tell.effect === 'cage') what = ', walls you in';

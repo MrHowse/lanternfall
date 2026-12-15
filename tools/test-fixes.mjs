@@ -3552,5 +3552,20 @@ test('r6aim-5: the wand of fright unmasks a mimic in disguise it strikes in view
   assert.ok(g.isKnown(w) && mm.status.afraid && !gob.status.afraid);
 });
 
+test('fixes7 mods-1: MODDING says when onDeath runs: before `carries` is dropped, and the \'kill\' event after', () => {
+  const seen = [];
+  const r = buildRegistry({ monsters: MONSTERS, items: ITEMS, perks: PERKS, callings: CALLINGS, ancestries: ANCESTRIES }, [{ name: 'carrier', setup(api) {
+    api.addMonster({ id: 'carrier', name: 'the Carrier', glyph: 'C', colour: '#fff', hp: 10, atk: '1d2', acc: 50, dodge: 0, armour: 0, speed: 100, xp: 1, depth: [2, 4], unique: true, uniqueChance: 0, carries: 'r_blade',
+      onDeath(game, m) { seen.push(['onDeath', game.s.items.filter((i) => i.type === 'r_blade' && i.x === m.x && i.y === m.y).length]); } });
+    api.on('kill', (game, m) => { if (m.type === 'carrier') seen.push(['kill', game.s.items.filter((i) => i.type === 'r_blade' && i.x === m.x && i.y === m.y).length]); });
+  } }]);
+  const g = quiet(() => new Game(r).newRun('mods1'));
+  g.enterLevel(2);
+  const at = g.freeNear(g.player.x, g.player.y, 2, { type: 'carrier' });
+  g.damage(g.spawn('carrier', at.x, at.y, {}), 999, 'melee', g.player);
+  assert.deepEqual(seen, [['onDeath', 0], ['kill', 1]]);
+  assert.match(readFileSync(new URL('../MODDING.md', import.meta.url), 'utf8'), /onDeath\(game, m, source\) \{ \/\* when it dies, before `carries` is dropped \('kill' comes after\) \*\/ \}/);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

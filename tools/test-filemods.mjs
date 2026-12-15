@@ -270,6 +270,30 @@ await test('moddedMark: nothing for a plain record, an escaped mark for a modded
   assert.deepEqual(rows, [{ name: 'a.js', on: true, loaded: true, failed: null }, { name: 'b.js', on: false, loaded: false, failed: null }, { name: 'c.js', on: true, loaded: false, failed: 'boom' }]);
 });
 
+await test('fixes7 mods-3: MODDING\'s goblin tally keeps its count through a reload in the middle of a descent', async () => {
+  const doc = read('MODDING.md');
+  const at = doc.indexOf('```js\n// mods/goblin-tally.js');
+  assert.ok(at > 0, 'the worked example');
+  const code = doc.slice(at + 6, doc.indexOf('```', at + 6));
+  const tally = (await importData(rewriteImports(code, MODS_BASE))).default;
+  const kill = (g, k) => { for (let i = 0; i < k; i++) { const c = g.freeNear(g.player.x, g.player.y, 3, { type: 'goblin' }); g.damage(g.spawn('goblin', c.x, c.y, {}), 999, 'melee', g.player); } };
+  let g = new Game(buildRegistry(base, [tally])).newRun('tally-reload', 'wanderer', { chronicle: emptyChronicle() });
+  g.enterLevel(3); kill(g, 3);
+  const save = JSON.parse(JSON.stringify(g.toJSON()));
+  // The page loads again: the registry is built afresh (the mod's setup runs again) and the descent goes on.
+  g = new Game(buildRegistry(base, [tally]), save);
+  kill(g, 2);
+  g.damage(g.player, 999, 'melee', null);
+  assert.equal(g.s.stats.kills.goblin, 5);
+  assert.deepEqual(g.s.chronOut.filter((e) => e.t === 'goblinTally').map((e) => e.n), [5], 'five goblins, not the two since the reload');
+  const { chron } = advanceChronicle(emptyChronicle(), g.summary(), g.s.chronOut);
+  assert.equal(chron.mods.goblinTally.kills, 5);
+  // A new descent starts from none.
+  const fresh = new Game(buildRegistry(base, [tally])).newRun('tally-new', 'wanderer', { chronicle: chron });
+  fresh.damage(fresh.player, 999, 'melee', null);
+  assert.deepEqual(fresh.s.chronOut.filter((e) => e.t === 'goblinTally').map((e) => e.n), [0]);
+});
+
 await test('wiring: main.js loads file mods before the registry, ?nomods skips them, the sheet shows the warning, mods/ is kept offline', () => {
   const main = read('src/main.js');
   assert.ok(main.indexOf('loadFileMods(') > 0 && main.indexOf('loadFileMods(') < main.indexOf('buildRegistry('), 'loaded before buildRegistry');

@@ -120,6 +120,29 @@ test('the same seed: what the Chronicle does add (gutterlights, grudge uniques, 
   assert.deepEqual(road.standingBounties?.() || [], []);
 });
 
+test('fixes7 determinism-1: a won Chronicle adds no lamplighters to a shared seed\'s town (today\'s descent, a road)', () => {
+  const won = (c) => { const x = structuredClone(c); x.totals.wins = 1; x.totals.runs = 1; return x; };
+  const { rec } = deathAt('d1-road', 3);
+  const roadChron = emptyChronicle(); roadChron.line = [rec];
+  const cases = [
+    ['daily-2026-12-15', { chronicle: emptyChronicle() }, { chronicle: won(emptyChronicle()) }],
+    [rec.seed, { chronicle: roadChron, walk: rec }, { chronicle: won(roadChron), walk: rec }],
+  ];
+  const town = (g) => JSON.stringify(g.s.monsters.map((m) => [m.id, m.type, m.x, m.y]));
+  for (const [seed, a0, b0] of cases) {
+    const a = new Game(reg).newRun(seed, 'wanderer', a0), b = new Game(reg).newRun(seed, 'wanderer', b0);
+    assert.ok(a.s.daily || a.s.walk, `${seed}: a shared seed`);
+    assert.equal(b.s.chron.totals.wins, 1);
+    assert.equal(town(b), town(a), `${seed}: the same townsfolk`);
+    assert.equal(b.s.nextId, a.s.nextId, `${seed}: the same ids`);
+    a.wait(); b.wait();
+    assert.equal(b.rng.s, a.rng.s, `${seed}: the same rolls after a wait`);
+  }
+  // An ordinary descent still gets them once someone has won (tools/test-lamps.mjs).
+  const lamps = (c) => new Game(reg).newRun('d1-plain', 'wanderer', { chronicle: c }).s.monsters.filter((m) => m.type === 'lamplighter').length;
+  assert.ok(lamps(won(emptyChronicle())) > lamps(emptyChronicle()));
+});
+
 test('a delver played by the bot and their road walked by another: the same streets', () => {
   // Snap every level the first time a run arrives on it.
   // A depth something fell into from above (src/umbral.js pendingFalls) is play,

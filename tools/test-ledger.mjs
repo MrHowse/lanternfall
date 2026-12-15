@@ -286,6 +286,34 @@ test('ledger: a mod kind that wraps every ledger hook is titled and checked as i
   assert.match(root('MODDING.md'), /a mod kind needs its own\s+`ledgerTitle` and `ledgerProgress`/);
 });
 
+test('fixes7 mods-2: MODDING\'s fetch kind takes the draughts it pays for', () => {
+  const doc = root('MODDING.md');
+  const at = doc.indexOf('```js\nconst { ledgerKinds, ledgerOffer');
+  assert.ok(at > 0, 'the worked example');
+  const code = doc.slice(at + 6, doc.indexOf('```', at + 6));
+  const r = makeRegistry(); // its own hooks, so the example's handler stays out of the other tests
+  const g = new Game(r).newRun('ledger-fetch', 'wanderer', { chronicle: emptyChronicle() });
+  new Function('game', 'api', code)(g, { on: (ev, fn) => { (r.hooks[ev] ||= []).push(fn); } });
+  const draughts = () => g.player.inv.filter((i) => i.type === 'p_heal').reduce((a, i) => a + (i.qty || 1), 0);
+  const B = g.bounties();
+  for (let k = 0; k < 40 && !B.offers.some((c) => c.kind === 'fetch'); k++) { g.s.town.trips = 100 + k; g.postBounties(); }
+  const i = B.offers.findIndex((c) => c.kind === 'fetch');
+  assert.ok(i >= 0, 'a fetch contract is posted');
+  const door = g.level.shops.find((s) => s.id === 'board');
+  g.player.x = door.x; g.player.y = door.y; g.openShop(door.x, door.y);
+  const heal = g.player.inv.find((it) => it.type === 'p_heal');
+  if (heal) heal.qty = 3; else g.addToInventory(g.makeItem('p_heal', { qty: 3 }));
+  assert.ok(g.acceptBounty(i));
+  const gold = g.player.gold;
+  assert.equal(g.claimBounties(), 1, 'paid');
+  assert.ok(g.player.gold > gold);
+  assert.equal(draughts(), 1, 'and two of the three draughts are handed over');
+  // The same draughts cannot be delivered twice: the next one is not done with one left.
+  g.s.town.trips = 300; g.postBounties();
+  const j = B.offers.findIndex((c) => c.kind === 'fetch');
+  if (j >= 0) { g.acceptBounty(j); assert.equal(g.claimBounties(), 0); }
+});
+
 test('ledger: no tend contract for a carried or dealt-with lantern', () => {
   const line = lineOf([death('Bram Oake', 2)]);
   const chron = standingChron(40, line);
