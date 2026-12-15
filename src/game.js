@@ -80,6 +80,11 @@ export const INV_MAX = 18;
 export const WAND_RANGE = 8;
 export const WAND_MAX_CHARGES = 12;
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
+// The effects a death sets off (die()): marked hidden, and not drawn, when the
+// death and the cell are out of your sight (a thrown potion's splash is not one).
+const DEATH_FX = new Set(['splash', 'radiance', 'kindle', 'torch', 'gutter']);
+// What auto-explore says when it would only go back and forth (exploreStep).
+export const EXPLORE_UNSETTLED = 'Explore can’t settle on a way on from here. Pick one yourself.';
 
 // A wandering monster turns up about once every WANDER_EVERY turns, at most WANDER_MAX per level.
 export const WANDER_EVERY = 260;
@@ -466,7 +471,8 @@ export class Game {
     this.holdSpot = !kept;
     this.afterMove();
     if (depth === 0 && from != null && from > 0) this.restockTown();
-    if (depth === 0) this.bounties(); else this.checkBounties();
+    if (depth === 0) this.bounties();
+    this.checkBounties({ arrive: true }); // (home too: a contract done out of your sight is told now)
     // A new level's arrival (its lamp, landmark, wells, caches) rolls on a stream of its own too.
     if (kept) this.emit('levelStart', { revisit: !!kept, from, arrive });
     else {
@@ -677,6 +683,9 @@ export class Game {
     const d = type && this.reg.item[type];
     if (!d) return null;
     const it = { type, qty: d.kind === 'ammo' || (d.stack && d.bundle) ? (d.bundle?.[0] ?? 5) : 1 };
+    // A wand or staff holds the fewest charges one can be found with (never none).
+    if (d.kind === 'wand') it.charges = (d.charges || [3, 8])[0];
+    else if (d.kind === 'staff') it.charges = (d.charges || [1, d.max ?? 2])[0];
     if (VEIL_KINDS.includes(d.kind) && !d.relic) it.veiled = true;
     return it;
   }
@@ -1247,6 +1256,7 @@ export class Game {
     if (this.hush !== a && (seen || d.boss)) this.msg(`${this.name(a, true)} ${d.dies || (d.boss ? 'falls, and the hall shudders' : 'dies')}.`, d.boss || d.unique ? 'story' : 'kill');
     else if (this.hush !== a && source === this.player) this.msg('You hear something die.', 'kill');
     if (d.unique) this.legend().slain[a.type] = this.s.depth;
+    const fx0 = this.fx.length;
     this.abilityDeath(a, source);
     if (d.onDeath) d.onDeath(this, a, source);
     if (d.carries) this.s.items.push(this.makeItem(d.carries, { x: a.x, y: a.y }));
@@ -1265,8 +1275,13 @@ export class Game {
       if (this.player.bonus.onKill) this.heal(this.player, this.player.bonus.onKill);
       this.gearHook('onKill', a);
     }
-    this.checkBounties();
+    // A contract a death out of your sight finished is done (the Ledger counts it)
+    // but told only on your next arrival: the line would name what died, and when.
+    this.checkBounties({ quiet: this.hush === a || !(seen || d.boss) });
     this.emit('kill', a, source);
+    // What a death out of sight sets off (a burst's splash, a glow, a dropped
+    // torch, a lantern back in the line) is not drawn where you cannot see it.
+    if (!seen) for (const e of this.fx.slice(fx0)) if (DEATH_FX.has(e.t) && !this.vis?.[idx(this.level, e.x, e.y)]) e.hidden = true;
   }
 
   gainXp(n) {
@@ -1321,9 +1336,10 @@ export class Game {
 
   revealMimic(m) {
     if (!m.disguised) return;
-    const guise = this.guiseItem(m), said = guise ? this.itemName(guise, false) : this.mdef(m).mimic.name.replace(/^an? /, ''), shown = this.guiseShown(m);
+    const guise = this.guiseItem(m), shown = this.guiseShown(m), many = guise?.qty > 1; // a bundle is named with its count, as it was shown
+    const said = guise ? this.itemName(guise, many) : this.mdef(m).mimic.name.replace(/^an? /, '');
     m.disguised = false; m.asleep = false; m.hunting = true;
-    if (this.hush !== m && (this.canSee(m) || dist(m.x, m.y, this.player.x, this.player.y) <= 1)) { this.msg(`The ${said} was a ${this.mdef(m).name}!`, 'bad'); this.interrupt = 'monster'; }
+    if (this.hush !== m && (this.canSee(m) || dist(m.x, m.y, this.player.x, this.player.y) <= 1)) { this.msg(`The ${said} ${many ? 'were' : 'was'} a ${this.mdef(m).name}!`, 'bad'); this.interrupt = 'monster'; }
     // Unmasked out of sight (fire, a blast): nothing is told and nothing stops you,
     // and your map still shows the item, as it would a real one, till you look again.
     else if (shown) (this.level.guiseLeft ||= []).push({ x: m.x, y: m.y, guise: guise?.type ?? null, mon: m.type });
@@ -2310,14 +2326,26 @@ export class Game {
       memo[i] = yes ? 1 : 2;
       return yes;
     };
-    const path = this.pathTo(frontier);
+    let path;
+    this.planAshore = true; // umbral ground judged as from the quay, even in the canal (src/umbral.js)
+    try { path = this.pathTo(frontier); } finally { this.planAshore = false; }
     if (!path) {
       const why = this.blockedBy(frontier);
       if (why) return why;
       if (this.s.depth === 0) return `Nothing to explore in ${TOWN_NAME}. Press > for the steps down.`;
       return lv.stairs && lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)] ? 'Explored. Press > to head for the stairs.' : 'Nothing left to explore here.';
     }
-    return this.stepAlong(path) ? null : 'blocked';
+    // A safety net: explore that would go back and forth between two tiles
+    // (A-B-A-B, then A again) stops, rather than spend turns and oil for ever.
+    // The trail is the tiles explore stepped to; a turn spent on anything else starts it afresh.
+    const p = this.player, at = `${this.s.depth}:${p.x},${p.y}`, was = this.exploreTrail;
+    const trail = was?.turn === this.s.turn && was.at.at(-1) === at ? was.at.slice(-4) : [at];
+    this.exploreTrail = { turn: this.s.turn, at: trail };
+    if (trail.length === 4 && trail[0] === trail[2] && trail[1] === trail[3] && trail[2] !== trail[3] && `${this.s.depth}:${path[0][0]},${path[0][1]}` === trail[2]) return EXPLORE_UNSETTLED;
+    if (!this.stepAlong(path)) return 'blocked';
+    trail.push(`${this.s.depth}:${p.x},${p.y}`);
+    this.exploreTrail.turn = this.s.turn;
+    return null;
   }
 
   // When pathTo fails only because a known monster is in the way, say which one.

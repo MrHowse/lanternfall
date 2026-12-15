@@ -41,7 +41,11 @@ export const umbralMethods = {
     const lv = this.level;
     if (!inside(lv, x, y)) return false;
     const i = idx(lv, x, y);
-    if (who === this.player && this.carriedLit()) {
+    // planAshore (auto-explore's plan, src/game.js exploreStep): a lantern the
+    // canal shuttered (src/waterways.js) counts as lit, as it will be the moment
+    // you climb out, so a plan made in the water matches one made on the quay.
+    const ashore = this.planAshore && this.player.swim?.dial > 0 && this.player.oil > 0 && this.carried?.();
+    if (who === this.player && (this.carriedLit() || ashore)) {
       // (Inside a shard's dark, even your own light is drunk.)
       if (!this.player.status.gloamed) return !this.inGloam(x, y) || this.lightMap()[i] > 0;
       return this.lightMapWithout('lantern')[i] > 0;

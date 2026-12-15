@@ -142,7 +142,7 @@
 // learns no deeds (game.noDeeds), so `--chronicle veteran --no-deeds` A/Bs the
 // counterweight on paired seeds; every run plays the same up to the hall.
 import { runCountArg } from './args.mjs';
-import { Game, buildRegistry, MAX_DEPTH, INV_MAX, recommendedAttr } from '../src/game.js';
+import { Game, buildRegistry, MAX_DEPTH, INV_MAX, recommendedAttr, EXPLORE_UNSETTLED } from '../src/game.js';
 import { hashSeed, diceRange } from '../src/rng.js';
 import { MONSTERS } from '../src/data/monsters.js';
 import { ITEMS, OIL_FLASK } from '../src/data/items.js';
@@ -150,7 +150,7 @@ import { PERKS } from '../src/data/perks.js';
 import { CALLINGS } from '../src/data/callings.js';
 import { SPELL_ACTS } from '../src/magic.js';
 import { T, trapKind, walkable } from '../src/tiles.js';
-import { idx, tileAt } from '../src/mapgen.js';
+import { idx, tileAt, MAPPED } from '../src/mapgen.js';
 import { BARREL_BLAST } from '../src/data/landmarks.js';
 import { FIRE_CODE } from '../src/surfaces.js';
 import { ICE } from '../src/data/ice.js';
@@ -1580,7 +1580,9 @@ export class Bot {
       // The only way on is over a known trap: the engine warned us; step on it.
       if (r === 'blocked' && g.s.trapWarn != null) r = g.exploreStep();
       if (r === null) { this.flipWatch(); this.lastReason = 'explore'; return true; }
-      if (r === 'blocked' || r === 'fight' || (typeof r === 'string' && r.startsWith('Not with '))) {
+      // The engine's explore stopped its own A-B-A-B: commit to our own path, as flipWatch does.
+      if (r === EXPLORE_UNSETTLED && !inFight) this.flipCommit = EXPLORE_COMMIT;
+      if (r === 'blocked' || r === 'fight' || r === EXPLORE_UNSETTLED || (typeof r === 'string' && r.startsWith('Not with '))) {
         // Explore by hand, treating visible monsters as passable (we will fight what we bump into).
         const path = this.frontierPath();
         if (path) { this.notes.forcedExplore++; if (g.stepAlong(path)) return true; }
@@ -2241,14 +2243,18 @@ export class Bot {
     return null;
   }
 
+  // As the engine's explore (exploreStep) judges: only items seen, and a mimic's
+  // disguise shown; a mapped tile is unexplored, but not one right beside you.
   frontierPath() {
-    const g = this.g, lv = g.level;
+    const g = this.g, lv = g.level, p = g.player;
     const search = this.strict ? (goal) => g.pathTo(goal) : (goal) => this.pathIgnoringMonsters(goal);
+    const guises = new Set((g.guisesShown?.() || []).map((q) => idx(lv, q.x, q.y)));
     return search((x, y) => {
-      if (g.s.items.some((it) => it.x === x && it.y === y && !g.s.ignore[it.id])) return true;
+      if (g.s.items.some((it) => it.x === x && it.y === y && it.seen && !g.s.ignore[it.id]) || guises.has(idx(lv, x, y))) return true;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const nx = x + dx, ny = y + dy;
-        if (nx >= 0 && ny >= 0 && nx < lv.w && ny < lv.h && !lv.seen[idx(lv, nx, ny)]) return true;
+        const v = nx >= 0 && ny >= 0 && nx < lv.w && ny < lv.h ? lv.seen[idx(lv, nx, ny)] : 1;
+        if (!v || (v === MAPPED && cheb(nx, ny, p.x, p.y) > 1)) return true;
       }
       return false;
     });

@@ -88,7 +88,9 @@ export const bestiaryMethods = {
     }
     if (d.burst) {
       const b = d.burst;
-      if (this.canSee(m) || dist(m.x, m.y, this.player.x, this.player.y) <= 3) this.msg(b.msg || `${this.name(m, true)} bursts!`, 'warn');
+      // Named only in sight, as die() names a death; close by out of sight it is heard.
+      if (this.hush !== m && this.canSee(m)) this.msg(b.msg || `${this.name(m, true)} bursts!`, 'warn');
+      else if (this.hush !== m && dist(m.x, m.y, this.player.x, this.player.y) <= 3) this.msg('Something bursts nearby.', 'warn');
       this.splash(m.x, m.y, b.r ?? 1, (t) => {
         if (t === m || t.hp <= 0) return;
         // Bursts the player set off count as theirs (experience, kills).

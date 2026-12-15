@@ -316,10 +316,13 @@ export const flameMethods = {
     const drop = (type, extra = {}) => { if (this.reg.item[type]) s.items.push(this.makeItem(type, { x: m.x, y: m.y, ...extra })); };
     if (gr.heirloom?.item) drop(gr.heirloom.item.type, heirItem(gr.heirloom.item));
     drop('oil');
-    this.msg(`${gr.name}'s lantern clatters to the floor, still lit. The flame is back in the line.`, 'story');
+    // Out of your sight not a word: the lantern and its oil lie there to be found
+    // (and the lantern's flash is not drawn: die()).
+    const seen = this.hush !== m && this.canSee(m);
+    if (seen) this.msg(`${gr.name}'s lantern clatters to the floor, still lit. The flame is back in the line.`, 'story');
     this.fx.push({ t: 'gutter', x: m.x, y: m.y, act: 'avenged' });
     if (gr.gutter) this.chronEvent({ t: 'gutter', id: gr.gutter, act: 'avenged', killer: m.type });
-    this.checkBounties?.(); // a standing grudge contract is done now (src/carried.js)
+    this.checkBounties?.({ quiet: !seen }); // a standing grudge contract is done now (src/carried.js)
   },
 
   // ---------- filters ----------

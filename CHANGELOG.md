@@ -811,6 +811,41 @@ What changed, newest first, written for players. Each entry ends with a short
   you stood on one of its lamp-post cells, or something lay there, lost that post
   for the rest of the descent. It now comes back at the next load or trip home
   once the cell is clear.
+- **A burst in the dark no longer names what burst.** A marsh bloat that died
+  out of your sight near you still logged "The marsh bloat bursts in a cloud of
+  choking gas!", even straight after "You hear something die." Close by it now
+  reads "Something bursts nearby."; further off, nothing is said.
+- **A contract finished out of your sight waits to be told.** A hollow hound
+  burning to death in the dark, or Grisk Lampjaw brought down by a rat where you
+  had never been, logged "Contract fulfilled: ..." at once, naming what had died,
+  and when. The contract is still done at once (the Ledger counts it even if you
+  never come home); its line now comes when you next arrive on a level or in
+  Emberwell. A grudge-holder killed out of your sight no longer says its lantern
+  clatters to the floor: the lantern and its oil lie there to be found.
+- **Deaths out of sight no longer flash in the dark.** A marsh bloat's burst, a
+  lampback's lasting glow, a glimmerkin's last light, a goblin's dropped tallow
+  torch and a grudge lantern coming home were drawn as a flash and sparks on
+  cells you could not see, even ones you had never explored. They are not drawn
+  now (the light a glow leaves still lights the ground). A flask you throw into
+  the dark still splashes where you see it land. *For modders:* those effects
+  are marked `hidden` too.
+- **A modded mimic posing as a wand or staff shows its charges.** It read "wand
+  of gall (0)" or "rimestaff (0/2)", which no wand or staff found below ever
+  shows. It now shows the fewest charges a real one can be found with. One
+  passing for a bundle of arrows is unmasked as "The 4 arrows were a ...!", by
+  the name it wore.
+- **Explore no longer paces at a canal's edge for ever.** Beside an umbral arch
+  on a canal level, explore (x) could step between the quay and the water for
+  ever, spending turns and oil: in the water your lantern is shuttered, so the
+  way through the arch looked open; on the quay it burned again, and the way
+  was shut. Explore now plans from the water as it would from the quay. And if
+  explore ever starts going back and forth between two tiles, it stops and says
+  "Explore can't settle on a way on from here. Pick one yourself."
+- **The test bot explores by what it could know.** When the game's explore was
+  blocked, the sim bot's own search headed for items it had never seen on a
+  mapped level, and took mapped ground as explored. It now judges as explore
+  does: items seen, mapped ground still to walk, and a mimic's disguise as the
+  item it passes for.
 
 ## Sound, sight and controls (December 2026)
 

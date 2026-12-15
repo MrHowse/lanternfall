@@ -3,7 +3,7 @@
 // (December 2026)"). Each test names the bug it guards.
 // Run with: node tools/test-fixes.mjs
 import assert from 'node:assert/strict';
-import { Game, INV_MAX, xpNeed, buildRegistry, MAX_DEPTH, SAVE_VERSION } from '../src/game.js';
+import { Game, INV_MAX, xpNeed, buildRegistry, MAX_DEPTH, SAVE_VERSION, EXPLORE_UNSETTLED } from '../src/game.js';
 import { T, walkable } from '../src/tiles.js';
 import { idx, MAPPED } from '../src/mapgen.js';
 import { makeRegistry, Bot } from './sim.mjs';
@@ -3227,6 +3227,171 @@ test('leaks-6 review (round six): an unknown wand of beckoning, exchange or siph
     assert.ok(said.includes('Your armour catches the shot and flings it back at something!'), `${said}`);
     assert.ok(!said.some((t) => /slinger/.test(t)), `${said}`);
   }
+});
+
+// ---------- round seven: sight ----------
+test('r6sight-1: a death burst out of your sight does not name the monster; close by it is heard as something bursting', () => {
+  const lines = (g, fn) => { const n = g.s.log.length; quiet(fn); return g.s.log.slice(n).map((e) => e.text); };
+  const g = darkRow('r6s-burst'), p = g.player;
+  const b = g.spawn('bloat', p.x + 3, p.y, { asleep: true }), rat = g.spawn('rat', p.x + 4, p.y, { asleep: true });
+  quiet(() => g.afterMove());
+  assert.ok(!g.canSee(b));
+  assert.deepEqual(lines(g, () => g.damage(b, 999, 'melee', rat)), ['Something bursts nearby.'], 'heard, not named');
+  g.s.monsters = [];
+  const b2 = g.spawn('bloat', p.x + 3, p.y);
+  assert.deepEqual(lines(g, () => g.damage(b2, 999, 'thrown', p)), ['You hear something die.', 'Something bursts nearby.'], 'your own kill, unseen');
+  g.s.monsters = [];
+  const b3 = g.spawn('bloat', p.x + 8, p.y, { asleep: true }), r3 = g.spawn('rat', p.x + 9, p.y, { asleep: true });
+  quiet(() => g.afterMove());
+  assert.deepEqual(lines(g, () => g.damage(b3, 999, 'melee', r3)), [], 'too far to hear');
+  g.s.monsters = [];
+  const b4 = g.spawn('bloat', p.x + 1, p.y, { asleep: true }), r4 = g.spawn('rat', p.x + 2, p.y, { asleep: true });
+  quiet(() => g.afterMove());
+  assert.ok(g.canSee(b4));
+  assert.ok(lines(g, () => g.damage(b4, 999, 'melee', r4)).includes('The marsh bloat bursts in a cloud of choking gas!'), 'named in sight');
+});
+
+test('r6sight-2: a contract a death out of your sight finished is counted at once and told on your next arrival; a grudge lantern out of sight is not told', () => {
+  const lines = (g, fn) => { const n = g.s.log.length; quiet(fn); return g.s.log.slice(n).map((e) => e.text); };
+  const g = darkRow('r6s-contract'), p = g.player;
+  const spot = unseenFloor(g, 8);
+  assert.ok(spot);
+  const B = (g.s.bounty ||= { offers: [], active: [], paid: 0, posted: -1 });
+  const told = /^Contract fulfilled: Slay 1 cave rat\./;
+  B.active = [{ id: 'c1', kind: 'slay', target: 'rat', n: 1, base: g.s.stats.kills.rat || 0, gold: 30 }];
+  const rat = g.spawn('rat', spot.x, spot.y, { asleep: true });
+  quiet(() => g.afterMove());
+  assert.ok(!g.canSee(rat));
+  const n0 = (g.s.chronOut || []).length;
+  assert.deepEqual(lines(g, () => g.damage(rat, 99, 'burning', null)), [], 'nothing names it');
+  assert.ok(B.active[0].done && B.active[0].untold, 'done, and not told yet');
+  assert.ok((g.s.chronOut || []).slice(n0).some((e) => e.t === 'contract' && e.act === 'done'), 'the Chronicle counts it at once');
+  const rat2 = g.spawn('rat', p.x + 1, p.y, { asleep: true }); quiet(() => g.afterMove());
+  assert.ok(!lines(g, () => g.damage(rat2, 99, 'thrown', p)).some((t) => told.test(t)), 'not on the next kill you see');
+  // Saved and loaded, then told on your next arrival, once.
+  const g2 = reload(g);
+  assert.equal(lines(g2, () => g2.enterLevel(5)).filter((t) => told.test(t)).length, 1, 'told on arrival');
+  assert.ok(!g2.s.bounty.active[0].untold);
+  assert.equal(lines(g2, () => g2.enterLevel(6)).filter((t) => told.test(t)).length, 0, 'once');
+  // A unique another monster kills out of sight: the same.
+  g.s.monsters = [];
+  B.active = [{ id: 'c2', kind: 'unique', target: 'grisk', n: 1, gold: 80 }];
+  const gr = g.spawn('grisk', spot.x, spot.y, { asleep: true }), killer = g.spawn('rat', spot.x + 1, spot.y, { asleep: true });
+  quiet(() => g.afterMove());
+  assert.deepEqual(lines(g, () => g.damage(gr, 999, 'melee', killer)), []);
+  assert.ok(B.active[0].done);
+  // In sight, told at once, as ever.
+  B.active = [{ id: 'c3', kind: 'slay', target: 'rat', n: 1, base: g.s.stats.kills.rat || 0, gold: 30 }];
+  const r3 = g.spawn('rat', p.x + 1, p.y, { asleep: true }); quiet(() => g.afterMove());
+  assert.ok(lines(g, () => g.damage(r3, 99, 'thrown', p)).some((t) => told.test(t)), 'told at once in sight');
+  // A grudge-holder killed out of sight: its lantern and oil lie there, unsaid.
+  g.s.monsters = []; g.s.items = [];
+  const gh = g.spawn('goblin', spot.x, spot.y, { asleep: true }), r4 = g.spawn('rat', spot.x + 1, spot.y, { asleep: true });
+  gh.grudge = { name: 'Old Wenna', gutter: null, heirloom: null };
+  quiet(() => g.afterMove());
+  assert.deepEqual(lines(g, () => g.damage(gh, 999, 'melee', r4)), []);
+  assert.ok(g.s.items.some((it) => it.type === 'oil' && it.x === spot.x && it.y === spot.y), 'the oil is there to be found');
+  const gh2 = g.spawn('goblin', p.x + 1, p.y, { asleep: true }); gh2.grudge = { name: 'Old Wenna', gutter: null, heirloom: null };
+  quiet(() => g.afterMove());
+  assert.ok(lines(g, () => g.damage(gh2, 999, 'thrown', p)).some((t) => /Old Wenna's lantern clatters/.test(t)), 'told in sight');
+});
+
+test('r6sight-3: what a death out of your sight sets off (a splash, a glow, a lantern back in the line) is not drawn; a thrown splash still is', () => {
+  installChronicleRender(Renderer);
+  const g = darkRow('r6s-fx'), p = g.player;
+  const spot = unseenFloor(g, 8);
+  assert.ok(spot && g.isFree(spot.x + 1, spot.y));
+  const drawn = (setup) => {
+    g.s.monsters = [];
+    const [m, killer] = setup();
+    quiet(() => g.afterMove());
+    assert.ok(!g.canSee(m) && !g.level.seen[idx(g.level, m.x, m.y)]);
+    return withCanvas(() => {
+      const r = newRenderer(g);
+      r.parts = []; r.flashes = [];
+      quiet(() => g.damage(m, 999, 'melee', killer));
+      const ts = g.fx.map((e) => e.t);
+      r.consume(g.fx);
+      return { ts, n: r.parts.length + r.flashes.length };
+    });
+  };
+  const at = (type, extra) => () => { const m = g.spawn(type, spot.x, spot.y, { asleep: true }); Object.assign(m, extra); return [m, g.spawn('rat', spot.x + 1, spot.y, { asleep: true })]; };
+  const bloat = drawn(at('bloat'));
+  assert.ok(bloat.ts.includes('splash') && bloat.n === 0, `a burst: ${JSON.stringify(bloat)}`);
+  const beetle = drawn(at('lampback'));
+  assert.ok(beetle.ts.includes('radiance') && beetle.n === 0, `a glow: ${JSON.stringify(beetle)}`);
+  const grudge = drawn(at('goblin', { grudge: { name: 'Old Wenna', gutter: null, heirloom: null } }));
+  assert.ok(grudge.ts.includes('gutter') && grudge.n === 0, `a lantern: ${JSON.stringify(grudge)}`);
+  // A flask you throw into the dark: you know where it lands, and its splash shows.
+  withCanvas(() => {
+    const r = newRenderer(g);
+    r.parts = []; r.flashes = [];
+    g.splash(spot.x, spot.y, 1, () => {}, '#ff9a4a');
+    r.consume(g.fx);
+    assert.ok(r.flashes.length === 1 && r.parts.length > 0, 'a thrown splash is drawn');
+  });
+  // In sight, drawn as ever.
+  g.s.monsters = [];
+  const b = g.spawn('bloat', p.x + 1, p.y, { asleep: true }), k = g.spawn('rat', p.x + 2, p.y, { asleep: true });
+  quiet(() => g.afterMove());
+  withCanvas(() => {
+    const r = newRenderer(g);
+    r.parts = []; r.flashes = [];
+    quiet(() => g.damage(b, 999, 'melee', k));
+    r.consume(g.fx);
+    assert.ok(r.flashes.length >= 1, 'a burst in sight flashes');
+  });
+});
+
+test('r6sight-4: a mod mimic posing as a wand or staff shows the charges one found below always has; a bundle is unmasked by its count', () => {
+  const lines = (g, fn) => { const n = g.s.log.length; quiet(fn); return g.s.log.slice(n).map((e) => e.text); };
+  const mk = (id, glyph, name) => ({ name: id, setup(api) { api.addMonster({ id, name, glyph: 'm', colour: '#a08060', hp: 20, atk: '1d6', acc: 60, dodge: 5, armour: 1, speed: 100, xp: 10, depth: [3, 10], freq: 0, mimic: { glyph, colour: '#cccccc', name: 'a thing' } }); } });
+  const mreg = buildRegistry(modBase, [...mods, mk('wandmimic', '¦', 'wand mimic'), mk('staffmimic', '|', 'staff mimic'), mk('quivermimic', '{', 'quiver lurker')]);
+  let wands = 0, staves = 0;
+  for (let t = 0; t < 12; t++) {
+    const k = quiet(() => new Game(mreg).newRun(`r6s-guise-${t}`)); quiet(() => k.enterLevel(7));
+    for (const it of mreg.items) if (it.kind === 'wand') k.identify(it.id);
+    for (const [type, kind] of [['wandmimic', 'wand'], ['staffmimic', 'staff']]) {
+      const gi = k.guiseItem(k.spawn(type, 1 + t, 1));
+      if (!gi) continue;
+      const d = mreg.item[gi.type];
+      assert.equal(d.kind, kind);
+      const [lo, hi] = d.charges || (kind === 'wand' ? [3, 8] : [1, d.max ?? 2]);
+      assert.ok(gi.charges >= lo && gi.charges <= hi && gi.charges > 0, `${k.itemName(gi)}: charges as found below`);
+      assert.doesNotMatch(k.itemName(gi), /\(0[)/]/, k.itemName(gi));
+      if (kind === 'wand') wands++; else staves++;
+    }
+  }
+  assert.ok(wands && staves, 'the test needs both');
+  // A bundle is unmasked by the name it wore: its count and all.
+  const k = quiet(() => new Game(mreg).newRun('r6s-guise-q')); quiet(() => k.enterLevel(7));
+  k.s.monsters = [];
+  const p = k.player, [dx, dy] = N4.find(([dx, dy]) => k.isFree(p.x + dx, p.y + dy));
+  const q = k.spawn('quivermimic', p.x + dx, p.y + dy), gi = k.guiseItem(q);
+  assert.ok(gi && gi.qty > 1, 'it passes for a bundle');
+  quiet(() => k.afterMove());
+  assert.ok(lines(k, () => k.revealMimic(q)).includes(`The ${k.itemName(gi)} were a quiver lurker!`));
+});
+
+test('r6sight-5: auto-explore never goes back and forth for ever between a quay and the canal beside an umbral arch; any A-B-A-B stops it with a word', () => {
+  const g = newGame('emap-2');
+  quiet(() => g.enterLevel(6));
+  g.s.monsters = g.s.monsters.filter((m) => g.mdef(m).townsfolk || m.peaceful); g.s.wanderers = 1e9;
+  const p = g.player, at = [];
+  let why = null;
+  quiet(() => { for (let k = 0; k < 700 && !why; k++) { p.oil = 99999; p.hp = p.maxHp; g.interrupt = null; why = g.exploreStep(); at.push(`${p.x},${p.y}`); } });
+  assert.ok(why || new Set(at.slice(-20)).size > 2, `explore settles or moves on (ends ${at.slice(-4)}: ${why})`);
+  assert.notEqual(why, EXPLORE_UNSETTLED, 'the plan itself is stable here');
+  // The safety net: an explore whose plan flips between two tiles stops on the fourth step.
+  const h = darkRow('r6s-flip'), q = h.player, a = [q.x, q.y], b = [q.x + 1, q.y];
+  h.pathTo = () => [q.x === a[0] ? b : a];
+  const said = [];
+  quiet(() => { for (let k = 0; k < 5; k++) said.push(h.exploreStep()); });
+  assert.deepEqual(said, [null, null, null, EXPLORE_UNSETTLED, EXPLORE_UNSETTLED], `${said}`);
+  assert.deepEqual([q.x, q.y], b, 'three steps, then it stops, and stays stopped');
+  // A turn of your own starts the trail afresh.
+  quiet(() => h.wait());
+  assert.equal(quiet(() => h.exploreStep()), null);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

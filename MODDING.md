@@ -375,7 +375,7 @@ See the comment at the top of `src/data/monsters.js` for the full list. The esse
 | `drops: { items: [ids], chance }` | May drop one of these items when it dies (wands get random charges). |
 | `townsfolk` | Lives in Emberwell: wanders the town, never fights, swaps places with you. (Give it `depth: [0, 0], freq: 0`.) |
 | `drainOil`, `splits`, `regen`, `shadow`, `mimic`, `summon` | Special powers. |
-| `mimic: { glyph, colour, name }` | Lies still, disguised, until you come beside it or hurt it. It passes for an item that could lie on that depth with the same glyph (the coffer mimic, `!`, passes for a potion). It is named, coloured, described and remembered on the map as that item, and auto-explore walks up to it. The pick is `m.guise`, made by `game.mimicGuise(d, x, y)` on a stream of its own; `game.guiseItem(m)` returns `{ type, qty }`, with what such an item found below always shows (gear `veiled`, ammunition its smallest bundle), drawn from no stream. With no item of that glyph, `glyph`, `colour` and `name` are used. One unmasked out of your sight is kept on your map as the item (`lv.guiseLeft`) till you see its cell again; `game.guisesShown()` lists what is drawn. A potion of clarity does not sense a mimic in its disguise. |
+| `mimic: { glyph, colour, name }` | Lies still, disguised, until you come beside it or hurt it. It passes for an item that could lie on that depth with the same glyph (the coffer mimic, `!`, passes for a potion). It is named, coloured, described and remembered on the map as that item, and auto-explore walks up to it. The pick is `m.guise`, made by `game.mimicGuise(d, x, y)` on a stream of its own; `game.guiseItem(m)` returns `{ type, qty }`, with what such an item found below always shows (gear `veiled`, ammunition its smallest bundle, a wand or staff the fewest `charges` it can be found with), drawn from no stream. Unmasked, it is named as it was shown ("The 4 arrows were a quiver lurker!"). With no item of that glyph, `glyph`, `colour` and `name` are used. One unmasked out of your sight is kept on your map as the item (`lv.guiseLeft`) till you see its cell again; `game.guisesShown()` lists what is drawn. A potion of clarity does not sense a mimic in its disguise. |
 | `reflect` | Wand bolts and fireballs bounce off it and back at the zapper (see Uniques). |
 | `noLoot` | Never drops a random item when it dies. |
 | `tip` | One sentence of advice for its monster page, shown once it has killed you (see *Monster pages*). Without one, a tip is picked from its traits. |
@@ -701,7 +701,9 @@ title in `bountyTitle` and progress in `bountyProgress`.
 **The Wick Ledger remembers you** (long game III, `src/ledger.js`, numbers and words in
 `src/data/ledger.js`). Every contract finished sends one Chronicle event
 `{ t: 'contract', act: 'done', kind, id }`, when `checkBounties` first marks it done (a
-standing one: `grudgeTold`), or when `claimBounties` pays one that was never marked
+standing one: `grudgeTold`; a death out of your sight marks it with
+`checkBounties({ quiet: true })`: done, but `c.untold` or `grudgeUntold`, and its line
+waits for your next arrival, `checkBounties({ arrive: true })`), or when `claimBounties` pays one that was never marked
 (`game.contractDone(c)` does both, once). Every one paid sends
 `{ t: 'contract', act: 'paid', kind, id }`. The `'contract'` reducer counts them into
 `chron.ledger = { finished, paid, kinds: { kind: n }, title }`: finishing is what counts, so a
@@ -1521,7 +1523,9 @@ hold's first sight, the knock echo, chalk, the magpie and the like), and `MAPPED
 drawn and pathed as seen, but auto-explore treats only `MAPPED` as unexplored and
 still walks them, so it finds what lies there by sight. To put cells on the map without showing them, use `lv.seen[i] ||= MAPPED`
 or `game.revealMap()` (the whole level). Auto-explore only heads for items you
-have seen (`it.seen`).
+have seen (`it.seen`), and the sim bot's own frontier search (`Bot.frontierPath`)
+judges the same way. Should its plan ever send it back and forth between two
+tiles, `game.exploreStep()` stops with `EXPLORE_UNSETTLED` (from `src/game.js`).
 
 ## The lantern dial
 
@@ -2229,7 +2233,9 @@ Some things in the undercity are only there in the dark. Tiles 21-24 in
   whatever a gloamglass shard is drinking;
 - for you, while the lantern in your hand burns, every umbral tile counts as
   lit, wherever it is (your light reaches the ground you would step on first),
-  unless the tile is inside a shard's dark;
+  unless the tile is inside a shard's dark. Auto-explore plans in canal water
+  as if the lantern the water shuttered burned (`game.planAshore`), since it
+  relights as you climb out;
 - if you are `gloamed`, your own lantern stops counting, but every other light
   still does (a light map built without the `'lantern'` source).
 
@@ -3170,9 +3176,12 @@ export default {
 To give your own effect a sound, push it from your code with `game.fx.push({ t: 'myFx', x, y })`
 and add `FX_SOUNDS.myFx = 'mySound'`. Effects the renderer does not know are simply not drawn,
 so this works for sound-only effects too. A `dmg`, `miss`, `heal` or `death` effect marked
-`hidden: true` is heard but not drawn: the engine marks those that happen out of your sight.
-The log does not name them either: a death or a split out of your sight goes unsaid (a
-kill of your own reads "You hear something die."; the Warden's fall is always told).
+`hidden: true` is heard but not drawn: the engine marks those that happen out of your sight,
+and so are the `splash`, `radiance`, `kindle`, `torch` and `gutter` effects a death out of
+your sight sets off on a cell out of view (`die()`; a flask thrown into the dark still splashes).
+The log does not name them either: a death, a split or a death burst out of your sight goes
+unsaid (a kill of your own reads "You hear something die.", a burst within 3 tiles
+"Something bursts nearby."; the Warden's fall is always told).
 
 To try a recipe without playing, open the browser console on the game page and run
 `lanternfall.sfx.play('bountyBell')`. `node tools/test-sounds.mjs` checks every recipe's

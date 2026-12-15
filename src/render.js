@@ -177,8 +177,9 @@ export class Renderer {
     const hasProj = fx.some((e) => e.t === 'proj');
     const delay = hasProj ? 140 : 0;
     for (const e of fx) {
-      // A blow, miss, heal or death out of your sight (the engine marks it hidden) is not drawn.
-      if (e.hidden && (e.t === 'dmg' || e.t === 'miss' || e.t === 'heal' || e.t === 'death')) continue;
+      // A blow, miss, heal or death out of your sight (the engine marks it hidden) is not
+      // drawn, nor what such a death sets off (a burst's splash, a glow, a dropped torch).
+      if (e.hidden && (e.t === 'dmg' || e.t === 'miss' || e.t === 'heal' || e.t === 'death' || e.t === 'splash' || e.t === 'radiance' || e.t === 'kindle' || e.t === 'torch')) continue;
       switch (e.t) {
         case 'bump': this.bumps.set(e.id, { dx: e.dx, dy: e.dy, t0: now }); break;
         case 'dmg': {

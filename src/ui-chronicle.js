@@ -609,7 +609,7 @@ export function installChronicleRender(R) {
       if (e.t === 'shudder') {
         this.flashes.push({ x: e.x, y: e.y, r: 1.6, colour: '#ffb347', t0: now, dur: 450 });
         this.shake = Math.max(this.shake, 2.5);
-      } else if (e.t === 'gutter') {
+      } else if (e.t === 'gutter' && !e.hidden) { // (hidden: a lantern back in the line out of your sight)
         const col = e.act === 'oil' ? '#ffd27a' : e.act === 'tend' ? '#fff1a8' : e.act === 'avenged' ? '#ffb347' : '#ffe9c0';
         this.flashes.push({ x: e.x, y: e.y, r: e.act === 'avenged' ? 3 : 2, colour: col, t0: now, dur: 900 });
         this.burst(e.x, e.y, col, e.act === 'oil' ? 16 : 22, now, e.act === 'oil' ? 0.6 : 1.1);

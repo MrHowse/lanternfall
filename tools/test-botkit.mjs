@@ -310,6 +310,25 @@ test('a short sim with the kit: no stuck runs, no errors', () => {
   }
 });
 
+test('r6sight-6: the bot\'s own frontier search judges as the engine\'s explore: only items seen, a mapped tile unexplored, a disguise shown', () => {
+  for (let s = 0; s < 8; s++) {
+    const g = new Game(reg).newRun(`v6-bot-${s}`);
+    g.enterLevel(3 + (s % 3));
+    g.s.monsters = []; g.s.wanderers = 1e9;
+    const bot = new Bot(g, {}), lv = g.level;
+    g.revealMap(); g.afterMove();
+    const end = bot.frontierPath()?.at(-1);
+    assert.ok(end, `seed ${s}: a mapped level is still to explore`);
+    const its = g.s.items.filter((it) => it.x === end[0] && it.y === end[1]);
+    assert.ok(!its.length || its.some((it) => it.seen), `seed ${s}: not for an item never seen (${its.map((it) => g.itemName(it))})`);
+  }
+  // A mimic's disguise in view is walked up to, as an item would be.
+  const g = arena('r6s-guise', 6), p = g.player;
+  const m = g.spawn('mimic', p.x + 3, p.y); g.setDial(2, true); g.afterMove();
+  assert.ok(g.guiseShown(m));
+  assert.deepEqual(new Bot(g, {}).frontierPath()?.at(-1), [m.x, m.y]);
+});
+
 test('docs: MODDING and the roadmap name the flags; CHANGELOG has a line', () => {
   const sim = root('tools/sim.mjs');
   for (const f of ['--old-lens', '--no-ranged', '--bot-lens']) assert.ok(sim.includes(f), f);

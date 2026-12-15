@@ -21,8 +21,8 @@
 //     always held (no place taken, nothing to accept); kill the unique while it
 //     carries the lantern, then claim it at the board. Done when this descent's
 //     Chronicle events hold the lantern coming home ('gutter' 'avenged'), so
-//     there is no new run state beyond s.bounty.grudgePaid / grudgeTold
-//     ({ contract id: true }), which are saved with s.bounty.
+//     there is no new run state beyond s.bounty.grudgePaid / grudgeTold /
+//     grudgeUntold ({ contract id: true }), which are saved with s.bounty.
 import { registerChronicleReducer } from './chronicle.js';
 import { CARRIED_TITLES, CARRIED_NAMES, CARRIED_TEXT as T, GRUDGE_GOLD, GRUDGE_GOLD_DEPTH } from './data/carried.js';
 

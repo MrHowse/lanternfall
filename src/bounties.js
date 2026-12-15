@@ -7,10 +7,11 @@
 //
 // Run state (plain JSON, saved with the run; missing in older saves, which is fine):
 //   s.bounty = { offers: [contract], active: [contract], paid: n, posted: trips }
-//   contract = { id, kind: 'slay'|'unique'|'depth'|'relight'|'tend'|'landmark'|'avenge', target, n, base, gold, item, done }
+//   contract = { id, kind: 'slay'|'unique'|'depth'|'relight'|'tend'|'landmark'|'avenge', target, n, base, gold, item, done, untold }
 //   (tend, landmark and avenge open with your standing: src/ledger.js, "The Wick Ledger remembers you")
 //   s.bounty.grudgePaid / grudgeTold = { contract id: true }: the standing grudge
-//   contracts (src/carried.js grudgeContracts) paid, and told done, this descent.
+//   contracts (src/carried.js grudgeContracts) paid, and told done, this descent;
+//   grudgeUntold the same, for one done out of your sight and not told yet.
 //   A standing contract is always held, takes none of the BOUNTY_ACTIVE_MAX
 //   places, and is never in offers or active.
 //
@@ -189,18 +190,26 @@ export const bountyMethods = {
   },
 
   // After a kill or a new level: tell the player when a contract is done.
-  checkBounties() {
+  // quiet (a death out of your sight finished it): done all the same, and the
+  // Ledger counts it, but marked untold (c.untold; a standing one in
+  // B.grudgeUntold), and told on your next arrival (arrive), which says nothing
+  // of what died, or when.
+  checkBounties({ quiet = false, arrive = false } = {}) {
     const B = this.s.bounty;
+    const tell = (c) => this.msg(`Contract fulfilled: ${this.bountyTitle(c)}. Claim your reward at the Wick Ledger in Emberwell.`, 'good');
     for (const c of B?.active || []) {
+      if (c.done && c.untold && arrive) { delete c.untold; tell(c); }
       if (c.done || !this.bountyProgress(c).done) continue;
       this.contractDone(c);
-      this.msg(`Contract fulfilled: ${this.bountyTitle(c)}. Claim your reward at the Wick Ledger in Emberwell.`, 'good');
+      if (quiet) c.untold = true; else tell(c);
     }
     // Standing grudge contracts (src/carried.js): told once each.
     for (const c of this.standingBounties()) {
+      const untold = this.s.bounty?.grudgeUntold;
+      if (untold?.[c.id] && arrive) { delete untold[c.id]; tell(c); }
       if (this.s.bounty?.grudgeTold?.[c.id] || !this.bountyProgress(c).done) continue;
       this.contractDone(c);
-      this.msg(`Contract fulfilled: ${this.bountyTitle(c)}. Claim your reward at the Wick Ledger in Emberwell.`, 'good');
+      if (quiet) (this.s.bounty.grudgeUntold ||= {})[c.id] = true; else tell(c);
     }
   },
 
