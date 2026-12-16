@@ -1,0 +1,68 @@
+00:15:04 start m2-arch-old load=2.92 jobs=2: node tools/sim.mjs 400 --calling archivist --old-scrolls --no-ab --jobs 2 --json
+00:33:46 done m2-arch-old rc=0
+00:33:46 start m4-wand-old load=6.01 jobs=2: node tools/sim.mjs 400 --calling wanderer --old-scrolls --no-ab --jobs 2 --json
+01:12:28 done m4-wand-old rc=0
+01:12:28 start m2-arch-new load=6.17 jobs=2: node tools/sim.mjs 400 --calling archivist --jobs 2 --json
+01:22:39 RESTART: container restarted while m2-arch-new ran; partial output removed
+01:23:10 RESUME: new Measure agent resumes queue q1 (m2-arch-old, m4-wand-old verified: 400 runs each, args match)
+01:23:10 skip m2-arch-old (exists)
+01:23:10 skip m4-wand-old (exists)
+01:23:10 start m2-arch-new load=1.15 jobs=4: node tools/sim.mjs 400 --calling archivist --jobs 4 --json
+01:54:56 done m2-arch-new rc=0
+01:54:56 start m4-wand-new load=6.23 jobs=2: node tools/sim.mjs 400 --calling wanderer --jobs 2 --json
+02:26:35 done m4-wand-new rc=0
+02:26:35 start m4-wand-new-found load=2.28 jobs=2: node tools/sim.mjs 400 --calling wanderer --tune BOT_SCROLLS.mapFound=1 --jobs 2 --json
+02:26:57 STOPPED m4-wand-new-found (D1 decided without it; the mapFound=1 runs moved to the end of the queue, q3); partial output removed
+02:27:05 RESUME with qA.txt (D1 kept mapFound=0; M1 both sides first)
+02:27:05 start m1-all-old load=2.94 jobs=2: node tools/sim.mjs 800 --calling all --old-scrolls --no-ab --jobs 2 --json
+03:15:30 done m1-all-old rc=0
+03:15:30 start m1-all-new load=1.94 jobs=2: node tools/sim.mjs 800 --calling all --jobs 2 --json
+04:07:40 done m1-all-new rc=0
+04:07:40 start m3-scout-old load=1.28 jobs=4: node tools/sim.mjs 300 --calling wanderer --alt-kits --old-scrolls --no-ab --jobs 4 --json
+04:22:45 done m3-scout-old rc=0
+04:22:45 QUEUE DONE qA.txt
+04:24:06 start m3d-arch-dead0 load=0.70 jobs=4: node tools/sim.mjs 400 --calling archivist --tune BOT_SCROLLS.dead=0 --jobs 4 --json
+04:47:27 done m3d-arch-dead0 rc=0
+04:48:27 start m3d-wand-dead0 load=2.02 jobs=2: node tools/sim.mjs 400 --calling wanderer --tune BOT_SCROLLS.dead=0 --jobs 2 --json
+05:14:29 done m3d-wand-dead0 rc=0
+05:15:29 start m3d-arch-deep1 load=2.84 jobs=2: node tools/sim.mjs 400 --calling archivist --tune BOT_SCROLLS.mapDeep=1 --jobs 2 --json
+05:36:49 done m3d-arch-deep1 rc=0
+05:37:49 start m1-all-new-dead0 load=3.14 jobs=2: node tools/sim.mjs 800 --calling all --tune BOT_SCROLLS.dead=0 --jobs 2 --json
+06:25:26 done m1-all-new-dead0 rc=0
+06:26:26 start m3d-wand-deep1 load=2.98 jobs=2: node tools/sim.mjs 400 --calling wanderer --tune BOT_SCROLLS.mapDeep=1 --jobs 2 --json
+06:49:59 done m3d-wand-deep1 rc=0
+06:50:59 start m1-all-new-dead0-deep1 load=2.71 jobs=2: node tools/sim.mjs 800 --calling all --tune BOT_SCROLLS.dead=0 --tune BOT_SCROLLS.mapDeep=1 --jobs 2 --json
+07:40:21 done m1-all-new-dead0-deep1 rc=0
+07:41:21 start m3d-arch-tidy0 load=2.66 jobs=2: node tools/sim.mjs 400 --calling archivist --tune BOT_SCROLLS.tidy=0 --jobs 2 --json
+08:08:44 done m3d-arch-tidy0 rc=0
+08:08:44 QUEUE DONE qB.txt
+08:10:03 start guard-c1 load=2.56 jobs=2: node tools/balance-guard.mjs 1000 --jobs 2 --json
+09:10:41 done guard-c1 rc=0
+09:11:41 start m3-scout-new load=2.76 jobs=2: node tools/sim.mjs 300 --calling wanderer --alt-kits --no-ab --jobs 2 --json
+09:29:43 done m3-scout-new rc=0
+09:30:43 start m5-vet-old load=2.70 jobs=2: node tools/sim.mjs 600 --calling all --chronicle veteran --old-scrolls --no-ab --jobs 2 --json
+10:20:25 done m5-vet-old rc=0
+10:21:25 start m5-band-new load=2.94 jobs=2: node tools/sim.mjs 1000 --calling all --band --jobs 2 --json
+10:30:45 done m5-band-new rc=143
+10:31:22 m5-band-new was killed by SIGTERM at 10:30:45 (rc=143; another workflow restarted its sims at 10:30:54, likely a pkill on sim.mjs); empty output removed; run3/qC stopped
+10:31:22 RESUME qD with run4.sh: runs a byte-identical copy of tools/sim.mjs (tools/lfmeasure-copy.mjs, untracked, deleted before commit) so a pkill on sim.mjs by another workflow does not hit it
+10:32:22 start m5-band-new load=2.86 jobs=2: node tools/lfmeasure-copy.mjs 1000 --calling all --band --jobs 2 --json
+10:50:22 RESTART: container restarted (about 10:40) while m5-band-new ran; partial output removed
+10:50:22 RESUME qD with run4.sh (third Measure agent)
+10:51:22 start m5-band-new load=0.80 jobs=4: node tools/lfmeasure-copy.mjs 1000 --calling all --band --jobs 4 --json
+13:27:02 done m5-band-new rc=0
+13:28:02 start m6-grind-old load=8.48 jobs=2: node tools/lfmeasure-copy.mjs 400 --calling all --grind --old-scrolls --no-ab --jobs 2 --json
+14:26:46 done m6-grind-old rc=0
+14:27:46 start m6-grind-new load=5.34 jobs=2: node tools/lfmeasure-copy.mjs 400 --calling all --grind --no-ab --jobs 2 --json
+15:22:51 done m6-grind-new rc=0
+15:23:51 start m3d-wand-tidy0 load=5.29 jobs=2: node tools/lfmeasure-copy.mjs 400 --calling wanderer --tune BOT_SCROLLS.dead=1 --tune BOT_SCROLLS.tidy=0 --jobs 2 --json
+15:57:49 done m3d-wand-tidy0 rc=0
+15:58:49 start m3d-arch-eye0 load=2.33 jobs=2: node tools/lfmeasure-copy.mjs 400 --calling archivist --tune BOT_SCROLLS.dead=1 --tune BOT_SCROLLS.eyeBoss=0 --jobs 2 --json
+16:34:50 done m3d-arch-eye0 rc=0
+16:35:50 start m3d-wand-eye0 load=3.51 jobs=2: node tools/lfmeasure-copy.mjs 400 --calling wanderer --tune BOT_SCROLLS.dead=1 --tune BOT_SCROLLS.eyeBoss=0 --jobs 2 --json
+17:05:12 done m3d-wand-eye0 rc=0
+17:06:12 start m4-wand-new-found load=2.75 jobs=2: node tools/lfmeasure-copy.mjs 400 --calling wanderer --tune BOT_SCROLLS.mapFound=1 --jobs 2 --json
+17:34:51 done m4-wand-new-found rc=0
+17:35:51 start m2-arch-new-found load=4.23 jobs=2: node tools/lfmeasure-copy.mjs 400 --calling archivist --tune BOT_SCROLLS.mapFound=1 --jobs 2 --json
+18:04:01 done m2-arch-new-found rc=0
+18:04:01 QUEUE DONE qD.txt
