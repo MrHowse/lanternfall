@@ -739,7 +739,8 @@ healing it can take them to get away. The four scrolls the bot had no rule
 for it now reads (`dead`): naming when it is safe, before it drinks a potion
 or reads a scroll to learn it, whenever it carries an unknown kind or untried
 gear; binding in a big fight at two or more threats not yet slowed; kindling
-in a big fight with two or more things beside it, out of the water; and
+in a big fight with two or more things beside it, out of the water and with
+no oil barrel near (a burning thing sets one off); and
 radiance as soon as it is safe below. Before, it carried all four the whole
 run.
 
@@ -747,8 +748,8 @@ In an emergency (low health and no potion of healing) the bot reads no escape
 scroll at a thing that flees, since dread or the bell has already sent it off
 (`tidy`); a scroll of teleport is still read only below 30% health, after the
 stairs, a bell or a wand (the sweep's rule). A hooded thing beside it still
-sees it, so lampblack does not count as an escape, and it reads no lampblack at
-what is already hooded. It reads slipping only when the turn the hop buys has a
+sees it, so a hood is no escape: it still counts when the bot weighs an escape,
+and the bot reads no lampblack at what is already hooded. It reads slipping only when the turn the hop buys has a
 use: a drink that needs nothing beside it (mossmilk while not mending, vigour,
 an unknown potion to gamble on), or a scroll of recall already humming. The bot
 does not run, so without one, what was beside it is back in a turn or two. It

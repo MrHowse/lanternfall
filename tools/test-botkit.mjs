@@ -199,6 +199,15 @@ test('the bot scroll pass: a known scroll of mapping is read only on a level not
   assert.equal(why(5, (gg) => { short(gg); stairs(gg, false); }), 'oil', 'short of oil, the stairs down unseen');
   g.s.recall = 20; assert.equal(bot.mapWhy(g.player.inv.find((it) => it.type === 's_map')), null, 'not while recall hums'); g.s.recall = 0;
   bot.grindTrip = { phase: 'supply' }; assert.equal(bot.mapWhy(g.player.inv.find((it) => it.type === 's_map')), null, 'not on a --grind trip (it fetches oil its own way)'); bot.grindTrip = null;
+  { // About to read recall home (wantHome: no healing, no flasks, under 500 oil): no 'oil' read.
+    const [h, hb] = fresh();
+    const low = (gg) => { gg.player.inv = gg.player.inv.filter((it) => !['oil', 'p_heal'].includes(it.type)); gg.player.oil = 450; unseen(gg); };
+    go(h, hb, 6, low);
+    assert.equal(hb.mapWhy(h.player.inv.find((it) => it.type === 's_map')), 'oil', 'short of oil, no recall: read');
+    give(h, 's_recall'); h.identify('s_recall');
+    assert.ok(hb.wantHome());
+    assert.equal(hb.mapWhy(h.player.inv.find((it) => it.type === 's_map')), null, 'not when about to read recall home');
+  }
   for (let i = 0; i < 4; i++) bot.housekeeping();
   assert.deepEqual([qty(g), bot.notes.mapsRead, bot.notes.map_oil], [3, 1, 1], 'read once, for oil');
   g.player.oil = 1000;
@@ -253,6 +262,14 @@ test('the bot scroll pass: naming before a potion is drunk to learn it, binding 
     new Bot(k, { oldScrolls: old }).fight(k.dangers());
     assert.equal(has(k, 's_kindling'), old, `kindling kept: ${old}`);
     if (!old) assert.ok(ks[0].hp < 40 && ks[1].hp < 40, 'the two beside it burned');
+    // Kindling beside an oil barrel: kept (a burning thing sets the barrel off).
+    const kb = arena('kindling', 6, 'archivist');
+    kb.player.inv = kb.player.inv.filter((it) => it.type !== 'oil');
+    give(kb, 's_kindling');
+    for (const [x, y] of [[23, 19], [21, 19], [26, 19]]) { const m = put(kb, 'goblin', x, y); m.hp = m.maxHp = 40; }
+    kb.level.tiles[idx(kb.level, 24, 18)] = T.BARREL; kb.level.version++;
+    new Bot(kb, { oldScrolls: old }).fight(kb.dangers());
+    assert.ok(has(kb, 's_kindling'), `old ${old}: no kindling beside a barrel`);
     // Radiance: read once safe below.
     const r = arena('radiance', 6, 'archivist');
     give(r, 's_radiance');
@@ -290,6 +307,14 @@ test('the bot scroll pass: in an emergency no escape scroll at what flees (a hoo
     new Bot(g, { oldScrolls: old }).fight(g.dangers());
     assert.ok(left(g, 's_teleport'), `old ${old}: no teleport at 34% (B1)`);
   }
+  // Lampblack: none at an ogre already hooded; the old bot reads it anyway, and both read it at one not hooded.
+  for (const [name, hooded] of [['awake', false], ['hooded', true]]) {
+    for (const old of [false, true]) {
+      const g = setup(`black-${name}`, ['s_lampblack'], hooded ? (gg, m) => { m.status.hooded = 10; } : null);
+      new Bot(g, { oldScrolls: old }).fight(g.dangers());
+      assert.equal(!left(g, 's_lampblack'), old || !hooded, `${name}, old ${old}: lampblack read`);
+    }
+  }
   // Slipping: only with a drink to take, or recall humming; the old bot slips anyway.
   for (const [name, prep, reads] of [
     ['nothing to drink', null, false],
@@ -313,6 +338,17 @@ test('the bot scroll pass: in an emergency no escape scroll at what flees (a hoo
     new Bot(g, { oldScrolls: old }).fight(g.dangers());
     assert.equal(left(g, 's_eye'), old, `eye kept: ${old}`);
     if (!old) assert.ok(w.status.marked > 0, 'the Warden is marked');
+  }
+  // ...but not at a great one out of reach (more than 6 tiles).
+  {
+    const g = arena('eye-warden-far', 6, 'archivist');
+    g.player.inv = g.player.inv.filter((it) => it.type !== 'oil');
+    give(g, 's_eye');
+    g.level.lit.fill(1); g.lightDirty(); g.afterMove(); // in sight
+    const w = put(g, 'warden', 29, 19);
+    assert.ok(g.dangers().includes(w), 'the Warden is a threat in sight');
+    new Bot(g).fight(g.dangers());
+    assert.ok(left(g, 's_eye') && !w.status.marked, 'eye kept: the Warden 7 tiles off');
   }
 });
 

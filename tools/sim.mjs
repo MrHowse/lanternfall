@@ -303,7 +303,8 @@ export const BREW_JUNK = new Set(['s_toll', 's_grasp', 's_thirst', 'w_quicken', 
 //   mapFound  1: a map picked up on a level is read there at once (only the
 //             maps carried in wait for mapDeep); 0: every map waits
 //   dead      1: naming, binding, kindling and radiance are read when they pay
-//             (Bot.fightScroll, housekeeping); 0: carried all run, as before
+//             (Bot.fightScroll, housekeeping; no kindling near an oil barrel);
+//             0: carried all run, as before
 //   tidy      1: in an emergency no escape scroll at what flees, no
 //             lampblack at what is hooded, slipping only when the hop buys a
 //             turn with a use (Bot.escapeLive, slipPays)
@@ -504,8 +505,10 @@ export class Bot {
   // Why read the known scroll of mapping `map` here (housekeeping), or null.
   // Never in Emberwell, on the Warden's depth or on the Dawn Road; only on a
   // level not mapped before (Bot.mapped, the sweep's B1) whose stairs down are
-  // unseen. Levels are kept, and the bot leaves a level by its stairs down, so a
-  // trip back up (home and back, the stairs, a --grind trip) reads none. 'deep':
+  // unseen. Levels are kept, so a trip back up to a level the bot left by its
+  // stairs down (the stairs, most --grind trips) reads none: those stairs are
+  // seen. A deep level left by recall, a fall or its stairs up before its stairs
+  // down were seen is read on coming back if it was never mapped. 'deep':
   // from BOT_SCROLLS.mapDeep down. 'found': one picked up here (mapFound). 'oil':
   // less than mapOil oil carried, unless recall hums, is about to be read home,
   // or a --grind trip fetches oil its own way. --old-scrolls: on arriving
@@ -1520,14 +1523,15 @@ export class Bot {
 
   // The bot scroll pass (BOT_SCROLLS.dead), in a big fight: binding slows every
   // threat in sight, read at two or more not yet slowed (not the great ones);
-  // kindling burns everything within 2, read with two or more beside the bot, out of the water.
+  // kindling burns everything within 2, read with two or more beside the bot, out of the water
+  // and with no oil barrel near (barrelNear: a burning thing sets one off).
   fightScroll(threats, adjacent) {
     const g = this.g, p = g.player;
     if (this.oldScrolls || !BOT_SCROLLS.dead) return false;
     const bind = this.knownInv('s_binding');
     if (bind && threats.filter((m) => !m.status.slow && !g.mdef(m).boss).length >= 2) { this.deadNote('s_binding'); return g.useItem(bind.id); }
     const kin = this.knownInv('s_kindling');
-    if (kin && adjacent.length >= 2 && !p.swim) { this.deadNote('s_kindling'); return g.useItem(kin.id); }
+    if (kin && adjacent.length >= 2 && !p.swim && !this.barrelNear([[p.x, p.y]])) { this.deadNote('s_kindling'); return g.useItem(kin.id); }
     return false;
   }
 
