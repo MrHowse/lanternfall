@@ -5278,8 +5278,9 @@ the screen should know four things.
   `src/render.js` gives the box's centre offset and half size in cells, and
   `camAim` and the edge arrows use it. Something new that covers the map should
   set its edge here. A finger dragging the map looks around:
-  `renderer.panBy(dx, dy)` moves the view by cells at once (its middle kept on
-  the level) and adds to `renderer.pan`, which `camAim` adds to its aim; the UI
+  `renderer.panBy(dx, dy)` moves the view by cells at once (never further past
+  the level's edge than it already is: the clear box can rest the camera past
+  it, and a drag there goes the finger's way or not at all) and adds to `renderer.pan`, which `camAim` adds to its aim; the UI
   sets `renderer.pan` back to `{ x: 0, y: 0 }` after the next move, wait or run
   step (`src/ui-touchctl.js`), and a new level or game does too.
 - **The log is patched, not rewritten.** `renderLog` writes only what changed

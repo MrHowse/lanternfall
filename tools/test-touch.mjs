@@ -819,7 +819,7 @@ test('fixes10: a one-finger drag looks around; a hold, a tap and a pinch are as 
   assert.equal(pinch.outs[1], 'pinch-start', 'a second finger turns a drag into a pinch');
   assert.ok(pinch.outs.slice(1).every((o) => !o.pan), 'and nothing pans after it');
   assert.deepEqual(run([d(10, 10, 0), m(18, 10, 50), u(18, 10, 100)]).outs, ['tap'], '8 px is still a tap');
-  // The camera: the aim moves with the pan; panBy keeps the view's middle on the level.
+  // The camera: the aim moves with the pan; panBy never takes the view further past the level's edge than it is.
   const aim = Renderer.prototype.camAim, g = { dangers: () => [], player: { x: 30, y: 12 } }, pp = { x: 30, y: 12 };
   const a0 = aim.call({ W: 400, H: 600, inset: { top: 45 } }, g, pp, 22), a1 = aim.call({ W: 400, H: 600, inset: { top: 45 }, pan: { x: 2, y: -1 } }, g, pp, 22);
   assert.ok(Math.abs(a1.x - a0.x - 2) < 1e-9 && Math.abs(a1.y - a0.y + 1) < 1e-9, 'the unpanned aim plus the pan');
@@ -827,6 +827,14 @@ test('fixes10: a one-finger drag looks around; a hold, a tap and a pinch are as 
   Renderer.prototype.panBy.call(r, 5, -5);
   assert.deepEqual(r.cam, { x: 39, y: 0 }); assert.deepEqual(r.pan, { x: 1, y: -1 });
   Renderer.prototype.panBy.call({ g: {}, cam: null, pan: { x: 0, y: 0 } }, 1, 1); // no level: nothing, no throw
+  // A camera already past the edge (the phone's clear box offsets it: bottom rows in portrait, left columns in landscape):
+  // a drag further out moves nothing, a drag back in moves exactly the finger's way, never a jump.
+  const past = { g: { level: { w: 72, h: 40 } }, cam: { x: -2.68, y: 40.66 }, pan: { x: 0, y: 0 } };
+  Renderer.prototype.panBy.call(past, -0.5, 0.5);
+  assert.deepEqual(past.cam, { x: -2.68, y: 40.66 }, 'no further past the edge'); assert.deepEqual(past.pan, { x: 0, y: 0 });
+  Renderer.prototype.panBy.call(past, 0.5, -0.5);
+  assert.ok(Math.abs(past.pan.x - 0.5) < 1e-9 && Math.abs(past.pan.y + 0.5) < 1e-9, 'back in: exactly the drag, no jump');
+  assert.ok(Math.abs(past.cam.x + 2.18) < 1e-9 && Math.abs(past.cam.y - 40.16) < 1e-9);
   const src = read('src/ui-touchctl.js'), rnd = read('src/render.js');
   assert.match(src, /if \(k !== this\.panKey\) \{ this\.panKey = k; if \(this\.r\) this\.r\.pan = \{ x: 0, y: 0 \}; \}/, 'the next move, wait or run step brings the view back');
   assert.match(src, /\$\{this\.game\.s\.depth\}:\$\{this\.game\.s\.turn\}:\$\{this\.game\.player\.x\},\$\{this\.game\.player\.y\}/);

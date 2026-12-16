@@ -175,10 +175,13 @@ export class Renderer {
   }
 
   // Look around by touch (src/ui-touchctl.js): the view moves dx, dy cells at once, following the finger
-  // without the glide, its middle kept on the level. The next move sets pan back to 0 and the camera glides home.
+  // without the glide, never further past the level's edge than it already is (on a phone the resting
+  // camera can sit past it, offset by the clear box: a drag there moves the way the finger goes, or not at all).
+  // The next move sets pan back to 0 and the camera glides home.
   panBy(dx, dy) {
     const lv = this.g?.level; if (!lv || !this.cam) return;
-    const x = Math.max(0, Math.min(lv.w - 1, this.cam.x + dx)) - this.cam.x, y = Math.max(0, Math.min(lv.h - 1, this.cam.y + dy)) - this.cam.y;
+    const lim = (v, d, n) => Math.max(Math.min(0, v), Math.min(Math.max(n - 1, v), v + d)) - v;
+    const x = lim(this.cam.x, dx, lv.w), y = lim(this.cam.y, dy, lv.h);
     this.cam.x += x; this.cam.y += y; this.pan.x += x; this.pan.y += y;
   }
 
