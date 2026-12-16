@@ -5,7 +5,7 @@
 //                     [--seed exact-seed] [--trace] [--strict]
 //                     [--calling id|all] [--ancestry id|random] [--baseline]
 //                     [--tune name=value ...] [--json] [--compare a.json b.json] [--jobs N]
-//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-secrets] [--no-remnants] [--no-stalls] [--alt-kits] [--no-vigils] [--ride] [--no-deeds] [--grind] [--no-revisit] [--tier K] [--no-ab] [--chronicle empty|veteran|veteran-magic|veteran-v1|file.json] [--band]
+//                     [--landmarks] [--swim] [--no-flash] [--no-lens] [--old-lens] [--no-ranged] [--no-rite] [--no-bless] [--bot-lens id] [--no-ink] [--no-secrets] [--no-remnants] [--no-stalls] [--alt-kits] [--no-vigils] [--ride] [--no-deeds] [--grind] [--no-revisit] [--old-scrolls] [--tier K] [--no-ab] [--chronicle empty|veteran|veteran-magic|veteran-v1|file.json] [--band]
 //                     [--unlocks] [--campaign N] [--campaigns K] [--dawn] [--census]
 //
 // --census (variety sweep item 7) adds the content census to the report
@@ -159,6 +159,24 @@
 // it as it always has. --no-deeds (a behaviour flag) is the world: the Warden
 // learns no deeds (game.noDeeds), so `--chronicle veteran --no-deeds` A/Bs the
 // counterweight on paired seeds; every run plays the same up to the hall.
+//
+// The bot scroll pass (roadmap: the parked Archivist tuning, and the Scout's
+// map). A known scroll of mapping is read only on a level the bot has not mapped
+// (Bot.mapped, the sweep's B1) whose stairs down it has not seen (so never on a
+// trip back up a level it left by its stairs): from depth BOT_SCROLLS.mapDeep
+// (11) down, or with less than mapOil (600) oil carried (Bot.mapWhy); explore()'s
+// fallback still reads one when no stairs are found. With BOT_SCROLLS.dead=1
+// (off by default: it took the headline out of the band) naming is read before a
+// potion is drunk to learn it, binding and kindling in a big fight, radiance once
+// safe below (Bot.fightScroll, housekeeping). In an emergency no escape scroll is
+// read at what flees (teleport still only below 30%, B1), no lampblack at what is
+// hooded, and slipping only when the hop buys a drink or recall's last turns
+// (Bot.escapeLive, slipPays); the lamplit eye is read at a great one not yet
+// marked. --old-scrolls (a behaviour flag) plays the rules from before the pass
+// (the sweep's), so the A/B line is what the pass is worth; --tune
+// BOT_SCROLLS.<name>=value turns each part (mapDeep=1 maps every new level, as
+// before, unless its stairs are in view; tidy or eyeBoss =0 takes that part out,
+// dead=1 puts the four scrolls in).
 import { runCountArg } from './args.mjs';
 import { Game, buildRegistry, MAX_DEPTH, INV_MAX, recommendedAttr, EXPLORE_UNSETTLED } from '../src/game.js';
 import { hashSeed, diceRange } from '../src/rng.js';
@@ -278,6 +296,26 @@ const SPELL_DRINK_CELLS = (g, def) => SPELL_ACTS.drink.cells(g, def);
 // ones, and the ones its play has no use for (oil lines, swaps, pulls, forgetting,
 // putting out fires, glowing).
 export const BREW_JUNK = new Set(['s_toll', 's_grasp', 's_thirst', 'w_quicken', 'w_knit', 'w_oil', 'w_swap', 'w_beckon', 'p_canal', 'p_quench', 'p_glow', 'p_soot']);
+// The bot scroll pass (roadmap: the parked Archivist tuning, and the Scout's map):
+// the knobs of the scroll rules (--tune BOT_SCROLLS.<name>=value; --old-scrolls
+// plays the rules from before the pass and ignores them all). A map is only ever
+// read on a level not yet mapped whose stairs down are unseen (Bot.mapWhy).
+//   mapDeep   a known scroll of mapping is read on such a level at this depth or
+//             deeper; above it the map is kept (1: on every new level, as before)
+//   mapOil    ...and at any depth while the bot carries less oil than this,
+//             lantern plus OIL_FLASK a flask
+//   mapFound  1: a map picked up on a level is read there at once (only the
+//             maps carried in wait for mapDeep); 0: every map waits
+//   dead      1: naming, binding, kindling and radiance are read when they pay
+//             (Bot.fightScroll, housekeeping; no kindling near an oil barrel);
+//             0 (the default): carried all run, as before. With 1 the headline
+//             left the 8-12% band (800 runs, 13.5% against 9.4%), so it ships
+//             off: README, the bot section; roadmap, Parked
+//   tidy      1: in an emergency no escape scroll at what flees, no
+//             lampblack at what is hooded, slipping only when the hop buys a
+//             turn with a use (Bot.escapeLive, slipPays)
+//   eyeBoss   1: the lamplit eye at a great one not yet marked (fight)
+export const BOT_SCROLLS = { mapDeep: 11, mapOil: 600, mapFound: 0, dead: 0, tidy: 1, eyeBoss: 1 };
 export const BOT_LENS = 'lens_verdant', LENS_BOT_SPARE = 100;
 // After the sweep, item 2 (decision b): the lens each calling's bot buys (the
 // verdant lens before this; --old-lens plays that way). An invented rule: the
@@ -458,6 +496,9 @@ export class Bot {
     // The sweep, batch "Revisit": grind (--grind) climbs back up to grow stronger (grindStart).
     this.grind = !!opts.grind;
     this.grindTrip = null;
+    // The bot scroll pass: oldScrolls (--old-scrolls) reads its scrolls as before
+    // it (mapWhy, fightScroll, escapeLive, slipPays).
+    this.oldScrolls = !!opts.oldScrolls;
     this.resting = false;
     this.notes = { trips: 0, recalls: 0, bought: 0, sold: 0, spent: 0, earned: 0, oilOut: 0, oilOutTurns: 0, mapsRead: 0, thrown: 0, quaffedUnknown: 0, readUnknown: 0, rests: 0, fled: 0, forcedExplore: 0, zapped: 0, banished: 0 };
     this.lastReason = '';
@@ -475,11 +516,58 @@ export class Bot {
   inv(type) { return this.g.player.inv.find((it) => it.type === type); }
   knownInv(type) { const it = this.inv(type); return it && (this.g.isKnown(it) || this.startScrolls?.has(it.id)) ? it : null; }
   countOil() { const it = this.inv('oil'); return it ? it.qty : 0; }
+  // The bot scroll pass: the maps carried onto the depth it stands on (mapsIn,
+  // for BOT_SCROLLS.mapFound), counted when it arrives. step() asks before any
+  // early return, so nothing is picked up first.
+  arrived() {
+    const d = this.g.s.depth;
+    if (this.mapsAt !== d) { this.mapsAt = d; this.mapsIn = this.inv('s_map')?.qty || 0; }
+  }
+  // Why read the known scroll of mapping `map` here (housekeeping), or null.
+  // Never in Emberwell, on the Warden's depth or on the Dawn Road; only on a
+  // level not mapped before (Bot.mapped, the sweep's B1) whose stairs down are
+  // unseen. Levels are kept, so a trip back up to a level the bot left by its
+  // stairs down (the stairs, most --grind trips) reads none: those stairs are
+  // seen. A deep level left by recall, a fall or its stairs up before its stairs
+  // down were seen is read on coming back if it was never mapped. 'deep':
+  // from BOT_SCROLLS.mapDeep down. 'found': one picked up here (mapFound). 'oil':
+  // less than mapOil oil carried, unless recall hums, is about to be read home,
+  // or a --grind trip fetches oil its own way. --old-scrolls: on arriving
+  // ('arrive', the sweep's rule).
+  mapWhy(map) {
+    const g = this.g, s = g.s, lv = g.level, p = g.player, d = s.depth, B = BOT_SCROLLS;
+    if (d <= 0 || d >= MAX_DEPTH || this.mapped.has(d)) return null;
+    if (this.oldScrolls) return 'arrive';
+    if (g.onDawnRoad?.() || (lv.stairs && lv.seen[idx(lv, lv.stairs.x, lv.stairs.y)])) return null;
+    if (d >= B.mapDeep) return 'deep';
+    if (B.mapFound && (map.qty || 1) > (this.mapsIn || 0)) return 'found';
+    if (p.oil + OIL_FLASK * this.countOil() < B.mapOil && !s.recall && !this.grindTrip && !(d >= 2 && this.knownInv('s_recall') && this.wantHome())) return 'oil';
+    return null;
+  }
+  // The bot scroll pass (BOT_SCROLLS.tidy): what an escape scroll is read at. Not
+  // a thing fleeing (dread, the bell, its own fear): it leaves on its own. (A
+  // sleeper is never a threat; a hooded thing beside the bot still sees it,
+  // noticePlayer, so it counts.)
+  escapeLive(adjacent) {
+    if (this.oldScrolls || !BOT_SCROLLS.tidy) return adjacent;
+    return adjacent.filter(({ m }) => !this.g.isFleeing(m));
+  }
+  // The bot scroll pass: slipping hops 3 to 7 tiles and the bot does not run, so
+  // what was beside it is back in a turn or two. The hop pays only when that turn
+  // has a use: a drink further down the emergency list that needs nothing beside
+  // it (mossmilk while not mending, vigour, an unknown potion), or recall humming.
+  slipPays() {
+    const g = this.g, p = g.player;
+    if (this.oldScrolls || !BOT_SCROLLS.tidy || g.s.recall) return true;
+    return !!((this.knownInv('p_mossmilk') && !p.status.mending) || this.knownInv('p_vigor') || p.inv.some((it) => g.idef(it).kind === 'potion' && !g.isKnown(it)));
+  }
+  deadNote(id) { this.notes.deadRead = (this.notes.deadRead || 0) + 1; return this.brewNote(id); }
 
   // One decision. Returns false when the game is over.
   step() {
     const g = this.g, p = g.player;
     if (g.s.over) return false;
+    this.arrived(); // the bot scroll pass: the maps carried in (mapWhy)
     this.tellCells = this.dangerCells(); // w2-tells: fresh every step, before any early return (group 5: and vents about to blast)
     if (g.s.pendingPerks) { this.pickPerk(); return true; }
     if (g.s.pendingChoice?.kind === 'gutter') { this.pickGutter(); return true; }
@@ -1271,22 +1359,23 @@ export class Bot {
       }
       if (adjacent.length && adjacent.some(({ m }) => !g.mdef(m).boss) && this.ringBell()) return true;
       // The sweep (B1): a known teleport only when it pays, below 30% (the stairs, a bell or a wand come first).
+      const live = this.escapeLive(adjacent); // the bot scroll pass: and not at what flees
       const tele = this.knownInv('s_teleport');
-      if (tele && adjacent.length && hpFrac < 0.3) { this.log('teleport'); this.notes.fled++; return g.useItem(tele.id); }
+      if (tele && live.length && hpFrac < 0.3) { this.log('teleport'); this.notes.fled++; return g.useItem(tele.id); }
       const fear = this.knownInv('s_fear');
-      if (fear && adjacent.length) return g.useItem(fear.id);
+      if (fear && live.length) return g.useItem(fear.id);
       // Variety sweep item 3: the spell scrolls. The undertow throws back what is beside us,
       // lampblack hoods everything in sight (not the blind, not the great ones).
       const tow = this.knownInv('s_undertow');
-      if (tow && adjacent.some(({ m }) => !g.mdef(m).boss && !g.mdef(m).steady)) { this.notes.spells = (this.notes.spells || 0) + 1; return g.useItem(tow.id); }
+      if (tow && live.some(({ m }) => !g.mdef(m).boss && !g.mdef(m).steady)) { this.notes.spells = (this.notes.spells || 0) + 1; return g.useItem(tow.id); }
       const black = this.knownInv('s_lampblack');
-      if (black && adjacent.some(({ m }) => !g.mdef(m).boss && g.mdef(m).photic !== 'blind')) { this.notes.spells = (this.notes.spells || 0) + 1; return g.useItem(black.id); }
+      if (black && live.some(({ m }) => !g.mdef(m).boss && g.mdef(m).photic !== 'blind' && (this.oldScrolls || !BOT_SCROLLS.tidy || !m.status.hooded))) { this.notes.spells = (this.notes.spells || 0) + 1; return g.useItem(black.id); }
       // Variety sweep item 6: a lullaby sends what is beside us to sleep; slipping
       // hops us a few tiles clear; mossmilk heals over the next turns.
       const lull = this.knownInv('s_lullaby');
-      if (lull && adjacent.some(({ m }) => !g.mdef(m).boss)) { this.brewNote('s_lullaby'); return g.useItem(lull.id); }
+      if (lull && live.some(({ m }) => !g.mdef(m).boss)) { this.brewNote('s_lullaby'); return g.useItem(lull.id); }
       const slip = this.knownInv('s_slip');
-      if (slip && adjacent.length) { this.brewNote('s_slip'); this.notes.fled++; return g.useItem(slip.id); }
+      if (slip && live.length && this.slipPays()) { this.brewNote('s_slip'); this.notes.fled++; return g.useItem(slip.id); }
       const moss = this.knownInv('p_mossmilk');
       if (moss && !p.status.mending) { this.brewNote('p_mossmilk'); return g.useItem(moss.id); }
       const vig = this.knownInv('p_vigor');
@@ -1307,6 +1396,7 @@ export class Bot {
     if (totalDanger > 250 || threats.length >= 3) {
       const storm = this.knownInv('s_lightning');
       if (storm && threats.length >= 2 && !this.shockBack(g.visibleMonsters())) return g.useItem(storm.id);
+      if (this.fightScroll(threats, adjacent)) return true; // the bot scroll pass: binding, kindling
       const frost = this.knownInv('s_hoarfrost'); // variety sweep item 3: everything within 3
       if (frost && near.filter(({ d }) => d <= 3).length >= 2 && !p.swim) { this.notes.spells = (this.notes.spells || 0) + 1; return g.useItem(frost.id); }
       const haste = this.knownInv('p_haste');
@@ -1319,6 +1409,9 @@ export class Bot {
       const eye = this.knownInv('s_eye');
       if (eye && threats.filter((m) => !m.status.marked).length >= 2) { this.brewNote('s_eye'); return g.useItem(eye.id); }
     }
+    // The bot scroll pass (BOT_SCROLLS.eyeBoss): the lamplit eye marks a great one too, for a long fight.
+    const eyeB = !this.oldScrolls && BOT_SCROLLS.eyeBoss && this.knownInv('s_eye');
+    if (eyeB && threats.some((m) => g.mdef(m).boss && !m.status.marked && cheb(m.x, m.y, p.x, p.y) <= 6)) { this.brewNote('s_eye'); return g.useItem(eyeB.id); }
     // False dawn: free light against shy and shadow things in sight.
     const dawn = this.knownInv('s_dawn');
     if (dawn && threats.some((m) => g.flashBurns?.(g.mdef(m)) && cheb(m.x, m.y, p.x, p.y) <= 6)) { this.brewNote('s_dawn'); return g.useItem(dawn.id); }
@@ -1451,6 +1544,20 @@ export class Bot {
       if (path && path.length <= STAIR_ESCAPE.steps && path.length < closest && (!best || path.length < best.length)) best = path;
     }
     return !!best && g.stepAlong(best);
+  }
+
+  // The bot scroll pass (BOT_SCROLLS.dead), in a big fight: binding slows every
+  // threat in sight, read at two or more not yet slowed (not the great ones);
+  // kindling burns everything within 2, read with two or more beside the bot, out of the water
+  // and with no oil barrel near (barrelNear: a burning thing sets one off).
+  fightScroll(threats, adjacent) {
+    const g = this.g, p = g.player;
+    if (this.oldScrolls || !BOT_SCROLLS.dead) return false;
+    const bind = this.knownInv('s_binding');
+    if (bind && threats.filter((m) => !m.status.slow && !g.mdef(m).boss).length >= 2) { this.deadNote('s_binding'); return g.useItem(bind.id); }
+    const kin = this.knownInv('s_kindling');
+    if (kin && adjacent.length >= 2 && !p.swim && !this.barrelNear([[p.x, p.y]])) { this.deadNote('s_kindling'); return g.useItem(kin.id); }
+    return false;
   }
 
   // The Drowned Bell (a relic): everything near flees. Returns true if rung.
@@ -1673,10 +1780,12 @@ export class Bot {
     if (kn && g.unknownKinds().some((id) => id !== 'p_knowing')) { this.brewNote('p_knowing'); return g.useItem(kn.id); }
     const rc = this.knownInv('s_recharge');
     if (rc && inv.some((it) => g.idef(it).kind === 'wand' && g.isKnown(it) && it.charges <= 1)) return g.useItem(rc.id);
-    // Read mapping on arrival on a level.
+    // Mapping, once a depth, never in Emberwell (bot-3; the sweep's B1: Bot.mapped):
+    // the bot scroll pass reads it when it pays (mapWhy); --old-scrolls on arriving
+    // at every level not yet mapped.
     const map = this.knownInv('s_map');
-    // Once a depth (levels are kept, so a revisit is already mapped), never in Emberwell (bot-3).
-    if (map && g.s.depth > 0 && g.s.depth < MAX_DEPTH && !this.mapped.has(g.s.depth)) { this.mapped.add(g.s.depth); this.notes.mapsRead++; return g.useItem(map.id); }
+    const mapWhy = map && this.mapWhy(map);
+    if (mapWhy) { this.mapped.add(g.s.depth); this.notes.mapsRead++; if (mapWhy !== 'arrive') { this.notes['map_' + mapWhy] = (this.notes['map_' + mapWhy] || 0) + 1; this.log('map', mapWhy); } return g.useItem(map.id); }
     // Variety sweep item 6: the wary step shows the traps, the magpie the loot, once a level.
     for (const id of ['s_wary', 's_magpie']) {
       const it = this.knownInv(id);
@@ -1710,10 +1819,17 @@ export class Bot {
     // only if we have no healing at all.
     if (p.hp >= p.maxHp * 0.8) {
       const hasHeal = !!this.knownInv('p_heal');
+      // The bot scroll pass (BOT_SCROLLS.dead): naming names every unknown kind and
+      // untried piece of gear carried, before a potion is drunk or a scroll read to learn it.
+      const nm = !this.oldScrolls && BOT_SCROLLS.dead && this.knownInv('s_naming');
+      if (nm && (g.unknownKinds().some((id) => id !== 's_naming') || g.veiledGear?.().length)) { this.deadNote('s_naming'); return g.useItem(nm.id); }
       const unkP = inv.filter((it) => g.idef(it).kind === 'potion' && !g.isKnown(it));
       if (unkP.length && (hasHeal || unkP.length > 1 || unkP[0].qty > 1)) { this.notes.quaffedUnknown++; this.log('id potion'); return g.useItem(unkP[0].id); }
       const unkS = inv.find((it) => g.idef(it).kind === 'scroll' && !g.isKnown(it) && !this.startScrolls.has(it.id));
       if (unkS) { this.notes.readUnknown++; this.log('id scroll'); return g.useItem(unkS.id); }
+      // ...and radiance lights where it stands for good, read once safe below (it frees the slot).
+      const rad = !this.oldScrolls && BOT_SCROLLS.dead && g.s.depth > 0 && this.knownInv('s_radiance');
+      if (rad) { this.deadNote('s_radiance'); return g.useItem(rad.id); }
     }
     return false;
   }
@@ -2931,7 +3047,7 @@ export function compareResults(A, B, nameA = 'a', nameB = 'b') {
 // Given one, the sim plays the same seeds with the default bot as well and
 // prints the A/B line (--no-ab plays the flagged bot only). Later flags
 // (--ride) join this list.
-export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets', '--no-remnants', '--no-stalls', '--alt-kits', '--no-vigils', '--ride', '--no-deeds', '--grind', '--no-revisit'];
+export const BEHAVIOUR_FLAGS = ['--landmarks', '--swim', '--no-flash', '--no-lens', '--no-ink', '--old-lens', '--no-ranged', '--no-rite', '--no-cast', '--no-chapel', '--no-bless', '--no-secrets', '--no-remnants', '--no-stalls', '--alt-kits', '--no-vigils', '--ride', '--no-deeds', '--grind', '--no-revisit', '--old-scrolls'];
 // The long-game budget (roadmap.md): a veteran may win at most this much more often.
 export const BUDGET_PTS = 2;
 export const BAND = [0.08, 0.12];
@@ -3059,13 +3175,15 @@ if (isMain) {
   if (flag('--compare')) { const i = args.indexOf('--compare'); console.log(compareResults(JSON.parse(readFileSync(args[i + 1], 'utf8')), JSON.parse(readFileSync(args[i + 2], 'utf8')), args[i + 1].split('/').pop(), args[i + 2].split('/').pop())); process.exit(0); }
   const tunes = args.flatMap((a, i) => (a === '--tune' ? [args[i + 1]] : []));
   const tuned = [], later = [];
-  // The sweep: GRIND.<name>=value tunes the --grind bot's own knobs (this file), not the game.
-  for (const t of tunes.filter((x) => /^GRIND\./.test(x.trim()))) {
-    const [k, v] = t.trim().slice(6).split('=');
-    if (!(k in GRIND) || !Number.isFinite(Number(v))) { console.error(`--tune ${t}: GRIND has ${Object.keys(GRIND).join(', ')}, each a number`); process.exit(2); }
-    tuned.push(`GRIND.${k}: ${GRIND[k]} -> ${Number(v)}`); GRIND[k] = Number(v);
+  // The bot's own knobs (this file, not the game): GRIND.<name>=value (the sweep's
+  // --grind bot) and BOT_SCROLLS.<name>=value (the bot scroll pass).
+  const BOT_TABLES = { GRIND, BOT_SCROLLS }, botTune = (t) => /^(GRIND|BOT_SCROLLS)\./.test(t.trim());
+  for (const t of tunes.filter(botTune)) {
+    const name = t.trim().split('.')[0], [k, v] = t.trim().slice(name.length + 1).split('='), tbl = BOT_TABLES[name];
+    if (!(k in tbl) || !Number.isFinite(Number(v))) { console.error(`--tune ${t}: ${name} has ${Object.keys(tbl).join(', ')}, each a number`); process.exit(2); }
+    tuned.push(`${name}.${k}: ${tbl[k]} -> ${Number(v)}`); tbl[k] = Number(v);
   }
-  for (const t of tunes.filter((x) => !/^GRIND\./.test(x.trim()))) { try { if (FILTER_TUNES[t.split('=')[0].trim()] || /^(item|freqKind)\./.test(t.trim())) later.push(t); else tuned.push(applyTune(t)); } catch (e) { console.error(e.message); process.exit(2); } }
+  for (const t of tunes.filter((x) => !botTune(x))) { try { if (FILTER_TUNES[t.split('=')[0].trim()] || /^(item|freqKind)\./.test(t.trim())) later.push(t); else tuned.push(applyTune(t)); } catch (e) { console.error(e.message); process.exit(2); } }
   const reg = makeRegistry(!flag('--no-mods'));
   for (const t of later) tuned.push(applyTune(t, reg));
   // An unknown calling, ancestry or lens id would quietly play the default
@@ -3094,7 +3212,7 @@ if (isMain) {
     return {
       verbose: f('--verbose') && !slice, trace: f('--trace'), logErr: !!slice || f('--json'), maxTurns: Number(o('--max-turns', 60000)), strict: f('--strict'),
       calling: o('--calling'), ancestry: o('--ancestry'), baseline: f('--baseline'),
-      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), noSecrets: f('--no-secrets'), noRemnants: f('--no-remnants'), noStalls: f('--no-stalls'), altKits: f('--alt-kits'), noVigils: f('--no-vigils'), ride: f('--ride'), noDeeds: f('--no-deeds'), grind: f('--grind'), noRevisit: f('--no-revisit'), tier: Math.max(0, Math.floor(Number(o('--tier', 0)) || 0)), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
+      dawn: f('--dawn'), landmarks: f('--landmarks'), swim: f('--swim'), noFlash: f('--no-flash'), noLens: f('--no-lens'), oldLens: f('--old-lens'), noRanged: f('--no-ranged'), noRite: f('--no-rite'), noBless: f('--no-bless'), noCast: f('--no-cast'), botLens: o('--bot-lens', null), noInk: f('--no-ink'), noChapel: f('--no-chapel'), noSecrets: f('--no-secrets'), noRemnants: f('--no-remnants'), noStalls: f('--no-stalls'), altKits: f('--alt-kits'), noVigils: f('--no-vigils'), ride: f('--ride'), noDeeds: f('--no-deeds'), grind: f('--grind'), noRevisit: f('--no-revisit'), oldScrolls: f('--old-scrolls'), tier: Math.max(0, Math.floor(Number(o('--tier', 0)) || 0)), unlocks: f('--unlocks'), census: f('--census'), chronicle: o('--chronicle', null),
     };
   };
   // The units of work: seeds, or campaigns (each N seeds played in order).

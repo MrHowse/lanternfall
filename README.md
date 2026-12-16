@@ -565,6 +565,7 @@ meets at tier 0 (3). The tiers' numbers are `TIER` (`TIER.extra=1`,
 With `--json` the per-seed lines (`--seed`) and `--trace` go to stderr, so the
 saved file stays JSON. An unknown `--calling`, `--ancestry` or `--bot-lens` id
 stops the sim (exit 2) with the known ids, instead of quietly playing the default.
+`BOT_SCROLLS.<name>` and `GRIND.<name>` are the bot's own knobs in `tools/sim.mjs`, not the game's.
 
 A run counts as a win, a death, stuck or an error. A step where nothing
 happened (a level-up waiting in the middle of a step) no longer ends a run
@@ -708,7 +709,8 @@ kept for below, `--calling wanderer --alt-kits`, 300 runs: 40 -> 17 wins
 -12.0 to -3.4; 34 seeds won only by the standard kit, 11 only by the Scout,
 p=0.001), beyond chance. The same seeds before that fix: 40 -> 28 (9.3%, 95%
 6.5-13.2%; -4.0 points, p=0.13). The Scout before the fix against after is 25
-seeds to 14 (p=0.11), within chance. The bot reads a map on arriving. Since the sixth bug
+seeds to 14 (p=0.11), within chance. Those Scouts read the kit's map on arriving at
+depth 1 (the rule before the bot scroll pass, below; `--old-scrolls`). Since the sixth bug
 hunt auto-explore walks mapped ground as it would unmapped ground, so a map no
 longer shortens the bot's level (49 seeds, depth 1: 382 turns and 10.0 kills
 without it, 407 turns and 10.2 kills with it; before, a quarter fewer turns). How a player's Scout fares
@@ -723,7 +725,85 @@ band was not checked (roadmap.md, calling mastery). These kits were measured bef
 balance batch: the Veteran's two kits now both start at level 2 with one perk
 (the Old campaigner too), and the Lamplighter's standard kit carries two potions
 of healing (the Lampwright one, to stay within a quarter of its worth), so these
-figures are not re-measured.
+figures are not re-measured. These figures are from before the bot scroll pass.
+
+`--old-scrolls` (the bot scroll pass: the parked Archivist tuning and the
+Scout's map) is a behaviour flag: the bot reads its scrolls as it did before
+the pass (the sweep's rules), so the A/B line is what the pass is worth. The
+rules are the same for every calling, and each part has a knob in `BOT_SCROLLS`
+(`tools/sim.mjs`; `--tune BOT_SCROLLS.mapDeep=9` and so on). A known scroll of
+mapping is read only on a level the bot has not mapped before (the sweep's
+rule) whose stairs down it has not seen: on depth 11 or deeper (`mapDeep`, the
+Glass Nave down), or, at any depth, when it carries less than 600 oil, lantern
+and flasks together (`mapOil`; not while recall hums or when it is about to
+read recall home, nor on a `--grind` trip, which fetches oil its own way). Above depth 11 it keeps its maps. It never reads one in
+Emberwell, on the Warden's depth or on the Dawn Road, and never on a trip back
+up a level it left by its stairs; when exploring ends with no stairs seen it
+still reads one (else teleportation). Before the pass it read a map on every
+new level, so the Archivist and the Scout, whose kits hold one, spent it on
+depth 1. Since the sixth bug hunt a map no longer shortens a level (exploring
+still walks the mapped ground), so what a map buys is the stairs down: once
+its oil is under 250 with no flask left the bot stops exploring and walks
+straight to them, and below 30% health with no potion of healing it can take
+them to get away when they are near (the sweep's stair escape). With `--tune
+BOT_SCROLLS.dead=1` it also reads the four scrolls it has no other rule for (`dead`): naming when it
+is safe, before it drinks a potion or reads a scroll to learn it, whenever it
+carries an unknown kind or untried gear; binding in a big fight at two or more
+threats not yet slowed; kindling in a big fight with two or more things beside
+it, out of the water and with no oil barrel near (a burning thing sets one
+off); and radiance as soon as it is safe below. That part is off by default
+(`dead: 0`), so the bot still carries all four the whole run, as before: it
+was what moved the headline, and it took it out of the 8-12% band (below;
+roadmap.md, Parked, holds the choice).
+
+In an emergency (low health and no potion of healing) the bot reads no escape
+scroll at a thing that flees, since dread or the bell has already sent it off
+(`tidy`); a scroll of teleport is still read only below 30% health, after the
+stairs, a bell or a wand (the sweep's rule). A hooded thing beside it still
+sees it, so a hood is no escape: it still counts when the bot weighs an escape,
+and the bot reads no lampblack at what is already hooded. It reads slipping only when the turn the hop buys has a
+use: a drink that needs nothing beside it (mossmilk while not mending, vigour,
+an unknown potion to gamble on), or a scroll of recall already humming. The bot
+does not run, so without one, what was beside it is back in a turn or two. It
+also reads the lamplit eye at a great one not yet marked (`eyeBoss`): the
+Warden's fight is long, and the mark lasts 30 turns. The eye at two or more
+unmarked threats, false dawn, storms and hoarfrost are read as before.
+Measured, as shipped (`dead: 0`): `node tools/sim.mjs 800 --calling all
+--old-scrolls --jobs 4` gives 11.9% (95/800, 95% 9.8-14.3%) against 9.4%
+before the pass (75/800, 95% 7.5-11.6%), +2.5 points, 47 seeds won only by the
+new bot and 27 only by the old (sign test p=0.027), 0 stuck; the balance guard
+on it 11.7% over 1000 runs (95% 9.9-13.8%), inside the band. With `dead=1` the
+same 800 seeds gave 13.5% (108/800, 95% 11.3-16.0%), +4.1 points (67 against
+34, p=0.001), over the band, and with one part off at a time (400 runs each,
+the Archivist and the Wanderer) all of that gain went with `dead`: with the
+maps, `tidy` or `eyeBoss` off instead it stayed (+3.3 to +4.8 points), and
+with `eyeBoss` off not one win changed on either calling. The
+Archivist, 400 runs (`--calling archivist --old-scrolls`): 3.5% (14/400, 95% 2.1-5.8%)
+against 4.8% (19/400, 95% 3.1-7.3%), -1.3 points, 14 against 19 (p=0.49); with
+`dead=1` 8.0% (32/400, 95% 5.7-11.1%), +3.3 (30 against 17, p=0.079). The
+Wanderer, 400 runs: 10.0% (40/400, 95% 7.4-13.3%) against 11.0% (44/400, 95%
+8.3-14.4%), -1.0 points, 12 against 16 (p=0.57); with `dead=1` 14.5% (58/400,
+95% 11.4-18.3%), +3.5 (34 against 20, p=0.076). The Scout against its old
+rules, 300 runs (`--calling wanderer --alt-kits --no-ab`, with and without
+`--old-scrolls`): 7.7% (23/300, 95% 5.2-11.2%) both ways, 21 seeds won by each
+side only (p=1.0); against the standard kit, both with the new rules, 11.3%
+(34/300, 95% 8.2-15.4%) for the standard kit and 7.7% for the Scout, -3.7
+points, 29 seeds won only by the standard kit and 18 only by the Scout
+(p=0.14). The veteran, 600
+runs (`--calling all --chronicle veteran --old-scrolls`): 11.0% (66/600, 95%
+8.7-13.8%) against 10.3% (62/600, 95% 8.1-13.0%), +0.7 points, 26 seeds won
+only by the new bot and 22 only by the old (p=0.67), against +2.2 for a new
+player on the same seeds, so the long-game budget moves by about -1.5;
+`--band`, 1000 runs: the veteran wins -1.1 points more than a new player
+(10.6% against 11.7%, 95% interval -3.7 to +1.5), within the +2 budget, both
+inside the band. The
+grind bot with and without the pass, 400 runs (`--grind --no-ab`): 13.8%
+(55/400, 95% 10.7-17.5%) against 14.8% (59/400, 95% 11.6-18.6%), -1.0 points,
+23 seeds won only by the new bot and 27 only by the old (p=0.67), 0 stuck and 0
+errors on both sides.
+Before the build, on 60 fresh seeds and the code before the sweep and the
+sixth bug hunt, the Archivist with the four scrolls read and maps kept for
+depth 11 won 7 against 1 (directional only, p=0.07).
 
 `--no-vigils` (long game III, kept lamps) is a behaviour flag for the world: no
 lamp is kept lit (`game.noVigils`), so `--chronicle veteran --no-vigils` A/Bs
