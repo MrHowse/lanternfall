@@ -121,7 +121,7 @@ What changed, newest first, written for players. Each entry ends with a short
   pack stays 18; Grisk's smaller band on depth 4 (10.5% alone) was dropped by
   its gate (Grisk still killed 12 on depth 4, the gate was under 10). `--band`:
   veteran 12.6% against 10.0%, +2.6 points (95% +0.1 to +5.1), not over the
-  budget by the guard's rule. README's "Round ten, measured" and roadmap.md
+  budget by the guard's rule (the base: +1.2, veteran 10.4% against 9.2%). README's "Round ten, measured" and roadmap.md
   section 16 have the figures.
 - The plan's A/B (200 fresh seeds, `--seed-prefix oilab --calling all`), this
   batch against the one before: wins 37 to 34 (p=0.73), 0 stuck, 0 errors,

@@ -851,8 +851,10 @@ on the base alone (10.5%, +1.3 points, p=0.060; depth 4's hazard 6.3% to 4.6%)
 but Grisk himself still killed 12 there, over the plan's gate of 10, so it was
 dropped. `--band` on what ships: empty 10.0%, veteran 12.6% (10.7-14.8%), +2.6
 points (95% +0.1 to +5.1, p=0.046), not over the +2 budget by the rule below
-(the interval reaches back inside it) but past it as a point estimate:
-roadmap.md's Parked section has it. Drowned shamblers killed 52 runs, hollow
+(the interval reaches back inside it) but past it as a point estimate. The
+base measured the same way is +1.2 (veteran 10.4% against 9.2%, 95% -1.2 to
++3.6), so round ten lifts the veteran 2.2 points (p=0.049) and a new player 0.8
+(p=0.52); it was not split by item, and roadmap.md's Parked section has it. Drowned shamblers killed 52 runs, hollow
 hounds 48 and deep ogres 65 (within the 1.5x the shamblers were watched for).
 
 **The long-game budget.** `--chronicle empty|veteran|veteran-magic|veteran-v1|file.json` starts every
