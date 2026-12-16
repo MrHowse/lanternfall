@@ -770,8 +770,7 @@ kill about 1% of its runs). It ignores the ring and charm texts and the damage
 floor in the display too (text only; no rule reads them). The bot reads the
 pack's size (`INV_MAX`, now 22) where it decides what to carry home to sell and
 when to leave junk lying, so it simply carries more; it needs no new rule for
-it. It ignores Grisk's smaller band on depth 4 (it meets it as the world). One
-new rule came with the bigger pack: on seed sim-39 a magpie seen from one tile
+it. One new rule came with the bigger pack: on seed sim-39 a magpie seen from one tile
 and not the next pulled the bot between fighting it and walking to a dead lamp
 for ever, so a live threat seen on the last two steps and now out of sight
 stops the walk to a lamp as one in sight does (`Bot.threatSeen`, read in

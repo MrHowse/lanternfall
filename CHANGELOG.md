@@ -8,10 +8,6 @@ What changed, newest first, written for players. Each entry ends with a short
 - **A bigger pack.** Your pack holds 22 things, up from 18 (what you wear
   still counts). When it is nearly full, the hint now points to the chest at
   your lodging as well as the shops, and Help says how many places it has.
-- **Grisk Lampjaw brings a smaller band on depth 4 too.** Met on depth 3 or 4,
-  he brings two or three goblins and one slinger; from depth 5, three to five
-  goblins and up to two slingers, as before. Depth 4 was the deadliest of the
-  early depths, mostly from his crowd.
 - **Throw without letting go of your sword.** With no sling or bow in hand,
   the shoot key (or Shoot on a phone) now aims a spare dagger, or else a sling
   stone, by hand; press it again (or Enter) to throw. Your weapon stays in your
@@ -93,13 +89,6 @@ What changed, newest first, written for players. Each entry ends with a short
   lamp for ever): a live threat seen on the last two steps and now out of sight
   stops the walk to a lamp as one in sight does (`Bot.threatSeen`, in
   `Bot.relight`), and counts towards leaving the lamp for the level.
-- Grisk's `escortAt` has depth 4 too (`SMALL_BAND`, src/data/monsters.js). On a
-  depth-4 level where he appears, the rooms and corridors are the same, but
-  that level's items, its night well and anything else placed after his band
-  roll differently (the band is placed from the level's own stream; in a
-  sample of 40 seeds, 11 such levels, 5 had the well or a small side room
-  moved); every other level is unchanged, and a seed still makes the same
-  level every time. The bot ignores it.
 - Canals (src/waterways.js): explore and travel ask before every canal trip,
   naming its strokes and odds (`MSG.askSwim(n, how, k)`, k the canal cells on
   the whole path); a declined question is no longer spent; one yes covers one

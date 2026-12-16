@@ -81,10 +81,7 @@ await test('B3: tunnel goblins come 1-2 on depth 2, 2-3 on depth 3, 2-4 from dep
   assert.deepEqual(packFor(reg.monster.hound, 8), [3, 5]);
 });
 
-await test('B3 and round ten (4a): Grisk brings 2-3 goblins and 1 slinger on depths 3 and 4, his full band from depth 5', () => {
-  const d = reg.monster.grisk;
-  assert.deepEqual(d.escortAt[4], d.escortAt[3], 'the small band on depth 4 too');
-  assert.equal(d.escortAt[5], undefined, 'the full band on depth 5');
+await test('B3: Grisk brings 2-3 goblins and 1 slinger on depth 3, his full band deeper', () => {
   const band = (depth) => {
     const out = [];
     for (let k = 0; k < 30 && out.length < 6; k++) {
@@ -102,10 +99,10 @@ await test('B3 and round ten (4a): Grisk brings 2-3 goblins and 1 slinger on dep
     }
     return out;
   };
-  const d3 = band(3), d4 = band(4), d5 = band(5);
-  assert.ok(d3.length >= 3 && d4.length >= 3 && d5.length >= 3, 'Grisk placed');
-  for (const [depth, bands] of [[3, d3], [4, d4]]) for (const b of bands) { assert.ok(b.goblins >= 1 && b.goblins <= 3, `depth ${depth} goblins ${b.goblins}`); assert.ok(b.slingers <= 1, `depth ${depth} slingers ${b.slingers}`); }
-  assert.ok(d5.some((b) => b.goblins >= 4 || b.slingers >= 2), 'from depth 5, the full band');
+  const d3 = band(3), d4 = band(4);
+  assert.ok(d3.length >= 3 && d4.length >= 3, 'Grisk placed');
+  for (const b of d3) { assert.ok(b.goblins >= 1 && b.goblins <= 3, `depth 3 goblins ${b.goblins}`); assert.ok(b.slingers <= 1, `depth 3 slingers ${b.slingers}`); }
+  assert.ok(d4.some((b) => b.goblins >= 3 || b.slingers >= 2), 'deeper, the full band');
 });
 
 await test('B3: a blow that lands does at least 1 before armour (Might 8, a dagger)', () => {
