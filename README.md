@@ -784,9 +784,12 @@ before every canal trip that could cost a flask. The bot answers yes at once: th
 Bot constructor wraps `exploreStep` and `travelStep` once, and a result that
 matches `SWIM_ASK` is answered by calling the step again on the same turn, as the
 bot got past the old once-a-level question. It keeps dry while it carries more
-than one flask (`avoidWater`), so it meets the question only with one flask, and
-explore's new rule (it swims only for a seen item or back to dry ground, never to
-bare ground across the water) reaches it only then too. It ignores the
+than one flask (`avoidWater`), unless it found no dry way to the stairs on that
+level (`swimDepth`, set by a `travel:` or `no-stairs` stall). So it meets the
+question with one flask, or with any number on such a level. Explore's new rule
+(it swims only for a seen item or back to dry ground, never to bare ground across
+the water) reaches it whenever `avoidWater` is off: with one flask or none, and
+on such a level. It ignores the
 Remnants' new manners (it never trades and treats them as walls). `Bot.boxedIn`
 stays, as a fallback: the game now frees only a seal of all eight cells round
 you (`game.hemmedIn()`), while `boxedIn` acts on any way out the people cut off

@@ -3754,9 +3754,13 @@ turn, command or destination asks afresh, so a declined question is not spent.
 copies are not read.) Explore, and the sweep, swim only to reach an item explore
 wants (its own rule: seen, not left, not spare gear; `game._exploreWanted`) or,
 from the water or ground cut off by it, to get back to `game.mainland()`: a mask
-of the seen, walkable, dry cells joined to `lv.start` (the whole floor, since
-the generator joins every floor cell to the start on foot and islands are quay).
-In the water with nothing to swim for, explore climbs out onto it. Bare ground
+of the seen, walkable, dry cells joined to `lv.start` through seen cells (all
+the dry floor you know, once you have walked it from the stairs, since the
+generator joins every floor cell to the start on foot and islands are quay; after
+a fall, a teleport or a lamp ride it can be little more than the start cell, as
+the ground between is unseen). In the water with nothing to swim for, explore
+climbs out onto it, or, when no known way reaches it, onto the nearest dry
+ground you have seen, and goes on from there on foot. Bare ground
 across the water is left alone, and "Explored." says so (`MSG.wetLeft`). Travel
 is unchanged: a dry way if one is known, else the shortest.
 

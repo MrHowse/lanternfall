@@ -432,6 +432,28 @@ await test('P4 (round ten): from ground cut off by water, explore swims back to 
   assert.equal(w.mainland()[idx(w.level, w.player.x, w.player.y)], 1);
 });
 
+await test('P4 (round ten review): come by a fall or a scroll, the stairs unseen, explore in the water climbs out and goes on on foot', () => {
+  const g = canalGame();
+  const lv = g.level, p = g.player;
+  // Landed in the dark: only the water and its near bank are known, the way to
+  // the up stairs at (3,3) is not, so the mainland is out of reach.
+  lv.seen.fill(0); lv.lit.fill(0);
+  lv.version++;
+  p.x = 14; p.y = 7; g.lightDirty?.(); g.afterMove();
+  flasksOf(g, 2);
+  assert.ok(g.inCanal());
+  assert.equal(g.mainland?.()[idx(lv, 13, 7)] ?? 0, 0, 'the bank is not yet known to join the stairs');
+  assert.equal(g.exploreStep(), null, 'no "nothing left to explore" while treading water');
+  assert.equal(g.inCanal(), false, 'climbed out');
+  assert.equal(p.x, 13);
+  // On foot from there: the near side, and never back into the water for bare ground.
+  let r = null;
+  for (let k = 0; k < 200 && r === null; k++) { r = g.exploreStep(); assert.equal(g.inCanal(), false, 'never back into the water'); }
+  assert.match(String(r), /The rest lies across the water/);
+  assert.ok(p.x < 14, `explored the near side (${p.x},${p.y})`);
+  assert.equal(lv.seen[idx(lv, 3, 3)] > 0, true, 'found the way to the stairs');
+});
+
 await test('P4 (merge review): a landmark canal on another kind of level (hasCanal, not lv.canals) asks before a swim too', () => {
   const g = canalGame();
   delete g.level.canals; // the Drowned Belfry or Lock-gate Three on a streets or sewers level
@@ -457,7 +479,15 @@ await test('P4: a lost flask stops auto and is a bad line with a callout; a cros
   assert.equal(g.interrupt, 'oil');
   const lost = g.s.log.find((e) => /slips from your pack/.test(e.text));
   assert.equal(lost.cls, 'bad');
-  assert.ok(g.fx.some((f) => f.t === 'callout' && f.text === '-1 FLASK') || true);
+  // Round ten review: the callout, and the once-only hint it wakes (canal-flask).
+  const call = g.fx.find((f) => f.t === 'callout' && f.text === '-1 FLASK');
+  assert.ok(call, 'a -1 FLASK callout');
+  const hint = HINTS.find((h) => h.id === 'canal-flask');
+  assert.ok(hint, 'the canal-flask hint');
+  assert.equal(hint.when(g, call), true);
+  assert.equal(hint.when(g, { t: 'tick' }), false);
+  assert.equal(hint.when(g, { ...call, text: 'DODGED' }), false);
+  assert.ok(hint.text.length < 160 && /flask/.test(hint.text) && !/\bpress\b|\[[a-z]\]/i.test(hint.text), 'short, and names no key');
   g.move(1, 0); g.move(1, 0); g.move(1, 0);
   assert.equal(g.inCanal(), false);
   const swims = g.s.log.filter((e) => /canal/.test(e.text) && !/slips/.test(e.text));

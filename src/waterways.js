@@ -74,8 +74,9 @@ export const waterwaysMethods = {
 
   // Round ten: the dry ground you know (seen, walkable, no water) joined to the
   // stairs you came down by, as a cell mask. Explore swims back to it, not on.
-  // (Every floor cell joins the start on foot, and islands are quay, so this is
-  // the whole known floor.)
+  // (Every floor cell joins the start on foot, and islands are quay, so once
+  // walked from the stairs this is the whole known floor; after a fall or a
+  // teleport, the ground between is unseen and it may be the start alone.)
   mainland() {
     const lv = this.level, st = lv.start, out = new Uint8Array(lv.w * lv.h);
     if (!st) return out.fill(1);
@@ -512,6 +513,10 @@ export function guardWater(proto) {
     let found = basePath.call(this, (x, y, i) => isGoal(x, y, i) && (wanted.has(i) || (off && !!home[i])), ...rest);
     if (!found && basePath.apply(this, args)) this._wetLeft = true;
     if (!found && wet) found = basePath.call(this, (x, y, i) => !!home[i], ...rest);
+    // Come by a fall, a scroll or a lamp ride, the ground between you and the
+    // stairs is unseen, so the mainland is out of reach: climb out onto the
+    // nearest dry ground you can see, and explore goes on from there on foot.
+    if (!found && wet) found = basePath.call(this, (x, y, i) => !!lv.seen[i] && lv.tiles[i] !== T.CANAL && (lv.tiles[i] === T.DOOR || this.walkableAt(x, y)), ...rest);
     return found;
   };
   // "Explored": say so when bare ground is left across the water.

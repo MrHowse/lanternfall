@@ -88,8 +88,9 @@ What changed, newest first, written for players. Each entry ends with a short
   trip (`game.swimYes = { key, turn }`, transient, never saved); explore swims
   only for seen items it wants (`game._exploreWanted`) or to get home
   (`game.mainland()`), climbs out of the water when there is nothing to swim
-  for, and says when bare ground is left across the water (`MSG.wetLeft`).
-  `s.swimAsked` is no longer written; old saves keep it, unread. No
+  for (onto the nearest seen dry ground when the mainland is out of known reach,
+  as after a fall or a teleport), and says when bare ground is left across the
+  water (`MSG.wetLeft`). `s.swimAsked` is no longer written; old saves keep it, unread. No
   `SAVE_VERSION` bump. New hint `canal-flask`. Bot rule: `SWIM_ASK`
   (tools/sim.mjs) answers the question at once, from a wrapper round
   `exploreStep` and `travelStep`.

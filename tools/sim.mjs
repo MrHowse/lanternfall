@@ -412,7 +412,9 @@ export class Bot {
     // Round ten (water): explore, the sweep and travel ask before every canal trip
     // that could cost a flask (src/waterways.js). The bot says yes at once, as it
     // did to the old once-a-level question (which a first ask spent). It keeps dry
-    // with spare flasks (avoidWater), so it meets the question only with one flask.
+    // with spare flasks (avoidWater) unless it found no dry way on (swimDepth), so it
+    // meets the question with one flask, or with more on a swimDepth level; explore's
+    // swim rule applies whenever avoidWater is off, with no flask too.
     if (!game.exploreStep.swimYes) {
       for (const name of ['exploreStep', 'travelStep']) {
         const step = game[name];
