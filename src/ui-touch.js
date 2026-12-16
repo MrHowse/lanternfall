@@ -29,6 +29,8 @@ export const EDGE_PX = 16;
 export const SWIPE_PX = 40;
 // The log sheet shows this many of the game's last lines (it keeps 300).
 export const LOG_SHEET_LINES = 200;
+// Both toasts (a hint, a Lore of Ruin find) come in from translateY(-8px): css/style.css.
+export const TOAST_SLIDE = 8;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => (typeof document === 'undefined' ? null : document.getElementById(id));
@@ -116,7 +118,8 @@ export function installTouchUi(UI) {
 
   // The camera's clear box (src/render.js): the strip covers the top of the map
   // in portrait, the guide card opened as a sheet covers the bottom, and the
-  // Lightview key (src/ui-lightview.js) the top, below the strip.
+  // Lightview key (src/ui-lightview.js) and an open hint or Lore of Ruin toast
+  // the top, below the strip.
   P.syncInset = function () {
     if (typeof document === 'undefined' || !this.r) return;
     const strip = $('hud-strip'), gc = $('guide-card'), lv = $('lightview'), stage = $('stage');
@@ -125,7 +128,14 @@ export function installTouchUi(UI) {
     $('play')?.style.setProperty('--strip-h', `${stripH}px`);
     const lvH = this.phone && lv && !lv.hidden && stage ? Math.round(lv.getBoundingClientRect().bottom - stage.getBoundingClientRect().top) + 4 : 0;
     this.lightviewInset = lvH;
-    const top = Math.max(stripH, lvH);
+    // A hint or a Lore of Ruin find, under the strip (src/ui-guide.js hintToast, src/ui-lore.js): you stay
+    // below it while it shows. It slides TOAST_SLIDE px down as it comes in: measured where it will stop.
+    let toastH = 0;
+    if (this.phone && stage) for (const id of ['hint-toast', 'lore-toast']) {
+      const el = $(id);
+      if (el) toastH = Math.max(toastH, Math.round(el.getBoundingClientRect().bottom - stage.getBoundingClientRect().top) + TOAST_SLIDE + 4);
+    }
+    const top = Math.max(stripH, lvH, toastH);
     const bottom = this.phone && gc?.classList.contains('open') ? Math.round(gc.getBoundingClientRect().height) + 8 : 0;
     this.r.inset = { top, right: 0, bottom, left: 0 };
     this.guideInset = bottom; // the card's own share (the move pad adds to the bottom: src/ui-touchctl.js)
@@ -173,6 +183,8 @@ export function installTouchUi(UI) {
 
     const strip = $('hud-strip'), side = $('side'), map = $('map'), stage = $('stage');
     if (typeof ResizeObserver === 'function' && strip) new ResizeObserver(() => this.syncInset()).observe(strip);
+    // A toast coming or going (either kind, any way) moves the clear box.
+    if (typeof MutationObserver === 'function' && stage) new MutationObserver(() => { if (this.phone) this.syncInset(); }).observe(stage, { childList: true });
     strip?.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b || !this.game) return;
       if (this.auto) this.stopAuto();

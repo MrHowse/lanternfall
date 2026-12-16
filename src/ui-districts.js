@@ -1,7 +1,8 @@
 // The district arrival card: when you first set foot on a depth, a card fades
 // in over the map with the district's name, the street's name, the depth and a
-// line of lore. Any key or a click sends it away early. Installed into the UI
-// class with one line at the bottom of src/ui.js.
+// line of lore. Any key or a click sends it away early, or a finger's first
+// touch (src/ui-touchctl.js). Installed into the UI class with one line at the
+// bottom of src/ui.js.
 import { MAX_DEPTH } from './game.js';
 
 export const CARD_FADE_IN = 400; // ms

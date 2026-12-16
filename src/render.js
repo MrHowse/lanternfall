@@ -131,6 +131,7 @@ export class Renderer {
     this.flashes = [];
     this.shake = 0;
     this.cam = null;
+    this.pan = { x: 0, y: 0 }; // looked around by touch (panBy)
     this.hover = null;
     this.hoverPath = null;
     this.target = null;
@@ -153,11 +154,11 @@ export class Renderer {
   // when it would otherwise be off the edge of the map view (so a monster that
   // stops auto-explore is on screen), but never so far that you leave the view.
   // On a phone the view's clear box (insetBox) is what counts: you sit in its
-  // middle, not under the HP strip.
+  // middle, not under the HP strip. A view dragged by a finger (panBy) is aimed that far off.
   camAim(g, pp, cs) {
     const box = insetBox(this.W, this.H, cs, this.inset);
     const aim = { x: pp.x, y: pp.y };
-    const out = () => ({ x: aim.x - box.dx, y: aim.y - box.dy });
+    const out = () => ({ x: aim.x - box.dx + (this.pan?.x || 0), y: aim.y - box.dy + (this.pan?.y || 0) });
     let list = [];
     try { list = g.dangers?.() || []; } catch { list = []; }
     this.dangerList = list; // kept for the edge arrows (drawEdgeDangers), the same frame
@@ -173,7 +174,15 @@ export class Renderer {
     return out();
   }
 
-  setGame(g) { this.g = g; this.disp.clear(); this.cam = null; this.bubble = null; this.floats = []; this.parts = []; this.projs = []; this.beams = []; }
+  // Look around by touch (src/ui-touchctl.js): the view moves dx, dy cells at once, following the finger
+  // without the glide, its middle kept on the level. The next move sets pan back to 0 and the camera glides home.
+  panBy(dx, dy) {
+    const lv = this.g?.level; if (!lv || !this.cam) return;
+    const x = Math.max(0, Math.min(lv.w - 1, this.cam.x + dx)) - this.cam.x, y = Math.max(0, Math.min(lv.h - 1, this.cam.y + dy)) - this.cam.y;
+    this.cam.x += x; this.cam.y += y; this.pan.x += x; this.pan.y += y;
+  }
+
+  setGame(g) { this.g = g; this.disp.clear(); this.cam = null; this.pan = { x: 0, y: 0 }; this.bubble = null; this.floats = []; this.parts = []; this.projs = []; this.beams = []; }
 
   resize() {
     const r = this.c.getBoundingClientRect();
@@ -280,7 +289,7 @@ export class Renderer {
         case 'learn': this.flashes.push({ x: e.x, y: e.y, r: 2, colour: '#ffd27a', t0: now, dur: 900 }); this.burst(e.x, e.y, '#ffe9a8', 10, now, 0.6); break;
         case 'win': this.flashes.push({ x: e.x, y: e.y, r: 12, colour: '#fff1a8', t0: now, dur: 2500 }); break;
         // A new map: drop effects still queued for the old one (a fall's damage number, say).
-        case 'level': this.disp.clear(); this.cam = null; this.bubble = null; this.floats = []; this.parts = []; this.flashes = []; this.projs = []; this.beams = []; break;
+        case 'level': this.disp.clear(); this.cam = null; this.pan = { x: 0, y: 0 }; this.bubble = null; this.floats = []; this.parts = []; this.flashes = []; this.projs = []; this.beams = []; break;
         case 'spot': this.flashes.push({ x: e.x, y: e.y, r: 0.6, colour: '#ffb860', t0: now, dur: 600 }); break;
         case 'trap': this.flashes.push({ x: e.x, y: e.y, r: 1.5, colour: TRAP_FX[e.kind] || '#ff8a5a', t0: now, dur: 700 }); this.burst(e.x, e.y, TRAP_FX[e.kind] || '#ff8a5a', 18, now, 1.3); break;
         case 'noise': if (this.g?.vis?.[idx(this.g.level, e.x, e.y)] || Math.hypot(e.x - this.g.player.x, e.y - this.g.player.y) <= 8) (this.rings ||= []).push({ x: e.x, y: e.y, colour: '#d8cfb8', maxR: e.r, dur: 650 + e.r * 40, t0: now, width: 1.5 }); break;

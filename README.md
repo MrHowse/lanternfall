@@ -87,7 +87,8 @@ the address turns on the performance meter on a phone.
 
 **Playing with a finger.** Hold a finger on anything (a square, a monster, a
 row in the panel) to read it, and pinch the map to zoom (a phone starts a
-little further out). A move pad sits over the map: tap an arrow to step or
+little further out), or drag it to look around; your next step brings the
+view back. A move pad sits over the map: tap an arrow to step or
 attack, hold it to run; its middle waits, and held it rests (Text and hints
 moves it to the left or turns it off). The action bar puts what you can do
 where you stand first (ride the lamp line, pick up, take the stairs, knock),
@@ -824,6 +825,15 @@ and the headline sits at 9.2%, low in the 8-12% band, where a point of wins
 matters more than the dry line. The kilns' oil went up (150 to 190 a kiln), so
 the economy is not short at a given depth. The rule is in roadmap.md's Parked
 section.
+
+**Round ten (the phone).** The bot ignores all of it (UI only): dragging the map
+to look around (`renderer.panBy`, `renderer.pan`), the clear box counting a hint
+or Lore of Ruin toast, the arrival card going at a finger's first touch, the
+quiet focus after a sheet closes, the 44 px controls and the sticky way out of
+the Character sheet and Help. The new hint (`touch-pan`) reads
+`game.touchControls`, which only the browser sets, so the bot never sees it.
+The 200-run sim (`node tools/sim.mjs 200 --calling all --jobs 2 --json`) is
+identical run for run before and after this batch.
 
 **The long-game budget.** `--chronicle empty|veteran|veteran-magic|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty

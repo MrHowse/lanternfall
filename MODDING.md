@@ -5272,10 +5272,16 @@ the screen should know four things.
   `src/ui-lantern.js` and the status chips from `ui.statusChips()`.
 - **The camera's clear box.** `renderer.inset = { top, right, bottom, left }` (CSS
   px) is the part of the canvas something covers; `ui.syncInset()` sets it from
-  the strip, an open guide card and, on a phone, the Lightview key under the strip. `insetBox(W, H, cs, inset)` in
+  the strip, an open guide card and, on a phone, the Lightview key under the strip
+  and an open hint or Lore of Ruin toast (`#hint-toast`, `#lore-toast`: a
+  MutationObserver on `#stage` re-measures as either comes or goes). `insetBox(W, H, cs, inset)` in
   `src/render.js` gives the box's centre offset and half size in cells, and
   `camAim` and the edge arrows use it. Something new that covers the map should
-  set its edge here.
+  set its edge here. A finger dragging the map looks around:
+  `renderer.panBy(dx, dy)` moves the view by cells at once (its middle kept on
+  the level) and adds to `renderer.pan`, which `camAim` adds to its aim; the UI
+  sets `renderer.pan` back to `{ x: 0, y: 0 }` after the next move, wait or run
+  step (`src/ui-touchctl.js`), and a new level or game does too.
 - **The log is patched, not rewritten.** `renderLog` writes only what changed
   (`logPatch(old, rows)` in `src/ui.js` returns `{ drop, keep }`), follows the
   newest line from a scroll listener (`ui.logAtBottom`) and scrolls on the next

@@ -293,6 +293,9 @@ html.reduce-motion .bar i{transition:none}
   #stage #guide-card .off{min-height:44px}
   #modal #sheet .help-tabs button{min-height:44px}
   #sheet .snd input[type=range]{min-height:44px}
+  #modal #sheet .lore-tabs button,.chron .tabs button{min-height:44px}
+  .btn.mini{min-height:44px;min-width:44px}
+  #rd-zout,#rd-zin{min-width:44px}
 }
 /* Text size Small zooms sheets to .9: their text fields stay at 16 px, or iOS zooms the page on focus. */
 html[data-fs="small"] #sheet :is(input,textarea):not([type=range]):not([type=file]){font-size:calc(16px / .9)}
@@ -355,7 +358,7 @@ html[data-fs="small"] #sheet :is(input,textarea):not([type=range]):not([type=fil
   #stage:has(> #guide-card:not(.open)) #banner{top:calc(var(--strip-h, 0px) + 58px)}
   #stage:has(> #guide-card:not(.open):not([hidden])) #hint-toast{top:calc(var(--strip-h, 0px) + 58px)}
   /* A find in the Lore of Ruin: below the strip too, not over it (it waits while a hint is up: src/ui-lore.js). */
-  #stage #lore-toast{top:calc(var(--strip-h, 0px) + 8px);max-width:calc(100% - 16px)}
+  #stage #lore-toast{top:calc(var(--strip-h, 0px) + 8px);max-width:calc(100% - 16px);width:max-content}
   #stage:has(> #guide-card:not(.open):not([hidden])) #lore-toast{top:calc(var(--strip-h, 0px) + 58px)}
   #banner{top:calc(var(--strip-h, 0px) + 6px);white-space:normal;width:max-content;max-width:calc(100% - 16px);text-align:center;font-size:14px;padding:6px 10px}
   #stage #guide-card{left:8px;right:auto;top:calc(var(--strip-h, 0px) + 6px);width:auto;max-width:calc(100% - 16px);padding:0 4px 0 10px}
@@ -372,6 +375,13 @@ html[data-fs="small"] #sheet :is(input,textarea):not([type=range]):not([type=fil
   #modal{padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
   #sheet{padding:16px;overscroll-behavior:contain}
   .btns.sticky{bottom:-16px;margin-bottom:-16px}
+  /* The way out stays in view while a long sheet scrolls: the Character sheet's Close, Help's last row. */
+  #sheet .btns:has(> #ch-close),#sheet .help-foot{position:sticky;bottom:-16px;z-index:1;background:var(--panel);padding:10px 0}
+  #sheet .btns:has(> #ch-close){margin-bottom:-16px}
+  /* With a finger, Help's last row is one row, swiped sideways for the rest (beats src/ui-help.js's wrap). */
+  html.touch #modal #sheet .help-foot{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  html.touch #sheet .help-foot::-webkit-scrollbar{display:none}
+  html.touch #sheet .help-foot .btn{flex:none}
   #sheet h2{font-size:28px}
   .shop-head{flex-wrap:wrap}
   /* Sound and motion: label, then the slider across the sheet. */
@@ -415,6 +425,8 @@ html.touch #tbar{display:contents}
 html.touch #actions > button{display:none}
 #actions .ctx{border-color:#ffb86099;color:#ffe0b0;background:#2a2216}
 #actions [data-act="light"][aria-expanded="true"]{border-color:var(--amber);background:#2a2216}
+/* The arrival card goes at a finger's first touch, and the touch still acts (src/ui-touchctl.js): its plate takes none. */
+html.touch #district-card .plate{pointer-events:none}
 /* The move pad, over the map's bottom right (bottom left when set to Left, and on a phone on its side). */
 #pad{position:absolute;right:10px;bottom:10px;z-index:3;display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px);gap:4px;touch-action:none;opacity:.6;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #pad.left{right:auto;left:10px}

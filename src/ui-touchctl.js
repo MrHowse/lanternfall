@@ -33,6 +33,7 @@ import { SPILL } from './data/surfaces.js';
 import { FLASH, LANCE } from './data/lanternarts.js';
 import { T } from './tiles.js';
 import { tileAt } from './mapgen.js';
+import { EDGE_PX } from './ui-touch.js';
 
 // The main pointer is a finger, and there is no mouse or trackpad beside it.
 export const TOUCH_MQ = '(pointer: coarse)';
@@ -54,8 +55,10 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // state: { ph: 'idle' | 'down' | 'held' | 'moved' | 'pinch' | 'after', ptrs: { id: {x, y} }, x0, y0, t0, d0 }
 // ev: { type: 'down' | 'move' | 'up' | 'cancel' | 'tick', id, x, y, t }
 // Returns { state, out }: out is null, 'tap', 'hold', 'cancel', 'pinch-start',
-// { pinch: scale, mx, my }, 'pinch-end' or 'swallow' (the finger lifted after a
-// hold: eat its click). One touch never gives both 'hold' and 'tap'.
+// { pinch: scale, mx, my }, 'pinch-end', 'swallow' (the finger lifted after a
+// hold: eat its click) or { pan: [dx, dy] } (a finger that wandered past MOVE_PX
+// drags the view: pixels since the last one). One touch never gives two of
+// 'hold', 'tap' and a pan.
 export const gestureStart = () => ({ ph: 'idle', ptrs: {} });
 export function touchGesture(state, ev) {
   const s = { ...state, ptrs: { ...state.ptrs } };
@@ -78,7 +81,8 @@ export function touchGesture(state, ev) {
     case 'move': {
       if (!s.ptrs[ev.id]) return { state: s, out: null };
       s.ptrs[ev.id] = { x: ev.x, y: ev.y };
-      if (s.ph === 'down' && ev.id === s.id && Math.hypot(ev.x - s.x0, ev.y - s.y0) > MOVE_PX) { s.ph = 'moved'; return { state: s, out: 'cancel' }; }
+      if (s.ph === 'down' && ev.id === s.id && Math.hypot(ev.x - s.x0, ev.y - s.y0) > MOVE_PX) { s.ph = 'moved'; s.lx = ev.x; s.ly = ev.y; return { state: s, out: { pan: [ev.x - s.x0, ev.y - s.y0] } }; }
+      if (s.ph === 'moved' && ev.id === s.id) { const d = [ev.x - s.lx, ev.y - s.ly]; s.lx = ev.x; s.ly = ev.y; return { state: s, out: { pan: d } }; }
       if (s.ph === 'pinch' && n() >= 2) {
         const [a, b] = pair();
         return { state: s, out: { pinch: dist(a, b) / s.d0, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 } };
@@ -101,7 +105,7 @@ export function touchGesture(state, ev) {
       if (ev.type === 'cancel') return { state: s, out: ph === 'down' ? 'cancel' : null };
       if (ph === 'down') return { state: s, out: ev.t - s.t0 >= HOLD_MS ? 'hold' : 'tap' };
       if (ph === 'held') return { state: s, out: 'swallow' };
-      return { state: s, out: null }; // a drag: nothing
+      return { state: s, out: null }; // a drag: nothing more (it looked around as it went; no tap, no swallow)
     }
   }
   return { state: s, out: null };
@@ -556,16 +560,21 @@ export function installTouchControls(UI, KEYMAP = {}) {
     for (const q of ['(orientation: landscape)']) matchMedia(q).addEventListener?.('change', () => setTimeout(() => this.placePad(), 0));
     env();
 
+    // The arrival card (src/ui-districts.js) goes at a finger's first touch on the map, the pad or the bar,
+    // as it goes at a key, and the touch still acts: on touch its plate takes no touches (css/style.css).
+    for (const el of [stage, actions]) el?.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && this.districtCard) this.hideDistrictCard(); }, true);
+
     // Which pointer pressed last (two taps to aim are for a finger; a mouse keeps one click).
     map?.addEventListener('pointerdown', (e) => { this.lastPointer = e.pointerType; }, { capture: true });
 
     // ----- the map: hold to read, pinch to zoom -----
-    let gs = gestureStart(), timer = 0, swallowUntil = 0, z0 = 0, held = null;
+    let gs = gestureStart(), timer = 0, swallowUntil = 0, z0 = 0, held = null, edge = false;
     const feed = (ev) => {
       const r = touchGesture(gs, ev); gs = r.state;
       const o = r.out;
       if (o === 'hold') { clearTimeout(timer); timer = 0; if (held && this.game && !this.modalKey) this.inspectAt(held.x, held.y); swallowUntil = performance.now() + SWALLOW_MS; }
       else if (o === 'cancel') { clearTimeout(timer); timer = 0; }
+      else if (o && typeof o === 'object' && o.pan) { clearTimeout(timer); timer = 0; if (!edge && this.game?.level) this.r.panBy(-o.pan[0] / this.r.zoom, -o.pan[1] / this.r.zoom); }
       else if (o === 'pinch-start') {
         clearTimeout(timer); timer = 0; this.endInspect(); z0 = this.r.zoom;
         swallowUntil = performance.now() + 60000;
@@ -586,6 +595,8 @@ export function installTouchControls(UI, KEYMAP = {}) {
       // A card is up: this tap only puts it away.
       if (this.inspecting && !Object.keys(gs.ptrs).length) { this.endInspect(); swallowUntil = performance.now() + SWALLOW_MS; gs = gestureStart(); return; }
       held = { x: e.clientX, y: e.clientY };
+      // A first finger in the right edge's strip on a phone opens the drawer (src/ui-touch.js): it does not look around.
+      if (!Object.keys(gs.ptrs).length) edge = !!this.phone && e.clientX >= map.getBoundingClientRect().right - EDGE_PX;
       feed({ type: 'down', id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() });
       if (gs.ph === 'down') { clearTimeout(timer); timer = setTimeout(() => feed({ type: 'tick', t: performance.now() }), HOLD_MS); }
     }, { capture: true });
@@ -674,6 +685,10 @@ export function installTouchControls(UI, KEYMAP = {}) {
     // A card read before a turn passed (or a step) shows old facts: put it away.
     if (this.inspecting && (!g?.player || this.inspectAtTurn !== `${g.s.turn}:${g.player.x},${g.player.y}`)) this.endInspect();
     const r = after.apply(this, a);
+    // A view dragged to look around (renderer.panBy) comes back with the next move, wait or run step;
+    // a sheet closing or the drawer opening passes no turn and leaves it where you looked.
+    const k = this.game?.player ? `${this.game.s.depth}:${this.game.s.turn}:${this.game.player.x},${this.game.player.y}` : '';
+    if (k !== this.panKey) { this.panKey = k; if (this.r) this.r.pan = { x: 0, y: 0 }; }
     if (this.touch && this.game) { this.renderTouchBar(); if (this.trayOpen) this.renderTray(); }
     if (this.game && this.padShownFor !== this.game.s.over + ':' + !!this.game.player) { this.padShownFor = this.game.s.over + ':' + !!this.game.player; this.placePad?.(); }
     return r;

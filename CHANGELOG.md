@@ -51,6 +51,24 @@ What changed, newest first, written for players. Each entry ends with a short
   with "Explore can't settle". Now only a vent beside you is stepped round (one
   further off has blasted before you get there); travel and explore still wait
   a turn rather than step onto one about to blast.
+- **Look around on a phone.** Drag the map with one finger to see past the
+  edge of the view; your next step, wait or run brings it back. A tap, a hold,
+  a pinch, the pad and the edge swipe for the panel work as before. A new hint
+  teaches it from depth 2, and Help's Touch tab and What's new say so.
+- **Smaller fixes on a phone.** The camera keeps you below a hint or a Lore of
+  Ruin find while it shows (the first hint sat on you on an iPhone), and a
+  find's card is as wide as the screen allows instead of a tall half-width
+  column. The arrival card goes at your first touch, and the touch still acts
+  (a pad tap under it was lost on a phone turned sideways, and a tap on the pad
+  left the card up). The Character sheet's Close and Help's last row of buttons
+  stay in view while the sheet scrolls (Close was half a screen below the fold;
+  Help's row is one row, swiped sideways for the rest). The Chronicle's and the
+  Character sheet's tabs, the small buttons (Mods on the title screen, Turn on,
+  Turn off and Remove in Mods, Give up on the town board) and the map zoom's −
+  and + are now a full finger's size.
+- **No tip left hanging.** Closing a sheet no longer leaves its button's tip
+  up (Help's "Help (?)" after Esc); focus still goes back to the button, and
+  Tab shows tips as before.
 
 ### For modders, the bot and tools (round ten)
 
@@ -109,6 +127,26 @@ What changed, newest first, written for players. Each entry ends with a short
   dry at least once 58 to 42. The oil signal (the guard's dry line rising
   with the sweep) is recorded in README's bot section, with the pass-through
   rule that was measured and not taken (roadmap.md, Parked).
+- The phone (UI only; the bot ignores all of it, and the 200-run sim is
+  identical run for run before and after): `renderer.panBy(dx, dy)` and
+  `renderer.pan` (src/render.js; `camAim` adds the pan, a new level or game
+  clears it) and the gesture reducer's new out `{ pan: [dx, dy] }`
+  (src/ui-touchctl.js `touchGesture`: a finger past `MOVE_PX` pans instead of
+  `'cancel'`; a first finger in the right edge's `EDGE_PX` on a phone does not);
+  the UI clears the pan after the next turn or step (`ui.panKey`). New hint
+  `touch-pan`. `ui.syncInset()` counts an open `#hint-toast` or `#lore-toast` on
+  a phone (`TOAST_SLIDE`, src/ui-touch.js; a MutationObserver on `#stage`
+  re-measures). `focusOpener` gives focus back with `UI.quietFocus` set, so no
+  tip shows. The arrival card goes at a finger's `pointerdown` on the stage or
+  the bar (`html.touch #district-card .plate` takes no touches). CSS: the coarse
+  block's 44 px for `.lore-tabs`, `.chron .tabs`, `.btn.mini`, `#rd-zout`,
+  `#rd-zin`; the PHONE block's sticky `#sheet .btns:has(> #ch-close)` and
+  `#sheet .help-foot` (one sideways row on touch). MODDING.md's camera paragraph
+  says so. Tested in Chromium with Playwright's iPhone 15 (both ways up), Pixel
+  7 and iPhone SE descriptors only; real iOS Safari (a click after a moved touch,
+  implicit pointer capture, sticky inside the sheet) is unverified. On the
+  320 px iPhone SE (2016) at Text size Large the first hint still covers you
+  (22 px; 161 px before); at Normal it now clears by 1 px.
 
 ## Back up the stairs, and on your phone (December 2026)
 

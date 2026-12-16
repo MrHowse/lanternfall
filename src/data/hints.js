@@ -385,6 +385,10 @@ export const HINTS = [
   // UI where a finger is the only pointer, so the bot never sees this.
   { id: 'touch', when: (g, e) => tick(e) && below(g) && !!g.touchControls,
     text: 'Hold a finger on anything to read it. Pinch to zoom. The pad moves you: hold an arrow to run; its middle waits. Light holds the lantern’s dial and arts.' },
+  // Round ten, the phone: drag the map to look around (src/ui-touchctl.js, renderer.panBy), from depth 2,
+  // once the first touch hint has had its turn. Browser only (touchControls), so the bot never sees this.
+  { id: 'touch-pan', when: (g, e) => tick(e) && (g?.s?.depth || 0) >= 2 && !!g.touchControls,
+    text: 'Drag the map with one finger to look around. Your next step brings the view back to you.' },
   // ---- the sweep, batch Playability (P5, P10): texts that fit who you are ----
   { id: 'oil-out-flask', when: (g, e) => tick(e) && below(g) && P(g).oil <= 0 && !P(g).lantern && !g.onDawnRoad?.() && !!P(g).inv?.some((it) => it.type === 'oil'),
     text: 'Your lantern is dry, but you carry oil. Use a flask from your pack to fill it before you go on.', key: 'i' },

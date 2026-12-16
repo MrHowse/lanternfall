@@ -1331,7 +1331,9 @@ export class UI {
     const near = () => { const all = box?.querySelectorAll('button, [tabindex]') || []; return r.i >= 0 ? all[Math.min(r.i, all.length - 1)] : null; }; // a row used up or dropped: its neighbour
     // (A dial notch or lantern button is looked for only in its own block: another block has its own.)
     const el = r.el.isConnected ? r.el : (r.sel && (box?.querySelector(r.sel) || (!/^\[data-(dial|lact)=/.test(r.sel) && document.querySelector(r.sel)))) || near();
-    if (el && !el.disabled && el.getClientRects().length) el.focus({ preventScroll: true });
+    // Focus going back is not the keyboard moving it: no tip comes up (src/ui-tips.js reads quietFocus), or
+    // "Help (?)" hangs over the screen after Esc. The next Tab shows tips again.
+    if (el && !el.disabled && el.getClientRects().length) { const q = UI.quietFocus; UI.quietFocus = true; try { el.focus({ preventScroll: true }); } finally { UI.quietFocus = q; } }
   }
 
   // Escape on the map (Playability P7): never straight out of a fight. Swallowed

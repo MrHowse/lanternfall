@@ -225,7 +225,7 @@ export const HELP_TABS = [
     html: () => `
       <p>On a phone the screen holds still: the map, two lines of the log, and the actions along the bottom (swipe them sideways for more).</p>
       <ul class="help-list">
-        <li><b>Tap</b> a square to walk there, a monster to fight it, yourself to wait or take what is underfoot. <b>Hold</b> a finger on anything (a square, a monster, a panel row) to read it; the next tap puts the card away. <b>Pinch</b> the map to zoom.</li>
+        <li><b>Tap</b> a square to walk there, a monster to fight it, yourself to wait or take what is underfoot. <b>Hold</b> a finger on anything (a square, a monster, a panel row) to read it; the next tap puts the card away. <b>Pinch</b> the map to zoom, <b>drag</b> it to look around.</li>
         <li><b>The pad</b> over the map: tap an arrow to step or attack, hold it to run. Its middle waits (never the stairs); hold it to rest. Text and hints moves it left or turns it off.</li>
         <li><b>The bar</b> puts what you can do here first: ride the lamp line, pick up, take the stairs. <b>More</b> holds the rest: describe, the Chronicle, zoom, Sound and motion.</li>
         <li><b>Light</b>, or the lantern on the strip, opens the tray: the dial’s four notches (no time passes), Flash, Lance, Spill, Set down, Lightview, Knock.</li>
