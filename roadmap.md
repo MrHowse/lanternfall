@@ -602,7 +602,7 @@ These are guesses, to see where pressure will come from. They are not measuremen
 | 7. Endings | 0 headline | Bot picks END HERE; dawn wins reported apart |
 | Magic and the Chapel | Blessings +0.5 to +1.5, relics 0 to +0.5, the two callings tuned to the pooled rate | `--no-chapel` A/B; prices; Warden HP; veteran about 0 (only unlock totals) |
 | 8-10. Long game (veteran) | Item guesses add up to about +4.5 (Ama +0.5, Echoes +0.5, Ledger +0.5, Emberwell +1, vigils +2). Measured with all of groups 8-10 in: +0.7 (veteran 11.0% against empty 10.3%, 1000 runs, the Warden remembers more at `WARDEN_DEEDS.hp` 10; at 5 it was +2.0); after the sweep merge +1.1 (veteran 10.4% against 9.3%); round ten's base 2b42edb +1.2 (10.4% against 9.2%), round ten as it ships +2.6 (12.6% against 10.0%; Parked) | Budget is +2: veteran fixture against an empty Chronicle; the Warden remembers more (`WARDEN_DEEDS.hp` 15 measured -0.2, 30 -2.2); breadth, not stats |
-| Bot scroll pass | +2.5 measured (800 `--calling all`, 11.9% against 9.4%; +4.1 with `BOT_SCROLLS.dead=1`, which ships off) | `--old-scrolls` A/B; `BOT_SCROLLS` knobs, never game numbers |
+| Bot scroll pass | +2.5 measured (800 `--calling all`, 11.9% against 9.4%; +4.1 with `BOT_SCROLLS.dead=1`, which ships off); merged onto round ten (2b42edb..06dfbd2) the 1000-run balance guard reads 9.0% (95% 7.4-10.9%, 0 stuck) against round ten's own 10.0% (8.3-12.0%) on the same seeds, not paired, so on the new base the pass moves the headline by about -1 point, within chance | `--old-scrolls` A/B; `BOT_SCROLLS` knobs, never game numbers |
 | 1-3, 11-14 | 0 | None needed |
 
 The headline sim runs with no Chronicle (`tools/sim.mjs:977`), so it cannot see long-game power; only the veteran fixture can.
