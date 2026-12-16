@@ -29,6 +29,28 @@ What changed, newest first, written for players. Each entry ends with a short
   give their numbers. The damage you see never reads below 1, as a landed blow
   never does (a felted ring on a dagger shows 1-3, not 0-3). Help's Lantern tab
   adds that Wick halves light bonuses.
+- **Canals ask before every swim.** Explore, its look round a level that has
+  filled up again, and travel now ask before each swim that could cost you a
+  flask, not only the first on a level, and the question says how many strokes
+  it is and that each has a 1 in 10 chance to take a flask. Press the same key
+  again to swim; one question covers the whole trip, even over two canals. Say
+  no by doing anything else and the next swim asks again (before, a question
+  you turned down was spent for the level). Explore no longer swims out to bare
+  ground across the water: it swims for something it has seen, or to bring you
+  back to dry ground from an island, says when the rest lies across the water,
+  and climbs out if you are in the water with nowhere worth swimming to. A new
+  hint comes up the first time the canal takes a flask, and Help's City tab says
+  you are asked.
+- **The Remnants never pen you in.** At peace they no longer drift into the
+  cells round you while you rest, and if you are ever hemmed in, one steps back
+  at once to let you by, and says so (with a hint the first time). Before,
+  resting in a corner of their hold could wall you in for good, and with a dry
+  lantern every bump only opened talk: there was no way out.
+- **Explore no longer dithers in the Wickworks.** A vent about to blast far down
+  its way made explore turn round for a turn and then back, until it stopped
+  with "Explore can't settle". Now only a vent beside you is stepped round (one
+  further off has blasted before you get there); travel and explore still wait
+  a turn rather than step onto one about to blast.
 
 ### For modders, the bot and tools (round ten)
 
@@ -60,6 +82,32 @@ What changed, newest first, written for players. Each entry ends with a short
   sample of 40 seeds, 11 such levels, 5 had the well or a small side room
   moved); every other level is unchanged, and a seed still makes the same
   level every time. The bot ignores it.
+- Canals (src/waterways.js): explore and travel ask before every canal trip,
+  naming its strokes and odds (`MSG.askSwim(n, how, k)`, k the canal cells on
+  the whole path); a declined question is no longer spent; one yes covers one
+  trip (`game.swimYes = { key, turn }`, transient, never saved); explore swims
+  only for seen items it wants (`game._exploreWanted`) or to get home
+  (`game.mainland()`), climbs out of the water when there is nothing to swim
+  for, and says when bare ground is left across the water (`MSG.wetLeft`).
+  `s.swimAsked` is no longer written; old saves keep it, unread. No
+  `SAVE_VERSION` bump. New hint `canal-flask`. Bot rule: `SWIM_ASK`
+  (tools/sim.mjs) answers the question at once, from a wrapper round
+  `exploreStep` and `travelStep`.
+- The Remnants (src/remnants.js): `game.hemmedIn()`; a member beside a
+  hemmed-in player steps back at once (never onto the hold's doorway cell),
+  logs `REMNANT_TEXT.makeRoom(name)` and pushes its `'move'` effect with
+  `room: true` (new hint `remnant-room`); no idle step ends beside you. The bot
+  ignores it; `Bot.boxedIn` stays as a fallback for other seals.
+- `pathTo` (src/game.js) dodges a Wickworks vent due next turn only when it is
+  beside you (seed dry-41, depth 9: explore turned back and forth on a far
+  vent's beat). The bot meets it through the engine's explore and travel.
+- Help's City tab is at 279 of its 280 words after this round's trims: the next
+  change to it must trim something.
+- The plan's A/B (200 fresh seeds, `--seed-prefix oilab --calling all`), this
+  batch against the one before: wins 37 to 34 (p=0.73), 0 stuck, 0 errors,
+  dry at least once 58 to 42. The oil signal (the guard's dry line rising
+  with the sweep) is recorded in README's bot section, with the pass-through
+  rule that was measured and not taken (roadmap.md, Parked).
 
 ## Back up the stairs, and on your phone (December 2026)
 

@@ -2478,6 +2478,7 @@ export class Game {
     // with the pack nearly full is left lying (P3), a disguise's look as the item.
     for (const it of this.s.items) if (it.seen && ((!this.s.ignore[it.id] && !this.spareGear(it)) || (room && this.s.ignore[it.id] === 'full'))) wanted.add(idx(lv, it.x, it.y));
     for (const q of this.guisesShown()) if (!q.it || !this.spareGear(q.it)) wanted.add(idx(lv, q.x, q.y)); // a mimic's disguise, as the item it passes for
+    this._exploreWanted = wanted; // round ten: what explore may swim for (src/waterways.js pathToDryFirst)
     // perf: remembered per cell (0 unknown, 1 yes, 2 no), since a failed explore searches up to four times
     const w = lv.w, h = lv.h, seen = lv.seen, memo = new Uint8Array(w * h);
     // Mapped but never in view counts as unexplored. What stands right beside you

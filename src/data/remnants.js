@@ -120,6 +120,8 @@ export const REMNANT_TEXT = {
   leave: 'You nod and step back. They go back to their work.',
   // Bumping one with your lantern at Open or brighter.
   bright: (name) => `The ${name} shields their eyes and will not talk to that light. Turn it down to Wick, or shut it. Move into them again to attack.`,
+  // Round ten: hemmed in by them at peace, one steps aside (src/remnants.js remnantIdle).
+  makeRoom: (name) => `The ${name} steps back to let you by.`,
   stumble: (name) => `You stumble against the ${name}. They steady you, not kindly.`,
   angered: (people) => `${people.name.replace(/^the /, 'The ')} drop what they are holding. They will not trade with you again.`,
   spare: (lower, name) => `${lower} The ${name} has done nothing to deserve that.`,

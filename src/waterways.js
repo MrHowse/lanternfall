@@ -44,7 +44,11 @@ const MSG = {
   // Playability P4: a crossing is one line, a lost flask stops you, and the
   // first swim on a level that would cost flasks asks first.
   crossed: (lit, lost) => `You swim the canal${lit ? ', lantern held up and shuttered,' : ''} and haul yourself out${lost ? `, ${lost} flask${lost === 1 ? '' : 's'} of oil the poorer` : ''}.`,
-  askSwim: (n, how) => `The way on is through the canal. Each stroke may cost one of your ${n} flask${n === 1 ? '' : 's'} of oil. ${how} again to swim.`,
+  // Round ten: asked before every trip explore, the sweep or travel would swim from
+  // dry ground, with its strokes (the canal cells on the whole path) and the odds.
+  askSwim: (n, how, k = 1) => `The way on is through the canal. It is ${k} stroke${k === 1 ? '' : 's'}, and each has a 1 in ${Math.round(1 / WATER.spoil)} chance to cost ${n === 1 ? 'your only flask' : `one of your ${n} flasks`} of oil. ${how} again to swim.`,
+  // Round ten: explore leaves bare ground across the water alone, and says so.
+  wetLeft: ' The rest lies across the water, with nothing seen there worth a swim.',
 };
 const ENTER = new Set([MSG.enter, MSG.enterDark, MSG.enterStone]);
 
@@ -66,6 +70,32 @@ export const waterwaysMethods = {
   hasCanal() {
     const lv = this.level;
     return !!lv && (!!lv.canals || lv.tiles.includes(T.CANAL));
+  },
+
+  // Round ten: the dry ground you know (seen, walkable, no water) joined to the
+  // stairs you came down by, as a cell mask. Explore swims back to it, not on.
+  // (Every floor cell joins the start on foot, and islands are quay, so this is
+  // the whole known floor.)
+  mainland() {
+    const lv = this.level, st = lv.start, out = new Uint8Array(lv.w * lv.h);
+    if (!st) return out.fill(1);
+    const was = this.avoidWater;
+    this.avoidWater = true;
+    try {
+      const q = [idx(lv, st.x, st.y)];
+      out[q[0]] = 1;
+      for (let h = 0; h < q.length; h++) {
+        const i = q[h], x = i % lv.w, y = (i / lv.w) | 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy;
+          if (!inside(lv, nx, ny)) continue;
+          const j = ny * lv.w + nx, t = lv.tiles[j];
+          if (out[j] || !lv.seen[j] || t === T.CANAL || !(t === T.DOOR || this.walkableAt(nx, ny))) continue;
+          out[j] = 1; q.push(j);
+        }
+      }
+    } finally { this.avoidWater = was; }
+    return out;
   },
 
   // ---- filters ----
@@ -423,8 +453,9 @@ export function guardWater(proto) {
     return baseRest.apply(this, args);
   };
   // - exploreStep and travelStep (auto-explore and travel, not the bot's own
-  //   steps): once a level, before a path first takes you into a canal while
-  //   you carry oil flasks, stop and say what a swim may cost (Playability P4).
+  //   steps): before a path takes you into a canal from dry ground while you
+  //   carry oil flasks, stop and say what the swim may cost (Playability P4;
+  //   round ten: every trip, not once a level).
   for (const [name, how] of [['exploreStep', 'Explore'], ['travelStep', 'Do the same']]) {
     const base = proto[name];
     proto[name] = function swimAsking(...args) {
@@ -436,26 +467,61 @@ export function guardWater(proto) {
       return r;
     };
   }
+  // Round ten: the yes covers one trip, not one leg. game.swimYes = { key, turn }
+  // (transient, never saved): key is the command, the depth and the path's last
+  // cell. The same command again at once is the yes, and it holds while each
+  // turn takes a step of the same trip (a path into the water, a spit of bank,
+  // back in). Any other turn, command or destination asks afresh, so a declined
+  // question is not spent. (s.swimAsked, the old once-a-level mark, is no longer written.)
   const baseAlong = proto.stepAlong;
   proto.stepAlong = function stepAlongAskSwim(path) {
     const how = this._swimAsk, s = this.s;
-    if (how && this.hasCanal() && path?.length && !this.inCanal() && this.inCanal(path[0][0], path[0][1])) {
+    if (!how || !path?.length || !this.hasCanal()) return baseAlong.call(this, path);
+    const [ex, ey] = path[path.length - 1], key = `${how}:${s.depth}:${ex},${ey}`;
+    const yes = this.swimYes?.key === key && this.swimYes.turn === s.turn;
+    if (!yes && !this.inCanal() && this.inCanal(path[0][0], path[0][1])) {
       const n = this.player.inv.find((it) => it.type === 'oil')?.qty || 0;
-      if (n > 0 && !this.wornWith?.('swimmer') && !(s.swimAsked ||= {})[s.depth]) {
-        s.swimAsked[s.depth] = true;
-        this._swimSaid = MSG.askSwim(n, how);
+      if (n > 0 && !this.wornWith?.('swimmer')) {
+        this.swimYes = { key, turn: s.turn };
+        this._swimSaid = MSG.askSwim(n, how, path.filter(([x, y]) => this.inCanal(x, y)).length);
         return false;
       }
     }
-    return baseAlong.call(this, path);
+    const r = baseAlong.call(this, path);
+    if (this.swimYes) this.swimYes = yes ? { key, turn: s.turn } : null; // the trip goes on, or it is over
+    return r;
   };
   const basePath = proto.pathTo;
   proto.pathTo = function pathToDryFirst(...args) {
-    if (this.avoidWater || this.swimFree || !this.hasCanal() || this.inCanal()) return basePath.apply(this, args);
-    this.avoidWater = true;
-    let path;
-    try { path = basePath.apply(this, args); } finally { this.avoidWater = false; }
-    return path || basePath.apply(this, args);
+    if (this.avoidWater || this.swimFree || !this.hasCanal()) return basePath.apply(this, args);
+    const wet = this.inCanal();
+    if (!wet) {
+      this.avoidWater = true;
+      let path;
+      try { path = basePath.apply(this, args); } finally { this.avoidWater = false; }
+      if (path) return path;
+    }
+    if (this._swimAsk !== 'Explore') return basePath.apply(this, args);
+    // Round ten: explore (and the sweep) swims only to reach an item it wants
+    // (explore's own rule, game._exploreWanted), or to get back to the mainland
+    // when you are in the water or cut off; never to look at bare ground across
+    // the water. In the water with nothing to swim for, it climbs out.
+    const [isGoal, ...rest] = args, lv = this.level, home = this.mainland(), p = this.player;
+    const wanted = this._exploreWanted || new Set();
+    const off = wet || !home[idx(lv, p.x, p.y)];
+    let found = basePath.call(this, (x, y, i) => isGoal(x, y, i) && (wanted.has(i) || (off && !!home[i])), ...rest);
+    if (!found && basePath.apply(this, args)) this._wetLeft = true;
+    if (!found && wet) found = basePath.call(this, (x, y, i) => !!home[i], ...rest);
+    return found;
+  };
+  // "Explored": say so when bare ground is left across the water.
+  const baseExplore = proto.exploreStep;
+  proto.exploreStep = function exploreWetLeft(...args) {
+    this._wetLeft = false;
+    let r = baseExplore.apply(this, args);
+    if (this._wetLeft && typeof r === 'string' && /^(Explored\.|Nothing left to explore here\.)/.test(r)) r += MSG.wetLeft;
+    this._wetLeft = false;
+    return r;
   };
 }
 

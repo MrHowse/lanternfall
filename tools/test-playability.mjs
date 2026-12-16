@@ -288,44 +288,161 @@ function canalGame() {
   lv.version++; g.afterMove();
   return g;
 }
-await test('P4: explore with flasks asks once a level before its first stroke, then swims', () => {
+// Round ten: give the player n flasks, and lay a seen item at (x, y).
+const flasksOf = (g, n) => { const p = g.player; p.inv = p.inv.filter((it) => it.type !== 'oil'); if (n) assert.ok(g.addToInventory(g.makeItem('oil', { qty: n }))); };
+const seenItem = (g, type, x, y) => { const it = g.makeItem(type, { x, y }); it.seen = true; g.s.items.push(it); return it; };
+// Press explore (or any step) until it says something; the steps it took in between are counted.
+const pressUntil = (g, step, cap = 60) => { for (let k = 0; k < cap; k++) { const r = step(); if (r !== null) return r; } return null; };
+
+await test('P4 (round ten): explore with flasks asks before a swim for something it wants, naming the strokes and odds, then swims', () => {
   const g = canalGame();
-  const p = g.player;
-  p.inv = p.inv.filter((it) => it.type !== 'oil');
-  const oil = g.makeItem('oil', { qty: 3 }); assert.ok(g.addToInventory(oil));
-  let r = null;
-  for (let k = 0; k < 40 && !r; k++) r = g.exploreStep();
-  assert.match(r, /^The way on is through the canal\. Each stroke may cost one of your 3 flasks of oil\. Explore again to swim\.$/);
+  flasksOf(g, 3);
+  seenItem(g, 'dagger', 20, 7);
+  const r = pressUntil(g, () => g.exploreStep());
+  assert.match(r, /^The way on is through the canal\. It is 3 strokes, and each has a 1 in 10 chance to cost one of your 3 flasks of oil\. Explore again to swim\.$/);
   assert.equal(g.inCanal(), false);
   assert.equal(g.exploreStep(), null);
   assert.equal(g.inCanal(), true, 'the second press swims');
-  // With no flask, no question.
+  // One flask: "your only flask". No flask: no question.
+  const g1 = canalGame();
+  flasksOf(g1, 1); seenItem(g1, 'dagger', 20, 7);
+  assert.match(pressUntil(g1, () => g1.exploreStep()), /cost your only flask of oil\. Explore again to swim\.$/);
   const g2 = canalGame();
-  g2.player.inv = g2.player.inv.filter((it) => it.type !== 'oil');
-  let r2 = null;
-  for (let k = 0; k < 40 && !r2 && !g2.inCanal(); k++) r2 = g2.exploreStep();
+  flasksOf(g2, 0); seenItem(g2, 'dagger', 20, 7);
+  for (let k = 0; k < 40 && !g2.inCanal(); k++) assert.equal(g2.exploreStep(), null);
   assert.equal(g2.inCanal(), true);
   // Travel asks in words that fit a click, a tap or a stairs key alike.
   const g3 = canalGame();
-  g3.player.inv = g3.player.inv.filter((it) => it.type !== 'oil');
-  assert.ok(g3.addToInventory(g3.makeItem('oil', { qty: 1 })));
-  let r3 = null;
-  for (let k = 0; k < 40 && !r3; k++) r3 = g3.travelStep(20, 7);
-  assert.match(r3, /flask of oil\. Do the same again to swim\.$/);
+  flasksOf(g3, 1);
+  assert.match(pressUntil(g3, () => g3.travelStep(20, 7)), /^The way on is through the canal\. It is 3 strokes, .*your only flask of oil\. Do the same again to swim\.$/);
 });
 
-await test('P4 (merge review): a landmark canal on another kind of level (hasCanal, not lv.canals) asks before the first swim too', () => {
+await test('P4 (round ten): every trip asks: out on the far side, the next swim explore chooses, to somewhere else, asks again', () => {
+  const g = canalGame();
+  flasksOf(g, 3);
+  const a = seenItem(g, 'dagger', 20, 7);
+  assert.match(pressUntil(g, () => g.exploreStep()), /^The way on is through the canal\./);
+  let r = pressUntil(g, () => g.exploreStep());
+  assert.ok(!g.inCanal() && g.player.x > 16, `across: ${r}`);
+  assert.ok(!g.s.items.includes(a) || a.x == null, 'the dagger is taken');
+  // Back across for something seen on the near bank: a new trip, a new question.
+  g.level.seen.fill(1);
+  seenItem(g, 'dagger', 8, 10);
+  r = pressUntil(g, () => g.exploreStep());
+  assert.match(r, /^The way on is through the canal\..*Explore again to swim\.$/);
+  assert.equal(g.inCanal(), false, 'not swum without asking');
+});
+
+await test('P4 (round ten): a declined question is not spent: travel across after it asks too', () => {
+  const g = canalGame();
+  flasksOf(g, 2);
+  seenItem(g, 'dagger', 20, 7);
+  assert.match(pressUntil(g, () => g.exploreStep()), /^The way on is through the canal\./);
+  g.wait(); // declined: something else instead
+  const r = pressUntil(g, () => g.travelStep(20, 9));
+  assert.match(r, /^The way on is through the canal\..*Do the same again to swim\.$/);
+  assert.equal(g.inCanal(), false);
+});
+
+await test('P4 (round ten): one trip over two canals to one place asks once, and counts every stroke; a turn spent between asks afresh', () => {
+  const two = () => {
+    const g = canalGame();
+    const lv = g.level;
+    for (let y = 2; y <= 12; y++) for (let x = 22; x <= 24; x++) lv.tiles[idx(lv, x, y)] = T.CANAL;
+    lv.seen.fill(1); lv.version++; g.afterMove();
+    flasksOf(g, 3);
+    seenItem(g, 'dagger', 30, 7);
+    return g;
+  };
+  const g = two();
+  let asks = 0, wet = 0;
+  for (let k = 0; k < 80 && g.player.x !== 30; k++) {
+    const was = g.inCanal(), r = g.exploreStep();
+    if (r !== null) { assert.match(r, /^The way on is through the canal\. It is 6 strokes, /); asks++; continue; }
+    if (!was && g.inCanal()) wet++;
+  }
+  assert.equal(g.player.x, 30, 'reached the dagger');
+  assert.equal(wet, 2, 'two canals swum');
+  assert.equal(asks, 1, 'asked once for the trip');
+  // Waiting a turn after the question: the next press asks again.
+  const g2 = two();
+  assert.match(pressUntil(g2, () => g2.exploreStep()), /^The way on is through the canal\./);
+  g2.wait();
+  assert.match(String(g2.exploreStep()), /^The way on is through the canal\./);
+  assert.equal(g2.inCanal(), false);
+  // A turn spent on the strip between the canals: the second canal asks.
+  const g3 = two();
+  pressUntil(g3, () => g3.exploreStep());
+  for (let k = 0; k < 40 && !(g3.player.x >= 18 && !g3.inCanal()); k++) assert.equal(g3.exploreStep(), null);
+  g3.wait();
+  const r3 = pressUntil(g3, () => g3.exploreStep());
+  assert.match(r3, /^The way on is through the canal\. It is 3 strokes, /);
+  assert.ok(g3.player.x >= 17 && g3.player.x <= 21, 'asked on the strip');
+});
+
+await test('P4 (round ten): explore leaves bare ground across the water, and says so; a seen item there is worth the swim', () => {
+  const g = canalGame(); // unexplored ground east of the canal, nothing seen there
+  flasksOf(g, 3);
+  let r = null;
+  for (let k = 0; k < 60 && r === null; k++) { r = g.exploreStep(); assert.equal(g.inCanal(), false, 'never into the water'); }
+  assert.equal(r, 'Nothing left to explore here. The rest lies across the water, with nothing seen there worth a swim.');
+  // With the stairs in view, the same.
+  const gs = canalGame();
+  flasksOf(gs, 0);
+  gs.level.seen[idx(gs.level, 38, 10)] = 1;
+  r = pressUntil(gs, () => gs.exploreStep());
+  assert.match(r, /^Explored\. Press > to head for the stairs\. The rest lies across the water/);
+  assert.equal(gs.inCanal(), false);
+  // A seen item there: explore asks to swim for it.
+  seenItem(g, 'dagger', 25, 7);
+  assert.match(pressUntil(g, () => g.exploreStep()), /^The way on is through the canal\./);
+  // ...but not for one you told it to leave.
+  const gi = canalGame();
+  flasksOf(gi, 3);
+  const left = seenItem(gi, 'dagger', 25, 7);
+  gi.s.ignore[left.id] = true;
+  assert.match(pressUntil(gi, () => gi.exploreStep()), /^Nothing left to explore here\. The rest lies across the water/);
+});
+
+await test('P4 (round ten): from ground cut off by water, explore swims back to the mainland; in the water with nothing to swim for, it climbs out', () => {
+  const g = canalGame();
+  const lv = g.level, p = g.player;
+  // Unexplored on the near side: a back room behind a wall and a shut door, out of sight.
+  for (let x = 2; x <= 9; x++) lv.tiles[idx(lv, x, 9)] = T.WALL;
+  for (let y = 10; y <= 12; y++) lv.tiles[idx(lv, 9, y)] = T.WALL;
+  lv.tiles[idx(lv, 5, 9)] = T.DOOR;
+  lv.seen.fill(1);
+  for (let x = 2; x <= 8; x++) for (let y = 10; y <= 12; y++) lv.seen[idx(lv, x, y)] = 0;
+  lv.version++;
+  p.x = 25; p.y = 7; g.afterMove();
+  flasksOf(g, 2);
+  const home = g.mainland();
+  assert.equal(home[idx(lv, 25, 7)], 0, 'across the canal is cut off');
+  assert.equal(home[idx(lv, 5, 5)], 1);
+  assert.match(pressUntil(g, () => g.exploreStep()), /^The way on is through the canal\./);
+  const [ex, ey] = g.swimYes.key.split(':')[2].split(',').map(Number);
+  assert.equal(home[idx(lv, ex, ey)], 1, `the trip ends on the mainland (${ex},${ey})`);
+  // Treading water with everything seen: climb out, onto the mainland.
+  const w = canalGame();
+  w.level.seen.fill(1);
+  w.player.x = 15; w.player.y = 7; w.afterMove();
+  assert.ok(w.inCanal());
+  const r = pressUntil(w, () => w.exploreStep());
+  assert.equal(w.inCanal(), false, `out of the water (${r})`);
+  assert.equal(w.mainland()[idx(w.level, w.player.x, w.player.y)], 1);
+});
+
+await test('P4 (merge review): a landmark canal on another kind of level (hasCanal, not lv.canals) asks before a swim too', () => {
   const g = canalGame();
   delete g.level.canals; // the Drowned Belfry or Lock-gate Three on a streets or sewers level
   assert.ok(g.hasCanal() && !g.level.canals);
-  g.player.inv = g.player.inv.filter((it) => it.type !== 'oil');
-  assert.ok(g.addToInventory(g.makeItem('oil', { qty: 1 })));
+  flasksOf(g, 1);
   let r = null;
   for (let k = 0; k < 40 && !r && !g.inCanal(); k++) r = g.travelStep(20, 7);
   assert.equal(g.inCanal(), false, 'not swum without asking');
   assert.match(r, /^The way on is through the canal\..*Do the same again to swim\.$/);
   assert.equal(g.travelStep(20, 7), null);
-  assert.equal(g.inCanal(), true, 'asked once: the second press swims');
+  assert.equal(g.inCanal(), true, 'asked: the second press swims');
 });
 
 await test('P4: a lost flask stops auto and is a bad line with a callout; a crossing is one line', () => {
@@ -333,7 +450,6 @@ await test('P4: a lost flask stops auto and is a bad line with a callout; a cros
   const p = g.player;
   p.inv = p.inv.filter((it) => it.type !== 'oil');
   assert.ok(g.addToInventory(g.makeItem('oil', { qty: 9 })));
-  g.s.swimAsked = { [g.s.depth]: true };
   g.rng.chance = () => true; // every stroke loses one
   p.x = 13; g.afterMove();
   g.interrupt = null;

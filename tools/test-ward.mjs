@@ -290,7 +290,7 @@ test('teaching: the ward hint fires with a hunter in view on a ward level only; 
   assert.equal(hint.when(g, { t: 'tick' }), false, 'not off the ward');
   g.level.kind = 'ward';
   const city = HELP_TABS.find((t) => t.id === 'city');
-  assert.ok(/Chandlers’ Ward, fight just inside a shop’s <b>door<\/b>, not in it/.test(city.html({})));
+  assert.ok(/Chandlers’ Ward: fight just inside a shop’s <b>door<\/b>/.test(city.html({}))); // round ten trimmed it (the City tab is at its word limit)
   const line = WHATS_NEW.find((b) => b.id === 'districts');
   assert.ok(/Chandlers’ Ward/.test(line.text) && whatsNewLines().includes(line));
 });

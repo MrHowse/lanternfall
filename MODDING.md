@@ -2595,7 +2595,12 @@ early), never hunt, are not threats (`dangers`, auto-explore and resting carry
 on beside them), are spared by splashes and by aimed throws, zaps, shots and
 the hook (`spareFolk`), and shift about their hold on a stream of their own
 (`seed:remnant-idle:id:turn`), never stepping within a step of the doorway. One
-moved out (a wand of exchange from the dark) walks home. They have no Monster
+beside you stays put (to talk), and no idle step ends beside you (round ten), so
+they never crowd round you. If you are hemmed in anyway (`game.hemmedIn()`: every
+cell round you a wall or occupied), one beside you steps back at once, onto any
+free hold cell but the doorway cell itself, logs `REMNANT_TEXT.makeRoom(name)`
+(dim) and pushes its `'move'` effect with `room: true` (the `remnant-room` hint
+keys on it). One moved out (a wand of exchange from the dark) walks home. They have no Monster
 page and no Codex weight.
 
 **`game.harmless(m)`** is true for townsfolk and for the Remnants at peace. A mod
@@ -3735,6 +3740,25 @@ lost, how long oil floats, lurkers in the canals, and the Nave's `hush` and
 Auto-explore and travel take a dry way when there is one, and land-bound hunters
 go round, on any level with canal water: a canals level, or a landmark's canal (the
 Drowned Belfry, Lock-gate Three) on any other (`game.hasCanal()`).
+
+Before a path from dry ground takes you into the water while you carry oil flasks
+(and no drowned man's amulet), auto-explore, its revisit sweep and travel stop and
+ask, with `MSG.askSwim(n, how, k)` in `src/waterways.js`: k is the strokes, the
+canal cells on the whole path, and the odds come from `WATER.spoil`. Round ten
+made it every trip, not once a level: the same command again at once is the yes,
+kept as the transient `game.swimYes = { key, turn }` (never saved; key is the
+command, the depth and the path's last cell). It holds while each turn takes a
+step of a path to the same cell, so a trip over two canals asks once; any other
+turn, command or destination asks afresh, so a declined question is not spent.
+(`s.swimAsked`, the old once-a-level mark, is no longer written and old saves'
+copies are not read.) Explore, and the sweep, swim only to reach an item explore
+wants (its own rule: seen, not left, not spare gear; `game._exploreWanted`) or,
+from the water or ground cut off by it, to get back to `game.mainland()`: a mask
+of the seen, walkable, dry cells joined to `lv.start` (the whole floor, since
+the generator joins every floor cell to the start on foot and islands are quay).
+In the water with nothing to swim for, explore climbs out onto it. Bare ground
+across the water is left alone, and "Explored." says so (`MSG.wetLeft`). Travel
+is unchanged: a dry way if one is known, else the shortest.
 
 Anything that would rather not swim can set `game.avoidWater = true`: the player
 then treats canals as walls unless already in the water (the sim bot does this

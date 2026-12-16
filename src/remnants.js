@@ -242,16 +242,26 @@ export const remnantsMethods = {
     const s = this.s, hold = this.remnantHold(), p = this.player;
     if (!hold || hold.people !== m.remnant) return;
     if (!inRect(hold, m.x, m.y)) { this.remnantWalkHome(m, hold); return; }
-    if (cheb(m.x, m.y, p.x, p.y) <= 1) return;
+    // Round ten: one beside you stays to talk, unless you are hemmed in (no free
+    // cell round you): then it makes room at once, never onto the doorway cell
+    // (the hold is a dead end). No idle step ends beside you, so they never crowd you.
+    const beside = cheb(m.x, m.y, p.x, p.y) <= 1, hemmed = beside && this.hemmedIn();
+    if (beside && !hemmed) return;
     const rng = new Rng(hashSeed(`${s.seed}:remnant-idle:${m.id}:${s.turn}`));
-    if (!rng.chance(REMNANT.idleStep)) return;
+    if (!hemmed && !rng.chance(REMNANT.idleStep)) return;
     const [ix, iy] = hold.inner || [hold.door.x, hold.door.y];
     const opts = N8.map(([dx, dy]) => [m.x + dx, m.y + dy])
-      .filter(([x, y]) => inRect(hold, x, y) && cheb(x, y, ix, iy) > 1 && this.canStep(m, x, y));
+      .filter(([x, y]) => inRect(hold, x, y) && (hemmed ? x !== ix || y !== iy : cheb(x, y, ix, iy) > 1) && cheb(x, y, p.x, p.y) > 1 && this.canStep(m, x, y));
     if (!opts.length) return;
     const [x, y] = opts[rng.int(0, opts.length - 1)];
-    this.fx.push({ t: 'move', id: m.id, from: [m.x, m.y], to: [x, y] });
+    this.fx.push({ t: 'move', id: m.id, from: [m.x, m.y], to: [x, y], ...(hemmed ? { room: true } : {}) }); // room: the 'remnant-room' hint
     m.x = x; m.y = y;
+    if (hemmed) this.msg(REMNANT_TEXT.makeRoom(this.mdef(m).name), 'dim');
+  },
+  // Round ten: nowhere round you to step (walls, or anyone standing there)?
+  hemmedIn() {
+    const p = this.player;
+    return N8.every(([dx, dy]) => !this.walkableAt(p.x + dx, p.y + dy) || !!this.monsterAt(p.x + dx, p.y + dy));
   },
   // Moved out of the hold by something (a wand of exchange): walk back in.
   remnantWalkHome(m, hold) {

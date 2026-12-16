@@ -588,7 +588,7 @@ test('touch wording: no hint that names a key keeps press, hover, click or a bar
   assert.equal(touchText('Enter Buy', KEYMAP), 'Buy');
   // Sweep log lines: spare gear left lying names Pick up; the canal ask names no key or button.
   assert.equal(touchText('You leave a dagger: your pack is nearly full. Press g to take it.', KEYMAP), 'You leave a dagger: your pack is nearly full. Tap Pick up to take it.');
-  const swim = 'The way on is through the canal. Each stroke may cost one of your 2 flasks of oil. Do the same again to swim.';
+  const swim = 'The way on is through the canal. It is 3 strokes, and each has a 1 in 10 chance to cost one of your 2 flasks of oil. Do the same again to swim.'; // round ten's wording (src/waterways.js MSG.askSwim)
   assert.equal(touchText(swim, KEYMAP), swim);
   // Taking a set-down lantern back is the bar's Pick up lantern, not the tray's Set down (which then reads Pick up).
   assert.match(touchText(HINTS.find((h) => h.id === 'set-down').text, KEYMAP), /tap Pick up lantern to take it back\.$/);

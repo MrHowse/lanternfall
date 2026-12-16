@@ -242,6 +242,8 @@ const avgDice = (d) => {
 // r0-lamp: the most turns the bot holds a shuttered wick, waiting for something to step into the ring.
 // r0-merge: turns the bot waits for a hunter two steps away before it goes to it.
 export const WAIT_FOR_MAX = 8;
+// Round ten (water): the engine's swim question (src/waterways.js MSG.askSwim), answered yes at once.
+export const SWIM_ASK = /^The way on is through the canal\./;
 const LAMP_HOLD_MAX = 8;
 // Long game III, item 5 (--ride): the most steps the bot walks to a lit lamp to
 // ride the line home instead of reading recall.
@@ -406,6 +408,19 @@ export class Bot {
         this.swimFree = true;
         try { return dryFirst.apply(this, args); } finally { this.swimFree = false; }
       }, { swimBot: true });
+    }
+    // Round ten (water): explore, the sweep and travel ask before every canal trip
+    // that could cost a flask (src/waterways.js). The bot says yes at once, as it
+    // did to the old once-a-level question (which a first ask spent). It keeps dry
+    // with spare flasks (avoidWater), so it meets the question only with one flask.
+    if (!game.exploreStep.swimYes) {
+      for (const name of ['exploreStep', 'travelStep']) {
+        const step = game[name];
+        game[name] = Object.assign(function swimYes(...args) {
+          const r = step.apply(this, args);
+          return typeof r === 'string' && SWIM_ASK.test(r) ? step.apply(this, args) : r;
+        }, { swimYes: true });
+      }
     }
     // noFlash (--no-flash): never flash; the default bot flashes shy or shadow packs (flashPack).
     this.noFlash = !!opts.noFlash;

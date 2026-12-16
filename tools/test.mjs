@@ -468,7 +468,9 @@ test('auto-explore terminates with sleeping monsters about (no flip-flopping pat
     let reason = null, i = 0;
     for (; i < 6000 && !reason; i++) { if (g.s.pendingPerks) g.choosePerk(0); reason = g.exploreStep(); if (reason && / again to swim\.$/.test(reason)) reason = null; } // the canal ask (P4)
     assert.ok(reason, `explore never finished (seed sleepers-${s}, depth ${depth})`);
-    assert.ok(reason === 'Explored. Press > to head for the stairs.' || / is asleep across your path\. .*another way round\.$/.test(reason) || reason === 'Nothing left to explore here.', `odd reason "${reason}"`);
+    // Round ten: explore leaves bare ground across a canal and says so (src/waterways.js MSG.wetLeft).
+    const done = reason.replace(/ The rest lies across the water, with nothing seen there worth a swim\.$/, '');
+    assert.ok(done === 'Explored. Press > to head for the stairs.' || / is asleep across your path\. .*another way round\.$/.test(reason) || done === 'Nothing left to explore here.', `odd reason "${reason}"`);
     if (/asleep across your path/.test(reason)) assert.ok(g.blocker && g.blocker.asleep, 'blocker is reported');
   }
 });

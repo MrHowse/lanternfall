@@ -310,7 +310,10 @@ the walls and rings hollow on umbral ground. Walk across, and let no light touch
 it while you are on it, or you fall a depth.
 
 **Canals and glass.** Bellwater is cut into blocks by deep canals. You can swim,
-slowly and shuttered, and most things hunting you cannot follow. The Glass Nave
+slowly and shuttered, and most things hunting you cannot follow. Each stroke may
+cost a flask of oil from your pack, so explore and travel ask before every swim,
+naming its strokes and the odds (press again to swim), and explore swims only for
+something it has seen or to bring you back to dry ground. The Glass Nave
 is a mirrored cathedral with walls of coloured glass you can see through but not
 cross.
 
@@ -325,6 +328,8 @@ lullaby scroll, a potion of the unseen and what the Warden is tonight; all
 three let you sleep safe among them (none of the healing or the ride while
 danger is in sight). Bright, they will not talk, and walking
 into one again attacks: then all of them turn on you and the trade is gone.
+At peace they never crowd round you; if you are ever hemmed in, one steps back to
+let you by.
 
 **Uniques, relics and the Warden.** Six named monsters, each with a trick and a
 relic, turn up at most once a run in their own districts. Relics change how you
@@ -773,6 +778,49 @@ stops the walk to a lamp as one in sight does (`Bot.threatSeen`, read in
 lamp for that level). Measured on 200 paired runs against the pack of 22 alone:
 it changes 14 runs, wins stay 24, lamps lit a run 2.30 to 2.28, and no run is
 stuck (sim-39 now dies to a stone golem on depth 11).
+
+**Round ten (water and the Remnants).** Explore, its sweep and travel now ask
+before every canal trip that could cost a flask. The bot answers yes at once: the
+Bot constructor wraps `exploreStep` and `travelStep` once, and a result that
+matches `SWIM_ASK` is answered by calling the step again on the same turn, as the
+bot got past the old once-a-level question. It keeps dry while it carries more
+than one flask (`avoidWater`), so it meets the question only with one flask, and
+explore's new rule (it swims only for a seen item or back to dry ground, never to
+bare ground across the water) reaches it only then too. It ignores the
+Remnants' new manners (it never trades and treats them as walls). `Bot.boxedIn`
+stays, as a fallback: the game now frees only a seal of all eight cells round
+you (`game.hemmedIn()`), while `boxedIn` acts on any way out the people cut off
+(one walked home into the hold's neck, hunters held behind them, as on sim-277);
+it fired in no run of the A/B below, nor on sim-284, where it once fought out. The
+vent rule in `pathTo` (only a vent beside you is dodged) reaches the bot through
+the engine's explore and travel; its own searches keep their own vent rule
+(`ventDanger`). Measured on 200 fresh seeds (`node tools/sim.mjs 200 --calling all
+--jobs 2 --json --seed-prefix oilab`), this batch against the commit before it:
+wins 37 to 34 (18 seeds won only before, 15 only after, p=0.73), 0 stuck, 0
+errors, dry at least once 58 to 42 (23 against 7, p=0.005), average turns 8468
+to 8070. A third run with the vent rule alone splits it: the vent rule 58 to 51
+dry (p=0.25) with wins unchanged, the canal and Remnant changes 51 to 42 (p=0.12)
+with wins 37 to 34 (p=0.72); neither alone is clearly real.
+
+**The oil signal (round ten: recorded, no change).** The guard's "ran dry" line
+rose with the sweep (the 1000-run headlines before and after it, same seeds):
+dry at least once 248 to 316 (sign test p < 0.001), deaths with the lantern dry
+71 to 95 (p about 0.07, not clearly real), average turns 7058 to 8070. About 20
+of the 68 extra dry runs come from runs reaching deeper (at each deepest depth's
+old dry rate, 268 would be dry). At the same run length the dry rate did not
+rise (6000-9000 turns: 34.7% to 31.4%); the rise is in the long runs (9000-12000
+turns: 35.4% to 43.0%; over 12000: 46.0% to 56.9%). About a quarter of it is the
+bot sweeping restocked levels above its deepest on its walk back down from
+town: those levels took 6.2-7.6% of its turns and oil. A pass-through rule (on a
+level above its deepest with the stairs known, go straight to them) was
+measured: on 200 fresh seeds dry 66 to 58 (12 against 4, p=0.077) and wins 28 to
+25; pooled over 400 runs dry 29 against 7 (p=0.0003) and wins 48 to 44 (about -1
+point, not shown to be real). It was not taken: the dry line is information
+only, a player walking back down past restocked levels may well explore them,
+and the headline sits at 9.2%, low in the 8-12% band, where a point of wins
+matters more than the dry line. The kilns' oil went up (150 to 190 a kiln), so
+the economy is not short at a given depth. The rule is in roadmap.md's Parked
+section.
 
 **The long-game budget.** `--chronicle empty|veteran|veteran-magic|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty

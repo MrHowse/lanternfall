@@ -233,6 +233,99 @@ test('a member at peace: its turn never touches the run’s rng; it stays in its
   assert.ok(info.traits.includes('peaceful') && /talks at Wick/.test(info.state));
 });
 
+// ---------- round ten: the corner seal ----------
+// seal-0: the Tallow-Widows' hold at depth 5, (13,20) 4x5; its corner (16,20) sealed
+// at turn 184 on the base, as members idled into the cells round a resting player.
+const hemmed = (g) => { const p = g.player; return [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]].every(([dx, dy]) => !g.walkableAt(p.x + dx, p.y + dy) || !!g.monsterAt(p.x + dx, p.y + dy)); };
+function sealCorner(rest = 300) {
+  const g = new Game(reg).newRun('seal-0', 'wanderer'); g.enterLevel(5);
+  const p = g.player, hold = g.remnantHold();
+  assert.ok(hold && hold.people === 'tallow' && hold.x === 13 && hold.y === 20, 'the fixture hold');
+  g.s.monsters = g.s.monsters.filter((m) => m.peaceful); g.s.wanderers = 1e9;
+  p.x = 16; p.y = 20; p.hp = p.maxHp - 30; g.level.seen.fill(1); g.afterMove();
+  let at = null;
+  for (let t = 0; t < rest; t++) {
+    const r = g.restStep(); if (r !== null) { g.endRest(); g.wait(); }
+    if (p.hp > p.maxHp - 5) p.hp = p.maxHp - 30;
+    if (at == null && hemmed(g)) at = g.s.turn;
+  }
+  g.endRest();
+  return { g, p, hold, at };
+}
+
+test('round ten: resting 300 turns in a hold’s corner, the people never hem you in', () => {
+  const { g, at } = sealCorner(300);
+  assert.equal(at, null, `hemmed in at turn ${at}`);
+  assert.equal(hemmed(g), false);
+});
+
+test('round ten: hemmed in by three of them, one steps back at once (not beside you, not onto the doorway cell), says so once, and the hint fires', () => {
+  const g = new Game(reg).newRun('seal-0', 'wanderer'); g.enterLevel(5);
+  const p = g.player, hold = g.remnantHold();
+  g.s.monsters = g.s.monsters.filter((m) => m.peaceful); g.s.wanderers = 1e9;
+  p.x = 16; p.y = 20; g.level.seen.fill(1);
+  const cells = [[16, 21], [15, 21], [15, 20]];
+  assert.equal(members(g).length, 3);
+  members(g).forEach((m, i) => { m.x = cells[i][0]; m.y = cells[i][1]; });
+  g.afterMove();
+  assert.ok(hemmed(g), 'hemmed in to start');
+  const before = members(g).map((m) => [m.x, m.y]), fx0 = g.fx.length, log0 = g.s.log.length;
+  g.wait();
+  assert.equal(hemmed(g), false, 'free after one turn');
+  const moved = members(g).filter((m, i) => m.x !== before[i][0] || m.y !== before[i][1]);
+  assert.equal(moved.length, 1, 'one of them makes room');
+  const [m] = moved;
+  assert.ok(cheb(m.x, m.y, p.x, p.y) > 1, 'not beside you');
+  assert.ok(!(m.x === hold.inner[0] && m.y === hold.inner[1]), 'not onto the doorway cell');
+  assert.ok(inHold(hold, m.x, m.y));
+  const name = g.mdef(m).name;
+  const lines = g.s.log.slice(log0).filter((e) => e.text === REMNANT_TEXT.makeRoom(name));
+  assert.equal(lines.length, 1, 'one line');
+  assert.equal(lines[0].cls, 'dim');
+  const fx = g.fx.slice(fx0).filter((e) => e.t === 'move' && e.room === true);
+  assert.equal(fx.length, 1);
+  const hint = HINTS.find((x) => x.id === 'remnant-room');
+  assert.ok(hint && hint.when(g, fx[0]) === true && hint.when(g, { t: 'move', id: m.id }) === false && hint.when(g, { t: 'tick' }) === false);
+  assert.ok(hint.text.length < 160 && /Remnants/.test(hint.text));
+  // Not hemmed any more: the others stay beside you to talk.
+  g.wait();
+  assert.equal(members(g).filter((o) => cheb(o.x, o.y, p.x, p.y) <= 1).length, 2);
+});
+
+test('round ten: 500 turns standing in a hold, no member’s own idle step ends beside you', () => {
+  for (const people of PEOPLES) {
+    const g = holdFor(people, 'rem-crowd'), hold = g.remnantHold(), p = g.player;
+    g.s.monsters = g.s.monsters.filter((o) => o.remnant); g.s.wanderers = 1e9;
+    // A free cell in the middle of the hold.
+    let spot = null;
+    for (let y = hold.y + 1; y < hold.y + hold.h - 1 && !spot; y++) for (let x = hold.x + 1; x < hold.x + hold.w - 1 && !spot; x++) if (g.isFree(x, y)) spot = [x, y];
+    assert.ok(spot, people);
+    p.x = spot[0]; p.y = spot[1]; p.hp = p.maxHp; g.afterMove();
+    let steps = 0;
+    for (let t = 0; t < 500; t++) {
+      const was = members(g).map((m) => ({ m, x: m.x, y: m.y, home: inHold(hold, m.x, m.y) }));
+      g.wait();
+      for (const w of was) {
+        if (!w.home || (w.m.x === w.x && w.m.y === w.y)) continue; // remnantWalkHome moves are left out
+        steps++;
+        assert.ok(cheb(w.m.x, w.m.y, p.x, p.y) > 1, `${people}: turn ${g.s.turn}, ${w.m.id} stepped in beside you`);
+      }
+    }
+    assert.ok(steps > 20, `${people}: ${steps} idle steps`);
+  }
+});
+
+test('round ten: dry lantern, no flask, in the corner after resting: a step out succeeds (no soft-lock)', () => {
+  const { g, p } = sealCorner(300);
+  p.oil = 0; p.inv = p.inv.filter((it) => it.type !== 'oil'); g.afterMove();
+  const free = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]].find(([dx, dy]) => g.walkableAt(p.x + dx, p.y + dy) && !g.monsterAt(p.x + dx, p.y + dy));
+  assert.ok(free, 'a free cell round you');
+  const [x0, y0] = [p.x, p.y];
+  g.move(free[0], free[1]);
+  assert.ok(p.x !== x0 || p.y !== y0, 'stepped out');
+  assert.equal(g.s.pendingChoice, null);
+});
+
 test('immune while at peace: blasts, fire, poison, statuses, first light; throws, zaps, shots and the hook are held back', () => {
   const g = holdFor('punt');
   const m = members(g)[0], p = g.player, hp = m.hp;

@@ -418,9 +418,9 @@ test('explore on a restocked level looks in the rooms first, then says Explored'
   assert.ok(tried >= 2, `levels tried: ${tried}`);
 });
 
-// pack-4 (ninth hunt): explore's room sweep asks the once-a-level swim question
-// (Playability P4) before it swims, as a first visit's explore does.
-test('pack-4: on a restocked level, explore\'s room sweep asks before the first swim', () => {
+// pack-4 (ninth hunt): explore's room sweep asks the swim question (Playability P4;
+// round ten: before every trip) before it swims, as a first visit's explore does.
+test('pack-4: on a restocked level, explore\'s room sweep asks before a swim, and again after a declined question', () => {
   let tried = 0;
   for (let k = 0; k < 20 && tried < 2; k++) for (const depth of [6, 7, 8]) {
     if (tried >= 2) break;
@@ -446,7 +446,12 @@ test('pack-4: on a restocked level, explore\'s room sweep asks before the first 
     for (let n = 0; n < 60 && r === null && !g.inCanal(); n++) r = g.exploreStep();
     assert.ok(!g.inCanal(), `sweep-swim-${k} depth ${depth}: explore swam without asking`);
     assert.match(String(r), /^The way on is through the canal\..*Explore again to swim\./);
-    assert.ok(g.s.swimAsked?.[depth], 'asked once on this level');
+    // Round ten: declined (a turn spent on something else), the next press asks again:
+    // every trip asks, and a declined question is not spent.
+    g.wait();
+    r = g.exploreStep();
+    assert.ok(!g.inCanal(), 'not swum after a declined question');
+    assert.match(String(r), /^The way on is through the canal\..*Explore again to swim\./);
     // Explore again: it swims.
     for (let n = 0; n < 10 && !g.inCanal(); n++) r = g.exploreStep();
     assert.ok(g.inCanal(), `then it swims (${r})`);

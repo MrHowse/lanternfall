@@ -240,6 +240,9 @@ export const HINTS = [
     text: 'A landmark. Every district has a few. Hover over it to learn what it was.' },
   { id: 'canal', when: (g, e) => tick(e) && seesTile(g, T.CANAL),
     text: 'A canal. You can swim it, slowly, with the lantern held up and shuttered. Most hunters will not follow.' },
+  // Round ten: the first flask the water takes (src/waterways.js swimStep's -1 FLASK callout).
+  { id: 'canal-flask', when: (g, e) => e?.t === 'callout' && e.text === '-1 FLASK',
+    text: 'The canal took a flask: any stroke may. Explore and travel ask before each swim. A drowned man’s amulet keeps flasks dry.' },
   { id: 'ice', when: (g, e) => tick(e) && T.ICE != null && seesTile(g, T.ICE),
     text: 'Ice: frost breath froze the water. Anything can walk on it, swimmer or not, until it thaws. Cracks mean soon; fire means now.' },
   { id: 'glass', when: (g, e) => tick(e) && seesTile(g, T.GLASS),
@@ -269,6 +272,9 @@ export const HINTS = [
   // (While the warning stands: s.parleyWarn, which the next turn spent clears; gap 0, the moment is short.)
   { id: 'parley-bright', when: (g, e) => tick(e) && g.s?.parleyWarn != null, text: REMNANT_TEXT.hintBright, key: '[', gap: 0 },
   { id: 'remnant', when: (g, e) => tick(e) && below(g) && facts(g).mons.some((m) => m.peaceful), text: REMNANT_TEXT.hint, key: '[' },
+  // Round ten: hemmed in by them, one stepped aside (src/remnants.js remnantIdle, fx room: true).
+  { id: 'remnant-room', when: (g, e) => e?.t === 'move' && e.room === true,
+    text: 'One of the Remnants stepped back to let you by: at peace, they never pen you in.' },
   // Monster pages (src/monsterpages.js): the first page opens on the first fight.
   { id: 'monster-page', when: (g, e) => tick(e) && typeof g.pageCounts === 'function' && seesMon(g, (m) => (g.pageCounts(m.type).fought || 0) > 0),
     text: 'You know this kind a little now: hover over it to read its page. Every page you fill is kept in the Chronicle, under Monsters.', key: ';' },

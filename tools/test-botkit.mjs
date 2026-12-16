@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { Game, INV_MAX } from '../src/game.js';
 import { T } from '../src/tiles.js';
 import { idx } from '../src/mapgen.js';
-import { makeRegistry, Bot, BEHAVIOUR_FLAGS, LENS_BY_CALLING, BOW_LENS, BOT_LENS, LENS_BOT_SPARE, SHOT_MIN, AMMO_BUY, playRun } from './sim.mjs';
+import { makeRegistry, Bot, BEHAVIOUR_FLAGS, LENS_BY_CALLING, BOW_LENS, BOT_LENS, LENS_BOT_SPARE, SHOT_MIN, AMMO_BUY, SWIM_ASK, playRun } from './sim.mjs';
 import { attachCensus, censusReport, LENS_EFFECT, VARIETY_ITEMS } from './census.mjs';
 
 const reg = makeRegistry();
@@ -346,6 +346,47 @@ test('auto-explore flipping between two tiles: the bot follows its own frontier 
   // A real run that flipped for 2000 turns at depth 7 now finishes.
   const r = playRun(reg, 'sim-683', { calling: 'all' });
   assert.equal(r.stuck, null, JSON.stringify(r.stuck));
+});
+
+// Round ten (water): explore and travel ask before every canal trip that could cost
+// a flask (src/waterways.js). The bot answers yes at once (SWIM_ASK), or a bot with one
+// flask would be asked at every step and never swim.
+test('round ten: the bot answers the swim question at once: with one flask it reaches the water within 20 steps', () => {
+  const canal = () => {
+    const g = arena('swimask', 6, 'sellsword');
+    const lv = g.level;
+    for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) if (y < 14 || y > 24 || x < 8 || x > 50) lv.tiles[idx(lv, x, y)] = T.WALL; // the hall alone
+    for (let y = 14; y <= 24; y++) for (let x = 30; x <= 32; x++) lv.tiles[idx(lv, x, y)] = T.CANAL;
+    lv.specials = []; delete lv.works; delete lv.inkWells;
+    lv.canals = true; lv.version++;
+    const p = g.player;
+    p.inv = p.inv.filter((it) => it.type !== 'oil');
+    give(g, 'oil', { qty: 1 });
+    p.oil = p.maxOil; // a full lantern: the flask stays in the pack
+    const it = g.makeItem('p_heal', { x: 40, y: 19 }); it.seen = true; g.s.items.push(it);
+    g.lightDirty(); g.afterMove();
+    return g;
+  };
+  // The engine's question, as the bot's pattern reads it.
+  const g0 = canal();
+  let q = null;
+  for (let k = 0; k < 20 && !q; k++) q = g0.exploreStep();
+  assert.match(String(q), SWIM_ASK, `at ${g0.player.x},${g0.player.y}`);
+  assert.match(String(q), /^The way on is through the canal\. It is 3 strokes, .*your only flask of oil\. Explore again to swim\.$/);
+  // The bot: into the water within 20 steps.
+  const g = canal();
+  const bot = new Bot(g);
+  assert.ok(g.exploreStep.swimYes && g.travelStep.swimYes, 'explore and travel wrapped');
+  const wrapped = g.exploreStep, said = [];
+  g.exploreStep = function (...a) { const r = wrapped.apply(this, a); said.push(r); return r; };
+  let wet = false;
+  for (let k = 0; k < 20 && !wet; k++) { bot.step(); wet = g.inCanal() || g.player.x > 32; }
+  assert.ok(wet, `the bot swam (at ${g.player.x},${g.player.y}; ${bot.lastReason})`);
+  assert.ok(said.length > 3 && !said.some((r) => SWIM_ASK.test(String(r))), 'the question never reaches the bot: it is answered at once');
+  g.exploreStep = wrapped;
+  const once = g.exploreStep;
+  new Bot(g);
+  assert.equal(g.exploreStep, once, 'a second bot does not wrap it again');
 });
 
 test('a short sim with the kit: no stuck runs, no errors', () => {
