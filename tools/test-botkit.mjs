@@ -235,8 +235,17 @@ test('the bot scroll pass: a known scroll of mapping is read only on a level not
   assert.ok(BEHAVIOUR_FLAGS.includes('--old-scrolls'));
 });
 
-test('the bot scroll pass: naming before a potion is drunk to learn it, binding and kindling in a big fight, radiance when safe below; --old-scrolls carries all four', () => {
+test('the bot scroll pass: with BOT_SCROLLS.dead=1 (off by default), naming before a potion is drunk to learn it, binding and kindling in a big fight, radiance when safe below; --old-scrolls carries all four', () => {
   const has = (g, type) => g.player.inv.some((it) => it.type === type);
+  // Off by default (with it the headline left the band): the default bot keeps them.
+  assert.equal(BOT_SCROLLS.dead, 0);
+  const d0 = arena('radiance', 6, 'archivist');
+  give(d0, 's_radiance');
+  const b0 = new Bot(d0);
+  for (let i = 0; i < 8; i++) b0.housekeeping();
+  assert.ok(has(d0, 's_radiance'), 'radiance kept by the default bot');
+  const was = BOT_SCROLLS.dead; BOT_SCROLLS.dead = 1;
+  try {
   for (const old of [false, true]) {
     // Naming: two unknown potions and a potion of healing; the old bot drinks one to learn it.
     const g = arena('naming', 6, 'archivist');
@@ -277,6 +286,7 @@ test('the bot scroll pass: naming before a potion is drunk to learn it, binding 
     for (let i = 0; i < 8 && has(r, 's_radiance'); i++) rb.housekeeping();
     assert.equal(has(r, 's_radiance'), old, `radiance kept: ${old}`);
   }
+  } finally { BOT_SCROLLS.dead = was; }
 });
 
 test('the bot scroll pass: in an emergency no escape scroll at what flees (a hooded thing beside it still sees it), teleport still only below 30% (B1), slipping only when the hop buys a turn with a use; the eye at the Warden; --old-scrolls reads them as before', () => {

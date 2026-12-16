@@ -165,7 +165,8 @@
 // (Bot.mapped, the sweep's B1) whose stairs down it has not seen (so never on a
 // trip back up a level it left by its stairs): from depth BOT_SCROLLS.mapDeep
 // (11) down, or with less than mapOil (600) oil carried (Bot.mapWhy); explore()'s
-// fallback still reads one when no stairs are found. Naming is read before a
+// fallback still reads one when no stairs are found. With BOT_SCROLLS.dead=1
+// (off by default: it took the headline out of the band) naming is read before a
 // potion is drunk to learn it, binding and kindling in a big fight, radiance once
 // safe below (Bot.fightScroll, housekeeping). In an emergency no escape scroll is
 // read at what flees (teleport still only below 30%, B1), no lampblack at what is
@@ -174,7 +175,8 @@
 // marked. --old-scrolls (a behaviour flag) plays the rules from before the pass
 // (the sweep's), so the A/B line is what the pass is worth; --tune
 // BOT_SCROLLS.<name>=value turns each part (mapDeep=1 maps every new level, as
-// before, unless its stairs are in view; dead, tidy or eyeBoss =0 takes that part out).
+// before, unless its stairs are in view; tidy or eyeBoss =0 takes that part out,
+// dead=1 puts the four scrolls in).
 import { runCountArg } from './args.mjs';
 import { Game, buildRegistry, MAX_DEPTH, INV_MAX, recommendedAttr, EXPLORE_UNSETTLED } from '../src/game.js';
 import { hashSeed, diceRange } from '../src/rng.js';
@@ -304,12 +306,14 @@ export const BREW_JUNK = new Set(['s_toll', 's_grasp', 's_thirst', 'w_quicken', 
 //             maps carried in wait for mapDeep); 0: every map waits
 //   dead      1: naming, binding, kindling and radiance are read when they pay
 //             (Bot.fightScroll, housekeeping; no kindling near an oil barrel);
-//             0: carried all run, as before
+//             0 (the default): carried all run, as before. With 1 the headline
+//             left the 8-12% band (800 runs, 13.5% against 9.4%), so it ships
+//             off: README, the bot section; roadmap, Parked
 //   tidy      1: in an emergency no escape scroll at what flees, no
 //             lampblack at what is hooded, slipping only when the hop buys a
 //             turn with a use (Bot.escapeLive, slipPays)
 //   eyeBoss   1: the lamplit eye at a great one not yet marked (fight)
-export const BOT_SCROLLS = { mapDeep: 11, mapOil: 600, mapFound: 0, dead: 1, tidy: 1, eyeBoss: 1 };
+export const BOT_SCROLLS = { mapDeep: 11, mapOil: 600, mapFound: 0, dead: 0, tidy: 1, eyeBoss: 1 };
 export const BOT_LENS = 'lens_verdant', LENS_BOT_SPARE = 100;
 // After the sweep, item 2 (decision b): the lens each calling's bot buys (the
 // verdant lens before this; --old-lens plays that way). An invented rule: the
