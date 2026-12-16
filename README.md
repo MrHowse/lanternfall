@@ -205,8 +205,8 @@ that sets your starting gear. Then spend points on **Might** (melee, throws), **
 **Emberwell.** Every descent starts in the last lit street: a general store, a
 smith who hones and tempers, an apothecary who names your unknowns, a chapel
 that tends wounds, a salvage exchange that buys anything, your lodging with a
-24-slot chest, and the **Wick Ledger**, a bounty board with three contracts each
-trip home. The Ledger remembers every contract you finish, paid or not, over every
+24-slot chest (your pack holds 22 things, worn gear included), and the
+**Wick Ledger**, a bounty board with three contracts each trip home. The Ledger remembers every contract you finish, paid or not, over every
 night: Clerk Odalys Penn gives you a title as the count grows, and trusts a
 regular with more work (a fallen delver's lantern to tend at 3, a landmark to find
 at 8, someone from your line to avenge at 15; not in today's descent or on a walked
@@ -761,7 +761,18 @@ without, p=0.440, within chance).
 **Round ten (the pack and the fight).** The bot ignores `v`'s throw by hand: it
 calls `fireAt` and `throwItem` itself and never throws daggers or stones (slingers
 kill about 1% of its runs). It ignores the ring and charm texts and the damage
-floor in the display too (text only; no rule reads them).
+floor in the display too (text only; no rule reads them). The bot reads the
+pack's size (`INV_MAX`, now 22) where it decides what to carry home to sell and
+when to leave junk lying, so it simply carries more; it needs no new rule for
+it. It ignores Grisk's smaller band on depth 4 (it meets it as the world). One
+new rule came with the bigger pack: on seed sim-39 a magpie seen from one tile
+and not the next pulled the bot between fighting it and walking to a dead lamp
+for ever, so a live threat seen on the last two steps and now out of sight
+stops the walk to a lamp as one in sight does (`Bot.threatSeen`, read in
+`Bot.relight`; it counts towards `LAMP_BAIL_MAX`, after which the bot leaves the
+lamp for that level). Measured on 200 paired runs against the pack of 22 alone:
+it changes 14 runs, wins stay 24, lamps lit a run 2.30 to 2.28, and no run is
+stuck (sim-39 now dies to a stone golem on depth 11).
 
 **The long-game budget.** `--chronicle empty|veteran|veteran-magic|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty

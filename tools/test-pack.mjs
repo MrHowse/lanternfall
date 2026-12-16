@@ -3,11 +3,13 @@
 // (The shop's refusal to sell what you are using, and its Take it off button,
 // are in showShop's DOM code; they were checked in a browser.)
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Game } from '../src/game.js';
 import { makeRegistry } from './sim.mjs';
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 };
-const { UI, PACK_GROUPS, packGroup } = await import('../src/ui.js');
+const uiModule = await import('../src/ui.js');
+const { UI, PACK_GROUPS, packGroup } = uiModule;
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -128,6 +130,47 @@ test('a cursed piece you wear is said to stay on', () => {
   const [c] = ui.gearCompare(add(g, 'mace'));
   assert.ok(c.stuck);
   assert.ok(ui.compareHtml(p.inv[p.inv.length - 1]).includes('cursed and will not come off'));
+});
+
+// ---------- round ten: a pack of 22 (the pack and the fight, item 1) ----------
+const { INV_MAX } = await import('../src/game.js');
+const { HINTS } = await import('../src/data/hints.js');
+const { HELP_TABS, tabText } = await import('../src/ui-help.js');
+const { WHATS_NEW } = await import('../src/ui-whatsnew.js');
+
+test('round ten: the pack holds 22 things, worn gear included; the next is refused', () => {
+  assert.equal(INV_MAX, 22);
+  const g = new Game(reg).newRun('pack-22', 'wanderer');
+  const p = g.player, start = p.inv.length;
+  assert.ok(p.inv.some((it) => g.isEquipped(it)), 'worn gear sits in the pack');
+  for (let i = 0; i < INV_MAX - start; i++) assert.equal(g.addToInventory(g.makeItem('dagger')), true, `dagger ${i + 1}`);
+  assert.equal(p.inv.length, INV_MAX);
+  assert.equal(g.addToInventory(g.makeItem('dagger')), false, 'the next one is refused');
+  assert.equal(p.inv.length, INV_MAX);
+});
+
+test('round ten: the pack-full hint points to the chest at your lodging, one place before full', () => {
+  const h = HINTS.find((x) => x.id === 'pack-full');
+  assert.match(h.text, /chest at your lodging/);
+  assert.ok(h.text.length <= 160);
+  const g = new Game(reg).newRun('pack-hint', 'wanderer');
+  while (g.player.inv.length < INV_MAX - 2) g.player.inv.push(g.makeItem('dagger'));
+  assert.equal(!!h.when(g, { t: 'tick' }), false, `${INV_MAX - 2} things: not yet`);
+  g.player.inv.push(g.makeItem('dagger'));
+  assert.equal(!!h.when(g, { t: 'tick' }), true, `${INV_MAX - 1} things: nearly full`);
+});
+
+test('round ten: Help Basics gives the pack\'s size as the game reads it, under 280 words; the README says it too', () => {
+  const { KEYMAP } = uiModule;
+  const basics = tabText(HELP_TABS.find((t) => t.id === 'basics'), { keymap: KEYMAP });
+  assert.ok(basics.includes(`your pack (${INV_MAX} places)`), 'the number, from INV_MAX');
+  assert.match(basics, /ring on each hand/);
+  assert.ok(basics.split(' ').length < 280, `Basics: ${basics.split(' ').length} words`);
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.ok(readme.includes(`your pack holds ${INV_MAX} things, worn gear included`), 'README');
+  // What's new says so while the pack is bigger than it was (no clause at 18).
+  assert.ok(WHATS_NEW.find((b) => b.id === 'access').text.includes(`Your pack holds ${INV_MAX} things now, not 18.`));
+  assert.match(readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /Your pack holds 22 things, up from 18/);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

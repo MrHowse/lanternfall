@@ -290,6 +290,44 @@ test('a launcher with a good plus is never equipped as the hand weapon (sim-814:
   assert.equal(r.stuck, null, JSON.stringify(r.stuck));
 });
 
+// Round ten (the pack and the fight, item 1b; sim-39 with a pack of 22): a threat seen
+// from one tile and not the next made relight and fight pull the bot to and fro for
+// ever. A live threat seen on the last two steps now counts as in sight for relight.
+test('relight: a live threat seen a step ago and now out of sight stops the walk to the lamp (sim-39)', () => {
+  const setup = () => {
+    const g = arena('flicker', 3, 'wanderer');
+    const lv = g.level;
+    lv.lamp = { x: 30, y: 19, lit: false };
+    lv.tiles[idx(lv, 30, 19)] = T.LAMP_DEAD;
+    for (let y = 14; y <= 24; y++) lv.tiles[idx(lv, 40, y)] = T.WALL; // a wall, and the thing behind it
+    const oil = g.player.inv.find((it) => it.type === 'oil') || give(g, 'oil');
+    oil.qty = 4; // flasks enough to relight
+    g.player.hp = g.player.maxHp;
+    lv.version = (lv.version || 0) + 1; g.lightDirty(); g.afterMove();
+    const m = put(g, 'goblin', 45, 19);
+    assert.equal(g.canSee(m), false, 'out of sight');
+    return { g, m };
+  };
+  const { g, m } = setup();
+  const bot = new Bot(g);
+  bot.threatSeen = { turn: g.s.turn, ids: [m.id] };
+  const at = [g.player.x, g.player.y];
+  assert.equal(bot.relight(), false, 'it waits');
+  assert.equal(bot.lampBails, 1, 'and counts a bail (LAMP_BAIL_MAX of them leave the lamp for the level)');
+  assert.deepEqual([g.player.x, g.player.y], at, 'no step');
+  // Dead, it no longer counts: a fresh bot walks to the lamp.
+  const b = setup();
+  b.m.hp = 0;
+  const bot2 = new Bot(b.g);
+  bot2.threatSeen = { turn: b.g.s.turn, ids: [b.m.id] };
+  const d0 = Math.max(Math.abs(b.g.player.x - 30), Math.abs(b.g.player.y - 19));
+  assert.equal(bot2.relight(), true, 'it walks');
+  assert.ok(Math.max(Math.abs(b.g.player.x - 30), Math.abs(b.g.player.y - 19)) < d0, 'towards the lamp');
+  // The regression: the real run. (It passes at 18 places too: a guard, not a proof.)
+  const r = playRun(reg, 'sim-39', { calling: 'all' });
+  assert.equal(r.stuck, null, JSON.stringify(r.stuck));
+});
+
 test('auto-explore flipping between two tiles: the bot follows its own frontier path instead (sim-683)', () => {
   const g = arena('flipflop', 6, 'sellsword');
   const lv = g.level;

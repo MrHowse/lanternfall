@@ -24,6 +24,7 @@ import { DIRS, dirKeysOf, isLetter } from './keys.js';
 import { LEDGER_UNLOCK, LEDGER_TITLES } from './data/ledger.js';
 import { LOADOUT_DEPTH } from './data/mastery.js';
 import { KEEP_NIGHTS } from './data/kept.js';
+import { INV_MAX } from './game.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const k = (s) => `<kbd>${esc(s)}</kbd>`;
@@ -106,7 +107,7 @@ export const HELP_TABS = [
       <ul class="help-list">
         <li><b>Move</b> with the arrow keys, ${k('h j k l')}, ${k('y u b n')} or the numpad, or click a tile.</li>
         <li><b>Fight</b> by walking into a monster. Hover over anything to learn about it; hold a finger on a number, or Tab to it.</li>
-        <li><b>Pick things up</b> by walking over them, or with ${k('g')}. Your pack is ${k('i')}: wear a <b>ring on each hand</b>, a charm and a lens.</li>
+        <li><b>Pick things up</b> by walking over them, or with ${k('g')}. ${k('i')} opens your pack (${INV_MAX} places): wear a <b>ring on each hand</b>, a charm and a lens.</li>
         <li><b>Explore</b> with ${k('x')}. It stops when something turns up. A red arrow at the edge points to a danger off screen. ${k('D')} says what is round you.</li>
         <li><b>Stairs:</b> ${k('>')} goes down, or walks you to stairs you have seen; ${k('<')} goes back up. Levels stay as you left them, but refill while you are away; foes far beneath you teach little.</li>
         <li><b>Rest</b> with ${k('r')} to heal when nothing is near.</li>

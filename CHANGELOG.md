@@ -5,6 +5,13 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## The pack, the canals and the phone (December 2026)
 
+- **A bigger pack.** Your pack holds 22 things, up from 18 (what you wear
+  still counts). When it is nearly full, the hint now points to the chest at
+  your lodging as well as the shops, and Help says how many places it has.
+- **Grisk Lampjaw brings a smaller band on depth 4 too.** Met on depth 3 or 4,
+  he brings two or three goblins and one slinger; from depth 5, three to five
+  goblins and up to two slingers, as before. Depth 4 was the deadliest of the
+  early depths, mostly from his crowd.
 - **Throw without letting go of your sword.** With no sling or bow in hand,
   the shoot key (or Shoot on a phone) now aims a spare dagger, or else a sling
   stone, by hand; press it again (or Enter) to throw. Your weapon stays in your
@@ -37,6 +44,22 @@ What changed, newest first, written for players. Each entry ends with a short
   ignores it (text and display only).
 - The `200`-run sim (`node tools/sim.mjs 200 --calling all --jobs 2 --json`) is
   identical run for run to the round's base with these two changes.
+- The pack is `INV_MAX` (src/game.js), now 22; every check and text reads
+  it (Help Basics, the What's new clause, the hint's threshold). No
+  `SAVE_VERSION` bump: the pack is saved as a list, and an old pack fits. The
+  bot reads `INV_MAX` too, so it carries more home to sell.
+- Bot rule (sim-39, which a pack of 22 got stuck on: a magpie seen from one
+  tile and not the next pulled the bot between the fight and the walk to a dead
+  lamp for ever): a live threat seen on the last two steps and now out of sight
+  stops the walk to a lamp as one in sight does (`Bot.threatSeen`, in
+  `Bot.relight`), and counts towards leaving the lamp for the level.
+- Grisk's `escortAt` has depth 4 too (`SMALL_BAND`, src/data/monsters.js). On a
+  depth-4 level where he appears, the rooms and corridors are the same, but
+  that level's items, its night well and anything else placed after his band
+  roll differently (the band is placed from the level's own stream; in a
+  sample of 40 seeds, 11 such levels, 5 had the well or a small side room
+  moved); every other level is unchanged, and a seed still makes the same
+  level every time. The bot ignores it.
 
 ## Back up the stairs, and on your phone (December 2026)
 

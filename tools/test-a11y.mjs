@@ -1350,6 +1350,36 @@ await test('round ten (phone): Shoot with a sword in hand aims a spare dagger; t
   } finally { await done(); }
 });
 
+// A pack of 22 (round ten, item 1): every row shows, the counter reads full, the last row scrolls into view.
+for (const [name, open_] of [['desktop 1280x800', () => sizedPage({ width: 1280, height: 800 })], ['iPhone 15', () => phonePage()]]) {
+  await test(`round ten: a full pack (INV_MAX things) lists every row and the last one can be reached (${name})`, async () => {
+    const { pg, done } = await open_();
+    try {
+      await depthOne(pg, 'r10-pack');
+      const r = await pg.evaluate(async () => {
+        const ui = window.lanternfall, g = ui.game, p = g.player, max = ui.game.invMax();
+        const kinds = ['dagger', 'mace', 'spear', 'shortsword', 'leather', 'ring_light', 'stones', 's_map'];
+        for (let i = 0; p.inv.length < max; i++) { const it = g.makeItem(kinds[i % kinds.length]); it.veiled = false; p.inv.push(it); }
+        ui.after(); document.getElementById('hint-toast')?.remove();
+        ui.showInventory('use');
+        await new Promise((ok) => setTimeout(ok, 100));
+        const rows = [...document.querySelectorAll('#sheet .inv .row')];
+        const last = rows[rows.length - 1];
+        last.scrollIntoView({ block: 'nearest' });
+        await new Promise((ok) => setTimeout(ok, 100));
+        const b = last.getBoundingClientRect(), list = last.closest('.list').getBoundingClientRect(), sheet = document.getElementById('sheet').getBoundingClientRect();
+        const box = { top: Math.max(0, list.top, sheet.top), bottom: Math.min(innerHeight, list.bottom, sheet.bottom) };
+        return { max, n: p.inv.length, rows: rows.length, counter: (document.getElementById('sheet').textContent.match(/\d+ of \d+ slots used/) || [''])[0], seen: b.top >= box.top - 1 && b.bottom <= box.bottom + 1 };
+      });
+      assert.equal(r.max, 22);
+      assert.equal(r.n, r.max);
+      assert.equal(r.rows, r.max, 'a row for each');
+      assert.equal(r.counter, `${r.max} of ${r.max} slots used`);
+      assert.ok(r.seen, 'the last row scrolls into view');
+    } finally { await done(); }
+  });
+}
+
 await test('no page errors', () => { assert.deepEqual(errors, []); });
 
 await browser.close();

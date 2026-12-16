@@ -76,7 +76,7 @@ export const MAX_DEPTH = 15;
 // 15: Long game III: kept lamps (src/kept.js): lv.lamp.kept on a city lamp the
 //     lamplighters kept burning (lit on arrival), lv.lamp.tended once topped up.
 export const SAVE_VERSION = 15;
-export const INV_MAX = 18;
+export const INV_MAX = 22; // round ten (the pack and the fight, item 1): was 18; worn gear counts. Every check and text reads this
 export const PACK_SPARE = 4; // P3: fewer free slots than this and spare gear is left lying
 // How far a wand reaches unless its definition says otherwise, and the most
 // charges a wand can hold after recharging.

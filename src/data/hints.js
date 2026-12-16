@@ -323,7 +323,7 @@ export const HINTS = [
   { id: 'keep-away', when: (g, e) => e?.t === 'dmg' && e.player && e.kind === 'ranged' && !!g.equipped?.('weapon') && !g.launcher?.() && seesMon(g, (m, d) => !!d.keepAway && !!d.ranged),
     text: 'It keeps its distance, but stops to shoot: run it down, or throw at it. With no bow in hand, v throws a dagger or stone; your weapon stays put.', key: 'v' },
   { id: 'pack-full', when: (g, e) => tick(e) && (P(g).inv || []).length >= INV_MAX - 1,
-    text: 'Your pack is nearly full. Drop what you won’t use, or sell it in town.' },
+    text: 'Your pack is nearly full. Drop what you won’t use, sell it in town, or leave it in the chest at your lodging.' },
   { id: 'perk', when: (g, e) => tick(e) && !!S(g).pendingPerks,
     text: 'Each level you choose a perk. None of them is wrong, though some are wrong for you.' },
 

@@ -500,6 +500,7 @@ export class Bot {
       if (p.hp < p.maxHp * 0.35) { const h = this.knownInv('p_heal'); if (h) return g.useItem(h.id); }
     }
     const threats = g.dangers();
+    if (threats.length) this.threatSeen = { turn: g.s.turn, ids: threats.map((m) => m.id) }; // round ten (sim-39): relight's flicker test
     // Something we can't catch (kiting, fleeing): after a while, stop chasing and get on with it.
     const adj = threats.some((m) => cheb(m.x, m.y, p.x, p.y) <= 1);
     if (threats.length && !adj) { this.chase = (this.chase || 0) + 1; this.calm = 0; }
@@ -984,7 +985,10 @@ export class Bot {
     // After LAMP_BAIL_MAX such stops on a level, it leaves the lamp for this level.
     // Bot rule (the sweep's P2, merge review): a timid or keep-away thing more than
     // 2 tiles off (g.keepsAway, as dangers() reads it) never comes, so it does not stop the walk.
-    if (g.visibleMonsters().some((m) => !g.harmless(m) && !(dist(m.x, m.y, p.x, p.y) > 2 && g.keepsAway(m)))) {
+    // Round ten (sim-39): a threat seen on the last two steps that is still alive and now out of
+    // sight (seen from one tile, not the next) counts as in sight, or the bot steps to and fro.
+    const flicker = this.threatSeen && this.threatSeen.turn >= s.turn - 2 && s.monsters.some((m) => m.hp > 0 && this.threatSeen.ids.includes(m.id) && !g.canSee(m));
+    if (flicker || g.visibleMonsters().some((m) => !g.harmless(m) && !(dist(m.x, m.y, p.x, p.y) > 2 && g.keepsAway(m)))) {
       if (this.lampBail !== s.turn - 1) { if (this.lampBailDepth !== s.depth) { this.lampBailDepth = s.depth; this.lampBails = 0; } if (++this.lampBails >= LAMP_BAIL_MAX) this.lampSkip = s.depth; }
       this.lampBail = s.turn; return false;
     }

@@ -51,6 +51,8 @@ import { T, TILE } from '../tiles.js';
 
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const GOBLIN_KIN = ['goblin', 'slinger', 'hexer'];
+// Grisk Lampjaw's smaller warband (the sweep's B3 on depth 3; round ten, item 4a, depth 4 too): his full escort from depth 5.
+const SMALL_BAND = [{ id: 'goblin', n: [2, 3] }, { id: 'slinger', n: [1, 1] }];
 // The Hollow Warden's last-phase attack: burning chains that bind you.
 const CHAIN_LASH = { dmg: '2d6', range: 7, chance: 1, verb: 'whips a burning chain around', glyph: '§', colour: '#ff5a7a', status: 'slow', turns: 2 };
 
@@ -157,7 +159,7 @@ export const MONSTERS = [
   // ---- uniques: one of each per run, in their depth band ----
   { id: 'grisk', name: 'Grisk Lampjaw', glyph: 'g', colour: '#ff9a3a', aura: '#ffb347', hp: 40, atk: '1d10', acc: 70, dodge: 15, armour: 2, speed: 100, xp: 40, depth: [3, 5], freq: 0, unique: true, sleep: 0.5, tallow: true,
     escort: [{ id: 'goblin', n: [3, 5] }, { id: 'slinger', n: [1, 2] }],
-    escortAt: { 3: [{ id: 'goblin', n: [2, 3] }, { id: 'slinger', n: [1, 1] }] }, // the sweep (B3): a smaller warband on depth 3
+    escortAt: { 3: SMALL_BAND, 4: SMALL_BAND }, // the sweep (B3), round ten: a smaller warband on depths 3 and 4
     carries: 'r_blade', traits: ['rallies goblins'],
     omen: 'Goblin drums thud somewhere on this level, slow and proud.',
     arrive: 'Grisk Lampjaw, chieftain of the tunnel goblins, grins at you with teeth filed to points. A stolen lantern swings from his jaw-chain.',

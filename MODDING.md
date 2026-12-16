@@ -940,7 +940,7 @@ api.addMonster({
   dies: 'squeals its last',      // "The Rat King squeals its last."
   traits: ['commands rats'],     // extra words for the info panel
   escort: [{ id: 'rat', n: [3, 5] }],           // followers placed around it
-  escortAt: { 2: [{ id: 'rat', n: [1, 2] }] },  // optional: a different escort on that depth (Grisk's is smaller on depth 3)
+  escortAt: { 2: [{ id: 'rat', n: [1, 2] }] },  // optional: a different escort on that depth (Grisk's is smaller on depths 3 and 4)
   carries: 'r_tooth',            // its guaranteed drop (usually a relic)
   act(game, m, info) {           // each turn it is awake; info = { dd, seesPlayer, inLos }
     if (!info.seesPlayer || game.rng.chance(0.8)) return false; // false: act normally
