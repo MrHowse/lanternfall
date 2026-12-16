@@ -187,6 +187,84 @@ await test('B4 (merge review): a follower that steps out where you cannot see it
   }
 });
 
+// The ninth hunt (stairs-1): judged from where you stand when it steps out, not
+// from where you stood before your last step (sight is mid-turn then).
+await test('B4 (stairs-1): a follower that steps out where you can no longer see it, after your free step, is not named', () => {
+  const g = arena('bal-st-step', 3);
+  const p = g.player; p.x = 38; p.y = 10; p.hp = p.maxHp = 500; g.afterMove();
+  const gob = foe(g, 'goblin', 37, 10, { hunting: true }); gob.hunting = true; gob.target = { x: p.x, y: p.y };
+  assert.equal(g.descend(), true);
+  const L = g.level, f = g.s.stairFollow, A = { x: p.x, y: p.y };
+  assert.deepEqual(f?.list, [gob]);
+  g.s.monsters = g.s.monsters.filter((m) => g.mdef(m).boss); g.s.wanderers = 1e9;
+  // Open, unlit ground round the stairs, the dial at Wick: you see 3 tiles.
+  for (let y = A.y - 4; y <= A.y + 4; y++) for (let x = A.x - 4; x <= A.x + 4; x++) if (x > 0 && y > 0 && x < L.w - 1 && y < L.h - 1) { const i = idx(L, x, y); L.tiles[i] = T.FLOOR; L.lit[i] = 0; }
+  L.tiles[idx(L, A.x, A.y)] = T.UPSTAIRS;
+  L.traps = []; L.version++; g.setDial(1, true); g.lightDirty?.(); g.afterMove();
+  // It steps out up-left of the stairs: in your light from the stairs, not from a step east.
+  const spot = { x: A.x - 2, y: A.y - 2 };
+  g.freeNear = () => spot;
+  assert.ok(g.vis[idx(L, spot.x, spot.y)], 'seen from the stairs');
+  assert.equal(g.move(1, 0), true);
+  delete g.freeNear;
+  assert.equal(g.s.stairFollow, null, 'it came out');
+  assert.equal(p.x, A.x + 1);
+  assert.ok(!g.canSee(gob), 'out of sight from where you stand');
+  const line = g.s.log.map((l) => l.text).find((t) => /follows you/.test(t));
+  assert.equal(line, 'Something follows you down the stairs.');
+});
+
+await test('B4 (stairs-2): an inkling never follows you through the stairs (it keeps to its ink)', () => {
+  const g = arena('bal-st-ink', 3);
+  const p = g.player; p.x = 38; p.y = 10; g.afterMove();
+  const ink = foe(g, 'inkling', 37, 10, { hunting: true }); ink.hunting = true; ink.target = { x: p.x, y: p.y };
+  assert.deepEqual(g.stairFollowers(4), []);
+  assert.equal(g.descend(), true);
+  assert.equal(g.s.stairFollow ?? null, null, 'nothing on the stairs');
+  assert.ok(g.s.levels[3].monsters.includes(ink), 'it stays on its level');
+});
+
+await test('B4 (stairs-3): what is running from you does not follow (afraid, below its flee line, or timid)', () => {
+  const g = arena('bal-st-flee', 3);
+  const p = g.player; p.x = 38; p.y = 10; g.afterMove();
+  const sh = foe(g, 'shambler', 37, 10, { hunting: true });
+  const gob = foe(g, 'goblin', 39, 10, { hunting: true });
+  const kin = foe(g, 'glimmerkin', 38, 9, { hunting: true });
+  for (const m of [sh, gob, kin]) { m.hunting = true; m.target = { x: p.x, y: p.y }; }
+  g.addStatus(sh, 'afraid', 15); // a scroll of dread
+  gob.hp = 1; // below its flee line
+  for (const m of [sh, gob, kin]) assert.ok(g.isFleeing(m), `${m.type} is fleeing`);
+  assert.deepEqual(g.stairFollowers(4), []);
+  // Rallied, the frightened one hunts you again, and comes.
+  sh.status.rallied = 5;
+  assert.deepEqual(g.stairFollowers(4), [sh]);
+  delete sh.status.rallied;
+  assert.equal(g.descend(), true);
+  assert.equal(g.s.stairFollow ?? null, null, 'none follow');
+  assert.ok(!g.s.log.some((l) => /follows? you/.test(l.text)));
+});
+
+await test('B4 (stairs-4): taking the stairs straight back as a follower dies and you level up: you still go, and the turn is spent once', () => {
+  const g = arena('bal-st-perk', 3);
+  const p = g.player; p.x = 38; p.y = 10; g.afterMove();
+  const gob = foe(g, 'goblin', 37, 10, { hunting: true }); gob.hunting = true; gob.target = { x: p.x, y: p.y };
+  assert.equal(g.descend(), true);
+  assert.equal(g.s.depth, 4);
+  assert.deepEqual(g.s.stairFollow?.list, [gob]);
+  p.xp = g.xpForLevel(p.level + 1) - 1; // one short of the next level
+  gob.hp = 1; gob.status.burning = 4; // your fire: it dies on its forced turn, and the kill is yours
+  const t0 = g.s.turn, lvl = p.level;
+  assert.equal(g.ascend(), true, 'the press is an action');
+  assert.equal(p.level, lvl + 1);
+  assert.ok(g.s.pendingPerks, 'a perk to choose');
+  assert.equal(g.s.depth, 4, 'still here (a perk first)');
+  assert.equal(g.s.turn, t0 + 1, 'the turn is spent, once');
+  assert.ok(!g.s.monsters.includes(gob), 'the dead are cleared');
+  g.choosePerk(0);
+  assert.equal(g.ascend(), true);
+  assert.equal(g.s.depth, 3, 'then up you go');
+});
+
 await test('B4: nothing follows into Emberwell, nor a unique, nor on the Dawn Road', () => {
   const g = arena('bal-st3', 1);
   const p = g.player; p.x = 3; p.y = 3; g.afterMove();

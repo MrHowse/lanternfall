@@ -26,6 +26,8 @@ import { HELP_TABS, tabText } from '../src/ui-help.js';
 import { TUNING, applyTune } from '../src/data/tuning.js';
 import * as L from '../src/data/lamps.js';
 import { choiceKey, choiceIndex } from '../src/ui.js';
+import { lampsHtml } from '../src/ui-lamps.js';
+import { T } from '../src/tiles.js';
 
 const reg = makeRegistry();
 let failed = 0, passed = 0;
@@ -89,7 +91,8 @@ test('the taper: full up to one level over, then half a level, down to nothing',
   assert.equal(taperFor(7), 0.5 ** 6);
   assert.equal(taperFor(3, { ...REVISIT, floor: 0.2 }), 0.25);
   assert.equal(taperFor(5, { ...REVISIT, floor: 0.2 }), 0.2);
-  // On a game: a rat on depth 2 (expect 1) at level 3 gives half, at 2 all of it.
+  // On a game: a rat on depth 2 (expect 1) at level 3 has the half multiplier, at 2 the
+  // full one (its 1 XP rounds back to 1 at half: see revisit-2 below).
   const g = onDepth(2);
   const at = g.freeNear(g.player.x, g.player.y, 3);
   const rat = g.spawn('rat', at.x, at.y, {});
@@ -190,6 +193,31 @@ test('the tooltip says when there is little or nothing to learn', () => {
   assert.ok(g.describeMonster(rat).traits.includes(REVISIT_TEXT.nothing));
 });
 
+// revisit-2 (ninth hunt): the taper is told only when the kill really gives less.
+test('revisit-2: a kill whose XP rounds back to full says no taper line, pushes no fx, and its tooltip says nothing', () => {
+  const g = onDepth(2); // expect 1
+  g.player.level = 3; // gap 2: half
+  const p = g.player, base = reg.monster.rat.xp * attrEffects(p.attr).xp;
+  assert.equal(Math.round(base * 0.5), Math.round(base), 'a rat at half rounds back to its full XP');
+  const s = g.freeNear(p.x, p.y, 1); const rat = g.spawn('rat', s.x, s.y, {}); g.afterMove();
+  assert.ok(g.canSee(rat));
+  assert.equal(g.xpTaper(rat), 0.5);
+  assert.ok(!g.describeMonster(rat).traits.some((t) => /to learn/.test(t)), 'no "little to learn"');
+  g.fx.length = 0;
+  const xp0 = p.xp;
+  g.die(rat, p, 'hit');
+  assert.equal(p.xp - xp0, Math.round(base), 'its full XP');
+  assert.ok(!g.fx.some((f) => f.t === 'xpTaper'), 'no xpTaper fx, so no hint and no sound');
+  assert.ok(!logHas(g, /little left to learn/), 'no taper line');
+  assert.equal(g.s.taperSaid, undefined, 'the visit\'s line is not spent');
+  // A kill that does lose XP on the same visit still says it.
+  p.level = 4;
+  const t = g.freeNear(p.x, p.y, 1); const r2 = g.spawn('rat', t.x, t.y, {}); g.afterMove();
+  g.die(r2, p, 'hit');
+  assert.ok(g.fx.some((f) => f.t === 'xpTaper' && f.lost >= 1));
+  assert.ok(logHas(g, /little left to learn/));
+});
+
 // ---------------------------------------------------------------- the restock
 test('restock count: one every REVISIT.every turns away, capped by depth and by the room left', () => {
   assert.equal(restockCap(1), 4); assert.equal(restockCap(5), 6); assert.equal(restockCap(14), 11);
@@ -243,6 +271,39 @@ test('restocked newcomers: the level\'s own kinds, never unique, asleep as a new
   assert.ok(made >= 40, `newcomers made: ${made}`);
   assert.ok(asleep > made * 0.3 && asleep < made, `some asleep, not all: ${asleep}/${made}`);
   assert.ok(golds > 0 && golds < bigs, `a pile some of the time: ${golds}/${bigs}`);
+});
+
+// revisit-1 (ninth hunt): the pile beside a sleeper that swims is never laid in the canal.
+test('revisit-1: a big restock\'s gold pile never lies on water, even beside a swimmer', () => {
+  let tried = 0, piles = 0;
+  const goldChance = REVISIT.goldChance;
+  REVISIT.goldChance = 1;
+  try {
+    for (let k = 0; k < 30 && tried < 4; k++) {
+      const g = onDepth(6 + (k % 3), `gold-canal-${k}`);
+      const lv = g.level, d = g.s.depth;
+      let water = null;
+      for (let i = 0; i < lv.tiles.length && !water; i++) if (lv.tiles[i] === T.CANAL && !g.s.items.some((it) => idx(lv, it.x, it.y) === i)) water = { x: i % lv.w, y: (i / lv.w) | 0 };
+      if (!water) continue;
+      tried++;
+      // The first spot asked for (the pile's, by a swimming sleeper's rules) is the canal.
+      const base = g.restock;
+      g.restock = function (away) {
+        const free = this.freeNear;
+        let n = 0;
+        this.freeNear = function (...a) { return n++ === 0 ? { ...water } : free.apply(this, a); };
+        try { return base.call(this, away); } finally { this.freeNear = free; }
+      };
+      const ids = new Set(g.s.items.map((it) => it.id));
+      goBack(g, 3000);
+      assert.equal(g.s.depth, d);
+      const fresh = g.s.items.filter((it) => !ids.has(it.id) && it.type === 'gold');
+      for (const it of fresh) assert.ok(!g.inCanal(it.x, it.y), `gold at ${it.x},${it.y} is in the canal`);
+      piles += fresh.length;
+    }
+  } finally { REVISIT.goldChance = goldChance; }
+  assert.ok(tried >= 3, `canal levels tried: ${tried}`);
+  assert.ok(piles >= 1, `a dry spot found near the sleeper some of the time: ${piles}`);
 });
 
 // town-8 (first bug hunt, fixed at the merge): newcomers keep REVISIT.far from
@@ -355,6 +416,42 @@ test('explore on a restocked level looks in the rooms first, then says Explored'
     assert.equal(g.s.sweep, undefined, 'every room looked in');
   }
   assert.ok(tried >= 2, `levels tried: ${tried}`);
+});
+
+// pack-4 (ninth hunt): explore's room sweep asks the once-a-level swim question
+// (Playability P4) before it swims, as a first visit's explore does.
+test('pack-4: on a restocked level, explore\'s room sweep asks before the first swim', () => {
+  let tried = 0;
+  for (let k = 0; k < 20 && tried < 2; k++) for (const depth of [6, 7, 8]) {
+    if (tried >= 2) break;
+    const g = new Game(reg).newRun(`sweep-swim-${k}`, 'wanderer');
+    g.enterLevel(depth);
+    const lv = g.level, p = g.player;
+    if (!lv.canals || !(lv.caches || []).length) continue;
+    lv.seen.fill(1); g.s.monsters = []; g.s.items = []; g.s.wanderers = 1e9;
+    p.hp = p.maxHp = 200;
+    let oil = p.inv.find((it) => it.type === 'oil');
+    if (!oil) { oil = g.makeItem('oil'); p.inv.push(oil); }
+    oil.qty = 3;
+    g.afterMove();
+    g.restock(400); g.s.monsters = []; g.s.items = [];
+    if (!g.s.sweep) continue;
+    // On an island cache's quay (you swam out for it): every way on is through the water.
+    const c = lv.caches[0], at = g.freeIsland(c.x, c.y) || c;
+    p.x = at.x; p.y = at.y; g.afterMove();
+    g.avoidWater = true; const dry = g.pathTo((x, y) => lv.tiles[idx(lv, x, y)] === T.FLOOR); g.avoidWater = false;
+    if (dry || g.inCanal()) continue;
+    tried++;
+    let r = null;
+    for (let n = 0; n < 60 && r === null && !g.inCanal(); n++) r = g.exploreStep();
+    assert.ok(!g.inCanal(), `sweep-swim-${k} depth ${depth}: explore swam without asking`);
+    assert.match(String(r), /^The way on is through the canal\..*Explore again to swim\./);
+    assert.ok(g.s.swimAsked?.[depth], 'asked once on this level');
+    // Explore again: it swims.
+    for (let n = 0; n < 10 && !g.inCanal(); n++) r = g.exploreStep();
+    assert.ok(g.inCanal(), `then it swims (${r})`);
+  }
+  assert.ok(tried >= 1, `restocked canal levels tried: ${tried}`);
 });
 
 test('a restocked kept level and its waypoints survive a save and load', () => {
@@ -478,6 +575,60 @@ test('a hop in the middle of its hold survives a save and load, and an old save 
   const k = new Game(reg, old);
   for (let i = 0; i < L.RIDE_TURNS && k.s.depth; i++) k.wait();
   assert.equal(k.s.depth, 0);
+});
+
+// lampline-1 (ninth hunt): the lamp block says where a hop goes, not "home".
+test('lampline-1: holding the post for a hop, the lamp block names the lamp it goes to', () => {
+  const g = litLine([3, 6]);
+  g.player.gold = 40;
+  g.interact(); g.choose(1); // up the line to 3
+  const place = g.placeName(3), text = () => lampsHtml(g).replace(/<[^>]+>/g, '');
+  assert.match(text(), new RegExp(`The line takes you to ${place.replace(/[()]/g, '\\$&')} in 3 more turns\\.`));
+  assert.doesNotMatch(text(), /takes you home/);
+  g.wait();
+  assert.match(text(), /in 2 more turns/);
+  // The ride home still says home.
+  const h = litLine([3, 6]);
+  h.interact(); h.choose(0);
+  assert.match(lampsHtml(h).replace(/<[^>]+>/g, ''), /The line takes you home in 3 more turns\./);
+});
+
+// lampline-2 (ninth hunt): a hop stays below, so a pending recall still takes you home.
+test('lampline-2: a hop does not cancel a pending scroll of recall', () => {
+  const g = litLine([3, 6]);
+  g.player.gold = 40;
+  g.s.recall = 20; // a scroll of recall read beside the lamp
+  g.interact(); g.choose(1);
+  for (let k = 0; k < L.RIDE_TURNS; k++) g.wait();
+  assert.equal(g.s.depth, 3, 'hopped');
+  assert.ok(g.s.recall > 0, `the recall still hums (${g.s.recall})`);
+  assert.ok(!logHas(g, /humming (fades|stops)/));
+  for (let k = 0; k < 30 && g.s.depth !== 0; k++) g.wait();
+  assert.equal(g.s.depth, 0, 'and it carries you home');
+});
+
+// lampline-4 (ninth hunt): the hop's line replaces the ride line even with the log full.
+test('lampline-4: a hop to a kept lamp on a skipped depth is told as a hop with the log at its cap', () => {
+  for (const full of [false, true]) {
+    const chron = emptyChronicle(); chron.night = 5;
+    chron.keptLamps = { 5: { nights: 2, night: 4, by: 'Ada Fenn' } };
+    const g = new Game(reg);
+    g.newRun('ivo-hop', 'wanderer', { chronicle: chron });
+    for (const d of [1, 2, 3, 4]) g.enterLevel(d, { arrive: 'down' });
+    g.enterLevel(6, { fell: true }); // depth 5 is never made
+    g.s.monsters = []; g.s.wanderers = WANDER_MAX;
+    besideLamp(g); g.lightLamp();
+    g.player.gold = 100;
+    if (full) for (let i = 0; i < 320; i++) g.msg(`filler ${i}`);
+    g.interact();
+    g.choose(g.s.pendingChoice.options.findIndex((o) => o.id === 'hop:5'));
+    for (let k = 0; k < L.RIDE_TURNS; k++) g.wait();
+    assert.equal(g.s.depth, 5);
+    assert.ok(g.level.lamp.kept, 'a kept lamp, lit on arrival');
+    if (full) assert.equal(g.s.log.length, 300, 'the log at its cap');
+    assert.ok(logHas(g, /from lamp to lamp/), `${full ? 'full' : 'short'} log: told as a hop`);
+    assert.ok(!g.s.log.some((m) => m.text === L.LAMP_TEXT.ride), `${full ? 'full' : 'short'} log: not as a drop from Emberwell`);
+  }
 });
 
 // ---------------------------------------------------------------- teaching

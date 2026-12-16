@@ -1641,7 +1641,9 @@ square shape is honest, because noticing counts king moves (`dist()` in
 you and crossed where light touches it; unfound ground is not shown. A relit
 lamp's shelter is a pale circle (`LAMP_RADIUS`). A panel over the map's corner
 says each rule in words, and the hover tooltip adds why a tile is lit and whether
-something standing there would notice you.
+something standing there would notice you. On a phone the panel is a one-line
+key under the strip (on its side, the top right, clear of the pad), counted in
+`renderer.inset`; holding a tile gives the rest.
 
 Every number comes from the live tables (`DIAL`, `UNLIT_NOTICE`, `MOSS_NOTICE`,
 `SHROUD_WICK` in `src/lantern.js`, `LAMP_RADIUS`, `SHARD_NOTICE`, `BLIND_NOTICE`),
@@ -1667,7 +1669,8 @@ SOURCE_NAMES.glowworm = 'your jar of glow-worms';
 ```
 
 Drawing is `src/render-lightview.js` (`Renderer.prototype.drawLightview`, called
-from `frame()`); the key, panel, tooltip and the `lightview` sound are
+from `frame()`; the dashed square's label keeps inside `renderer.inset`, below the
+phone's strip and key); the key, panel, tooltip and the `lightview` sound are
 `src/ui-lightview.js`. The choice is kept in the settings (`meta.lightview`). The
 test bot never uses it: it reads the game directly, so the overlay cannot change
 the win rate.
@@ -1798,7 +1801,8 @@ your school); a refusal costs no turn and makes no sound.
 `game.magicSchool()`, `game.spellPower()`, `game.spellCost(def)`,
 `game.spellRange(def, F)`, `game.spellPath(def, x, y, F)` (a bolt stops where
 you aimed it if it meets nothing first), `game.spellTargets(def)`,
-`game.spellStrike(m, n, kind)` (a spell's blow, after the Warden's memory) and
+`game.spellStrike(m, n, kind)` (a spell's blow, after the Warden's memory; it
+returns the damage dealt, which is what Searing Glass's line adds up) and
 `game.spellLightHolds(x, y)` (false on umbral ground).
 
 **Filter and events.** `'spellCost'` (`(game, oil, def) => oil`); `'cast'`
@@ -3915,6 +3919,19 @@ chron.keptLamps = {
   plus the kept depths no deeper than `s.stats.deepest`, so a first-level
   character cannot ride from the square to depth 9. A depth skipped on the way
   down (a fall through a hole) can still be a stop, and the ride generates it.
+  On that first arrival by the line (or a hop) `enterLevel` calls
+  `game.lampClearLanding()` once every `levelStart` handler has placed its
+  things (they see you at the level's start, so the level is made as the stairs
+  make it) and before you look round: you step out beside the lamp, and its own
+  monsters within `REVISIT.far` of you go where a newcomer on a kept level may
+  stand (`restockSpot`), on a stream of their own, so the post is as safe as on
+  a level you come back to. A unique goes with its band (its escorts' kind
+  within `LAIR_BAND`, as a landmark lair takes them home). The Warden, a sleeper
+  in a special room and a unique the level seats (in a special room, or Sir
+  Hollowglass in the Nave's apse), with its band, stay; if one of those is
+  within 5 of you, you step out instead at the nearest spot inside the ring
+  with none of them within 5. By the stairs or a fall the level is as it would
+  be with the lamp dark.
 - **Not** in today's descent, on a walked road, with memories off, or with
   `game.noVigils` (`sim --no-vigils`): `game.keptOn()`.
 
@@ -3944,7 +3961,9 @@ deeper. Three pieces, all in `src/revisit.js` with their numbers in `REVISIT`
   ride, beside the stairs down from the shadow steps; `enterLevel`'s `land`)
   and from a lit lamp, and `clear` (4) from
   either stairs and from special rooms. A restock of `goldMin` (3) or more
-  leaves an ordinary gold pile half the time (`goldChance`). Four or more
+  leaves an ordinary gold pile half the time (`goldChance`), beside a sleeper
+  and never in a canal (a spot in the water is asked for again, up to three
+  tries in all, and then there is no pile). Four or more
   (`fillLine`) and the arrival line says *The level has filled up again while
   you were away*. It pushes a `{ t: 'restock', n }` fx.
 - **The XP taper.** A kill's XP is `game.killXp(monster)`: its `xp`, times your
@@ -3953,24 +3972,34 @@ deeper. Three pieces, all in `src/revisit.js` with their numbers in `REVISIT`
   depth; a monster from deeper than the depth counts at its own band): full XP up
   to `full` (1) level over, then `half` (0.5) for each level past that, down to
   `floor` (0). Uniques, the Warden and the Dawn Road are never tapered. A
-  tapered kill pushes `{ t: 'xpTaper', x, y, mult, lost }`, says a dim line once
+  kill that gives less XP for it once rounded (`lost` 1 or more: a 1-XP rat at
+  half still gives its 1, and says nothing) pushes `{ t: 'xpTaper', x, y, mult, lost }`, says a dim line once
   a visit (`game.killXp(monster, def, seen)`: a kill out of your sight, such as
   your poison's, is tapered but says nothing, and its fx is `hidden: true`, so
   neither the hint nor the sound gives the death away), and the monster's tooltip says *little to learn* or *nothing to
-  learn* before you fight. Mods have the last word through the `'xpTaper'`
+  learn* before you fight, by the same rounding. Mods have the last word through the `'xpTaper'`
   filter, `(game, mult, monster) => mult`; a mod that counts kills for a reward
-  can ask `game.xpTaper(m) === 1` to count only kills worth their full XP.
+  can count only kills worth their full XP by comparing
+  `Math.round(xp * k * game.xpTaper(m))` with `Math.round(xp * k)` (`k`: your
+  Wits' XP factor), or by the fx: a kill that pushes no `xpTaper` fx gave its
+  full XP. (`game.xpTaper(m) === 1` leaves out a 1-XP rat at half, which still
+  gives its 1.)
 - **Hops along the line.** At a lit lamp's post (a kept lamp's too, before
   you top it up) the choice lists, after home,
   every other lit lamp down to your deepest (`game.hopDepths()`, read from
   `lineDepths()`): *Up to …* or *Down to …*, `lineHop` (5)
   gold a depth between them, paid when the line goes. It is the same 3-turn hold
-  as the ride home (`s.lampRide.to` names the lamp), refused while anything hunts
+  as the ride home (`s.lampRide.to` names the lamp, and the lamp block says it:
+  `REVISIT_TEXT.hopHold`), refused while anything hunts
   you and on the Dawn Road, and you step out beside the other lamp, inside its
-  ring. It emits `lampLine` with that depth.
+  ring. It emits `lampLine` with that depth. A hop stays below, so a pending
+  scroll of recall goes on humming and still takes you home. The hop's line
+  replaces the ride's by the log entry (`logMark`/`logAfter`), so a full log
+  tells it too.
 - **Explore** on a level that restocked this visit walks to the room centres
   you have not been near (`s.sweep`, or `sweepCells` floor cells where there are
-  no rooms) before it says *Explored*.
+  no rooms) before it says *Explored*, and asks before the level's first swim
+  as explore always does (Playability P4).
 
 `game.noRevisit = true` plays as before: at most 3 awake newcomers, one for
 every 220 turns away (`REVISIT_OLD`), no taper, no hops and no sweep. The sim's
@@ -4016,7 +4045,8 @@ letters on the next screen update; call `packLetters` to have them at once.
 
 Log lines that need a number the engine only knows later use
 `game.msgRef(text, cls)`, which returns the log entry to finish (the blow and
-shot lines get " (5)" from `damage()` through `game.hurtLine`); status ticks
+shot lines get " (5)" from `damage()` through `game.hurtLine`; one that armour
+stops gets a 'dim' line of its own instead, never a line left unfinished); status ticks
 add up in one line with `game.tickLine(kind, n)`; oil lost to a monster goes
 through `game.oilGone(before, text)` (text with `{n}`), which also shows the
 `-N OIL` callout.
@@ -4028,16 +4058,20 @@ through `game.oilGone(before, text)` (text with `{n}`), which also shows the
 the Dawn Road the stairs stay free (its hollows have their own rule). Up to
 `STAIRS.follow` (2) monsters beside you that are awake and hunting you come too
 (`game.stairFollowers(toDepth)`): never into Emberwell, never on the Dawn Road,
-never a unique, the boss, a mimic, townsfolk, the Remnants (at peace or angered)
-or a kind with `noFollow: true`. A blow they were winding up stays behind
+never one running from you (`game.isFleeing`: afraid, below its flee line, or a
+timid kind), never a unique, the boss, a mimic, townsfolk, the Remnants (at peace or angered)
+or a kind with `noFollow: true` (the inkling keeps to its ink). A blow they were winding up stays behind
 (`game.stairDepart`). They wait in `s.stairFollow` and step out within `STAIRS.near`
 (2) tiles of the stairs you arrived by after `STAIRS.delay` (1) of your turns
 (`game.stairArrive()`, from `playerTurnStart`), hunting you, with an fx
 `{ t: 'stairFollow' }` (the `stairs-follow` hint). The log names a lone
-follower only if you can see it where it steps out (`STAIRS_TEXT.one`), else
+follower only if you can see it where it steps out, judged from where you stand
+then (sight is worked out afresh first; `STAIRS_TEXT.one`), else
 *Something follows you down the stairs* (`STAIRS_TEXT.unseen`). Take the stairs again before
 they come out and they step out beside you first and each gets its turn (a blow,
-if it can), then may follow again. Leave the level any other way (recall, a fall,
+if it can), then may follow again. If that turn ends the run, knocks you off the
+stairs, or kills one and the experience levels you up, the turn is spent and you
+stay (choose the perk, then take the stairs again). Leave the level any other way (recall, a fall,
 a lamp's line) and they step out on the level you left and forget you
 (`game.stairStrand`, from `enterLevel`). A save that names a follower whose kind
 is gone drops it, like any unknown monster. The rest of the level forgets you,
@@ -5204,7 +5238,7 @@ the screen should know four things.
   `src/ui-lantern.js` and the status chips from `ui.statusChips()`.
 - **The camera's clear box.** `renderer.inset = { top, right, bottom, left }` (CSS
   px) is the part of the canvas something covers; `ui.syncInset()` sets it from
-  the strip and an open guide card. `insetBox(W, H, cs, inset)` in
+  the strip, an open guide card and, on a phone, the Lightview key under the strip. `insetBox(W, H, cs, inset)` in
   `src/render.js` gives the box's centre offset and half size in cells, and
   `camAim` and the edge arrows use it. Something new that covers the map should
   set its edge here.
@@ -5239,13 +5273,16 @@ Mouse, pen and keyboard play are unchanged.
   `TOUCH_ACTIONS` with an optional `when(game)`.
 - **The words.** `touchText(text, keymap, labels)` says a keyboard's line for a
   finger: "Press x" becomes "Tap Explore", "(r)" goes, "hover over" becomes
-  "hold a finger on", "click" becomes "tap". `TOUCH_LABELS` names the button for
-  each action; add yours there. Hint toasts, hint lines in the log, the aiming
-  banner and the guide's objectives (`TOUCH_OBJECTIVES`) go through it on touch.
+  "hold a finger on", "click" becomes "tap" (not a "Click." or "Click!" on its
+  own: that is a sound, the dart trap's). `TOUCH_LABELS` names the button for
+  each action; add yours there. Hint toasts, hint lines in the log (and the
+  screen-reader line `#sr-log` with them), the aiming banner, Lightview's foot
+  and the guide's objectives (`TOUCH_OBJECTIVES`) go through it on touch.
   Engine strings are not changed, only what is shown.
 - **Holding to read.** A finger held `HOLD_MS` (the panels' `TIP_HOLD_MS`, 450)
   on the map shows the map's tooltip as a card (`ui.inspectAt`, placed by the
-  pure `placeInspect`), and the click after it is eaten. On the panel, an
+  pure `placeInspect`), and the click after it is eaten, however long the hold
+  (the swallow is timed from the lift). On the panel, an
   element with `data-tip-fn="name"` builds its held card from
   `UI.tipFns[name](el, ui)` (HTML; `'mon'` and `'item'` are built in); a mouse
   keeps the `title`. The gesture itself is the pure reducer

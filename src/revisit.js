@@ -66,9 +66,10 @@ export const revisitMethods = {
   killXp(m, d = this.mdef(m), seen = true) {
     const base = (d?.xp || 0) * attrEffects(this.player.attr).xp;
     const mult = base > 0 ? this.xpTaper(m) : 1;
-    const xp = Math.max(0, Math.round(base * mult));
-    if (mult < 1) {
-      this.fx.push({ t: 'xpTaper', x: m.x, y: m.y, mult, lost: Math.round(base) - xp, ...(seen ? {} : { hidden: true }) });
+    const xp = Math.max(0, Math.round(base * mult)), lost = Math.round(base) - xp;
+    // Told only when the kill really teaches less: a 1-XP rat at half rounds back to 1.
+    if (lost > 0) {
+      this.fx.push({ t: 'xpTaper', x: m.x, y: m.y, mult, lost, ...(seen ? {} : { hidden: true }) });
       if (seen && this.s.taperSaid !== this.s.depth) { this.s.taperSaid = this.s.depth; this.msg(T.taperLog, 'dim'); }
     }
     return xp;
@@ -108,7 +109,9 @@ export const revisitMethods = {
     const gold = this.reg.item.gold;
     if (gold && made.length >= REVISIT.goldMin && this.rng.chance(REVISIT.goldChance)) {
       const by = made.find((m) => m.asleep) || made[0];
-      const spot = this.freeNear(by.x, by.y, 2, { type: by.type });
+      // Never on water (a swimmer's spot may be in the canal, and gold sinks there).
+      let spot = null;
+      for (let k = 0; k < 3; k++) { const at = this.freeNear(by.x, by.y, 2, { type: by.type }); if (!at || !this.inCanal?.(at.x, at.y)) { spot = at; break; } }
       if (spot && !this.itemsAt(spot.x, spot.y).length && !this.trapAt(spot.x, spot.y)) s.items.push(this.makeItem('gold', { x: spot.x, y: spot.y, ...this.rollItemExtras(gold) }));
     }
     if (made.length) {
@@ -195,13 +198,15 @@ export const revisitMethods = {
     if ((p.gold || 0) < cost) { this.msg(LAMP_TEXT.poor(cost), 'warn'); return false; }
     p.gold -= cost;
     this.cancelKindle(true);
-    s.recall = null;
+    // (A pending recall goes on: a hop stays below, as the stairs do; enterLevel ends one that crosses.)
     this.interrupt = 'recall';
     this.emit('lampLine', depth);
-    const from = s.log.length;
+    const mark = this.logMark();
     this.enterLevel(depth, { arrive: 'lamp', land: this.lampLanding });
     // lampArrive tells the ride as a drop down from Emberwell: tell it as a hop.
-    for (let i = Math.max(0, from - 1); i < s.log.length; i++) if (s.log[i].text === LAMP_TEXT.ride) { s.log[i].text = T.hopRide; break; }
+    // By the line object, not an index: a full log drops its oldest lines.
+    const ride = this.logAfter(mark).findLast((e) => e.text === LAMP_TEXT.ride);
+    if (ride) ride.text = T.hopRide;
     return true;
   },
 };
@@ -234,7 +239,13 @@ export function installRevisit(proto) {
   proto.exploreStep = function exploreRestocked(...args) {
     const r = explore.apply(this, args);
     if (typeof r !== 'string' || !EXPLORED.test(r) || !this.s.sweep) return r;
-    const step = this.sweepStep();
+    // The sweep asks before the level's first swim too (src/waterways.js's swimAsking
+    // wraps only the explore inside this wrapper).
+    const ask = this._swimAsk;
+    this._swimAsk = 'Explore'; this._swimSaid = null;
+    let step;
+    try { step = this.sweepStep(); } finally { this._swimAsk = ask; }
+    if (this._swimSaid) { step = this._swimSaid; this._swimSaid = null; }
     return step === undefined ? r : step;
   };
   const offer = proto.offerLineHome;
@@ -276,8 +287,8 @@ export function installRevisit(proto) {
     const info = describe.call(this, m);
     const d = this.mdef(m);
     if (d?.xp > 0 && !m.peaceful && !d.townsfolk) {
-      const mult = this.xpTaper(m);
-      if (mult < 1) info.traits.push(Math.round(d.xp * attrEffects(this.player.attr).xp * mult) > 0 ? T.little : T.nothing);
+      const mult = this.xpTaper(m), base = d.xp * attrEffects(this.player.attr).xp, got = Math.round(base * mult);
+      if (got < Math.round(base)) info.traits.push(got > 0 ? T.little : T.nothing); // as killXp: only when it really gives less
     }
     return info;
   };

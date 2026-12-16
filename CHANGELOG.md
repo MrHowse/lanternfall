@@ -1283,6 +1283,113 @@ What changed, newest first, written for players. Each entry ends with a short
 - **Back from a road you did not walk, you are where you were.** Esc from the
   sheet a "Walk their road" button opens put focus on the Chronicle's Back
   button, not on the button you pressed. It goes back to that button now.
+- **A restock's gold is never dropped in the canal.** The pile a big restock
+  leaves beside a sleeper could land in the water when that sleeper swims (a
+  crab, a drowned shambler), and sank a turn later without a word. It lies on
+  dry ground now, or there is no pile.
+- **"Little to learn" only when there is less to learn.** A rat or a bat two
+  levels beneath you still gives its one XP, but the game said there was
+  little left to learn from it, and spent its once-only hint and sound on it.
+  The line, the hint, the sound and the tooltip's *little to learn* now come
+  only when a kill really gives less.
+- **Holding the post for a hop says where you are going.** The lamp panel (the
+  drawer on a phone) said the line would take you home while you held the post
+  for a hop to another lamp. It names that lamp now. *For modders:*
+  `REVISIT_TEXT.hopHold`.
+- **A hop along the line keeps your scroll of recall.** Reading a scroll of
+  recall and then hopping to another lamp silently cancelled it. A hop stays
+  below, as the stairs do, so the scroll still carries you home.
+- **A kept lamp's post is safe on a depth you skipped.** Riding or hopping to a
+  kept lamp on a depth you fell past could set you down among that level's
+  monsters, awake inside the lamp's light, and the ride home was refused
+  ("Not with Grisk Lampjaw at your back"). The level's monsters near where you
+  step out now keep their distance, as newcomers do on a level you come back
+  to, a unique with its whole band. A sleeper in a vault or a landmark, a
+  unique in its lair and Sir Hollowglass in the Nave's apse stay where they
+  are (if one is close, you step out a little further round the lamp). The
+  level is made as the stairs make it, ink wells, vaults and all, and by the
+  stairs it is as it always was. *For modders:* `game.lampClearLanding()`.
+- **A hop is told as a hop, however long the descent.** With the log full, a
+  hop to a kept lamp on a depth you skipped was told as the drop down from
+  Emberwell. It says the line carried you from lamp to lamp again.
+- **Explore asks before it swims on a level you came back to.** On a level
+  that had filled up again, explore's walk round the rooms could swim straight
+  into a canal with your flasks of oil. It now asks first, once a level, as it
+  does everywhere else.
+- **What follows you down the stairs out of your sight is *Something*, even
+  after a step.** Its name was judged from where you stood before your step,
+  so a goblin stepping out round the corner you had just turned, or just past
+  your dimmed lantern, was named. It is judged from where you stand now.
+- **Inklings stay with their ink.** One that caught you at the stairs came
+  through with you and fought on in full light, unburnt, on a level where the
+  ink had not leaked. They no longer follow you through the stairs.
+  *For modders:* the inkling has `noFollow: true`.
+- **What runs from you does not follow you down the stairs.** A shambler fleeing
+  your scroll of dread, a goblin running for its life and a timid glimmerkin
+  all came after you, still afraid. Only things hunting you follow now.
+  *For modders:* `stairFollowers` leaves out `game.isFleeing(m)`.
+- **Taking the stairs straight back never stops half way.** If a follower
+  stepping out beside you died on its turn and the kill brought you a level,
+  you stayed put, its turn was free, and its body lay there until your next
+  move. The turn is spent and the body cleared; choose your perk, then take the
+  stairs.
+- **A shot your armour stops says so.** It was logged as a hit with no number,
+  and the next stone within a turn or two was folded into it: "(3). ×2" for 3
+  in all. Now it reads "...slings a stone at you, but it glances off your
+  armour.", and each shot that hurts has its own number. A hex or a grieving
+  note that does no harm makes no armour claim, as it still takes hold.
+- **Searing Glass says what it dealt to a glow jelly.** The half that split off
+  was counted as damage, so a beam that did 10 said "for 13". It says 10.
+- **"You wait a turn" means this turn.** After the second press of explore or
+  rest waited and then went on, a later stop for something far off still began
+  "You wait a turn. ... is still in sight", turns after the wait. Only the
+  press that has just waited says so.
+- **Ember-strew counts only what you could know is there.** A coffer mimic in
+  its disguise was counted ("under one thing") and named as it caught fire
+  while it still looked like a potion, and a tallow-widow at peace was counted
+  though the fire passes her by. Neither is counted now; the mimic shows itself
+  when the fire bites.
+- **The README says nine Help tabs**, as the game has, in both places.
+- **Holding a finger on a panel row only reads it.** Held for longer than about
+  a second and a half, the lift also pressed the row: a monster's row in the
+  drawer walked you over and hit it. However long you hold now, lifting the
+  finger does nothing but put the card away.
+- **Lightview on a phone shows a short key, clear of you.** The full panel sat
+  under the HP strip and covered half the map and you with it (and the pad, on
+  its side). On a phone it is now one line under the strip (on its side, the
+  top right), the map keeps you below it, and holding a tile tells you why it
+  is lit. On touch its last line says "Hold a finger on a tile", not "Hover".
+- **A Lore of Ruin card never lands on a hint.** When one find both added to the
+  Lore and brought a hint, the card and the hint opened in the same place under
+  the strip, one over the other; so did a hint that came up while a card was
+  showing. The card now waits until the hint has gone.
+- **Aiming on a phone on its side shows Throw and Next.** With the action column
+  scrolled down, starting a throw left the verb, Next and Cancel out of sight;
+  the column now scrolls back to them.
+- **The folded guide is a real button.** On a phone (or a narrow window) the
+  guide's "First descent" chip can be reached with Tab and opened with Enter or
+  space, and a screen reader hears it as a button that expands.
+- **The log follows again after the window narrows.** If you had scrolled the log
+  up to read and the window then took the phone layout (Slide Over or Split
+  View on an iPad, a narrow desktop window), the two-line log kept showing those
+  old lines for good. It shows the newest again.
+- **On a phone on its side, the Light tray and the open guide stay above the Home
+  indicator.** Their bottom row sat in the strip where a swipe goes home; they
+  now leave room for it, as the pad does.
+- **A screen reader on touch hears the touch words.** The log and the hint said
+  "Tap More › Describe", but VoiceOver read the log line as "Press D". It reads
+  what the log shows.
+- **A dart trap still goes "Click." on touch.** On a phone the log, and now
+  VoiceOver, read the trap's sound as "Tap. Darts hiss out of the walls!". A
+  click you make is still said as a tap; the trap's click is left alone.
+- **Aiming with Lightview on, the banner is on top.** On a phone the Lightview
+  key sat in the same place as the aiming banner and hid most of "tap a square,
+  then again". The banner now shows over the key.
+- **Lightview on a phone shows how far off you can be seen.** The dashed square's
+  "seen from" number sat under the HP strip upright and under the key on its
+  side; it now stays just below them.
+- **The Lightview key clears the guide chip at Large text.** The bigger chip ran
+  a few pixels over the key's top edge; the key now moves down with it.
 
 ## Sound, sight and controls (December 2026)
 

@@ -118,13 +118,14 @@ export function installHudTips(UI) {
     const el = tipOwner(e.target, true);
     if (!el) return;
     holdAt = { x: e.clientX, y: e.clientY };
-    hold = setTimeout(() => { hold = 0; show(el, 'touch'); swallow = performance.now() + 1000; }, TIP_HOLD_MS);
+    hold = setTimeout(() => { hold = 0; show(el, 'touch'); swallow = Infinity; }, TIP_HOLD_MS);
   });
   document.addEventListener('pointermove', (e) => {
     if (hold && holdAt && Math.hypot(e.clientX - holdAt.x, e.clientY - holdAt.y) > 10) { clearTimeout(hold); hold = 0; }
   });
-  for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { if (hold) { clearTimeout(hold); hold = 0; } });
-  // The finger lifted after a hold must not also press the button under it.
+  // The finger lifted after a hold must not also press the button under it, however
+  // long the hold: the swallow is timed from the lift, as the map's is.
+  for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { if (hold) { clearTimeout(hold); hold = 0; } if (swallow === Infinity) swallow = performance.now() + 600; });
   const eat = (e) => { if (swallow && performance.now() < swallow) { e.preventDefault(); e.stopPropagation(); if (e.type === 'click') swallow = 0; } };
   document.addEventListener('click', eat, true);
   document.addEventListener('contextmenu', eat, true);

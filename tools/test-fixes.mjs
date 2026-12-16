@@ -3970,5 +3970,126 @@ test('fixes8 longrun-2: with the log full (300 lines), a fall through the dark o
   }
 });
 
+// ---------- The ninth hunt: the log's numbers ----------
+test('fixes9 pack-1: a shot your armour stops says so in a line of its own; the next shot is never merged into it with ×2', () => {
+  const g = arena('fix9-p1', 'wanderer'), p = g.player;
+  const m = put(g, 'slinger', 26, 19);
+  const r = g.mdef(m).ranged, rng = g.rng;
+  let shot = 0;
+  g.stats = ((orig) => function () { return { ...orig.call(this), deflect: 0 }; })(g.stats);
+  g.combatOf = ((orig) => function (a) { const c = orig.call(this, a); return a === this.player ? { ...c, ac: 6 } : c; })(g.combatOf);
+  rng.chance = (q) => q !== 0; // every shot flies true
+  rng.roll = () => (shot === 0 ? 1 : 4);
+  rng.int = (a, b) => (shot === 0 ? b : a); // the first all stopped by armour, the second all through
+  const hp0 = p.hp, n0 = g.s.log.length;
+  g.shoot(m, p, r);
+  assert.equal(p.hp, hp0, 'no harm');
+  g.s.turn++; shot = 1;
+  g.shoot(m, p, r);
+  assert.equal(p.hp, hp0 - 4);
+  const lines = g.s.log.slice(n0);
+  assert.deepEqual(lines.map((e) => [e.text, e.cls, e.n]), [
+    ['The goblin slinger slings a stone at you, but it glances off your armour.', 'dim', 1],
+    ['The goblin slinger slings a stone at you (4).', 'hurt', 1],
+  ]);
+});
+
+test('fixes9 pack-1: a hex or a grieving note that does no harm makes no armour claim, as its status still takes hold', () => {
+  for (const [type, verb, said, status] of [['hexer', 'zaps a hex at', 'You feel sluggish.', 'slow'], ['veil', 'sings a grieving note at', 'Your head spins.', 'confused']]) {
+    const g = arena(`fix9-p1-${type}`, 'wanderer'), p = g.player;
+    const m = put(g, type, 26, 19);
+    const r = g.mdef(m).ranged, rng = g.rng;
+    g.stats = ((orig) => function () { return { ...orig.call(this), deflect: 0 }; })(g.stats);
+    g.combatOf = ((orig) => function (a) { const c = orig.call(this, a); return a === this.player ? { ...c, ac: 8 } : c; })(g.combatOf);
+    rng.chance = (q) => q !== 0; // the shot flies true
+    rng.roll = () => 1;
+    rng.int = (a, b) => b; // all stopped by armour
+    const hp0 = p.hp, n0 = g.s.log.length;
+    g.shoot(m, p, r);
+    assert.equal(p.hp, hp0, `${type}: no harm`);
+    assert.ok(p.status[status] > 0, `${type}: ${status} took hold`);
+    const name = g.name(m, true);
+    assert.deepEqual(g.s.log.slice(n0).map((e) => [e.text, e.cls]), [
+      [`${name} ${verb} you.`, 'dim'],
+      [said, 'bad'],
+    ], type);
+  }
+});
+
+test('fixes9 pack-2: Searing Glass counts the damage it dealt, not the hp a glow jelly hands to its split-off half', () => {
+  for (const seed of ['fix9-p2a', 'fix9-p2b', 'fix9-p2c']) {
+    const g = arena(seed, 'wickwright'), p = g.player;
+    p.level = 8;
+    const j = put(g, 'jelly', 25, 19);
+    j.hp = j.maxHp = 16; j.hunting = true; j.energy = 0;
+    const def = g.spellDef('sear'), dealt = [];
+    const dmg = g.damage;
+    g.damage = function (t, n, ...rest) { if (t !== p) dealt.push(n); return dmg.call(this, t, n, ...rest); };
+    const n0 = g.s.log.length;
+    quiet(() => def.cast(g, def, 25, 19, 1));
+    g.damage = dmg;
+    assert.ok(g.s.monsters.filter((m) => m.type === 'jelly' && m.hp > 0).length === 2, `${seed}: it split`);
+    const said = g.s.log.slice(n0).map((e) => e.text).find((t) => /^It sears/.test(t));
+    assert.equal(said, `It sears one thing for ${dealt[0]}.`, seed);
+    assert.ok(dealt[0] <= 8 + def.perF, `${seed}: within the spell's reach (${dealt[0]})`);
+  }
+});
+
+test('fixes9 pack-3: "Explore again to wait a turn" says "You wait a turn" only when the press has just waited, not later in the run', () => {
+  for (const act of ['explore', 'rest']) {
+    const g = arena(`fix9-p3-${act}`, 'wanderer'), p = g.player, ui = bareUi(g);
+    p.hp = p.maxHp - 10;
+    const stepName = act === 'explore' ? 'exploreStep' : 'restStep', Act = act === 'explore' ? 'Explore' : 'Rest';
+    const press = () => (act === 'explore' ? ui.explore() : ui.command('rest'));
+    let script = [];
+    g[stepName] = () => { const r = script.shift(); if (r === 'walk') { g.wait(); return null; } return r; };
+    const far = (n) => `Not with the tunnel goblin in sight (${n} tiles east).`;
+    withTimers((runAll) => {
+      script = [far(11)];
+      let n0 = g.s.log.length;
+      press(); runAll(1);
+      assert.deepEqual(g.s.log.slice(n0).map((e) => e.text), [`${far(11)} ${Act} again to wait a turn.`]);
+      // The next press waits a turn; the goblin slips out of view, and the run goes on four turns.
+      script = ['walk', 'walk', 'walk', 'walk', far(9)];
+      n0 = g.s.log.length; const t0 = g.s.turn;
+      press(); runAll(10);
+      assert.ok(g.s.turn >= t0 + 5, `${act}: the run went on (${g.s.turn - t0} turns)`);
+      assert.deepEqual(g.s.log.slice(n0).map((e) => e.text).filter((t) => /tunnel goblin/.test(t)), [`${far(9)} ${Act} again to wait a turn.`], act);
+      // Refused again at once: that press waits, and says so.
+      script = [far(9)];
+      n0 = g.s.log.length;
+      press(); runAll(1);
+      assert.deepEqual(g.s.log.slice(n0).map((e) => e.text).filter((t) => /tunnel goblin/.test(t)), [`You wait a turn. The tunnel goblin is still in sight (9 tiles east). ${Act} again to wait a turn.`], act);
+    });
+  }
+});
+
+test('fixes9 pack-5: Ember-strew counts only what you know is a thing and the fire will take: not a mimic in its disguise, nor a Remnant at peace', () => {
+  const strew = (seed, setup) => {
+    const g = arena(seed, 'wickwright'), p = g.player;
+    p.level = 8; p.oil = 1500; g.s.learnt = 'strew';
+    const m = setup(g);
+    quiet(() => g.afterMove());
+    const n0 = g.s.log.length;
+    assert.ok(quiet(() => g.cast('strew', 26, 19)), `${seed}: cast`);
+    return { g, m, said: g.s.log.slice(n0).map((e) => e.text) };
+  };
+  const mimic = strew('fix9-p5a', (g) => g.spawn('mimic', 26, 19, {}));
+  assert.ok(mimic.m.disguised, 'still in its disguise');
+  assert.ok(mimic.said.includes('Burning oil spills from the air.'), JSON.stringify(mimic.said));
+  assert.ok(!mimic.said.some((t) => /under one thing|coffer mimic/.test(t)), JSON.stringify(mimic.said));
+  const widow = strew('fix9-p5b', (g) => { const w = g.spawn('tallow_widow', 26, 19, {}); w.peaceful = true; w.remnant = 'chandlers'; w.hunting = false; w.asleep = false; return w; });
+  assert.ok(widow.said.includes('Burning oil spills from the air.'), JSON.stringify(widow.said));
+  const rat = strew('fix9-p5c', (g) => g.spawn('rat', 26, 19, { asleep: false }));
+  assert.ok(rat.said.includes('Burning oil spills from the air, under one thing.'), JSON.stringify(rat.said));
+});
+
+test('fixes9 merge-1: README names as many Help tabs as the game has', () => {
+  const words = { seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+  const said = [...readFileSync(new URL('../README.md', import.meta.url), 'utf8').matchAll(/help in (\w+) (?:short )?tabs/gi)].map((m) => m[1].toLowerCase());
+  assert.ok(said.length >= 2, JSON.stringify(said));
+  for (const w of said) assert.equal(words[w], HELP_TABS.length, `"help in ${w} tabs"`);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

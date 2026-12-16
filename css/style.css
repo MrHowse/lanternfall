@@ -455,4 +455,9 @@ html.touch #actions > button{display:none}
 #sheet .seg .zv{min-width:2.5em;text-align:center;align-self:center}
 /* No hover: a hint line's key chip and "Press any key" go too. */
 @media (hover:none){#log .hk,#sheet.nightcard .any{display:none}}
-@media (max-height:500px) and (pointer:coarse) and (orientation:landscape){#pad{bottom:max(10px,env(safe-area-inset-bottom))}}
+/* On its side the map reaches the Home indicator: the pad, the Light tray's last row and the open guide stay above it. */
+@media (max-height:500px) and (pointer:coarse) and (orientation:landscape){
+  #pad{bottom:max(10px,env(safe-area-inset-bottom))}
+  #lantern-tray{padding-bottom:max(5px,env(safe-area-inset-bottom))}
+  #stage #guide-card.open{bottom:max(8px,env(safe-area-inset-bottom));max-height:calc(100% - 8px - max(8px,env(safe-area-inset-bottom)))}
+}

@@ -63,7 +63,7 @@ async function ax(page, sel) {
     assert.ok(nodeId, `${sel} is on the page`);
     const [n] = (await cdp.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false })).nodes;
     const prop = (k) => (n.properties || []).find((p) => p.name === k)?.value?.value;
-    return { role: n.role?.value, name: n.name?.value, description: n.description?.value, ignored: n.ignored, live: prop('live'), pressed: prop('pressed') };
+    return { role: n.role?.value, name: n.name?.value, description: n.description?.value, ignored: n.ignored, live: prop('live'), pressed: prop('pressed'), expanded: prop('expanded') };
   } finally { await cdp.detach(); }
 }
 // Stand in a shop's doorway: after() opens it.
@@ -1026,6 +1026,270 @@ await test('merge review (phone): a guide card opened and finished leaves the ne
     const next = await look();
     assert.ok(next.card && !next.open && !next.guideOpen, 'the next guided descent starts folded');
     assert.equal(next.inset, folded.inset);
+  } finally { await done(); }
+});
+
+// ---------- fixes9, the phone ----------
+// A page in its own context, at any size (the phone layout without touch, or a desktop window).
+async function sizedPage(viewport) {
+  const c = await browser.newContext({ viewport });
+  const pg = await c.newPage();
+  pg.on('pageerror', (e) => errors.push(e.message));
+  await pg.goto(URL0);
+  await pg.waitForFunction(() => window.lanternfall && document.querySelector('#sheet h2'), null, { timeout: 30000 });
+  return { pg, done: () => c.close() };
+}
+// Depth 1 with no monsters and no toast up.
+const depthOne = (pg, seed) => pg.evaluate((seed) => {
+  const ui = window.lanternfall; ui.newRun(seed); ui.closeModal(); ui.hideDistrictCard?.(true);
+  const g = ui.game; g.enterLevel(1, { arrive: 'down' }); g.s.monsters = []; ui.after(); ui.hideDistrictCard?.(true);
+  document.getElementById('hint-toast')?.remove();
+}, seed);
+const box = (pg, sel) => pg.evaluate((sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; }, sel);
+const meets = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+
+await test('fixes9 phone-3: a long hold on a drawer\'s monster row reads it, and lifting the finger does not attack', async () => {
+  const { pg, done } = await phonePage();
+  try {
+    await depthOne(pg, 'f9-hold');
+    await pg.evaluate(() => {
+      const ui = window.lanternfall, g = ui.game, p = g.player;
+      let spot = null;
+      for (let r = 2; r <= 4 && !spot; r++) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]) if (!spot && g.walkableAt(p.x + dx, p.y + dy)) spot = { x: p.x + dx, y: p.y + dy };
+      g.spawn('rat', spot.x, spot.y, {}).asleep = true;
+      ui.after(); document.getElementById('hint-toast')?.remove();
+    });
+    await pg.tap('#b-panel'); await pg.waitForTimeout(400);
+    const at = await pg.evaluate(() => { const b = document.querySelector('#side [data-mon]').getBoundingClientRect(); return { x: b.left + 20, y: b.top + b.height / 2 }; });
+    const before = await pg.evaluate(() => window.lanternfall.game.s.turn);
+    const cdp = await pg.context().newCDPSession(pg);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    await pg.waitForTimeout(2000); // well past the old 1.45 s
+    assert.equal(await pg.evaluate(() => !document.getElementById('hud-tip').hidden), true, 'the row\'s card shows');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await pg.waitForTimeout(700);
+    const after = await pg.evaluate(() => { const ui = window.lanternfall, g = ui.game, m = g.s.monsters[0]; return { turn: g.s.turn, drawer: !!ui.drawerOpen, asleep: !!m?.asleep, hp: m?.hp, maxHp: m?.maxHp }; });
+    assert.equal(after.turn, before, 'no turn taken');
+    assert.equal(after.drawer, true, 'the drawer stays open');
+    assert.ok(after.asleep && after.hp === after.maxHp, 'the rat sleeps on, unhurt');
+    // A plain tap still presses the row.
+    await pg.tap('#side [data-mon]'); await pg.waitForTimeout(300);
+    assert.ok(await pg.evaluate(() => window.lanternfall.game.s.turn) > before, 'a tap still acts');
+  } finally { await done(); }
+});
+
+await test('fixes9 phone-2: Lightview on a phone is a short key below the strip, clear of you and the pad, and the camera counts it', async () => {
+  const { pg, done } = await phonePage();
+  try {
+    await depthOne(pg, 'f9-lv');
+    await pg.evaluate(() => window.lanternfall.toggleLightview(true));
+    const you = () => pg.evaluate(() => {
+      const ui = window.lanternfall, g = ui.game, rr = ui.r, mb = document.getElementById('map').getBoundingClientRect();
+      let l = 1e9, t = 1e9, r = -1, b = -1;
+      for (let py = 0; py < rr.H; py += 2) for (let px = 0; px < rr.W; px += 2) { const c = rr.cellAt(px, py); if (c && c.x === g.player.x && c.y === g.player.y) { l = Math.min(l, px); t = Math.min(t, py); r = Math.max(r, px); b = Math.max(b, py); } }
+      return { l: mb.left + l, t: mb.top + t, r: mb.left + r, b: mb.top + b };
+    });
+    for (const side of ['upright', 'on its side']) {
+      if (side !== 'upright') { const vp = pg.viewportSize(); await pg.setViewportSize({ width: vp.height, height: vp.width }); }
+      await pg.evaluate(() => window.lanternfall.after());
+      await pg.waitForTimeout(1200); // the camera glides
+      const lv = await box(pg, '#lightview'), stage = await box(pg, '#stage');
+      const r = await pg.evaluate(() => ({ landscape: window.lanternfall.landscape, inset: window.lanternfall.r.inset, foot: document.querySelector('#lightview .lv-foot').textContent }));
+      assert.equal(r.landscape, side !== 'upright');
+      if (side === 'upright') {
+        const strip = await box(pg, '#hud-strip');
+        assert.ok(lv.t >= strip.b, `below the strip (${lv.t} >= ${strip.b})`);
+      } else assert.ok(!meets(lv, await box(pg, '#pad')), 'clear of the pad');
+      assert.ok(lv.b - lv.t < 80, `short (${lv.b - lv.t} px)`);
+      assert.ok(!meets(lv, await you()), 'clear of you');
+      assert.ok(r.inset.top >= lv.b - stage.t, `the camera's clear box starts below it (${r.inset.top} >= ${lv.b - stage.t})`);
+      assert.match(r.foot, /Hold a finger on a tile/);
+    }
+    await pg.evaluate(() => window.lanternfall.toggleLightview(false));
+    const off = await pg.evaluate(() => window.lanternfall.r.inset.top);
+    assert.equal(off, 0, 'its room goes with it (on its side the strip takes none)');
+  } finally { await done(); }
+});
+
+await test('fixes9 phone-1: a find in the Lore of Ruin and a hint in the same action: the card waits for the hint, whatever order they came in', async () => {
+  const { pg, done } = await phonePage();
+  try {
+    await depthOne(pg, 'f9-lore');
+    await pg.waitForTimeout(5500); // the arrival's own toasts go
+    const r = await pg.evaluate(() => {
+      const ui = window.lanternfall, g = ui.game;
+      document.getElementById('hint-toast')?.remove(); document.getElementById('lore-toast')?.remove();
+      ui.heldHint = { id: 'f9', text: 'A hint in the same action.' }; // shown by the guide's after(), round the lore's
+      g.fx = [];
+      g.discover(g.loreLiveList().find((e) => !g.loreKnown(e.id)).id);
+      ui.after(); // the lore's after() runs inside the guide's: the card asks first
+      return { hint: !!document.getElementById('hint-toast'), lore: !!document.getElementById('lore-toast') };
+    });
+    assert.deepEqual(r, { hint: true, lore: false }, 'the hint shows and the card waits');
+    await pg.waitForTimeout(800);
+    assert.equal(await pg.evaluate(() => !!document.getElementById('lore-toast')), false, 'still waiting');
+    // A hint that comes up while a card shows: the card steps back for it.
+    await pg.evaluate(() => document.querySelector('#hint-toast button').click());
+    await pg.waitForFunction(() => document.getElementById('lore-toast'), null, { timeout: 3000 });
+    await pg.evaluate(() => window.lanternfall.hintToast({ id: 'f9', text: 'A hint on top.' }));
+    assert.equal(await pg.evaluate(() => !!document.getElementById('lore-toast')), false, 'the card made way');
+    await pg.evaluate(() => document.querySelector('#hint-toast button').click());
+    await pg.waitForFunction(() => document.getElementById('lore-toast'), null, { timeout: 3000 });
+  } finally { await done(); }
+});
+
+await test('fixes9 phone-4: on its side, an aim started with the action column scrolled down shows the verb, Next and Cancel', async () => {
+  const { pg, done } = await phonePage();
+  try {
+    const vp = pg.viewportSize();
+    await pg.setViewportSize({ width: vp.height, height: vp.width });
+    await depthOne(pg, 'f9-aim');
+    await pg.evaluate(() => { const ui = window.lanternfall, g = ui.game; g.player.inv.push(g.makeItem('dagger')); ui.after(); document.getElementById('hint-toast')?.remove(); });
+    await pg.waitForTimeout(200);
+    await pg.evaluate(() => { const a = document.getElementById('actions'); a.scrollTop = a.scrollHeight; });
+    assert.ok(await pg.evaluate(() => document.getElementById('actions').scrollTop) > 0, 'scrolled down');
+    await pg.evaluate(() => { const ui = window.lanternfall, g = ui.game; ui.startThrow(g.player.inv[g.player.inv.length - 1].id); });
+    await pg.waitForTimeout(200);
+    const r = await pg.evaluate(() => {
+      const a = document.getElementById('actions').getBoundingClientRect();
+      return [...document.querySelectorAll('#tbar button')].slice(0, 3).map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim(), seen: r.top >= a.top - 1 && r.bottom <= a.bottom + 1 }; });
+    });
+    assert.deepEqual(r.map((x) => x.t), ['Throw', 'Next', 'Cancel']);
+    assert.ok(r.every((x) => x.seen), JSON.stringify(r));
+  } finally { await done(); }
+});
+
+await test('fixes9 phone-5: the folded guide chip is a button: Tab reaches it, Enter and space open it, a screen reader hears it expand', async () => {
+  const { pg, done } = await sizedPage({ width: 560, height: 800 });
+  try {
+    await pg.evaluate(() => { const ui = window.lanternfall; ui.wantGuide = true; ui.newRun('f9-guide'); ui.closeModal(); ui.hideDistrictCard?.(true); document.getElementById('hint-toast')?.remove(); });
+    const n = await ax(pg, '#guide-card .gc-toggle');
+    assert.equal(n.role, 'button');
+    assert.match(n.name, /First descent/);
+    assert.equal(n.expanded, false);
+    let reached = false;
+    for (let i = 0; i < 40 && !reached; i++) { await pg.keyboard.press('Tab'); reached = await pg.evaluate(() => document.activeElement?.classList.contains('gc-toggle')); }
+    assert.ok(reached, 'Tab reaches the chip');
+    const turn = await pg.evaluate(() => window.lanternfall.game.s.turn);
+    await pg.keyboard.press('Enter');
+    assert.equal(await pg.evaluate(() => document.getElementById('guide-card').classList.contains('open')), true, 'Enter opens it');
+    assert.equal((await ax(pg, '#guide-card .gc-toggle')).expanded, true);
+    assert.equal(await pg.evaluate(() => getComputedStyle(document.getElementById('guide-off')).display !== 'none'), true, 'Hide the guide for good is there');
+    await pg.keyboard.press(' ');
+    assert.equal(await pg.evaluate(() => document.getElementById('guide-card').classList.contains('open')), false, 'space folds it');
+    assert.equal(await pg.evaluate(() => window.lanternfall.game.s.turn), turn, 'and does not wait a turn');
+    // A wide window: the card is whole, and its heading is no button.
+    await pg.setViewportSize({ width: 1280, height: 800 });
+    await pg.waitForTimeout(150);
+    assert.equal(await pg.evaluate(() => !!document.querySelector('#guide-card .gc-toggle')), false);
+  } finally { await done(); }
+});
+
+await test('fixes9 phone-8: a log read back in the wide layout follows the newest lines again once the window takes the phone layout', async () => {
+  const { pg, done } = await sizedPage({ width: 1200, height: 800 });
+  try {
+    await depthOne(pg, 'f9-log');
+    await pg.evaluate(() => { const ui = window.lanternfall, g = ui.game; for (let i = 1; i <= 40; i++) { g.s.turn++; g.msg(`Line ${i}.`); } ui.after(); });
+    await pg.waitForTimeout(200);
+    const lb = await box(pg, '#log');
+    await pg.mouse.move((lb.l + lb.r) / 2, (lb.t + lb.b) / 2); await pg.mouse.wheel(0, -300); await pg.waitForTimeout(300);
+    assert.equal(await pg.evaluate(() => window.lanternfall.logAtBottom), false, 'read back');
+    await pg.setViewportSize({ width: 560, height: 800 }); await pg.waitForTimeout(300);
+    for (let i = 41; i <= 45; i++) await pg.evaluate((i) => { const ui = window.lanternfall, g = ui.game; g.s.turn++; g.msg(`Line ${i}.`); ui.after(); }, i);
+    await pg.waitForTimeout(200);
+    const r = await pg.evaluate(() => { const l = document.getElementById('log'); return { phone: window.lanternfall.phone, gap: l.scrollHeight - l.scrollTop - l.clientHeight }; });
+    assert.ok(r.phone && r.gap < 2, `the newest line in view (${JSON.stringify(r)})`);
+  } finally { await done(); }
+});
+
+await test('fixes9 phone-6: on its side, the Light tray and the open guide stay above the Home indicator', async () => {
+  const c = await browser.newContext({ ...devices['iPhone 15'], viewport: { width: 852, height: 393 } });
+  const pg = await c.newPage();
+  pg.on('pageerror', (e) => errors.push(e.message));
+  try {
+    const cdp = await c.newCDPSession(pg);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: 59, right: 59, bottom: 21 } });
+    await pg.goto(URL0);
+    await pg.waitForFunction(() => window.lanternfall && document.querySelector('#sheet h2'), null, { timeout: 30000 });
+    await pg.evaluate(() => { const ui = window.lanternfall; ui.wantGuide = true; ui.newRun('f9-safe'); ui.closeModal(); ui.hideDistrictCard?.(true); document.getElementById('hint-toast')?.remove(); });
+    const edge = await pg.evaluate(() => innerHeight - 21);
+    await pg.evaluate(() => window.lanternfall.setTray(true)); await pg.waitForTimeout(200);
+    const low = await pg.evaluate(() => Math.max(...[...document.querySelectorAll('#lantern-tray button')].map((b) => b.getBoundingClientRect().bottom)));
+    assert.ok(low <= edge, `the tray's buttons end above the indicator (${low} <= ${edge})`);
+    await pg.evaluate(() => window.lanternfall.setTray(false));
+    await pg.tap('#guide-card h4'); await pg.waitForTimeout(200);
+    const g = await box(pg, '#guide-card');
+    assert.ok(await pg.evaluate(() => document.getElementById('guide-card').classList.contains('open')));
+    assert.ok(g.b <= edge && g.t >= 0, `the open guide ends above it (${JSON.stringify(g)}, ${edge})`);
+  } finally { await c.close(); }
+});
+
+await test('fixes9 phone-7: on touch, the screen reader hears a hint line in the same touch words as the log shows', async () => {
+  const { pg, done } = await phonePage();
+  try {
+    await depthOne(pg, 'f9-sr');
+    await pg.evaluate(() => { const ui = window.lanternfall; ui.game.msg('Press D to hear what is round you.', 'hint'); ui.after(); });
+    const r = await pg.evaluate(() => ({ log: [...document.querySelectorAll('#log p')].pop().firstChild.textContent, sr: document.getElementById('sr-log').textContent }));
+    assert.match(r.log, /^Tap More › Describe/);
+    assert.match(r.sr, /Tap More › Describe to hear what is round you/);
+    assert.doesNotMatch(r.sr, /Press D/);
+  } finally { await done(); }
+});
+
+await test('fixes9 review (phone): the Lightview key sits under the aiming banner, clear of the guide chip at Large, and the dashed square\'s label stays in sight', async () => {
+  const { pg, done } = await phonePage();
+  try {
+    await depthOne(pg, 'f9-lv');
+    await pg.evaluate(() => { const ui = window.lanternfall; ui.toggleLightview(true); ui.after(); });
+    // The "seen from N" label, where the renderer puts it (its box: y - 0.7 of the font up).
+    const label = () => pg.evaluate(async () => {
+      const ui = window.lanternfall, C = CanvasRenderingContext2D.prototype, fill = C.fillText;
+      let hit = null;
+      C.fillText = function (t, x, y, ...a) { if (/^(seen from|unseen past)/.test(t)) hit = { t, top: y - 1 - 0.7 * parseFloat(/(\d+(?:\.\d+)?)px/.exec(this.font)[1]) }; return fill.call(this, t, x, y, ...a); };
+      try { ui.after(); for (let i = 0; i < 3; i++) await new Promise((ok) => requestAnimationFrame(ok)); } finally { C.fillText = fill; }
+      return { ...hit, inset: ui.r.inset.top };
+    });
+    for (const side of ['upright', 'on its side']) {
+      if (side !== 'upright') { const vp = pg.viewportSize(); await pg.setViewportSize({ width: vp.height, height: vp.width }); }
+      await pg.evaluate(() => window.lanternfall.after());
+      await pg.waitForTimeout(1200); // the camera glides
+      const l = await label();
+      assert.ok(l.t, `the label is drawn (${side})`);
+      assert.ok(l.top >= l.inset, `${side}: "${l.t}" is below what covers the map (${l.top} >= ${l.inset})`);
+    }
+    const vp = pg.viewportSize();
+    await pg.setViewportSize({ width: vp.height, height: vp.width }); // upright again
+    // An aim's banner sits where the key does: the banner's words paint on top.
+    await pg.evaluate(() => { const ui = window.lanternfall, g = ui.game; const d = g.makeItem('dagger'); g.player.inv.push(d); ui.after(); ui.startThrow(d.id); });
+    await pg.waitForTimeout(400);
+    const top = await pg.evaluate(() => {
+      const ban = document.getElementById('banner'), lv = document.getElementById('lightview'), b = ban.getBoundingClientRect(), k = lv.getBoundingClientRect();
+      lv.style.pointerEvents = 'auto';
+      const x = (Math.max(b.left, k.left) + Math.min(b.right, k.right)) / 2, y = (Math.max(b.top, k.top) + Math.min(b.bottom, k.bottom)) / 2;
+      const meet = b.left < k.right && k.left < b.right && b.top < k.bottom && k.top < b.bottom;
+      const el = document.elementFromPoint(x, y);
+      lv.style.pointerEvents = '';
+      return { shown: !ban.hidden, meet, onTop: el?.closest('#banner, #lightview')?.id };
+    });
+    assert.ok(top.shown, 'aiming');
+    if (top.meet) assert.equal(top.onTop, 'banner', 'the banner paints over the key');
+    await pg.evaluate(() => window.lanternfall.endTarget());
+    // Text size Large zooms the folded guide chip; the key moves down with it.
+    for (const fs of ['large', 'normal', 'small']) {
+      await pg.evaluate((fs) => { const ui = window.lanternfall; ui.meta.fontSize = fs; ui.applyFontSize(); ui.after(); }, fs);
+      await pg.waitForTimeout(300);
+      const chip = await pg.evaluate(() => { const gc = document.getElementById('guide-card'); return !!gc && !gc.hidden && !gc.classList.contains('open'); });
+      assert.ok(chip, `the folded guide chip shows (${fs})`);
+      const lv = await box(pg, '#lightview'), gc = await box(pg, '#guide-card');
+      assert.ok(!meets(lv, gc), `${fs}: the key (top ${lv.t}) is clear of the chip (bottom ${gc.b})`);
+    }
+    // On its side at Large the key keeps the top right corner.
+    await pg.evaluate(() => { const ui = window.lanternfall; ui.meta.fontSize = 'large'; ui.applyFontSize(); });
+    await pg.setViewportSize({ width: vp.width, height: vp.height });
+    await pg.evaluate(() => window.lanternfall.after());
+    await pg.waitForTimeout(300);
+    const side = await box(pg, '#lightview'), stage = await box(pg, '#stage');
+    assert.ok(side.t - stage.t < 20 && !meets(side, await box(pg, '#pad')), `on its side at Large: the top right, clear of the pad (top ${side.t - stage.t})`);
   } finally { await done(); }
 });
 

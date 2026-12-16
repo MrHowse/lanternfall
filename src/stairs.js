@@ -36,7 +36,8 @@ export const stairsMethods = {
     const p = this.player;
     if (!(STAIRS.follow > 0) || toDepth <= 0 || this.onDawnRoad?.()) return [];
     return this.s.monsters.filter((m) => {
-      if (m.hp <= 0 || m.asleep || !m.hunting || m.disguised || m.peaceful || m.remnant || cheb(m.x, m.y, p.x, p.y) > 1) return false;
+      // Hunting you, not running from you (afraid, below its flee line, or timid: isFleeing).
+      if (m.hp <= 0 || m.asleep || !m.hunting || this.isFleeing(m) || m.disguised || m.peaceful || m.remnant || cheb(m.x, m.y, p.x, p.y) > 1) return false;
       const d = this.mdef(m);
       return d && !d.unique && !d.boss && !d.townsfolk && !d.mimic && !d.noFollow;
     }).sort((a, b) => a.id - b.id).slice(0, STAIRS.follow);
@@ -60,7 +61,9 @@ export const stairsMethods = {
       out.push(m);
     }
     if (!out.length) return 0;
-    // Named only if you can see it where it steps out (nothing out of sight is named).
+    // Named only if you can see it where it steps out (nothing out of sight is named),
+    // judged from where you stand now: mid-turn, sight is still from before your last step.
+    if (!force) this.afterMove({ quiet: true });
     const one = out.length === 1 && (this.canSee(out[0]) ? TEXT.one(this.name(out[0], true), f.down) : TEXT.unseen(f.down));
     this.msg(one || TEXT.many(out.length, f.down), 'warn');
     for (const m of out) this.fx.push({ t: 'stairFollow', x: m.x, y: m.y, id: m.id });
@@ -112,8 +115,9 @@ export function installStairs(proto) {
         // Followers still on these stairs step out first, and get their turn.
         if (s.stairFollow) {
           this.stairArrive(true);
-          // Killed, or knocked off the stairs: the turn is spent all the same.
-          if (s.over || tileAt(this.level, p.x, p.y) !== tile) return true;
+          // Killed, knocked off the stairs, or a level to choose a perk for (a
+          // follower died on the way out): the turn is spent all the same.
+          if (s.over || s.pendingPerks || tileAt(this.level, p.x, p.y) !== tile) return true;
         }
         const from = s.depth, to = from + delta;
         const list = this.stairFollowers(to);

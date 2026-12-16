@@ -49,10 +49,12 @@ export const INKABLE = ['FLOOR', 'RUBBLE', 'OPEN', 'QUAY', 'BRIDGE', 'CHANDELIER
 // The inkling: a scrap of the ink that bites. Added through the pack (api.addMonster).
 // No experience (xp 0): the ink gives them up without end, so they must not be
 // worth farming; the first version (hp 6, 1d3, acc 60, xp 2) was harmless and
-// paid, and the sim's win rate went up with the ink on.
+// paid, and the sim's win rate went up with the ink on. noFollow: it keeps to
+// its ink and never follows you through the stairs (src/stairs.js), where the
+// light that burns it (inkBurnInklings) is only worked on a leaked level.
 export const INKLING = {
   id: 'inkling', name: 'inkling', glyph: 'i', colour: '#6a4aa8', hp: 8, atk: '1d6', acc: 65, dodge: 20, armour: 0,
-  speed: 140, xp: 0, depth: [99, 99], freq: 0, umbral: true, sleep: 0, noLoot: true, traits: ['born of the ink', 'burnt by light'],
+  speed: 140, xp: 0, depth: [99, 99], freq: 0, umbral: true, sleep: 0, noLoot: true, noFollow: true, traits: ['born of the ink', 'burnt by light'],
   desc: 'A scrap of the dark that has learnt to bite. It does not like your lantern. It likes you less.',
 };
 

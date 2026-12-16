@@ -25,6 +25,7 @@ import { effectiveKeymap } from '../src/keys.js';
 import { touchGesture, gestureStart, pinchZoom, clampZoom, startZoom, padHit, padRect, padDefault, padSetting, padSide, placeInspect, defaultAim, touchText, touchContext, lightTrayModel, lightTrayHtml,
   TOUCH_ACTIONS, TOUCH_MORE, TOUCH_LIGHT, TOUCH_ROUTES, TOUCH_SKIP, TOUCH_LABELS, TOUCH_OBJECTIVES, HOLD_MS, MOVE_PX, PAD_CELL, PAD_GAP, PAD_SIZE, PHONE_ZOOM, ZOOM_MIN, ZOOM_MAX } from '../src/ui-touchctl.js';
 import { TIP_HOLD_MS } from '../src/ui-tips.js';
+import { lightviewPanelHtml } from '../src/ui-lightview.js';
 import { OBJECTIVES, GUIDE_LINES } from '../src/data/hints.js';
 import { T } from '../src/tiles.js';
 import { exportRoute, isIOS, IOS_SAVES_NOTE } from '../src/ui-saves.js';
@@ -700,6 +701,25 @@ test('teaching: the touch hint (a finger only), the Touch tab names the pad, hol
   assert.match(WHATS_NEW.find((b) => b.id === 'access').text, /hold anything to read it, pinch to zoom, walk with the move pad/);
 });
 
+test('fixes9 phone-2: the Lightview panel speaks a finger\'s words on touch, a mouse\'s otherwise', () => {
+  const g = game(1);
+  const u = Object.create(UI.prototype);
+  u.touch = true;
+  const touch = lightviewPanelHtml(g, (t) => u.touchWords(t));
+  assert.match(touch, /Hold a finger on a tile to see why/);
+  assert.doesNotMatch(touch, /Hover|\(f\)/);
+  assert.match(lightviewPanelHtml(g), /Shutter \(f\)[^]*Hover a tile to see why/);
+  u.touch = false;
+  assert.match(lightviewPanelHtml(g, (t) => u.touchWords(t)), /Hover a tile/);
+});
+
+
+test('fixes9 review: a dart trap\'s "Click." is a sound, said the same on touch; a click to do something is still a tap', () => {
+  assert.equal(touchText('Click. Darts hiss out of the walls!', KEYMAP), 'Click. Darts hiss out of the walls!');
+  assert.equal(touchText('Something clicks! Darts fly.', KEYMAP), 'Something clicks! Darts fly.');
+  assert.equal(touchText('click a tile to walk there', KEYMAP), 'tap a tile to walk there');
+  assert.equal(touchText('Click a tile, clicking twice', KEYMAP), 'Tap a tile, tapping twice');
+});
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exitCode = 1;
