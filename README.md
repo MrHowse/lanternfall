@@ -727,7 +727,7 @@ mapping is read only on a level the bot has not mapped before (the sweep's
 rule) whose stairs down it has not seen: on depth 11 or deeper (`mapDeep`, the
 Glass Nave down), or, at any depth, when it carries less than 600 oil, lantern
 and flasks together (`mapOil`; not while recall hums or when it is about to
-read recall home). Above depth 11 it keeps its maps. It never reads one in
+read recall home, nor on a `--grind` trip, which fetches oil its own way). Above depth 11 it keeps its maps. It never reads one in
 Emberwell, on the Warden's depth or on the Dawn Road, and never on a trip back
 up a level it left by its stairs; when exploring ends with no stairs seen it
 still reads one (else teleportation). Before the pass it read a map on every
