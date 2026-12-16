@@ -30,6 +30,7 @@ import { OBJECTIVES, GUIDE_LINES } from '../src/data/hints.js';
 import { T } from '../src/tiles.js';
 import { exportRoute, isIOS, IOS_SAVES_NOTE } from '../src/ui-saves.js';
 import { HINTS } from '../src/data/hints.js';
+import { FIRE_TEXT } from '../src/archery.js';
 import { HELP_TABS, tabText } from '../src/ui-help.js';
 import { WHATS_NEW } from '../src/ui-whatsnew.js';
 import { Audio } from '../src/audio.js';
@@ -563,6 +564,21 @@ test('touch wording: no hint that names a key keeps press, hover, click or a bar
     assert.ok(!/\b[Tt]ap \S{1,2}\b(?! ›)/.test(out.replace(/Tap (Up|Zap|Pack|Help|Menu|Rest)\b/g, '')), `${h.id}: a bare key after Tap: ${out}`);
   }
   assert.ok(n >= 12, `${n} hints checked`);
+  // Round ten review: every hint that teaches a key (h.key), and the shoot refusal, with or
+  // without "press": no bare key letter is left for a finger ("v throws a dagger", "g beside one").
+  const bare = (out, k) => new RegExp(`(^|[^\\w'’])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\w'’]|$)`).test(out);
+  let keyed = 0;
+  for (const h of HINTS) {
+    if (!h.key || h.key.length !== 1 || h.key === 'a') continue; // a: the word, not the Lance key
+    keyed++;
+    const out = touchText(h.text, KEYMAP);
+    assert.ok(!bare(out, h.key), `${h.id}: the bare key ${h.key} on a phone: ${out}`);
+  }
+  assert.ok(keyed >= 10 && HINTS.some((h) => h.id === 'keep-away' && h.key === 'v'), `${keyed} keyed hints, the keep-away hint among them`);
+  assert.match(touchText(HINTS.find((h) => h.id === 'keep-away').text, KEYMAP), /tap Shoot to throw a dagger or stone/);
+  assert.match(touchText(HINTS.find((h) => h.id === 'roots').text, KEYMAP), /tap Pick up beside one/);
+  const none = touchText(FIRE_TEXT.none, KEYMAP);
+  assert.ok(!bare(none, 'v') && /tap Shoot to throw them instead/.test(none), `the shoot refusal on a phone: ${none}`);
   assert.equal(touchText('Press any key.', KEYMAP), 'Tap Go on.');
   assert.equal(touchText('Exploring... press any key to stop', KEYMAP), 'Exploring... tap to stop');
   assert.equal(touchText('Throw a flask: aim with mouse or arrows, Tab cycles targets, Enter throws, Esc cancels', KEYMAP), 'Throw a flask: tap a square, then again');

@@ -221,7 +221,7 @@ export const HINTS = [
     text: `A lamp kiln with a trough of warm oil. Walk into it, or press g beside it, to pour about ${WORKS.kilnOil} oil into your lantern. Each one gives once.`, key: 'g' },
   // Rootward (src/roots.js): a root wall in view, and hanging roots in view.
   { id: 'roots', when: (g, e) => tick(e) && T.ROOTS != null && !!g?.level?.rootward && seesTile(g, T.ROOTS),
-    text: `Root walls burn: g beside one holds your lantern to it (${ROOTS.kindleOil} oil, a turn), or let fire find it. Leave the level long and they grow back.`, key: 'g' },
+    text: `Root walls burn: press g beside one to hold your lantern to it (${ROOTS.kindleOil} oil, a turn), or let fire find it. Leave the level long and they grow back.`, key: 'g' },
   { id: 'hanging-roots', when: (g, e) => tick(e) && T.HANGING_ROOTS != null && !!g?.level?.rootward && seesTile(g, T.HANGING_ROOTS),
     text: 'You can walk through hanging roots but not see through them, and nothing over a step away sees what stands in them. Fire takes them at once.' },
   { id: 'umbral', when: (g, e) => tick(e) && facts(g).umbral,
@@ -320,8 +320,8 @@ export const HINTS = [
   { id: 'launcher', when: (g, e) => tick(e) && has(g, (d, it) => d.kind === 'weapon' && d.launcher && !g.isEquipped?.(it)),
     text: 'You have something that shoots. Wield it from your pack, then press v to fire.', key: 'v' },
   // Round ten: shot at by a thing that keeps its distance (a slinger, a hexer), sword in hand and no bow.
-  { id: 'keep-away', when: (g, e) => e?.t === 'dmg' && e.player && e.kind === 'ranged' && !!g.equipped?.('weapon') && !g.launcher?.() && seesMon(g, (m, d) => !!d.keepAway && !!d.ranged),
-    text: 'It keeps its distance, but stops to shoot: run it down, or throw at it. With no bow in hand, v throws a dagger or stone; your weapon stays put.', key: 'v' },
+  { id: 'keep-away', when: (g, e) => e?.t === 'dmg' && e.player && e.kind === 'ranged' && !!g.equipped?.('weapon') && !g.launcher?.() && !g.hookReach?.() && seesMon(g, (m, d) => !!d.keepAway && !!d.ranged),
+    text: 'It keeps its distance, but stops to shoot: run it down, or throw at it. With no bow in hand, press v to throw a dagger or stone; your weapon stays put.', key: 'v' },
   { id: 'pack-full', when: (g, e) => tick(e) && (P(g).inv || []).length >= INV_MAX - 1,
     text: 'Your pack is nearly full. Drop what you won’t use, sell it in town, or leave it in the chest at your lodging.' },
   { id: 'perk', when: (g, e) => tick(e) && !!S(g).pendingPerks,

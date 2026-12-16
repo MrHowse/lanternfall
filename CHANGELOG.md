@@ -18,7 +18,7 @@ What changed, newest first, written for players. Each entry ends with a short
   hand. The old message said stones were no use by hand: they are, and it now
   says so. A new hint comes up the first time something that keeps its distance
   shoots you while you hold no bow, and Help's Fighting tab says throwing keeps
-  your weapon in hand and daggers hit hardest.
+  your weapon in hand and a thrown dagger does 2 more damage.
 - **Rings and charms say exactly what they do.** A damage bonus now says it
   counts for blows hand to hand only (not shots or throws); a light bonus says
   what it gives at Wick, where it counts half; quieter and noisier pieces say how

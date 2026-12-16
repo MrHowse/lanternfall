@@ -646,7 +646,7 @@ await test('round ten: quickThrow picks an unworn dagger, else sling stones; nev
 await test('round ten: the refusal no longer calls stones useless, and says v throws', async () => {
   const { FIRE_TEXT } = await import('../src/archery.js');
   assert.doesNotMatch(FIRE_TEXT.none, /no use by hand/);
-  assert.match(FIRE_TEXT.none, /throws/);
+  assert.match(FIRE_TEXT.none, /press v to throw them instead/); // "press", so a phone reads "tap Shoot" (tools/test-touch.mjs PC8)
   assert.match(FIRE_TEXT.none, /weapon stays in your hand/);
   assert.ok(readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8').includes('g.msg(FIRE_TEXT.none'), 'startFire says it');
 });
@@ -678,7 +678,7 @@ await test('round ten: v with a sword in hand and a dagger in the pack aims a th
   // With nothing to throw, v says so, in the new words.
   ui.startFire();
   assert.equal(ui.targeting, null);
-  assert.match(g.s.log[g.s.log.length - 1].text, /v throws them instead/);
+  assert.match(g.s.log[g.s.log.length - 1].text, /press v to throw them instead/);
 });
 
 await test('round ten: the keep-away hint, when a thing that keeps its distance shoots you and you hold no bow', async () => {
@@ -696,6 +696,8 @@ await test('round ten: the keep-away hint, when a thing that keeps its distance 
   assert.equal(!!h.when(setup('hexer', 'shortsword'), shot), true, 'a hexer');
   assert.equal(!!h.when(setup('slinger', 'sling'), shot), false, 'not with a sling wielded');
   assert.equal(!!h.when(setup('bat', 'shortsword'), shot), false, 'not for a bat');
+  assert.equal(!!h.when(setup('slinger', 'lamphook'), shot), false, 'not with a lamphook wielded: v reaches with the hook, it does not throw');
+  assert.match(h.text, /press v to throw a dagger or stone/);
   assert.equal(!!h.when(setup('slinger', 'shortsword'), { t: 'tick' }), false, 'only when a shot lands');
 });
 
@@ -705,6 +707,12 @@ await test('round ten: Help says throwing keeps your weapon in hand and v throws
   const fight = tabText(HELP_TABS.find((t) => t.id === 'fighting'), { keymap: KEYMAP });
   assert.match(fight, /keeps your weapon in hand/);
   assert.match(fight, /throws a dagger or stone/);
+  // A thrown dagger gets +2 (src/game.js throwItem); a hammer or a greatsword thrown still hits harder.
+  assert.doesNotMatch(fight, /hit hardest/);
+  assert.match(fight, /Thrown daggers get \+2/);
+  assert.match(readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), /d\.id === 'dagger' \? 2 : 0/);
+  assert.match(fight, /up to two hunters beside you follow/); // src/stairs.js takes up to two
+  assert.doesNotMatch(readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /daggers hit hardest/);
   assert.ok(fight.split(' ').length < 280, `Fighting: ${fight.split(' ').length} words`);
   const keys = tabText(HELP_TABS.find((t) => t.id === 'keys'), { keymap: KEYMAP });
   assert.ok(keys.split(' ').length < 400, `Keys: ${keys.split(' ').length} words`);
