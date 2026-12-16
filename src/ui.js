@@ -8,10 +8,10 @@ import { CARRIED_TEXT } from './data/carried.js';
 import { Renderer } from './render.js';
 import { TILE, T, walkable } from './tiles.js';
 import { idx, inside, tileAt } from './mapgen.js';
-import { diceRange } from './rng.js';
+import { diceRange, blowRange } from './rng.js';
 import { sectionsHtml } from './tooltip.js';
 import { installLanternUi } from './ui-lantern.js';
-import { AMMO_NAMES } from './archery.js';
+import { AMMO_NAMES, FIRE_TEXT } from './archery.js';
 import { EQUIP_SLOTS, SLOT_NAMES, slotsFor, lensFacts } from './data/lenses.js';
 import { INK_WORDS } from './data/inkdark.js';
 
@@ -144,6 +144,14 @@ export function throwPick(list, def, worn, known, fallback = 0) {
   return i ?? fallback;
 }
 
+// What v throws when you wield no launcher and no hook (round ten): an unworn
+// dagger, else sling stones. Never a potion, flask, scroll or anything you wear,
+// nor other ammunition (arrows thrown by hand are wasted). null when there is neither.
+export function quickThrow(list, def, worn) {
+  const at = (f) => list.find((it) => !worn(it) && f(def(it)));
+  return at((d) => d.id === 'dagger') || at((d) => d.id === 'stones') || null;
+}
+
 // What renderLog must do to turn the rows it wrote last time (old) into rows:
 // drop that many from the front (the log's window moved on), keep that many
 // after them, and write the rest of rows after those. Pure; tools/test-touch.mjs.
@@ -185,8 +193,7 @@ export const packGroup = (kind) => { const i = PACK_GROUPS.findIndex((x) => x.ki
 // whether the change is for the better (gearCompare).
 export function gearRows(now, then) {
   const rows = [];
-  const dmg = (st) => diceRange(st.dice).map((v) => v + st.dmgBonus);
-  const [a0, a1] = dmg(now), [b0, b1] = dmg(then);
+  const [a0, a1] = blowRange(now), [b0, b1] = blowRange(then);
   if (a0 !== b0 || a1 !== b1) rows.push({ label: 'damage', was: `${a0}-${a1}`, will: `${b0}-${b1}`, better: b0 + b1 > a0 + a1 || (b0 + b1 === a0 + a1 && b0 > a0) });
   const num = (label, k, f = (v) => v) => { if (now[k] !== then[k]) rows.push({ label, was: f(now[k]), will: f(then[k]), better: then[k] > now[k] }); };
   num('accuracy', 'acc');
@@ -852,7 +859,12 @@ export class UI {
     const w = g.launcher();
     // A hooked weapon (the lamphook) reaches two tiles with v instead (src/arts.js).
     if (!w && g.hookReach?.()) { this.startTarget(g.equipped('weapon').id, 'hook'); return; }
-    if (!w) { g.msg('You need to wield a sling, bow or crossbow to shoot (v), or a lamphook to reach with it. Arrows and stones are no use by hand.', 'dim'); this.after(); return; }
+    // Round ten: with no launcher, v throws a dagger or sling stones by hand; your weapon stays put.
+    if (!w) {
+      const it = quickThrow(g.player.inv, (x) => g.idef(x), (x) => g.isEquipped(x));
+      if (it) { this.startTarget(it.id, 'throw'); if (this.targeting) this.targeting.via = 'fire'; return; }
+      g.msg(FIRE_TEXT.none, 'dim'); this.after(); return;
+    }
     const ammo = g.ammoFor(w)[0];
     if (!ammo) { g.msg(g.nothingToShoot(w), 'dim'); this.after(); return; }
     this.startTarget(ammo.id, 'fire');
@@ -948,7 +960,8 @@ export class UI {
     if (e.key === 'Escape') { this.endTarget(); return; }
     const keymap = this.keymap, dirs = this.dirs;
     // Enter, or the key that started the aim, lets fly.
-    if (e.key === 'Enter' || keymap[e.key] === ({ zap: 'zap', fire: 'fire', hook: 'fire', lance: 'lance', cast: 'rites' }[t.mode] || 'throw')) { this.fire(); return; }
+    // (A throw that v started lets fly on v again: t.via, round ten.)
+    if (e.key === 'Enter' || keymap[e.key] === (t.via || { zap: 'zap', fire: 'fire', hook: 'fire', lance: 'lance', cast: 'rites' }[t.mode] || 'throw')) { this.fire(); return; }
     if (e.key === 'Tab' || e.key === ' ') {
       if (!t.list.length) return;
       t.i = (t.i + (e.shiftKey ? -1 : 1) + t.list.length) % t.list.length;
@@ -1080,7 +1093,7 @@ export class UI {
     const g = this.game, p = g.player, st = g.stats();
     // The rows below are redrawn: a row that had focus gives it to its new copy.
     const keep = $('side').contains(document.activeElement) ? this.openerOf(document.activeElement) : null;
-    const [lo, hi] = diceRange(st.dice);
+    const [lo, hi] = blowRange(st); // never below 1 (round ten)
     const pct = (a, b) => Math.max(0, Math.min(100, (a / b) * 100)).toFixed(1);
     const prevNeed = p.level > 1 ? xpNeed(p.level - 1) : 0, need = xpNeed(p.level);
     const place = g.s.depth === 0 ? TOWN_NAME : `${g.depthName()} · ${g.s.depth}`;
@@ -1099,7 +1112,7 @@ export class UI {
       <div class="bar hp" tabindex="0"><i style="width:${pct(p.hp, p.maxHp)}%"></i><b><span>Health</span><span>${Math.max(0, p.hp)} / ${p.maxHp}</span></b></div>
       <div class="bar xp" tabindex="0"><i style="width:${pct(p.xp - prevNeed, need - prevNeed)}%"></i><b><span>Experience</span><span>${p.xp} / ${need}</span></b></div>
       <div class="nums">
-        <div tabindex="0"><b>${lo + st.dmgBonus}-${hi + st.dmgBonus}</b><small>damage</small></div>
+        <div tabindex="0"><b>${lo}-${hi}</b><small>damage</small></div>
         <div tabindex="0"><b>${st.acc}</b><small>accuracy</small></div>
         <div tabindex="0"><b>${st.dodge}</b><small>dodge</small></div>
         <div tabindex="0"><b>${st.ac}</b><small>armour</small></div>
@@ -1519,7 +1532,7 @@ export class UI {
     };
     const preview = () => {
       const g = new Game(reg).newRun('preview', d, { preview: true }), st = g.stats(), A = attrEffects(g.player.attr);
-      const [lo, hi] = diceRange(st.dice);
+      const [lo, hi] = blowRange(st); // never below 1 (round ten)
       const extra = [];
       if (A.oilSave) extra.push(`Your lantern burns ${Math.abs(pctOf(A.oilSave))}% ${A.oilSave > 0 ? 'less' : 'more'} oil`);
       if (A.xp !== 1) extra.push(`${Math.abs(pctOf(A.xp - 1))}% ${A.xp > 1 ? 'more' : 'less'} experience from kills`);
@@ -1533,7 +1546,7 @@ export class UI {
       if (A.levelHp) extra.push(`${signed(A.levelHp)} health each level`);
       return `<div class="nums prev">
           <div><b>${g.player.maxHp}</b><small>health</small></div>
-          <div><b>${lo + st.dmgBonus}-${hi + st.dmgBonus}</b><small>damage</small></div>
+          <div><b>${lo}-${hi}</b><small>damage</small></div>
           <div><b>${st.acc}</b><small>accuracy</small></div>
           <div><b>${st.dodge}</b><small>dodge</small></div>
           <div><b>${st.ac}</b><small>armour</small></div>
@@ -1665,7 +1678,7 @@ export class UI {
     // An alternate kit's own words, with the calling's ability where the kit's leave it out.
     const kitDef = cal ? findLoadout(cal, g.s.loadout) : null;
     const calDesc = kitDef ? `${cal.ability && !(kitDef.desc || '').includes(cal.ability) ? `${cal.ability} ` : ''}${kitDef.desc || ''}` : cal?.desc;
-    const [lo, hi] = diceRange(st.dice);
+    const [lo, hi] = blowRange(st); // never below 1 (round ten)
     const what = {
       might: `${signed(A.dmg)} melee damage · throws reach ${g.throwRange()}${A.throwDmg ? `, ${signed(A.throwDmg)} damage` : ''}`,
       agility: `${signed(A.acc)} accuracy · ${signed(A.dodge)} dodge`,
@@ -1680,7 +1693,7 @@ export class UI {
         <div>
           <table class="attrtab"><tbody>${ATTRS.map((k) => `<tr><td><b>${ATTR_NAMES[k]}</b></td><td class="n big">${at[k] ?? 10}</td><td class="k">${what[k]}</td></tr>`).join('')}</tbody></table>
           <div class="nums" style="margin-top:12px">
-            <div><b>${lo + st.dmgBonus}-${hi + st.dmgBonus}</b><small>damage</small></div>
+            <div><b>${lo}-${hi}</b><small>damage</small></div>
             <div><b>${st.acc}</b><small>accuracy</small></div>
             <div><b>${st.dodge}</b><small>dodge</small></div>
             <div><b>${st.ac}</b><small>armour</small></div>

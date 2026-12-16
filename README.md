@@ -126,7 +126,7 @@ you see your files.)
 | `[` `]` | Turn the lantern down or up: Shuttered, Wick, Open, Blaze |
 | `d` | Set the lantern down, or pick it up |
 | `g` `,` | Pick up, or use what is here or beside you (a gutterlight, your lantern, a city lamp, a lamp post, a landmark's lever, bell or kiln); beside a dark city lamp it goes to the lamp even with your lantern at your feet, so you can kindle by hand (`d` picks the lantern up) |
-| `i` `t` `z` `v` | Pack, throw, zap a wand, shoot (or, with a lamphook, strike two tiles off and pull it in) |
+| `i` `t` `z` `v` | Pack, throw, zap a wand, shoot (or, with a lamphook, strike two tiles off and pull it in; with neither, throw a dagger or stone, your weapon staying in your hand) |
 | `c` | Character sheet; `→` (or `r`) opens the Lore of Ruin tab |
 | `;` | The Chronicle: the Shaft, the Wall of Names, the Line of the Flame, the Long Night, Monsters and the Codex |
 | `q` | Knock on the lantern: the echo maps the walls and rings hollow on umbral ground (loud, one turn) |
@@ -256,6 +256,9 @@ an upside for a downside (more damage, but noticed from further), and gear
 can carry an affix word ("keen", "sooty"). Gear found below comes *untried*:
 its plus, affix and any curse show only once you wear it, and a cursed piece
 will not come off until a scroll of absolution or Sister Ama lifts it.
+Rings and charms give their numbers: a damage bonus counts for blows hand to
+hand only (not shots or throws), a light bonus counts half at Wick, and quieter
+or noisier pieces say how much more or less often sleepers wake.
 **Staves** are wands that never run out: they gather their charges back as you
 walk. New potions, scrolls and wands carry the spell-like effects (slipping
 away, smoke, a free Flash, changing places), and some are bad, better thrown
@@ -754,6 +757,11 @@ rate (roadmap.md). Confirmed at 10, and the stalls alone on the same veteran:
 gives 11.0% with the stalls (the sweep's hp 10 run for run) against 10.2%
 without, +0.8 points for the stalls (45 seeds won only with them, 37 only
 without, p=0.440, within chance).
+
+**Round ten (the pack and the fight).** The bot ignores `v`'s throw by hand: it
+calls `fireAt` and `throwItem` itself and never throws daggers or stones (slingers
+kill about 1% of its runs). It ignores the ring and charm texts and the damage
+floor in the display too (text only; no rule reads them).
 
 **The long-game budget.** `--chronicle empty|veteran|veteran-magic|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty

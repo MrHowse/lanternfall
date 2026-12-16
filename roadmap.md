@@ -566,6 +566,15 @@ Order and size: L in all.
 
 ---
 
+## 16. Round ten: the pack, the canals and the phone
+
+**Why:** the fun test after the sweep and the merge checks left items open. Three judged designs (the pack and the fight, the canals and the ways, the phone), each built on the base 2b42edb. One What's new id for the round ('round-10').
+
+- [x] **`v` throws with no launcher (the pack and the fight, item 2).** *Built (UI only): with no launcher and no lamphook, `startFire` aims an unworn dagger, else sling stones (`quickThrow`, src/ui.js; never a potion, flask, scroll, other ammunition or anything worn) as a throw; a second `v` lets fly (`targeting.via`), as Enter does, and the weapon stays wielded. The refusal (`FIRE_TEXT.none`, src/archery.js) no longer says stones are no use by hand. Teaching: hint `keep-away` (shot by a keep-away shooter, a weapon in hand, no launcher), Help Fighting (279 words; six lines trimmed to fit) and Keys (`KEY_TEXT.fire`, 399 words), the arts line of What's new, README keys table. Tests: tools/test-playability.mjs (5), tools/test-a11y.mjs (Chromium, desktop and iPhone 15). The bot ignores it. Sim-neutral: `node tools/sim.mjs 200 --calling all --jobs 2 --json` identical run for run to the base.*
+- [x] **Rings and charms give their numbers (item 5).** *Built (text and display only): 19 descs (src/data/items.js, src/data/charms.js): damage bonuses count hand to hand only, odd light bonuses say what Wick gives, stealth as "half as often" or a percentage, the Wreath's "lasting light", rime, glint, Ember Heart, sighting ring, wickdrinker's ring, tinderbox talisman. `FIELD_WORDS` for `dmgBonus` ("hand to hand"), `light` (the Wick note) and `stealth` (the percentage). `blowRange` (src/rng.js) floors the shown damage at 1 in the six places it is shown (side panel, character sheet, creation preview, compare line, the guide's tooltip and its Damage row). Teaching: the dial line of What's new, Help Lantern "Wick halves light bonuses." (278 words), README, MODDING (item fields, `mossRegen`). Tests: tools/test-charms.mjs (4). The bot ignores it. Sim-neutral (the same 200-run check).*
+
+---
+
 ## Expected win-rate budget
 
 These are guesses, to see where pressure will come from. They are not measurements.

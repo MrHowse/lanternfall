@@ -1218,7 +1218,7 @@ test('relics: wick, mirrorplate, wreath, lens, cloak and ember heart do their th
   for (let i = 0; i < 60; i++) { sl.hp = sl.maxHp; p.hp = p.maxHp; g.shoot(sl, p, g.mdef(sl).ranged); if (sl.hp < sl.maxHp) back++; }
   assert.ok(back > 8 && back < 40, `deflected ${back}/60`);
 
-  // Wreath of Heartmoss: no poison, fast healing on moss-lit ground.
+  // Wreath of Heartmoss: no poison, fast healing on any tile of lasting light (lv.lit: a lit room, glowing moss, a relit lamp's ring).
   g = arena('wreath');
   p = g.player;
   wear(g, 'r_wreath');

@@ -71,3 +71,8 @@ export function diceRange(dice) {
   const n = Number(m[1]), s = Number(m[2]), b = Number(m[3] || 0);
   return [n + b, n * s + b];
 }
+
+// What a blow does before armour, lowest and highest, as the side panel, the
+// character sheet and the pack's compare line show it: the weapon's dice plus
+// stats().dmgBonus, never below 1 (attack() floors a landed blow at 1).
+export const blowRange = (st) => diceRange(st.dice).map((v) => Math.max(1, v + st.dmgBonus));

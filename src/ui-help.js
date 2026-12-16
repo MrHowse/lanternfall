@@ -40,7 +40,7 @@ export const KEY_TEXT = {
   inv: 'Your pack: use, wear, throw or drop things.',
   throw: 'Throw something. Tab picks a target.',
   zap: 'Zap a wand or a staff. Tab picks a target.', // staves recharging: the Fighting tab
-  fire: 'Shoot the sling, bow or crossbow you wield, or reach two tiles with a lamphook.',
+  fire: 'Shoot your sling or bow, reach with a lamphook, or else throw a dagger or stone.', // round ten: v throws with no launcher
   lantern: 'Shutter or open the lantern. It reopens at the setting you left.',
   dialdown: 'Turn the lantern down a setting. Costs no time.',
   dialup: 'Turn the lantern up a setting. Costs no time.',
@@ -128,11 +128,11 @@ export const HELP_TABS = [
         <li>${k('f')} shutters it, and opens it again at the setting you left.</li>
         <li>${k('d')} sets it down. It burns on, and whatever comes to look finds the lantern, not you.</li>
         <li>${k('q')} knocks on the tin. You hear the shape of the walls round you, and umbral ground rings hollow. Everything near hears it too.</li>
-        <li>Flasks of oil fill it from the pack. Wenna in ${TOWN_NAME} sells them.</li>
+        <li>Wenna in ${TOWN_NAME} sells flasks of oil to fill it.</li>
         <li>${k('p')} spills ${SPILL.oil} oil (a turn): a slick on your tile${SPILL.tiles > 1 ? ' and beside you, toward the nearest monster in sight' : ''}. Any flame lights it: a thrown tinderstick or flask, a fireball.</li>
         <li>Monsters care about light: some are drawn to it, some wait at its edge, some drink it, some cannot see it.</li>
         <li>${k('e')} flashes (${FLASH.oil} oil): all in your light is dazzled; shy and shadow things burn. ${k('a')} lances (${LANCE.oil} oil): a lit line that marks what it touches.</li>
-        <li>A <b>lens</b> from the Apothecary changes your light, Flash or Lance. Some <b>charms</b> act alone: one relights a dry lantern.</li>
+        <li>A <b>lens</b> from the Apothecary changes your light, Flash or Lance. Wick halves light bonuses. Some <b>charms</b> act alone: one relights a dry lantern.</li>
         <li>${k('w')} turns Lightview on or off: every tile in sight shaded 0 dark, 1 lasting light, 2 lit, and a dashed square for how far off you are noticed. Hover a tile for why.</li>
         <li>At Open or brighter your light shows <b>echoes</b> of the last night: step into one to watch.</li>
       </ul>`,
@@ -156,16 +156,16 @@ export const HELP_TABS = [
       <ul class="help-list">
         <li><b>Marks over heads:</b> <span style="color:#bcd">z</span> asleep, <span style="color:#ffc24d">?</span> looking for something, <span style="color:#ff5a4a">!</span> hunting you.</li>
         <li><b>Sleepers</b> take double damage from your first blow. So does anything awake that hasn’t spotted you while you stand in the dark, at Wick or shuttered: an ambush.</li>
-        <li><b>Tells.</b> Heavy blows are wound up in plain sight: a countdown overhead, the tiles it will hit hatched in its colour. Step out.</li>
+        <li><b>Tells.</b> Heavy blows are wound up openly: a countdown overhead, the tiles it will hit hatched in its colour. Step out.</li>
         <li><b>Stagger.</b> Hit a monster for ${Math.round(STAGGER_FRAC * 100)}% of its health while it winds up and it loses the blow and its next turn.</li>
-        <li><b>Fire</b> burns a few turns. Water puts it out. <b>Burning ground</b> lights whatever stands in it and runs along oil; walk into it twice to cross. It often leaves <b>smoke</b>, which nothing sees through. Hollow hounds and deep ogres fear fire: they shun burning ground and braziers.</li>
-        <li><b>Oil and lightning.</b> A thrown flask bursts over a 3x3 and burns; a tinderstick lights one tile. Lightning that strikes something standing in water runs through it, at half strength, to all in it, you too.</li>
-        <li><b>Throwing:</b> ${k('t')}. Harmful potions, pitch and gall are for throwing.</li>
-        <li><b>Shooting:</b> wield a sling or bow and press ${k('v')}.</li>
+        <li><b>Fire</b> burns a few turns. Water puts it out. <b>Burning ground</b> lights whatever stands in it and runs along oil; walk into it twice to cross. It often leaves <b>smoke</b> nothing sees through. Hollow hounds and deep ogres fear fire, burning ground and braziers.</li>
+        <li><b>Oil and lightning.</b> A thrown flask bursts over a 3x3 and burns; a tinderstick lights one tile. Lightning that strikes something standing in water reaches all in it at half strength, you too.</li>
+        <li><b>Throwing</b> with ${k('t')} keeps your weapon in hand. Daggers hit hardest; pitch and gall are for throwing.</li>
+        <li><b>Shooting:</b> wield a sling or bow, then ${k('v')}; with none, ${k('v')} throws a dagger or stone.</li>
         <li><b>Staves</b> zap like wands (${k('z')}) and recharge as you walk.</li>
         <li><b>Arts.</b> Maces and hammers knock foes into walls, monsters, chasms or fire. A lamphook strikes two tiles off with ${k('v')} and pulls. Some blades burn, chill or dazzle.</li>
         <li><b>Untried gear</b> shows its plus, affix and any curse once worn. <b>Cursed</b> gear stays on until a scroll of absolution or Sister Ama lifts it.</li>
-        <li><b>Running away</b> is fine: hunters give up once they lose you, but <b>stairs</b> cost a turn: up to two hunters beside you follow.</li>
+        <li><b>Running away</b> is fine: hunters give up once they lose you. <b>Stairs</b> cost a turn; two hunters beside you follow.</li>
       </ul>`,
   },
   {

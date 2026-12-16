@@ -15,6 +15,11 @@ import { ARMS_TEXT } from './data/arms.js';
 // What each kind of ammunition is called, in the plural.
 export const AMMO_NAMES = { stone: 'sling stones', arrow: 'arrows', bolt: 'crossbow bolts' };
 const LAUNCHER_FOR = { stone: 'a sling', arrow: 'a bow', bolt: 'a crossbow' };
+// What v says when there is nothing to shoot, reach or throw with (src/ui.js startFire).
+// Round ten: with no launcher, v throws a dagger or sling stones by hand instead (quickThrow).
+export const FIRE_TEXT = {
+  none: 'You need to wield a sling, bow or crossbow to shoot (v), or a lamphook to reach with it. With a dagger or stones in your pack, v throws them instead, and your weapon stays in your hand.',
+};
 
 export const archeryMethods = {
   // The launcher you are wielding, or null.

@@ -319,6 +319,9 @@ export const HINTS = [
     text: 'Some charms act on their own: a ferryman’s token turns one death back, a last-light amulet relights a dry lantern. Read a piece before you wear it.', key: 'i' },
   { id: 'launcher', when: (g, e) => tick(e) && has(g, (d, it) => d.kind === 'weapon' && d.launcher && !g.isEquipped?.(it)),
     text: 'You have something that shoots. Wield it from your pack, then press v to fire.', key: 'v' },
+  // Round ten: shot at by a thing that keeps its distance (a slinger, a hexer), sword in hand and no bow.
+  { id: 'keep-away', when: (g, e) => e?.t === 'dmg' && e.player && e.kind === 'ranged' && !!g.equipped?.('weapon') && !g.launcher?.() && seesMon(g, (m, d) => !!d.keepAway && !!d.ranged),
+    text: 'It keeps its distance, but stops to shoot: run it down, or throw at it. With no bow in hand, v throws a dagger or stone; your weapon stays put.', key: 'v' },
   { id: 'pack-full', when: (g, e) => tick(e) && (P(g).inv || []).length >= INV_MAX - 1,
     text: 'Your pack is nearly full. Drop what you won’t use, or sell it in town.' },
   { id: 'perk', when: (g, e) => tick(e) && !!S(g).pendingPerks,

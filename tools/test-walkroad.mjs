@@ -358,7 +358,7 @@ test('teaching: sounds, a hint, Help, What\'s new, MODDING and the CHANGELOG', (
   const help = tabText(HELP_TABS.find((t) => t.id === 'between'), { keymap: {} });
   assert.match(help, /Walk their road/);
   assert.match(WHATS_NEW.find((b) => b.id === 'chronicle').text, /walk a fallen delver’s road/);
-  assert.match(WHATS_NEW_ID, /^(longgame|chapel|knowledge|access|sweep)-\d+$/);
+  assert.match(WHATS_NEW_ID, /^(longgame|chapel|knowledge|access|sweep|round)-\d+$/);
   assert.notEqual(WHATS_NEW_ID, 'longgame-3');
   assert.match(root('MODDING.md'), /### Walk their road/);
   assert.match(root('MODDING.md'), /onLevelStream/);

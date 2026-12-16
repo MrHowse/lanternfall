@@ -466,7 +466,7 @@ test('teaching: the hint, What’s new, Help, the lore, sounds and the docs', ()
   if (!g.walkableAt(g.player.x, g.player.y)) besideLamp(g); else g.afterMove();
   assert.ok(h.when(g, { t: 'tick' }), 'beside an unclaimed kept lamp');
   assert.ok(!h.when(start({ chronicle: emptyChronicle() }), { t: 'tick' }));
-  assert.match(WHATS_NEW_ID, /^(longgame-\d+|sweep-\d+)$/); // the merge with the sweep took 'sweep-1' for both
+  assert.match(WHATS_NEW_ID, /^(longgame-\d+|sweep-\d+|round-\d+)$/); // the merge with the sweep took 'sweep-1' for both
   assert.match(WHATS_NEW.find((x) => x.id === 'lamps').text, /night or two/);
   const ember = tabText(HELP_TABS.find((t) => t.id === 'emberwell'), {});
   assert.match(ember, /Kept lamps/);

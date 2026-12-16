@@ -3,6 +3,41 @@
 What changed, newest first, written for players. Each entry ends with a short
 *For modders* note on what a mod can now do.
 
+## The pack, the canals and the phone (December 2026)
+
+- **Throw without letting go of your sword.** With no sling or bow in hand,
+  the shoot key (or Shoot on a phone) now aims a spare dagger, or else a sling
+  stone, by hand; press it again (or Enter) to throw. Your weapon stays in your
+  hand. The old message said stones were no use by hand: they are, and it now
+  says so. A new hint comes up the first time something that keeps its distance
+  shoots you while you hold no bow, and Help's Fighting tab says throwing keeps
+  your weapon in hand and daggers hit hardest.
+- **Rings and charms say exactly what they do.** A damage bonus now says it
+  counts for blows hand to hand only (not shots or throws); a light bonus says
+  what it gives at Wick, where it counts half; quieter and noisier pieces say how
+  much less or more often sleepers wake (the felted ring 38% less, the
+  cutpurse's farthing 43% more). The Wreath of Heartmoss heals three times as
+  fast in any lasting light (a lit room, glowing moss, a relit lamp's ring), as
+  it always did; the rime ring, glint ring, Ember Heart and tinderbox talisman
+  give their numbers. The damage you see never reads below 1, as a landed blow
+  never does (a felted ring on a dagger shows 1-3, not 0-3). Help's Lantern tab
+  adds that Wick halves light bonuses.
+
+### For modders, the bot and tools (round ten)
+
+- `quickThrow(list, def, worn)` in `src/ui.js` picks what `v` throws with no
+  launcher; the refusal is `FIRE_TEXT.none` in `src/archery.js`. A throw that
+  `v` started records `targeting.via = 'fire'`, so a second `v` lets fly. The
+  bot ignores it (it calls `fireAt` and `throwItem` itself). New hint
+  `keep-away`.
+- `blowRange(stats)` in `src/rng.js`: the damage a blow shows, never below 1.
+  `FIELD_WORDS` (`src/data/affixes.js`) now says `dmgBonus` is hand to hand,
+  how much a `light` bonus gives at Wick, and stealth as a percentage. MODDING.md's
+  item fields say so, and `mossRegen` reads "a tile of lasting light". The bot
+  ignores it (text and display only).
+- The `200`-run sim (`node tools/sim.mjs 200 --calling all --jobs 2 --json`) is
+  identical run for run to the round's base with these two changes.
+
 ## Back up the stairs, and on your phone (December 2026)
 
 - **Going back up makes you stronger.** Levels you leave now fill up again while

@@ -272,7 +272,7 @@ test('teaching: the new-kit hint, What’s new, Help, README, MODDING and the CH
   const one = { ...emptyChronicle(), lore: lore8, callings: { sapper: { runs: 1, deepest: 6, wins: 0 } } };
   assert.equal(start('sapper', 'shover', 'hint-kit', { chronicle: one }).unusedOpenKit(), null);
   assert.equal(start('sapper', null, 'hint-kit', { chronicle: one }).unusedOpenKit()?.loadout.id, 'shover');
-  assert.match(WHATS_NEW_ID, /^(longgame-\d+|sweep-\d+)$/); // the merge with the sweep took 'sweep-1' for both
+  assert.match(WHATS_NEW_ID, /^(longgame-\d+|sweep-\d+|round-\d+)$/); // the merge with the sweep took 'sweep-1' for both
   assert.match(WHATS_NEW.find((x) => x.id === 'chronicle').text, /second kit/);
   const between = tabText(HELP_TABS.find((t) => t.id === 'between'), {});
   assert.match(between, new RegExp(`depth ${LOADOUT_DEPTH} opens a second kit`));

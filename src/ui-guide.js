@@ -20,7 +20,7 @@ import { idx, inside, tileAt } from './mapgen.js';
 import { DIAL } from './lantern.js';
 import { META_KEY } from './store.js';
 import { OIL_FLASK } from './data/items.js';
-import { diceRange } from './rng.js';
+import { blowRange } from './rng.js';
 import { BUBBLE_MS } from './render-bubble.js';
 import { loadoutsOf, loadoutOpen, loadoutAt } from './mastery.js';
 import { MASTERY_TEXT } from './data/mastery.js';
@@ -592,9 +592,9 @@ export function installGuideUi(UI) {
     const need = xpNeed(p.level);
     set('.bar.xp', `Experience ${p.xp} of ${need}: ${Math.max(0, need - p.xp)} more for level ${p.level + 1}, and a perk. Kills give it; things far beneath your level give less${A.xp !== 1 ? `; your Wits ${A.xp > 1 ? 'add' : 'take'} ${Math.abs(pct(A.xp - 1))}%` : ''}.`);
     const nums = vit.querySelectorAll('.nums > div');
-    const [lo, hi] = diceRange(st.dice);
+    const [lo, hi] = blowRange(st); // never below 1 (round ten)
     const tips = [
-      `Damage ${lo + st.dmgBonus}-${hi + st.dmgBonus} a blow: your weapon (${st.dice}) plus ${signed(st.dmgBonus)} from Might, its plus and perks.`,
+      `Damage ${lo}-${hi} a blow: your weapon (${st.dice}) plus ${signed(st.dmgBonus)} from Might, its plus and perks.`,
       `Accuracy ${st.acc}. Against a monster’s dodge, it sets your chance to hit (hover over a monster to see it). Agility and your weapon raise it.`,
       `Dodge ${st.dodge}. How hard you are to hit, by blows and shots alike. Agility and light armour raise it.`,
       `Armour ${st.ac}. Every blow that lands on you loses between 0 and ${st.ac} damage. Heavy armour has more, and costs dodge.`,
@@ -620,9 +620,9 @@ export function installGuideUi(UI) {
     const r = showCharacter.apply(this, a);
     const g = this.game, nums = document.querySelector('#sheet .cols .nums');
     if (!g || !nums) return r;
-    const st = g.stats(), [lo, hi] = diceRange(st.dice);
+    const st = g.stats(), [lo, hi] = blowRange(st); // never below 1 (round ten)
     const rows = [
-      ['Damage', `${lo + st.dmgBonus}-${hi + st.dmgBonus}`, 'What a blow does before armour. Weapon dice, plus Might and perks.'],
+      ['Damage', `${lo}-${hi}`, 'What a blow does before armour. Weapon dice, plus Might and perks.'],
       ['Accuracy', st.acc, 'Your chance to hit is 35% plus (accuracy − their dodge)%, from 10% to 95%.'],
       ['Dodge', st.dodge, 'Takes away from their accuracy the same way, for blows and shots.'],
       ['Armour', st.ac, `Every blow that lands on you loses between 0 and ${st.ac} damage.`],

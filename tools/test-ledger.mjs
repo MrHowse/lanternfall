@@ -493,7 +493,7 @@ test('ledger: Help, What\'s new, MODDING, README, CHANGELOG, roadmap and the bot
   assert.ok(!/Carried lanterns/.test(tabText(HELP_TABS.find((t) => t.id === 'between'), { keymap: {} })), 'moved, not copied');
   assert.ok(!/Blessings/.test(tabText(HELP_TABS.find((t) => t.id === 'faith'), { keymap: {} })), 'moved, not copied');
   assert.match(WHATS_NEW.find((b) => b.id === 'chronicle').text, /Wick Ledger remembers every contract you finish, paid or not/);
-  assert.match(WHATS_NEW_ID, /^(longgame-[6-9]|sweep-\d+)$/); // the merge with the sweep took 'sweep-1' for both
+  assert.match(WHATS_NEW_ID, /^(longgame-[6-9]|sweep-\d+|round-\d+)$/); // the merge with the sweep took 'sweep-1' for both
   assert.notEqual(WHATS_NEW_ID, 'longgame-3', 'an id the card has used before would hide it from whoever last saw that one');
   const mod = root('MODDING.md');
   for (const w of ['chron.ledger', "'contract'", 'LEDGER_UNLOCK', 'ledgerOffer', "'tend'", "'landmark'", "'avenge'", '5 → 6']) assert.ok(mod.includes(w), `MODDING mentions ${w}`);

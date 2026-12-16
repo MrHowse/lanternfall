@@ -661,7 +661,7 @@ test('the Night card: a district’s last lamp opens its stall, several on one n
 // ---------- teaching, drawing and docs ----------
 
 test('teaching: What’s new, a once-only hint in town, the Emberwell help tab, the Shaft, tooltip and signs', () => {
-  assert.match(WHATS_NEW_ID, /^(longgame-\d+|sweep-\d+)$/); // the merge with the sweep took 'sweep-1' for both
+  assert.match(WHATS_NEW_ID, /^(longgame-\d+|sweep-\d+|round-\d+)$/); // the merge with the sweep took 'sweep-1' for both
   const lamps = WHATS_NEW.find((w) => w.id === 'lamps');
   assert.match(lamps.text, /stall in Emberwell’s street/);
   const h = HINTS.find((x) => x.id === 'district-stall');

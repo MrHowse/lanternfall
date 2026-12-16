@@ -644,7 +644,7 @@ test('teaching: the hints fire on their effects, What\'s new, Help and the XP ba
   const ids = HINTS.map((h) => h.id);
   assert.ok(ids.indexOf('restock') < ids.indexOf('describe') && ids.indexOf('xp-taper') < ids.indexOf('describe'));
   for (const id of ['restock', 'xp-taper']) assert.ok(HINTS.find((h) => h.id === id).text.length < 280);
-  assert.match(WHATS_NEW_ID, /^sweep-\d+$/);
+  assert.match(WHATS_NEW_ID, /^(sweep|round)-\d+$/);
   const lamps = WHATS_NEW.find((b) => b.id === 'lamps').text;
   assert.match(lamps, /fill up again/); assert.match(lamps, /any other lit lamp/); assert.match(lamps, /teach you little/);
   const basics = tabText(HELP_TABS.find((t) => t.id === 'basics'), {});

@@ -411,7 +411,11 @@ without one get a default from their kind, stats and depth.
 Any item that can be worn (weapon, armour, ring, charm or lens) may also carry `ac`, `dodge`,
 `light`, `stealth`, `dmgBonus`, `regen` (a multiplier) and `oilSave` (fraction of lantern oil saved, total
 capped at 80%), and the lens fields (`notice`, `flashOil`, `flashCooldown`, `lanceRange`,
-`lanceTurns`; see *Lenses*); they add up across everything you wear.
+`lanceTurns`; see *Lenses*); they add up across everything you wear. `dmgBonus` counts for blows
+hand to hand only (shots and throws skip it), and the damage shown never reads below 1, as a landed
+blow never does. A `light` bonus counts half at Wick (`Math.floor(light / 2)`, so +1 adds nothing
+there). Stealth `s` makes sleepers wake `1 / (1 + s)` as often (1: half as often). The gear notes
+(`FIELD_WORDS`, src/data/affixes.js) say all three; say them in a `desc` too (round ten).
 
 `use(game, item)` gets the item as its second argument. Set `keep: true` to stop the
 item being used up, and `label(game, item)` to add a word to its name (the bell shows
@@ -1018,7 +1022,7 @@ Relic flags read by `game.stats()` (on anything worn):
 | `shroud: true` | While your lantern is shuttered, empty or set down, monsters cannot see you unless adjacent, and sleepers wake half as often. At Wick nothing awake further than 4 tiles away picks you out (a sleeper can still wake). |
 | `deflect: 0.35` | Chance that a ranged attack at you flies back at the shooter. |
 | `oilHeal: 0.25` | While hurt, this much health per point of oil your lantern burns (or a wisp drinks). |
-| `mossRegen: 3` | Regeneration multiplier while you stand on a moss-lit tile. |
+| `mossRegen: 3` | Regeneration multiplier while you stand on a tile of lasting light (a lit room, glowing moss, a relit lamp's ring). |
 | `poisonImmune: true` | Poison cannot take hold. |
 | `oilSave`, `light`, `stealth`, `dmgBonus`, `regen` | As for charms. |
 

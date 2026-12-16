@@ -418,12 +418,72 @@ test('teaching: the charms hint, Help, What\'s new, Lore, MODDING, CHANGELOG and
   const lantern = tabText(HELP_TABS.find((t) => t.id === 'lantern'), {});
   assert.match(lantern, /relights a dry lantern/);
   assert.match(WHATS_NEW.find((b) => b.id === 'dial').text, /ferryman’s token/);
-  assert.match(WHATS_NEW_ID, /^(variety|longgame|chapel|knowledge|access|sweep)-/); // later sweep pieces bump it (item 6: 'variety-6')
+  assert.match(WHATS_NEW_ID, /^(variety|longgame|chapel|knowledge|access|sweep|round)-/); // later sweep pieces bump it (item 6: 'variety-6')
   for (const id of ['ferried', 'relit']) assert.ok(g.loreLiveList().some((e) => e.id === id), `Lore ${id} is live`);
   const mod = root('MODDING.md');
   for (const w of ['Rings, charms and lenses with a stranger gift', 'deathWard', 'smokeWard', 'lastLight', 'lampKeeper', 'swimmer', 'clings', 'flashScorch', 'lanceBurn', 'lanceCost', 'wornWith', 'fireTurns']) assert.ok(mod.includes(w), `MODDING mentions ${w}`);
   assert.match(root('CHANGELOG.md'), /Stranger rings, charms and lenses/);
   assert.match(root('roadmap.md'), /Item 5: rings, charms and lenses/);
+});
+
+// ---------- round ten: rings and charms give their numbers (the pack and the fight, item 5) ----------
+test('round ten: every ring or charm says what its fields do: hand to hand, how often sleepers wake, what Wick halves', () => {
+  const jewels = Object.values(reg.item).filter((d) => d.kind === 'ring' || d.kind === 'charm');
+  assert.ok(jewels.length >= 30, `${jewels.length} rings and charms`);
+  for (const d of jewels) {
+    if (d.dmgBonus) assert.match(d.desc, /hand to hand/, `${d.id}: a damage bonus counts hand to hand only`);
+    if (d.stealth) assert.match(d.desc, /half as often|\d+% (less|more) often/, `${d.id}: how much more or less often sleepers wake`);
+    if (d.light > 0 && d.light % 2) assert.match(d.desc, /Wick/, `${d.id}: an odd light bonus is not whole at Wick`);
+  }
+  assert.match(reg.item.r_wreath.desc, /lasting light/, 'the wreath heals on any tile of lasting light, not moss alone');
+  assert.match(reg.item.ring_felt.desc, /38% less often/);
+  assert.match(reg.item.token_farthing.desc, /43% more often/);
+  assert.match(reg.item.r_ember.desc, /at most 8 a touch/);
+  assert.match(reg.item.ring_rime.desc, /1-3 cold damage/);
+  assert.match(reg.item.talisman_tinder.desc, /not fire spat, breathed or blasted/);
+});
+
+test('round ten: the gear notes give the numbers too (FIELD_WORDS)', () => {
+  assert.match(FIELD_WORDS.stealth(-0.3)[1], /sleepers wake more/);
+  assert.match(FIELD_WORDS.stealth(-0.3)[1], /43%/);
+  assert.match(FIELD_WORDS.stealth(0.5)[1], /33%/);
+  assert.match(FIELD_WORDS.stealth(1)[1], /sleepers wake less \(50% less often\)/);
+  assert.match(FIELD_WORDS.dmgBonus(-1)[1], /-1 damage hand to hand/);
+  assert.equal(FIELD_WORDS.light(2)[1], 'light 2 further (1 at Wick)');
+  assert.equal(FIELD_WORDS.light(1)[1], 'light 1 further (none at Wick)');
+  assert.equal(FIELD_WORDS.light(-2)[1], 'light 2 shorter (1 at Wick)');
+  assert.equal(FIELD_WORDS.light(-1)[1], 'light 1 shorter', 'the same at Wick: no note');
+});
+
+globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 };
+const { gearRows } = await import('../src/ui.js');
+const { blowRange } = await import('../src/rng.js');
+test('round ten: the damage shown never reads below 1 (a felted ring on a dagger: 1-3, not 0-3)', () => {
+  assert.deepEqual(blowRange({ dice: '1d4', dmgBonus: -1 }), [1, 3]);
+  assert.deepEqual(blowRange({ dice: '1d6', dmgBonus: 2 }), [3, 8]);
+  const g = run('r10-felt');
+  const now = g.stats();
+  assert.equal(now.dice, '1d4', 'the wanderer\'s dagger');
+  const ring = give(g, 'ring_felt', { veiled: false, cursed: false, ench: 0 });
+  delete ring.affix;
+  g.toggleEquip(ring.id);
+  const then = g.stats();
+  assert.deepEqual([now.dmgBonus, then.dmgBonus], [0, -1], 'the ring takes 1 off');
+  const row = gearRows(now, then).find((r) => r.label === 'damage');
+  assert.equal(row.was, '1-4');
+  assert.equal(row.will, '1-3');
+  // Every damage box reads it: the side panel, the character sheet, the creation preview and the guide's tips.
+  for (const f of ['src/ui.js', 'src/ui-guide.js']) assert.doesNotMatch(root(f), /lo \+ st\.dmgBonus/, `${f} shows blowRange`);
+});
+
+test('round ten: the teaching: What\'s new, Help (Wick halves light bonuses), MODDING and the README', () => {
+  assert.match(WHATS_NEW.find((b) => b.id === 'dial').text, /Rings and charms now give their numbers/);
+  const lantern = tabText(HELP_TABS.find((t) => t.id === 'lantern'), {});
+  assert.match(lantern, /Wick halves light bonuses/);
+  assert.match(lantern, /lens from the Apothecary/);
+  assert.match(root('MODDING.md'), /`dmgBonus` counts for blows\nhand to hand only/);
+  assert.match(root('MODDING.md'), /a tile of lasting light/);
+  assert.match(root('README.md'), /a light bonus counts half at Wick/);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

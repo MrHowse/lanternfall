@@ -790,7 +790,7 @@ await test('fixes7 sheets-2: the Character sheet closes on its own key, as the o
 });
 
 await test('fixes7 sheets-3: Menu, Help or the side panel in the moment after a death bring up the game-over sheet, which nothing replaces', async () => {
-  const meta = { sound: false, zoom: 26, whatsNew: 'sweep-1', build: { ancestry: 'human', calling: 'wanderer', name: 'Fell', attr: { might: 10, agility: 10, wits: 10, grit: 10 } } };
+  const meta = { sound: false, zoom: 26, whatsNew: 'round-10', build: { ancestry: 'human', calling: 'wanderer', name: 'Fell', attr: { might: 10, agility: 10, wits: 10, grit: 10 } } };
   const { pg, done } = await freshPage({ 'lanternfall.meta.v1': meta });
   try {
     const h2 = () => pg.evaluate(() => document.querySelector('#sheet h2')?.textContent);
@@ -809,12 +809,12 @@ await test('fixes7 sheets-3: Menu, Help or the side panel in the moment after a 
     const stored = () => pg.evaluate(() => JSON.parse(localStorage.getItem('lanternfall.meta.v1')).whatsNew);
     assert.equal(await stored(), 'older', 'shown, not yet read');
     await pg.keyboard.press('Escape');
-    assert.equal(await stored(), 'sweep-1', 'put away: seen');
+    assert.equal(await stored(), 'round-10', 'put away: seen');
   } finally { await done(); }
 });
 
 await test('fixes7 sheets-4: Show me (guided descent) stops on the title when it has a note about a set-aside save, then Guided descent goes on', async () => {
-  const { pg: p0, done: d0 } = await freshPage({ 'lanternfall.meta.v1': { sound: false, zoom: 26, whatsNew: 'sweep-1' } });
+  const { pg: p0, done: d0 } = await freshPage({ 'lanternfall.meta.v1': { sound: false, zoom: 26, whatsNew: 'round-10' } });
   let save, chron;
   try {
     ({ save, chron } = await p0.evaluate(() => { const ui = window.lanternfall; ui.newRun('fx7-old'); ui.game.s.over = true; ui.recordRun(); ui.newRun('fx7-old2'); const s = ui.game.toJSON(); s.v -= 1; return { save: JSON.stringify(s), chron: localStorage.getItem('lanternfall.chronicle.v1') }; }));
@@ -1290,6 +1290,63 @@ await test('fixes9 review (phone): the Lightview key sits under the aiming banne
     await pg.waitForTimeout(300);
     const side = await box(pg, '#lightview'), stage = await box(pg, '#stage');
     assert.ok(side.t - stage.t < 20 && !meets(side, await box(pg, '#pad')), `on its side at Large: the top right, clear of the pad (top ${side.t - stage.t})`);
+  } finally { await done(); }
+});
+
+// ---------- round ten: the pack and the fight ----------
+// A sword in hand and a spare dagger in the pack, on depth 1 with nothing about.
+const swordAndDagger = (pg, seed) => pg.evaluate((seed) => {
+  const ui = window.lanternfall; ui.newRun(seed); ui.closeModal(); ui.hideDistrictCard?.(true);
+  const g = ui.game; g.enterLevel(1, { arrive: 'down' }); g.s.monsters = [];
+  const p = g.player, sword = g.makeItem('shortsword');
+  sword.veiled = false; sword.cursed = false; p.inv.push(sword); g.toggleEquip(sword.id);
+  p.inv.push(g.makeItem('dagger'));
+  // A tough rat in clear throwing reach, so the aim starts on it (an empty aim may face a wall).
+  g.afterMove();
+  let at = null;
+  for (let r = 2; r <= 4 && !at; r++) for (let dy = -r; dy <= r && !at; dy++) for (let dx = -r; dx <= r && !at; dx++) {
+    const x = p.x + dx, y = p.y + dy, path = g.throwPath(x, y, true), e = path[path.length - 1];
+    if (e && e[0] === x && e[1] === y && !g.monsterAt(x, y)) at = [x, y];
+  }
+  const m = g.spawn('rat', at[0], at[1], { asleep: false, hunting: true }); m.hp = m.maxHp = 500; m.speed = 0; m.energy = -1e9;
+  ui.after(); ui.hideDistrictCard?.(true); document.getElementById('hint-toast')?.remove();
+}, seed);
+const throwState = (pg) => pg.evaluate(() => {
+  const ui = window.lanternfall, g = ui.game;
+  return { aim: ui.targeting ? ui.targeting.mode : null, banner: document.getElementById('banner').hidden ? '' : document.getElementById('banner').textContent,
+    daggers: g.player.inv.filter((it) => it.type === 'dagger' && !g.isEquipped(it)).length, weapon: g.equipped('weapon')?.type };
+});
+
+for (const how of ['v', 'Enter']) {
+  await test(`round ten: v with a sword in hand aims a spare dagger, and ${how} throws it; the sword stays wielded`, async () => {
+    await swordAndDagger(page, `r10-v-${how}`);
+    const before = await throwState(page);
+    assert.equal(before.weapon, 'shortsword');
+    await page.keyboard.press('v');
+    const aim = await throwState(page);
+    assert.equal(aim.aim, 'throw', 'v opens a throw, not the refusal');
+    assert.match(aim.banner, /^Throw dagger/);
+    await page.keyboard.press(how);
+    const after = await throwState(page);
+    assert.equal(after.aim, null, `${how} let fly`);
+    assert.equal(after.daggers, before.daggers - 1, 'a dagger left the pack');
+    assert.equal(after.weapon, 'shortsword', 'the sword is still in hand');
+  });
+}
+
+await test('round ten (phone): Shoot with a sword in hand aims a spare dagger; the aim bar\'s Throw throws it', async () => {
+  const { pg, done } = await phonePage();
+  try {
+    await swordAndDagger(pg, 'r10-v-phone');
+    const before = await throwState(pg);
+    await pg.click('#tbar button[data-act="fire"]');
+    assert.equal((await throwState(pg)).aim, 'throw');
+    assert.equal(await pg.evaluate(() => document.querySelector('#tbar button[data-aim="fire"]')?.textContent), 'Throw');
+    await pg.click('#tbar button[data-aim="fire"]');
+    const after = await throwState(pg);
+    assert.equal(after.aim, null);
+    assert.equal(after.daggers, before.daggers - 1);
+    assert.equal(after.weapon, 'shortsword');
   } finally { await done(); }
 });
 

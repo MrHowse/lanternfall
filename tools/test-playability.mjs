@@ -631,6 +631,89 @@ await test('fun-after: a Lore of Ruin find waits while something hunts you in si
   assert.match(src, /g\.threats\?\.\(\)\.some\(\(m\) => m\.hunting\)\) \{ this\.loreToastBusy = true; setTimeout\(next, LORE_WAIT_MS\); return; \}/);
 });
 
+// ---------- round ten: the pack and the fight (item 2: v throws with no launcher) ----------
+await test('round ten: quickThrow picks an unworn dagger, else sling stones; never a worn dagger, potion, flask, scroll or arrows', async () => {
+  const { quickThrow } = await import('../src/ui.js');
+  const def = (it) => reg.item[it.type], worn = (it) => !!it.worn;
+  const pick = (types) => quickThrow(types.map((t) => (typeof t === 'string' ? { type: t } : t)), def, worn)?.type ?? null;
+  assert.equal(pick(['p_heal', 'stones', 'dagger']), 'dagger', 'a dagger before stones');
+  assert.equal(pick(['oil', 'stones']), 'stones', 'stones with no dagger');
+  assert.equal(pick([{ type: 'dagger', worn: true }, 'stones']), 'stones', 'never the dagger in your hand');
+  assert.equal(pick([{ type: 'dagger', worn: true }, 'p_heal', 'oil', 's_map', 'arrows', 'tinder']), null, 'nothing to throw by hand: null');
+  assert.equal(pick([]), null);
+});
+
+await test('round ten: the refusal no longer calls stones useless, and says v throws', async () => {
+  const { FIRE_TEXT } = await import('../src/archery.js');
+  assert.doesNotMatch(FIRE_TEXT.none, /no use by hand/);
+  assert.match(FIRE_TEXT.none, /throws/);
+  assert.match(FIRE_TEXT.none, /weapon stays in your hand/);
+  assert.ok(readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8').includes('g.msg(FIRE_TEXT.none'), 'startFire says it');
+});
+
+await test('round ten: v with a sword in hand and a dagger in the pack aims a throw; a second v throws it and the sword stays wielded', async () => {
+  const { UI, KEYMAP } = await import('../src/ui.js');
+  const g = arena('r10-v', 3, 'sellsword');
+  const p = g.player;
+  const sword = g.equipped('weapon');
+  assert.equal(sword.type, 'shortsword');
+  const dagger = g.makeItem('dagger'); p.inv.push(dagger);
+  const m = foe(g, 'slinger', 9, 7, { hunting: true });
+  m.hp = m.maxHp = 500;
+  const ui = Object.create(UI.prototype);
+  ui.game = g; ui.meta = {}; ui.r = {}; // the keymap and dirs getters read meta.keys
+  ui.setTarget = (x, y) => { ui.targeting.x = x; ui.targeting.y = y; };
+  ui.banner = () => {}; ui.after = () => {};
+  const key = Object.keys(KEYMAP).find((k) => KEYMAP[k] === 'fire');
+  ui.startFire();
+  assert.equal(ui.targeting?.mode, 'throw', 'v opens a throw');
+  assert.equal(ui.targeting.itemId, dagger.id, 'of the spare dagger');
+  assert.match(ui.targeting.label, /^Throw dagger/);
+  const n = p.inv.length, hp = m.hp;
+  ui.targetKey({ key, preventDefault() {} });
+  assert.equal(ui.targeting, null, 'the second v let fly');
+  assert.equal(p.inv.length, n - 1, 'the dagger left the pack');
+  assert.ok(g.s.items.some((it) => it.type === 'dagger') || m.hp < hp, 'it flew');
+  assert.equal(g.equipped('weapon'), sword, 'the sword is still in hand');
+  // With nothing to throw, v says so, in the new words.
+  ui.startFire();
+  assert.equal(ui.targeting, null);
+  assert.match(g.s.log[g.s.log.length - 1].text, /v throws them instead/);
+});
+
+await test('round ten: the keep-away hint, when a thing that keeps its distance shoots you and you hold no bow', async () => {
+  const h = HINTS.find((x) => x.id === 'keep-away');
+  assert.ok(h && h.key === 'v' && h.text.length <= 160, 'the hint');
+  assert.ok(HINTS.findIndex((x) => x.id === 'keep-away') === HINTS.findIndex((x) => x.id === 'launcher') + 1, 'after the launcher hint');
+  const shot = { t: 'dmg', player: true, kind: 'ranged', n: 2 };
+  const setup = (type, weapon) => {
+    const g = arena(`r10-ka-${type}-${weapon}`);
+    const w = g.makeItem(weapon); w.veiled = false; w.cursed = false; g.player.inv.push(w); g.toggleEquip(w.id);
+    foe(g, type, 10, 7, { hunting: true });
+    return g;
+  };
+  assert.equal(!!h.when(setup('slinger', 'shortsword'), shot), true, 'a slinger, a short sword in hand');
+  assert.equal(!!h.when(setup('hexer', 'shortsword'), shot), true, 'a hexer');
+  assert.equal(!!h.when(setup('slinger', 'sling'), shot), false, 'not with a sling wielded');
+  assert.equal(!!h.when(setup('bat', 'shortsword'), shot), false, 'not for a bat');
+  assert.equal(!!h.when(setup('slinger', 'shortsword'), { t: 'tick' }), false, 'only when a shot lands');
+});
+
+await test('round ten: Help says throwing keeps your weapon in hand and v throws with no bow; Fighting under 280 words, Keys under 400', async () => {
+  const { HELP_TABS, tabText, KEY_TEXT } = await import('../src/ui-help.js');
+  const { KEYMAP } = await import('../src/ui.js');
+  const fight = tabText(HELP_TABS.find((t) => t.id === 'fighting'), { keymap: KEYMAP });
+  assert.match(fight, /keeps your weapon in hand/);
+  assert.match(fight, /throws a dagger or stone/);
+  assert.ok(fight.split(' ').length < 280, `Fighting: ${fight.split(' ').length} words`);
+  const keys = tabText(HELP_TABS.find((t) => t.id === 'keys'), { keymap: KEYMAP });
+  assert.ok(keys.split(' ').length < 400, `Keys: ${keys.split(' ').length} words`);
+  assert.match(KEY_TEXT.fire, /lamphook/);
+  assert.match(KEY_TEXT.fire, /throw a dagger or stone/);
+  assert.match(WHATS_NEW.find((b) => b.id === 'arts').text, /throws a dagger or a stone/);
+  assert.match(readFileSync(new URL('../README.md', import.meta.url), 'utf8'), /with neither, throw a dagger or stone/);
+});
+
 await new Promise((r) => setTimeout(r, 50));
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

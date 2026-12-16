@@ -110,12 +110,14 @@ export const CURSE_TEXT = {
 const pct = (x) => Math.round(Math.abs(x) * 100);
 const sgn = (n) => (n > 0 ? `+${n}` : `${n}`);
 export const FIELD_WORDS = {
-  dmgBonus: (n) => [n > 0, `${sgn(n)} damage`],
+  // Round ten: a worn damage bonus counts for blows only (attack(); fireAt and throwItem skip it),
+  // a light bonus counts half at Wick (dialRadius), and stealth s makes sleepers wake 1/(1+s) as often.
+  dmgBonus: (n) => [n > 0, `${sgn(n)} damage hand to hand`],
   accMod: (n) => [n > 0, `${sgn(n)} accuracy`],
   ac: (n) => [n > 0, `${sgn(n)} armour`],
   dodge: (n) => [n > 0, `${sgn(n)} dodge`],
-  light: (n) => [n > 0, `light ${n > 0 ? `${n} further` : `${-n} shorter`}`],
-  stealth: (n) => [n > 0, n > 0 ? 'sleepers wake less' : 'sleepers wake more'],
+  light: (n) => [n > 0, `light ${n > 0 ? `${n} further` : `${-n} shorter`}${Math.floor(n / 2) !== n ? ` (${Math.abs(Math.floor(n / 2)) || 'none'} at Wick)` : ''}`],
+  stealth: (n) => [n > 0, n > 0 ? `sleepers wake less (${pct(1 - 1 / (1 + n))}% less often)` : `sleepers wake more (${pct(1 / (1 + n) - 1)}% more often)`],
   oilSave: (n) => [n > 0, n > 0 ? `${pct(n)}% less oil burnt` : `${pct(n)}% more oil burnt`],
   regen: (n) => [n > 1, n > 1 ? `heal ${pct(n - 1)}% faster` : `heal ${pct(1 - n)}% slower`],
   notice: (n) => [n < 0, `noticed from ${Math.abs(n)} ${n < 0 ? 'nearer' : 'further'} while lit`],

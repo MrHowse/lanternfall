@@ -121,13 +121,13 @@ export const ITEMS = [
 
   // ---- rings (two worn at once: kind 'ring') and charms (one at a time) ----
   { id: 'ring_regen', kind: 'ring', value: 280, name: 'ring of mending', glyph: '=', colour: '#ff8fa3', regen: 2, depth: [3, 15], freq: 2, desc: 'You heal twice as fast.' },
-  { id: 'ring_light', kind: 'ring', value: 190, name: 'ring of daylight', glyph: '=', colour: '#ffe27a', light: 2, depth: [2, 15], freq: 2, desc: 'Your lantern shines 2 tiles further.' },
-  { id: 'ring_might', kind: 'ring', value: 320, name: 'ring of might', glyph: '=', colour: '#ff9a5a', dmgBonus: 2, depth: [4, 15], freq: 2, desc: '+2 damage on every hit.' },
+  { id: 'ring_light', kind: 'ring', value: 190, name: 'ring of daylight', glyph: '=', colour: '#ffe27a', light: 2, depth: [2, 15], freq: 2, desc: 'Your lantern shines 2 tiles further (1 at Wick).' },
+  { id: 'ring_might', kind: 'ring', value: 320, name: 'ring of might', glyph: '=', colour: '#ff9a5a', dmgBonus: 2, depth: [4, 15], freq: 2, desc: '+2 damage on every blow you land hand to hand (not shots or throws).' },
   { id: 'ring_ward', kind: 'ring', value: 230, name: 'ring of warding', glyph: '=', colour: '#8fd0ff', ac: 2, depth: [3, 15], freq: 2, desc: '+2 armour.' },
-  { id: 'ring_shadow', kind: 'ring', value: 300, name: 'ring of shadows', glyph: '=', colour: '#b0a0ff', dodge: 12, stealth: 1, depth: [5, 15], freq: 2, desc: '+12 dodge, and sleeping monsters wake less often.' },
+  { id: 'ring_shadow', kind: 'ring', value: 300, name: 'ring of shadows', glyph: '=', colour: '#b0a0ff', dodge: 12, stealth: 1, depth: [5, 15], freq: 2, desc: '+12 dodge, and sleeping monsters wake half as often.' },
 
-  { id: 'locket_cinder', kind: 'charm', value: 220, name: 'cinder locket', glyph: '"', colour: '#ff9a5a', oilSave: 0.25, light: 1, depth: [2, 15], freq: 2, desc: 'A locket holding a coal that never goes out. Your lantern shines 1 tile further and burns a quarter less oil.' },
-  { id: 'brooch_hare', kind: 'charm', value: 240, name: 'harebone brooch', glyph: '"', colour: '#e8e0d0', dodge: 8, dmgBonus: 1, depth: [4, 15], freq: 2, desc: 'A brooch of tiny bones, worn by the city’s runners. +8 dodge and +1 damage.' },
+  { id: 'locket_cinder', kind: 'charm', value: 220, name: 'cinder locket', glyph: '"', colour: '#ff9a5a', oilSave: 0.25, light: 1, depth: [2, 15], freq: 2, desc: 'A locket holding a coal that never goes out. Your lantern shines 1 tile further (not at Wick) and burns a quarter less oil.' },
+  { id: 'brooch_hare', kind: 'charm', value: 240, name: 'harebone brooch', glyph: '"', colour: '#e8e0d0', dodge: 8, dmgBonus: 1, depth: [4, 15], freq: 2, desc: 'A brooch of tiny bones, worn by the city’s runners. +8 dodge and +1 damage hand to hand.' },
 
   // ---- potions ----
   // freq 10, oil 8 and gold 19 (were 6, 5 and 12): the variety sweep (item 7) added
@@ -476,22 +476,22 @@ export const ITEMS = [
     } },
   { id: 'r_wick', kind: 'charm', value: 650, relic: true, name: 'Queen’s Wick', glyph: '=', colour: '#ffe08a', light: 1, oilSave: 0.4, depth: [8, 15], freq: 0,
     found: 'It still remembers every flame it ever stole.',
-    desc: 'Mother Wick’s crown-candle, threaded through a ring. Your lantern shines 1 tile further and burns oil 40% slower.' },
+    desc: 'Mother Wick’s crown-candle, threaded through a ring. Your lantern shines 1 tile further (not at Wick) and burns oil 40% slower.' },
   { id: 'r_mirror', kind: 'armour', value: 700, relic: true, name: 'Mirrorplate', glyph: '[', colour: '#d8ecff', ac: 6, dodge: -6, deflect: 0.35, depth: [10, 15], freq: 0,
     found: 'Your lantern looks back at you from every plate.',
     desc: 'Sir Hollowglass’s polished armour. Good protection, and it flings a third of the stones, spit and curses aimed at you back at whoever sent them.' },
   { id: 'r_wreath', kind: 'charm', value: 650, relic: true, name: 'Wreath of Heartmoss', glyph: '=', colour: '#9ae05a', mossRegen: 3, poisonImmune: true, depth: [12, 15], freq: 0,
     found: 'The moss on it is alive, and glows faintly at your touch.',
-    desc: 'A circlet of living moss from Velvetcap’s heart. Poison cannot touch you, and you heal three times as fast while you stand on glowing, moss-lit ground.' },
+    desc: 'A circlet of living moss from Velvetcap’s heart. Poison cannot touch you, and you heal three times as fast while you stand in lasting light: a lit room, glowing moss, a relit lamp’s ring.' },
   { id: 'r_lens', kind: 'charm', value: 600, relic: true, vault: 1, name: 'Ninefold Lens', glyph: '=', colour: '#c9f0ff', light: 1, doorLight: true, depth: [3, 14], freq: 0,
     found: 'Nine panes of glass, ground thinner than a breath.',
-    desc: 'A lamplighter’s lens. Your lantern shines 1 tile further, and its light passes through closed doors, so you see what waits behind them. (So does what waits.)' },
+    desc: 'A lamplighter’s lens. Your lantern shines 1 tile further (not at Wick), and its light passes through closed doors, so you see what waits behind them. (So does what waits.)' },
   { id: 'r_cloak', kind: 'armour', value: 650, relic: true, vault: 1, name: 'Gloamcloak', glyph: '[', colour: '#8a7fd8', ac: 3, dodge: 4, stealth: 1, shroud: true, depth: [3, 14], freq: 0,
     found: 'It is darker than the dark it was lying in.',
     desc: 'A cloak woven from the dark between streetlamps. Light armour, and sleeping monsters wake less often. Whenever your lantern is not lighting you (shuttered, out of oil, or set down) nothing can see you unless it is right beside you, and sleepers wake half as often again. At Wick, nothing awake more than 4 tiles away picks you out.' },
   { id: 'r_ember', kind: 'charm', value: 650, relic: true, vault: 1, name: 'Ember Heart', glyph: '=', colour: '#ff8a3d', oilHeal: 0.25, depth: [5, 14], freq: 0,
     found: 'A coal that never cools, in a cage of brass.',
-    desc: 'While you are hurt, a quarter of the oil your lantern burns (or that wisps drink from it) comes back to you as health.' },
+    desc: 'While you are hurt, a quarter of the oil your lantern burns comes back to you as health, and so does a quarter of what a wisp drinks from it (at most 8 a touch).' },
 
   // ---- ammunition for launchers (stacks; `bundle` is how many are found together) ----
   //   ammo       what it is ('stone', 'arrow', 'bolt'): launchers with the same `launcher` shoot it

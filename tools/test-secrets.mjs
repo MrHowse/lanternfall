@@ -510,7 +510,7 @@ test('teaching: a hint, a Help line, the What’s new line', () => {
   const between = tabText(HELP_TABS.find((t) => t.id === 'between'), {});
   assert.match(between, /all but one of a district’s entries/);
   assert.match(between, /no memories, fallen lanterns, vaults( or tiers)?/);
-  assert.match(WHATS_NEW_ID, /^((knowledge|access)-\d+|longgame-[6-9]|sweep-\d+)$/); // long game III bumps it on
+  assert.match(WHATS_NEW_ID, /^((knowledge|access)-\d+|longgame-[6-9]|sweep-\d+|round-\d+)$/); // long game III bumps it on
   assert.ok(whatsNewLines().find((b) => b.id === 'chronicle').text.includes('a guarded vault waits'));
 });
 
