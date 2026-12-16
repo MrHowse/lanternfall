@@ -5,7 +5,7 @@
 // once each, and catwalks over chasm. Run with: node tools/test-works.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Game, MAX_DEPTH } from '../src/game.js';
+import { Game, MAX_DEPTH, EXPLORE_UNSETTLED } from '../src/game.js';
 import { generateLevel, distanceMap, idx } from '../src/mapgen.js';
 import { T, TILE, walkable } from '../src/tiles.js';
 import { Rng, hashSeed } from '../src/rng.js';
@@ -343,7 +343,7 @@ test('warned before stepping onto a vent about to blast; travel and auto-explore
   assert.equal(p2.x, f2.x, 'the blast has passed: on it goes');
 });
 
-test('pathTo goes round a vent due to blast next turn when there is another way, and through it when the blast is far off', () => {
+test('pathTo never steps onto a vent due to blast next turn when there is another way, and goes straight over it when the blast is far off', () => {
   let tried = 0;
   for (let k = 0; k < 10 && tried < 3; k++) {
     const { g, lv, run, x, y } = foundry(`path-${k}`, 5);
@@ -360,11 +360,77 @@ test('pathTo goes round a vent due to blast next turn when there is another way,
     setDue(g, run, 1);
     const due = g.pathTo(goal);
     assert.ok(due, 'a way round');
-    assert.equal(grates(due), 0, 'due next turn: round by the gap, over no grate of the line');
+    // Round ten: the first step is never onto the line; a later one may cross it, after the blast.
+    assert.notEqual(lv.tiles[idx(lv, due[0][0], due[0][1])], T.GRATE, 'due next turn: not onto the line this turn');
     assert.ok(due.length > 2);
     tried++;
   }
   assert.ok(tried >= 2, `${tried} levels tried`);
+});
+
+// Round ten (side find): a vent due next turn is only dodged when it is beside you.
+// One further off has blasted before you reach it; dodging it turned explore back
+// and forth on the vent's beat ("Explore can't settle", seed dry-41, depth 9).
+test('pathTo dodges a vent due next turn only when it is beside you, not one further off', () => {
+  let tried = 0;
+  for (let k = 0; k < 10 && tried < 3; k++) {
+    const { g, lv, run, x, y } = foundry(`path-${k}`, 1);
+    const p = g.player;
+    const gap = run.cells[0];
+    lv.tiles[idx(lv, gap[0], gap[1])] = T.FLOOR;
+    if (![1, 2, 3].every((d) => g.walkableAt(x - d, y)) || !g.walkableAt(x + 1, y)) continue;
+    p.x = x - 3; p.y = y;
+    const goal = (gx, gy) => gx === x + 1 && gy === y;
+    const grates = (path) => path.filter(([a, b]) => lv.tiles[idx(lv, a, b)] === T.GRATE).length;
+    setDue(g, run, 1);
+    const far = g.pathTo(goal);
+    assert.ok(far && far.length === 4 && grates(far) === 1, `three steps off: straight over the line (${JSON.stringify(far)})`);
+    p.x = x - 1;
+    const near = g.pathTo(goal);
+    assert.ok(near && near.length > 2 && lv.tiles[idx(lv, near[0][0], near[0][1])] !== T.GRATE, 'beside it: not onto it this turn');
+    tried++;
+  }
+  assert.ok(tried >= 2, `${tried} levels tried`);
+});
+
+test('the dry-41 replay: explore on its depth 9 never says it cannot settle with nothing in the way', () => {
+  // As the dry-lantern probe played it (round ten): explore every level with the
+  // lantern kept full and monsters gone, then travel to the stairs and go down.
+  const g = new Game(reg).newRun('dry-41', 'wanderer');
+  const fix = () => {
+    const p = g.player;
+    g.s.monsters = g.s.monsters.filter((m) => m.peaceful || g.mdef(m).townsfolk);
+    g.s.wanderers = 1e9; p.hp = p.maxHp;
+    for (const k of Object.keys(p.status)) delete p.status[k];
+    p.oil = 1500; if (!(p.dial > 0)) g.setDial(2, true);
+    if (g.s.pendingChoice) g.declineChoice?.() || (g.s.pendingChoice = null);
+  };
+  g.enterLevel(1); fix();
+  const unsettled = [];
+  for (let depth = 1; depth <= 9; depth++) {
+    let r = null;
+    for (let k = 0; k < 6000; k++) {
+      fix(); g.interrupt = null;
+      r = g.exploreStep();
+      if (r === null) continue;
+      if (r === EXPLORE_UNSETTLED) { unsettled.push(`${g.s.depth}:${g.player.x},${g.player.y}`); g.wait(); continue; }
+      if (typeof r === 'string' && /again/.test(r)) continue;
+      if (r === 'blocked') { g.wait(); continue; }
+      break;
+    }
+    const st = g.level.stairs;
+    for (let t = 0; t < 3000 && st; t++) {
+      fix(); g.interrupt = null;
+      const q = g.travelStep(st.x, st.y);
+      if (q === 'arrived') { g.descend(); break; }
+      if (q === null || (typeof q === 'string' && /again/.test(q))) continue;
+      if (q === 'blocked') { g.wait(); continue; }
+      break;
+    }
+    if (g.s.depth !== depth + 1) g.enterLevel(depth + 1);
+    fix();
+  }
+  assert.deepEqual(unsettled, []);
 });
 
 test('chasms: no trap beside one, and the pathTo fallback never steps across one', () => {

@@ -2396,10 +2396,12 @@ export class Game {
     const lv = this.level;
     // Altars, known traps, burning ground (src/surfaces.js), thin ice over a
     // canal (src/ice.js) and a Wickworks vent about to blast (src/works.js), when
-    // there is another way.
-    const sf = lv.surf, ice = lv.ice;
+    // there is another way. Round ten: only a vent beside you, the one step it can
+    // catch; one further off has blasted before you get there, and dodging it
+    // turned explore back and forth on the vent's beat (seed dry-41, depth 9).
+    const sf = lv.surf, ice = lv.ice, p = this.player;
     const avoid = (t, j) => t === T.ALTAR || !!trapKind(t) || (sf != null && sf[j] === FIRE_SURF) || (ice != null && this.thinIce(j))
-      || (t === T.GRATE && this.ventDue?.(j % lv.w, (j / lv.w) | 0) === 1);
+      || (t === T.GRATE && dist(j % lv.w, (j / lv.w) | 0, p.x, p.y) <= 1 && this.ventDue?.(j % lv.w, (j / lv.w) | 0) === 1);
     const path = this.findPath(isGoal, ignoreMonsters, avoid);
     if (path || !lv.tiles.some(avoid)) return path;
     // Never through a chasm, though: one beside you counts as walkable (you may

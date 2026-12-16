@@ -4918,7 +4918,9 @@ The works pack wires the foundry in through the shared hooks:
   step costs no time, the same as a known trap: move again to go.
 - Travel and auto-explore (`stepAlong`) wait a turn instead of stepping onto
   such a grate.
-- `pathTo` avoids grates that are due next turn.
+- `pathTo` avoids grates that are due next turn, but only those beside you (the
+  one step a blast can catch). A grate further off has blasted before you reach
+  it, and dodging it sent auto-explore back and forth on the vent's beat.
 
 **Kilns.** A `'bump'` filter makes walking into a lamp kiln draw its oil
 (`game.drawKiln(x, y)`). An `'interact'` filter does the same for `g` beside
