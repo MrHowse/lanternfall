@@ -38,7 +38,9 @@ function snap(g) {
   const item = (i) => { const c = { ...i }; delete c.id; return JSON.stringify(c); };
   return {
     tiles: Array.from(lv.tiles).join(','),
-    monsters: g.s.monsters.map((m) => `${m.type}@${m.x},${m.y}:${m.hp}:${m.asleep ? 'z' : ''}:${m.energy}`).sort().join(' '),
+    // The Warden's health is its memory of the Chronicle (src/data/warden-memory.js), so a
+    // walker with another Chronicle meets a different Warden on the same streets: play, not the city.
+    monsters: g.s.monsters.map((m) => `${m.type}@${m.x},${m.y}:${m.type === 'warden' ? '' : m.hp}:${m.asleep ? 'z' : ''}:${m.energy}`).sort().join(' '),
     items: g.s.items.map(item).sort().join(' '),
     lamp: JSON.stringify(lv.lamp || null), landmark: JSON.stringify(lv.landmark || null), name: lv.name, kind: lv.kind,
   };
