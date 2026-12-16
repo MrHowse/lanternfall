@@ -132,14 +132,16 @@ test('a cursed piece you wear is said to stay on', () => {
   assert.ok(ui.compareHtml(p.inv[p.inv.length - 1]).includes('cursed and will not come off'));
 });
 
-// ---------- round ten: a pack of 22 (the pack and the fight, item 1) ----------
+// ---------- round ten: the pack's size, taught (the pack and the fight, item 1) ----------
+// A pack of 22 (then 21) was built and measured: over the 12% band, so the pack stays at 18
+// (roadmap.md, section 16) and the hint, Help, README and What's new read INV_MAX.
 const { INV_MAX } = await import('../src/game.js');
 const { HINTS } = await import('../src/data/hints.js');
 const { HELP_TABS, tabText } = await import('../src/ui-help.js');
 const { WHATS_NEW } = await import('../src/ui-whatsnew.js');
 
-test('round ten: the pack holds 22 things, worn gear included; the next is refused', () => {
-  assert.equal(INV_MAX, 22);
+test('round ten: the pack holds INV_MAX (18) things, worn gear included; the next is refused', () => {
+  assert.equal(INV_MAX, 18, 'the measured ladder kept 18 (22 and 21 were over the band)');
   const g = new Game(reg).newRun('pack-22', 'wanderer');
   const p = g.player, start = p.inv.length;
   assert.ok(p.inv.some((it) => g.isEquipped(it)), 'worn gear sits in the pack');
@@ -168,9 +170,11 @@ test('round ten: Help Basics gives the pack\'s size as the game reads it, under 
   assert.ok(basics.split(' ').length < 280, `Basics: ${basics.split(' ').length} words`);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   assert.ok(readme.includes(`your pack holds ${INV_MAX} things, worn gear included`), 'README');
-  // What's new says so while the pack is bigger than it was (no clause at 18).
-  assert.ok(WHATS_NEW.find((b) => b.id === 'access').text.includes(`Your pack holds ${INV_MAX} things now, not 18.`));
-  assert.match(readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /Your pack holds 22 things, up from 18/);
+  // What's new says so only while the pack is bigger than it was: no clause at 18.
+  const access = WHATS_NEW.find((b) => b.id === 'access').text;
+  if (INV_MAX > 18) assert.ok(access.includes(`Your pack holds ${INV_MAX} things now, not 18.`));
+  else assert.ok(!/Your pack holds/.test(access), 'no pack clause at 18');
+  assert.match(readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /your pack still holds 18 things/);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

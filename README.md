@@ -206,7 +206,7 @@ that sets your starting gear. Then spend points on **Might** (melee, throws), **
 **Emberwell.** Every descent starts in the last lit street: a general store, a
 smith who hones and tempers, an apothecary who names your unknowns, a chapel
 that tends wounds, a salvage exchange that buys anything, your lodging with a
-24-slot chest (your pack holds 22 things, worn gear included), and the
+24-slot chest (your pack holds 18 things, worn gear included), and the
 **Wick Ledger**, a bounty board with three contracts each trip home. The Ledger remembers every contract you finish, paid or not, over every
 night: Clerk Odalys Penn gives you a title as the count grows, and trusts a
 regular with more work (a fallen delver's lantern to tend at 3, a landmark to find
@@ -768,9 +768,11 @@ without, p=0.440, within chance).
 calls `fireAt` and `throwItem` itself and never throws daggers or stones (slingers
 kill about 1% of its runs). It ignores the ring and charm texts and the damage
 floor in the display too (text only; no rule reads them). The bot reads the
-pack's size (`INV_MAX`, now 22) where it decides what to carry home to sell and
-when to leave junk lying, so it simply carries more; it needs no new rule for
-it. One new rule came with the bigger pack: on seed sim-39 a magpie seen from one tile
+pack's size (`INV_MAX`) where it decides what to carry home to sell and when to
+leave junk lying. A pack of 22 was built and measured, and it moved the bot's
+rate more than the band allows, so the pack stays at 18 (the figures are under
+"Round ten, measured" below). One new rule came with the bigger pack and stays
+with 18: on seed sim-39 a magpie seen from one tile
 and not the next pulled the bot between fighting it and walking to a dead lamp
 for ever, so a live threat seen on the last two steps and now out of sight
 stops the walk to a lamp as one in sight does (`Bot.threatSeen`, read in
@@ -820,8 +822,8 @@ measured: on 200 fresh seeds dry 66 to 58 (12 against 4, p=0.077) and wins 28 to
 25; pooled over 400 runs dry 29 against 7 (p=0.0003) and wins 48 to 44 (about -1
 point, not shown to be real). It was not taken: the dry line is information
 only, a player walking back down past restocked levels may well explore them,
-and the headline sits at 9.2%, low in the 8-12% band, where a point of wins
-matters more than the dry line. The kilns' oil went up (150 to 190 a kiln), so
+and the headline sat at 9.2% on the round's base (10.0% as round ten ships),
+low in the 8-12% band, where a point of wins matters more than the dry line. The kilns' oil went up (150 to 190 a kiln), so
 the economy is not short at a given depth. The rule is in roadmap.md's Parked
 section.
 
@@ -833,6 +835,25 @@ the Character sheet and Help. The new hint (`touch-pan`) reads
 `game.touchControls`, which only the browser sets, so the bot never sees it.
 The 200-run sim (`node tools/sim.mjs 200 --calling all --jobs 2 --json`) is
 identical run for run before and after this batch.
+
+**Round ten, measured.** Every run is `node tools/sim.mjs 1000 --calling all
+--jobs 2 --json` on sim-0..999, paired seed by seed with the round's base
+(2b42edb: 9.2%, 92/1000, 95% 7.6-11.2%). The pack of 22 with all of round ten:
+14.9% (149/1000, 12.8-17.2%), +5.7 points (104 seeds won only with it, 47 only
+on the base, sign test p<0.001); 21 places: 14.4% (12.4-16.7%). Both are over
+the 8-12% band, so the pack stays 18 and the round ships with the hint, Help and
+README teaching only: 10.0% (100/1000, 8.3-12.0%), +0.8 points against the
+base (paired 95% -1.3 to +2.9; 64 seeds against 56, p=0.52), 0 stuck, 0
+errors, lamps lit a run 2.137 (the base 2.162). Against 18 places on the same
+seeds, the pack of 22 is worth +4.9 points (101 against 52, p<0.001), much more than
+the designer's 200-run guess of 1-2. Grisk's smaller band on depth 4 was measured
+on the base alone (10.5%, +1.3 points, p=0.060; depth 4's hazard 6.3% to 4.6%)
+but Grisk himself still killed 12 there, over the plan's gate of 10, so it was
+dropped. `--band` on what ships: empty 10.0%, veteran 12.6% (10.7-14.8%), +2.6
+points (95% +0.1 to +5.1, p=0.046), not over the +2 budget by the rule below
+(the interval reaches back inside it) but past it as a point estimate:
+roadmap.md's Parked section has it. Drowned shamblers killed 52 runs, hollow
+hounds 48 and deep ogres 65 (within the 1.5x the shamblers were watched for).
 
 **The long-game budget.** `--chronicle empty|veteran|veteran-magic|veteran-v1|file.json` starts every
 run from that Chronicle. The veteran (`tools/chronicle-fixtures.mjs`) is forty

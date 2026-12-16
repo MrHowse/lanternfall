@@ -1350,7 +1350,7 @@ await test('round ten (phone): Shoot with a sword in hand aims a spare dagger; t
   } finally { await done(); }
 });
 
-// A pack of 22 (round ten, item 1): every row shows, the counter reads full, the last row scrolls into view.
+// A full pack (round ten, item 1, built at 22 places; the pack stays 18): every row shows, the counter reads full, the last row scrolls into view.
 for (const [name, open_] of [['desktop 1280x800', () => sizedPage({ width: 1280, height: 800 })], ['iPhone 15', () => phonePage()]]) {
   await test(`round ten: a full pack (INV_MAX things) lists every row and the last one can be reached (${name})`, async () => {
     const { pg, done } = await open_();
@@ -1371,7 +1371,7 @@ for (const [name, open_] of [['desktop 1280x800', () => sizedPage({ width: 1280,
         const box = { top: Math.max(0, list.top, sheet.top), bottom: Math.min(innerHeight, list.bottom, sheet.bottom) };
         return { max, n: p.inv.length, rows: rows.length, counter: (document.getElementById('sheet').textContent.match(/\d+ of \d+ slots used/) || [''])[0], seen: b.top >= box.top - 1 && b.bottom <= box.bottom + 1 };
       });
-      assert.equal(r.max, 22);
+      assert.equal(r.max, 18);
       assert.equal(r.n, r.max);
       assert.equal(r.rows, r.max, 'a row for each');
       assert.equal(r.counter, `${r.max} of ${r.max} slots used`);

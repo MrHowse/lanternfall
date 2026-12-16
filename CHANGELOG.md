@@ -5,9 +5,11 @@ What changed, newest first, written for players. Each entry ends with a short
 
 ## The pack, the canals and the phone (December 2026)
 
-- **A bigger pack.** Your pack holds 22 things, up from 18 (what you wear
-  still counts). When it is nearly full, the hint now points to the chest at
-  your lodging as well as the shops, and Help says how many places it has.
+- **Where to put what you carry.** When your pack is nearly full, the hint now
+  points to the chest at your lodging as well as the shops, and Help says how
+  many places your pack has: your pack still holds 18 things (what you wear
+  counts). A pack of 22 was tried, but it made the game too easy in testing,
+  so it stays 18.
 - **Throw without letting go of your sword.** With no sling or bow in hand,
   the shoot key (or Shoot on a phone) now aims a spare dagger, or else a sling
   stone, by hand; press it again (or Enter) to throw. Your weapon stays in your
@@ -80,10 +82,12 @@ What changed, newest first, written for players. Each entry ends with a short
   ignores it (text and display only).
 - The `200`-run sim (`node tools/sim.mjs 200 --calling all --jobs 2 --json`) is
   identical run for run to the round's base with these two changes.
-- The pack is `INV_MAX` (src/game.js), now 22; every check and text reads
-  it (Help Basics, the What's new clause, the hint's threshold). No
-  `SAVE_VERSION` bump: the pack is saved as a list, and an old pack fits. The
-  bot reads `INV_MAX` too, so it carries more home to sell.
+- The pack is `INV_MAX` (src/game.js), still 18; every check and text reads
+  it (Help Basics, the hint's threshold, and a What's new clause that shows
+  only while it is above 18). A pack of 22, then 21, was built and measured
+  (1000 runs `--calling all`): 14.9% and 14.4% wins, over the 8-12% band, so
+  the ladder kept 18 with the teaching only (10.0%; roadmap.md section 16 and
+  README's "Round ten, measured" have the figures). No `SAVE_VERSION` change.
 - Bot rule (sim-39, which a pack of 22 got stuck on: a magpie seen from one
   tile and not the next pulled the bot between the fight and the walk to a dead
   lamp for ever): a live threat seen on the last two steps and now out of sight
@@ -111,6 +115,14 @@ What changed, newest first, written for players. Each entry ends with a short
   vent's beat). The bot meets it through the engine's explore and travel.
 - Help's City tab is at 279 of its 280 words after this round's trims: the next
   change to it must trim something.
+- Measured, 1000 runs `--calling all` paired with the round's base (9.2%): the
+  round as it ships is 10.0% (8.3-12.0%), +0.8 points (p=0.52), 0 stuck, 0
+  errors; the pack of 22 was 14.9% and 21 places 14.4%, over the band, so the
+  pack stays 18; Grisk's smaller band on depth 4 (10.5% alone) was dropped by
+  its gate (Grisk still killed 12 on depth 4, the gate was under 10). `--band`:
+  veteran 12.6% against 10.0%, +2.6 points (95% +0.1 to +5.1), not over the
+  budget by the guard's rule. README's "Round ten, measured" and roadmap.md
+  section 16 have the figures.
 - The plan's A/B (200 fresh seeds, `--seed-prefix oilab --calling all`), this
   batch against the one before: wins 37 to 34 (p=0.73), 0 stuck, 0 errors,
   dry at least once 58 to 42. The oil signal (the guard's dry line rising
